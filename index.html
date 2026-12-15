@@ -1115,6 +1115,53 @@ function battleLateral(t,p,dir){return dir==='west'||dir==='east'?p.y:p.x}
 function allBattleCells(t){return Array.from({length:t.w*t.h},(_,i)=>({x:i%t.w,y:Math.floor(i/t.w)}))}
 function scenarioPassable(t,x,y){return x>=0&&y>=0&&x<t.w&&y<t.h&&!['water','wall'].includes(provinceBattleTerrain(t,x,y))}
 function generateScenario(t){
+ const p=generateBaseScenario(t), W=t.w,H=t.h, v=t.variant%5, rnd=battleRandom(t.seed^0x71c923), mid=Math.floor(H/2), cx=Math.floor(W/2);
+ const set=(x,y,k)=>{if(x>0&&x<W-1&&y>0&&y<H-1&&!['water','wall','gate','bridge'].includes(p.cells[y][x]))p.cells[y][x]=k};
+ const mark=(x,y,kind)=>{if(x>0&&x<W-1&&y>0&&y<H-1&&!['water','wall','gate','bridge'].includes(p.cells[y][x]))p.landmarks.push({x,y,kind})};
+ const row=(y,k)=>{for(let x=2;x<W-2;x++)set(x,y,k)};
+ const col=(x,k)=>{for(let y=2;y<H-2;y++)set(x,y,k)};
+ const block=(x,y,k)=>{for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++)set(x+dx,y+dy,k)};
+ if(t.castle>=2){
+ p.name=['Gatehouse Causeway','Twin Courtyards','Tower Ward','Outer Bailey','Citadel Approach'][v];
+ const inside=t.defensive?t.wall-2:t.wall+2, outside=t.defensive?t.wall+2:t.wall-2;
+ if(v===0){for(let y of t.gateRows){set(outside,y,'road');set(inside,y,'court')}mark(outside,1,'ruin')}
+ if(v===1){set(inside,1,'fort');set(inside,H-2,'fort');mark(inside,mid,'hamlet')}
+ if(v===2){set(inside,mid,'tower');set(outside,1,'hill');set(outside,H-2,'hill')}
+ if(v===3){block(outside,1,'forest');mark(outside,H-2,'farm')}
+ if(v===4){set(inside,mid,'fort');set(inside,1,'tower');set(inside,H-2,'tower')}
+ }else if(t.terrain==='river'){
+ p.name=['Reedwater Ford','Twin Toll Bridges','Miller’s Crossing','Floodplain Causeway','Willow Bend'][v];let rx=p.riverX;
+ if(v===0){for(let y=1;y<H-1;y++){set(rx-1,y,'forest');set(rx+1,y,'plain')}}
+ if(v===1){for(let y=1;y<H-1;y++)if(p.cells[y][rx]==='bridge'){set(rx-2,y,'fort');set(rx+2,y,'road')}}
+ if(v===2){mark(rx-2,mid,'farm');mark(rx+2,mid,'hamlet');set(rx+2,mid,'court')}
+ if(v===3){for(let y=1;y<H-1;y++){set(rx-2,y,'hill');set(rx+2,y,'plain')}}
+ if(v===4){block(rx-2,1,'forest');block(rx+1,H-3,'forest');mark(rx+2,mid,'ruin')}
+ for(let y=0;y<H;y++)if(p.cells[y][rx]==='bridge'){set(rx-1,y,'road');set(rx+1,y,'road')}
+ }else if(t.terrain==='forest'){
+ p.name=['Hunter’s Track','Oldgrowth Clearing','Warden’s Glade','Blackpine Ambush','Ruined Grove'][v];
+ if(v===0){row(mid,'road');row(mid-1,'forest');row(mid+1,'forest')}
+ if(v===1){for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++)set(x,y,Math.abs(x-cx)<=2&&Math.abs(y-mid)<=1?'plain':'forest')}
+ if(v===2){block(cx-1,mid-1,'hill');set(cx,mid,'fort');row(mid+1,'road')}
+ if(v===3){col(cx-2,'forest');col(cx+2,'forest');row(mid,'plain')}
+ if(v===4){set(cx,mid,'court');set(cx-1,mid,'fort');mark(cx,mid,'ruin');mark(cx+1,mid,'ruin')}
+ }else if(t.terrain==='mountain'){
+ p.name=['High Crag Pass','Raven’s Spur','Stone Basin','Crown Ridge','Frostbound Watch'][v];
+ if(v===0){for(let y=1;y<H-1;y++)row(y,Math.abs(y-mid)<=1?'plain':'hill');row(mid,'road')}
+ if(v===1){col(cx-1,'hill');col(cx,'hill');set(cx,mid,'fort')}
+ if(v===2){row(1,'hill');row(H-2,'hill');col(2,'hill');col(W-3,'hill');row(mid,'plain')}
+ if(v===3){for(let x=2;x<W-2;x++)set(x,Math.max(1,Math.min(H-2,mid+Math.round(Math.sin(x)*1.5))),'hill');set(cx,mid,'tower')}
+ if(v===4){block(cx-1,mid-1,'hill');set(cx,mid,'fort');mark(cx,mid,'cairn');row(mid+2,'road')}
+ }else{
+ p.name=['Harvest Hamlet','King’s Road','Barrowfield','Orchard Estate','Ruined March'][v];
+ if(v===0){row(mid,'road');col(cx,'road');for(let x of [cx-2,cx+2]){set(x,mid-1,'court');mark(x,mid-1,'hamlet');mark(x,mid+1,'farm')}}
+ if(v===1){row(mid,'road');set(cx,mid-1,'fort');mark(cx,mid+1,'farm')}
+ if(v===2){block(cx-1,mid-1,'hill');mark(cx,mid,'cairn');set(cx+2,mid,'plain')}
+ if(v===3){for(let x=2;x<W-2;x+=2){set(x,mid-2,'forest');set(x,mid+2,'forest');mark(x,mid-1,'farm')}row(mid,'road')}
+ if(v===4){for(let x of [cx-2,cx,cx+2]){set(x,mid,'court');mark(x,mid,'ruin')}set(cx,mid-1,'fort')}
+ }
+ p.archetype=p.name;return p;
+}
+function generateBaseScenario(t){
  const W=t.w,H=t.h,rnd=battleRandom(t.seed^0x2ba4e79),rand=(a,b)=>a+Math.floor(rnd()*(b-a+1)),cells=Array.from({length:H},()=>Array(W).fill('plain')),landmarks=[],v=t.variant,terrain=t.terrain,all=()=>Array.from({length:W*H},(_,i)=>({x:i%W,y:Math.floor(i/W)}));
  const set=(x,y,tr)=>{if(x>=0&&x<W&&y>=0&&y<H)cells[y][x]=tr},patch=(cx,cy,rx,ry,tr)=>{for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(((x-cx)/rx)**2+((y-cy)/ry)**2<.75+rnd()*.55)set(x,y,tr)};
  function road(points){for(let k=0;k<points.length-1;k++){let [x,y]=points[k],[X,Y]=points[k+1];set(x,y,'road');while(x!==X){x+=Math.sign(X-x);set(x,y,'road')}while(y!==Y){y+=Math.sign(Y-y);set(x,y,'road')}}}
