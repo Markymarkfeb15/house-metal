@@ -1,6 +1,6 @@
 # House Metal — Development Backlog
 
-Last updated: 2026-12-17 (v0.102.4). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
+Last updated: 2026-12-17 (v0.102.5). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
 
 | ID | Status | Requested upgrade |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ Last updated: 2026-12-17 (v0.102.4). Preserve current campaign saves; no economy
 | 002 | Implemented | Widen the southwest crescent, shape two natural asymmetrical peninsulas, and make its offshore island a usable province. |
 | 003 | Implemented | Swap Jeff / House Stone with an AI house on the eastern island for new campaigns. House Raven moves southwest. Preserve established campaigns. |
 | 004 | Implemented | Near-square battlefield deployment zones, scaled to regiment counts and terrain. Keep ranged units sheltered and no opposing-zone overlap. |
-| 005 | Pending | Bounty completion notification showing emblem, completing lord, rewards, removal of active marker, event history, and victory sound. |
+| 005 | Implemented | Bounty completion notification showing emblem, completing lord, rewards, removal of active marker, event history, and victory sound. |
 | 006 | Pending | Soldiers wear their house colors and chest insignias on battle maps. |
 | 007 | Pending | Improve lord battlefield models to the quality of brigand heroes. |
 | 008 | Pending | Mark's face remains visible with his helmet on. |
@@ -19,12 +19,12 @@ Last updated: 2026-12-17 (v0.102.4). Preserve current campaign saves; no economy
 | 013 | Pending | Replace the nearly perfect circular mountain boundary with an organic foothill/ridgeline border. |
 | 014 | Pending | Upgrade iPhone home-screen icon (lavender, plum and metallic grey; maintain House Metal title). |
 | 015 | Pending | Recovering player and AI lords return with a small house-appropriate understrength troop contingent. |
-| 016 | Design requested | Redesign Braxton's specialty and mastery paths; current Shieldwall / Bastion / Counterguard are not satisfying. Do not change mastery until the direction is agreed. |
+| 016 | Design requested | Redesign Braxton's specialty and mastery paths; current Shieldwall / Bastion / Counterguard are not satisfying. Mark liked both Iron Champion and Sentinel. Explore a champion + sentinel specialization with two distinct paths; finalize mechanics before changing mastery. |
 | 017 | Idea — discussion | Explore expanding permanent lord rosters beyond four, with distinct characters and meaningful recruitment, progression and AI parity. Do not change rosters until agreed. |
 
 ## Design candidates (unapproved)
 
-- Braxton as a frontline sword champion: one mastery path for duels and counterattacks, another for intercepting attacks and rescuing allied regiments.
+- Braxton as Iron Champion / Sentinel (both directions liked by Mark): one mastery path for duels and counterattacks, another for intercepting attacks and rescuing allied regiments. Exact mechanics pending.
 - Earn additional permanent lords through campaign milestones, alliances, sworn service, or legendary encounters; preserve distinguishable roles and avoid free army spam.
 - Lord rivalries, battle scars and titles; meaningful relationships and rematches.
 - More deliberate diplomacy, including sending envoys and making player-initiated truce proposals.
@@ -37,4 +37,5 @@ Last updated: 2026-12-17 (v0.102.4). Preserve current campaign saves; no economy
 - v0.102.2: geometry connectivity, province-center validation, and save-position migration checks.
 - v0.102.3: three playable faction starts, original troop totals for swapped houses, and legacy layout compatibility.
 - v0.102.4: 160 generated battle scenarios / 320 opposing deployment footprints; no capacity, overlap, or invalid-spawn test failures. Existing initialized tactical saves remain unchanged.
+- v0.102.5: tested eligible bounty payout, multi-contract notice, repeat/withdrawal/loss/ineligible-raid guards, correct gold and XP, history, persistent notice queue and dismissal.
 - iPhone/live rendering and deployment should be checked by playtesting.
