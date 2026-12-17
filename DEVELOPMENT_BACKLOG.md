@@ -1,6 +1,6 @@
 # House Metal — Development Backlog
 
-Last updated: 2026-12-17 (v0.102.8). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
+Last updated: 2026-12-17 (v0.102.9). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
 
 | ID | Status | Requested upgrade |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Last updated: 2026-12-17 (v0.102.8). Preserve current campaign saves; no economy
 | 007 | Implemented | New textured battlefield models for all 12 permanent lords of Metal, Stone and Char, using the brigand heroes' detailed art direction. Generic procedural AI commanders remain unchanged. |
 | 008 | Implemented | Mark's open-faced Minotaur helm with two curved bull horns exposes his eyes, nose, mouth and beard in both the battlefield sprite and 3D campaign map model. |
 | 009 | Implemented | House Metal lavender bear, House Stone gold lion, House Char red sun: shared emblems on lord/army and territory flags, castle roof standards and gate plaques, campaign lord equipment, tactical badges, faction selection, province panels, royal council, dynasty/diplomacy and captured standards. Existing troop/lord artwork preserved. |
-| 010 | Pending | Interprovince troop transfers take time based on distance. |
+| 010 | Implemented | Send surplus stationed troops to another friendly province through a season-based transfer queue; route/ETA preview, roads, mountain passes, sea crossings and blockades, hostile-route warnings and automatic rerouting, veteran XP, save persistence, and local recall. Standing garrisons remain behind; transit troops retain standard pay/food obligations. |
 | 011 | Review | Verify playable Mark, Jeff, and Tyler campaigns, separate saves and faction-specific starts; initial selection already exists. |
 | 012 | Pending | Replace overly square provinces with organic shapes. |
 | 013 | Pending | Replace the nearly perfect circular mountain boundary with an organic foothill/ridgeline border. |
@@ -41,4 +41,5 @@ Last updated: 2026-12-17 (v0.102.8). Preserve current campaign saves; no economy
 - v0.102.6: 84 revised transparent troop sprites across 12 houses and 7 types; decoded and visually inspected at tactical scale, unchanged image bounds, brigand assets unchanged; 339 passing faction-routing assertions across Metal, Stone and Char campaigns, including unknown-house fallbacks. All scripts parse.
 - v0.102.7: visually inspected 12 transparent 320px lord sprites at battlefield scale; isolated alpha gutters verified, existing portraits and brigands retained; 150 passing hero/rival/portrait/markup routing assertions across all three campaigns; open-face Minotaur geometry rendered with the actual campaign canvas functions from the front and map angle; both scripts parse, save routines unchanged. Generic non-playable-house procedural lord art remains unchanged.
 - v0.102.8: 36 passing canonical faction, device and cached image routing assertions across the three playable campaigns; actual canvas map flag, 3D castle and three lord model render tests inspected; both inline scripts parse, save routines and existing sprite atlases unchanged. Release meta tag, visible badge and refresh checker now match.
+- v0.102.9: tested timed adjacent and five-edge routes, all three player faction IDs, save/reload and veteran XP, no duplicate arrivals, reserve and quantity validation, siege/occupation/enemy/pass/blockade barriers, cut-off retreat/loss, local recall, and continued transit upkeep. Both inline scripts parse. Release meta, visible badge, and refresh checker agree.
 - iPhone/live rendering and deployment should be checked by playtesting.
