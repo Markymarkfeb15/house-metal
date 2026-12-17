@@ -71,8 +71,30 @@ These are headcount and distinct troop-type limits for each officer's attached o
 - A permanent lord is required on the player's side for a manually controlled tactical battle. Independent officer-only engagements are auto-resolved, on attack or defense. Officers attached to a lord participate in the lord's tactical battle.
 - Tactical round order: (1) player manually controls the lord and directly commanded units; (2) friendly officers automatically command their own regiments; (3) enemy lord/main army acts; (4) enemy officers act. Skip empty phases. Each unit has exactly one commander and acts once per round. Save and resume phase/order progress.
 - Campaign standing orders: reinforce a specified lord and join their command; attack hostile provinces where the officer has a favorable advantage; pursue accepted bounties; defend a province; patrol; scout; raid; replenish from a friendly garrison; hold position. Officers follow normal movement, supply, ownership, siege, and campaign restrictions. No unauthorized war declarations. Report completed, failed or blocked orders; permit cancellation or retasking. Execute after the player's manual actions during season advancement.
-- Recruitment design direction: academy commissions, veteran battlefield promotion, bounty/quest rewards, independent sworn service, defections, and campaign achievement recruitment. Exact unlock and cost rules remain to be designed. Keep existing promotion progression, unique officer portraits, figurines, names, gear and experience. No economy expansion or permanent-lord roster expansion.
+- Recruitment methods confirmed below. Keep unique officer portraits, figurines, names, gear and experience. No economy expansion or permanent-lord roster expansion.
 - Apply equivalent officer limits and tactical/campaign behavior to AI, while preserving its existing named permanent lords and army counts.
+
+### Confirmed recruitment methods
+
+1. **Military academy:** retain existing 300 G commission and one-season training, with academy capacity and prerequisites.
+2. **Battlefield distinction:** distinguished veteran regiments can produce named lieutenant candidates.
+3. **Bounty rewards:** eligible completed bounty contracts can produce recruitment candidates.
+4. **Local militia commanders:** completing control of an entire territory can reveal a distinguished local commander available for commissioning.
+5. **Prisoner rescue:** a successful capture of a castle belonging to a hostile enemy noble house may reveal an imprisoned officer candidate. Exclude neutral, unclaimed, and brigand castles/strongholds; no repeated reward for the same rescue event.
+6. **Frontier expeditions:** exceptionally remote, difficult-to-reach expedition sites can yield officer candidates. Their routes must remain achievable through normal map connections, but require meaningful travel, such as mountainous passes, distant islands, or far-flung frontier territory. Avoid easy opportunities near friendly castles. Exact route-cost threshold, encounter difficulty, generation frequency and recruitment costs for new event methods are tuning decisions.
+
+New recruits enter the officer system, not the permanent lord roster. Captains and generals are earned through promotion. Recruitment does not create free army detachments.
+
+### Confirmed promotion merit
+
+| Engagement | Victory credit | Battle XP |
+| --- | ---: | ---: |
+| Independent ordinary victory | 1.0 | 100% |
+| Victory while serving under a lord | 0.5 | 50% |
+| Present but no meaningful participation | 0 | 0% |
+| Independent hard-fought victory | 1.5 | 125% |
+
+Captain requires level 3, 3 victory credits and at least one independent victory. General requires level 5, 8 victory credits, at least three independent victories since promotion to Captain, and one independently won hard-fought or siege victory. Award once per eligible engagement, including auto-resolved officer battles. Do not let lord victories carry inactive officers to high rank; preserve existing officer levels and ranks during migration.
 
 ## Verification
 
