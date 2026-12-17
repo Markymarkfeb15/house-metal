@@ -20,11 +20,10 @@ Last updated: 2026-12-17 (v0.103.7). Preserve current campaign saves; no economy
 | 014 | Implemented | Revised per Mark's preference: a large silver-lavender HM monogram on a deep plum brushed background, framed with a double engraved metallic lavender rim and discreet corner flourishes, without a bear, shield, or extra lettering. The app remains titled House Metal. Opaque 180px Apple touch icon, 192/512px web app icons, 32px favicon and standalone manifest; saves unchanged. |
 | 015 | Implemented | After serious defeat recovery, permanent player and AI lords with fewer than 20 surviving soldiers regain a small retinue up to 20 total, using their house’s troop mix within Leadership slots. Surviving soldiers and lord progression remain intact, recruits have zero veteran XP, and a returning lord without an army forms one at a safe friendly settlement. No duplicate rewards or spawn during captivity, tactical battles, sieges, occupation or loss of all friendly land; minor wounds and officers are unchanged. Active serious recoveries in older saves are supported. |
 | 016 | Implemented | Mark finalized all 12 permanent lords’ specialties and 24 mastery paths. Added the approved player and named rival combat effects, persistent AI paths, level 3/5/7 mastery ranks, combat labels and Blood Price command, saved tactical statuses, and migration of retained/replaced mastery paths without resetting experience. See the finalized roster below. |
-| 017 | Idea — discussion | Explore expanding permanent lord rosters beyond four, with distinct characters and meaningful recruitment, progression and AI parity. Do not change rosters until agreed. |
+| 017 | Design confirmed — development pending | Expand commissioned officers (not permanent lord rosters). Lieutenants: max 40 soldiers / 1 troop type; captains: 65 / 2; generals: 100 / 3. Attach officers and their own detachments to permanent lords; independent officer engagements are auto-resolve only. Add distinct player-lord, player-officer, enemy-lord/main, enemy-officer tactical phases and autonomous campaign standing orders. Preserve original 12 permanent lords, existing saves and veteran experience; apply equivalent rank restrictions and officer systems to AI. See DEV-017 design below. |
 
 ## Design candidates (unapproved)
 
-- Earn additional permanent lords through campaign milestones, alliances, sworn service, or legendary encounters; preserve distinguishable roles and avoid free army spam.
 - Lord rivalries, battle scars and titles; meaningful relationships and rematches.
 - More deliberate diplomacy, including sending envoys and making player-initiated truce proposals.
 - Distinct tactical objectives, night ambushes, holding passes, rescuing allies, and breakouts, with maps generated for the objective.
@@ -50,6 +49,30 @@ Each lord has one base specialty and a choice of two permanent mastery paths (ra
 | Char | Garrick | Deathless — survives one fatal hit per battle at 1 health. | Death’s Door — +15/25/35% attack after Deathless for remainder of battle. | Rearguard — once per round adjacent attacker hitting ally receives a 30/45/60% damage retaliation. |
 
 Compatible legacy path IDs (Mark Iron Vanguard, Hannah Sanctuary/Stormcaller) retain their ranks. Retired paths reopen for selection at the current level; existing XP, equipment, troops and save slots are unchanged. The combat forecast shows primary damage/counterattack and identifies that follow-up effects resolve during combat. Named AI lords use their own weapon even if the command regiment's troop type differs; troop distribution remains tied to the original regiment. Special damage modifiers are multiplicatively combined with safety caps; reactions and splash do not recursively trigger themselves.
+
+## DEV-017 — Officer command and autonomous detachments (design, not yet implemented)
+
+Mark clarified that this request is about lieutenants, captains and generals, not expanding the original twelve permanent lords.
+
+### Approved hard caps
+
+| Rank | Maximum soldiers | Maximum troop types |
+| --- | ---: | ---: |
+| Lieutenant | 40 | 1 |
+| Captain | 65 | 2 |
+| General | 100 | 3 |
+| Permanent lord | Existing limits | Existing Leadership-based limits |
+
+These are headcount and distinct troop-type limits for each officer's attached or independent detachment, with AI parity. Existing officer armies above a new limit retain their soldiers and veteran XP; they must reduce to the new cap before adding any troops. Promotions raise both caps automatically.
+
+### Agreed direction
+
+- Officers can be paired with a lord, command their own assigned soldiers, detach with those soldiers, and reunite with the lord. No duplicated units or free troops. Assign/reassign soldiers from the lord's retinue or friendly garrisons, preserving veteran experience; no troop transfers in an active tactical battle.
+- A permanent lord is required on the player's side for a manually controlled tactical battle. Independent officer-only engagements are auto-resolved, on attack or defense. Officers attached to a lord participate in the lord's tactical battle.
+- Tactical round order: (1) player manually controls the lord and directly commanded units; (2) friendly officers automatically command their own regiments; (3) enemy lord/main army acts; (4) enemy officers act. Skip empty phases. Each unit has exactly one commander and acts once per round. Save and resume phase/order progress.
+- Campaign standing orders: reinforce a specified lord and join their command; attack hostile provinces where the officer has a favorable advantage; pursue accepted bounties; defend a province; patrol; scout; raid; replenish from a friendly garrison; hold position. Officers follow normal movement, supply, ownership, siege, and campaign restrictions. No unauthorized war declarations. Report completed, failed or blocked orders; permit cancellation or retasking. Execute after the player's manual actions during season advancement.
+- Recruitment design direction: academy commissions, veteran battlefield promotion, bounty/quest rewards, independent sworn service, defections, and campaign achievement recruitment. Exact unlock and cost rules remain to be designed. Keep existing promotion progression, unique officer portraits, figurines, names, gear and experience. No economy expansion or permanent-lord roster expansion.
+- Apply equivalent officer limits and tactical/campaign behavior to AI, while preserving its existing named permanent lords and army counts.
 
 ## Verification
 
