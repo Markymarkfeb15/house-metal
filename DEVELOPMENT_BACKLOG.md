@@ -1,6 +1,6 @@
 # House Metal — Development Backlog
 
-Last updated: 2026-12-17 (v0.103.6). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
+Last updated: 2026-12-17 (v0.103.7). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
 
 | ID | Status | Requested upgrade |
 | --- | --- | --- |
@@ -19,17 +19,37 @@ Last updated: 2026-12-17 (v0.103.6). Preserve current campaign saves; no economy
 | 013 | Implemented | Rebuilt the large southeastern mountain as an irregular branching ridge system with a prominent summit, asymmetric spurs, gradual green foothills, variable rock and snow shading, and connected valleys. Shared height field drives mesh and castle perches. Existing terrain, province borders, road connections, passes and saves preserved. |
 | 014 | Implemented | Revised per Mark's preference: a large silver-lavender HM monogram on a deep plum brushed background, framed with a double engraved metallic lavender rim and discreet corner flourishes, without a bear, shield, or extra lettering. The app remains titled House Metal. Opaque 180px Apple touch icon, 192/512px web app icons, 32px favicon and standalone manifest; saves unchanged. |
 | 015 | Implemented | After serious defeat recovery, permanent player and AI lords with fewer than 20 surviving soldiers regain a small retinue up to 20 total, using their house’s troop mix within Leadership slots. Surviving soldiers and lord progression remain intact, recruits have zero veteran XP, and a returning lord without an army forms one at a safe friendly settlement. No duplicate rewards or spawn during captivity, tactical battles, sieges, occupation or loss of all friendly land; minor wounds and officers are unchanged. Active serious recoveries in older saves are supported. |
-| 016 | Design requested | Redesign Braxton's specialty and mastery paths; current Shieldwall / Bastion / Counterguard are not satisfying. Mark liked both Iron Champion and Sentinel. Explore a champion + sentinel specialization with two distinct paths; finalize mechanics before changing mastery. |
+| 016 | Implemented | Mark finalized all 12 permanent lords’ specialties and 24 mastery paths. Added the approved player and named rival combat effects, persistent AI paths, level 3/5/7 mastery ranks, combat labels and Blood Price command, saved tactical statuses, and migration of retained/replaced mastery paths without resetting experience. See the finalized roster below. |
 | 017 | Idea — discussion | Explore expanding permanent lord rosters beyond four, with distinct characters and meaningful recruitment, progression and AI parity. Do not change rosters until agreed. |
 
 ## Design candidates (unapproved)
 
-- Braxton as Iron Champion / Sentinel (both directions liked by Mark): one mastery path for duels and counterattacks, another for intercepting attacks and rescuing allied regiments. Exact mechanics pending.
 - Earn additional permanent lords through campaign milestones, alliances, sworn service, or legendary encounters; preserve distinguishable roles and avoid free army spam.
 - Lord rivalries, battle scars and titles; meaningful relationships and rematches.
 - More deliberate diplomacy, including sending envoys and making player-initiated truce proposals.
 - Distinct tactical objectives, night ambushes, holding passes, rescuing allies, and breakouts, with maps generated for the objective.
 - A war journal with turning points, personal lord achievements, and campaign history.
+
+## DEV-016 — Finalized lord roster
+
+Each lord has one base specialty and a choice of two permanent mastery paths (ranks at LV 3/5/7). Listed rank bonuses are ordered I/II/III. Both playable and AI named lords use these rules; AI commanders retain their existing command-regiment representation, use the lord's personal weapon style, and choose a path automatically at LV 3.
+
+| House | Lord | Specialty | Path I | Path II |
+| --- | --- | --- | --- | --- |
+| Metal | Mark | Warlord — 4% attack per nearby engaged allied infantry regiment, max 12%. | Iron Vanguard — nearby allied assault infantry +6/10/14% damage. | War Marshal — coordinated infantry attacks from different sides in the same round +8/12/16% damage. |
+| Metal | Hannah | Battleweaver — magic reduces target attack by 10%, nearby allies gain 5% resistance through opposing turn. | Sanctuary — nearby allies take 6/10/14% less damage. | Stormcaller — 10/20/30% magical splash damage. |
+| Metal | Reuben | Momentum — 4% attack per consecutive victory, max 12%, lost on defeat. | Marauder — flank/rear +10/20/30% damage. | First Blood — first attack +20/30/40% damage. |
+| Metal | Braxton | Thorns — +20% counterattack damage and +10% against lords. | Iron Champion — additional +10/20/30% against lords. | Blood Debt — each hit received empowers next direct attack by 6/10/14%, max 3 stacks. |
+| Stone | Jeff | Royal Guard — infantry with 20+ veteran XP gain +5% attack and 10% resistance. | King’s Blade — adjacent allied infantry empower his melee attacks +10/20/30%. | Lion’s Pride — allied infantry kill grants nearby allied infantry +6/10/14% attack through next round. |
+| Stone | Alicia | Deadeye — +15% bow damage from at least 2 tiles. | Eagle Eye — +1 range and +5/10/15% long-range damage. | Rapid Fire — first shot each round follows up against surviving target for 15/25/35% damage. |
+| Stone | Granite | Harden — 15% damage resistance. | Earthshaker — 10/20/30% splash damage around melee target. | Colossus — +8/15/22% attack with at least 3 enemies within 2 tiles. |
+| Stone | Tavian Stoneward | Iron Guard — Tavian and adjacent braced infantry take 15% less frontal melee damage. | Impaler — +10/20/30% damage against advancing enemies. | Skewer — enemy directly behind melee target takes 20/35/50% damage. |
+| Char | Tyler | Warborn — +3% per completed battle round, max 15%. | Hammerfall — full normal damage and one-tile knockback; +10/20/30% damage if blocked. | Ravager — 10/15/20% lingering damage next round. |
+| Char | Vorrak Ironskull | Skullcrusher — +15% against armored, shielded or braced targets. | Overhead Smash — +15/25/35% damage when attacking without moving. | Executioner — +15/25/35% damage when target below 30% health. |
+| Char | Nyra | Bloodwarden — magical lifesteal 15% of damage. | Siphon — total lifesteal 20/30/40%. | Blood Price — optional 5% max HP sacrifice for next attack +15/25/35% damage. |
+| Char | Garrick | Deathless — survives one fatal hit per battle at 1 health. | Death’s Door — +15/25/35% attack after Deathless for remainder of battle. | Rearguard — once per round adjacent attacker hitting ally receives a 30/45/60% damage retaliation. |
+
+Compatible legacy path IDs (Mark Iron Vanguard, Hannah Sanctuary/Stormcaller) retain their ranks. Retired paths reopen for selection at the current level; existing XP, equipment, troops and save slots are unchanged. The combat forecast shows primary damage/counterattack and identifies that follow-up effects resolve during combat. Named AI lords use their own weapon even if the command regiment's troop type differs; troop distribution remains tied to the original regiment. Special damage modifiers are multiplicatively combined with safety caps; reactions and splash do not recursively trigger themselves.
 
 ## Verification
 
@@ -49,4 +69,5 @@ Last updated: 2026-12-17 (v0.103.6). Preserve current campaign saves; no economy
 - v0.103.4: revised the icon to the requested minimal HM monogram; visually tested at 470, 180, 90 and 60 pixels under a rounded mask. All four PNG dimensions and opacity verified, cache-busted icon references, both inline scripts parse. Existing saves and mechanics are unchanged; installed iOS shortcuts may retain the previous icon.
 - v0.103.5: per Mark, added a fine double metallic border and corner flourishes to the HM monogram; inspected at 470, 180, 90 and 60 pixels, verified all four PNG dimensions and opaque RGB. The app title, campaign saves and rules remain unchanged.
 - v0.103.6: 328 passing assertions across all three playable campaign configurations and all rival house slots: recovery timer, house-specific composition, Leadership limits, existing army IDs and survivor/veteran XP preservation, no repeat after save/reload, capture/release, safe-return restrictions, active recovery migration and minor wound exclusion. Normal season advancement verified with a real Mark defeat/recovery and local save. Both inline scripts parse.
+- v0.103.7: 399 passing automated combat, rank, identity, AI, and save-migration assertions across Metal, Stone and Char; all 24 mastery paths tested for player/AI behavior, including alternate-weapon AI command regiments, full-damage knockback/open and blocked, lingering wounds, range, pierce/splash, blood price, lifesteal, deathless, reaction guards, preserved XP and one permanent path selection. Actual generated tactical battles advanced one enemy round and one campaign season for each playable house under a mocked browser/animation environment. Both inline scripts parse. Live iPhone feel and balance remain to be playtested.
 - iPhone/live rendering and deployment should be checked by playtesting.
