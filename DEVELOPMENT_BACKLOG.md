@@ -1,6 +1,6 @@
 # House Metal — Development Backlog
 
-Last updated: 2026-12-17 (v0.102.6). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
+Last updated: 2026-12-17 (v0.102.7). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
 
 | ID | Status | Requested upgrade |
 | --- | --- | --- |
@@ -10,8 +10,8 @@ Last updated: 2026-12-17 (v0.102.6). Preserve current campaign saves; no economy
 | 004 | Implemented | Near-square battlefield deployment zones, scaled to regiment counts and terrain. Keep ranged units sheltered and no opposing-zone overlap. |
 | 005 | Implemented | Bounty completion notification showing emblem, completing lord, rewards, removal of active marker, event history, and victory sound. |
 | 006 | Implemented | Soldiers wear stronger house colors and painted chest/tabard, shield and saddlecloth insignias on battle maps. Metal bears, Stone gold lions and Char red suns; brigands retain distinct unmarked gear. |
-| 007 | Pending | Improve lord battlefield models to the quality of brigand heroes. |
-| 008 | Pending | Mark's face remains visible with his helmet on. |
+| 007 | Implemented | New textured battlefield models for all 12 permanent lords of Metal, Stone and Char, using the brigand heroes' detailed art direction. Generic procedural AI commanders remain unchanged. |
+| 008 | Implemented | Mark's open-faced Minotaur helm with two curved bull horns exposes his eyes, nose, mouth and beard in both the battlefield sprite and 3D campaign map model. |
 | 009 | Pending | House heraldry: House Metal bear, House Stone lion, House Char red sun. Troops now use these symbols (006); extend across banners, castles and interfaces. |
 | 010 | Pending | Interprovince troop transfers take time based on distance. |
 | 011 | Review | Verify playable Mark, Jeff, and Tyler campaigns, separate saves and faction-specific starts; initial selection already exists. |
@@ -39,4 +39,5 @@ Last updated: 2026-12-17 (v0.102.6). Preserve current campaign saves; no economy
 - v0.102.4: 160 generated battle scenarios / 320 opposing deployment footprints; no capacity, overlap, or invalid-spawn test failures. Existing initialized tactical saves remain unchanged.
 - v0.102.5: tested eligible bounty payout, multi-contract notice, repeat/withdrawal/loss/ineligible-raid guards, correct gold and XP, history, persistent notice queue and dismissal.
 - v0.102.6: 84 revised transparent troop sprites across 12 houses and 7 types; decoded and visually inspected at tactical scale, unchanged image bounds, brigand assets unchanged; 339 passing faction-routing assertions across Metal, Stone and Char campaigns, including unknown-house fallbacks. All scripts parse.
+- v0.102.7: visually inspected 12 transparent 320px lord sprites at battlefield scale; isolated alpha gutters verified, existing portraits and brigands retained; 150 passing hero/rival/portrait/markup routing assertions across all three campaigns; open-face Minotaur geometry rendered with the actual campaign canvas functions from the front and map angle; both scripts parse, save routines unchanged. Generic non-playable-house procedural lord art remains unchanged.
 - iPhone/live rendering and deployment should be checked by playtesting.
