@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "House Metal",
+  "short_name": "House Metal",
+  "description": "Medieval fantasy strategy and tactical battles.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#151d25",
+  "theme_color": "#201a2a",
+  "icons": [
+    {
+      "src": "./icons/house-metal-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/house-metal-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
