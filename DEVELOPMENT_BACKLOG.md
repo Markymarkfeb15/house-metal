@@ -1,6 +1,6 @@
 # House Metal — Development Backlog
 
-Last updated: 2026-12-17 (v0.103.7). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
+Last updated: 2026-12-17 (v0.104.1). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
 
 | ID | Status | Requested upgrade |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ Last updated: 2026-12-17 (v0.103.7). Preserve current campaign saves; no economy
 | 015 | Implemented | After serious defeat recovery, permanent player and AI lords with fewer than 20 surviving soldiers regain a small retinue up to 20 total, using their house’s troop mix within Leadership slots. Surviving soldiers and lord progression remain intact, recruits have zero veteran XP, and a returning lord without an army forms one at a safe friendly settlement. No duplicate rewards or spawn during captivity, tactical battles, sieges, occupation or loss of all friendly land; minor wounds and officers are unchanged. Active serious recoveries in older saves are supported. |
 | 016 | Implemented | Mark finalized all 12 permanent lords’ specialties and 24 mastery paths. Added the approved player and named rival combat effects, persistent AI paths, level 3/5/7 mastery ranks, combat labels and Blood Price command, saved tactical statuses, and migration of retained/replaced mastery paths without resetting experience. See the finalized roster below. |
 | 017 | Core shipped v0.103.8; v0.103.9 Leadership cap; v0.104.0 stat overhaul — follow-up verification and AI parity pending | Expand commissioned officers (not permanent lord rosters). Lieutenants: max 40 soldiers / 1 troop type; captains: 65 / 2; generals: 100 / 3. Attach officers and their own detachments to permanent lords; independent officer engagements are auto-resolve only. Add distinct player-lord, player-officer, enemy-lord/main, enemy-officer tactical phases and autonomous campaign standing orders. Preserve original 12 permanent lords, existing saves and veteran experience; apply equivalent rank restrictions and officer systems to AI. See DEV-017 design below. |
+| 018 | Implemented v0.104.1 | Minimize and restore the campaign map's upper-right zoom/settings panel. The compact row keeps previous/next province and the province name/inspection accessible, preserves zoom and pan, closes open settings, and remembers the device's UI preference independently of campaign saves. |
 
 ## Design candidates (unapproved)
 
@@ -50,7 +51,7 @@ Each lord has one base specialty and a choice of two permanent mastery paths (ra
 
 Compatible legacy path IDs (Mark Iron Vanguard, Hannah Sanctuary/Stormcaller) retain their ranks. Retired paths reopen for selection at the current level; existing XP, equipment, troops and save slots are unchanged. The combat forecast shows primary damage/counterattack and identifies that follow-up effects resolve during combat. Named AI lords use their own weapon even if the command regiment's troop type differs; troop distribution remains tied to the original regiment. Special damage modifiers are multiplicatively combined with safety caps; reactions and splash do not recursively trigger themselves.
 
-## DEV-017 — Officer command and autonomous detachments (design, not yet implemented)
+## DEV-017 — Officer command and autonomous detachments (core shipped; follow-up pending)
 
 Mark clarified that this request is about lieutenants, captains and generals, not expanding the original twelve permanent lords.
 
@@ -142,4 +143,5 @@ Captain requires level 3, 3 victory credits and at least one independent victory
 - v0.103.8: 126 automated assertions across Metal, Stone and Char using simulated DOM/canvas/localStorage: hard troop and type caps, legacy reduction, transfer conservation and veteran XP, attachment, individual tactical squad IDs and exact survivors, merit and duplicate-award guard, frontier and neutral rescue exclusion, roster output, phase progression/resume, replenishment, AI academy recruitment and rank limits, AI migration isolation and merits, and season advancement. Both inline scripts parse. Live iPhone and the AI parity items listed above remain unverified.
 - v0.103.9: 84 passing simulated campaign assertions across Metal, Stone and Char: thresholds, manual pairing and join restrictions, tactical cap, UI, Leadership progression, waiting orders, overflow migration, troop/XP conservation, active tactical save preservation, persisted state and rival parity. Both inline scripts parse. Live mobile layout remains unverified.
 - v0.104.0: 655 automated assertions (615 progression/combat/AI/compatibility, 30 statistical roll distributions, full tactical rounds and season progression, 10 Rapid Fire and Hammerfall integration) across Metal, Stone and Char. Verified two distinct weighted automatic points, nonrepeat, persistent free allocation, AI growth, officer power, accuracy floors/ceilings, criticals, follow-up limits, armor, rally and morale, no Speed movement change, no repeat saved roll, ordinary-regiment hit rules, pre-update tactical compatibility, plus both inline scripts parse. 6,000 simulated hit rolls exercised. Live mobile presentation and balance remain unverified.
+- v0.104.1: 87 automated assertions across Metal, Stone and Char with simulated DOM/canvas/localStorage, covering minimize/restore, accessibility labels, saved UI preference, retained province navigation, wraparound, no unintended march order, tactical guard, zoom/pan preservation, and unchanged campaign state. Both inline scripts parse. Browser layout verification could not run because the local Chromium binary was unavailable; live iPhone playtesting remains pending.
 - iPhone/live rendering and deployment should be checked by playtesting.
