@@ -1,6 +1,6 @@
 # House Metal — Development Backlog
 
-Last updated: 2026-12-18 (v0.104.29; backlog-only update: DEV-038 House Vein brief and draft, DEV-039 corrected Glenn brief). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
+Last updated: 2026-12-18 (v0.104.29; backlog-only update: DEV-038 House Vein brief and approved roster, DEV-039 corrected Glenn brief). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
 
 | ID | Status | Requested upgrade |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ Last updated: 2026-12-18 (v0.104.29; backlog-only update: DEV-038 House Vein bri
 | 035 | Design pending | Governor system: all governors should be elderly characters. Discuss governor questions, acquisition, roles and mechanics before implementation. |
 | 036 | Pending | Add a massive volcano to Kyle's island, comparable in scale to the existing large mountain. Visual landmark; gameplay effects undecided. |
 | 037 | Pending | Refine Kyle's island geography to match Mark's supplied sketch, add dead and white trees throughout and mountains west of his main province, start Fenrik with Kyle in the castle province, and move Tyler farther west. Consult original sketch before changing geography. |
-| 038 | Pending — priority 1 (next dev) | Austin Lindsay, House Vein, fifth playable house in an unclaimed territory on Kyle's island. Trickster/Rogue archetype: athletic (5'8"), mischievous, playful, but quiet and sharp when being deceitful; comes from money, loves rocks, ambitious. Wife Ashley Lindsay is a lord (replaces the Bree concept); son Jack appears in the story only. Supporting lords Edwin Marlowe (mace; old, unhurried elder) and Gerald Whitlock (sword; old-money General/mentor, low mobility, high defense) are not Austin's family; Mark approved these invented surnames. House Vein's fortune comes from the gem-and-mineral trade. Placeholder art until real portraits and sprites are supplied. Specialties, mastery paths and weapon pairs are drafted for Mark's approval (see DEV-038 draft below); do not implement until approved. |
+| 038 | Pending — priority 1 (next dev) | Austin Lindsay, House Vein, fifth playable house in an unclaimed territory on Kyle's island. Trickster/Rogue archetype: athletic (5'8"), mischievous, playful, but quiet and sharp when being deceitful; comes from money, loves rocks, ambitious. Wife Ashley Lindsay is a lord (replaces the Bree concept); son Jack appears in the story only. Supporting lords Edwin Marlowe (mace; old, unhurried elder) and Gerald Whitlock (sword; old-money General/mentor, low mobility, high defense) are not Austin's family; Mark approved these invented surnames. House Vein's fortune comes from the gem-and-mineral trade. Placeholder art until real portraits and sprites are supplied. Specialties, mastery paths and weapon pairs approved 2026-12-18 (see DEV-038 finalized roster below); ready to implement. |
 | 039 | Pending — priority 2 | Glenn Pearce, House Shade (not Ash), Brawler/Warrior archetype; no estranged-friend or grown-apart storyline. Good athlete (5'10"), MMA, blunt, too distrusting of other cultures, going through a divorce, son Kai, loves to cook. Lineage: step-brother Dale Pearce (lance; families blended when they were kids) is even-tempered where Glenn is blunt and has quietly become the family's glue during the divorce, helping raise Kai despite sharing no Pearce blood. Glenn's wife Ryan Gutters (bow; not Renee; reverting to her maiden name during the split) and her brother Rhys Gutters (sword), who has firmly taken Ryan's side and openly dislikes Glenn; ongoing, unresolved custody-and-loyalty tension over Kai. Corrected brief received 2026-12-18. Open before implementation: Glenn's weapon pair, specialties/mastery paths, house seat and colors/heraldry, whether Ryan and Rhys belong to House Shade or a rival house, Kai's in-game role; avoid inventing unresolved mechanics. |
 | 040 | Pending — high-priority UI | Replace all native browser alert, confirm and prompt dialogs with themed in-game interfaces, including permanent mastery selection, troop dismissal, purchases, transfers and season confirmation wherever applicable. Dark medieval styling, gold borders, house accents, dimmed background, clear consequences and distinct cancel/confirm controls; mobile-safe touch targets and cancellation without mutation. Audit all call sites and verify no native dialogs remain. Preserve existing saves and action rules. |
 
@@ -58,17 +58,17 @@ Last updated: 2026-12-18 (v0.104.29; backlog-only update: DEV-038 House Vein bri
 - Distinct tactical objectives, night ambushes, holding passes, rescuing allies, and breakouts, with maps generated for the objective.
 - A war journal with turning points, personal lord achievements, and campaign history.
 
-## DEV-038 — House Vein draft (awaiting Mark's approval)
+## DEV-038 — House Vein finalized roster (approved by Mark 2026-12-18)
 
-Proposed 2026-12-18. Not approved; do not implement until Mark signs off. Rank bonuses are ordered I/II/III.
+Approved question by question on 2026-12-18. Rank bonuses are ordered I/II/III.
 
-House Vein: dark slate and copper; cracked geode with crystals as the emblem; fortune from the gem-and-mineral trade.
+House Vein: dark slate and copper; cracked geode with crystals as the emblem; fortune from the gem-and-mineral trade. Troops: a standard roster in the style of the other houses (no special culture). Fifth playable house in an unclaimed territory on Kyle's island, five starting provinces, AI-controlled when not chosen; Jack is story-only; existing campaigns unchanged, new campaigns only. Placeholder art until real portraits and sprites are supplied.
 
 | Lord | Weapons (primary / secondary) | Specialty | Path I | Path II |
 | --- | --- | --- | --- | --- |
-| Austin Lindsay | Shortsword (follow-ups) / Sling (range 3, stagger) | Cheap Shot — +15% damage against an enemy that has already attacked this round. | Feint — enemy counterattacks against Austin deal 15/25/35% less damage. | Gem Cutter — +5/10/15 percentage points critical chance. |
-| Ashley Lindsay | Bow (range 3) / Dagger | Watchful — +15% counterattack damage against an enemy attacking an adjacent ally. | Volley — 10/20/30% splash damage. | Steady Aim — +5/10/15% damage when she has not moved this round. |
-| Edwin Marlowe | Mace / Walking Staff (stagger) | Unhurried — +10% damage and resistance when he has not moved this round. | Old Stone — adjacent allies that also have not moved take 6/10/14% less damage. | Long Memory — +5/10/15% damage against enemies that hit him earlier in the battle. |
+| Austin Lindsay | Shortsword (follow-ups) / Sling (range 3, stagger) | Cheap Shot — +15% damage against an enemy that has already attacked this round. | Feint — enemy counterattacks against Austin deal 15/25/35% less damage. | Backstab — +10/20/30% damage from the flank or rear. |
+| Ashley Lindsay | Crossbow / Dagger | Armor Piercer — crossbow bolts ignore 15% of the target's resistance. | Volley — 10/20/30% splash damage. | Steady Aim — +5/10/15% damage when she has not moved this round. |
+| Edwin Marlowe | Mace / Walking Staff (stagger) | Unhurried — +10% damage and resistance when he has not moved this round. | Elder's Counsel — adjacent allies +5/10/15% resistance. | Long Memory — +5/10/15% damage against enemies that hit him earlier in the battle. |
 | Gerald Whitlock | Longsword (counter bonus) / Halberd (range 2) | Mentor — adjacent allied regiments earn +25% veteran XP from kills. | Old Guard — 6/10/14% less damage per adjacent ally, max 2. | Steady Hand — adjacent allies +6/10/14% accuracy. |
 
 ## DEV-016 — Finalized lord roster
