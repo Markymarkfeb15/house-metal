@@ -4176,7 +4176,7 @@ function sculptCampaignNoble(face,box,cone,oval,limb,style,gear,stride){if(style
 const campaignLordCache=new Map();
 function campaignLordModel(g,owner,name,x,y,step=0,angle=-.48,variant=0,officerProfile=null){
  // Keep campaign geometry coherent with scenery and render close zoom in high resolution.
- const officer=officerProfile||(owner===0&&S.heroes[name]?.officer?S.heroes[name]:null),gear=officer?.gear||S.heroes[name]?.gear||{},ratio=mapZoom>=8?5:3, key=[ratio,owner,name,gear.armor||0,gear.weapon||0,officerRankIndex(officer||S.heroes[name]),variant,Math.round(angle*4),Math.sign(step)].join(':')+(metalMapFlag(owner)?':metalCrest':'')+(officer?':officer:'+officerAppearance(officer,owner)+':'+officer.troopType:'');
+ const officer=officerProfile||(owner===0&&S.heroes[name]?.officer?S.heroes[name]:null),gear=officer?.gear||S.heroes[name]?.gear||{},ratio=mapZoom>=8?5:3, key=[ratio,owner,name,gear.armor||0,gear.weapon||0,officerRankIndex(officer||S.heroes[name]),variant,Math.round(angle*4),Math.sign(step)].join(':')+(metalMapFlag(owner)?':metalCrest':'')+(officer?':officer:'+officerAppearance(officer,owner)+':'+officer.troopType+':house:'+actualHouseId(owner):'');
  let layer=campaignLordCache.get(key);
  if(!layer){
  const heraldryDecals=[];
