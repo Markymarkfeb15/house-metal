@@ -197,6 +197,48 @@ check('troop reserves', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
+check('wizard advisor', async () => {
+  const { ctx, page, problems } = await openGame();
+  const card = `(()=>{let c=document.getElementById(S.tactical?'advisorBattleCard':'advisorCard');return c&&!c.hidden?c.querySelector('.advisorHead strong')?.textContent:''})()`;
+  const press = `(label=>{let b=[...document.querySelectorAll('#advisorCard button,#advisorBattleCard button,#advisorSettings button')].find(b=>b.textContent.trim()===label);if(!b)throw Error('no advisor button '+label);b.click()})`;
+  const res = await page.evaluate(async ({ card, press }) => {
+    const title = () => eval(card), click = eval(press), bad = [];
+    await hm.newCampaign(0); await hm.wait(300);
+    if (title() !== 'Shall I teach you the realm?') bad.push('no welcome: ' + title());
+    if (!document.querySelector('#advisorAvatar img')?.src.startsWith('data:image/webp')) bad.push('wizard portrait missing');
+    click('Begin lessons'); await hm.wait(200);
+    if (title() !== 'Survey your castle') bad.push('first lesson: ' + title());
+    castleOverview(playerCapital()); await hm.wait(200);
+    if (title() !== 'Order a construction') bad.push('castle lesson did not complete: ' + title());
+    let i = buildings.findIndex((_, k) => buildingUpgradeInfo(S.p[sel], k).blockers.length === 0); build(i); await hm.wait(100);
+    if (title() !== 'Train new soldiers') bad.push('build lesson did not complete: ' + title());
+    if (S.advisor !== undefined || JSON.stringify(S).includes('Master Orrin')) bad.push('advisor data leaked into the campaign save');
+    closePanel(); click('Turn off advisor'); await hm.wait(200);
+    if (!document.getElementById('advisorAvatar').hidden || title()) bad.push('advisor still visible when off');
+    return { bad };
+  }, { card, press });
+  await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => typeof advisorState === 'function', null, { timeout: 60000 }); await page.evaluate(HELPERS);
+  const res2 = await page.evaluate(async ({ card, press }) => {
+    const title = () => eval(card), click = eval(press), bad = [];
+    if (advisorState().on || !document.getElementById('advisorAvatar').hidden) bad.push('off setting not kept after reload');
+    toggleAdvisor(); await hm.wait(200);
+    if (title() !== 'Train new soldiers') bad.push('progress lost after off/on: ' + title());
+    openRealmMenu(); await hm.wait(100);
+    if (!document.querySelector('.advisorTile')) bad.push('council advisor tile missing');
+    openAdvisorSettings(); click('Skip lessons'); await hm.confirm(); await hm.wait(200);
+    if (!advisorState().skipped || advisorState().steps.build !== true) bad.push('skip lost completed lessons');
+    closePanel(); S.armies.find(x => x.owner === 0).units[0] += 4000; render(); await hm.wait(200);
+    if (net() >= 0 || title() !== 'The treasury is bleeding') bad.push('no warning for negative income: ' + title() + ' (net ' + net() + ')');
+    click('Understood'); await hm.wait(200);
+    if (title() !== 'The granaries are emptying') bad.push('no warning for food shortfall: ' + title());
+    return { bad };
+  }, { card, press });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length && !res2.bad.length, [...res.bad, ...res2.bad].join(' | '));
+});
+
 // ---------- DEV-035. Governors: recruitment, management UI, authority, defense and escape ----------
 check('local nobility and progressive governors', async () => {
   const { ctx, page, problems } = await openGame();
