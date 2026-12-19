@@ -9,7 +9,7 @@
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - troop reserves keep their experience and cost half pay
-- the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, and a new player can finish every lesson by tapping only where he points
+- the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, a new player can finish every lesson by tapping only where he points, and his season forecast names exactly the provinces the AI then attacks without changing the campaign
 - saves from older versions (in `tests/fixtures`) load with every province owner and lord intact
 
 Run it before pushing a change:
