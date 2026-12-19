@@ -197,6 +197,60 @@ check('troop reserves', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- DEV-035. Governors: recruitment, management UI, authority, defense and escape ----------
+check('local nobility and progressive governors', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], cap = playerCapital(), t = territoryOf(cap);
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    check(new Set(governorPortraitArt).size === 54, 'governor portrait roster incomplete');
+    for (let turn = 1; turn <= 3; turn++) {
+      S.turn = turn; governorSeasonStart();
+      if (turn < 3) check(!governorRecords().some(g => g.owner === 0), 'noble emerged before third eligible season');
+    }
+    let g = governorRecords().find(x => x.owner === 0);
+    if (!g) return { bad: [...bad, 'no local noble after three seasons'] };
+    check(g.age >= 60 && g.status === 'candidate', 'noble should be an elderly candidate');
+    check(governorRecords().some(x => x.owner !== 0 && x.status === 'appointed'), 'AI governors not appointed');
+    openRoyalPanel('Governors'); await hm.wait(200);
+    check(!!document.querySelector('.governorCard .governorPortrait'), 'governor portrait missing from council');
+    governorAssign(g.id, cap); await hm.wait(150);
+    check(g.status === 'appointed' && g.home === cap && governorCoverage(g).length === 1, 'level 1 appointment or coverage incorrect');
+    check(governorBenefits(cap).income > 0 && governorBuildCost(S.p[cap],0) < buildings[0][1]*(S.p[cap].b[0]+1), 'economy/build bonus absent');
+    const initial = g.stats.slice(); governorEarn(g, governorGoal(g), 'test advancement');
+    check(g.level === 2 && g.statPoints === 1 && g.stats.reduce((n,v,i)=>n+v-initial[i],0) === 2, 'hybrid growth incorrect');
+    const first = g.lastGrowth.join(','); governorEarn(g, governorGoal(g), 'test advancement');
+    check(g.level === 3 && g.lastGrowth.join(',') !== first && g.statPoints === 2, 'growth repeated or mastery level missing');
+    const before = g.stats[0]; governorChooseStat(g.id,0);
+    check(g.stats[0] === before+1 && g.statPoints === 1, 'discretionary stat failed');
+    governorChooseMastery(g.id,0); await hm.confirm();
+    check(g.mastery === 0, 'mastery selection failed');
+    governorChooseMastery(g.id,1); check(g.mastery === 0, 'mastery was not permanent');
+    const second = governorCoverage(g)[1];
+    check(governorCoverage(g).length === 2 && governorShare(g,second) === .5, 'level 3 secondary seat strength incorrect');
+    const battle = { target: cap, defensive: true, log: [] }; governorBattleSnapshot(battle);
+    check(battle.governorSupport?.id === g.id && governorBattleBenefit(battle,{side:0},'defense') > 0 && governorBattleBenefit(battle,{side:1},'defense') === 0 && governorBattleBenefit(battle,{side:0,hero:'Mark'},'defense') === 0, 'defensive command applied to wrong units');
+    const field = { target: cap, field: true, log: [] }; governorBattleSnapshot(field);
+    check(!field.governorSupport, 'governor support leaked into field battle');
+    const defenses = g.defenses; governorVictoryXP(battle,true); governorVictoryXP(battle,true);
+    check(g.defenses === defenses + 1,'defense award not once-only');
+    g.level=5; check(governorCoverage(g).length === 3,'level 5 authority incorrect');
+    g.level=7; check(governorCoverage(g).length === t.members.length && governorShare(g,second) === .75,'level 7 authority incorrect');
+    g.level=10; check(governorShare(g,second) === 1,'level 10 authority incorrect');
+    S.p[cap].owner=1; governorSweep();
+    check(g.status === 'available' && g.home === null && g.level === 10 && g.mastery === 0,'defeated governor did not escape with progress');
+    check(g.haven >= 0 && S.p[g.haven].owner === 0,'escape refuge not friendly');
+    governorAssign(g.id,g.haven); check(g.status === 'appointed','escaped governor cannot be reassigned');
+    save(); const snapshot=JSON.parse(localStorage.getItem(campaignSlot(0)));
+    check(snapshot.localGovernors.some(x=>x.id===g.id && x.mastery===g.mastery && x.home===g.home && x.level===g.level),'save lost governor progression');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
 // ---------- 7. Old saves load with every province owner preserved ----------
 const fixtureDir = path.join(root, 'tests', 'fixtures');
 for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter(f => f.endsWith('.json.gz')).sort() : []) {
