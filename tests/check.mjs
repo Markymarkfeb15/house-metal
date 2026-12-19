@@ -152,10 +152,20 @@ check('tactical battle flow', async () => {
     if (t.deploying) bad.push('still deploying');
     let lord = t.units.find(u => u.hero === 'Mark'); selectedUnit = lord.id; renderTactical(); await hm.wait(200);
     if (document.querySelectorAll('.weaponCompare .weaponCard').length < 2) bad.push('weapon cards missing');
+    const srcBefore = tacticalTile(lord.x,lord.y)?.querySelector('.battleSprite')?.getAttribute('src');
+    switchLordWeapon(); await hm.wait(150);
+    const srcAfter = tacticalTile(lord.x,lord.y)?.querySelector('.battleSprite')?.getAttribute('src');
+    if (lord.lordWeaponSlot !== 1 || !srcBefore || srcBefore === srcAfter || srcAfter !== secondaryWeaponArt.Mark.sprite) bad.push('switch did not update Mark’s in-hand art');
+    if (weaponCanSwitch(t,lord)) bad.push('weapon switch cooldown missing');
     let mine = alive(t).filter(u => u.side === 0 && !u.hero && !u.officerArmyId).slice(0, 2);
     if (mine.length === 2) { selectedUnit = null; battleGroup = []; inspectedBattleTile = null; await battleTap(mine[0].x, mine[0].y); await battleTap(mine[1].x, mine[1].y); if (battleGroupUnits(t).length !== 2) bad.push('group select failed'); battleGroup = []; selectedUnit = null; }
     let round = t.round; await enemyTurn(); await hm.wait(500);
     if (S.tactical === t && t.round !== round + 1) bad.push('enemy turn did not finish (round ' + t.round + ')');
+    if (S.tactical === t && lord.n > 0 && !lord.routed && !lord.waiting && weaponCanSwitch(t,lord)) {
+      selectedUnit = lord.id; renderTactical(); switchLordWeapon(); await hm.wait(150);
+      const restored = tacticalTile(lord.x,lord.y)?.querySelector('.battleSprite')?.getAttribute('src');
+      if (lord.lordWeaponSlot !== 0 || restored !== srcBefore) bad.push('switch back did not restore primary art');
+    }
     let pos = alive(t).map(u => u.x + ',' + u.y); if (new Set(pos).size !== pos.length) bad.push('units stacked on one tile');
     if (S.tactical) { retreatTactical(); await hm.confirm(); await hm.wait(1500); }
     if (S.tactical) bad.push('withdraw did not end the battle');
@@ -199,7 +209,14 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
       // Unclaimed land was house 13 (schema 3) or 14 (schema 4); it is now NEUTRAL.
       let oldNeutral = old.factionSchema === 3 ? 13 : old.factionSchema === 4 ? 14 : NEUTRAL;
       let moved = old.p.map((p, i) => (p.owner === oldNeutral ? NEUTRAL : p.owner) === S.p[i].owner ? null : S.p[i].name).filter(Boolean);
-      let lords = Object.keys(old.heroes).filter(n => !S.heroes[n]);
+      // Approved identity replacement: verify Mordren inherits Edwin's record rather than counting the intentional rename as a loss.
+      const currentLordName = n => n === 'Edwin Marlowe' ? 'Mordren Hollow' : n;
+      let lords = Object.keys(old.heroes).filter(n => !S.heroes[currentLordName(n)]);
+      if (old.heroes['Edwin Marlowe']) {
+        const before = old.heroes['Edwin Marlowe'], after = S.heroes['Mordren Hollow'];
+        if (!after || after.name !== 'Mordren Hollow' || after.level !== before.level || (before.xp != null && after.xp !== before.xp) || S.heroes['Edwin Marlowe']) lords.push('Mordren Hollow (migration did not retain identity/progress)');
+        if (S.armies.some(a => a.commander === 'Edwin Marlowe')) lords.push('Mordren Hollow (stale army commander)');
+      }
       let errs = await hm.seasons(1);
       return { house: S.playerHouse, schema: S.factionSchema, turn: [old.turn, S.turn], moved, lords, errs };
     }, { old: fx.save, h });
