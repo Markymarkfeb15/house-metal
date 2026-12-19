@@ -5688,13 +5688,82 @@ function drawMetalMassif(){
  ctx.restore();
 }
 
+// DEV-036: Ashenhold's volcanic landmark uses the same projected terrain mesh as the Metal massif.
+// This is presentation only: the underlying province terrain, roads and movement never change.
+const volcanoMeshCache=new Map();
+function ashborneVolcanoSite(){
+ const p=geom.centers[ASHBORNE_SEAT];
+ // Set the cone west of the castle, leaving the road and commander markers in the foreground.
+ return {x:p.x-23,y:p.y+10};
+}
+function ashborneVolcanoSample(x,y,site){
+ const u=(x-site.x)/(x>site.x?31:38),v=(y-site.y)/31,a=Math.atan2(v,u);
+ const r=Math.hypot(u,v)/(1+.075*Math.sin(a*5+.8)+.045*Math.cos(a*9-1)+.035*Math.sin(a*13));
+ if(r>=1)return {z:0,r,a};
+ // Broad, branching basalt slopes and a recessed caldera with a very high rocky rim.
+ let flutes=.88+.12*Math.cos(a*9+3*r)+.055*Math.cos(a*17-4*r);
+ let z=r<.255?53+9*massifSmooth((r-.13)/.125):62*Math.pow(1-(r-.255)/.745,1.38)*flutes;
+ z*=1+.018*Math.sin(x*1.14+y*.82)+.022*Math.cos(x*.57-y*1.13);
+ return {z:Math.max(0,z),r,a};
+}
+function ashborneVolcanoMesh(step,site){
+ const key=[site.x,site.y,step].join(':');if(volcanoMeshCache.has(key))return volcanoMeshCache.get(key);
+ const nx=Math.ceil(84/step),ny=Math.ceil(72/step),verts=[],faces=[];
+ for(let iy=0;iy<=ny;iy++){
+  const row=[],y=site.y-36+72*iy/ny;
+  for(let ix=0;ix<=nx;ix++){const x=site.x-42+84*ix/nx;row.push({x,y,...ashborneVolcanoSample(x,y,site)})}
+  verts.push(row);
+ }
+ function tri(a,b,c){
+  const z=(a.z+b.z+c.z)/3;if(z<.075)return;
+  const ux=b.x-a.x,uy=b.y-a.y,uz=b.z-a.z,vx=c.x-a.x,vy=c.y-a.y,vz=c.z-a.z;
+  let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;if(nz<0){nx=-nx;ny=-ny;nz=-nz}
+  const l=Math.hypot(nx,ny,nz)||1,x=(a.x+b.x+c.x)/3,y=(a.y+b.y+c.y)/3,s=ashborneVolcanoSample(x,y,site);
+  faces.push({v:[a,b,c],z,light:(nx*-.49+ny*-.53+nz*.70)/l,r:s.r,a:s.a,variation:.045*Math.sin(x*.64+y*.43)+.025*Math.cos(x*1.1-y*.76),depth:y});
+ }
+ for(let iy=0;iy<ny;iy++)for(let ix=0;ix<nx;ix++){
+  const a=verts[iy][ix],b=verts[iy][ix+1],c=verts[iy+1][ix+1],d=verts[iy+1][ix];
+  if((ix+iy)%2){tri(a,b,d);tri(b,c,d)}else{tri(a,b,c);tri(a,c,d)}
+ }
+ faces.sort((a,b)=>a.depth-b.depth);volcanoMeshCache.set(key,faces);return faces;
+}
+function ashborneVolcanoColor(f,winter){
+ const r=f.r,a=f.a,rock=massifSmooth(f.z/14),ground=winter?[147,151,132]:[108,123,88];
+ const basalt=[104,96,90],shade=.77+.32*f.light+f.variation;
+ let rgb=ground.map((v,i)=>(v+(basalt[i]-v)*rock)*shade);
+ // Molten caldera, dark crust around its lip, and two narrow cooling lava runs.
+ const angleGap=(a,b)=>Math.abs(Math.atan2(Math.sin(a-b),Math.cos(a-b)));
+ const runA=angleGap(a,.92+.23*Math.sin(r*11)),runB=angleGap(a,2.42+.17*Math.cos(r*13));
+ const channelA=massifSmooth((.095-runA)/.055)*massifSmooth((.84-r)/.10),channelB=massifSmooth((.080-runB)/.05)*massifSmooth((.66-r)/.13);
+ const lava=r<.135?1:r<.235?0:Math.max(channelA,channelB)*(.82+.13*Math.sin(r*54+a*3));
+ const scorch=r<.255?1:r<.83&&Math.min(runA,runB)<.13? .30:0;
+ if(scorch)rgb=rgb.map((v,i)=>v*(1-scorch*.3)+[83,42,29][i]*scorch*.22);
+ if(lava){let hot=r<.135?[247,142+24*Math.sin(a*9+r*40),37]:[212,91+29*Math.sin(r*45),23];rgb=rgb.map((v,i)=>v*(1-lava)+hot[i]*lava)}
+ return rgb.map(v=>Math.max(0,Math.min(255,Math.round(v))));
+}
+function drawAshborneVolcano(){
+ const site=ashborneVolcanoSite(),poly=geom.polys[ASHBORNE_SEAT];if(!poly)return;
+ const bounds={x0:site.x-42,x1:site.x+42,y0:site.y-66,y1:site.y+36};
+ if(frameBounds&&(frameBounds.x1<bounds.x0||frameBounds.x0>bounds.x1||frameBounds.y1<bounds.y0||frameBounds.y0>bounds.y1))return;
+ const step=mapZoom>=10?.7:mapZoom>=4.5?.95:1.5,faces=ashborneVolcanoMesh(step,site),winter=landscapeSeason()===3;
+ ctx.save();pathProvince(poly);ctx.clip();
+ for(const f of faces){
+  const alpha=massifSmooth(f.z/5.5);if(alpha<.003)continue;
+  const rgb=ashborneVolcanoColor(f,winter);
+  ctx.beginPath();f.v.forEach((p,i)=>i?ctx.lineTo(p.x,p.y-p.z*.60):ctx.moveTo(p.x,p.y-p.z*.60));ctx.closePath();
+  ctx.fillStyle='rgba('+rgb.join(',')+','+alpha.toFixed(3)+')';ctx.fill();
+  if(alpha>.94){ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=mapZoom>=4.5?.12:.20;ctx.stroke()}
+ }
+ ctx.restore();
+}
+
 function ownershipTintOpacity(p,zoom=mapZoom){if(!p||p.owner===NEUTRAL)return 0;let close=zoom>=4.5,mid=zoom>=3;return p.terrain==='mountain'?(close?.07:mid?.11:.16):(close?.12:mid?.17:.25)}
 function drawOwnershipTint(){ctx.save();for(let i=0;i<S.p.length;i++){let p=S.p[i],opacity=ownershipTintOpacity(p);if(!opacity)continue;pathProvince(geom.polys[i]);ctx.fillStyle=colors[p.owner];ctx.globalAlpha=opacity;ctx.fill()}ctx.restore()}
 let startupOverview=true;function drawStaticLandscape(){let key=mapLandKey(),cached=mapFrameCache;if(cached?.key===key&&cached.canvas&&typeof ctx.drawImage==='function'){ctx.drawImage(cached.canvas,0,0,MAPW,MAPH);return}drawSea();if(!startupOverview)drawNaturalOcean();atlasCoastalShelf();
  for(let i=0;i<S.p.length;i++){let p=S.p[i],poly=geom.polys[i];pathProvince(poly);ctx.fillStyle=atlasColor(i);ctx.fill();
  
  if(S.turn%4===3){pathProvince(poly);ctx.fillStyle='#f5f9ff22';ctx.fill()}}
- if(startupOverview){drawOwnershipTint();drawMetalMassif()}else{drawRegionalRelief();drawGroundTexture();drawRiverValleys();if(mapZoom<4.5)geographicFields();drawOwnershipTint();if(mapZoom<4.5){drawGeographicLakes();naturalCoastalDetail();drawNaturalOutcrops();reliefWoodlands();drawGeographicRidges();drawMetalMassif()}drawHighlandPasses();}if(typeof document.createElement==='function'&&rasterScale<=4){let layer=cached?.canvas||document.createElement('canvas');layer.width=c.width;layer.height=c.height;let g=layer.getContext('2d');if(g&&typeof g.drawImage==='function'){g.drawImage(c,0,0);mapFrameCache={key,canvas:layer}}}else mapFrameCache=null}
+ if(startupOverview){drawOwnershipTint();drawMetalMassif();drawAshborneVolcano()}else{drawRegionalRelief();drawGroundTexture();drawRiverValleys();if(mapZoom<4.5)geographicFields();drawOwnershipTint();if(mapZoom<4.5){drawGeographicLakes();naturalCoastalDetail();drawNaturalOutcrops();reliefWoodlands();drawGeographicRidges();drawMetalMassif();drawAshborneVolcano()}drawHighlandPasses();}if(typeof document.createElement==='function'&&rasterScale<=4){let layer=cached?.canvas||document.createElement('canvas');layer.width=c.width;layer.height=c.height;let g=layer.getContext('2d');if(g&&typeof g.drawImage==='function'){g.drawImage(c,0,0);mapFrameCache={key,canvas:layer}}}else mapFrameCache=null}
 let closeViewCanvas=null,closeViewContext=null,closeViewActive=false;
 function viewportMetrics(){let r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect();if(!r.width||!r.height||!w.width||!w.height)return null;let left=Math.max(r.left,w.left),top=Math.max(r.top,w.top),right=Math.min(r.right??r.left+r.width,w.right??w.left+w.width),bottom=Math.min(r.bottom??r.top+r.height,w.bottom??w.top+w.height);if(right<=left||bottom<=top)return null;let dpr=typeof window==='undefined'?1:Math.min(3,window.devicePixelRatio||1);return {left,top,width:right-left,height:bottom-top,offsetX:left-r.left,offsetY:top-r.top,sx:r.width/MAPW,sy:r.height/MAPH,dpr}}
 function closeViewLayer(){if(closeViewCanvas)return closeViewCanvas;if(typeof document.createElement!=='function'||typeof mapwrap.appendChild!=='function')return null;let layer=document.createElement('canvas');layer.id='closeViewCanvas';layer.setAttribute('aria-hidden','true');layer.style.position='absolute';layer.style.pointerEvents='none';layer.style.minWidth='0';layer.style.maxWidth='none';layer.style.zIndex='1';layer.style.margin='0';layer.style.display='none';mapwrap.appendChild(layer);closeViewCanvas=layer;closeViewContext=layer.getContext('2d');return layer}
@@ -5707,7 +5776,7 @@ function drawLiveRelief(view){let old=frameBounds,base=ctx,b=viewBounds();frameB
  let key=mapLandKey()+':'+mapZoom+':'+(view?[view.offsetX,view.offsetY,view.width,view.height,view.dpr].join(':'):'base');
  if(view&&liveReliefCache?.key===key){base.save();base.setTransform(1,0,0,1,0,0);base.drawImage(liveReliefCache.canvas,0,0);base.restore();return}
  let layer=null;if(view){layer=liveReliefCache?.canvas||document.createElement('canvas');layer.width=Math.max(1,Math.round(view.width*view.dpr));layer.height=Math.max(1,Math.round(view.height*view.dpr));let g=layer.getContext('2d');if(g){ctx=g;ctx.setTransform(view.sx*view.dpr,0,0,view.sy*view.dpr,-view.offsetX*view.dpr,-view.offsetY*view.dpr)}else layer=null}
- drawCloseGroundDetail();geographicFields(true);drawGeographicLakes(true);naturalCoastalDetail(true);drawNaturalOutcrops(true);drawGeographicRidges(true);if(!b||b.x1>=MASSIF_DRAW_BOUNDS.x0&&b.x0<=MASSIF_DRAW_BOUNDS.x1&&b.y1>=MASSIF_DRAW_BOUNDS.y0&&b.y0<=MASSIF_DRAW_BOUNDS.y1)drawMetalMassif();reliefWoodlands(true);
+ drawCloseGroundDetail();geographicFields(true);drawGeographicLakes(true);naturalCoastalDetail(true);drawNaturalOutcrops(true);drawGeographicRidges(true);if(!b||b.x1>=MASSIF_DRAW_BOUNDS.x0&&b.x0<=MASSIF_DRAW_BOUNDS.x1&&b.y1>=MASSIF_DRAW_BOUNDS.y0&&b.y0<=MASSIF_DRAW_BOUNDS.y1)drawMetalMassif();reliefWoodlands(true);drawAshborneVolcano();
  if(layer){liveReliefCache={key,canvas:layer};base.save();base.setTransform(1,0,0,1,0,0);base.drawImage(layer,0,0);base.restore()}
  }finally{ctx=base;frameBounds=old}}
 
