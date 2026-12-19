@@ -251,6 +251,48 @@ check('local nobility and progressive governors', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// DEV-037: the western Ashenhold ridge is visual only and visible at every map LOD.
+check('Ashenhold western ridge and haunted groves', async () => {
+  const {ctx,page,problems}=await openGame();
+  const result=await page.evaluate(() => {
+    const bad=[],expect=(v,m)=>{if(!v)bad.push(m)},before=JSON.stringify(S.p),cap=geom.centers[ASHBORNE_SEAT],poly=geom.polys[ASHBORNE_SEAT];
+    expect(S.p.length===232,'province count changed');
+    expect(S.p[ASHBORNE_SEAT].terrain==='forest','castle province gameplay terrain changed');
+    expect(neighbors(ASHBORNE_SEAT).length===1&&neighbors(ASHBORNE_SEAT)[0]===198&&seaCrossing(ASHBORNE_SEAT,198),'castle approach changed');
+    expect(ashborneRidgeHeight(cap.x,cap.y)===0,'castle site elevated');
+    let peak=0,offshore=0;
+    const reports=[];
+    for(const step of [1.5,.9,.62]){
+      const mesh=ashborneRidgeMesh(step);expect(mesh.length>100,'missing ridge mesh at '+step);
+      for(const f of mesh)for(const v of f.v){peak=Math.max(peak,v.z);if(v.z>1&&(!pointInPoly(v.x,v.y,poly)||!pointInPoly(v.x,v.y-v.z*.60,poly)))offshore++}
+      reports.push(mesh.length);
+    }
+    expect(peak>20&&peak<45,'ridge height not distinct from the volcano');
+    expect(offshore===0,'ridge vertices projected outside Ashenhold');
+    expect(ashborneVolcanoSite().x<geom.centers[212].x,'volcano no longer west of Vesperhold');
+    const oldCtx=ctx,oldZoom=mapZoom,oldBounds=frameBounds,drawPixels=[],treeCounts=[];
+    try{
+      for(const level of [1,6,12]){
+        const canvas=document.createElement('canvas');canvas.width=180;canvas.height=300;ctx=canvas.getContext('2d');ctx.setTransform(3,0,0,3,-600*3,-140*3);mapZoom=level;frameBounds=null;
+        drawAshborneWesternRidge();
+        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;let n=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>10)n++;
+        drawPixels.push(n);expect(n>500,'ridge not rendered at zoom '+level);
+      }
+      for(const i of [197,198,199,200,201]){
+        const trees=ashborneWoodlandLayout(i);treeCounts.push(trees.length);
+        expect(trees.length>0&&trees.every(t=>t.kind==='bareoak'||t.kind==='barebirch'),'haunted grove missing at '+i);
+        if(i===ASHBORNE_SEAT)expect(trees.every(t=>!ashborneRidgeFootprint(t,.4)&&!ashborneRidgeFootprint({x:t.cx,y:t.cy},.4)),'trees collide with exposed ridge');
+      }
+    }finally{ctx=oldCtx;mapZoom=oldZoom;frameBounds=oldBounds}
+    expect(JSON.stringify(S.p)===before,'visual ridge changed campaign data');
+    return {bad,peak:Math.round(peak),reports,drawPixels,treeCounts};
+  });
+  await ctx.close();
+  expect(!problems.length,problems.join(' | '));
+  expect(!result.bad.length,result.bad.join(' | '));
+  return `peak ${result.peak}, mesh triangles ${result.reports.join('/')}, drawn pixels ${result.drawPixels.join('/')}, groves ${result.treeCounts.join('/')}`;
+});
+
 // ---------- 7. Old saves load with every province owner preserved ----------
 const fixtureDir = path.join(root, 'tests', 'fixtures');
 for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter(f => f.endsWith('.json.gz')).sort() : []) {
