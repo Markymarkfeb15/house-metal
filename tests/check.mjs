@@ -271,6 +271,48 @@ check('wizard advisor pointing walk-through', async () => {
   return `${res.taps} taps, ${res.lessons} lessons`;
 });
 
+check('wizard counsel and season forecast', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    let bad = [], hits = 0, seasons = 0;
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    await hm.newCampaign(0); await hm.wait(300);
+    let eng = advisorEngine();
+    check(eng.builds.length && eng.builds[0].dG + eng.builds[0].dF > 0, 'best building shows no gain');
+    check(eng.research.length && eng.troops.best.length, 'research or troop advice missing');
+    let items = advisorCounsel();
+    check(items.length >= 1 && items.length <= 3 && items.every(x => x.title && x.text), 'counsel briefing empty or malformed');
+    openCounsel(); await hm.wait(2500);
+    check(document.querySelectorAll('#advisorCard .advisorItem .advisorShow').length === items.length, 'counsel card is missing Show me buttons');
+    closeCounsel();
+    for (const house of [0, 10]) {
+      await hm.newCampaign(house); await hm.wait(300);
+      for (let s = 0; s < 9; s++) {
+        try { if (campaignDepth().council) resolveWarCouncil(0) } catch {}
+        document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
+        if (pendingDefense()) { resolveDefense('auto'); await hm.wait(80); continue }
+        let mine = new Set(S.p.filter(own).map(p => p.name)), before = JSON.stringify(S), store = localStorage.getItem('metal-v1'), selBefore = sel, marchBefore = march;
+        let f = advisorForecast();
+        check(f, 'forecast unavailable in house ' + house + ' season ' + s);
+        check(JSON.stringify(S) === before && localStorage.getItem('metal-v1') === store && sel === selBefore && march === marchBefore, 'forecast changed the real campaign');
+        check(!document.querySelector('dialog[open]'), 'forecast opened a dialog');
+        advance(); await hm.wait(80); seasons++;
+        let real = [...new Set([...S.defenseQueue.map(z => S.p[z.intended ?? z.target].name), ...S.sieges.filter(z => S.armies.find(a => a.id === z.armyId)?.owner !== 0).map(z => S.p[z.target].name)].filter(n => mine.has(n)))].sort().join();
+        let said = [...new Set((f?.hits || []).map(x => x.at))].sort().join();
+        hits += real ? real.split(',').length : 0;
+        check(real === said, 'forecast said [' + said + '] but [' + real + '] was attacked (house ' + house + ' season ' + s + ')');
+        if (pendingDefense()) resolveDefense('auto');
+        document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }); await hm.wait(40);
+      }
+    }
+    return { bad, hits, seasons };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `${res.seasons} seasons forecast exactly, ${res.hits} attacks foreseen`;
+});
+
 // ---------- DEV-035. Governors: recruitment, management UI, authority, defense and escape ----------
 check('local nobility and progressive governors', async () => {
   const { ctx, page, problems } = await openGame();
