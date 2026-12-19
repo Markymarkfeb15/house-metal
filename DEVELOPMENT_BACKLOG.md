@@ -1,6 +1,6 @@
 # House Metal — Development Backlog
 
-Last updated: 2026-12-18 (v0.104.30: DEV-038 House Vein implemented; DEV-039 corrected Glenn brief recorded). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
+Last updated: 2026-12-18 (v0.104.30: DEV-038 House Vein implemented; DEV-039 House Shade roster approved). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
 
 | ID | Status | Requested upgrade |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ Last updated: 2026-12-18 (v0.104.30: DEV-038 House Vein implemented; DEV-039 cor
 | 036 | Pending | Add a massive volcano to Kyle's island, comparable in scale to the existing large mountain. Visual landmark; gameplay effects undecided. |
 | 037 | Pending | Refine Kyle's island geography to match Mark's supplied sketch, add dead and white trees throughout and mountains west of his main province, start Fenrik with Kyle in the castle province, and move Tyler farther west. Consult original sketch before changing geography. |
 | 038 | Implemented v0.104.30 (placeholder art) | Austin Lindsay, House Vein, fifth playable house. Seat Flintspire (provinces 217–221, the territory south of Ashborne's chain on the southeast island; province names unchanged). Slate and copper, geode heraldry, Gem Trade Houses culture, standard troop roster. Trickster/Rogue Austin with Ashley Lindsay (lord), Edwin Marlowe and Gerald Whitlock (not family); Jack story-only. Approved roster, weapons, specialties and mastery paths implemented for player and AI (see DEV-038 finalized roster). Placeholder procedural portraits, tactical sprites and troop art until real art is supplied. Interpretations: Cheap Shot counts counterattacks as attacks; Volley splashes every enemy adjacent to the target (same rule as Stormcaller); Gerald moves one tile less than normal. Existing campaigns keep the territory unclaimed; Vein appears in new campaigns. |
-| 039 | Pending — priority 2 | Glenn Pearce, House Shade (not Ash), Brawler/Warrior archetype; no estranged-friend or grown-apart storyline. Good athlete (5'10"), MMA, blunt, too distrusting of other cultures, going through a divorce, son Kai, loves to cook. Lineage: step-brother Dale Pearce (lance; families blended when they were kids) is even-tempered where Glenn is blunt and has quietly become the family's glue during the divorce, helping raise Kai despite sharing no Pearce blood. Glenn's wife Ryan Gutters (bow; not Renee; reverting to her maiden name during the split) and her brother Rhys Gutters (sword), who has firmly taken Ryan's side and openly dislikes Glenn; ongoing, unresolved custody-and-loyalty tension over Kai. Corrected brief received 2026-12-18. Open before implementation: Glenn's weapon pair, specialties/mastery paths, house seat and colors/heraldry, whether Ryan and Rhys belong to House Shade or a rival house, Kai's in-game role; avoid inventing unresolved mechanics. |
+| 039 | Pending — priority 2; roster approved 2026-12-18 | Glenn Pearce, House Shade (not Ash), Brawler/Warrior archetype; no estranged-friend or grown-apart storyline. Good athlete (5'10"), MMA, blunt, too distrusting of other cultures, going through a divorce, son Kai, loves to cook. Lords: Glenn, step-brother Dale Pearce (families blended when they were kids; even-tempered family glue who helps raise Kai), Kai Pearce, and Ollo Stonejaw (ogre bruiser, the house's creature lord). Ryan and Rhys Gutters are left out of the game. Saltfang territory (222–226, southern tip of the southeast island below Vein), olive and bronze, clenched bronze gauntlet fist emblem. See DEV-039 roster below. |
 | 040 | Pending — high-priority UI | Replace all native browser alert, confirm and prompt dialogs with themed in-game interfaces, including permanent mastery selection, troop dismissal, purchases, transfers and season confirmation wherever applicable. Dark medieval styling, gold borders, house accents, dimmed background, clear consequences and distinct cancel/confirm controls; mobile-safe touch targets and cancellation without mutation. Audit all call sites and verify no native dialogs remain. Preserve existing saves and action rules. |
 
 ## Design candidates (unapproved)
@@ -70,6 +70,17 @@ House Vein: dark slate and copper; cracked geode with crystals as the emblem; fo
 | Ashley Lindsay | Crossbow / Dagger | Armor Piercer — crossbow bolts ignore 15% of the target's resistance. | Volley — 10/20/30% splash damage. | Steady Aim — +5/10/15% damage when she has not moved this round. |
 | Edwin Marlowe | Mace / Walking Staff (stagger) | Unhurried — +10% damage and resistance when he has not moved this round. | Elder's Counsel — adjacent allies +5/10/15% resistance. | Long Memory — +5/10/15% damage against enemies that hit him earlier in the battle. |
 | Gerald Whitlock | Longsword (counter bonus) / Halberd (range 2) | Mentor — adjacent allied regiments earn +25% veteran XP from kills. | Old Guard — 6/10/14% less damage per adjacent ally, max 2. | Steady Hand — adjacent allies +6/10/14% accuracy. |
+
+## DEV-039 — House Shade roster (approved by Mark 2026-12-18)
+
+Chosen question by question on 2026-12-18. Rank bonuses are ordered I/II/III. Not yet implemented. Unless Mark says otherwise: standard troop roster like the other houses, five starting provinces, AI-controlled when not chosen, new campaigns only, placeholder art.
+
+| Lord | Weapons (primary / secondary) | Specialty | Path I | Path II |
+| --- | --- | --- | --- | --- |
+| Glenn Pearce | Cestus / Greatsword | Iron Chin — takes 15% less melee damage. | Combo — +10/15/20% follow-up attack chance. | Haymaker — first attack each battle deals +20/30/40% damage. |
+| Dale Pearce (mounted) | Lance / Shield | Family Glue — adjacent allies take 8% less damage. | Lance Charge — +10/20/30% damage when he moves before attacking. | Ride Down — +10/20/30% damage against archers and mages. |
+| Kai Pearce | Cestus / Shortsword | Quick Learner — earns 25% more XP from battles. | Tag Team — +10/20/30% damage against an enemy Glenn or Dale hit this round. | Fast Hands — +5/10/15% follow-up attack chance. |
+| Ollo Stonejaw (ogre) | Fists / Boulder Throw | Earthquake Slam — fist hits splash adjacent enemies for 15%. | Smash Through — fist hits knock the enemy back one tile; +10/20/30% damage if blocked. | Bully — +10/20/30% damage against smaller regiments. |
 
 ## DEV-016 — Finalized lord roster
 
