@@ -209,8 +209,11 @@ check('wizard advisor', async () => {
     if (!document.querySelector('#advisorAvatar img')?.src.startsWith('data:image/webp')) bad.push('wizard portrait missing');
     click('Begin lessons'); await hm.wait(200);
     if (title() !== 'Survey your castle') bad.push('first lesson: ' + title());
+    await hm.wait(300); if (document.getElementById('advisorPointer')?.hidden !== false) bad.push('Orrin is not pointing at the castle');
     castleOverview(playerCapital()); await hm.wait(200);
     if (title() !== 'Order a construction') bad.push('castle lesson did not complete: ' + title());
+    if (!/I recommend/.test(document.querySelector('#advisorCard .advisorRec')?.textContent || '')) bad.push('no building recommendation');
+    if (!document.querySelector('#advisorCard .advisorStep')) bad.push('no step-by-step instruction');
     let i = buildings.findIndex((_, k) => buildingUpgradeInfo(S.p[sel], k).blockers.length === 0); build(i); await hm.wait(100);
     if (title() !== 'Train new soldiers') bad.push('build lesson did not complete: ' + title());
     if (S.advisor !== undefined || JSON.stringify(S).includes('Master Orrin')) bad.push('advisor data leaked into the campaign save');
@@ -237,6 +240,35 @@ check('wizard advisor', async () => {
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length && !res2.bad.length, [...res.bad, ...res2.bad].join(' | '));
+});
+
+// ---------- DEV-042. Tapping only where Orrin points finishes every lesson, including the first battle ----------
+check('wizard advisor pointing walk-through', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); await hm.wait(300);
+    const card = () => S.tactical ? document.getElementById('advisorBattleCard') : document.getElementById('advisorCard');
+    const step = () => card().querySelector('.advisorHead strong')?.textContent + ': ' + (card().querySelector('.advisorStep')?.textContent || '-');
+    [...document.querySelectorAll('#advisorCard button')].find(b => b.textContent === 'Begin lessons').click(); await hm.wait(600);
+    let taps = 0, seen = new Set();
+    for (; taps < 120 && !advisorState().complete; taps++) {
+      let p = document.getElementById('advisorPointer');
+      for (let k = 0; k < 24 && p.hidden && !advisorState().complete; k++) await hm.wait(500);
+      if (advisorState().complete) break;
+      if (p.hidden) return { bad: ['Orrin stopped pointing at ' + step()], taps };
+      let now = step(); seen.add(card().querySelector('.advisorHead strong')?.textContent);
+      let x = parseFloat(p.style.left), y = parseFloat(p.style.top), e = document.elementsFromPoint(x, y).find(v => !v.closest('#advisorPointer'));
+      if (e === c) { mapTap(x, y); if (/Double-tap/.test(now)) { await hm.wait(80); mapTap(x, y); } }
+      else if (e.closest('.tile')) { let i = [...document.getElementById('battleGrid').children].indexOf(e.closest('.tile')), w = battleWidth(S.tactical); await battleTap(i % w, Math.floor(i / w)); }
+      else (e.closest('button') || e).click();
+      await hm.wait(S.tactical ? 1100 : 800);
+    }
+    return { bad: advisorState().complete ? [] : ['lessons not finished after ' + taps + ' taps, at ' + step()], taps, lessons: seen.size };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `${res.taps} taps, ${res.lessons} lessons`;
 });
 
 // ---------- DEV-035. Governors: recruitment, management UI, authority, defense and escape ----------
