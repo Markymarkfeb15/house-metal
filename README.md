@@ -1,1 +1,22 @@
 # house-metal
+## Safety check
+
+`tests/check.mjs` plays the game in a headless browser and checks the things that have broken before:
+
+- version numbers match, and no plain browser pop-ups are used
+- the game loads with no errors
+- a new campaign starts correctly for every playable house
+- several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
+- a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
+- troop reserves keep their experience and cost half pay
+- saves from older versions (in `tests/fixtures`) load with every province owner and lord intact
+
+Run it before pushing a change:
+
+```
+npm install
+npx playwright install chromium
+npm run check
+```
+
+It takes about two minutes and ends with "All checks passed" or a list of what failed. It also runs automatically on GitHub after every push (see the Actions tab). Options: `SEASONS=20 npm run check` for longer runs, `ONLY=battle npm run check` to run matching checks only, `CHROME_PATH=/path/to/chrome` to use an installed Chrome.
