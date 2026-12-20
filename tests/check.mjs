@@ -303,6 +303,50 @@ check('great works', async () => {
   expect(res.to !== undefined, 'no friendly neighbour to test movement');
 });
 
+// ---------- 11. Mercenary companies ----------
+check('mercenary companies', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let cap = playerCapital(), p = S.p[cap], bad = [], lords = Object.values(S.heroes).filter(x => !x.officer).length;
+    p.b[0] = Math.max(2, p.b[0]); S.gold = 5000; let net0 = net(), garrison = JSON.stringify(p.units);
+    if (!/Grand Company/.test(mercenaryPanel(cap))) bad.push('no hire panel');
+    if (!hireMercenaries(cap, 'grand')) bad.push('hire refused: ' + mercHireBlock(cap, 'grand'));
+    if (hireMercenaries(cap, 'band')) bad.push('two companies in one season');
+    let a = mercArmies()[0], h = S.heroes[a?.commander];
+    if (!a || armySize(a) !== 100 || !h?.officer || officerRankInfo(h).title !== 'General' || a.mp !== 2) bad.push('company ' + JSON.stringify(a?.units) + ' ' + h?.cls);
+    if (S.gold !== 5000 - 1400) bad.push('gold ' + S.gold);
+    let troopPay = Math.ceil(a.units.reduce((v, n, k) => v + n * unitPay[k], 0) * 2);
+    if (armyPay(a) !== troopPay) bad.push('pay ' + armyPay(a) + ' expected ' + troopPay);
+    if (net0 - net() !== troopPay + 32) bad.push('net change ' + (net0 - net()));
+    if (officerUsed() !== 0) bad.push('mercenary captain uses an officer slot');
+    if (JSON.stringify(p.units) !== garrison) bad.push('garrison changed');
+    // troops cannot be added or taken away
+    let more = a.units.slice(); more[0] += 1;
+    if (commandRosterAllowed(h.name, a.units, more)) bad.push('company can gain troops');
+    sel = a.loc; selectedArmy = a.id;
+    if (!reserveOrderBlock(a)) bad.push('company can use reserves');
+    let mark = S.armies.find(x => x.owner === 0 && x.commander === 'Mark');
+    if (mark && transferArmy(a.id, mark.id, 0, 10)) bad.push('company troops moved to a lord');
+    // renew, expiry warning and departure
+    let until = a.mercenary.until; renewMercenaries(a.id);
+    if (a.mercenary.until !== until + 6 || S.gold !== 3600 - 700) bad.push('renew until ' + a.mercenary.until + ' gold ' + S.gold);
+    S.turn = a.mercenary.until; mercenarySeason();
+    if (S.armies.includes(a) || S.heroes[h.name]) bad.push('company did not leave at contract end');
+    if (Object.values(S.heroes).filter(x => !x.officer).length !== lords) bad.push('lord roster changed');
+    // desertion when pay cannot be met
+    S.mercHired = {}; S.gold = 2000; hireMercenaries(cap, 'free'); let b = mercArmies()[0];
+    let n = net(); S.gold = -n - 1; // one gold short of covering this season
+    mercenaryPayCheck();
+    if (S.armies.includes(b)) bad.push('company did not desert');
+    if (!Object.values(S.heroes).every(x => !x.mercenary)) bad.push('deserted captain still on the roster');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
 check('wizard advisor', async () => {
   const { ctx, page, problems } = await openGame();
