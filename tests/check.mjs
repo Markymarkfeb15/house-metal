@@ -224,6 +224,29 @@ check('lord soldier cap', async () => {
   return `Mark leads up to ${res.cap}`;
 });
 
+// ---------- 8. Higher-tier lord gear ----------
+check('higher-tier lord gear', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let h = S.heroes.Mark, p = S.p[heroLocation('Mark')], bad = [];
+    S.gold = 20000; p.b[4] = 5; h.gear.weapon = 5; h.gear.armor = 5;
+    if (!/Grand Runeforge/.test(gearUpgradeReason(h, 'weapon', 6))) bad.push('Dragonforged allowed below Armory VI');
+    p.b[4] = 6; let lead = heroStats(h)[4];
+    equipHero('Mark', 'weapon', 6); equipHero('Mark', 'weapon', 7); equipHero('Mark', 'armor', 6); equipHero('Mark', 'armor', 7);
+    for (let t = 1; t <= 4; t++) equipHero('Mark', 'accessory', t);
+    if (JSON.stringify(h.gear) !== '{"weapon":7,"armor":7,"accessory":4}') bad.push('gear ' + JSON.stringify(h.gear));
+    if (S.gold !== 20000 - 2200 - 3200 - 2000 - 3000 - 200 - 500 - 1200 - 2000) bad.push('gold ' + S.gold);
+    if (heroStats(h)[4] - lead !== 8) bad.push('Crown of the March gives +' + (heroStats(h)[4] - lead) + ' Leadership');
+    if (heroGearName(h, 'weapon', 7) !== 'Starmetal greataxe') bad.push('weapon name ' + heroGearName(h, 'weapon', 7));
+    if (!/Accessory · Tier 4\/4/.test(lordEquipment(h))) bad.push('no accessory row');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
 check('wizard advisor', async () => {
   const { ctx, page, problems } = await openGame();
