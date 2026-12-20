@@ -1037,7 +1037,8 @@ check('AI spends like the player', async () => {
     let seat = aiSeat(h, L); S.p[seat].b[4] = 6; let lord = rivalLordsOf(h)[0], atk = lord.attack; S.rivalTreasury[h] = 9000; aiGearSeason(h, L);
     if (lord.attack !== atk + 2 || lord.gear.weapon !== 1) bad.push('AI lord did not buy a weapon');
     // AI-hosted tournament, invitation first, your lords enter free, a house at war still attends
-    let k = tourneyState(); k.aiLast = -99; k.aiHosted = {}; for (let x = 1; x < NEUTRAL; x++) S.rivalTreasury[x] = 0; S.rivalTreasury[h] = 9000; let gold = S.gold;
+    let k = tourneyState(); k.aiLast = -99; k.aiHosted = {}; for (let x = 1; x < NEUTRAL; x++) { S.rivalTreasury[x] = 0; if (x !== h) k.aiHosted[x] = S.turn } S.rivalTreasury[h] = 9000; let gold = S.gold;
+    if (aiGoal(h)?.kind !== 'tournament' || rivalSavings(h) < aiGoal(h).cost) bad.push('the house due to host is not saving for it ' + JSON.stringify(aiGoal(h)));
     aiTournamentSeason(); if (k.invite?.host !== h) bad.push('no invitation from House ' + houses[h]);
     S.turn++; aiTournamentSeason(); let last = k.last;
     if (last?.host !== h || last.field.filter(e => e.kind === 'player').length !== 4 || S.gold !== gold) bad.push('AI tournament ' + JSON.stringify({ host: last?.host, gold: S.gold - gold }));

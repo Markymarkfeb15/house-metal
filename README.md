@@ -22,7 +22,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - treasury breakdown: the gold and food ledgers add up to the season's change, include mercenary pay, record spoiled food, and show in Chronicle & treasury
 - granaries: food above 300 + 150 per Farm level spoils at season end; mercenaries eat double rations; a tournament costs 150 food
 - late-game spending: higher-tier gear, drill grounds, Great Works (Grand Arsenal, Royal Roads), mercenary companies and the Grand Tournament charge the right gold and apply their effects
-- AI spending: rival houses build markets, keep treasuries under the difficulty cap (4,800 / 8,000 / 12,000), and buy Great Works, mercenaries, drilling and lord gear; they host Grand Tournaments about every 6 seasons, which your lords can enter even at war (pacts only with houses at peace)
+- AI spending: rival houses build markets and, alongside the conquest doctrine, save for one late-game goal at a time (Great Work, hosting a Grand Tournament, lord gear) while spending the rest on soldiers; they also hire mercenaries and drill. A house due to host invites you a season ahead; your lords can enter even at war (pacts only with houses at peace)
 - armies sharing a province stack into one banner when zoomed out, and the list picks the right army
 - the rival houses spend all their gold, fight to conquer, and stop sparing weak houses or a small player (except on Easy)
 - ending a season no longer waits for the landscape to be repainted
