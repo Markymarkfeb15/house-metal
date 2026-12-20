@@ -210,6 +210,37 @@ check('long AI campaign', async () => {
   return `${res.turns} seasons, ${res.flips} provinces changed hands, ${res.houses} owners left, ${res.avg} ms a season, save ${(res.size / 1e6).toFixed(2)} MB`;
 });
 
+// ---------- 4c. Ending a season does not wait for the landscape to be repainted ----------
+check('landscape repaints after the season', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); S.difficulty = 'easy'; render(); await hm.wait(1500);
+    let paints = 0;
+    for (const n of ['paintLandUnder', 'paintLandOver']) { const f = globalThis[n]; globalThis[n] = function (...a) { paints++; return f.apply(this, a) } }
+    let bad = [], i = S.p.findIndex(p => p.owner !== 0 && p.owner !== NEUTRAL), was = S.p[i].owner, tint = mapFrameCache.key;
+    S.p[i].owner = S.p.find(p => p.owner !== was && p.owner !== NEUTRAL).owner; draw();
+    if (paints) bad.push('a change of owner repainted the landscape');
+    if (mapFrameCache.key === tint) bad.push('a change of owner did not recolour the map');
+    S.p[i].owner = was; draw();
+    if (campaignDepth().council) resolveWarCouncil(0); if (pendingDefense()) resolveDefense('auto');
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    let turn = S.turn, t0 = performance.now(); advance(); let ms = performance.now() - t0, during = paints;
+    if (S.turn !== turn + 1) bad.push('the season did not end');
+    if (during) bad.push('ending the season repainted the landscape before showing the result');
+    await hm.wait(2500);
+    let k = landKeys();
+    if (!paints) bad.push('the landscape was never repainted for the new season');
+    if (landUnder.key !== k.under || landOver.key !== k.over) bad.push('the landscape is still out of date');
+    paints = 0; landUnder = landOver = mapFrameCache = null; draw();
+    if (paints !== 2) bad.push('clearing the map cache did not repaint the landscape at once');
+    return { bad, ms: Math.round(ms) };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `season ended in ${res.ms} ms`;
+});
+
 // ---------- 5. A battle: deploy, weapons, group move, enemy turn, withdraw ----------
 check('tactical battle flow', async () => {
   const { ctx, page, problems } = await openGame();
