@@ -133,7 +133,8 @@ for (const [label, house] of [['Metal', 0], ['Shade', 14]]) {
     const { ctx, page, problems } = await openGame();
     const res = await page.evaluate(async ({ house, n }) => {
       await hm.newCampaign(house);
-      let start = S.turn, errs = await hm.seasons(n), bad = [];
+      let before = S.p.map(q => q.b.slice()), start = S.turn, errs = await hm.seasons(n), bad = [];
+      S.p.forEach((q, i) => q.b.forEach((lv, k) => { if (k && lv > (before[i][k] || 0) && buildingCastleNeed(k, lv) > territoryCastleLevel(q)) bad.push(houses[q.owner] + ' raised ' + buildings[k][0] + ' to ' + lv + ' above its castle at ' + q.name) }));
       for (const a of S.armies) {
         if (a.units.some(x => !Number.isFinite(x) || x < 0)) bad.push('bad troop count in ' + a.name);
         if (!S.p[a.loc]) bad.push('army off map ' + a.name);
@@ -417,15 +418,15 @@ check('every research and building level has an effect', async () => {
     };
     let orig = p.b.slice(), branch = p.branch, dead = [], levels = 0;
     for (let k = 0; k < buildings.length; k++) {
-      let max = k === 0 ? 5 : 6;
+      let max = 6;
       for (let L = 1; L <= max; L++) {
-        p.b = orig.slice(); if (k !== 0) p.b[0] = 5; if (k === 3) p.branch = branch || 'Sword';
+        p.b = orig.slice(); if (k !== 0) p.b[0] = 6; if (k === 3) p.branch = branch || 'Sword';
         p.b[k] = L - 1; let a = probe(k); p.b[k] = L; let c = probe(k); levels++;
         if (!Object.keys(a).some(x => a[x] !== c[x])) dead.push(buildings[k][0] + ' ' + L);
       }
     }
     // DEV-049 effects: Stables +5 cavalry and Mage tower +3 mages per level above 1; Barracks 4 and 6 add training slots.
-    const at = (k, L, f) => { p.b = orig.slice(); p.b[0] = 5; p.b[3] = Math.max(1, p.b[3]); p.b[k] = L; return f() };
+    const at = (k, L, f) => { p.b = orig.slice(); p.b[0] = 6; p.b[3] = Math.max(1, p.b[3]); p.b[k] = L; return f() };
     let cav = at(5, 6, () => recruitAmount(p, 3)) - at(5, 1, () => recruitAmount(p, 3)), mag = at(6, 6, () => recruitAmount(p, 4)) - at(6, 1, () => recruitAmount(p, 4));
     let slotsBy = [0, 1, 2, 3, 4, 5, 6].map(L => at(3, L, () => trainingSlots(p))).join(',');
     if (cav < 25) bad.push('Stables 6 adds ' + cav + ' cavalry per recruitment over Stables 1, expected at least 25');
@@ -445,6 +446,22 @@ check('every research and building level has an effect', async () => {
         if (chosen?.b !== 5) bad.push('Sun Horsemen (55% cavalry) chose ' + (chosen ? buildings[chosen.b][0] : 'nothing') + ' instead of Stables');
         lands.forEach((i, n) => { S.p[i].b = keep[n] }); if (proj) k.projects[h] = proj; else delete k.projects[h]; S.rivalTreasury[h] = gold; S.turn = turn;
       } else bad.push('House Sun missing from a new campaign'); }
+    // Castle rules (Mark, 2026-12-20): no building above its castle, Stables and Mage towers need a level 2 castle,
+    // castles reach level 6, and buildings already above their castle are kept but cannot be upgraded.
+    { const blocked = (k, castle, levels) => { p.b = orig.slice(); p.jobs = []; Object.assign(p.b, levels, { 0: castle }); return buildingUpgradeInfo(p, k).blockers.some(x => /castle at level/.test(x)) };
+      if (!blocked(5, 1, {}) || blocked(5, 2, {})) bad.push('Stables should need a level 2 castle');
+      if (!blocked(6, 1, {}) || blocked(6, 2, {})) bad.push('Mage tower should need a level 2 castle');
+      if (blocked(1, 1, { 1: 0 })) bad.push('a first Farm should not need a higher castle');
+      if (!blocked(1, 2, { 1: 2 }) || blocked(1, 3, { 1: 2 })) bad.push('Farm 3 should need castle 3');
+      if (!blocked(2, 2, { 2: 4 })) bad.push('a Market above its castle could still be upgraded');
+      p.b = orig.slice(); p.b[0] = 5; p.jobs = []; let up = buildingUpgradeInfo(p, 0); p.b[0] = 6; let top = buildingUpgradeInfo(p, 0);
+      if (up.complete || !top.complete || standingGarrison(p) <= castleGuardLevels[5] || chains[0].length !== 6) bad.push('castles should reach level 6 (Imperial Fortress)');
+      p.b = orig; p.branch = branch;
+      let h = houses.indexOf('Sun'), lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0), keep = lands.map(i => S.p[i].b.slice()), k = kingdomState(), proj = k.projects[h], gold = S.rivalTreasury[h], turn = S.turn;
+      lands.forEach(i => { S.p[i].b = [1, 1, 1, 1, 1, 0, 0, 1] }); delete k.projects[h]; S.rivalTreasury[h] = 4800; S.turn = Math.max(S.turn, 6);
+      kingdomBuild(h, lands); let c = k.projects[h];
+      if (c && c.b !== 0 && (c.b === 5 || c.b === 6 || c.level > territoryCastleLevel(S.p[c.i]))) bad.push('rival with level 1 castles chose ' + buildings[c.b][0] + ' ' + c.level);
+      lands.forEach((i, n) => { S.p[i].b = keep[n] }); if (proj) k.projects[h] = proj; else delete k.projects[h]; S.rivalTreasury[h] = gold; S.turn = turn; }
     for (const d of dead) if (!known.includes(d)) bad.push(d + ' does nothing: give it an effect');
     for (const d of known) if (!dead.includes(d)) bad.push(d + ' now has an effect: remove it from KNOWN_NO_EFFECT');
     return { bad, techs: techs.length, levels, dead: dead.length };

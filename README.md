@@ -13,6 +13,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - every research option changes the number it promises, and every building level changes something in play (including Stables and Mage tower recruit sizes and the extra Barracks training slots), and rival houses build and use them too
+- no building is raised above its castle (Stables and Mage towers need a level 2 castle), and castles reach level 6
 - troop reserves keep their experience and cost half pay
 - armies sharing a province stack into one banner when zoomed out, and the list picks the right army
 - the research tree: prerequisites, two projects with Grand council, every tech's effect, and AI houses researching on their own
