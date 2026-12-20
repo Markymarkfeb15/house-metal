@@ -649,6 +649,66 @@ check('granaries and rations', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- 15. AI economy: markets, caps, Great Works, mercenaries, drilling, gear, tournaments ----------
+check('AI spends like the player', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], lands = h => S.p.map((p, i) => p.owner === h ? i : -1).filter(i => i >= 0);
+    // treasury cap by difficulty, market income
+    for (const [d, cap] of [['easy', 4800], ['normal', 8000], ['hard', 12000]]) { S.difficulty = d; if (aiTreasuryCap() !== cap) bad.push(d + ' cap ' + aiTreasuryCap()) }
+    S.difficulty = 'normal';
+    let h = 4, L = lands(h), p = S.p[L[0]], m = p.b[2]; p.b[2] = 0; let g0 = governorAIGrossIncome(p); p.b[2] = 2; if (Math.abs(governorAIGrossIncome(p) / g0 - (58 + 70) / 58) > 1e-9) bad.push('AI market income'); p.b[2] = m;
+    // Great Work: needs 8 provinces and cost + 1,500
+    let spare = S.p.map((q, i) => q.owner === 15 || (q.owner !== 0 && q.owner !== h) ? i : -1).filter(i => i >= 0).slice(0, 8 - L.length);
+    for (const i of spare) S.p[i].owner = h; L = lands(h);
+    S.rivalTreasury[h] = 9000; aiGreatWorkSeason(h, L); let w = S.aiGreatWorks[h], key = Object.keys(w)[0];
+    if (!key || S.rivalTreasury[h] !== 9000 - GREAT_WORKS[key].cost) bad.push('AI Great Work not started ' + JSON.stringify(w));
+    for (let k = 0; k < 5; k++) aiGreatWorkSeason(h, L); if (!greatWorkBuiltBy(h, key)) bad.push('AI Great Work not finished');
+    if (key === 'arsenal' && arsenalPower(h) <= 1) bad.push('AI arsenal has no effect');
+    // mercenaries: at war with a castle under threat
+    let castle = L.find(i => isCapital(i)); S.p[castle].b[0] = Math.max(2, S.p[castle].b[0]); S.relations[h] = 'War'; S.pacts[h] = 0; delete kingdomState().playerTruce[h];
+    let j = neighbors(castle)[0]; S.armies.push({ id: S.nextArmy++, owner: 0, loc: j, commander: 'Mark', name: 'test host', units: [2000, 0, 0, 0, 0, 0, 0], regimentXP: [0, 0, 0, 0, 0, 0, 0], morale: 90, xp: 0, mp: 2, supply: 100 });
+    S.rivalTreasury[h] = 5000; aiMercSeason(h, L); let merc = S.armies.find(a => a.owner === h && a.mercenary);
+    if (!merc || !merc.aiOfficer || S.rivalTreasury[h] !== 5000 - mercCompany(merc.mercenary.company).cost) bad.push('AI did not hire mercenaries');
+    if (merc) { let before = armySize(merc); aiOfficerFill(merc, S.p[merc.loc]); if (armySize(merc) !== before) bad.push('AI company refilled from the garrison'); S.turn = merc.mercenary.until; aiMercSeason(h, L); if (S.armies.includes(merc)) bad.push('AI company stayed past its contract'); S.turn = 0 }
+    S.armies = S.armies.filter(a => a.name !== 'test host');
+    // drilling
+    let army = S.armies.find(a => a.owner === h && !a.mercenary && armySize(a) && S.p[a.loc].owner === h);
+    if (army) { S.p[army.loc].b[3] = Math.max(1, S.p[army.loc].b[3]); let k = army.units.indexOf(Math.max(...army.units)), xp = veteranPool(army)[k] || 0; S.rivalTreasury[h] = 5000; aiDrillSeason(h); if ((veteranPool(army)[k] || 0) !== Math.min(100, xp + 15)) bad.push('AI did not drill') }
+    // gear
+    let seat = aiSeat(h, L); S.p[seat].b[4] = 6; let lord = rivalLordsOf(h)[0], atk = lord.attack; S.rivalTreasury[h] = 9000; aiGearSeason(h, L);
+    if (lord.attack !== atk + 2 || lord.gear.weapon !== 1) bad.push('AI lord did not buy a weapon');
+    // AI-hosted tournament, invitation first, your lords enter free, a house at war still attends
+    let k = tourneyState(); k.aiLast = -99; k.aiHosted = {}; for (let x = 1; x < NEUTRAL; x++) S.rivalTreasury[x] = 0; S.rivalTreasury[h] = 9000; let gold = S.gold;
+    aiTournamentSeason(); if (k.invite?.host !== h) bad.push('no invitation from House ' + houses[h]);
+    S.turn++; aiTournamentSeason(); let last = k.last;
+    if (last?.host !== h || last.field.filter(e => e.kind === 'player').length !== 4 || S.gold !== gold) bad.push('AI tournament ' + JSON.stringify({ host: last?.host, gold: S.gold - gold }));
+    if (!last?.field.some(e => e.house === h)) bad.push('war house missing from its own tournament');
+    if (S.pacts[h] > S.turn) bad.push('a tournament ended a war');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+check('AI houses spend over 24 seasons', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let markets0 = S.p.filter(p => p.owner > 0 && p.owner < NEUTRAL).reduce((v, p) => v + p.b[2], 0), errs = await hm.seasons(24);
+    let t = S.rivalTreasury.slice(1, NEUTRAL), kinds = new Set(Object.values(S.aiSpend || {}).flatMap(r => Object.keys(r)));
+    return { errs, atCap: t.filter(v => v >= aiTreasuryCap() - 50).length, houses: t.length, markets: S.p.filter(p => p.owner > 0 && p.owner < NEUTRAL).reduce((v, p) => v + p.b[2], 0) - markets0, kinds: [...kinds] };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.errs.length, res.errs.join(' | '));
+  expect(res.atCap <= res.houses / 4, `${res.atCap} of ${res.houses} AI treasuries sit at the cap`);
+  expect(res.markets > 0, 'AI built no markets');
+  expect(res.kinds.length >= 3, 'AI spent on only ' + res.kinds.join(', '));
+  return `${res.markets} AI market levels built; spent on ${res.kinds.join(', ')}; ${res.atCap} at cap`;
+});
+
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
 check('wizard advisor', async () => {
   const { ctx, page, problems } = await openGame();

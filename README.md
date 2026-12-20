@@ -17,6 +17,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - gold balance: 16 seasons of economy play and of maximum recruiting keep the treasury in the range set by the v0.104.57 rebalance (it fails if market income or troop pay drift back)
 - granaries: food above 300 + 150 per Farm level spoils at season end; mercenaries eat double rations; a tournament costs 150 food
 - late-game spending: higher-tier gear, drill grounds, Great Works (Grand Arsenal, Royal Roads), mercenary companies and the Grand Tournament charge the right gold and apply their effects
+- AI spending: rival houses build markets, keep treasuries under the difficulty cap (4,800 / 8,000 / 12,000), and buy Great Works, mercenaries, drilling and lord gear; they host Grand Tournaments about every 6 seasons, which your lords can enter even at war (pacts only with houses at peace)
 - armies sharing a province stack into one banner when zoomed out, and the list picks the right army
 - the AI rerolls its dice each season on Normal and Hard (reloading changes its moves) and stays predictable on Easy
 - the research tree: prerequisites, two projects with Grand council, every tech's effect, and AI houses researching on their own
