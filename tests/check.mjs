@@ -249,6 +249,58 @@ check('stacked army banners', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- DEV-045. Research tree: three branches of four tiers, AI research and every effect ----------
+check('research tree', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const near = (a, b, msg) => check(Math.abs(a - b) <= .01 * Math.max(1, Math.abs(b)), msg + ': ' + a + ' vs ' + b);
+    const withTech = (i, fn) => { S.research.push(i); try { return fn() } finally { S.research.splice(S.research.lastIndexOf(i), 1) } };
+    check(techs.length === 12 && techBranches.every(b => b.techs.length === 4) && new Set(techBranches.flatMap(b => b.techs)).size === 12, 'tree is not 3 branches of 4 distinct techs');
+    S.gold = 99999;
+    check(/Requires Crop rotation/.test(researchBlock(1)), 'Trade guilds should need Crop rotation');
+    check(researchBlock(0) === '' && researchBlock(2) === '' && researchBlock(3) === '', 'tier-1 techs should be open');
+    research(1); check(!S.project, 'locked tech could be researched');
+    research(0); check(S.project?.i === 0 && /underway/.test(researchBlock(2)), 'second project allowed with one slot');
+    let cap = playerCapital(), p = S.p[cap], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
+    near(withTech(1, () => income(p)) / income(p), 1.2, 'Trade guilds income');
+    let cost = governorBuildCost(p, 2), dur = constructionDuration(p, 2);
+    near(withTech(4, () => governorBuildCost(p, 2)), Math.ceil(buildings[2][1] * (p.b[2] + 1) * (1 - governorBenefits(p).buildCost) * .8), 'Master builders cost');
+    check(withTech(4, () => constructionDuration(p, 2)) === Math.max(1, dur - 1), 'Master builders duration');
+    check(withTech(6, () => armyPay(A)) <= Math.ceil(armyPay(A) * .8) + 1 && withTech(6, () => armyPay(A)) < armyPay(A), 'Logistics pay');
+    let at = A.loc; A.loc = S.p.findIndex((q, i) => q.owner !== 0 && !neighbors(i).some(j => S.p[j].owner === 0)); let cut = campaignSupply(A).delta, cutL = withTech(6, () => campaignSupply(A).delta); A.loc = at;
+    check(cut < 0 && cutL === Math.round(cut / 2), 'Logistics supply loss ' + cut + ' → ' + cutL);
+    check(siegeRate(0, 5) === 1 && withTech(7, () => siegeRate(0, 5)) === 2, 'Siege engineers rate');
+    near(withTech(9, () => governorAutoDefense(cap)) / governorAutoDefense(cap), 1.2, 'Wardcraft defence');
+    check(withTech(8, () => { armySeason(); return A.mp }) === 3 && maxMP(0) === 2, 'Forced march movement');
+    armySeason();
+    check(withTech(11, () => researchSlots()) === 2 && withTech(11, () => researchBlock(2)) === '', 'Grand council second slot');
+    withTech(11, () => { research(2); check(S.project2?.i === 2, 'second project did not start') });
+    let far = S.p.findIndex((q, i) => q.owner !== 0 && !localReport(i) && S.p.some((r, j) => r.owner === 0 && neighbors(j).some(k => neighbors(k).includes(i))));
+    if (far >= 0) check(withTech(10, () => localReport(far)), 'Spymasters reports');
+    openRoyalPanel('Research'); await hm.wait(200);
+    let txt = document.getElementById('panel')?.textContent || '';
+    check(/Economy/.test(txt) && /Military/.test(txt) && /Arcane & State/.test(txt) && /Tier 4/.test(txt) && /Locked/.test(txt), 'Research tab does not show the three branches');
+    check(/Spymasters reveal/.test(txt) && !/Intelligence/.test(txt), 'rival intelligence shown without Spymasters');
+    let h = [...Array(NEUTRAL).keys()].find(x => x > 0 && S.p.some(q => q.owner === x));
+    let q = S.p.find(x => x.owner === h); let g0 = governorAIGrossIncome(q); S.aiResearch = { [h]: [0, 1] }; near(governorAIGrossIncome(q) / g0, 1.2, 'AI Trade guilds'); S.aiResearch = {};
+    S.research = []; S.project = null; S.project2 = null;
+    let errs = await hm.seasons(12);
+    check(!errs.length, errs.join('; '));
+    let learned = Object.values(S.aiResearch || {}).reduce((n, v) => n + v.length, 0);
+    check(learned >= 5, 'AI houses learned only ' + learned + ' techs in 12 seasons');
+    check(Object.entries(S.aiResearch || {}).every(([hh, v]) => v.every(i => techPrereq(i) === null || v.includes(techPrereq(i)))), 'AI skipped a prerequisite');
+    let r = advisorEngine().research; check(r.every(x => x.t), 'Orrin research advice broken');
+    return { bad, learned };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `AI houses learned ${res.learned} techs in 12 seasons`;
+});
+
 check('troop reserves', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
