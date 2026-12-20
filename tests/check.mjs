@@ -191,21 +191,21 @@ check('personal lord quests', async () => {
     for (let n of names) for (let k of QUEST_KEYS) { let d = questDef(n, k); if (!d || !d.title || !d.boost || d.steps.length !== 3 || d.steps.some(s => !s.txt || !(s.n > 0))) bad.push('bad quest ' + n + ' ' + k) }
     let lords = questAllLords(), seen = new Set(lords.map(questName));
     check(names.every(n => seen.has(n)), 'campaign is missing quest lords: ' + names.filter(n => !seen.has(n)).join(', '));
-    // Level gates: step 1 opens at level 3, step 2 at level 6.
-    let R = S.heroes.Reuben; fresh(R); R.level = 2;
+    // Level gates: step 1 opens at level 2, step 2 at level 4.
+    let R = S.heroes.Reuben; fresh(R); R.level = 1;
     for (let k = 0; k < 3; k++) questAuto(R, true);
-    check(R.quests.A.s === 0 && R.quests.A.p === 0, 'quest progressed below level 3');
-    R.level = 3; for (let k = 0; k < 3; k++) questAuto(R, true);
-    check(R.quests.A.s === 1, 'Reuben did not finish "win 3 in a row" at level 3 (step ' + R.quests.A.s + ', ' + R.quests.A.p + ')');
+    check(R.quests.A.s === 0 && R.quests.A.p === 0, 'quest progressed below level 2');
+    R.level = 2; for (let k = 0; k < 3; k++) questAuto(R, true);
+    check(R.quests.A.s === 1, 'Reuben did not finish "win 3 in a row" at level 2 (step ' + R.quests.A.s + ', ' + R.quests.A.p + ')');
     questEmit(R, 'season', { L: R, terrain: 'mountain' });
-    check(R.quests.A.s === 1, 'step 2 counted before level 6');
+    check(R.quests.A.s === 1, 'step 2 counted before level 4');
     // Auto-resolved wins give partial credit to battle-feat steps.
-    let M = S.heroes.Mark; fresh(M); M.level = 3; questAuto(M, true);
+    let M = S.heroes.Mark; fresh(M); M.level = 2; questAuto(M, true);
     check(M.quests.A.s === 0 && M.quests.A.p > 0 && M.quests.A.p < 1, 'auto win credit ' + M.quests.A.p);
     questAuto(M, true); questAuto(M, true);
     check(M.quests.A.s === 1, 'three auto wins did not finish a one-battle step');
     // A captured province counts for the lord whose army stands in it.
-    M.level = 6; M.quests.A = { s: 1, p: 0, u: [] };
+    M.level = 4; M.quests.A = { s: 1, p: 0, u: [] };
     let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), i = neighbors(A.loc).find(j => S.p[j].owner === NEUTRAL), home = A.loc;
     if (i === undefined) bad.push('no unclaimed neighbour'); else {
       S.p[i].owner = 0; A.loc = i; houseBattle(0, NEUTRAL, i, true, true); questFlushCaptures();
@@ -215,7 +215,7 @@ check('personal lord quests', async () => {
     // Rival lords follow the same quests through auto-resolved battles.
     let rl = Object.values(S.rivalLords).find(l => LORD_QUESTS[permanentRivalName(l)] && rivalLordArmy(l)), ra = rl && rivalLordArmy(rl);
     if (!rl) bad.push('no rival lord with an army'); else {
-      fresh(rl); rl.level = 3; rl.xp = 0; rivalLordAward(ra, true);
+      fresh(rl); rl.level = 2; rl.xp = 0; rivalLordAward(ra, true);
       check(QUEST_KEYS.some(k => rl.quests[k].p > 0 || rl.quests[k].s > 0), rl.name + ' made no quest progress from an AI battle');
     }
     // Tactical battle: kills are tracked and a won battle counts for "win with 3+ infantry".

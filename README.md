@@ -10,7 +10,7 @@
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - troop reserves keep their experience and cost half pay
 - Arcane studies makes your battle mages 25% stronger and faster to train, and leaves enemy mages alone
-- personal lord quests: every named lord has three quests, steps wait for levels 3, 6 and 9, battles and captures count, rival lords progress from AI battles, and a finished quest shows its title and applies its boost
+- personal lord quests: every named lord has three quests, steps wait for levels 2, 4 and 6, battles and captures count, rival lords progress from AI battles, and a finished quest shows its title and applies its boost
 - the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, a new player can finish every lesson by tapping only where he points, and his season forecast names exactly the provinces the AI then attacks without changing the campaign
 - saves from older versions (in `tests/fixtures`) load with every province owner and lord intact
 
