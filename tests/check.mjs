@@ -177,6 +177,45 @@ check('tactical battle flow', async () => {
 });
 
 // ---------- 6. Troop reserves keep XP and cost half pay ----------
+// ---------- DEV-043. Arcane studies: battle mages strike harder and train faster ----------
+check('Arcane studies strengthens battle mages', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), keep = A.units.slice();
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    check(!S.research.includes(3), 'new campaign already has Arcane studies');
+    A.units = A.units.map(() => 0); A.units[4] = 40;
+    let mageOff = armyPower(A); S.research.push(3); let mageOn = armyPower(A); S.research.pop();
+    A.units = A.units.map(() => 0); A.units[0] = 40;
+    let swordOff = armyPower(A); S.research.push(3); let swordOn = armyPower(A); S.research.pop();
+    A.units = keep; sync?.(A);
+    check(Math.abs(mageOn / mageOff - 1.25) < .001, 'mage army power ×' + (mageOn / mageOff).toFixed(3) + ', expected ×1.25');
+    check(Math.abs(swordOn / swordOff - 1) < .001, 'Arcane studies changed non-mage power');
+    let cap = playerCapital(), p = S.p[cap]; sel = cap; S.gold = 99999;
+    const ready = globalThis.troopRecruitmentReady; globalThis.troopRecruitmentReady = () => true;
+    const trainTime = () => { p.training = []; p.b[3] = Math.max(p.b[3], 3); if (!recruitAllowed(p, 4)) return null; recruit(4); return p.training.at(-1)?.left };
+    let before = trainTime(); S.research.push(3); let after = trainTime(); S.research.pop(); p.training = []; globalThis.troopRecruitmentReady = ready;
+    check(before === 2 && after === 1, 'mage training seasons ' + before + ' → ' + after + ', expected 2 → 1');
+    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
+    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
+    let t = S.tactical; if (!t) return { bad: [...bad, 'battle did not start'] };
+    let u = alive(t).find(x => x.side === 0 && !x.hero), v = alive(t).find(x => x.side !== 0 && !x.hero), type = u.type;
+    u.type = 4; let dOff = damage(t, u, v, { uncapped: true }); S.research.push(3); let dOn = damage(t, u, v, { uncapped: true }); S.research.pop(); u.type = type;
+    check(dOn > dOff * 1.2, 'commanded-battle mage damage ' + dOff.toFixed(2) + ' → ' + dOn.toFixed(2));
+    let enemy = alive(t).find(x => x.side !== 0 && !x.hero), et = enemy.type; enemy.type = 4; let target2 = alive(t).find(x => x.side === 0);
+    let eOff = damage(t, enemy, target2, { uncapped: true }); S.research.push(3); let eOn = damage(t, enemy, target2, { uncapped: true }); S.research.pop(); enemy.type = et;
+    check(Math.abs(eOn - eOff) < 1e-9, 'Arcane studies also strengthened enemy mages');
+    openRoyalPanel('Research'); await hm.wait(200);
+    check(/Battle mages strike 25% harder/.test(document.getElementById('panel')?.textContent || document.body.textContent), 'Research tab does not describe Arcane studies');
+    return { bad, ratio: mageOn / mageOff, dmg: dOn / dOff };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `mage power ×${res.ratio.toFixed(2)}, battle damage ×${res.dmg.toFixed(2)}`;
+});
+
 check('troop reserves', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
