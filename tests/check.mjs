@@ -368,6 +368,73 @@ check('research tree', async () => {
   return `AI houses learned ${res.learned} techs in 12 seasons`;
 });
 
+// ---------- Every research option and every building level must do something ----------
+// Arcane studies cost 600 G for years and did nothing (DEV-043). This check buys each tech and each building level and
+// confirms the number it promises changes. A new tech needs a probe below; a new building level needs a measurable effect.
+// Building levels known to do nothing yet. Mark to choose their effects (DEV-049); when one is given an effect, remove it here.
+const KNOWN_NO_EFFECT = ['Barracks 4', 'Barracks 6', 'Stables 2', 'Stables 3', 'Stables 4', 'Stables 5', 'Stables 6', 'Mage tower 2', 'Mage tower 3', 'Mage tower 4', 'Mage tower 5', 'Mage tower 6'];
+check('every research and building level has an effect', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async (known) => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [], cap = playerCapital(), p = S.p[cap], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
+    S.gold = 1e6;
+    // --- research: each tech changes the number its card promises ---
+    let t = territoryOf(cap); t.members.forEach(i => { S.p[i].owner = 0 });
+    let mages = { ...A, units: A.units.map((_, i) => i === 4 ? 40 : 0) };
+    const probes = {
+      'Crop rotation': () => food(p),
+      'Trade guilds': () => income(p),
+      'Military drill': () => autoAttackBonus(0),
+      'Arcane studies': () => armyPower(mages),
+      'Master builders': () => governorBuildCost(p, 2),
+      'Royal mint': () => unifiedTerritory(p) ? income(p) : NaN,
+      'Logistics': () => armyPay(A),
+      'Siege engineers': () => siegeRate(0, 5),
+      'Forced march': () => maxMP(0),
+      'Wardcraft': () => governorAutoDefense(cap),
+      'Spymasters': () => S.p.filter((q, i) => localReport(i)).length,
+      'Grand council': () => researchSlots(),
+    };
+    if (typeof techEffects !== 'undefined' && techEffects.length !== techs.length) bad.push(techs.length + ' techs but ' + techEffects.length + ' effect descriptions');
+    let saved = S.research.slice(); S.research = [];
+    for (const [name] of techs) {
+      let f = probes[name], i = techs.findIndex(x => x[0] === name);
+      if (!f) { bad.push('no probe for the tech "' + name + '": add one to this check'); continue }
+      let off = f(); S.research = [i]; let on = f(); S.research = [];
+      if (!Number.isFinite(off) || !Number.isFinite(on)) bad.push(name + ': probe unusable (' + off + ' → ' + on + ')');
+      else if (on === off) bad.push(name + ' changes nothing (' + off + ')');
+    }
+    S.research = saved;
+    // --- buildings: each level changes at least one gameplay number (not just running costs or its own upgrade time) ---
+    const probe = k => {
+      let v = { income: income(p), food: food(p), strength: Math.round(strength(p) * 1000), garrison: standingGarrison(p), capacity: capacity(p), slots: buildingSlotLimit(p),
+        officers: officerCapacity(), academy: JSON.stringify(officerAcademy(cap)), defence: Math.round(governorAutoDefense(cap) * 1000), tower: towerAutoFactor(cap),
+        outlaws: JSON.stringify(outlawGuard(cap)), reports: S.p.map((q, i) => localReport(i) ? 1 : 0).join(''), trainSlots: Math.min(3, p.b[3] + 1), equipment: JSON.stringify(lordEquipment(S.heroes.Mark)) };
+      for (let j = 0; j < buildings.length; j++) if (j !== k) v['time' + j] = constructionDuration(p, j);
+      for (let i = 0; i < unitNames.length; i++) { v['ready' + i] = troopRecruitmentReady(p, i); v['amount' + i] = recruitAmount(p, i) }
+      return v;
+    };
+    let orig = p.b.slice(), branch = p.branch, dead = [], levels = 0;
+    for (let k = 0; k < buildings.length; k++) {
+      let max = k === 0 ? 5 : 6;
+      for (let L = 1; L <= max; L++) {
+        p.b = orig.slice(); if (k !== 0) p.b[0] = 5; if (k === 3) p.branch = branch || 'Sword';
+        p.b[k] = L - 1; let a = probe(k); p.b[k] = L; let c = probe(k); levels++;
+        if (!Object.keys(a).some(x => a[x] !== c[x])) dead.push(buildings[k][0] + ' ' + L);
+      }
+    }
+    p.b = orig; p.branch = branch;
+    for (const d of dead) if (!known.includes(d)) bad.push(d + ' does nothing: give it an effect');
+    for (const d of known) if (!dead.includes(d)) bad.push(d + ' now has an effect: remove it from KNOWN_NO_EFFECT');
+    return { bad, techs: techs.length, levels, dead: dead.length };
+  }, KNOWN_NO_EFFECT);
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `${res.techs} techs and ${res.levels} building levels; ${res.dead} levels still do nothing (listed)`;
+});
+
 // ---------- Territory panel: the castle is the wide button at the bottom ----------
 check('territory panel lists the castle last', async () => {
   const { ctx, page, problems } = await openGame();
