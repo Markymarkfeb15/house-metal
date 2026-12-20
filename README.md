@@ -13,6 +13,10 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - troop reserves keep their experience and cost half pay
+- lords cannot lead more than 150 + 25 soldiers per Leadership point
+- gold balance: 16 seasons of economy play and of maximum recruiting keep the treasury in the range set by the v0.104.57 rebalance (it fails if market income or troop pay drift back)
+- granaries: food above 300 + 150 per Farm level spoils at season end; mercenaries eat double rations; a tournament costs 150 food
+- late-game spending: higher-tier gear, drill grounds, Great Works (Grand Arsenal, Royal Roads), mercenary companies and the Grand Tournament charge the right gold and apply their effects
 - armies sharing a province stack into one banner when zoomed out, and the list picks the right army
 - a long AI campaign safety check plays 60 seasons and reloads the late-game save
 - the AI rerolls its dice each season on Normal and Hard (reloading changes its moves) and stays predictable on Easy
