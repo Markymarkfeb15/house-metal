@@ -29,7 +29,7 @@ Some steps and boosts were adjusted so they work for every lord whatever mastery
 
 ## Pacing note
 
-The versions below (v0.104.51–55) were built on a separate branch; all of it entered the game in v0.104.67.
+The versions below (v0.104.51–55) were built on a separate branch; all of it entered the game in v0.104.68.
 
 Since v0.104.53, level n needs 25 + 15n XP (was 40n), so level 6 needs 350 XP in total. A player lord earns roughly 40 XP per won battle, so steps open after about 1, 4 and 9 wins. Rival lords earn battle XP by the same formula but fight rarely: in a 60-season test run most rival lords fought 2–5 battles and were at levels 2–3, and 3 titles were earned in total. Since v0.104.55, AI armies march to the front and fight hostile AI armies they stand next to at the end of each season. In a 60-season test run with an idle player, rival lords had fought a median of about 16 battles, most were at levels 5–7, and 15 titles had been earned (about level 4 after 30 seasons, level 5 after 45).
 
