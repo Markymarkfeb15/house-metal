@@ -10,6 +10,7 @@
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - troop reserves keep their experience and cost half pay
 - lords cannot lead more than 150 + 25 soldiers per Leadership point
+- gold balance: 16 seasons of economy play and of maximum recruiting keep the treasury in the range set by the v0.104.50 rebalance (it fails if market income or troop pay drift back)
 - late-game spending: higher-tier gear, drill grounds, Great Works (Grand Arsenal, Royal Roads), mercenary companies and the Grand Tournament charge the right gold and apply their effects
 - the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, a new player can finish every lesson by tapping only where he points, and his season forecast names exactly the provinces the AI then attacks without changing the campaign
 - saves from older versions (in `tests/fixtures`) load with every province owner and lord intact
