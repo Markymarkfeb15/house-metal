@@ -1,10 +1,14 @@
 # house-metal
+
+The game is `index.html`. Its pictures are separate `.webp` files in `assets/art/`, named after their contents; add new art there rather than embedding it in the page.
+
 ## Safety check
 
 `tests/check.mjs` plays the game in a headless browser and checks the things that have broken before:
 
 - version numbers match, and no plain browser pop-ups are used
-- the game loads with no errors
+- every picture file the game names in `assets/art/` exists, none is unused, and no large picture is embedded in `index.html` again
+- the game loads with no errors and asks for no missing file
 - a new campaign starts correctly for every playable house
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
