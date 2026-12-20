@@ -247,6 +247,30 @@ check('higher-tier lord gear', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- 9. Drill grounds ----------
+check('drill grounds', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = a.units.findIndex(n => n >= 20), bad = [];
+    p.b[3] = Math.max(1, p.b[3]); a.mp = 2; S.gold = 5000; veteranPool(a)[k] = 40;
+    let cost = drillCost(a, k), n = a.units[k];
+    if (cost !== Math.ceil(n * 2 * 1.5)) bad.push('cost ' + cost + ' for ' + n + ' Seasoned soldiers');
+    sel = a.loc; selectedArmy = a.id;
+    if (!/Drill grounds/.test(drillPanel(a))) bad.push('no drill panel');
+    if (!drillTroops(a.id, k)) bad.push('drill refused: ' + drillBlock(a, k));
+    if (veteranPool(a)[k] !== 55 || S.gold !== 5000 - cost || a.mp !== 0) bad.push('after drill xp ' + veteranPool(a)[k] + ' gold ' + S.gold + ' mp ' + a.mp);
+    a.mp = 2; if (drillTroops(a.id, k)) bad.push('drilled twice in one season');
+    a.drilledTurn = -1; a.mp = 1; if (drillTroops(a.id, k)) bad.push('drilled after moving');
+    a.mp = 2; veteranPool(a)[k] = 95; drillTroops(a.id, k); if (veteranPool(a)[k] !== 100) bad.push('XP cap ' + veteranPool(a)[k]);
+    a.drilledTurn = -1; a.mp = 2; let b = p.b[3]; p.b[3] = 0; if (!/Barracks/.test(drillBlock(a, k))) bad.push('no barracks requirement'); p.b[3] = b;
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
 check('wizard advisor', async () => {
   const { ctx, page, problems } = await openGame();
