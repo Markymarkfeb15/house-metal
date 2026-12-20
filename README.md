@@ -11,6 +11,7 @@
 - troop reserves keep their experience and cost half pay
 - Arcane studies makes your battle mages 25% stronger and faster to train, and leaves enemy mages alone
 - the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, a new player can finish every lesson by tapping only where he points, and his season forecast names exactly the provinces the AI then attacks without changing the campaign
+- the campaign can be won and lost: holding 60% of the realm and the home seat for a full season crowns you once (and play continues), losing the share or the seat lapses the claim, and a house with no provinces falls and cannot end the season
 - saves from older versions (in `tests/fixtures`) load with every province owner and lord intact
 
 Run it before pushing a change:
