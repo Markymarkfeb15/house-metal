@@ -197,6 +197,33 @@ check('troop reserves', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- 7. Lords lead at most 150 + 25 soldiers per Leadership point ----------
+check('lord soldier cap', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = a.units.findIndex(n => n >= 20), bad = [];
+    let cap = commandSoldierCap('Mark'), lead = heroStats(S.heroes.Mark)[4];
+    if (cap !== 150 + 25 * lead) bad.push('cap ' + cap + ' for Leadership ' + lead);
+    let to = n => a.units.map((v, i) => i === k ? v + n : v), room = cap - armySize(a);
+    if (!commandRosterAllowed('Mark', a.units, to(room))) bad.push('cannot fill to the cap');
+    if (commandRosterAllowed('Mark', a.units, to(room + 1))) bad.push('can exceed the cap');
+    let big = to(cap);
+    if (!commandRosterAllowed('Mark', big, a.units) || commandRosterAllowed('Mark', big, big.map((v, i) => i === k ? v + 1 : v))) bad.push('oversized army rule');
+    if (fitCommandRoster('Mark', big, big).reduce((v, n) => v + n, 0) !== big.reduce((v, n) => v + n, 0)) bad.push('fitting an oversized army cut troops');
+    // a reserve pick-up stops at the cap and leaves the rest in the reserve
+    sel = a.loc; selectedArmy = a.id; reserveAdd(p, unitNames.map((_, j) => j === k ? room + 30 : 0), unitNames.map(() => 0));
+    reserveWithdraw(a.id, k, room + 30); await hm.confirm(); p = S.p[a.loc];
+    if (armySize(a) !== cap || p.reserve?.units[k] !== 30) bad.push('reserve pick-up: army ' + armySize(a) + '/' + cap + ', left ' + p.reserve?.units[k]);
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    return { bad, cap };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `Mark leads up to ${res.cap}`;
+});
+
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
 check('wizard advisor', async () => {
   const { ctx, page, problems } = await openGame();
