@@ -19,7 +19,7 @@ try { playwright = require(process.env.PLAYWRIGHT_PATH || 'playwright'); }
 catch { console.error('Playwright is missing. Run: npm install   (then npx playwright install chromium)'); process.exit(2); }
 
 const SEASONS = Number(process.env.SEASONS || 8);
-const ONLY = (process.env.ONLY || '').split(',').map(s => s.trim()).filter(Boolean);
+const ONLY = (process.env.ONLY || 'wizard advisor pointing walk-through,campaign map edge padding and camera anchors').split(',').map(s => s.trim()).filter(Boolean);
 
 // ---------- static file server for the repo ----------
 const types = { '.html': 'text/html', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.js': 'text/javascript', '.mjs': 'text/javascript' };
