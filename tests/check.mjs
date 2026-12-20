@@ -961,6 +961,45 @@ check('Ashenhold western ridge and haunted groves', async () => {
   return `peak ${result.peak}, mesh triangles ${result.reports.join('/')}, drawn pixels ${result.drawPixels.join('/')}, groves ${result.treeCounts.join('/')}`;
 });
 
+// Campaign edge room is screen-space, available at both overview and maximum zoom.
+check('campaign map edge padding and camera anchors', async () => {
+  const {ctx,page,problems}=await openGame();
+  const result=await page.evaluate(() => {
+    const bad=[],expect=(v,m)=>{if(!v)bad.push(m)},report=[];
+    const before=JSON.stringify(S.p), originalSel=sel;
+    const bounds=()=>{const r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect();return {left:r.left-w.left,top:r.top-w.top,right:w.right-r.right,bottom:w.bottom-r.bottom}};
+    for(const zoom of [1,3.5,12,32]){
+      setZoom(zoom);const pad=mapEdgePadding();
+      mapwrap.scrollLeft=0;mapwrap.scrollTop=0;
+      const a=bounds();
+      expect(a.left>=pad-2&&a.top>=pad-2,'top/left gutter missing at '+zoom);
+      const x=mapwrap.getBoundingClientRect().left+2,y=mapwrap.getBoundingClientRect().top+2;
+      mapTap(x,y);
+      expect(sel===originalSel&&!generalDragCandidate(x,y),'gutter treated as a playable province at '+zoom);
+      mapwrap.scrollLeft=mapwrap.scrollWidth;mapwrap.scrollTop=mapwrap.scrollHeight;
+      const b=bounds();
+      expect(b.right>=pad-2&&b.bottom>=pad-2,'bottom/right gutter missing at '+zoom);
+      scrollMapTo(MAPW/2,MAPH/2);
+      let r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect();
+      expect(Math.abs(r.left+r.width/2-w.left-w.width/2)<3&&Math.abs(r.top+r.height/2-w.top-w.height/2)<3,'world centering offset at '+zoom);
+      report.push(zoom+'x: '+Math.round(Math.min(a.left,a.top,b.right,b.bottom))+'px');
+    }
+    setZoom(4);scrollMapTo(MAPW*.45,MAPH*.5);
+    let w=mapwrap.getBoundingClientRect(),x=w.left+w.width*.38,y=w.top+w.height*.44;
+    let a=dragWorldPoint(x,y);setZoom(8,x,y);let b=dragWorldPoint(x,y);
+    expect(Math.hypot(a.x-b.x,a.y-b.y)<2,'pinch anchor drifted');
+    setZoom(1);
+    let r=c.getBoundingClientRect();w=mapwrap.getBoundingClientRect();
+    expect(Math.abs(r.left+r.width/2-w.left-w.width/2)<3&&Math.abs(r.top+r.height/2-w.top-w.height/2)<3,'overview reset not centered');
+    expect(JSON.stringify(S.p)===before,'camera changed province state');
+    return {bad,report};
+  });
+  await ctx.close();
+  expect(!problems.length,problems.join(' | '));
+  expect(!result.bad.length,result.bad.join(' | '));
+  return result.report.join(', ');
+});
+
 // ---------- 7. Old saves load with every province owner preserved ----------
 const fixtureDir = path.join(root, 'tests', 'fixtures');
 for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter(f => f.endsWith('.json.gz')).sort() : []) {
