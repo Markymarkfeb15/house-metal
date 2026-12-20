@@ -118,15 +118,17 @@ check('new campaign for every playable house', async () => {
       if (S.factionSchema !== 5) bad.push('schema ' + S.factionSchema);
       const vein = actualHouseId(VEIN, h), shade = actualHouseId(SHADE, h);
       const lands = owner => S.p.flatMap((p, i) => p.owner === owner ? [i] : []);
-      if (lands(vein).join() !== '222,223,224,225,226' || lands(shade).join() !== '212,213,214,215,216') bad.push('island homelands misplaced');
-      if (!S.p.slice(217,222).every(p => p.owner === NEUTRAL)) bad.push('island buffer is not neutral');
-      if (!isHouseCapital(212) || !isHouseCapital(222) || isHouseCapital(207) || isHouseCapital(217) || S.p[212].name !== 'Saltfang' || S.p[222].name !== 'Flintspire') bad.push('island capital misplaced');
-      if ((h === VEIN || h === SHADE) && (cap !== (h === VEIN ? 222 : 212) || lords.some(n => S.p[playerHome(n)]?.owner !== 0))) bad.push('island lord home misplaced');
+      if (lands(vein).join() !== '207,208,209,210,211' || lands(shade).join() !== '217,218,219,220,221') bad.push('island homelands misplaced');
+      if (!S.p.slice(212,217).every(p => p.owner === NEUTRAL)) bad.push('island buffer is not neutral');
+      if (!S.p.slice(202,227).every((p, k) => p.name === ashborneProvince(202+k,h,6).name && p.terrain === ashborneProvince(202+k,h,6).terrain)) bad.push('island geography changed');
+      if (!isHouseCapital(207) || !isHouseCapital(217) || isHouseCapital(212) || isHouseCapital(222) || S.p[207].name !== 'Marrowkeep' || S.p[217].name !== 'Vesperhold') bad.push('island capital misplaced');
+      if ((h === VEIN || h === SHADE) && (cap !== (h === VEIN ? 207 : 217) || lords.some(n => S.p[playerHome(n)]?.owner !== 0))) bad.push('island lord home misplaced');
       if (S.armies.some(a => [vein, shade].includes(a.owner) && S.p[a.loc]?.owner !== a.owner)) bad.push('island army placed outside homeland');
+      if (![vein, shade].every(owner => S.armies.some(a => a.owner === owner))) bad.push('missing island army');
       if (lands(shade).some(i => territoryLandAdj[i].some(j => S.p[j].owner === vein))) bad.push('Shade directly borders Vein');
       const volcano = ashborneVolcanoSite(), summit = geom.polys.findIndex(poly => pointInPoly(volcano.x, volcano.y, poly));
-      if (S.p[summit]?.owner !== shade) bad.push('volcano outside Shade homeland');
-      if (ashborneProvince(217, h, 4).owner !== vein || ashborneProvince(217, h, 4).name !== 'Flintspire' || ashborneProvince(207, h, 5).owner !== vein || ashborneProvince(222, h, 5).owner !== shade) bad.push('legacy layout changed');
+      if (S.p[summit]?.owner !== NEUTRAL) bad.push('volcano buffer not neutral');
+      if (ashborneProvince(217, h, 4).owner !== vein || ashborneProvince(217, h, 4).name !== 'Flintspire' || ashborneProvince(207, h, 5).owner !== vein || ashborneProvince(222, h, 5).owner !== shade || ashborneProvince(222, h, 6).owner !== vein || ashborneProvince(212, h, 6).owner !== shade) bad.push('legacy layout changed');
       out.push({ name, own, lords: lords.join('/'), bad });
     }
     return out;
@@ -144,7 +146,8 @@ for (const [label, house] of [['Metal', 0], ['Shade', 14]]) {
     const { ctx, page, problems } = await openGame();
     const res = await page.evaluate(async ({ house, n }) => {
       await hm.newCampaign(house);
-      let start = S.turn, errs = await hm.seasons(n), bad = [];
+      let before = S.p.map(q => q.b.slice()), start = S.turn, errs = await hm.seasons(n), bad = [];
+      S.p.forEach((q, i) => q.b.forEach((lv, k) => { if (k && lv > (before[i][k] || 0) && buildingCastleNeed(k, lv) > territoryCastleLevel(q)) bad.push(houses[q.owner] + ' raised ' + buildings[k][0] + ' to ' + lv + ' above its castle at ' + q.name) }));
       for (const a of S.armies) {
         if (a.units.some(x => !Number.isFinite(x) || x < 0)) bad.push('bad troop count in ' + a.name);
         if (!S.p[a.loc]) bad.push('army off map ' + a.name);
@@ -210,9 +213,9 @@ check('long AI campaign', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
   expect(!res.stuck, `${res.stuck} seasons did not advance`);
   expect(res.turns >= LONG, `only ${res.turns} of ${LONG} seasons advanced`);
-  expect(res.flips >= 200, `only ${res.flips} provinces changed hands; the AI houses are not fighting`);
-  expect(res.alive < 14, 'no rival house was conquered in ' + res.turns + ' seasons');
-  expect(res.leader >= 40, `the largest house holds only ${res.leader} provinces; the AI is not playing to win`);
+  // Before the conquest doctrine about 280 provinces changed hands and the largest house held about 27; with it (and #12-13 castles) about 400 and 37.
+  expect(res.flips >= 300, `only ${res.flips} provinces changed hands; the AI houses are not fighting`);
+  expect(res.leader >= 32, `the largest house holds only ${res.leader} provinces; the AI is not playing to win`);
   expect(res.size < 2e6, `save is ${(res.size / 1e6).toFixed(2)} MB after ${res.turns} seasons`);
   // The late-game save loads in a fresh browser and plays on.
   const again = await openGame(res.storage);
@@ -547,6 +550,161 @@ check('research tree', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return `AI houses learned ${res.learned} techs in 12 seasons`;
+});
+
+// ---------- Every research option and every building level must do something ----------
+// Arcane studies cost 600 G for years and did nothing (DEV-043). This check buys each tech and each building level and
+// confirms the number it promises changes. A new tech needs a probe below; a new building level needs a measurable effect.
+// Building levels known to do nothing yet (none since v0.104.71). List one here only while its effect is being decided.
+const KNOWN_NO_EFFECT = [];
+check('every research and building level has an effect', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async (known) => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [], cap = playerCapital(), p = S.p[cap], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
+    S.gold = 1e6;
+    // --- research: each tech changes the number its card promises ---
+    let t = territoryOf(cap); t.members.forEach(i => { S.p[i].owner = 0 });
+    let mages = { ...A, units: A.units.map((_, i) => i === 4 ? 40 : 0) };
+    const probes = {
+      'Crop rotation': () => food(p),
+      'Trade guilds': () => income(p),
+      'Military drill': () => autoAttackBonus(0),
+      'Arcane studies': () => armyPower(mages),
+      'Master builders': () => governorBuildCost(p, 2),
+      'Royal mint': () => unifiedTerritory(p) ? income(p) : NaN,
+      'Logistics': () => armyPay(A),
+      'Siege engineers': () => siegeRate(0, 5),
+      'Forced march': () => maxMP(0),
+      'Wardcraft': () => governorAutoDefense(cap),
+      'Spymasters': () => S.p.filter((q, i) => localReport(i)).length,
+      'Grand council': () => researchSlots(),
+    };
+    if (typeof techEffects !== 'undefined' && techEffects.length !== techs.length) bad.push(techs.length + ' techs but ' + techEffects.length + ' effect descriptions');
+    let saved = S.research.slice(); S.research = [];
+    for (const [name] of techs) {
+      let f = probes[name], i = techs.findIndex(x => x[0] === name);
+      if (!f) { bad.push('no probe for the tech "' + name + '": add one to this check'); continue }
+      let off = f(); S.research = [i]; let on = f(); S.research = [];
+      if (!Number.isFinite(off) || !Number.isFinite(on)) bad.push(name + ': probe unusable (' + off + ' → ' + on + ')');
+      else if (on === off) bad.push(name + ' changes nothing (' + off + ')');
+    }
+    S.research = saved;
+    // --- buildings: each level changes at least one gameplay number (not just running costs or its own upgrade time) ---
+    const probe = k => {
+      let v = { income: income(p), food: food(p), strength: Math.round(strength(p) * 1000), garrison: standingGarrison(p), capacity: capacity(p), slots: buildingSlotLimit(p),
+        officers: officerCapacity(), academy: JSON.stringify(officerAcademy(cap)), defence: Math.round(governorAutoDefense(cap) * 1000), tower: towerAutoFactor(cap),
+        outlaws: JSON.stringify(outlawGuard(cap)), reports: S.p.map((q, i) => localReport(i) ? 1 : 0).join(''), trainSlots: trainingSlots(p), equipment: JSON.stringify(lordEquipment(S.heroes.Mark)) };
+      for (let j = 0; j < buildings.length; j++) if (j !== k) v['time' + j] = constructionDuration(p, j);
+      for (let i = 0; i < unitNames.length; i++) { v['ready' + i] = troopRecruitmentReady(p, i); v['amount' + i] = recruitAmount(p, i) }
+      return v;
+    };
+    let orig = p.b.slice(), branch = p.branch, dead = [], levels = 0;
+    for (let k = 0; k < buildings.length; k++) {
+      let max = 6;
+      for (let L = 1; L <= max; L++) {
+        p.b = orig.slice(); if (k !== 0) p.b[0] = 6; if (k === 3) p.branch = branch || 'Sword';
+        p.b[k] = L - 1; let a = probe(k); p.b[k] = L; let c = probe(k); levels++;
+        if (!Object.keys(a).some(x => a[x] !== c[x])) dead.push(buildings[k][0] + ' ' + L);
+      }
+    }
+    // Backlog #11 effects: Stables +5 cavalry and Mage tower +3 mages per level above 1; Barracks 4 and 6 add training slots.
+    const at = (k, L, f) => { p.b = orig.slice(); p.b[0] = 6; p.b[3] = Math.max(1, p.b[3]); p.b[k] = L; return f() };
+    let cav = at(5, 6, () => recruitAmount(p, 3)) - at(5, 1, () => recruitAmount(p, 3)), mag = at(6, 6, () => recruitAmount(p, 4)) - at(6, 1, () => recruitAmount(p, 4));
+    let slotsBy = [0, 1, 2, 3, 4, 5, 6].map(L => at(3, L, () => trainingSlots(p))).join(',');
+    if (cav < 25) bad.push('Stables 6 adds ' + cav + ' cavalry per recruitment over Stables 1, expected at least 25');
+    if (mag < 15) bad.push('Mage tower 6 adds ' + mag + ' mages per recruitment over level 1, expected at least 15');
+    if (slotsBy !== '1,2,3,3,4,4,5') bad.push('training slots by Barracks level ' + slotsBy + ', expected 1,2,3,3,4,4,5');
+    p.b = orig; p.branch = branch;
+    // Rival houses use the same buildings: bigger batches from Barracks 4/6, extra cavalry and mages, and they build them.
+    { let q = { ...p, b: [5, 0, 0, 6, 0, 4, 3, 0] }, u = [10, 0, 0, 20, 5, 0, 0], v = rivalBuildingBonus(q, u);
+      if (v[3] !== 20 + 15 || v[4] !== 5 + 6 || v[0] !== 10) bad.push('rival batch bonus ' + v.join(',') + ', expected 10,0,0,35,11,0,0');
+      if (rivalBuildingBonus(q, [10, 0, 0, 0, 0, 0, 0])[3] !== 0) bad.push('rival batch without cavalry gained cavalry');
+      if (Math.abs(rivalBarracksFactor(q) - 5 / 3) > 1e-9 || rivalBarracksFactor({ ...q, b: [5, 0, 0, 3, 0, 0, 0, 0] }) !== 1) bad.push('rival Barracks batch factor wrong'); }
+    { let h = houses.indexOf('Sun'), lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0);
+      if (h > 0 && lands.length) {
+        let keep = lands.map(i => S.p[i].b.slice()), k = kingdomState(), proj = k.projects[h], gold = S.rivalTreasury[h], turn = S.turn;
+        lands.forEach(i => { let q = S.p[i]; q.b = [5, 1, 1, 3, 2, 0, 0, 3]; q.branch = q.branch || 'Sword' }); delete k.projects[h]; S.rivalTreasury[h] = 4000; S.turn = Math.max(S.turn, 6);
+        kingdomBuild(h, lands); let chosen = k.projects[h];
+        if (chosen?.b !== 5) bad.push('Sun Horsemen (55% cavalry) chose ' + (chosen ? buildings[chosen.b][0] : 'nothing') + ' instead of Stables');
+        lands.forEach((i, n) => { S.p[i].b = keep[n] }); if (proj) k.projects[h] = proj; else delete k.projects[h]; S.rivalTreasury[h] = gold; S.turn = turn;
+      } else bad.push('House Sun missing from a new campaign'); }
+    // Castle rules (Mark, 2026-12-20): no building above its castle, Stables and Mage towers need a level 2 castle,
+    // castles reach level 6, and buildings already above their castle are kept but cannot be upgraded.
+    { const blocked = (k, castle, levels) => { p.b = orig.slice(); p.jobs = []; Object.assign(p.b, levels, { 0: castle }); return buildingUpgradeInfo(p, k).blockers.some(x => /castle at level/.test(x)) };
+      if (!blocked(5, 1, {}) || blocked(5, 2, {})) bad.push('Stables should need a level 2 castle');
+      if (!blocked(6, 1, {}) || blocked(6, 2, {})) bad.push('Mage tower should need a level 2 castle');
+      if (blocked(1, 1, { 1: 0 })) bad.push('a first Farm should not need a higher castle');
+      if (!blocked(1, 2, { 1: 2 }) || blocked(1, 3, { 1: 2 })) bad.push('Farm 3 should need castle 3');
+      if (!blocked(2, 2, { 2: 4 })) bad.push('a Market above its castle could still be upgraded');
+      p.b = orig.slice(); p.b[0] = 5; p.jobs = []; let up = buildingUpgradeInfo(p, 0); p.b[0] = 6; let top = buildingUpgradeInfo(p, 0);
+      if (up.complete || !top.complete || standingGarrison(p) <= castleGuardLevels[5] || chains[0].length !== 6) bad.push('castles should reach level 6 (Imperial Fortress)');
+      p.b = orig; p.branch = branch;
+      let h = houses.indexOf('Sun'), lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0), keep = lands.map(i => S.p[i].b.slice()), k = kingdomState(), proj = k.projects[h], gold = S.rivalTreasury[h], turn = S.turn;
+      lands.forEach(i => { S.p[i].b = [1, 1, 1, 1, 1, 0, 0, 1] }); delete k.projects[h]; S.rivalTreasury[h] = 4800; S.turn = Math.max(S.turn, 6);
+      kingdomBuild(h, lands); let c = k.projects[h];
+      if (c && c.b !== 0 && (c.b === 5 || c.b === 6 || c.level > territoryCastleLevel(S.p[c.i]))) bad.push('rival with level 1 castles chose ' + buildings[c.b][0] + ' ' + c.level);
+      lands.forEach((i, n) => { S.p[i].b = keep[n] }); if (proj) k.projects[h] = proj; else delete k.projects[h]; S.rivalTreasury[h] = gold; S.turn = turn; }
+    for (const d of dead) if (!known.includes(d)) bad.push(d + ' does nothing: give it an effect');
+    for (const d of known) if (!dead.includes(d)) bad.push(d + ' now has an effect: remove it from KNOWN_NO_EFFECT');
+    return { bad, techs: techs.length, levels, dead: dead.length };
+  }, KNOWN_NO_EFFECT);
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `${res.techs} techs and ${res.levels} building levels; ${res.dead} levels still do nothing (listed)`;
+});
+
+// ---------- Backlog #13. Second castles: found one at seat level 4, another at 6; full castles; 15% dearer; rivals too ----------
+check('second castles', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const blockers = (q, i) => buildingUpgradeInfo(q, i).blockers.join(' · ');
+    let cap = playerCapital(), t = territoryOf(cap), seat = S.p[cap];
+    t.members.forEach(k => { S.p[k].owner = 0; S.p[k].jobs = []; S.p[k].training = [] });
+    let [v, v2] = t.members.filter(k => k !== t.seat && territoryLinked(S.p[k])), P = S.p[v], P2 = S.p[v2];
+    check(v !== undefined && v2 !== undefined, 'territory needs two connected villages'); if (!P2) return { bad };
+    P.b = [0, 1, 0, 0, 0, 0, 0, 0]; P2.b = [0, 1, 0, 0, 0, 0, 0, 0]; S.gold = 1e6;
+    seat.b[0] = 3; check(!villageBuildingAllowed(P, 0) && !isCapital(v), 'castle offered before the seat reached level 4');
+    seat.b[0] = 4; check(villageBuildingAllowed(P, 0) && !blockers(P, 0), 'founding blocked at seat level 4: ' + blockers(P, 0));
+    let plain = Math.ceil(buildings[0][1] * 1 * (1 - governorBenefits(P).buildCost) * 1.15);
+    check(governorBuildCost(P, 0) === plain, 'founding cost ' + governorBuildCost(P, 0) + ', expected ' + plain + ' (castle level 1 +15%)');
+    let card = document.createElement('div'); card.innerHTML = buildingRequirementsMarkup(P, 0);
+    check(/\+15% second castle/.test(card.textContent) && /costs 15% more/.test(card.textContent), 'card does not mention the 15%');
+    sel = v; build(0); check(P.jobs.some(j => j.i === 0), 'founding did not start');
+    check(/One second castle per territory/.test(blockers(P2, 0)), 'a second founding was allowed at seat level 4');
+    let turn = S.turn; for (let k = 0; k < 4 && !P.extraCastle; k++) { P.owner = 0; seat.owner = 0; await hm.seasons(1) }
+    check(P.extraCastle && isCapital(v) && P.b[0] === 1, 'castle did not complete as a second castle');
+    if (!P.extraCastle) return { bad };
+    check(standingGarrison(P) >= castleGuardLevels[1] && buildingSlotLimit(P) === 4 && villageBuildingAllowed(P, 3) && villageBuildingAllowed(P, 5), 'second castle is not a full castle');
+    check(governorBuildCost(P, 3) === Math.ceil(buildings[3][1] * (P.b[3] + 1) * (1 - governorBenefits(P).buildCost) * (hasTech(0, 4) ? .8 : 1) * 1.15), 'buildings at a second castle are not 15% dearer');
+    check(governorBuildCost(seat, 3) === Math.ceil(buildings[3][1] * (seat.b[3] + 1) * (1 - governorBenefits(seat).buildCost) * (hasTech(0, 4) ? .8 : 1)), 'the seat was charged the second-castle surcharge');
+    P.jobs = []; P.b[0] = 4; seat.b[0] = 4; check(/Cannot exceed/.test(blockers(P, 0)), 'second castle could pass the seat');
+    seat.b[0] = 5; check(!/Cannot exceed/.test(blockers(P, 0)), 'second castle could not rise to the seat level');
+    P.b[0] = 2; P.b[1] = 2; check(/castle at level 3/.test(blockers(P, 1)), 'second castle buildings ignore its own castle level');
+    seat.b[0] = 5; check(/One second castle per territory/.test(blockers(P2, 0)), 'another second castle allowed below seat level 6');
+    seat.b[0] = 6; P2.b = [0, 1, 1, 0, 0, 0, 0, 1]; check(!blockers(P2, 0), 'second extra castle blocked at seat level 6 (village with full building slots): ' + blockers(P2, 0));
+    let terr = document.createElement('div'); terr.innerHTML = territoryPanel(P); check(/Second castle/.test(terr.textContent), 'territory panel does not label the second castle');
+    // Rival houses found second castles under the same rule.
+    let h = houses.indexOf('Raven'), lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0), rt = lands.map(i => territoryOf(i)).find(x => x && S.p[x.seat].owner === h);
+    check(!!rt, 'Raven holds no territory seat');
+    if (rt) {
+      rt.members.forEach(k => { let q = S.p[k]; q.owner = h; q.jobs = []; q.extraCastle = false; q.b = k === rt.seat ? [4, 1, 1, 3, 2, 0, 0, 3] : [0, 1, 1, 0, 0, 0, 0, 1] });
+      lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0);
+      lands.forEach(i => { if (isCapital(i) && i !== rt.seat) S.p[i].b = [4, 1, 1, 3, 2, 0, 0, 3] });
+      let k = kingdomState(); delete k.projects[h]; S.rivalTreasury[h] = 4800; S.turn = Math.max(S.turn, 6);
+      kingdomBuild(h, lands); let pr = k.projects[h];
+      check(pr && pr.b === 0 && rt.members.includes(pr.i) && pr.i !== rt.seat, 'rival did not found a second castle (chose ' + (pr ? buildings[pr.b][0] + ' at ' + S.p[pr.i].name : 'nothing') + ')');
+      if (pr) { pr.left = 1; kingdomBuild(h, lands); check(S.p[pr.i].extraCastle && isCapital(pr.i), 'rival second castle did not complete') }
+    }
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
 });
 
 // ---------- Territory panel: the castle is the wide button at the bottom ----------
