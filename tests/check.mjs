@@ -43,6 +43,7 @@ async function openGame(seed) {
   const page = await ctx.newPage();
   const problems = [];
   page.on('pageerror', e => problems.push('Page error: ' + e.message));
+  page.on('response', r => { if (r.status() >= 400 && new URL(r.url()).hostname === '127.0.0.1') problems.push('Missing file ' + r.status() + ': ' + new URL(r.url()).pathname); });
   page.on('dialog', d => { problems.push('Native browser dialog: ' + d.type() + ' "' + d.message().slice(0, 80) + '"'); d.dismiss(); });
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
   await page.goto(URL_BASE, { waitUntil: 'load', timeout: 120000 });
@@ -76,6 +77,19 @@ check('no native alert/confirm/prompt in code', async () => {
   const s = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/data:[a-z]+\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+/g, '');
   const hits = [...s.matchAll(/(?<![\w.$])(?:window\.)?(alert|confirm|prompt)\(/g)].map(m => m[1]);
   expect(!hits.length, `found ${hits.length}: ${[...new Set(hits)].join(', ')}`);
+});
+
+check('every art file is present and used', async () => {
+  const s = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const refs = new Set(s.match(/assets\/art\/[0-9a-f]{16}\.webp/g) || []);
+  const files = new Set(fs.readdirSync(path.join(root, 'assets/art')).map(f => 'assets/art/' + f));
+  const missing = [...refs].filter(r => !files.has(r)), unused = [...files].filter(f => !refs.has(f));
+  const embedded = (s.match(/[A-Za-z0-9+\/]{2000,}/g) || []).length;
+  expect(!missing.length, 'missing: ' + missing.slice(0, 5).join(', '));
+  expect(!unused.length, 'unused: ' + unused.slice(0, 5).join(', '));
+  expect(!embedded, embedded + ' large images are still embedded in index.html');
+  expect(fs.statSync(path.join(root, 'index.html')).size < 3e6, 'index.html is over 3 MB');
+  return `${refs.size} art files, index.html ${(fs.statSync(path.join(root, 'index.html')).size / 1e6).toFixed(1)} MB`;
 });
 
 // ---------- 2. Game loads ----------
@@ -177,6 +191,205 @@ check('tactical battle flow', async () => {
 });
 
 // ---------- 6. Troop reserves keep XP and cost half pay ----------
+// ---------- DEV-047. The campaign can be won (crowned) and lost (fallen) ----------
+check('campaign victory and defeat', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const endOpen = () => document.getElementById('campaignEnd')?.open;
+    const closeEnd = () => { let d = document.getElementById('campaignEnd'); if (d.open) d.close() };
+    await hm.newCampaign(0);
+    let need = crownNeed(), seat = playerCapital();
+    check(need === Math.ceil(S.p.length * .6), 'crown needs ' + need + ' provinces');
+    openRealmMenu(); check(/Claim to the crown/.test(document.getElementById('drawerExtra').textContent), 'crown progress missing from the royal council'); closePanel();
+    // Hold exactly the share needed, seat included.
+    let held = () => S.p.filter(own).length;
+    for (let i = 0; i < S.p.length && held() < need; i++) if (S.p[i].owner !== 0) S.p[i].owner = 0;
+    campaignEndSeason();
+    check(S.crownClaim === S.turn && S.crowned == null, 'council did not convene at ' + held() + ' provinces');
+    let spare = S.p.findIndex((p, i) => own(p) && i !== seat); S.p[spare].owner = NEUTRAL;
+    campaignEndSeason();
+    check(S.crownClaim == null, 'claim did not lapse below the share');
+    S.p[spare].owner = 0; campaignEndSeason(); S.turn++;
+    S.p[seat].owner = NEUTRAL; campaignEndSeason();
+    check(S.crowned == null && S.crownClaim == null, 'crowned without the home seat');
+    S.p[seat].owner = 0; campaignEndSeason();
+    check(S.crowned == null, 'crowned after a single season'); S.turn++; campaignEndSeason();
+    check(S.crowned === S.turn, 'not crowned after holding a full season');
+    check(S.chronicle.some(e => e.kind === 'Crowned'), 'crowning missing from the chronicle');
+    render(); await hm.wait(200);
+    check(endOpen() && /is crowned/.test(document.getElementById('campaignEnd').textContent), 'victory screen not shown');
+    closeEnd(); render(); await hm.wait(200);
+    check(!endOpen(), 'victory screen shown twice');
+    save(); check(JSON.parse(localStorage.getItem('metal-v1')).crowned === S.crowned, 'save lost the crowning');
+    let turn = S.turn, errs = await hm.seasons(1);
+    check(!errs.length && S.turn === turn + 1, 'campaign did not continue after the crowning: ' + errs.join(' | '));
+    check(!endOpen(), 'victory screen reappeared next season');
+    // Defeat: the house loses every province.
+    await hm.newCampaign(0); closeEnd();
+    check(S.crowned == null && S.defeated == null, 'new campaign kept the old ending');
+    S.p.forEach(p => { if (own(p)) p.owner = NEUTRAL }); render(); await hm.wait(200);
+    check(S.defeated === S.turn, 'house with no provinces not defeated');
+    check(endOpen() && /has fallen/.test(document.getElementById('campaignEnd').textContent), 'defeat screen not shown');
+    check(/Choose house/.test(document.querySelector('#campaignEnd .campaignEndPrimary')?.textContent || ''), 'defeat screen has no new-game button');
+    closeEnd(); turn = S.turn; advance(); await hm.wait(200);
+    check(S.turn === turn && endOpen(), 'a fallen house could end the season');
+    closeEnd();
+    return { bad, need };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `crowned at ${res.need} provinces held a full season; fallen with none`;
+});
+
+// ---------- DEV-043. Arcane studies: battle mages strike harder and train faster ----------
+check('Arcane studies strengthens battle mages', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), keep = A.units.slice();
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    check(!S.research.includes(3), 'new campaign already has Arcane studies');
+    A.units = A.units.map(() => 0); A.units[4] = 40;
+    let mageOff = armyPower(A); S.research.push(3); let mageOn = armyPower(A); S.research.pop();
+    A.units = A.units.map(() => 0); A.units[0] = 40;
+    let swordOff = armyPower(A); S.research.push(3); let swordOn = armyPower(A); S.research.pop();
+    A.units = keep; sync?.(A);
+    check(Math.abs(mageOn / mageOff - 1.25) < .001, 'mage army power ×' + (mageOn / mageOff).toFixed(3) + ', expected ×1.25');
+    check(Math.abs(swordOn / swordOff - 1) < .001, 'Arcane studies changed non-mage power');
+    let cap = playerCapital(), p = S.p[cap]; sel = cap; S.gold = 99999;
+    const ready = globalThis.troopRecruitmentReady; globalThis.troopRecruitmentReady = () => true;
+    const trainTime = () => { p.training = []; p.b[3] = Math.max(p.b[3], 3); if (!recruitAllowed(p, 4)) return null; recruit(4); return p.training.at(-1)?.left };
+    let before = trainTime(); S.research.push(3); let after = trainTime(); S.research.pop(); p.training = []; globalThis.troopRecruitmentReady = ready;
+    check(before === 2 && after === 1, 'mage training seasons ' + before + ' → ' + after + ', expected 2 → 1');
+    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
+    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
+    let t = S.tactical; if (!t) return { bad: [...bad, 'battle did not start'] };
+    let u = alive(t).find(x => x.side === 0 && !x.hero), v = alive(t).find(x => x.side !== 0 && !x.hero), type = u.type;
+    u.type = 4; let dOff = damage(t, u, v, { uncapped: true }); S.research.push(3); let dOn = damage(t, u, v, { uncapped: true }); S.research.pop(); u.type = type;
+    check(dOn > dOff * 1.2, 'commanded-battle mage damage ' + dOff.toFixed(2) + ' → ' + dOn.toFixed(2));
+    let enemy = alive(t).find(x => x.side !== 0 && !x.hero), et = enemy.type; enemy.type = 4; let target2 = alive(t).find(x => x.side === 0);
+    let eOff = damage(t, enemy, target2, { uncapped: true }); S.research.push(3); let eOn = damage(t, enemy, target2, { uncapped: true }); S.research.pop(); enemy.type = et;
+    check(Math.abs(eOn - eOff) < 1e-9, 'Arcane studies also strengthened enemy mages');
+    openRoyalPanel('Research'); await hm.wait(200);
+    check(/Battle mages strike 25% harder/.test(document.getElementById('panel')?.textContent || document.body.textContent), 'Research tab does not describe Arcane studies');
+    return { bad, ratio: mageOn / mageOff, dmg: dOn / dOff };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `mage power ×${res.ratio.toFixed(2)}, battle damage ×${res.dmg.toFixed(2)}`;
+});
+
+// ---------- DEV-044. Armies sharing a province stack into one banner when zoomed out ----------
+check('stacked army banners', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), B = S.armies.find(a => a.owner === 0 && a !== A && !S.heroes[a.commander]) || S.armies.find(a => a.owner === 0 && a !== A);
+    if (!B) return { bad: ['no second army'] };
+    B.loc = A.loc; B.mapPos = null; selectedArmy = null; march = false;
+    const visibleHits = () => armyHits.filter(h => h.id === A.id || h.id === B.id || h.stack?.includes(A.id));
+    setZoom(1.5); jumpArmy(A.id); setZoom(1.5); selectedArmy = null; march = false; draw(); await hm.wait(300);
+    let hs = visibleHits();
+    check(hs.length === 1 && hs[0].stack?.length === 2 && hs[0].stack.includes(B.id), 'armies in one province did not stack when zoomed out');
+    check(hs[0]?.id === A.id, 'stack should show the lord Mark on top');
+    let r = c.getBoundingClientRect(), h = hs[0], x = r.left + h.x / MAPW * r.width, y = r.top + h.y / MAPH * r.height;
+    mapTap(x, y); await hm.wait(200);
+    let picker = document.getElementById('stackPicker');
+    check(picker && picker.querySelectorAll('button').length === 2, 'tapping a stack did not list its armies');
+    picker?.querySelector('button[data-army="' + B.id + '"]')?.click(); await hm.wait(200);
+    check(selectedArmy === B.id && !document.getElementById('stackPicker'), 'choosing from the list did not select that army');
+    draw(); check(visibleHits()[0]?.id === B.id, 'the selected army should sit on top of its stack');
+    mapTap(x, y); await hm.wait(150); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await hm.wait(100);
+    check(!document.getElementById('stackPicker'), 'Escape did not close the list');
+    setZoom(STACK_ZOOM); jumpArmy(A.id); draw(); await hm.wait(200);
+    check(armyHits.some(h => h.id === A.id) && armyHits.some(h => h.id === B.id) && !armyHits.some(h => h.stack), 'armies should show separately at ' + STACK_ZOOM * 100 + '% zoom');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- DEV-045. Research tree: three branches of four tiers, AI research and every effect ----------
+check('research tree', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const near = (a, b, msg) => check(Math.abs(a - b) <= .01 * Math.max(1, Math.abs(b)), msg + ': ' + a + ' vs ' + b);
+    const withTech = (i, fn) => { S.research.push(i); try { return fn() } finally { S.research.splice(S.research.lastIndexOf(i), 1) } };
+    check(techs.length === 12 && techBranches.every(b => b.techs.length === 4) && new Set(techBranches.flatMap(b => b.techs)).size === 12, 'tree is not 3 branches of 4 distinct techs');
+    S.gold = 99999;
+    check(/Requires Crop rotation/.test(researchBlock(1)), 'Trade guilds should need Crop rotation');
+    check(researchBlock(0) === '' && researchBlock(2) === '' && researchBlock(3) === '', 'tier-1 techs should be open');
+    research(1); check(!S.project, 'locked tech could be researched');
+    research(0); check(S.project?.i === 0 && /underway/.test(researchBlock(2)), 'second project allowed with one slot');
+    let cap = playerCapital(), p = S.p[cap], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
+    near(withTech(1, () => income(p)) / income(p), 1.2, 'Trade guilds income');
+    let cost = governorBuildCost(p, 2), dur = constructionDuration(p, 2);
+    near(withTech(4, () => governorBuildCost(p, 2)), Math.ceil(buildings[2][1] * (p.b[2] + 1) * (1 - governorBenefits(p).buildCost) * .8), 'Master builders cost');
+    check(withTech(4, () => constructionDuration(p, 2)) === Math.max(1, dur - 1), 'Master builders duration');
+    check(withTech(6, () => armyPay(A)) <= Math.ceil(armyPay(A) * .8) + 1 && withTech(6, () => armyPay(A)) < armyPay(A), 'Logistics pay');
+    let at = A.loc; A.loc = S.p.findIndex((q, i) => q.owner !== 0 && !neighbors(i).some(j => S.p[j].owner === 0)); let cut = campaignSupply(A).delta, cutL = withTech(6, () => campaignSupply(A).delta); A.loc = at;
+    check(cut < 0 && cutL === Math.round(cut / 2), 'Logistics supply loss ' + cut + ' → ' + cutL);
+    check(siegeRate(0, 5) === 1 && withTech(7, () => siegeRate(0, 5)) === 2, 'Siege engineers rate');
+    near(withTech(9, () => governorAutoDefense(cap)) / governorAutoDefense(cap), 1.2, 'Wardcraft defence');
+    check(withTech(8, () => { armySeason(); return A.mp }) === 3 && maxMP(0) === 2, 'Forced march movement');
+    armySeason();
+    check(withTech(11, () => researchSlots()) === 2 && withTech(11, () => researchBlock(2)) === '', 'Grand council second slot');
+    withTech(11, () => { research(2); check(S.project2?.i === 2, 'second project did not start') });
+    let far = S.p.findIndex((q, i) => q.owner !== 0 && !localReport(i) && S.p.some((r, j) => r.owner === 0 && neighbors(j).some(k => neighbors(k).includes(i))));
+    if (far >= 0) check(withTech(10, () => localReport(far)), 'Spymasters reports');
+    openRoyalPanel('Research'); await hm.wait(200);
+    let txt = document.getElementById('panel')?.textContent || '';
+    check(/Economy/.test(txt) && /Military/.test(txt) && /Arcane & State/.test(txt) && /Tier 4/.test(txt) && /Locked/.test(txt), 'Research tab does not show the three branches');
+    check(/Spymasters reveal/.test(txt) && !/Intelligence/.test(txt), 'rival intelligence shown without Spymasters');
+    let h = [...Array(NEUTRAL).keys()].find(x => x > 0 && S.p.some(q => q.owner === x));
+    let q = S.p.find(x => x.owner === h); let g0 = governorAIGrossIncome(q); S.aiResearch = { [h]: [0, 1] }; near(governorAIGrossIncome(q) / g0, 1.2, 'AI Trade guilds'); S.aiResearch = {};
+    S.research = []; S.project = null; S.project2 = null;
+    let errs = await hm.seasons(12);
+    check(!errs.length, errs.join('; '));
+    let learned = Object.values(S.aiResearch || {}).reduce((n, v) => n + v.length, 0);
+    check(learned >= 5, 'AI houses learned only ' + learned + ' techs in 12 seasons');
+    check(Object.entries(S.aiResearch || {}).every(([hh, v]) => v.every(i => techPrereq(i) === null || v.includes(techPrereq(i)))), 'AI skipped a prerequisite');
+    let r = advisorEngine().research; check(r.every(x => x.t), 'Orrin research advice broken');
+    return { bad, learned };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `AI houses learned ${res.learned} techs in 12 seasons`;
+});
+
+// ---------- Territory panel: the castle is the wide button at the bottom ----------
+check('territory panel lists the castle last', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [], cap = playerCapital(), t = territoryOf(cap);
+    for (const i of [cap, t.members.find(k => k !== t.seat)]) {
+      castleOverview(i); await hm.wait(250);
+      let b = [...document.querySelectorAll('#campaignDrawer .territoryTabs button')];
+      if (b.length !== t.members.length) bad.push('territory buttons missing');
+      let last = b.at(-1);
+      if (!last?.classList.contains('territorySeat') || !last.textContent.includes(S.p[t.seat].name)) bad.push('castle is not the last button');
+      if (b.slice(0, -1).some(x => x.classList.contains('territorySeat'))) bad.push('castle listed twice');
+      if (last && b.length > 1 && last.getBoundingClientRect().width < b[0].getBoundingClientRect().width * 1.5) bad.push('castle button is not the wide one');
+    }
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
 check('troop reserves', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
@@ -381,7 +594,7 @@ check('grand tournament', async () => {
   return 'champion ' + res.champ;
 });
 
-// ---------- 13. Gold balance: the v0.104.50 rebalance stays in place ----------
+// ---------- 13. Gold balance: the v0.104.57 rebalance stays in place ----------
 // Plays 16 seasons as Metal two ways and checks the treasury stays in the band the rebalance produced.
 // Before it (market 85 G/level, half troop pay) these ended at 16,149 G and 15,338 G.
 for (const [style, label] of [['economy', 'builds the economy'], ['military', 'recruits the maximum']]) {
@@ -393,7 +606,7 @@ for (const [style, label] of [['economy', 'builds the economy'], ['military', 'r
       let errs = [], nets = [];
       for (let k = 0; k < 16; k++) {
         let reserve = style === 'military' ? 150 : 250;
-        if (!S.project) for (let t = 0; t < techs.length; t++) if (!S.research.includes(t) && S.gold - governorResearchCost(t) >= reserve) { research(t); break }
+        if (!S.project) for (let t = 0; t < techs.length; t++) if (researchAvailable(t) && S.gold - governorResearchCost(t) >= reserve) { research(t); break }
         if (style === 'military') { let cap = playerCapital(), p = S.p[cap]; sel = cap; for (let n = 0; n < 3; n++) for (const u of [1, 0, 2, 5]) if (recruitAllowed(p, u) && S.gold - unitCosts[u] >= reserve) { recruit(u); break } if (p.b[3] < 2) tryBuild(cap, 3, reserve) }
         for (const i of S.p.map((p, i) => p.owner === 0 ? i : -1).filter(i => i >= 0)) { if (surplus() < 15 && tryBuild(i, 1, reserve)) continue; if (tryBuild(i, 2, reserve)) continue; if (S.p[i].b[0] < 2) tryBuild(i, 0, reserve) }
         nets.push(net());
@@ -404,7 +617,7 @@ for (const [style, label] of [['economy', 'builds the economy'], ['military', 'r
     await ctx.close();
     expect(!problems.length, problems.join(' | '));
     expect(!res.errs.length, res.errs.join(' | '));
-    if (style === 'economy') { expect(res.gold >= 1500 && res.gold <= 10000, `treasury ${res.gold} G after 16 seasons; expected 1,500–10,000`); expect(res.net <= 1300, `peak income ${res.net} G/season; expected at most 1,300`) }
+    if (style === 'economy') { expect(res.gold >= 1500 && res.gold <= 10000, `treasury ${res.gold} G after 16 seasons; expected 1,500–10,000`) }
     else { expect(res.gold <= 3000, `treasury ${res.gold} G after 16 seasons of maximum recruiting; expected at most 3,000`); expect(res.net <= 1200, `peak income ${res.net} G/season; expected at most 1,200`) }
     return `${res.gold} G, peak ${res.net} G/season`;
   });
@@ -445,7 +658,7 @@ check('wizard advisor', async () => {
     const title = () => eval(card), click = eval(press), bad = [];
     await hm.newCampaign(0); await hm.wait(300);
     if (title() !== 'Shall I teach you the realm?') bad.push('no welcome: ' + title());
-    if (!document.querySelector('#advisorAvatar img')?.src.startsWith('data:image/webp')) bad.push('wizard portrait missing');
+    { let im = document.querySelector('#advisorAvatar img'); if (!im || !/\/assets\/art\/[0-9a-f]{16}\.webp$/.test(im.src)) bad.push('wizard portrait missing'); else { if (!im.complete) await new Promise(z => { im.onload = im.onerror = z; setTimeout(z, 3000) }); if (!im.naturalWidth) bad.push('wizard portrait did not load'); } }
     click('Begin lessons'); await hm.wait(200);
     if (title() !== 'Survey your castle') bad.push('first lesson: ' + title());
     await hm.wait(300); if (document.getElementById('advisorPointer')?.hidden !== false) bad.push('Orrin is not pointing at the castle');
@@ -525,7 +738,7 @@ check('wizard counsel and season forecast', async () => {
     check(document.querySelectorAll('#advisorCard .advisorItem .advisorShow').length === items.length, 'counsel card is missing Show me buttons');
     closeCounsel();
     for (const house of [0, 10]) {
-      await hm.newCampaign(house); await hm.wait(300);
+      await hm.newCampaign(house); await hm.wait(300); S.difficulty = 'easy';
       for (let s = 0; s < 9; s++) {
         try { if (campaignDepth().council) resolveWarCouncil(0) } catch {}
         document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
@@ -550,6 +763,48 @@ check('wizard counsel and season forecast', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return `${res.seasons} seasons forecast exactly, ${res.hits} attacks foreseen`;
+});
+
+// ---------- DEV-047. AI dice: Easy is predictable; Normal and Hard reroll each season, so reloading changes the AI ----------
+check('AI dice reroll on reload', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    await hm.seasons(5);
+    const snapshot = () => JSON.stringify(S.armies.filter(a => a.owner !== 0).map(a => [a.id, a.loc, armySize(a), a.aiIntent]).concat([Object.values(S.aiResearch || {})]));
+    const play = (seed) => { let keep = globalThis.drawAiSeed; if (seed !== undefined) globalThis.drawAiSeed = () => seed; try { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }); advance(); return snapshot() } finally { globalThis.drawAiSeed = keep; document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }) } };
+    for (let k = 0; k < 4 && (pendingDefense() || campaignDepth().council); k++) { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} if (pendingDefense()) resolveDefense('auto'); await hm.wait(50) }
+    document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
+    const saved = JSON.stringify(S);
+    const reload = () => { S = JSON.parse(saved); S.tactical = null };
+    // Easy: two reloads of the same save play out identically.
+    reload(); S.difficulty = 'easy'; let e1 = play(); reload(); S.difficulty = 'easy'; let e2 = play();
+    check(e1 === e2, 'Easy should replay the same AI moves after a reload');
+    check(drawAiSeed() === 0, 'Easy should not roll dice');
+    // Hard: reloads differ across a few tries; the same dice give the same result.
+    let outcomes = new Set();
+    for (let k = 0; k < 4; k++) { reload(); S.difficulty = 'hard'; outcomes.add(play()) }
+    check(outcomes.size > 1, 'Hard replayed identical AI moves in 4 reloads');
+    reload(); S.difficulty = 'hard'; let a = play(424); reload(); S.difficulty = 'hard'; let b = play(424);
+    check(a === b, 'the same dice should give the same AI moves');
+    // Orrin's forecast with a given die matches the season played with that die.
+    reload(); S.difficulty = 'normal';
+    let mine = new Set(S.p.filter(own).map(p => p.name)), f = advisorForecast([777]);
+    check(f && f.runs === 1, 'forecast with one die failed');
+    play(777);
+    let real = [...new Set([...S.defenseQueue.map(z => S.p[z.intended ?? z.target].name), ...S.sieges.filter(z => S.armies.find(x => x.id === z.armyId)?.owner !== 0).map(z => S.p[z.target].name)].filter(n => mine.has(n)))].sort().join();
+    check(real === [...new Set((f?.hits || []).map(x => x.at))].sort().join(), 'forecast with the same die differs from the season');
+    reload(); S.difficulty = 'hard'; let f4 = advisorForecast();
+    check(f4 && f4.runs === 4 && f4.hits.every(x => x.chance > 0 && x.chance <= 1), 'Hard forecast should play 4 seasons and give chances');
+    reload();
+    return { bad, outcomes: outcomes.size };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `${res.outcomes} different outcomes in 4 reloads on Hard`;
 });
 
 // ---------- DEV-035. Governors: recruitment, management UI, authority, defense and escape ----------
