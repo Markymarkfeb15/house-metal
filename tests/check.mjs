@@ -709,6 +709,32 @@ check('AI houses spend over 24 seasons', async () => {
   return `${res.markets} AI market levels built; spent on ${res.kinds.join(', ')}; ${res.atCap} at cap`;
 });
 
+// ---------- 16. Treasury breakdown ----------
+check('treasury breakdown matches the season', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [];
+    await hm.seasons(3);
+    let i = S.p.findIndex(p => own(p) && isCapital(S.p.indexOf(p))); S.gold += 2000; S.p[i].b[0] = Math.max(3, S.p[i].b[0]); if (!hireMercenaries(i, 'band')) bad.push('could not hire: ' + mercHireBlock(i, 'band'));
+    let sum = goldLedger().reduce((v, r) => v + r[2], 0), merc = goldLedger().find(r => r[0] === 'merc')[2];
+    if (sum !== net()) bad.push('ledger ' + sum + ' vs net ' + net());
+    if (merc >= 0) bad.push('mercenary pay missing from the ledger');
+    let food = foodLedger().reduce((v, r) => v + r[2], 0); if (food !== surplus()) bad.push('food ledger ' + food + ' vs ' + surplus());
+    openExtra('info'); let box = document.querySelector('.goldLedger');
+    if (!box || !box.querySelector('[data-ledger="income"]') || !box.querySelector('[data-ledger="merc"]')) bad.push('breakdown not shown');
+    // the forecast is what the season applies when nothing else happens
+    S.food = foodCapacity() + 500; let g = S.gold, n = net(); mercenaryPayCheck(); n = net(); S.gold = Math.max(0, S.gold + n); S.food += surplus(); foodSpoil();
+    if (S.gold !== Math.max(0, g + n)) bad.push('gold change differs from forecast');
+    if (!(S.lastSpoil?.lost > 0)) bad.push('spoiled food not recorded');
+    return { bad, rows: goldLedger().filter(r => r[2]).map(r => r[0] + ' ' + r[2]).join(', ') };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return res.rows;
+});
+
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
 check('wizard advisor', async () => {
   const { ctx, page, problems } = await openGame();
