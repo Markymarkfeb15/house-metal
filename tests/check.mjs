@@ -172,6 +172,9 @@ for (const [label, house] of [['Metal', 0], ['Shade', 14]]) {
 
 // ---------- 4b. A long campaign: the AI houses play each other for 60 seasons ----------
 // The player only ends seasons. Dice are fixed so a failure can be replayed. Drawing is skipped to keep it fast.
+// If the player ever falls (they are allied with every house, so normally they do not), the check confirms the fall
+// (recorded, end screen shown, End season stops) and spectates: it clears the fall before each season, which only
+// a test can do, so the AI houses play on to season 60 under the same checks.
 check('long AI campaign', async () => {
   const LONG = Number(process.env.LONG || 60);
   const { ctx, page, problems } = await openGame();
@@ -179,9 +182,10 @@ check('long AI campaign', async () => {
     await hm.newCampaign(0);
     // The player is allied with every house, so the rival houses fight each other to the end.
     S.difficulty = 'hard'; for (let h = 1; h < NEUTRAL; h++) S.relations[h] = 'Alliance'; drawAiSeed = () => (S.turn * 7907 + 13) % 99991 + 1; render = () => {};
-    let errs = [], bad = [], stuck = 0, ms = 0, flips = 0, owners = S.p.map(p => p.owner), start = S.turn;
+    let errs = [], bad = [], stuck = 0, ms = 0, flips = 0, owners = S.p.map(p => p.owner), start = S.turn, fell = null, fallBad = [];
     const note = (turn, msg) => { if (bad.length < 12 && !bad.some(b => b.endsWith(msg))) bad.push('season ' + turn + ': ' + msg) };
     for (let k = 0; k < n; k++) {
+      if (fell != null) S.defeated = null;
       let before = S.turn, t0 = performance.now();
       errs.push(...(await hm.seasons(1)));
       ms += performance.now() - t0;
@@ -205,16 +209,25 @@ check('long AI campaign', async () => {
       }
       for (let h = 1; h < NEUTRAL; h++) if (!(S.rivalTreasury[h] >= 0 && Number.isFinite(S.rivalTreasury[h]))) note(t, 'house ' + h + ' treasury ' + S.rivalTreasury[h]);
       S.p.forEach((p, i) => { if (p.owner !== owners[i]) flips++; owners[i] = p.owner });
-      if (S.defeated != null) break;
+      if (S.defeated != null && fell == null) {
+        fell = S.defeated;
+        if (S.p.some(own)) fallBad.push('fallen while holding provinces');
+        if (!S.log.some(x => /has fallen/.test(x))) fallBad.push('no fall note');
+        let at = S.turn; advance();
+        if (S.turn !== at) fallBad.push('End season still advanced after the fall');
+        if (!document.getElementById('campaignEnd')?.open) fallBad.push('end screen not shown');
+        document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
+      }
     }
     save();
     let size = JSON.stringify(S).length, houses = new Set(S.p.map(p => p.owner)).size, alive = [...Array(NEUTRAL - 1)].map((_, k) => k + 1).filter(h => S.p.some(p => p.owner === h)), leader = Math.max(...alive.map(h => S.p.filter(p => p.owner === h).length));
-    return { turns: S.turn - start, errs: [...new Set(errs)].slice(0, 6), bad, stuck, avg: Math.round(ms / n), flips, size, houses, alive: alive.length, leader, turn: S.turn, storage: Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])) };
+    return { turns: S.turn - start, fell, fallBad, errs: [...new Set(errs)].slice(0, 6), bad, stuck, avg: Math.round(ms / n), flips, size, houses, alive: alive.length, leader, turn: S.turn, storage: Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])) };
   }, LONG);
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.errs.length, res.errs.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
+  expect(!res.fallBad.length, `fall at season ${res.fell}: ` + res.fallBad.join(' | '));
   expect(!res.stuck, `${res.stuck} seasons did not advance`);
   expect(res.turns >= LONG, `only ${res.turns} of ${LONG} seasons advanced`);
   // Before the conquest doctrine about 280 provinces changed hands and the largest house held about 27; with it (and #12-13 castles) about 400 and 37.
@@ -223,10 +236,11 @@ check('long AI campaign', async () => {
   expect(res.size < 2e6, `save is ${(res.size / 1e6).toFixed(2)} MB after ${res.turns} seasons`);
   // The late-game save loads in a fresh browser and plays on.
   const again = await openGame(res.storage);
-  const back = await again.page.evaluate(async () => { let turn = S.turn; render = () => {}; let errs = await hm.seasons(2); return { turn, after: S.turn, errs } });
+  const back = await again.page.evaluate(async () => { let turn = S.turn, fell = S.defeated ?? null; render = () => {}; let errs = []; for (let k = 0; k < 2; k++) { if (fell != null) S.defeated = null; errs.push(...await hm.seasons(1)) } return { turn, fell, after: S.turn, errs } });
   await again.ctx.close();
   expect(!again.problems.length, 'after reload: ' + again.problems.join(' | '));
   expect(back.turn === res.turn, `reloaded at season ${back.turn}, saved at ${res.turn}`);
+  expect(res.fell == null || back.fell != null, 'the fall was not kept in the save');
   expect(!back.errs.length && back.after >= back.turn + 2, 'after reload: ' + (back.errs.join(' | ') || 'seasons did not advance'));
   return `${res.turns} seasons, ${res.flips} provinces changed hands, ${res.alive} of 14 houses left, leader ${res.leader} provinces, ${res.avg} ms a season, save ${(res.size / 1e6).toFixed(2)} MB`;
 });
@@ -520,9 +534,11 @@ check('research tree', async () => {
     research(1); check(!S.project, 'locked tech could be researched');
     research(0); check(S.project?.i === 0 && /underway/.test(researchBlock(2)), 'second project allowed with one slot');
     let cap = playerCapital(), p = S.p[cap], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
-    near(withTech(1, () => income(p)) / income(p), 1.2, 'Trade guilds income');
+    near(withTech(1, () => income(p)) / income(p), 1.1, 'Trade guilds income');
+    { let u = S.p.find(q => own(q) && unifiedTerritory(q)); if (u) near(withTech(5, () => income(u)) / income(u), 1.15, 'Royal mint income') }
+    { let c0 = p.b[0], costs = []; for (let l = 0; l < 6; l++) { p.b[0] = l; costs.push(buildingBaseCost(p, 0)) } p.b[0] = c0; check(costs.join() === '500,750,1000,1250,1500,1750', 'castle costs ' + costs.join()) }
     let cost = governorBuildCost(p, 2), dur = constructionDuration(p, 2);
-    near(withTech(4, () => governorBuildCost(p, 2)), Math.ceil(buildings[2][1] * (p.b[2] + 1) * (1 - governorBenefits(p).buildCost) * .8), 'Master builders cost');
+    near(withTech(4, () => governorBuildCost(p, 2)), Math.ceil(buildingBaseCost(p, 2) * (1 - governorBenefits(p).buildCost) * .8), 'Master builders cost');
     check(withTech(4, () => constructionDuration(p, 2)) === Math.max(1, dur - 1), 'Master builders duration');
     check(withTech(6, () => armyPay(A)) <= Math.ceil(armyPay(A) * .8) + 1 && withTech(6, () => armyPay(A)) < armyPay(A), 'Logistics pay');
     let at = A.loc; A.loc = S.p.findIndex((q, i) => q.owner !== 0 && !neighbors(i).some(j => S.p[j].owner === 0)); let cut = campaignSupply(A).delta, cutL = withTech(6, () => campaignSupply(A).delta); A.loc = at;
@@ -540,7 +556,7 @@ check('research tree', async () => {
     check(/Economy/.test(txt) && /Military/.test(txt) && /Arcane & State/.test(txt) && /Tier 4/.test(txt) && /Locked/.test(txt), 'Research tab does not show the three branches');
     check(/Spymasters reveal/.test(txt) && !/Intelligence/.test(txt), 'rival intelligence shown without Spymasters');
     let h = [...Array(NEUTRAL).keys()].find(x => x > 0 && S.p.some(q => q.owner === x));
-    let q = S.p.find(x => x.owner === h); let g0 = governorAIGrossIncome(q); S.aiResearch = { [h]: [0, 1] }; near(governorAIGrossIncome(q) / g0, 1.2, 'AI Trade guilds'); S.aiResearch = {};
+    let q = S.p.find(x => x.owner === h); let g0 = governorAIGrossIncome(q); S.aiResearch = { [h]: [0, 1] }; near(governorAIGrossIncome(q) / g0, 1.1, 'AI Trade guilds'); S.aiResearch = {};
     S.research = []; S.project = null; S.project2 = null;
     let errs = await hm.seasons(12);
     check(!errs.length, errs.join('; '));
@@ -938,7 +954,7 @@ check('grand tournament', async () => {
 });
 
 // ---------- 13. Gold balance: the v0.104.57 rebalance stays in place ----------
-// Plays 16 seasons as Metal two ways and checks the treasury stays in the band the rebalance produced.
+// Plays 16 seasons as Metal two ways and checks the treasury stays in the band the rebalance produced (v0.104.79: Trade guilds +10%, Royal mint +15%, castles 500 + 250 per level).
 // Before it (market 85 G/level, half troop pay) these ended at 16,149 G and 15,338 G.
 for (const [style, label] of [['economy', 'builds the economy'], ['military', 'recruits the maximum']]) {
   check(`gold balance: ${label}`, async () => {
@@ -956,14 +972,15 @@ for (const [style, label] of [['economy', 'builds the economy'], ['military', 'r
         nets.push(net());
         errs.push(...await hm.seasons(1));
       }
-      return { gold: S.gold, net: Math.max(...nets), errs };
+      return { gold: S.gold, net: Math.max(...nets), last: net(), errs };
     }, style);
     await ctx.close();
     expect(!problems.length, problems.join(' | '));
     expect(!res.errs.length, res.errs.join(' | '));
-    if (style === 'economy') { expect(res.gold >= 1500 && res.gold <= 10000, `treasury ${res.gold} G after 16 seasons; expected 1,500–10,000`) }
+    // The economy player spends everything above 250 G each season, so its treasury and final income vary with the AI dice (rivals may take a province); what must hold is that income grew.
+    if (style === 'economy') { expect(res.gold <= 10000, `treasury ${res.gold} G after 16 seasons; expected at most 10,000`); expect(res.net >= 600, `peak income ${res.net} G/season over 16 seasons of building; expected at least 600`) }
     else { expect(res.gold <= 3000, `treasury ${res.gold} G after 16 seasons of maximum recruiting; expected at most 3,000`); expect(res.net <= 1200, `peak income ${res.net} G/season; expected at most 1,200`) }
-    return `${res.gold} G, peak ${res.net} G/season`;
+    return `${res.gold} G, peak ${res.net} G/season, final ${res.last} G/season`;
   });
 }
 
@@ -991,6 +1008,93 @@ check('granaries and rations', async () => {
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- 15. AI economy: markets, caps, Great Works, mercenaries, drilling, gear, tournaments ----------
+check('AI spends like the player', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], lands = h => S.p.map((p, i) => p.owner === h ? i : -1).filter(i => i >= 0);
+    // treasury cap by difficulty, market income
+    for (const [d, cap] of [['easy', 4800], ['normal', 8000], ['hard', 12000]]) { S.difficulty = d; if (aiTreasuryCap() !== cap) bad.push(d + ' cap ' + aiTreasuryCap()) }
+    S.difficulty = 'normal';
+    let h = 4, L = lands(h), p = S.p[L[0]], m = p.b[2]; p.b[2] = 0; let g0 = governorAIGrossIncome(p); p.b[2] = 2; if (Math.abs(governorAIGrossIncome(p) / g0 - (58 + 70) / 58) > 1e-9) bad.push('AI market income'); p.b[2] = m;
+    // Great Work: needs 8 provinces and cost + 1,500
+    let spare = S.p.map((q, i) => q.owner === 15 || (q.owner !== 0 && q.owner !== h) ? i : -1).filter(i => i >= 0).slice(0, 8 - L.length);
+    for (const i of spare) S.p[i].owner = h; L = lands(h);
+    S.rivalTreasury[h] = 9000; aiGreatWorkSeason(h, L); let w = S.aiGreatWorks[h], key = Object.keys(w)[0];
+    if (!key || S.rivalTreasury[h] !== 9000 - GREAT_WORKS[key].cost) bad.push('AI Great Work not started ' + JSON.stringify(w));
+    for (let k = 0; k < 5; k++) aiGreatWorkSeason(h, L); if (!greatWorkBuiltBy(h, key)) bad.push('AI Great Work not finished');
+    if (key === 'arsenal' && arsenalPower(h) <= 1) bad.push('AI arsenal has no effect');
+    // mercenaries: at war with a castle under threat
+    let castle = L.find(i => isCapital(i)); S.p[castle].b[0] = Math.max(2, S.p[castle].b[0]); S.relations[h] = 'War'; S.pacts[h] = 0; delete kingdomState().playerTruce[h];
+    let j = neighbors(castle)[0]; S.armies.push({ id: S.nextArmy++, owner: 0, loc: j, commander: 'Mark', name: 'test host', units: [2000, 0, 0, 0, 0, 0, 0], regimentXP: [0, 0, 0, 0, 0, 0, 0], morale: 90, xp: 0, mp: 2, supply: 100 });
+    S.rivalTreasury[h] = 5000; aiMercSeason(h, L); let merc = S.armies.find(a => a.owner === h && a.mercenary);
+    if (!merc || !merc.aiOfficer || S.rivalTreasury[h] !== 5000 - mercCompany(merc.mercenary.company).cost) bad.push('AI did not hire mercenaries');
+    if (merc) { let before = armySize(merc); aiOfficerFill(merc, S.p[merc.loc]); if (armySize(merc) !== before) bad.push('AI company refilled from the garrison'); S.turn = merc.mercenary.until; aiMercSeason(h, L); if (S.armies.includes(merc)) bad.push('AI company stayed past its contract'); S.turn = 0 }
+    S.armies = S.armies.filter(a => a.name !== 'test host');
+    // drilling
+    let army = S.armies.find(a => a.owner === h && !a.mercenary && armySize(a) && S.p[a.loc].owner === h);
+    if (army) { S.p[army.loc].b[3] = Math.max(1, S.p[army.loc].b[3]); let k = army.units.indexOf(Math.max(...army.units)), xp = veteranPool(army)[k] || 0; S.rivalTreasury[h] = 5000; aiDrillSeason(h); if ((veteranPool(army)[k] || 0) !== Math.min(100, xp + 15)) bad.push('AI did not drill') }
+    // gear
+    let seat = aiSeat(h, L); S.p[seat].b[4] = 6; let lord = rivalLordsOf(h)[0], atk = lord.attack; S.rivalTreasury[h] = 9000; aiGearSeason(h, L);
+    if (lord.attack !== atk + 2 || lord.gear.weapon !== 1) bad.push('AI lord did not buy a weapon');
+    // AI-hosted tournament, invitation first, your lords enter free, a house at war still attends
+    let k = tourneyState(); k.aiLast = -99; k.aiHosted = {}; for (let x = 1; x < NEUTRAL; x++) { S.rivalTreasury[x] = 0; if (x !== h) k.aiHosted[x] = S.turn } S.rivalTreasury[h] = 9000; let gold = S.gold;
+    if (aiGoal(h)?.kind !== 'tournament' || rivalSavings(h) < aiGoal(h).cost) bad.push('the house due to host is not saving for it ' + JSON.stringify(aiGoal(h)));
+    aiTournamentSeason(); if (k.invite?.host !== h) bad.push('no invitation from House ' + houses[h]);
+    S.turn++; aiTournamentSeason(); let last = k.last;
+    if (last?.host !== h || last.field.filter(e => e.kind === 'player').length !== 4 || S.gold !== gold) bad.push('AI tournament ' + JSON.stringify({ host: last?.host, gold: S.gold - gold }));
+    if (!last?.field.some(e => e.house === h)) bad.push('war house missing from its own tournament');
+    if (S.pacts[h] > S.turn) bad.push('a tournament ended a war');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+check('AI houses spend over 24 seasons', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let markets0 = S.p.filter(p => p.owner > 0 && p.owner < NEUTRAL).reduce((v, p) => v + p.b[2], 0), errs = await hm.seasons(24);
+    let t = S.rivalTreasury.slice(1, NEUTRAL), kinds = new Set(Object.values(S.aiSpend || {}).flatMap(r => Object.keys(r)));
+    return { errs, atCap: t.filter(v => v >= aiTreasuryCap() - 50).length, houses: t.length, markets: S.p.filter(p => p.owner > 0 && p.owner < NEUTRAL).reduce((v, p) => v + p.b[2], 0) - markets0, kinds: [...kinds] };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.errs.length, res.errs.join(' | '));
+  expect(res.atCap <= res.houses / 4, `${res.atCap} of ${res.houses} AI treasuries sit at the cap`);
+  expect(res.markets > 0, 'AI built no markets');
+  expect(res.kinds.length >= 3, 'AI spent on only ' + res.kinds.join(', '));
+  return `${res.markets} AI market levels built; spent on ${res.kinds.join(', ')}; ${res.atCap} at cap`;
+});
+
+// ---------- 16. Treasury breakdown ----------
+check('treasury breakdown matches the season', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [];
+    await hm.seasons(3);
+    let i = S.p.findIndex(p => own(p) && isCapital(S.p.indexOf(p))); S.gold += 2000; S.p[i].b[0] = Math.max(3, S.p[i].b[0]); if (!hireMercenaries(i, 'band')) bad.push('could not hire: ' + mercHireBlock(i, 'band'));
+    let sum = goldLedger().reduce((v, r) => v + r[2], 0), merc = goldLedger().find(r => r[0] === 'merc')[2];
+    if (sum !== net()) bad.push('ledger ' + sum + ' vs net ' + net());
+    if (merc >= 0) bad.push('mercenary pay missing from the ledger');
+    let food = foodLedger().reduce((v, r) => v + r[2], 0); if (food !== surplus()) bad.push('food ledger ' + food + ' vs ' + surplus());
+    openExtra('info'); let box = document.querySelector('.goldLedger');
+    if (!box || !box.querySelector('[data-ledger="income"]') || !box.querySelector('[data-ledger="merc"]')) bad.push('breakdown not shown');
+    // the forecast is what the season applies when nothing else happens
+    S.food = foodCapacity() + 500; let g = S.gold, n = net(); mercenaryPayCheck(); n = net(); S.gold = Math.max(0, S.gold + n); S.food += surplus(); foodSpoil();
+    if (S.gold !== Math.max(0, g + n)) bad.push('gold change differs from forecast');
+    if (!(S.lastSpoil?.lost > 0)) bad.push('spoiled food not recorded');
+    return { bad, rows: goldLedger().filter(r => r[2]).map(r => r[0] + ' ' + r[2]).join(', ') };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return res.rows;
 });
 
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
@@ -1171,7 +1275,7 @@ check('local nobility and progressive governors', async () => {
     check(!!document.querySelector('.governorCard .governorPortrait'), 'governor portrait missing from council');
     governorAssign(g.id, cap); await hm.wait(150);
     check(g.status === 'appointed' && g.home === cap && governorCoverage(g).length === 1, 'level 1 appointment or coverage incorrect');
-    check(governorBenefits(cap).income > 0 && governorBuildCost(S.p[cap],0) < buildings[0][1]*(S.p[cap].b[0]+1), 'economy/build bonus absent');
+    check(governorBenefits(cap).income > 0 && governorBuildCost(S.p[cap],0) < buildingBaseCost(S.p[cap],0), 'economy/build bonus absent');
     const initial = g.stats.slice(); governorEarn(g, governorGoal(g), 'test advancement');
     check(g.level === 2 && g.statPoints === 1 && g.stats.reduce((n,v,i)=>n+v-initial[i],0) === 2, 'hybrid growth incorrect');
     const first = g.lastGrowth.join(','); governorEarn(g, governorGoal(g), 'test advancement');
