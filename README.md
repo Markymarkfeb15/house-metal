@@ -12,10 +12,13 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - a new campaign starts correctly for every playable house
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
+- every research option changes the number it promises, and every building level changes something in play (including Stables and Mage tower recruit sizes and the extra Barracks training slots), and rival houses build and use them too
+- no building is raised above its castle (Stables and Mage towers need a level 2 castle), and castles reach level 6
+- second castles: founded at seat level 4 (another at 6), work as full castles up to the seat's level, cost 15% more, and rival houses found them too
 - troop reserves keep their experience and cost half pay
 - lords cannot lead more than 150 + 25 soldiers per Leadership point
-- gold balance: 16 seasons of economy play and of maximum recruiting keep the treasury and income in the range set by the v0.104.57 and v0.104.72 rebalances (it fails if market income, troop pay or research income drift back)
-- research and castle prices: Trade guilds +10%, Royal mint +15%, castles cost 500 / 750 / 1,000 / 1,250 / 1,500 G
+- gold balance: 16 seasons of economy play and of maximum recruiting keep the treasury and income in the range set by the v0.104.57 and v0.104.76 rebalances (it fails if market income, troop pay or research income drift back)
+- research and castle prices: Trade guilds +10%, Royal mint +15%, castles cost 500 / 750 / 1,000 / 1,250 / 1,500 / 1,750 G
 - treasury breakdown: the gold and food ledgers add up to the season's change, include mercenary pay, record spoiled food, and show in Chronicle & treasury
 - granaries: food above 300 + 150 per Farm level spoils at season end; mercenaries eat double rations; a tournament costs 150 food
 - late-game spending: higher-tier gear, drill grounds, Great Works (Grand Arsenal, Royal Roads), mercenary companies and the Grand Tournament charge the right gold and apply their effects
