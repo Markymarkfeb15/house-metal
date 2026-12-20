@@ -29,7 +29,7 @@ Some steps and boosts were adjusted so they work for every lord whatever mastery
 
 ## Pacing note
 
-Level n needs n × 40 XP, so level 6 needs 600 XP in total (level 9 needed 1,440). A player lord earns roughly 40 XP per won battle, so steps open after about 1, 6 and 15 wins. Rival lords fight rarely: in a 60-season test run most rival lords fought 1–9 battles and were at levels 1–4, so few rival lords will reach step 3.
+Since v0.104.53, level n needs 25 + 15n XP (was 40n), so level 6 needs 350 XP in total. A player lord earns roughly 40 XP per won battle, so steps open after about 1, 4 and 9 wins. Rival lords earn battle XP by the same formula but fight rarely: in a 60-season test run most rival lords fought 2–5 battles and were at levels 2–3, and 3 titles were earned in total.
 
 ---
 
