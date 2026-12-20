@@ -116,6 +116,10 @@ check('new campaign for every playable house', async () => {
       if (lords.length !== 4) bad.push(lords.length + ' lords');
       if (!armies) bad.push('no armies');
       if (S.factionSchema !== 5) bad.push('schema ' + S.factionSchema);
+      const illustrated = Object.values(ensureRivalLords()).filter(l => actualHouseId(l.house) >= 1 && actualHouseId(l.house) <= 9);
+      const portraits = illustrated.map(l => rivalLordArtFor(l, true));
+      if (illustrated.length !== 36 || new Set(portraits).size !== 36 || portraits.some(src => !/^assets\/art\/[0-9a-f]{16}\.webp$/.test(src))) bad.push('missing or duplicate named rival portrait');
+      if (illustrated.some(l => illustratedRivalPortrait({...l, name: 'Unnamed captain'}))) bad.push('generic captain inherits named portrait');
       const vein = actualHouseId(VEIN, h), shade = actualHouseId(SHADE, h);
       const lands = owner => S.p.flatMap((p, i) => p.owner === owner ? [i] : []);
       if (lands(vein).join() !== '207,208,209,210,211' || lands(shade).join() !== '217,218,219,220,221') bad.push('island homelands misplaced');
