@@ -116,6 +116,14 @@ check('new campaign for every playable house', async () => {
       if (lords.length !== 4) bad.push(lords.length + ' lords');
       if (!armies) bad.push('no armies');
       if (S.factionSchema !== 5) bad.push('schema ' + S.factionSchema);
+      const vein = actualHouseId(VEIN, h), shade = actualHouseId(SHADE, h);
+      const lands = owner => S.p.flatMap((p, i) => p.owner === owner ? [i] : []);
+      if (lands(vein).join() !== '207,208,209,210,211' || lands(shade).join() !== '222,223,224,225,226') bad.push('island homelands misplaced');
+      if (!S.p.slice(212,222).every(p => p.owner === NEUTRAL)) bad.push('island buffer is not neutral');
+      if (!isHouseCapital(207) || isHouseCapital(217) || !isHouseCapital(222) || S.p[207].name !== 'Flintspire' || S.p[222].name !== 'Saltfang') bad.push('island capital misplaced');
+      if (h === VEIN && (cap !== 207 || lords.some(n => S.p[playerHome(n)]?.owner !== 0))) bad.push('Vein lord home misplaced');
+      if (S.armies.some(a => [vein, shade].includes(a.owner) && S.p[a.loc]?.owner !== a.owner)) bad.push('island army placed outside homeland');
+      if (ashborneProvince(217, h, 4).owner !== vein || ashborneProvince(217, h, 4).name !== 'Flintspire') bad.push('legacy layout changed');
       out.push({ name, own, lords: lords.join('/'), bad });
     }
     return out;
@@ -152,6 +160,64 @@ for (const [label, house] of [['Metal', 0], ['Shade', 14]]) {
     return `${res.turns} seasons, ${res.own} provinces`;
   });
 }
+
+// ---------- 4b. A long campaign: the AI houses play each other for 60 seasons ----------
+// The player only ends seasons. Dice are fixed so a failure can be replayed. Drawing is skipped to keep it fast.
+check('long AI campaign', async () => {
+  const LONG = Number(process.env.LONG || 60);
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async n => {
+    await hm.newCampaign(0);
+    S.difficulty = 'hard'; drawAiSeed = () => (S.turn * 7907 + 13) % 99991 + 1; render = () => {};
+    let errs = [], bad = [], stuck = 0, ms = 0, flips = 0, owners = S.p.map(p => p.owner), start = S.turn;
+    const note = (turn, msg) => { if (bad.length < 12 && !bad.some(b => b.endsWith(msg))) bad.push('season ' + turn + ': ' + msg) };
+    for (let k = 0; k < n; k++) {
+      let before = S.turn, t0 = performance.now();
+      errs.push(...(await hm.seasons(1)));
+      ms += performance.now() - t0;
+      if (S.turn === before) stuck++;
+      let t = S.turn, nonFinite = [];
+      (function scan(o, at, depth) { if (depth > 6 || nonFinite.length > 3) return; if (typeof o === 'number') { if (!Number.isFinite(o)) nonFinite.push(at + '=' + o); return } if (o && typeof o === 'object') for (const key in o) scan(o[key], at + '.' + key, depth + 1) })(S, 'S', 0);
+      if (nonFinite.length) note(t, 'non-finite ' + nonFinite.join(', '));
+      let ids = new Set();
+      for (const a of S.armies) {
+        if (ids.has(a.id)) note(t, 'two armies with id ' + a.id); ids.add(a.id);
+        if (!S.p[a.loc]) note(t, a.name + ' is off the map');
+        if (!(a.owner >= 0 && a.owner <= NEUTRAL)) note(t, a.name + ' has owner ' + a.owner);
+        if (a.units.some(x => !Number.isFinite(x) || x < 0)) note(t, a.name + ' has a bad troop count');
+        if (armySize(a) <= 0) note(t, a.name + ' has no troops');
+        if (a.owner > 0 && a.owner < NEUTRAL && !S.p.some(p => p.owner === a.owner)) note(t, a.name + ' belongs to a fallen house');
+      }
+      for (const p of S.p) {
+        if (!(p.owner >= 0 && p.owner <= NEUTRAL)) note(t, p.name + ' has owner ' + p.owner);
+        if (p.units.some(x => !Number.isFinite(x) || x < 0)) note(t, p.name + ' has a bad garrison');
+        if (!(p.pop >= 0) || p.prosperity < 0 || p.prosperity > 100 || p.morale < 0 || p.morale > 100) note(t, p.name + ' pop/prosperity/morale out of range');
+      }
+      for (let h = 1; h < NEUTRAL; h++) if (!(S.rivalTreasury[h] >= 0 && Number.isFinite(S.rivalTreasury[h]))) note(t, 'house ' + h + ' treasury ' + S.rivalTreasury[h]);
+      S.p.forEach((p, i) => { if (p.owner !== owners[i]) flips++; owners[i] = p.owner });
+      if (S.defeated != null) break;
+    }
+    save();
+    let size = JSON.stringify(S).length, houses = new Set(S.p.map(p => p.owner)).size;
+    return { turns: S.turn - start, errs: [...new Set(errs)].slice(0, 6), bad, stuck, avg: Math.round(ms / n), flips, size, houses, turn: S.turn, storage: Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])) };
+  }, LONG);
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.errs.length, res.errs.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  expect(!res.stuck, `${res.stuck} seasons did not advance`);
+  expect(res.turns >= LONG, `only ${res.turns} of ${LONG} seasons advanced`);
+  expect(res.flips >= 40, `only ${res.flips} provinces changed hands; the AI houses are not fighting`);
+  expect(res.size < 2e6, `save is ${(res.size / 1e6).toFixed(2)} MB after ${res.turns} seasons`);
+  // The late-game save loads in a fresh browser and plays on.
+  const again = await openGame(res.storage);
+  const back = await again.page.evaluate(async () => { let turn = S.turn; render = () => {}; let errs = await hm.seasons(2); return { turn, after: S.turn, errs } });
+  await again.ctx.close();
+  expect(!again.problems.length, 'after reload: ' + again.problems.join(' | '));
+  expect(back.turn === res.turn, `reloaded at season ${back.turn}, saved at ${res.turn}`);
+  expect(!back.errs.length && back.after >= back.turn + 2, 'after reload: ' + (back.errs.join(' | ') || 'seasons did not advance'));
+  return `${res.turns} seasons, ${res.flips} provinces changed hands, ${res.houses} owners left, ${res.avg} ms a season, save ${(res.size / 1e6).toFixed(2)} MB`;
+});
 
 // ---------- 5. A battle: deploy, weapons, group move, enemy turn, withdraw ----------
 check('tactical battle flow', async () => {
@@ -372,7 +438,7 @@ check('research tree', async () => {
 // ---------- Every research option and every building level must do something ----------
 // Arcane studies cost 600 G for years and did nothing (DEV-043). This check buys each tech and each building level and
 // confirms the number it promises changes. A new tech needs a probe below; a new building level needs a measurable effect.
-// Building levels known to do nothing yet (none since v0.104.57). List one here only while its effect is being decided.
+// Building levels known to do nothing yet (none since v0.104.68). List one here only while its effect is being decided.
 const KNOWN_NO_EFFECT = [];
 check('every research and building level has an effect', async () => {
   const { ctx, page, problems } = await openGame();
@@ -425,7 +491,7 @@ check('every research and building level has an effect', async () => {
         if (!Object.keys(a).some(x => a[x] !== c[x])) dead.push(buildings[k][0] + ' ' + L);
       }
     }
-    // DEV-049 effects: Stables +5 cavalry and Mage tower +3 mages per level above 1; Barracks 4 and 6 add training slots.
+    // DEV-051 effects: Stables +5 cavalry and Mage tower +3 mages per level above 1; Barracks 4 and 6 add training slots.
     const at = (k, L, f) => { p.b = orig.slice(); p.b[0] = 6; p.b[3] = Math.max(1, p.b[3]); p.b[k] = L; return f() };
     let cav = at(5, 6, () => recruitAmount(p, 3)) - at(5, 1, () => recruitAmount(p, 3)), mag = at(6, 6, () => recruitAmount(p, 4)) - at(6, 1, () => recruitAmount(p, 4));
     let slotsBy = [0, 1, 2, 3, 4, 5, 6].map(L => at(3, L, () => trainingSlots(p))).join(',');
@@ -472,7 +538,7 @@ check('every research and building level has an effect', async () => {
   return `${res.techs} techs and ${res.levels} building levels; ${res.dead} levels still do nothing (listed)`;
 });
 
-// ---------- DEV-051. Second castles: found one at seat level 4, another at 6; full castles; 15% dearer; rivals too ----------
+// ---------- DEV-053. Second castles: found one at seat level 4, another at 6; full castles; 15% dearer; rivals too ----------
 check('second castles', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
@@ -559,6 +625,245 @@ check('troop reserves', async () => {
     if (upkeep(p) - up !== Math.ceil(20 * unitPay[k] * .65 * .5)) bad.push('reserve pay is not half pay');
     reserveWithdraw(a.id, k, 20);
     if (reserveTotal(p) !== 0 || veteranPool(a)[k] !== 40) bad.push('pick-up lost XP');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- 7. Lords lead at most 150 + 25 soldiers per Leadership point ----------
+check('lord soldier cap', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = a.units.findIndex(n => n >= 20), bad = [];
+    let cap = commandSoldierCap('Mark'), lead = heroStats(S.heroes.Mark)[4];
+    if (cap !== 150 + 25 * lead) bad.push('cap ' + cap + ' for Leadership ' + lead);
+    let to = n => a.units.map((v, i) => i === k ? v + n : v), room = cap - armySize(a);
+    if (!commandRosterAllowed('Mark', a.units, to(room))) bad.push('cannot fill to the cap');
+    if (commandRosterAllowed('Mark', a.units, to(room + 1))) bad.push('can exceed the cap');
+    let big = to(cap);
+    if (!commandRosterAllowed('Mark', big, a.units) || commandRosterAllowed('Mark', big, big.map((v, i) => i === k ? v + 1 : v))) bad.push('oversized army rule');
+    if (fitCommandRoster('Mark', big, big).reduce((v, n) => v + n, 0) !== big.reduce((v, n) => v + n, 0)) bad.push('fitting an oversized army cut troops');
+    // a reserve pick-up stops at the cap and leaves the rest in the reserve
+    sel = a.loc; selectedArmy = a.id; reserveAdd(p, unitNames.map((_, j) => j === k ? room + 30 : 0), unitNames.map(() => 0));
+    reserveWithdraw(a.id, k, room + 30); await hm.confirm(); p = S.p[a.loc];
+    if (armySize(a) !== cap || p.reserve?.units[k] !== 30) bad.push('reserve pick-up: army ' + armySize(a) + '/' + cap + ', left ' + p.reserve?.units[k]);
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    return { bad, cap };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `Mark leads up to ${res.cap}`;
+});
+
+// ---------- 8. Higher-tier lord gear ----------
+check('higher-tier lord gear', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let h = S.heroes.Mark, p = S.p[heroLocation('Mark')], bad = [];
+    S.gold = 20000; p.b[4] = 5; h.gear.weapon = 5; h.gear.armor = 5;
+    if (!/Grand Runeforge/.test(gearUpgradeReason(h, 'weapon', 6))) bad.push('Dragonforged allowed below Armory VI');
+    p.b[4] = 6; let lead = heroStats(h)[4];
+    equipHero('Mark', 'weapon', 6); equipHero('Mark', 'weapon', 7); equipHero('Mark', 'armor', 6); equipHero('Mark', 'armor', 7);
+    for (let t = 1; t <= 4; t++) equipHero('Mark', 'accessory', t);
+    if (JSON.stringify(h.gear) !== '{"weapon":7,"armor":7,"accessory":4}') bad.push('gear ' + JSON.stringify(h.gear));
+    if (S.gold !== 20000 - 2200 - 3200 - 2000 - 3000 - 200 - 500 - 1200 - 2000) bad.push('gold ' + S.gold);
+    if (heroStats(h)[4] - lead !== 8) bad.push('Crown of the March gives +' + (heroStats(h)[4] - lead) + ' Leadership');
+    if (heroGearName(h, 'weapon', 7) !== 'Starmetal greataxe') bad.push('weapon name ' + heroGearName(h, 'weapon', 7));
+    if (!/Accessory · Tier 4\/4/.test(lordEquipment(h))) bad.push('no accessory row');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- 9. Drill grounds ----------
+check('drill grounds', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = a.units.findIndex(n => n >= 20), bad = [];
+    p.b[3] = Math.max(1, p.b[3]); a.mp = 2; S.gold = 5000; veteranPool(a)[k] = 40;
+    let cost = drillCost(a, k), n = a.units[k];
+    if (cost !== Math.ceil(n * 2 * 1.5)) bad.push('cost ' + cost + ' for ' + n + ' Seasoned soldiers');
+    sel = a.loc; selectedArmy = a.id;
+    if (!/Drill grounds/.test(drillPanel(a))) bad.push('no drill panel');
+    if (!drillTroops(a.id, k)) bad.push('drill refused: ' + drillBlock(a, k));
+    if (veteranPool(a)[k] !== 55 || S.gold !== 5000 - cost || a.mp !== 0) bad.push('after drill xp ' + veteranPool(a)[k] + ' gold ' + S.gold + ' mp ' + a.mp);
+    a.mp = 2; if (drillTroops(a.id, k)) bad.push('drilled twice in one season');
+    a.drilledTurn = -1; a.mp = 1; if (drillTroops(a.id, k)) bad.push('drilled after moving');
+    a.mp = 2; veteranPool(a)[k] = 95; drillTroops(a.id, k); if (veteranPool(a)[k] !== 100) bad.push('XP cap ' + veteranPool(a)[k]);
+    a.drilledTurn = -1; a.mp = 2; let b = p.b[3]; p.b[3] = 0; if (!/Barracks/.test(drillBlock(a, k))) bad.push('no barracks requirement'); p.b[3] = b;
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- 10. Great Works: Grand Arsenal and Royal Roads ----------
+check('great works', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let cap = playerCapital(), p = S.p[cap], bad = [];
+    p.b[4] = 2; p.b[0] = 2; S.gold = 20000;
+    if (!/Armory III/.test(greatWorkBlock('arsenal'))) bad.push('arsenal without Armory III');
+    if (!/Castle III/.test(greatWorkBlock('roads'))) bad.push('roads without Castle III');
+    p.b[4] = 3; p.b[0] = 3;
+    // movement and power before
+    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), from = a.loc, to = neighbors(from).find(j => S.p[j].owner === 0);
+    let move0 = to !== undefined ? moveCost(from, to, a) : null, power0 = armyPower(a), str0 = strength(p);
+    if (!buildGreatWork('arsenal') || !buildGreatWork('roads')) bad.push('could not start works');
+    if (S.gold !== 20000 - 9000) bad.push('gold ' + S.gold);
+    if (buildGreatWork('arsenal')) bad.push('started twice');
+    openRoyalPanel('Court'); if (!/Grand Arsenal/.test(document.getElementById('panel').innerHTML)) bad.push('Court tab missing');
+    for (let k = 0; k < 4; k++) greatWorksSeason();
+    if (!greatWorkBuilt('roads') || greatWorkBuilt('arsenal')) bad.push('after 4 seasons ' + JSON.stringify(S.greatWorks));
+    greatWorksSeason();
+    if (!greatWorkBuilt('arsenal')) bad.push('arsenal not done after 5 seasons');
+    if (to !== undefined && Math.abs(moveCost(from, to, a) - move0 * .75) > 1e-9) bad.push('roads move ' + move0 + ' -> ' + moveCost(from, to, a));
+    if (Math.abs(armyPower(a) / power0 - 1 / Math.sqrt(.92)) > 1e-9 || Math.abs(strength(p) / str0 - 1 / Math.sqrt(.92)) > 1e-9) bad.push('arsenal auto-resolve power');
+    if (arsenalTactical({ side: 0 }) !== .92 || arsenalTactical({ side: 1 }) !== 1) bad.push('arsenal tactical factor');
+    return { bad, to };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  expect(res.to !== undefined, 'no friendly neighbour to test movement');
+});
+
+// ---------- 11. Mercenary companies ----------
+check('mercenary companies', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let cap = playerCapital(), p = S.p[cap], bad = [], lords = Object.values(S.heroes).filter(x => !x.officer).length;
+    p.b[0] = Math.max(2, p.b[0]); S.gold = 5000; let net0 = net(), garrison = JSON.stringify(p.units);
+    if (!/Grand Company/.test(mercenaryPanel(cap))) bad.push('no hire panel');
+    if (!hireMercenaries(cap, 'grand')) bad.push('hire refused: ' + mercHireBlock(cap, 'grand'));
+    if (hireMercenaries(cap, 'band')) bad.push('two companies in one season');
+    let a = mercArmies()[0], h = S.heroes[a?.commander];
+    if (!a || armySize(a) !== 100 || !h?.officer || officerRankInfo(h).title !== 'General' || a.mp !== 2) bad.push('company ' + JSON.stringify(a?.units) + ' ' + h?.cls);
+    if (S.gold !== 5000 - 1400) bad.push('gold ' + S.gold);
+    let troopPay = Math.ceil(a.units.reduce((v, n, k) => v + n * unitPay[k], 0) * 2);
+    if (armyPay(a) !== troopPay) bad.push('pay ' + armyPay(a) + ' expected ' + troopPay);
+    if (net0 - net() !== troopPay + 32) bad.push('net change ' + (net0 - net()));
+    if (officerUsed() !== 0) bad.push('mercenary captain uses an officer slot');
+    if (JSON.stringify(p.units) !== garrison) bad.push('garrison changed');
+    // troops cannot be added or taken away
+    let more = a.units.slice(); more[0] += 1;
+    if (commandRosterAllowed(h.name, a.units, more)) bad.push('company can gain troops');
+    sel = a.loc; selectedArmy = a.id;
+    if (!reserveOrderBlock(a)) bad.push('company can use reserves');
+    let mark = S.armies.find(x => x.owner === 0 && x.commander === 'Mark');
+    if (mark && transferArmy(a.id, mark.id, 0, 10)) bad.push('company troops moved to a lord');
+    // renew, expiry warning and departure
+    let until = a.mercenary.until; renewMercenaries(a.id);
+    if (a.mercenary.until !== until + 6 || S.gold !== 3600 - 700) bad.push('renew until ' + a.mercenary.until + ' gold ' + S.gold);
+    S.turn = a.mercenary.until; mercenarySeason();
+    if (S.armies.includes(a) || S.heroes[h.name]) bad.push('company did not leave at contract end');
+    if (Object.values(S.heroes).filter(x => !x.officer).length !== lords) bad.push('lord roster changed');
+    // desertion when pay cannot be met
+    S.mercHired = {}; S.gold = 2000; hireMercenaries(cap, 'free'); let b = mercArmies()[0];
+    let n = net(); S.gold = -n - 1; // one gold short of covering this season
+    mercenaryPayCheck();
+    if (S.armies.includes(b)) bad.push('company did not desert');
+    if (!Object.values(S.heroes).every(x => !x.mercenary)) bad.push('deserted captain still on the roster');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- 12. Grand Tournament ----------
+check('grand tournament', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], cost = tourneyCost(), lvl = h => h.level * 1000 + h.xp, before = Object.fromEntries(Object.values(S.heroes).map(h => [h.name, lvl(h)]));
+    S.gold = 5000; S.food = 400; let mark = lordArmy('Mark'); if (mark) mark.mp = 2;
+    if (cost !== 600 + 40 * S.p.filter(own).length) bad.push('cost ' + cost);
+    if (!hostTournament()) bad.push('host refused: ' + tourneyBlock());
+    let L = S.tournament.last, c = S.tournamentChampion;
+    if (S.gold !== 5000 - cost) bad.push('gold ' + S.gold);
+    if (L.field.length > 16 || L.field.filter(e => e.kind === 'player').length !== 4) bad.push('field ' + L.field.length);
+    if (L.rounds.at(-1).length !== 1 || L.rounds.at(-1)[0].w !== L.champion) bad.push('final does not crown the champion');
+    if (!c || c.until !== S.turn + 8) bad.push('champion title ' + JSON.stringify(c));
+    let xp = { champion: 50, runnerUp: 30, semi: 20, entrant: 10 };
+    for (const e of L.field.filter(e => e.kind === 'player')) { let h = S.heroes[e.key], want = xp[L.place['player:' + e.key]]; let gained = h.level * 40 - 40 + h.xp - ((Math.floor(before[e.key] / 1000)) * 40 - 40 + before[e.key] % 1000); if (gained !== want) bad.push(e.key + ' gained ' + gained + ' XP, expected ' + want) }
+    if (mark && mark.mp !== 0) bad.push('entrant army kept its movement');
+    for (const e of L.field.filter(e => e.kind === 'rival')) if (!(S.pacts[e.house] >= S.turn + 4)) bad.push('no pact with ' + houses[e.house]);
+    if (hostTournament()) bad.push('hosted twice within 8 seasons');
+    if (!/Next tournament in 8 seasons/.test(tourneyBlock())) bad.push('cooldown: ' + tourneyBlock());
+    // champion effects: +10% attack, +10 morale a season, Laurel +6 Leadership for a player winner
+    let a = S.armies.find(tourneyChampionFor);
+    if (a) { let m = a.morale = 50; tournamentSeason(); if (a.morale !== 60) bad.push('champion morale ' + a.morale); if (renownArmyBonus(a, 0) !== 1.1) bad.push('champion attack ' + renownArmyBonus(a, 0)) }
+    let h = S.heroes.Mark, lead = heroStats(h)[4]; h.laurel = true; if (heroStats(h)[4] !== lead + 6) bad.push('Laurel Leadership'); h.laurel = false;
+    S.turn = c.until; tournamentSeason(); if (S.tournamentChampion) bad.push('title did not lapse');
+    if (!/tourneyBracket/.test(tournamentPanel())) bad.push('no bracket');
+    return { bad, champ: c.name };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return 'champion ' + res.champ;
+});
+
+// ---------- 13. Gold balance: the v0.104.57 rebalance stays in place ----------
+// Plays 16 seasons as Metal two ways and checks the treasury stays in the band the rebalance produced.
+// Before it (market 85 G/level, half troop pay) these ended at 16,149 G and 15,338 G.
+for (const [style, label] of [['economy', 'builds the economy'], ['military', 'recruits the maximum']]) {
+  check(`gold balance: ${label}`, async () => {
+    const { ctx, page, problems } = await openGame();
+    const res = await page.evaluate(async style => {
+      await hm.newCampaign(0);
+      const tryBuild = (i, b, reserve) => { sel = i; let p = S.p[i]; if (p.jobs.length || !buildAllowed(p, b) || S.gold - governorBuildCost(p, b) < reserve) return false; build(b); return true };
+      let errs = [], nets = [];
+      for (let k = 0; k < 16; k++) {
+        let reserve = style === 'military' ? 150 : 250;
+        if (!S.project) for (let t = 0; t < techs.length; t++) if (researchAvailable(t) && S.gold - governorResearchCost(t) >= reserve) { research(t); break }
+        if (style === 'military') { let cap = playerCapital(), p = S.p[cap]; sel = cap; for (let n = 0; n < 3; n++) for (const u of [1, 0, 2, 5]) if (recruitAllowed(p, u) && S.gold - unitCosts[u] >= reserve) { recruit(u); break } if (p.b[3] < 2) tryBuild(cap, 3, reserve) }
+        for (const i of S.p.map((p, i) => p.owner === 0 ? i : -1).filter(i => i >= 0)) { if (surplus() < 15 && tryBuild(i, 1, reserve)) continue; if (tryBuild(i, 2, reserve)) continue; if (S.p[i].b[0] < 2) tryBuild(i, 0, reserve) }
+        nets.push(net());
+        errs.push(...await hm.seasons(1));
+      }
+      return { gold: S.gold, net: Math.max(...nets), errs };
+    }, style);
+    await ctx.close();
+    expect(!problems.length, problems.join(' | '));
+    expect(!res.errs.length, res.errs.join(' | '));
+    if (style === 'economy') { expect(res.gold >= 1500 && res.gold <= 10000, `treasury ${res.gold} G after 16 seasons; expected 1,500–10,000`) }
+    else { expect(res.gold <= 3000, `treasury ${res.gold} G after 16 seasons of maximum recruiting; expected at most 3,000`); expect(res.net <= 1200, `peak income ${res.net} G/season; expected at most 1,200`) }
+    return `${res.gold} G, peak ${res.net} G/season`;
+  });
+}
+
+// ---------- 14. Granaries: food above capacity spoils; mercenaries and tournaments eat ----------
+check('granaries and rations', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], farms = S.p.filter(own).reduce((v, p) => v + p.b[1], 0), cap = foodCapacity();
+    if (cap !== 300 + 150 * farms) bad.push('capacity ' + cap + ' for ' + farms + ' farm levels');
+    if (!document.getElementById('resources').textContent.includes('/' + cap)) bad.push('resources bar does not show capacity');
+    S.food = cap + 400; if (foodSpoil() !== 400 || S.food !== cap) bad.push('spoil left ' + S.food);
+    S.food = cap - 10; if (foodSpoil() !== 0) bad.push('spoiled below capacity');
+    // a season's harvest that overflows spoils at season end
+    S.food = cap; let f = surplus(); await hm.seasons(1); if (f > 0 && S.food > foodCapacity()) bad.push('season ended above capacity: ' + S.food + '/' + foodCapacity());
+    // mercenaries eat double rations
+    let c = playerCapital(); S.p[c].b[0] = Math.max(2, S.p[c].b[0]); S.gold = 5000; let f0 = surplus(); hireMercenaries(c, 'grand'); let a = mercArmies()[0];
+    let ration = Math.ceil(100 / 12 * 2 * (1 - governorBenefits(a.loc).foodUse));
+    if (f0 - surplus() !== ration) bad.push('mercenary rations ' + (f0 - surplus()) + ' expected ' + ration);
+    // the tournament feeds its guests
+    S.food = 100; if (!/150 food/.test(tourneyBlock())) bad.push('tournament without food: ' + tourneyBlock());
+    S.food = 400; S.gold = 5000; hostTournament(); if (S.food !== 250) bad.push('tournament food ' + S.food);
     return { bad };
   });
   await ctx.close();
@@ -655,7 +960,7 @@ check('wizard counsel and season forecast', async () => {
     check(document.querySelectorAll('#advisorCard .advisorItem .advisorShow').length === items.length, 'counsel card is missing Show me buttons');
     closeCounsel();
     for (const house of [0, 10]) {
-      await hm.newCampaign(house); await hm.wait(300);
+      await hm.newCampaign(house); await hm.wait(300); S.difficulty = 'easy';
       for (let s = 0; s < 9; s++) {
         try { if (campaignDepth().council) resolveWarCouncil(0) } catch {}
         document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
@@ -680,6 +985,48 @@ check('wizard counsel and season forecast', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return `${res.seasons} seasons forecast exactly, ${res.hits} attacks foreseen`;
+});
+
+// ---------- DEV-047. AI dice: Easy is predictable; Normal and Hard reroll each season, so reloading changes the AI ----------
+check('AI dice reroll on reload', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    await hm.seasons(5);
+    const snapshot = () => JSON.stringify(S.armies.filter(a => a.owner !== 0).map(a => [a.id, a.loc, armySize(a), a.aiIntent]).concat([Object.values(S.aiResearch || {})]));
+    const play = (seed) => { let keep = globalThis.drawAiSeed; if (seed !== undefined) globalThis.drawAiSeed = () => seed; try { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }); advance(); return snapshot() } finally { globalThis.drawAiSeed = keep; document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }) } };
+    for (let k = 0; k < 4 && (pendingDefense() || campaignDepth().council); k++) { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} if (pendingDefense()) resolveDefense('auto'); await hm.wait(50) }
+    document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
+    const saved = JSON.stringify(S);
+    const reload = () => { S = JSON.parse(saved); S.tactical = null };
+    // Easy: two reloads of the same save play out identically.
+    reload(); S.difficulty = 'easy'; let e1 = play(); reload(); S.difficulty = 'easy'; let e2 = play();
+    check(e1 === e2, 'Easy should replay the same AI moves after a reload');
+    check(drawAiSeed() === 0, 'Easy should not roll dice');
+    // Hard: reloads differ across a few tries; the same dice give the same result.
+    let outcomes = new Set();
+    for (let k = 0; k < 4; k++) { reload(); S.difficulty = 'hard'; outcomes.add(play()) }
+    check(outcomes.size > 1, 'Hard replayed identical AI moves in 4 reloads');
+    reload(); S.difficulty = 'hard'; let a = play(424); reload(); S.difficulty = 'hard'; let b = play(424);
+    check(a === b, 'the same dice should give the same AI moves');
+    // Orrin's forecast with a given die matches the season played with that die.
+    reload(); S.difficulty = 'normal';
+    let mine = new Set(S.p.filter(own).map(p => p.name)), f = advisorForecast([777]);
+    check(f && f.runs === 1, 'forecast with one die failed');
+    play(777);
+    let real = [...new Set([...S.defenseQueue.map(z => S.p[z.intended ?? z.target].name), ...S.sieges.filter(z => S.armies.find(x => x.id === z.armyId)?.owner !== 0).map(z => S.p[z.target].name)].filter(n => mine.has(n)))].sort().join();
+    check(real === [...new Set((f?.hits || []).map(x => x.at))].sort().join(), 'forecast with the same die differs from the season');
+    reload(); S.difficulty = 'hard'; let f4 = advisorForecast();
+    check(f4 && f4.runs === 4 && f4.hits.every(x => x.chance > 0 && x.chance <= 1), 'Hard forecast should play 4 seasons and give chances');
+    reload();
+    return { bad, outcomes: outcomes.size };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `${res.outcomes} different outcomes in 4 reloads on Hard`;
 });
 
 // ---------- DEV-035. Governors: recruitment, management UI, authority, defense and escape ----------
@@ -776,6 +1123,45 @@ check('Ashenhold western ridge and haunted groves', async () => {
   expect(!problems.length,problems.join(' | '));
   expect(!result.bad.length,result.bad.join(' | '));
   return `peak ${result.peak}, mesh triangles ${result.reports.join('/')}, drawn pixels ${result.drawPixels.join('/')}, groves ${result.treeCounts.join('/')}`;
+});
+
+// Campaign edge room is screen-space, available at both overview and maximum zoom.
+check('campaign map edge padding and camera anchors', async () => {
+  const {ctx,page,problems}=await openGame();
+  const result=await page.evaluate(() => {
+    const bad=[],expect=(v,m)=>{if(!v)bad.push(m)},report=[];
+    const before=JSON.stringify(S.p), originalSel=sel;
+    const bounds=()=>{const r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect();return {left:r.left-w.left,top:r.top-w.top,right:w.right-r.right,bottom:w.bottom-r.bottom}};
+    for(const zoom of [1,3.5,12,32]){
+      setZoom(zoom);const pad=mapEdgePadding();
+      mapwrap.scrollLeft=0;mapwrap.scrollTop=0;
+      const a=bounds();
+      expect(a.left>=pad-2&&a.top>=pad-2,'top/left gutter missing at '+zoom);
+      const x=mapwrap.getBoundingClientRect().left+2,y=mapwrap.getBoundingClientRect().top+2;
+      mapTap(x,y);
+      expect(sel===originalSel&&!generalDragCandidate(x,y),'gutter treated as a playable province at '+zoom);
+      mapwrap.scrollLeft=mapwrap.scrollWidth;mapwrap.scrollTop=mapwrap.scrollHeight;
+      const b=bounds();
+      expect(b.right>=pad-2&&b.bottom>=pad-2,'bottom/right gutter missing at '+zoom);
+      scrollMapTo(MAPW/2,MAPH/2);
+      let r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect();
+      expect(Math.abs(r.left+r.width/2-w.left-w.width/2)<3&&Math.abs(r.top+r.height/2-w.top-w.height/2)<3,'world centering offset at '+zoom);
+      report.push(zoom+'x: '+Math.round(Math.min(a.left,a.top,b.right,b.bottom))+'px');
+    }
+    setZoom(4);scrollMapTo(MAPW*.45,MAPH*.5);
+    let w=mapwrap.getBoundingClientRect(),x=w.left+w.width*.38,y=w.top+w.height*.44;
+    let a=dragWorldPoint(x,y);setZoom(8,x,y);let b=dragWorldPoint(x,y);
+    expect(Math.hypot(a.x-b.x,a.y-b.y)<2,'pinch anchor drifted');
+    setZoom(1);
+    let r=c.getBoundingClientRect();w=mapwrap.getBoundingClientRect();
+    expect(Math.abs(r.left+r.width/2-w.left-w.width/2)<3&&Math.abs(r.top+r.height/2-w.top-w.height/2)<3,'overview reset not centered');
+    expect(JSON.stringify(S.p)===before,'camera changed province state');
+    return {bad,report};
+  });
+  await ctx.close();
+  expect(!problems.length,problems.join(' | '));
+  expect(!result.bad.length,result.bad.join(' | '));
+  return result.report.join(', ');
 });
 
 // ---------- 7. Old saves load with every province owner preserved ----------
