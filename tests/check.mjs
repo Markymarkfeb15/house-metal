@@ -597,7 +597,7 @@ check('grand tournament', async () => {
 });
 
 // ---------- 13. Gold balance: the v0.104.57 rebalance stays in place ----------
-// Plays 16 seasons as Metal two ways and checks the treasury stays in the band the rebalance produced.
+// Plays 16 seasons as Metal two ways and checks the treasury stays in the band the rebalance produced (v0.104.67: Trade guilds +10%, Royal mint +15%, castles 500 + 250 per level).
 // Before it (market 85 G/level, half troop pay) these ended at 16,149 G and 15,338 G.
 for (const [style, label] of [['economy', 'builds the economy'], ['military', 'recruits the maximum']]) {
   check(`gold balance: ${label}`, async () => {
@@ -614,14 +614,15 @@ for (const [style, label] of [['economy', 'builds the economy'], ['military', 'r
         nets.push(net());
         errs.push(...await hm.seasons(1));
       }
-      return { gold: S.gold, net: Math.max(...nets), errs };
+      return { gold: S.gold, net: Math.max(...nets), last: net(), errs };
     }, style);
     await ctx.close();
     expect(!problems.length, problems.join(' | '));
     expect(!res.errs.length, res.errs.join(' | '));
-    if (style === 'economy') { expect(res.gold >= 1500 && res.gold <= 10000, `treasury ${res.gold} G after 16 seasons; expected 1,500–10,000`) }
+    // The economy player spends everything above 250 G each season, so its treasury and final income vary with the AI dice (rivals may take a province); what must hold is that income grew.
+    if (style === 'economy') { expect(res.gold <= 10000, `treasury ${res.gold} G after 16 seasons; expected at most 10,000`); expect(res.net >= 600, `peak income ${res.net} G/season over 16 seasons of building; expected at least 600`) }
     else { expect(res.gold <= 3000, `treasury ${res.gold} G after 16 seasons of maximum recruiting; expected at most 3,000`); expect(res.net <= 1200, `peak income ${res.net} G/season; expected at most 1,200`) }
-    return `${res.gold} G, peak ${res.net} G/season`;
+    return `${res.gold} G, peak ${res.net} G/season, final ${res.last} G/season`;
   });
 }
 
