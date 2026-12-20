@@ -14,6 +14,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - troop reserves keep their experience and cost half pay
 - armies sharing a province stack into one banner when zoomed out, and the list picks the right army
+- a long AI campaign safety check plays 60 seasons and reloads the late-game save
 - the AI rerolls its dice each season on Normal and Hard (reloading changes its moves) and stays predictable on Easy
 - the research tree: prerequisites, two projects with Grand council, every tech's effect, and AI houses researching on their own
 - Arcane studies makes your battle mages 25% stronger and faster to train, and leaves enemy mages alone
