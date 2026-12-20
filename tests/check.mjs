@@ -371,8 +371,8 @@ check('research tree', async () => {
 // ---------- Every research option and every building level must do something ----------
 // Arcane studies cost 600 G for years and did nothing (DEV-043). This check buys each tech and each building level and
 // confirms the number it promises changes. A new tech needs a probe below; a new building level needs a measurable effect.
-// Building levels known to do nothing yet. Mark to choose their effects (DEV-049); when one is given an effect, remove it here.
-const KNOWN_NO_EFFECT = ['Barracks 4', 'Barracks 6', 'Stables 2', 'Stables 3', 'Stables 4', 'Stables 5', 'Stables 6', 'Mage tower 2', 'Mage tower 3', 'Mage tower 4', 'Mage tower 5', 'Mage tower 6'];
+// Building levels known to do nothing yet (none since v0.104.57). List one here only while its effect is being decided.
+const KNOWN_NO_EFFECT = [];
 check('every research and building level has an effect', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async (known) => {
@@ -410,7 +410,7 @@ check('every research and building level has an effect', async () => {
     const probe = k => {
       let v = { income: income(p), food: food(p), strength: Math.round(strength(p) * 1000), garrison: standingGarrison(p), capacity: capacity(p), slots: buildingSlotLimit(p),
         officers: officerCapacity(), academy: JSON.stringify(officerAcademy(cap)), defence: Math.round(governorAutoDefense(cap) * 1000), tower: towerAutoFactor(cap),
-        outlaws: JSON.stringify(outlawGuard(cap)), reports: S.p.map((q, i) => localReport(i) ? 1 : 0).join(''), trainSlots: Math.min(3, p.b[3] + 1), equipment: JSON.stringify(lordEquipment(S.heroes.Mark)) };
+        outlaws: JSON.stringify(outlawGuard(cap)), reports: S.p.map((q, i) => localReport(i) ? 1 : 0).join(''), trainSlots: trainingSlots(p), equipment: JSON.stringify(lordEquipment(S.heroes.Mark)) };
       for (let j = 0; j < buildings.length; j++) if (j !== k) v['time' + j] = constructionDuration(p, j);
       for (let i = 0; i < unitNames.length; i++) { v['ready' + i] = troopRecruitmentReady(p, i); v['amount' + i] = recruitAmount(p, i) }
       return v;
@@ -424,6 +424,13 @@ check('every research and building level has an effect', async () => {
         if (!Object.keys(a).some(x => a[x] !== c[x])) dead.push(buildings[k][0] + ' ' + L);
       }
     }
+    // DEV-049 effects: Stables +5 cavalry and Mage tower +3 mages per level above 1; Barracks 4 and 6 add training slots.
+    const at = (k, L, f) => { p.b = orig.slice(); p.b[0] = 5; p.b[3] = Math.max(1, p.b[3]); p.b[k] = L; return f() };
+    let cav = at(5, 6, () => recruitAmount(p, 3)) - at(5, 1, () => recruitAmount(p, 3)), mag = at(6, 6, () => recruitAmount(p, 4)) - at(6, 1, () => recruitAmount(p, 4));
+    let slotsBy = [0, 1, 2, 3, 4, 5, 6].map(L => at(3, L, () => trainingSlots(p))).join(',');
+    if (cav < 25) bad.push('Stables 6 adds ' + cav + ' cavalry per recruitment over Stables 1, expected at least 25');
+    if (mag < 15) bad.push('Mage tower 6 adds ' + mag + ' mages per recruitment over level 1, expected at least 15');
+    if (slotsBy !== '1,2,3,3,4,4,5') bad.push('training slots by Barracks level ' + slotsBy + ', expected 1,2,3,3,4,4,5');
     p.b = orig; p.branch = branch;
     for (const d of dead) if (!known.includes(d)) bad.push(d + ' does nothing: give it an effect');
     for (const d of known) if (!dead.includes(d)) bad.push(d + ' now has an effect: remove it from KNOWN_NO_EFFECT');
