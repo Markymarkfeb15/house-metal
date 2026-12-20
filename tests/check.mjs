@@ -116,6 +116,14 @@ check('new campaign for every playable house', async () => {
       if (lords.length !== 4) bad.push(lords.length + ' lords');
       if (!armies) bad.push('no armies');
       if (S.factionSchema !== 5) bad.push('schema ' + S.factionSchema);
+      const vein = actualHouseId(VEIN, h), shade = actualHouseId(SHADE, h);
+      const lands = owner => S.p.flatMap((p, i) => p.owner === owner ? [i] : []);
+      if (lands(vein).join() !== '207,208,209,210,211' || lands(shade).join() !== '222,223,224,225,226') bad.push('island homelands misplaced');
+      if (!S.p.slice(212,222).every(p => p.owner === NEUTRAL)) bad.push('island buffer is not neutral');
+      if (!isHouseCapital(207) || isHouseCapital(217) || !isHouseCapital(222) || S.p[207].name !== 'Flintspire' || S.p[222].name !== 'Saltfang') bad.push('island capital misplaced');
+      if (h === VEIN && (cap !== 207 || lords.some(n => S.p[playerHome(n)]?.owner !== 0))) bad.push('Vein lord home misplaced');
+      if (S.armies.some(a => [vein, shade].includes(a.owner) && S.p[a.loc]?.owner !== a.owner)) bad.push('island army placed outside homeland');
+      if (ashborneProvince(217, h, 4).owner !== vein || ashborneProvince(217, h, 4).name !== 'Flintspire') bad.push('legacy layout changed');
       out.push({ name, own, lords: lords.join('/'), bad });
     }
     return out;
