@@ -3976,8 +3976,8 @@ function scenarioZone(t,side){
 function scenarioFace(dir){return ({west:1,north:2,east:3,south:0})[dir]}
 function arrangeScenario(t){
  if(t.linesArranged)return;t.linesArranged=true;
- for(let side of [0,1]){let dir=side?t.opposite:t.direction,zone=t.zones[side].map(p=>{let [x,y]=p.split(',').map(Number);return{x,y}}),taken=new Set(),lordFront=u=>side===0&&!!u.hero&&!u.officerArmyId,units=t.units.filter(u=>u.side===side).sort((a,b)=>Number(lordFront(b))-Number(lordFront(a))||Number(!!a.hero)-Number(!!b.hero)||Number([2,4].includes(a.type))-Number([2,4].includes(b.type))),span=dir==='west'||dir==='east'?t.h:t.w;
-  // Your lord always starts front and centre; frontline infantry, ranged rear support, and cavalry on offset wings, instead of fixed coordinates.
+ for(let side of [0,1]){let dir=side?t.opposite:t.direction,zone=t.zones[side].map(p=>{let [x,y]=p.split(',').map(Number);return{x,y}}),taken=new Set(),cmd=side===1?rivalCommandRegiment(t,rivalBattleArmy(t))?.id:null,lordRank=u=>u.hero&&!u.officerArmyId||u.brigandLeader||u.id===cmd?2:u.hero||u.officerLeader?1:0,lordFront=u=>lordRank(u)>0,units=t.units.filter(u=>u.side===side).sort((a,b)=>lordRank(b)-lordRank(a)||Number(!!a.hero)-Number(!!b.hero)||Number([2,4].includes(a.type))-Number([2,4].includes(b.type))),span=dir==='west'||dir==='east'?t.h:t.w;
+  // Every lord (yours, your officers, rival commanders, brigand captains) starts front and centre; frontline infantry, ranged rear support, and cavalry on offset wings, instead of fixed coordinates.
   for(let u of units){let free=zone.filter(p=>!taken.has(p.x+','+p.y));let order=p=>{if(lordFront(u))return -battleDepth(t,p,dir)*3+Math.abs(battleLateral(t,p,dir)-(span-1)/2)*.6;let d=battleDepth(t,p,dir),l=battleLateral(t,p,dir),center=(span-1)/2,noise=jx(t.seed+p.x*23+u.type*17,p.y*19+u.id.length)*1.4;let doctrine=side===1?battleRivalPersonality(t):null,flank=doctrine==='Cunning'&&[0,5].includes(u.type)?-Math.abs(l-center)*1.4:0,charge=doctrine==='Reckless'&&[3,5].includes(u.type)?-d*1.1:0,shield=doctrine==='Stalwart'&&u.type===1?-d*.8+Math.abs(l-center)*.55:0;return (u.type===3?Math.abs(l-center)*-1.8-d*.35:u.hero?Math.abs(l-center)*.75+d*.25:[2,4].includes(u.type)?d*1.65+Math.abs(l-center)*.35:-d*1.4+Math.abs(l-center)*.37)+noise+flank+charge+shield};free.sort((a,b)=>order(a)-order(b));let p=free[0];if(!p)throw Error('Insufficient deployment cells');u.x=p.x;u.y=p.y;u.facing=scenarioFace(dir);taken.add(p.x+','+p.y);}
  }
 }
@@ -4025,7 +4025,7 @@ function positionSupplyGuards(t){
  function free(g,p){return !t.units.some(u=>u!==g&&u.n>0&&!u.waiting&&u.x===p.x&&u.y===p.y)}
  function relocate(g,p,adjacent=false){let options=cells.filter(q=>free(g,q)&&(!adjacent||dist(p,q)===1));options.sort((a,b)=>dist(p,a)-dist(p,b)||dist(g,a)-dist(g,b));if(!options.length)return false;g.x=options[0].x;g.y=options[0].y;g.facing=scenarioFace(t.opposite);return true}
  for(let g of enemy){g.supplyGuard=false;if(enemySupplyTile(t,g,g.x,g.y))relocate(g,g)}
- for(let p of m.points){let candidates=enemy.filter(g=>!g.hero&&!used.has(g.id)).sort((a,b)=>Number([2,4].includes(a.type))-Number([2,4].includes(b.type))||dist(a,p)-dist(b,p)||b.n-a.n);let g=candidates.find(g=>dist(g,p)===1)||candidates[0];if(!g)continue;if(dist(g,p)===1||relocate(g,p,true)){g.supplyGuard=true;used.add(g.id)}}
+ for(let p of m.points){let candidates=enemy.filter(g=>!g.hero&&!g.brigandLeader&&g.id!==t.rivalCommandId&&!used.has(g.id)).sort((a,b)=>Number([2,4].includes(a.type))-Number([2,4].includes(b.type))||dist(a,p)-dist(b,p)||b.n-a.n);let g=candidates.find(g=>dist(g,p)===1)||candidates[0];if(!g)continue;if(dist(g,p)===1||relocate(g,p,true)){g.supplyGuard=true;used.add(g.id)}}
  t.supplyGuardLayoutV2=true;
 }
 function supplyCombatRequired(t){return t.mission?.kind==='supply'&&t.enemyBefore>0&&!t.supplyCombat}
