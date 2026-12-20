@@ -347,6 +347,40 @@ check('mercenary companies', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- 12. Grand Tournament ----------
+check('grand tournament', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], cost = tourneyCost(), lvl = h => h.level * 1000 + h.xp, before = Object.fromEntries(Object.values(S.heroes).map(h => [h.name, lvl(h)]));
+    S.gold = 5000; let mark = lordArmy('Mark'); if (mark) mark.mp = 2;
+    if (cost !== 600 + 40 * S.p.filter(own).length) bad.push('cost ' + cost);
+    if (!hostTournament()) bad.push('host refused: ' + tourneyBlock());
+    let L = S.tournament.last, c = S.tournamentChampion;
+    if (S.gold !== 5000 - cost) bad.push('gold ' + S.gold);
+    if (L.field.length > 16 || L.field.filter(e => e.kind === 'player').length !== 4) bad.push('field ' + L.field.length);
+    if (L.rounds.at(-1).length !== 1 || L.rounds.at(-1)[0].w !== L.champion) bad.push('final does not crown the champion');
+    if (!c || c.until !== S.turn + 8) bad.push('champion title ' + JSON.stringify(c));
+    let xp = { champion: 50, runnerUp: 30, semi: 20, entrant: 10 };
+    for (const e of L.field.filter(e => e.kind === 'player')) { let h = S.heroes[e.key], want = xp[L.place['player:' + e.key]]; let gained = h.level * 40 - 40 + h.xp - ((Math.floor(before[e.key] / 1000)) * 40 - 40 + before[e.key] % 1000); if (gained !== want) bad.push(e.key + ' gained ' + gained + ' XP, expected ' + want) }
+    if (mark && mark.mp !== 0) bad.push('entrant army kept its movement');
+    for (const e of L.field.filter(e => e.kind === 'rival')) if (!(S.pacts[e.house] >= S.turn + 4)) bad.push('no pact with ' + houses[e.house]);
+    if (hostTournament()) bad.push('hosted twice within 8 seasons');
+    if (!/Next tournament in 8 seasons/.test(tourneyBlock())) bad.push('cooldown: ' + tourneyBlock());
+    // champion effects: +10% attack, +10 morale a season, Laurel +6 Leadership for a player winner
+    let a = S.armies.find(tourneyChampionFor);
+    if (a) { let m = a.morale = 50; tournamentSeason(); if (a.morale !== 60) bad.push('champion morale ' + a.morale); if (renownArmyBonus(a, 0) !== 1.1) bad.push('champion attack ' + renownArmyBonus(a, 0)) }
+    let h = S.heroes.Mark, lead = heroStats(h)[4]; h.laurel = true; if (heroStats(h)[4] !== lead + 6) bad.push('Laurel Leadership'); h.laurel = false;
+    S.turn = c.until; tournamentSeason(); if (S.tournamentChampion) bad.push('title did not lapse');
+    if (!/tourneyBracket/.test(tournamentPanel())) bad.push('no bracket');
+    return { bad, champ: c.name };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return 'champion ' + res.champ;
+});
+
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
 check('wizard advisor', async () => {
   const { ctx, page, problems } = await openGame();
