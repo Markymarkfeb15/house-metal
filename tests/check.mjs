@@ -118,12 +118,15 @@ check('new campaign for every playable house', async () => {
       if (S.factionSchema !== 5) bad.push('schema ' + S.factionSchema);
       const vein = actualHouseId(VEIN, h), shade = actualHouseId(SHADE, h);
       const lands = owner => S.p.flatMap((p, i) => p.owner === owner ? [i] : []);
-      if (lands(vein).join() !== '207,208,209,210,211' || lands(shade).join() !== '222,223,224,225,226') bad.push('island homelands misplaced');
-      if (!S.p.slice(212,222).every(p => p.owner === NEUTRAL)) bad.push('island buffer is not neutral');
-      if (!isHouseCapital(207) || isHouseCapital(217) || !isHouseCapital(222) || S.p[207].name !== 'Flintspire' || S.p[222].name !== 'Saltfang') bad.push('island capital misplaced');
-      if (h === VEIN && (cap !== 207 || lords.some(n => S.p[playerHome(n)]?.owner !== 0))) bad.push('Vein lord home misplaced');
+      if (lands(vein).join() !== '222,223,224,225,226' || lands(shade).join() !== '212,213,214,215,216') bad.push('island homelands misplaced');
+      if (!S.p.slice(217,222).every(p => p.owner === NEUTRAL)) bad.push('island buffer is not neutral');
+      if (!isHouseCapital(212) || !isHouseCapital(222) || isHouseCapital(207) || isHouseCapital(217) || S.p[212].name !== 'Saltfang' || S.p[222].name !== 'Flintspire') bad.push('island capital misplaced');
+      if ((h === VEIN || h === SHADE) && (cap !== (h === VEIN ? 222 : 212) || lords.some(n => S.p[playerHome(n)]?.owner !== 0))) bad.push('island lord home misplaced');
       if (S.armies.some(a => [vein, shade].includes(a.owner) && S.p[a.loc]?.owner !== a.owner)) bad.push('island army placed outside homeland');
-      if (ashborneProvince(217, h, 4).owner !== vein || ashborneProvince(217, h, 4).name !== 'Flintspire') bad.push('legacy layout changed');
+      if (lands(shade).some(i => territoryLandAdj[i].some(j => S.p[j].owner === vein))) bad.push('Shade directly borders Vein');
+      const volcano = ashborneVolcanoSite(), summit = geom.polys.findIndex(poly => pointInPoly(volcano.x, volcano.y, poly));
+      if (S.p[summit]?.owner !== shade) bad.push('volcano outside Shade homeland');
+      if (ashborneProvince(217, h, 4).owner !== vein || ashborneProvince(217, h, 4).name !== 'Flintspire' || ashborneProvince(207, h, 5).owner !== vein || ashborneProvince(222, h, 5).owner !== shade) bad.push('legacy layout changed');
       out.push({ name, own, lords: lords.join('/'), bad });
     }
     return out;
