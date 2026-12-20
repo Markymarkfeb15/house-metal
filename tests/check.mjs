@@ -118,15 +118,17 @@ check('new campaign for every playable house', async () => {
       if (S.factionSchema !== 5) bad.push('schema ' + S.factionSchema);
       const vein = actualHouseId(VEIN, h), shade = actualHouseId(SHADE, h);
       const lands = owner => S.p.flatMap((p, i) => p.owner === owner ? [i] : []);
-      if (lands(vein).join() !== '222,223,224,225,226' || lands(shade).join() !== '212,213,214,215,216') bad.push('island homelands misplaced');
-      if (!S.p.slice(217,222).every(p => p.owner === NEUTRAL)) bad.push('island buffer is not neutral');
-      if (!isHouseCapital(212) || !isHouseCapital(222) || isHouseCapital(207) || isHouseCapital(217) || S.p[212].name !== 'Saltfang' || S.p[222].name !== 'Flintspire') bad.push('island capital misplaced');
-      if ((h === VEIN || h === SHADE) && (cap !== (h === VEIN ? 222 : 212) || lords.some(n => S.p[playerHome(n)]?.owner !== 0))) bad.push('island lord home misplaced');
+      if (lands(vein).join() !== '207,208,209,210,211' || lands(shade).join() !== '217,218,219,220,221') bad.push('island homelands misplaced');
+      if (!S.p.slice(212,217).every(p => p.owner === NEUTRAL)) bad.push('island buffer is not neutral');
+      if (!S.p.slice(202,227).every((p, k) => p.name === ashborneProvince(202+k,h,6).name && p.terrain === ashborneProvince(202+k,h,6).terrain)) bad.push('island geography changed');
+      if (!isHouseCapital(207) || !isHouseCapital(217) || isHouseCapital(212) || isHouseCapital(222) || S.p[207].name !== 'Marrowkeep' || S.p[217].name !== 'Vesperhold') bad.push('island capital misplaced');
+      if ((h === VEIN || h === SHADE) && (cap !== (h === VEIN ? 207 : 217) || lords.some(n => S.p[playerHome(n)]?.owner !== 0))) bad.push('island lord home misplaced');
       if (S.armies.some(a => [vein, shade].includes(a.owner) && S.p[a.loc]?.owner !== a.owner)) bad.push('island army placed outside homeland');
+      if (![vein, shade].every(owner => S.armies.some(a => a.owner === owner))) bad.push('missing island army');
       if (lands(shade).some(i => territoryLandAdj[i].some(j => S.p[j].owner === vein))) bad.push('Shade directly borders Vein');
       const volcano = ashborneVolcanoSite(), summit = geom.polys.findIndex(poly => pointInPoly(volcano.x, volcano.y, poly));
-      if (S.p[summit]?.owner !== shade) bad.push('volcano outside Shade homeland');
-      if (ashborneProvince(217, h, 4).owner !== vein || ashborneProvince(217, h, 4).name !== 'Flintspire' || ashborneProvince(207, h, 5).owner !== vein || ashborneProvince(222, h, 5).owner !== shade) bad.push('legacy layout changed');
+      if (S.p[summit]?.owner !== NEUTRAL) bad.push('volcano buffer not neutral');
+      if (ashborneProvince(217, h, 4).owner !== vein || ashborneProvince(217, h, 4).name !== 'Flintspire' || ashborneProvince(207, h, 5).owner !== vein || ashborneProvince(222, h, 5).owner !== shade || ashborneProvince(222, h, 6).owner !== vein || ashborneProvince(212, h, 6).owner !== shade) bad.push('legacy layout changed');
       out.push({ name, own, lords: lords.join('/'), bad });
     }
     return out;
@@ -519,7 +521,7 @@ check('research tree', async () => {
 // ---------- Every research option and every building level must do something ----------
 // Arcane studies cost 600 G for years and did nothing (DEV-043). This check buys each tech and each building level and
 // confirms the number it promises changes. A new tech needs a probe below; a new building level needs a measurable effect.
-// Building levels known to do nothing yet (none since v0.104.70). List one here only while its effect is being decided.
+// Building levels known to do nothing yet (none since v0.104.71). List one here only while its effect is being decided.
 const KNOWN_NO_EFFECT = [];
 check('every research and building level has an effect', async () => {
   const { ctx, page, problems } = await openGame();
