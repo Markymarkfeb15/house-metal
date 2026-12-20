@@ -472,6 +472,58 @@ check('every research and building level has an effect', async () => {
   return `${res.techs} techs and ${res.levels} building levels; ${res.dead} levels still do nothing (listed)`;
 });
 
+// ---------- DEV-051. Second castles: found one at seat level 4, another at 6; full castles; 15% dearer; rivals too ----------
+check('second castles', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const blockers = (q, i) => buildingUpgradeInfo(q, i).blockers.join(' · ');
+    let cap = playerCapital(), t = territoryOf(cap), seat = S.p[cap];
+    t.members.forEach(k => { S.p[k].owner = 0; S.p[k].jobs = []; S.p[k].training = [] });
+    let [v, v2] = t.members.filter(k => k !== t.seat && territoryLinked(S.p[k])), P = S.p[v], P2 = S.p[v2];
+    check(v !== undefined && v2 !== undefined, 'territory needs two connected villages'); if (!P2) return { bad };
+    P.b = [0, 1, 0, 0, 0, 0, 0, 0]; P2.b = [0, 1, 0, 0, 0, 0, 0, 0]; S.gold = 1e6;
+    seat.b[0] = 3; check(!villageBuildingAllowed(P, 0) && !isCapital(v), 'castle offered before the seat reached level 4');
+    seat.b[0] = 4; check(villageBuildingAllowed(P, 0) && !blockers(P, 0), 'founding blocked at seat level 4: ' + blockers(P, 0));
+    let plain = Math.ceil(buildings[0][1] * 1 * (1 - governorBenefits(P).buildCost) * 1.15);
+    check(governorBuildCost(P, 0) === plain, 'founding cost ' + governorBuildCost(P, 0) + ', expected ' + plain + ' (castle level 1 +15%)');
+    let card = document.createElement('div'); card.innerHTML = buildingRequirementsMarkup(P, 0);
+    check(/\+15% second castle/.test(card.textContent) && /costs 15% more/.test(card.textContent), 'card does not mention the 15%');
+    sel = v; build(0); check(P.jobs.some(j => j.i === 0), 'founding did not start');
+    check(/One second castle per territory/.test(blockers(P2, 0)), 'a second founding was allowed at seat level 4');
+    let turn = S.turn; for (let k = 0; k < 4 && !P.extraCastle; k++) { P.owner = 0; seat.owner = 0; await hm.seasons(1) }
+    check(P.extraCastle && isCapital(v) && P.b[0] === 1, 'castle did not complete as a second castle');
+    if (!P.extraCastle) return { bad };
+    check(standingGarrison(P) >= castleGuardLevels[1] && buildingSlotLimit(P) === 4 && villageBuildingAllowed(P, 3) && villageBuildingAllowed(P, 5), 'second castle is not a full castle');
+    check(governorBuildCost(P, 3) === Math.ceil(buildings[3][1] * (P.b[3] + 1) * (1 - governorBenefits(P).buildCost) * (hasTech(0, 4) ? .8 : 1) * 1.15), 'buildings at a second castle are not 15% dearer');
+    check(governorBuildCost(seat, 3) === Math.ceil(buildings[3][1] * (seat.b[3] + 1) * (1 - governorBenefits(seat).buildCost) * (hasTech(0, 4) ? .8 : 1)), 'the seat was charged the second-castle surcharge');
+    P.jobs = []; P.b[0] = 4; seat.b[0] = 4; check(/Cannot exceed/.test(blockers(P, 0)), 'second castle could pass the seat');
+    seat.b[0] = 5; check(!/Cannot exceed/.test(blockers(P, 0)), 'second castle could not rise to the seat level');
+    P.b[0] = 2; P.b[1] = 2; check(/castle at level 3/.test(blockers(P, 1)), 'second castle buildings ignore its own castle level');
+    seat.b[0] = 5; check(/One second castle per territory/.test(blockers(P2, 0)), 'another second castle allowed below seat level 6');
+    seat.b[0] = 6; P2.b = [0, 1, 1, 0, 0, 0, 0, 1]; check(!blockers(P2, 0), 'second extra castle blocked at seat level 6 (village with full building slots): ' + blockers(P2, 0));
+    let terr = document.createElement('div'); terr.innerHTML = territoryPanel(P); check(/Second castle/.test(terr.textContent), 'territory panel does not label the second castle');
+    // Rival houses found second castles under the same rule.
+    let h = houses.indexOf('Raven'), lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0), rt = lands.map(i => territoryOf(i)).find(x => x && S.p[x.seat].owner === h);
+    check(!!rt, 'Raven holds no territory seat');
+    if (rt) {
+      rt.members.forEach(k => { let q = S.p[k]; q.owner = h; q.jobs = []; q.extraCastle = false; q.b = k === rt.seat ? [4, 1, 1, 3, 2, 0, 0, 3] : [0, 1, 1, 0, 0, 0, 0, 1] });
+      lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0);
+      lands.forEach(i => { if (isCapital(i) && i !== rt.seat) S.p[i].b = [4, 1, 1, 3, 2, 0, 0, 3] });
+      let k = kingdomState(); delete k.projects[h]; S.rivalTreasury[h] = 4800; S.turn = Math.max(S.turn, 6);
+      kingdomBuild(h, lands); let pr = k.projects[h];
+      check(pr && pr.b === 0 && rt.members.includes(pr.i) && pr.i !== rt.seat, 'rival did not found a second castle (chose ' + (pr ? buildings[pr.b][0] + ' at ' + S.p[pr.i].name : 'nothing') + ')');
+      if (pr) { pr.left = 1; kingdomBuild(h, lands); check(S.p[pr.i].extraCastle && isCapital(pr.i), 'rival second castle did not complete') }
+    }
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
 // ---------- Territory panel: the castle is the wide button at the bottom ----------
 check('territory panel lists the castle last', async () => {
   const { ctx, page, problems } = await openGame();
