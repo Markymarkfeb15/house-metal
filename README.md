@@ -9,6 +9,7 @@
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - troop reserves keep their experience and cost half pay
+- armies sharing a province stack into one banner when zoomed out, and the list picks the right army
 - Arcane studies makes your battle mages 25% stronger and faster to train, and leaves enemy mages alone
 - the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, a new player can finish every lesson by tapping only where he points, and his season forecast names exactly the provinces the AI then attacks without changing the campaign
 - saves from older versions (in `tests/fixtures`) load with every province owner and lord intact

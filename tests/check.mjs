@@ -216,6 +216,39 @@ check('Arcane studies strengthens battle mages', async () => {
   return `mage power ×${res.ratio.toFixed(2)}, battle damage ×${res.dmg.toFixed(2)}`;
 });
 
+// ---------- DEV-044. Armies sharing a province stack into one banner when zoomed out ----------
+check('stacked army banners', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), B = S.armies.find(a => a.owner === 0 && a !== A && !S.heroes[a.commander]) || S.armies.find(a => a.owner === 0 && a !== A);
+    if (!B) return { bad: ['no second army'] };
+    B.loc = A.loc; B.mapPos = null; selectedArmy = null; march = false;
+    const visibleHits = () => armyHits.filter(h => h.id === A.id || h.id === B.id || h.stack?.includes(A.id));
+    setZoom(1.5); jumpArmy(A.id); setZoom(1.5); selectedArmy = null; march = false; draw(); await hm.wait(300);
+    let hs = visibleHits();
+    check(hs.length === 1 && hs[0].stack?.length === 2 && hs[0].stack.includes(B.id), 'armies in one province did not stack when zoomed out');
+    check(hs[0]?.id === A.id, 'stack should show the lord Mark on top');
+    let r = c.getBoundingClientRect(), h = hs[0], x = r.left + h.x / MAPW * r.width, y = r.top + h.y / MAPH * r.height;
+    mapTap(x, y); await hm.wait(200);
+    let picker = document.getElementById('stackPicker');
+    check(picker && picker.querySelectorAll('button').length === 2, 'tapping a stack did not list its armies');
+    picker?.querySelector('button[data-army="' + B.id + '"]')?.click(); await hm.wait(200);
+    check(selectedArmy === B.id && !document.getElementById('stackPicker'), 'choosing from the list did not select that army');
+    draw(); check(visibleHits()[0]?.id === B.id, 'the selected army should sit on top of its stack');
+    mapTap(x, y); await hm.wait(150); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await hm.wait(100);
+    check(!document.getElementById('stackPicker'), 'Escape did not close the list');
+    setZoom(STACK_ZOOM); jumpArmy(A.id); draw(); await hm.wait(200);
+    check(armyHits.some(h => h.id === A.id) && armyHits.some(h => h.id === B.id) && !armyHits.some(h => h.stack), 'armies should show separately at ' + STACK_ZOOM * 100 + '% zoom');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
 check('troop reserves', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
