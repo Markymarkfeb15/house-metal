@@ -25,6 +25,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - the AI rerolls its dice each season on Normal and Hard (reloading changes its moves) and stays predictable on Easy
 - the research tree: prerequisites, two projects with Grand council, every tech's effect, and AI houses researching on their own
 - Arcane studies makes your battle mages 25% stronger and faster to train, and leaves enemy mages alone
+- personal lord quests: every named lord has three quests, steps wait for levels 2, 4 and 6, battles and captures count, rival lords progress from AI battles, and a finished quest shows its title and applies its boost
 - the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, a new player can finish every lesson by tapping only where he points, and his season forecast names exactly the provinces the AI then attacks without changing the campaign
 - the campaign can be won and lost: holding 60% of the realm and the home seat for a full season crowns you once (and play continues), losing the share or the seat lapses the claim, and a house with no provinces falls and cannot end the season
 - saves from older versions (in `tests/fixtures`) load with every province owner and lord intact

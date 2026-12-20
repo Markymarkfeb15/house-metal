@@ -118,12 +118,15 @@ check('new campaign for every playable house', async () => {
       if (S.factionSchema !== 5) bad.push('schema ' + S.factionSchema);
       const vein = actualHouseId(VEIN, h), shade = actualHouseId(SHADE, h);
       const lands = owner => S.p.flatMap((p, i) => p.owner === owner ? [i] : []);
-      if (lands(vein).join() !== '207,208,209,210,211' || lands(shade).join() !== '222,223,224,225,226') bad.push('island homelands misplaced');
-      if (!S.p.slice(212,222).every(p => p.owner === NEUTRAL)) bad.push('island buffer is not neutral');
-      if (!isHouseCapital(207) || isHouseCapital(217) || !isHouseCapital(222) || S.p[207].name !== 'Flintspire' || S.p[222].name !== 'Saltfang') bad.push('island capital misplaced');
-      if (h === VEIN && (cap !== 207 || lords.some(n => S.p[playerHome(n)]?.owner !== 0))) bad.push('Vein lord home misplaced');
+      if (lands(vein).join() !== '222,223,224,225,226' || lands(shade).join() !== '212,213,214,215,216') bad.push('island homelands misplaced');
+      if (!S.p.slice(217,222).every(p => p.owner === NEUTRAL)) bad.push('island buffer is not neutral');
+      if (!isHouseCapital(212) || !isHouseCapital(222) || isHouseCapital(207) || isHouseCapital(217) || S.p[212].name !== 'Saltfang' || S.p[222].name !== 'Flintspire') bad.push('island capital misplaced');
+      if ((h === VEIN || h === SHADE) && (cap !== (h === VEIN ? 222 : 212) || lords.some(n => S.p[playerHome(n)]?.owner !== 0))) bad.push('island lord home misplaced');
       if (S.armies.some(a => [vein, shade].includes(a.owner) && S.p[a.loc]?.owner !== a.owner)) bad.push('island army placed outside homeland');
-      if (ashborneProvince(217, h, 4).owner !== vein || ashborneProvince(217, h, 4).name !== 'Flintspire') bad.push('legacy layout changed');
+      if (lands(shade).some(i => territoryLandAdj[i].some(j => S.p[j].owner === vein))) bad.push('Shade directly borders Vein');
+      const volcano = ashborneVolcanoSite(), summit = geom.polys.findIndex(poly => pointInPoly(volcano.x, volcano.y, poly));
+      if (S.p[summit]?.owner !== shade) bad.push('volcano outside Shade homeland');
+      if (ashborneProvince(217, h, 4).owner !== vein || ashborneProvince(217, h, 4).name !== 'Flintspire' || ashborneProvince(207, h, 5).owner !== vein || ashborneProvince(222, h, 5).owner !== shade) bad.push('legacy layout changed');
       out.push({ name, own, lords: lords.join('/'), bad });
     }
     return out;
@@ -255,6 +258,84 @@ check('tactical battle flow', async () => {
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
+check('personal lord quests', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const fresh = L => { L.quests = null; questInit(L); };
+    // Every named lord has three quests of three steps, each with a title and a boost.
+    let names = Object.keys(LORD_QUESTS);
+    check(names.length === 24, 'quests defined for ' + names.length + ' lords, expected 24');
+    check(Object.keys(lordSpecialties).every(n => LORD_QUESTS[n]), 'a named lord has no quests');
+    for (let n of names) for (let k of QUEST_KEYS) { let d = questDef(n, k); if (!d || !d.title || !d.boost || d.steps.length !== 3 || d.steps.some(s => !s.txt || !(s.n > 0))) bad.push('bad quest ' + n + ' ' + k) }
+    let lords = questAllLords(), seen = new Set(lords.map(questName));
+    check(names.every(n => seen.has(n)), 'campaign is missing quest lords: ' + names.filter(n => !seen.has(n)).join(', '));
+    // Level gates: step 1 opens at level 2, step 2 at level 4.
+    let R = S.heroes.Reuben; fresh(R); R.level = 1;
+    for (let k = 0; k < 3; k++) questAuto(R, true);
+    check(R.quests.A.s === 0 && R.quests.A.p === 0, 'quest progressed below level 2');
+    R.level = 2; for (let k = 0; k < 3; k++) questAuto(R, true);
+    check(R.quests.A.s === 1, 'Reuben did not finish "win 3 in a row" at level 2 (step ' + R.quests.A.s + ', ' + R.quests.A.p + ')');
+    questEmit(R, 'season', { L: R, terrain: 'mountain' });
+    check(R.quests.A.s === 1, 'step 2 counted before level 4');
+    // Auto-resolved wins give partial credit to battle-feat steps.
+    let M = S.heroes.Mark; fresh(M); M.level = 2; questAuto(M, true);
+    check(M.quests.A.s === 0 && M.quests.A.p > 0 && M.quests.A.p < 1, 'auto win credit ' + M.quests.A.p);
+    questAuto(M, true); questAuto(M, true);
+    check(M.quests.A.s === 1, 'three auto wins did not finish a one-battle step');
+    // A captured province counts for the lord whose army stands in it.
+    M.level = 4; M.quests.A = { s: 1, p: 0, u: [] };
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), i = neighbors(A.loc).find(j => S.p[j].owner === NEUTRAL), home = A.loc;
+    if (i === undefined) bad.push('no unclaimed neighbour'); else {
+      S.p[i].owner = 0; A.loc = i; houseBattle(0, NEUTRAL, i, true, true); questFlushCaptures();
+      check(M.quests.A.s === 2, 'capture of an unclaimed province did not count');
+      S.p[i].owner = NEUTRAL; A.loc = home;
+    }
+    // Rival lords follow the same quests through auto-resolved battles.
+    let rl = Object.values(S.rivalLords).find(l => LORD_QUESTS[permanentRivalName(l)] && rivalLordArmy(l)), ra = rl && rivalLordArmy(rl);
+    if (!rl) bad.push('no rival lord with an army'); else {
+      fresh(rl); rl.level = 2; rl.xp = 0; rivalLordAward(ra, true);
+      check(QUEST_KEYS.some(k => rl.quests[k].p > 0 || rl.quests[k].s > 0), rl.name + ' made no quest progress from an AI battle');
+    }
+    // Tactical battle: kills are tracked and a won battle counts for "win with 3+ infantry".
+    fresh(M); M.level = 9; M.quests.B = { s: 3, p: 0, u: [] };
+    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(i); await hm.wait(700);
+    let t = S.tactical; if (!t) return { bad: [...bad, 'battle did not start'] };
+    beginEngagement(); await hm.wait(200);
+    let lord = t.units.find(u => u.hero === 'Mark'), foe = alive(t).find(u => u.side === 1 && !u.brigandLeader);
+    let probe = alive(t).find(u => u.side === 0 && !u.hero);
+    let loseOn = statMoraleLoss(t, probe, 100); M.quests.B.s = 0; let loseOff = statMoraleLoss(t, probe, 100); M.quests.B.s = 3;
+    check(loseOn < loseOff && loseOn >= loseOff * .85, 'Lord Protector morale boost ' + loseOff + ' → ' + loseOn);
+    if (foe) { foe.n = 1; for (let k = 0; k < 8 && foe.n > 0; k++) { lord.acted = false; strike(t, lord, foe, { noCounter: true }) } }
+    check(foe && foe.n <= 0 && (t.qT?.Mark?.kills || 0) >= 1, 'Mark’s kill was not tracked');
+    let inf = t.units.filter(u => u.side === 0 && !u.hero && lordInfantry(u)).length;
+    for (let u of t.units) if (u.side === 1) u.n = 0;
+    finishTactical(true); await hm.wait(400); document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
+    check(S.tactical === null, 'battle did not end');
+    if (inf >= 3) check(M.quests.A.s === 1, 'won battle with ' + inf + ' infantry did not count');
+    // Finishing a quest grants the title, a notice and the boost.
+    fresh(R); R.level = 9; R.quests.A = { s: 2, p: 4, u: [] }; R.record.streak = 4; questAuto(R, true);
+    check(questDone(R, 'A'), 'final step did not finish the quest');
+    check(heroTitle(R) === 'Deepdelver', 'title shown: ' + heroTitle(R));
+    check(S.log.some(x => /Reuben completes the quest Into the Deep/.test(x)), 'no completion notice');
+    R.record.streak = 4; heroRecord('Reuben', false, R.history?.[0]?.i ?? 0);
+    check(R.record.streak === 2, 'Deepdelver did not halve the streak on defeat (' + R.record.streak + ')');
+    check(/Into the Deep/.test(questPanel(R)) && /Deepdelver/.test(questPanel(R)) && /Opens at level|✓/.test(questPanel(R)), 'quest panel incomplete');
+    // Seasons run cleanly with every lord's quests active.
+    let errs = await hm.seasons(3);
+    check(!errs.length, errs.join('; '));
+    check(questAllLords().every(L => L.quests && QUEST_KEYS.every(k => L.quests[k])), 'a lord has no quest state after seasons');
+    return { bad, lords: lords.length };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `${res.lords} lords, 72 quests`;
 });
 
 // ---------- 6. Troop reserves keep XP and cost half pay ----------
@@ -438,7 +519,7 @@ check('research tree', async () => {
 // ---------- Every research option and every building level must do something ----------
 // Arcane studies cost 600 G for years and did nothing (DEV-043). This check buys each tech and each building level and
 // confirms the number it promises changes. A new tech needs a probe below; a new building level needs a measurable effect.
-// Building levels known to do nothing yet (none since v0.104.68). List one here only while its effect is being decided.
+// Building levels known to do nothing yet (none since v0.104.70). List one here only while its effect is being decided.
 const KNOWN_NO_EFFECT = [];
 check('every research and building level has an effect', async () => {
   const { ctx, page, problems } = await openGame();
@@ -491,7 +572,7 @@ check('every research and building level has an effect', async () => {
         if (!Object.keys(a).some(x => a[x] !== c[x])) dead.push(buildings[k][0] + ' ' + L);
       }
     }
-    // DEV-051 effects: Stables +5 cavalry and Mage tower +3 mages per level above 1; Barracks 4 and 6 add training slots.
+    // Backlog #11 effects: Stables +5 cavalry and Mage tower +3 mages per level above 1; Barracks 4 and 6 add training slots.
     const at = (k, L, f) => { p.b = orig.slice(); p.b[0] = 6; p.b[3] = Math.max(1, p.b[3]); p.b[k] = L; return f() };
     let cav = at(5, 6, () => recruitAmount(p, 3)) - at(5, 1, () => recruitAmount(p, 3)), mag = at(6, 6, () => recruitAmount(p, 4)) - at(6, 1, () => recruitAmount(p, 4));
     let slotsBy = [0, 1, 2, 3, 4, 5, 6].map(L => at(3, L, () => trainingSlots(p))).join(',');
@@ -538,7 +619,7 @@ check('every research and building level has an effect', async () => {
   return `${res.techs} techs and ${res.levels} building levels; ${res.dead} levels still do nothing (listed)`;
 });
 
-// ---------- DEV-053. Second castles: found one at seat level 4, another at 6; full castles; 15% dearer; rivals too ----------
+// ---------- Backlog #13. Second castles: found one at seat level 4, another at 6; full castles; 15% dearer; rivals too ----------
 check('second castles', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
