@@ -176,6 +176,84 @@ check('tactical battle flow', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
+check('personal lord quests', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const fresh = L => { L.quests = null; questInit(L); };
+    // Every named lord has three quests of three steps, each with a title and a boost.
+    let names = Object.keys(LORD_QUESTS);
+    check(names.length === 24, 'quests defined for ' + names.length + ' lords, expected 24');
+    check(Object.keys(lordSpecialties).every(n => LORD_QUESTS[n]), 'a named lord has no quests');
+    for (let n of names) for (let k of QUEST_KEYS) { let d = questDef(n, k); if (!d || !d.title || !d.boost || d.steps.length !== 3 || d.steps.some(s => !s.txt || !(s.n > 0))) bad.push('bad quest ' + n + ' ' + k) }
+    let lords = questAllLords(), seen = new Set(lords.map(questName));
+    check(names.every(n => seen.has(n)), 'campaign is missing quest lords: ' + names.filter(n => !seen.has(n)).join(', '));
+    // Level gates: step 1 opens at level 3, step 2 at level 6.
+    let R = S.heroes.Reuben; fresh(R); R.level = 2;
+    for (let k = 0; k < 3; k++) questAuto(R, true);
+    check(R.quests.A.s === 0 && R.quests.A.p === 0, 'quest progressed below level 3');
+    R.level = 3; for (let k = 0; k < 3; k++) questAuto(R, true);
+    check(R.quests.A.s === 1, 'Reuben did not finish "win 3 in a row" at level 3 (step ' + R.quests.A.s + ', ' + R.quests.A.p + ')');
+    questEmit(R, 'season', { L: R, terrain: 'mountain' });
+    check(R.quests.A.s === 1, 'step 2 counted before level 6');
+    // Auto-resolved wins give partial credit to battle-feat steps.
+    let M = S.heroes.Mark; fresh(M); M.level = 3; questAuto(M, true);
+    check(M.quests.A.s === 0 && M.quests.A.p > 0 && M.quests.A.p < 1, 'auto win credit ' + M.quests.A.p);
+    questAuto(M, true); questAuto(M, true);
+    check(M.quests.A.s === 1, 'three auto wins did not finish a one-battle step');
+    // A captured province counts for the lord whose army stands in it.
+    M.level = 6; M.quests.A = { s: 1, p: 0, u: [] };
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), i = neighbors(A.loc).find(j => S.p[j].owner === NEUTRAL), home = A.loc;
+    if (i === undefined) bad.push('no unclaimed neighbour'); else {
+      S.p[i].owner = 0; A.loc = i; houseBattle(0, NEUTRAL, i, true, true); questFlushCaptures();
+      check(M.quests.A.s === 2, 'capture of an unclaimed province did not count');
+      S.p[i].owner = NEUTRAL; A.loc = home;
+    }
+    // Rival lords follow the same quests through auto-resolved battles.
+    let rl = Object.values(S.rivalLords).find(l => LORD_QUESTS[permanentRivalName(l)] && rivalLordArmy(l)), ra = rl && rivalLordArmy(rl);
+    if (!rl) bad.push('no rival lord with an army'); else {
+      fresh(rl); rl.level = 3; rl.xp = 0; rivalLordAward(ra, true);
+      check(QUEST_KEYS.some(k => rl.quests[k].p > 0 || rl.quests[k].s > 0), rl.name + ' made no quest progress from an AI battle');
+    }
+    // Tactical battle: kills are tracked and a won battle counts for "win with 3+ infantry".
+    fresh(M); M.level = 9; M.quests.B = { s: 3, p: 0, u: [] };
+    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(i); await hm.wait(700);
+    let t = S.tactical; if (!t) return { bad: [...bad, 'battle did not start'] };
+    beginEngagement(); await hm.wait(200);
+    let lord = t.units.find(u => u.hero === 'Mark'), foe = alive(t).find(u => u.side === 1 && !u.brigandLeader);
+    let probe = alive(t).find(u => u.side === 0 && !u.hero);
+    let loseOn = statMoraleLoss(t, probe, 100); M.quests.B.s = 0; let loseOff = statMoraleLoss(t, probe, 100); M.quests.B.s = 3;
+    check(loseOn < loseOff && loseOn >= loseOff * .85, 'Lord Protector morale boost ' + loseOff + ' → ' + loseOn);
+    if (foe) { foe.n = 1; for (let k = 0; k < 8 && foe.n > 0; k++) { lord.acted = false; strike(t, lord, foe, { noCounter: true }) } }
+    check(foe && foe.n <= 0 && (t.qT?.Mark?.kills || 0) >= 1, 'Mark’s kill was not tracked');
+    let inf = t.units.filter(u => u.side === 0 && !u.hero && lordInfantry(u)).length;
+    for (let u of t.units) if (u.side === 1) u.n = 0;
+    finishTactical(true); await hm.wait(400); document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
+    check(S.tactical === null, 'battle did not end');
+    if (inf >= 3) check(M.quests.A.s === 1, 'won battle with ' + inf + ' infantry did not count');
+    // Finishing a quest grants the title, a notice and the boost.
+    fresh(R); R.level = 9; R.quests.A = { s: 2, p: 4, u: [] }; R.record.streak = 4; questAuto(R, true);
+    check(questDone(R, 'A'), 'final step did not finish the quest');
+    check(heroTitle(R) === 'Deepdelver', 'title shown: ' + heroTitle(R));
+    check(S.log.some(x => /Reuben completes the quest Into the Deep/.test(x)), 'no completion notice');
+    R.record.streak = 4; heroRecord('Reuben', false, R.history?.[0]?.i ?? 0);
+    check(R.record.streak === 2, 'Deepdelver did not halve the streak on defeat (' + R.record.streak + ')');
+    check(/Into the Deep/.test(questPanel(R)) && /Deepdelver/.test(questPanel(R)) && /Opens at level|✓/.test(questPanel(R)), 'quest panel incomplete');
+    // Seasons run cleanly with every lord's quests active.
+    let errs = await hm.seasons(3);
+    check(!errs.length, errs.join('; '));
+    check(questAllLords().every(L => L.quests && QUEST_KEYS.every(k => L.quests[k])), 'a lord has no quest state after seasons');
+    return { bad, lords: lords.length };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `${res.lords} lords, 72 quests`;
+});
+
 // ---------- 6. Troop reserves keep XP and cost half pay ----------
 // ---------- DEV-043. Arcane studies: battle mages strike harder and train faster ----------
 check('Arcane studies strengthens battle mages', async () => {

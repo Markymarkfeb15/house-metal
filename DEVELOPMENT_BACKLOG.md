@@ -1,10 +1,10 @@
 # House Metal — Development Backlog
 
-Last updated: 2026-12-20 (backlog restarted at #1; finished requests DEV-001–043 archived below; v0.104.50: DEV-043 Arcane studies strengthens battle mages; v0.104.49: Orrin's season forecast and Counsel briefing; v0.104.48: Orrin points and recommends; v0.104.47: DEV-042 wizard advisor and guided lessons; v0.104.46: fair starts, sea lanes and difficulty; v0.104.45: DEV-037 western Ashenhold mountain ridge complete; v0.104.44: AI balance pass; v0.104.43: DEV-041 Tyler likeness; v0.104.42: DEV-035 governors integrated; v0.104.41: DEV-034 completed, DEV-038/039 matching lord art integrated; safety check added; v0.104.37: DEV-034 weapon comparison UI; v0.104.36: DEV-017 AI officer parity; v0.104.35: DEV-033 troop reserves; v0.104.34: DEV-030 group move; v0.104.33: DEV-037 Char moves west; v0.104.32: DEV-040 themed dialogs; v0.104.31: DEV-039 House Shade implemented; v0.104.30: DEV-038 House Vein). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
+Last updated: 2026-12-20 (v0.104.51: #7 personal lord quests; backlog restarted at #1; finished requests DEV-001–043 archived below; v0.104.50: DEV-043 Arcane studies strengthens battle mages; v0.104.49: Orrin's season forecast and Counsel briefing; v0.104.48: Orrin points and recommends; v0.104.47: DEV-042 wizard advisor and guided lessons; v0.104.46: fair starts, sea lanes and difficulty; v0.104.45: DEV-037 western Ashenhold mountain ridge complete; v0.104.44: AI balance pass; v0.104.43: DEV-041 Tyler likeness; v0.104.42: DEV-035 governors integrated; v0.104.41: DEV-034 completed, DEV-038/039 matching lord art integrated; safety check added; v0.104.37: DEV-034 weapon comparison UI; v0.104.36: DEV-017 AI officer parity; v0.104.35: DEV-033 troop reserves; v0.104.34: DEV-030 group move; v0.104.33: DEV-037 Char moves west; v0.104.32: DEV-040 themed dialogs; v0.104.31: DEV-039 House Shade implemented; v0.104.30: DEV-038 House Vein). Preserve current campaign saves; no economy expansion or dragons. These are the numbered requests carried over from the original development backlog conversation. Proposed concepts are not approved for implementation.
 
 ## Open backlog
 
-Numbering starts over at 1. Archived requests keep their DEV-0xx IDs (they are referenced in the code and tests); new items are written as #1, #2, and so on. Items 3–6 are design candidates; item 7 is being designed. None of them is approved for implementation.
+Numbering starts over at 1. Archived requests keep their DEV-0xx IDs (they are referenced in the code and tests); new items are written as #1, #2, and so on. Items 3–6 are design candidates and are not approved for implementation. Item 7 is implemented.
 
 | # | Status | Item |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Numbering starts over at 1. Archived requests keep their DEV-0xx IDs (they are r
 | 4 | Design candidate (unapproved) | More deliberate diplomacy, including sending envoys and making player-initiated truce proposals. |
 | 5 | Design candidate (unapproved) | Distinct tactical objectives, night ambushes, holding passes, rescuing allies, and breakouts, with maps generated for the objective. |
 | 6 | Design candidate (unapproved) | A war journal with turning points, personal lord achievements, and campaign history. |
-| 7 | Design in progress (rules agreed 2026-12-20) | Personal quests for lords. Every named lord has a three-step quest; finishing it gives a title and one small permanent boost. AI lords follow the same quests. Three draft options per lord in `LORD_QUESTS.md`, waiting for Mark's choices. |
+| 7 | Implemented v0.104.51 (rules chosen by Mark 2026-12-20) | Personal quests for lords. All 24 named lords have three quests of three steps each, all active at once; steps open at levels 3, 6 and 9. Each finished quest gives a title and one small permanent boost. Rival lords follow the same quests (auto-resolved battles give partial credit). Quest list, counting rules and changes from the draft in `LORD_QUESTS.md`; progress on each lord's profile. |
 
 ## Completed requests (archive, DEV-001–043)
 

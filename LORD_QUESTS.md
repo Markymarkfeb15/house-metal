@@ -1,235 +1,238 @@
-# House Metal — Lord quests (draft options for Mark's review)
+# House Metal — Lord quests (backlog #7, implemented v0.104.51)
 
-Backlog #7. Draft written 2026-12-20. Nothing here is approved yet.
+Every one of the 24 named lords has three personal quests (A, B and C), all active at once. Each quest has three steps. Finishing a quest gives the lord a **title** and **one small permanent boost**. A lord can finish all three quests, collect three titles and keep all three boosts.
 
-## Rules decided so far
+## Rules (decided by Mark, 2026-12-20)
 
-- **Reward:** finishing a quest gives the lord a **title** and **one small permanent boost**.
-- **AI lords take part too.** Rival lords follow the same quests and finish them through ordinary play. When one earns a title, the player sees a message such as "Vorrak Ironskull is now the Skullbreaker".
+- **Several quests per lord:** all three quests are in the game for every lord.
+- **Steps open by level:** step 1 at lord level 3, step 2 at level 6, step 3 at level 9. A step counts nothing until its level is reached, and steps go in order.
+- **AI lords take part:** rival lords follow the same quests. When one earns a title, the player sees a message such as "Vorrak Ironskull of House Char is now known as the Skullbreaker".
+- **All houses at once.** No special handling for existing campaigns: quests simply start counting after the update.
 
-## Proposed rules (not decided)
+## How progress is counted
 
-- Each quest has three steps. Step 1 is open from the start; step 2 opens at lord level 2 and step 3 at level 4 (or any level Mark picks).
-- Progress is tracked automatically. It shows on the lord's profile, and Orrin announces each finished step.
-- Boosts are small (about +3–5%, or a slight raise to a cap) and stay inside the existing safety caps.
-- Short story cards for each step are written once Mark chooses the quests.
-- The quests are only about battle and leadership, never about anyone's personal life (as with DEV-039).
+- **Commanded battles** count exactly: kills, counterattacks, critical hits, pins, marks, stuns, heals, damage taken, whether the lord moved, how many regiments were lost, and so on. This applies to the player's lords and to the rival lord commanding the enemy army.
+- **Auto-resolved battles** record no detail. Rival lords fight each other this way, and the player can auto-resolve too. An auto-resolved win gives partial credit to a battle step: about a quarter of a step that needs a count, or a third of a single-battle step. Steps about winning (including winning streaks) count exactly.
+- **Seasons, land and captures** count exactly for everyone: holding the home territory, keeping an army on the coast or a border, capturing castles and territory seats, unifying a territory.
+- "Kill N soldiers" counts soldiers. "Destroy N regiments" counts whole regiments.
+- The **home territory** is the territory the lord's house holds most of when the quest starts (for the player, the starting capital's territory).
+- Each lord's profile (Royal Council → Heroes) shows the three quests, the current step with progress, the level that opens a locked step, and the reward. A lord with more than one title can choose which one is shown.
 
-## How to review
+## Changes from the first draft
 
-Each lord has three options: **A**, **B** and **C**. For each lord, pick one, pick several, or ask for changes.
+Some steps and boosts were adjusted so they work for every lord whatever mastery path is chosen, and use only things the game records:
+
+- **Mastery-path effects replaced:** Tavian B step 2 (Skewer) became "hit 2 enemies with one attack"; Veyra B no longer needs Poison Tip (pins and bow kills; boost +3 critical chance); Fenrik C step 1 (Feast) became "destroy 10 regiments" and the boost became a 5% heal for each regiment he destroys; Ollo A step 2 (knockback) became "destroy 5 regiments". The boosts for Ashley B, Mordren B and C, Gerald B, Kai B, Garrick B and Granite B now work without the matching path.
+- **Things the game does not record replaced:** Kyle B spy missions became supply raids; Garrick C "withdraw safely" became "survive a lost battle"; Dorian A "earn 100 G from commanders" became "defeat a lord of higher level"; Gerald C officer promotions became wins with officers fighting beside him; Fenrik B "ambush" became "defeat a lord in a forest province"; Jeff B "sea crossing" became wins in coastal provinces.
+- **Place names:** steps say "home territory" instead of Metalhold, Stonehold or Flintspire, because a lord's home differs between campaigns. Tyler's Charhold step stays specific. Granite C is now "Keeper of the Hold".
+- **Boosts reworded or moved:** Granite C (gate health) became 5% less damage when defending; Tavian C (garrison morale) became 4% less damage for regiments next to him; Vorrak C (gate damage) became +10% against enemies on walls, towers and gates; Gerald C (officer XP) became +5% damage for officers' regiments next to him; Glenn C is +5% Greatsword damage; Dale B is +5% damage after moving.
+
+## Pacing note
+
+Lords level slowly: level n needs n × 40 XP, so level 9 needs 1,440 XP in total. In a 30-season test run, rival lords were at levels 1–4. Step 3 of every quest will therefore come late in long campaigns, mostly for lords who fight often.
 
 ---
 
 ## House Metal
 
-### Mark (Warlord, Minotaur Greataxe / Greatsword)
+### Mark
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The Bull of Metalhold | Win a battle with 3+ infantry regiments fighting beside him → retake a province the brigands captured → defeat an enemy lord | the Bull | Warlord max 12% → 15% |
-| B | Shield of the Realm | Defend Metalhold against a siege → hold all five starting provinces for 8 seasons → win a battle while outnumbered | Lord Protector | His armies lose 10% less morale |
-| C | Axe and Crown | Defeat 3 enemy lords with the Minotaur Greataxe → capture an enemy house's seat → control a full territory | the Conqueror | +5% damage against lords |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The Bull of Metalhold | Win a battle with 3 or more infantry regiments on your side | Take a province held by brigands or unclaimed lands | Defeat an enemy lord | the Bull | Warlord bonus can reach 15% (was 12%) |
+| B | Shield of the Realm | Defend a castle against a siege | Hold every province of the home territory for 8 seasons in a row | Win a battle while outnumbered | Lord Protector | Regiments in his battles lose 10% less morale |
+| C | Axe and Crown | Defeat 3 enemy lords with the Minotaur Greataxe | Capture another house's territory seat | Unify a territory by conquest | the Conqueror | +5% damage against lords |
 
-### Hannah (Battleweaver, Arcane Staff / Twin Daggers)
+### Hannah
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The Lost Grimoire | Finish a research project → win a battle where no ally next to her is destroyed → defend a castle against a siege | Royal Battlemage | Her ally resistance lasts one more turn |
-| B | Storm over the Field | Hit 3 enemies with one spell → win 5 battles with her in the army → defeat an enemy mage lord | Stormbringer | +5% magic damage |
-| C | The Quiet Blade | Finish 10 enemies with dagger follow-ups → win a supply raid → defeat an enemy lord with her daggers | the Quiet Blade | +5% follow-up chance with daggers |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The Lost Grimoire | Finish a research project | Win a battle without losing a regiment | Defend a castle against a siege | Royal Battlemage | Battleweaver ward on allies lasts one more turn |
+| B | Storm over the Field | Hit 3 enemies with one attack | Win 5 battles | Defeat an enemy mage or archer lord | Stormbringer | +5% magic damage |
+| C | The Quiet Blade | Finish 5 regiments with follow-up attacks | Win a supply raid | Defeat an enemy lord with the Twin Daggers | the Quiet Blade | +5% follow-up chance with the Twin Daggers |
 
-### Reuben (Momentum, Greataxe / Soul Drain)
+### Reuben
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Into the Deep | Win 3 battles in a row → march into the southeast mountains → win 5 battles in a row | Deepdelver | A defeat halves Momentum instead of clearing it |
-| B | The Soul Eater | Heal 100 health with Soul Drain → survive a battle below 20% health → defeat an enemy lord with Soul Drain | the Soul Eater | Soul Drain heals 55% instead of 50% |
-| C | Breaker of Gates | Lead 5 attacks into enemy provinces → make 10 kills from the flank or rear → capture a castle | Gatebreaker | +5% damage when his army is the attacker |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Into the Deep | Win 3 battles in a row | End a season with his army in a mountain province | Win 5 battles in a row | Deepdelver | A defeat halves Momentum instead of clearing it |
+| B | The Soul Eater | Restore 60 health with Soul Drain | Survive a battle below 20% health | Defeat an enemy lord with Soul Drain | the Soul Eater | Soul Drain heals 55% of damage (was 50%) |
+| C | Breaker of Gates | Lead 5 attacks | Kill 40 soldiers from the flank or rear | Capture a castle | Gatebreaker | +5% damage when his army is the attacker |
 
-### Braxton (Thorns, Sword & Shield / Flail)
+### Braxton
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The Thornwall | Kill 20 soldiers with counterattacks → survive 5 attacks in one battle → defeat an enemy lord with a counterattack | the Thornwall | Counterattack bonus 20% → 25% |
-| B | Lordslayer | Damage enemy lords in 5 battles → defeat 2 enemy lords → defeat a lord of higher level than his own | Lordslayer | Bonus against lords 10% → 15% |
-| C | Warden of the March | Stay in a border province for 4 seasons → win 3 defensive battles → defeat a brigand invasion | Warden of the March | Takes 5% less damage when defending |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The Thornwall | Kill 30 soldiers with counterattacks | Survive 5 attacks in one battle | Defeat an enemy lord with a counterattack | the Thornwall | Thorns counterattack bonus is 25% (was 20%) |
+| B | Lordslayer | Damage enemy lords in 5 battles | Defeat 2 enemy lords | Defeat an enemy lord of higher level | Lordslayer | Bonus against lords is 15% (was 10%) |
+| C | Warden of the March | Keep his army in a border province for 4 seasons in a row | Win 3 defensive battles | Defeat brigands in battle | Warden of the March | Takes 5% less damage when defending |
 
 ## House Stone
 
-### Jeff (Royal Guard, Longsword / Morningstar)
+### Jeff
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The King's Guard | Raise an infantry regiment to Elite → win a battle with 3 Elite regiments → defend Stonehold against a siege | Captain of the Royal Guard | Royal Guard starts at 15 veteran XP instead of 20 |
-| B | Lion of the Isle | Hold every province on the eastern island for 6 seasons → win a battle after a sea crossing → capture an enemy house's seat | the Lion | +5% attack in his own house's territory |
-| C | Master of Arms | Land 10 longsword critical hits → pierce armor with the Morningstar 10 times → defeat an enemy lord after switching weapons in the same battle | Master of Arms | +5% critical chance |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The King's Guard | Fight a battle with an Elite regiment on your side | Win a battle with 2 Elite regiments | Defend a castle against a siege | Captain of the Royal Guard | Royal Guard bonus starts at 15 veteran XP (was 20) |
+| B | Lion of the Isle | Hold every province of the home territory for 6 seasons in a row | Win 3 battles in coastal provinces | Capture another house's territory seat | the Lion | +5% attack in battles on his own house’s land |
+| C | Master of Arms | Land 10 critical hits with the Longsword | Hit armored enemies 10 times with the Morningstar | Defeat an enemy lord in a battle where he used both weapons | Master of Arms | +5 critical chance |
 
-### Alicia (Deadeye, Longbow / Rapier)
+### Alicia
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The Far Shot | Make 20 kills from 3+ tiles away → win a battle in which no enemy reaches her → defeat an enemy lord with an arrow | the Far Shot | +5% long-range damage |
-| B | The Duelist | Land 5 rapier critical hits → win a battle after switching to the rapier → defeat an enemy lord in melee | the Duelist | +5% rapier critical chance |
-| C | Warden of the Shore | Stay in a coastal province for 4 seasons → defeat an invasion from the sea → win 3 defensive battles on the coast | Warden of the Shore | Allied bowmen next to her +5% damage |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The Far Shot | Kill 40 soldiers from 3 or more tiles away | Win a battle in which no enemy reaches her | Defeat an enemy lord with an arrow | the Far Shot | +5% damage from 3 or more tiles away |
+| B | The Duelist | Land 5 critical hits with the Rapier | Win a battle after fighting with the Rapier | Defeat an enemy lord in melee | the Duelist | +5 critical chance with the Rapier |
+| C | Warden of the Shore | Keep her army in a coastal province for 4 seasons in a row | Defeat an attack on a coastal province | Win 3 battles in coastal provinces | Warden of the Shore | Allied bowmen next to her deal 5% more damage |
 
-### Granite (Harden, Stone Fists / Boulder Throw)
+### Granite
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Unbreakable | Absorb 300 damage across battles → end a turn surrounded by 3 enemies and survive → win a battle outnumbered 2 to 1 | the Unbreakable | Harden 15% → 18% |
-| B | Mountain-shaker | Hit 3 enemies with one splash → make 10 kills with Boulder Throw → defeat a giant or ogre lord | Mountain-shaker | +5% splash damage |
-| C | Keeper of Stonehold | Defend a castle against a siege → hold Stonehold for 10 seasons → defend it again without losing a regiment | Keeper of Stonehold | Castle gates +10% health where he is stationed |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Unbreakable | Absorb 200 damage in battle | Survive a battle while 3 enemies stood next to him | Win a battle outnumbered 2 to 1 | the Unbreakable | Harden blocks 18% of damage (was 15%) |
+| B | Mountain-shaker | Hit 3 enemies with one attack | Kill 30 soldiers with Boulder Throw | Defeat a giant or ogre lord | Mountain-shaker | +5% damage with Boulder Throw |
+| C | Keeper of the Hold | Defend a castle against a siege | Hold the home territory seat for 10 seasons in a row | Defend a castle without losing a regiment | Keeper of the Hold | Takes 5% less damage when defending |
 
-### Tavian Stoneward (Iron Guard, Spear / Bardiche)
+### Tavian Stoneward
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Hold the Line | Receive 10 attacks while braced without falling → win a defensive battle in a mountain pass → defeat a mounted lord | the Stoneward | Iron Guard 15% → 18% |
-| B | Spear of Stone | Kill 15 advancing enemies → hit two enemies with one Skewer 5 times → defeat an enemy lord as they advance on him | Spear of Stone | +5% first-strike counter damage |
-| C | Lord of the Marches | Guard a frontier province for 6 seasons → defeat 3 raids or brigand attacks → win with every regiment still standing | Lord of the Marches | Garrisons in his province +5% morale |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Hold the Line | Receive 10 attacks while braced | Win a defensive battle in a mountain province | Defeat an enemy lord who advanced on him | the Stoneward | Iron Guard blocks 18% of frontal damage (was 15%) |
+| B | Spear of Stone | Kill 40 advancing soldiers | Hit 2 enemies with one attack 5 times | Defeat an enemy lord with a counterattack | Spear of Stone | +5% counterattack damage |
+| C | Lord of the Marches | Keep his army in a border province for 6 seasons in a row | Defeat brigands in 3 battles | Win a battle without losing a regiment | Lord of the Marches | Allied regiments next to him take 4% less damage |
 
 ## House Char
 
-### Tyler (Warborn, Spiked Mace / Chainblade)
+### Tyler
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Hold the Pass | Win a battle lasting 8+ rounds → hold Obsidian Pass for 4 seasons → defeat a larger army | the Unbroken | Warborn starts at 3% from the first round |
-| B | The Chainlord | Pull 5 enemies with the Chainblade → stun 5 enemies with the Spiked Mace → defeat an enemy lord he pulled | the Chainlord | +5% Chainblade damage |
-| C | Ash and Iron | Retake the old Charhold territory → control a full territory → capture an enemy house's seat | Lord of Ash and Iron | +5% attack in battles he starts |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Hold the Pass | Win a battle lasting 8 or more rounds | Hold every province of the home territory for 4 seasons in a row | Win a battle while outnumbered | the Unbroken | Warborn counts from the first round |
+| B | The Chainlord | Pull 5 enemies with the Chainblade | Stun 5 enemies with the Spiked Mace | Defeat an enemy lord he pulled in the same battle | the Chainlord | +5% Chainblade damage |
+| C | Ash and Iron | Hold Charhold, the old Char seat | Unify a territory by conquest | Capture another house's territory seat | Lord of Ash and Iron | +5% damage when his army is the attacker |
 
-### Vorrak Ironskull (Skullcrusher, Giant Spiked Mace / Giant Cleaver)
+### Vorrak Ironskull
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Skullbreaker | Make 20 kills against armored or shielded soldiers → destroy 3 braced regiments → defeat a shield-bearing lord | the Skullbreaker | Skullcrusher 15% → 18% |
-| B | The Headsman | Finish 10 enemies below 30% health → defeat 2 enemy lords → win a battle without losing a regiment | the Headsman | +5% damage against wounded enemies |
-| C | The Ram | Break a castle gate → capture 3 castles → capture an enemy house's seat | the Ram | +10% damage against gates |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Skullbreaker | Kill 60 armored or shielded soldiers | Destroy 3 braced or shield-wall regiments | Defeat a shield-bearing lord | the Skullbreaker | Skullcrusher bonus is 18% (was 15%) |
+| B | The Headsman | Finish 6 regiments that were below 30% strength | Defeat 2 enemy lords | Win a battle without losing a regiment | the Headsman | +5% damage against regiments below 30% strength |
+| C | The Ram | Strike a castle gate | Capture 3 castles | Capture another house's territory seat | the Ram | +10% damage against enemies on walls, towers and gates |
 
-### Nyra (Bloodwarden, Blood Magic Staff / Crimson Scythe)
+### Nyra
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Blood Moon | Heal 200 health with lifesteal → survive a battle below 10% health → defeat an enemy mage lord | Blood Moon | Lifesteal 15% → 18% |
-| B | The Reaper | Make 10 kills with bleed → destroy 3 regiments in one battle → defeat an enemy lord with the Scythe | the Reaper | +5% damage against wounded enemies |
-| C | High Priestess | Finish a research project → curse 10 enemies → win 5 battles in a row | High Priestess of Char | Her curse lasts one more turn |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Blood Moon | Restore 80 health with lifesteal | Survive a battle below 10% health | Defeat an enemy mage or archer lord | Blood Moon | Bloodwarden lifesteal is 18% (was 15%) |
+| B | The Reaper | Kill 25 soldiers with bleeding or curses | Destroy 3 regiments in one battle | Defeat an enemy lord with the Crimson Scythe | the Reaper | +5% damage against regiments below 30% strength |
+| C | High Priestess | Finish a research project | Curse 10 enemies with the Blood Magic Staff | Win 5 battles in a row | High Priestess of Char | Blood curse lasts one more turn |
 
-### Garrick (Deathless, Spear / Tower Shield)
+### Garrick
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Death Declines | Survive with Deathless and win → do it again → do it a third time | the Deathless | Deathless leaves him at 10% health instead of 1 |
-| B | Shield of Char | Protect allies with his ward 10 times → win while defending a castle → win a battle in which no allied regiment is destroyed | Shield of Char | Ward retaliation +5% |
-| C | The Rearguard | Withdraw an army safely from a lost battle → hold a province against 2 armies in a row → win a battle outnumbered | the Rearguard | +5% damage when outnumbered |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Death Declines | Survive a fatal blow with Deathless and win | Do it a second time | Do it a third time | the Deathless | Deathless leaves him at 10% health (was 1) |
+| B | Shield of Char | Win 3 defensive battles | Defend a castle against a siege | Win a battle without losing a regiment | Shield of Char | Allied regiments next to him take 4% less damage |
+| C | The Rearguard | Survive a lost battle | Win 2 defensive battles in a row | Win a battle while outnumbered | the Rearguard | +5% damage when outnumbered |
 
 ## House Ashborne
 
-### Kyle (Raven's Mark, Ghost Step)
+### Kyle
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The Raven | Mark 20 enemies → let allies kill 10 marked enemies → kill a marked enemy lord | the Raven | Raven's Mark 15% → 18% |
-| B | Spymaster | Finish 3 spy missions → win a supply raid → take a province the enemy left undefended | Spymaster | +2 evasion |
-| C | King of the Southeast | Hold every Ashborne province for 8 seasons → defeat an invasion from the sea → control a second territory | King of the Southeast | +5% damage when defending |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The Raven | Mark 20 enemies | Let allies destroy 10 marked regiments | See a marked enemy lord defeated | the Raven | Raven's Mark adds 18% damage (was 15%) |
+| B | Spymaster | Win 3 supply raids | Mark an enemy lord | Capture 2 provinces | Spymaster | Enemies have 2 less hit chance against him |
+| C | King of the Southeast | Hold every province of the home territory for 8 seasons in a row | Defeat an attack on a coastal province | Unify a territory by conquest | King of the Southeast | +5% damage when defending |
 
-### Fenrik Nightveil (Feral Rage)
+### Fenrik Nightveil
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The Wolf | Reach full Feral Rage 3 times → make 3 kills in one battle → defeat an enemy lord at full rage | the Wolf | Feral Rage max 25% → 30% |
-| B | Nightstalker | Win 3 battles in forest → win 3 supply raids → win a battle as the ambusher | Nightstalker | +5% damage in forest |
-| C | The Devourer | Heal with Feast 10 times → win 5 battles → defeat a beast or giant lord | the Devourer | Feast heals 5% more |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The Wolf | Reach full Feral Rage 3 times | Destroy 3 regiments in one battle | Defeat an enemy lord at full Feral Rage | the Wolf | Feral Rage can reach 30% (was 25%) |
+| B | Nightstalker | Win 3 battles in forest provinces | Win 3 supply raids | Defeat an enemy lord in a forest province | Nightstalker | +5% damage while standing in forest |
+| C | The Devourer | Destroy 10 regiments | Win 5 battles | Defeat a giant or ogre lord | the Devourer | Heals 5% of his health whenever he destroys a regiment |
 
-### Dorian Blackknife (Mercenary)
+### Dorian Blackknife
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Bounty Hunter | Finish 3 bounties → defeat 2 enemy lords → earn 100 G from defeating commanders | the Blackknife | +5% damage against lords |
-| B | Riposte | Make 15 counterattack kills → counter 5 attacks from lords → defeat an enemy lord with a counterattack | the Riposte | Counterattack bonus 10% → 13% |
-| C | The Free Blade | Win battles in 4 different territories → win 3 supply raids → capture an enemy castle | the Free Blade | +5% attack in enemy territory |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Bounty Hunter | Complete 3 bounties | Defeat 2 enemy lords | Defeat an enemy lord of higher level | the Blackknife | +5% damage against lords |
+| B | The Riposte | Kill 40 soldiers with counterattacks | Counter 5 attacks by enemy lords | Defeat an enemy lord with a counterattack | the Riposte | Counterattack bonus is 13% (was 10%) |
+| C | The Free Blade | Win battles in 4 different territories | Win 3 supply raids | Capture a castle | the Free Blade | +5% damage in battles on enemy land |
 
-### Veyra Sable (Pinning Shot)
+### Veyra Sable
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The Needle | Pin 10 enemies → pin an enemy lord → defeat a lord she has pinned | the Needle | Pinned enemies take 5% more damage |
-| B | The Viper | Make 10 kills with poison → poison an enemy lord → win a battle in which every enemy regiment was poisoned | the Viper | Poison +2% |
-| C | Warden of the Ports | Defend an island port 3 times → win a battle in which no enemy reaches her → hold every port for 6 seasons | Warden of the Ports | +5% bow damage when defending |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The Needle | Pin 10 enemies | Pin an enemy lord | Defeat a lord she pinned in the same battle | the Needle | Allies deal 5% more damage to enemies she has pinned |
+| B | The Viper | Pin 2 enemies in one battle | Kill 60 soldiers with her bow | Defeat an enemy lord with an arrow | the Viper | +3 critical chance with her bow |
+| C | Warden of the Ports | Defeat 3 attacks on coastal provinces | Win a battle in which no enemy reaches her | Hold every coastal province of the house's home territory for 6 seasons in a row | Warden of the Ports | +5% bow damage when defending |
 
 ## House Vein
 
-### Austin Lindsay (Cheap Shot, Shortsword / Sling)
+### Austin Lindsay
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Fight Dirty | Make 10 kills with Cheap Shot → stagger 5 enemies with the sling → defeat an enemy lord after they have attacked | the Sly | Cheap Shot 15% → 18% |
-| B | Lord of Flintspire | Hold Flintspire for 8 seasons → defend it against an attack → control a second territory | Lord of Flintspire | +5% damage when defending |
-| C | Knife in the Dark | Make 10 kills from the flank or rear → defeat an enemy lord from behind → win 3 supply raids | Knife in the Dark | +5% flank damage |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Fight Dirty | Kill 40 soldiers with Cheap Shot | Stagger 5 enemies with the Sling | Defeat an enemy lord with Cheap Shot | the Sly | Cheap Shot bonus is 18% (was 15%) |
+| B | Lord of Flintspire | Hold every province of the home territory for 8 seasons in a row | Win a defensive battle | Unify a territory by conquest | Lord of Flintspire | +5% damage when defending |
+| C | Knife in the Dark | Kill 40 soldiers from the flank or rear | Defeat an enemy lord from the flank or rear | Win 3 supply raids | Knife in the Dark | +5% damage from the flank or rear |
 
-### Ashley Lindsay (Armor Piercer, Crossbow / Dagger)
+### Ashley Lindsay
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Ironbane | Kill 20 armored soldiers → destroy a heavy regiment by herself → defeat an armored lord | Ironbane | Armor Piercer 15% → 18% |
-| B | The Still Bolt | Make 10 kills without moving → win a battle in which she never moves → defeat an enemy lord without moving | the Still Bolt | Steady Aim +5% |
-| C | Side by Side | Fight beside Austin in 5 battles → both survive a lost battle → both strike the same enemy lord in a win | Bolt of Vein | +5% damage while next to Austin |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Ironbane | Kill 60 armored soldiers with the Crossbow | Destroy a spear or mace regiment | Defeat an armored lord | Ironbane | Armor Piercer ignores 18% of resistance (was 15%) |
+| B | The Still Bolt | Kill 40 soldiers in rounds she did not move | Win a battle in which she never moves | Defeat an enemy lord without moving that round | the Still Bolt | +5% damage when she has not moved this round |
+| C | Side by Side | Fight 5 battles beside Austin | Survive a lost battle beside Austin | Win beside Austin in a battle where an enemy lord falls | Bolt of Vein | +5% damage while next to Austin |
 
-### Mordren Hollow (Grave Stillness, Scythe / Grave Staff)
+### Mordren Hollow
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The Still One | Win a battle without moving → make 20 kills while standing still → defeat an enemy lord without moving | the Still One | Grave Stillness 10% → 12% |
-| B | The Revenant | Kill 5 enemies who hit him first → survive a lost battle → defeat a lord who beat him earlier in the campaign | the Revenant | Unfinished Business +5% |
-| C | The Gravekeeper | Keep allies next to him alive through 10 enemy attacks → win a defensive battle → win without losing a regiment | the Gravekeeper | Graveward +3% |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The Still One | Win a battle without moving | Kill 60 soldiers in rounds he did not move | Defeat an enemy lord without moving that round | the Still One | Grave Stillness gives 12% (was 10%) |
+| B | The Revenant | Destroy 3 regiments that hit him first | Survive a lost battle | Defeat a lord who beat him earlier in the campaign | the Revenant | +5% damage against enemies who have hit him |
+| C | The Gravekeeper | Win 3 battles without losing a regiment | Win a defensive battle | Win a battle while outnumbered | the Gravekeeper | Allied regiments next to him take 3% less damage |
 
-### Gerald Whitlock (Mentor, Longsword / Halberd)
+### Gerald Whitlock
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The Last Lesson | Raise a regiment to Elite → keep it alive through 5 battles → let that regiment defeat an enemy lord | Master-at-Arms | Mentor +25% → +35% veteran XP |
-| B | The Old Guard | Win 5 battles with 2 allies next to him → survive 10 battles → win a battle outnumbered | the Old Guard | Old Guard +2% per ally |
-| C | Teacher of Captains | See 2 officers who served with him promoted → win a battle with 3 officers in his army → see one promoted to general | Teacher of Captains | Officers in his army +10% XP |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The Last Lesson | Fight a battle with an Elite regiment on your side | Win 5 battles with an Elite regiment on your side | Win a battle in which one of your regiments defeats an enemy lord | Master-at-Arms | Mentor bonus is +35% veteran XP (was +25%) |
+| B | The Old Guard | Win 5 battles | Survive 10 battles | Win a battle while outnumbered | the Old Guard | Takes 2% less damage for each ally next to him (up to 2) |
+| C | Teacher of Captains | Win 3 battles with an officer fighting beside him | Win a battle with 2 officers fighting beside him | Win 10 battles with an officer fighting beside him | Teacher of Captains | Officers' regiments next to him deal 5% more damage |
 
 ## House Shade
 
-### Glenn Pearce (Iron Chin, Cestus / Greatsword)
+### Glenn Pearce
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Champion of the Pit | Finish an enemy with a Haymaker → win a battle with Dale and Kai both fighting → defeat an enemy lord with his fists | Champion | Iron Chin 15% → 18% |
-| B | The Iron Jaw | Take 300 melee damage across battles and survive → win while outnumbered 2 to 1 → defeat an enemy lord after being hit by them | the Iron Jaw | +5% damage after being hit in melee |
-| C | Bladefist | Hit 3 enemies with one Greatsword sweep → make 15 Greatsword kills → defeat an enemy lord with the Greatsword | Bladefist | +5% sweep damage |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Champion of the Pit | Destroy a regiment with his first attack of a battle | Win a battle with Dale and Kai both fighting | Defeat an enemy lord with his fists | Champion | Iron Chin blocks 18% of melee damage (was 15%) |
+| B | The Iron Jaw | Take 150 melee damage and stay standing | Win a battle outnumbered 2 to 1 | Defeat an enemy lord who hit him in that battle | the Iron Jaw | +5% damage after being hit in melee |
+| C | Bladefist | Hit 3 enemies with one Greatsword sweep | Kill 60 soldiers with the Greatsword | Defeat an enemy lord with the Greatsword | Bladefist | +5% Greatsword damage |
 
-### Dale Pearce (Family Glue, Lance / Shield)
+### Dale Pearce
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | Heart of Shade | Fight beside both brothers in 5 battles → no brother falls in those battles → win while all three brothers are next to each other | Heart of Shade | Family Glue 8% → 10% |
-| B | The Lancer | Make 10 kills after a charge → ride down 3 archer or mage regiments → defeat a ranged lord | the Lancer | Charge damage +5% |
-| C | Rider of the Shore | Patrol coastal provinces for 4 seasons → defeat a landing from the sea → win 3 defensive battles | Rider of the Shore | +5% damage when defending on the coast |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | Heart of Shade | Fight 3 battles beside both brothers | Win 3 battles beside both brothers with no brother falling | Win beside both brothers while outnumbered | Heart of Shade | Family Glue blocks 10% of damage (was 8%) |
+| B | The Lancer | Kill 40 soldiers after moving that round | Ride down 3 archer or mage regiments | Defeat an enemy mage or archer lord | the Lancer | +5% damage when he moved before attacking |
+| C | Rider of the Shore | Keep his army in a coastal province for 4 seasons in a row | Defeat an attack on a coastal province | Win 3 defensive battles | Rider of the Shore | +5% damage when defending a coastal province |
 
-### Kai Pearce (Quick Learner, Cestus / Shortsword)
+### Kai Pearce
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The Prodigy | Reach level 5 → win 10 battles → defeat a lord of higher level | the Prodigy | Quick Learner 25% → 30% |
-| B | Tag Team | Make 10 Tag Team kills → defeat an enemy lord with a brother's help → win 3 battles with both brothers | Tag Team Champion | Tag Team +5% |
-| C | The Fight Halls | Raise a regiment to Elite → win battles in 3 different territories → defeat an enemy lord in melee | Champion of the Halls | Follow-up chance +5% |
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The Prodigy | Reach level 5 | Win 10 battles | Defeat an enemy lord of higher level | the Prodigy | Quick Learner gives 30% more XP (was 25%) |
+| B | Tag Team | Kill 40 soldiers a brother hit that round | Defeat an enemy lord a brother hit that round | Win 3 battles beside both brothers | Tag Team Champion | +5% damage against enemies a brother hit this round |
+| C | The Fight Halls | Fight a battle with an Elite regiment on your side | Win battles in 3 different territories | Defeat an enemy lord in melee | Champion of the Halls | +5% follow-up chance |
 
-### Ollo Stonejaw (Earthquake Slam, Fists / Boulder Throw)
+### Ollo Stonejaw
 
-| | Quest | Steps | Title | Boost |
-| --- | --- | --- | --- | --- |
-| A | The Earthquake | Hit 3 enemies with one slam → knock back 10 enemies → defeat a giant or stone lord | the Earthquake | Earthquake Slam 15% → 18% |
-| B | The Crusher | Destroy 5 small regiments → knock enemies into a blocked tile 5 times → destroy 3 regiments in one battle | the Crusher | Bully +5% |
-| C | Gatekeeper of Shade | Defend the Shade seat against a siege → hold it for 6 seasons → win a defensive battle without losing a regiment | Gatekeeper of Shade | +5% damage when defending a castle |
-
----
-
-## Questions for Mark
-
-1. **One quest or several per lord?** Choose one option per lord, or keep more than one in the game. If more than one: each quest gives its own title (the lord displays whichever he prefers) and the small boosts add up.
-2. **When steps open:** levels 2 and 4 for steps 2 and 3, or other levels?
-3. **Existing campaigns:** start counting from the update, or count what lords already achieved (such as current level and wins in a row)?
-4. **Where to start:** House Metal's four lords as a trial first, or all houses at once?
+| | Quest | Step 1 (level 3) | Step 2 (level 6) | Step 3 (level 9) | Title | Boost |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | The Earthquake | Hit 3 enemies with one slam | Destroy 5 regiments | Defeat a giant or stone lord | the Earthquake | Earthquake Slam splashes 18% (was 15%) |
+| B | The Crusher | Destroy 5 regiments smaller than his own | Destroy 3 regiments in one battle | Win a battle outnumbered 2 to 1 | the Crusher | +5% damage against smaller regiments |
+| C | Gatekeeper of Shade | Defend a castle against a siege | Hold the home territory seat for 6 seasons in a row | Win a defensive battle without losing a regiment | Gatekeeper of Shade | +5% damage when defending a castle |
