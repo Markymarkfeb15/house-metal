@@ -225,6 +225,45 @@ check('long AI campaign', async () => {
 });
 
 // ---------- 5. A battle: deploy, weapons, group move, enemy turn, withdraw ----------
+check('raid alarm reinforces the follow-up assault', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
+    let ok = i => S.p[i].owner > 0 && S.p[i].owner < NEUTRAL && !protectedHouse(S.p[i].owner) && !isCapital(i) && raidGuardPlan(i).main > 0;
+    let base = (i, j) => S.p[j].owner !== S.p[i].owner && !isCapital(j) && moveCost(j, i) <= 5;
+    let target = S.p.map((p, i) => i).find(i => ok(i) && neighbors(i).some(j => S.p[j].owner === S.p[i].owner) && neighbors(i).some(j => base(i, j)));
+    if (target === undefined) return { bad: ['no raidable rival province'] };
+    let home = neighbors(target).find(j => base(target, j));
+    S.p[home].owner = 0; for (let a of armiesAt(home).filter(a => a.owner !== 0)) a.loc = target;
+    Object.assign(A, { loc: home, mp: 9, supply: 100, morale: 90, mapPos: null }); A.units[0] += 300; sel = home; selectedArmy = A.id;
+    let ally = neighbors(target).find(j => S.p[j].owner === S.p[target].owner); if (ally !== undefined) S.p[ally].units[1] += 200;
+    let plan = raidGuardPlan(target);
+    startTactical(target, true); await hm.wait(500);
+    let t = S.tactical; if (!t?.raid) return { bad: ['raid did not start'] };
+    beginEngagement(); await hm.wait(200);
+    for (let u of t.units.filter(u => u.side === 1)) u.n = 0;
+    finishTactical(true); await hm.wait(800);
+    let p = S.p[target], levy = p.raidLevy ? p.raidLevy.units.reduce((a, b) => a + b, 0) : 0;
+    if (!levy) bad.push('no militia levy raised');
+    if (ally !== undefined && defenseCount(target) < plan.main + levy + 5) bad.push('no neighbour reinforcements: ' + defenseCount(target) + ' vs ' + (plan.main + levy));
+    if (!/alarm is raised/.test(document.querySelector('#battleResult pre')?.textContent || '')) bad.push('result does not report the alarm');
+    if (!raidFollowupReady(A, target)) bad.push('follow-up not offered');
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    let before = defenseCount(target), info = 'guards ' + plan.count + ', main ' + plan.main + ', levy ' + levy + ', follow-up ' + before; startTactical(target, false); await hm.wait(500);
+    t = S.tactical; if (!t?.followupAssault) bad.push('follow-up did not start'); else { if (!t.raidAlert) bad.push('defenders not on alert'); if (t.enemyBefore !== before) bad.push('follow-up garrison ' + t.enemyBefore + ' vs ' + before); }
+    S.tactical = null; document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    let mid = p.units.reduce((a, b) => a + b, 0); await hm.seasons(1);
+    if (p.raidLevy) bad.push('levy not disbanded after the season');
+    else if (p.owner === S.p[target].owner && p.units.reduce((a, b) => a + b, 0) > mid - levy + 40) bad.push('levy troops stayed in the garrison');
+    return { bad, info };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return res.info;
+});
+
 check('tactical battle flow', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
