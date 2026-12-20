@@ -1,10 +1,14 @@
 # house-metal
+
+The game is `index.html`. Its pictures are separate `.webp` files in `assets/art/`, named after their contents; add new art there rather than embedding it in the page.
+
 ## Safety check
 
 `tests/check.mjs` plays the game in a headless browser and checks the things that have broken before:
 
 - version numbers match, and no plain browser pop-ups are used
-- the game loads with no errors
+- every picture file the game names in `assets/art/` exists, none is unused, and no large picture is embedded in `index.html` again
+- the game loads with no errors and asks for no missing file
 - a new campaign starts correctly for every playable house
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
@@ -13,6 +17,7 @@
 - the research tree: prerequisites, two projects with Grand council, every tech's effect, and AI houses researching on their own
 - Arcane studies makes your battle mages 25% stronger and faster to train, and leaves enemy mages alone
 - the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, a new player can finish every lesson by tapping only where he points, and his season forecast names exactly the provinces the AI then attacks without changing the campaign
+- the campaign can be won and lost: holding 60% of the realm and the home seat for a full season crowns you once (and play continues), losing the share or the seat lapses the claim, and a house with no provinces falls and cannot end the season
 - saves from older versions (in `tests/fixtures`) load with every province owner and lord intact
 
 Run it before pushing a change:
