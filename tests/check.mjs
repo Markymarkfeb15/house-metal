@@ -152,6 +152,64 @@ for (const [label, house] of [['Metal', 0], ['Shade', 14]]) {
   });
 }
 
+// ---------- 4b. A long campaign: the AI houses play each other for 60 seasons ----------
+// The player only ends seasons. Dice are fixed so a failure can be replayed. Drawing is skipped to keep it fast.
+check('long AI campaign', async () => {
+  const LONG = Number(process.env.LONG || 60);
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async n => {
+    await hm.newCampaign(0);
+    S.difficulty = 'hard'; drawAiSeed = () => (S.turn * 7907 + 13) % 99991 + 1; render = () => {};
+    let errs = [], bad = [], stuck = 0, ms = 0, flips = 0, owners = S.p.map(p => p.owner), start = S.turn;
+    const note = (turn, msg) => { if (bad.length < 12 && !bad.some(b => b.endsWith(msg))) bad.push('season ' + turn + ': ' + msg) };
+    for (let k = 0; k < n; k++) {
+      let before = S.turn, t0 = performance.now();
+      errs.push(...(await hm.seasons(1)));
+      ms += performance.now() - t0;
+      if (S.turn === before) stuck++;
+      let t = S.turn, nonFinite = [];
+      (function scan(o, at, depth) { if (depth > 6 || nonFinite.length > 3) return; if (typeof o === 'number') { if (!Number.isFinite(o)) nonFinite.push(at + '=' + o); return } if (o && typeof o === 'object') for (const key in o) scan(o[key], at + '.' + key, depth + 1) })(S, 'S', 0);
+      if (nonFinite.length) note(t, 'non-finite ' + nonFinite.join(', '));
+      let ids = new Set();
+      for (const a of S.armies) {
+        if (ids.has(a.id)) note(t, 'two armies with id ' + a.id); ids.add(a.id);
+        if (!S.p[a.loc]) note(t, a.name + ' is off the map');
+        if (!(a.owner >= 0 && a.owner <= NEUTRAL)) note(t, a.name + ' has owner ' + a.owner);
+        if (a.units.some(x => !Number.isFinite(x) || x < 0)) note(t, a.name + ' has a bad troop count');
+        if (armySize(a) <= 0) note(t, a.name + ' has no troops');
+        if (a.owner > 0 && a.owner < NEUTRAL && !S.p.some(p => p.owner === a.owner)) note(t, a.name + ' belongs to a fallen house');
+      }
+      for (const p of S.p) {
+        if (!(p.owner >= 0 && p.owner <= NEUTRAL)) note(t, p.name + ' has owner ' + p.owner);
+        if (p.units.some(x => !Number.isFinite(x) || x < 0)) note(t, p.name + ' has a bad garrison');
+        if (!(p.pop >= 0) || p.prosperity < 0 || p.prosperity > 100 || p.morale < 0 || p.morale > 100) note(t, p.name + ' pop/prosperity/morale out of range');
+      }
+      for (let h = 1; h < NEUTRAL; h++) if (!(S.rivalTreasury[h] >= 0 && Number.isFinite(S.rivalTreasury[h]))) note(t, 'house ' + h + ' treasury ' + S.rivalTreasury[h]);
+      S.p.forEach((p, i) => { if (p.owner !== owners[i]) flips++; owners[i] = p.owner });
+      if (S.defeated != null) break;
+    }
+    save();
+    let size = JSON.stringify(S).length, houses = new Set(S.p.map(p => p.owner)).size;
+    return { turns: S.turn - start, errs: [...new Set(errs)].slice(0, 6), bad, stuck, avg: Math.round(ms / n), flips, size, houses, turn: S.turn, storage: Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])) };
+  }, LONG);
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.errs.length, res.errs.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  expect(!res.stuck, `${res.stuck} seasons did not advance`);
+  expect(res.turns >= LONG, `only ${res.turns} of ${LONG} seasons advanced`);
+  expect(res.flips >= 40, `only ${res.flips} provinces changed hands; the AI houses are not fighting`);
+  expect(res.size < 2e6, `save is ${(res.size / 1e6).toFixed(2)} MB after ${res.turns} seasons`);
+  // The late-game save loads in a fresh browser and plays on.
+  const again = await openGame(res.storage);
+  const back = await again.page.evaluate(async () => { let turn = S.turn; render = () => {}; let errs = await hm.seasons(2); return { turn, after: S.turn, errs } });
+  await again.ctx.close();
+  expect(!again.problems.length, 'after reload: ' + again.problems.join(' | '));
+  expect(back.turn === res.turn, `reloaded at season ${back.turn}, saved at ${res.turn}`);
+  expect(!back.errs.length && back.after >= back.turn + 2, 'after reload: ' + (back.errs.join(' | ') || 'seasons did not advance'));
+  return `${res.turns} seasons, ${res.flips} provinces changed hands, ${res.houses} owners left, ${res.avg} ms a season, save ${(res.size / 1e6).toFixed(2)} MB`;
+});
+
 // ---------- 5. A battle: deploy, weapons, group move, enemy turn, withdraw ----------
 check('tactical battle flow', async () => {
   const { ctx, page, problems } = await openGame();
