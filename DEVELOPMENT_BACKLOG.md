@@ -4,7 +4,7 @@ Last updated: 2026-12-20 (backlog restarted at #1; finished requests DEV-001–0
 
 ## Open backlog
 
-Numbering starts over at 1. Archived requests keep their DEV-0xx IDs (they are referenced in the code and tests); new items are written as #1, #2, and so on. Items 3–6 are design candidates and are not approved for implementation.
+Numbering starts over at 1. Archived requests keep their DEV-0xx IDs (they are referenced in the code and tests); new items are written as #1, #2, and so on. Items 3–6 are design candidates; item 7 is being designed. None of them is approved for implementation.
 
 | # | Status | Item |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ Numbering starts over at 1. Archived requests keep their DEV-0xx IDs (they are r
 | 4 | Design candidate (unapproved) | More deliberate diplomacy, including sending envoys and making player-initiated truce proposals. |
 | 5 | Design candidate (unapproved) | Distinct tactical objectives, night ambushes, holding passes, rescuing allies, and breakouts, with maps generated for the objective. |
 | 6 | Design candidate (unapproved) | A war journal with turning points, personal lord achievements, and campaign history. |
+| 7 | Design in progress (rules agreed 2026-12-20) | Personal quests for lords. Every named lord has a three-step quest; finishing it gives a title and one small permanent boost. AI lords follow the same quests. Three draft options per lord in `LORD_QUESTS.md`, waiting for Mark's choices. |
 
 ## Completed requests (archive, DEV-001–043)
 
