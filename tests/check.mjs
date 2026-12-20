@@ -191,7 +191,7 @@ check('tactical battle flow', async () => {
 });
 
 // ---------- 6. Troop reserves keep XP and cost half pay ----------
-// ---------- DEV-044. The campaign can be won (crowned) and lost (fallen) ----------
+// ---------- DEV-047. The campaign can be won (crowned) and lost (fallen) ----------
 check('campaign victory and defeat', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
@@ -281,6 +281,113 @@ check('Arcane studies strengthens battle mages', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return `mage power ×${res.ratio.toFixed(2)}, battle damage ×${res.dmg.toFixed(2)}`;
+});
+
+// ---------- DEV-044. Armies sharing a province stack into one banner when zoomed out ----------
+check('stacked army banners', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), B = S.armies.find(a => a.owner === 0 && a !== A && !S.heroes[a.commander]) || S.armies.find(a => a.owner === 0 && a !== A);
+    if (!B) return { bad: ['no second army'] };
+    B.loc = A.loc; B.mapPos = null; selectedArmy = null; march = false;
+    const visibleHits = () => armyHits.filter(h => h.id === A.id || h.id === B.id || h.stack?.includes(A.id));
+    setZoom(1.5); jumpArmy(A.id); setZoom(1.5); selectedArmy = null; march = false; draw(); await hm.wait(300);
+    let hs = visibleHits();
+    check(hs.length === 1 && hs[0].stack?.length === 2 && hs[0].stack.includes(B.id), 'armies in one province did not stack when zoomed out');
+    check(hs[0]?.id === A.id, 'stack should show the lord Mark on top');
+    let r = c.getBoundingClientRect(), h = hs[0], x = r.left + h.x / MAPW * r.width, y = r.top + h.y / MAPH * r.height;
+    mapTap(x, y); await hm.wait(200);
+    let picker = document.getElementById('stackPicker');
+    check(picker && picker.querySelectorAll('button').length === 2, 'tapping a stack did not list its armies');
+    picker?.querySelector('button[data-army="' + B.id + '"]')?.click(); await hm.wait(200);
+    check(selectedArmy === B.id && !document.getElementById('stackPicker'), 'choosing from the list did not select that army');
+    draw(); check(visibleHits()[0]?.id === B.id, 'the selected army should sit on top of its stack');
+    mapTap(x, y); await hm.wait(150); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await hm.wait(100);
+    check(!document.getElementById('stackPicker'), 'Escape did not close the list');
+    setZoom(STACK_ZOOM); jumpArmy(A.id); draw(); await hm.wait(200);
+    check(armyHits.some(h => h.id === A.id) && armyHits.some(h => h.id === B.id) && !armyHits.some(h => h.stack), 'armies should show separately at ' + STACK_ZOOM * 100 + '% zoom');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- DEV-045. Research tree: three branches of four tiers, AI research and every effect ----------
+check('research tree', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const near = (a, b, msg) => check(Math.abs(a - b) <= .01 * Math.max(1, Math.abs(b)), msg + ': ' + a + ' vs ' + b);
+    const withTech = (i, fn) => { S.research.push(i); try { return fn() } finally { S.research.splice(S.research.lastIndexOf(i), 1) } };
+    check(techs.length === 12 && techBranches.every(b => b.techs.length === 4) && new Set(techBranches.flatMap(b => b.techs)).size === 12, 'tree is not 3 branches of 4 distinct techs');
+    S.gold = 99999;
+    check(/Requires Crop rotation/.test(researchBlock(1)), 'Trade guilds should need Crop rotation');
+    check(researchBlock(0) === '' && researchBlock(2) === '' && researchBlock(3) === '', 'tier-1 techs should be open');
+    research(1); check(!S.project, 'locked tech could be researched');
+    research(0); check(S.project?.i === 0 && /underway/.test(researchBlock(2)), 'second project allowed with one slot');
+    let cap = playerCapital(), p = S.p[cap], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
+    near(withTech(1, () => income(p)) / income(p), 1.2, 'Trade guilds income');
+    let cost = governorBuildCost(p, 2), dur = constructionDuration(p, 2);
+    near(withTech(4, () => governorBuildCost(p, 2)), Math.ceil(buildings[2][1] * (p.b[2] + 1) * (1 - governorBenefits(p).buildCost) * .8), 'Master builders cost');
+    check(withTech(4, () => constructionDuration(p, 2)) === Math.max(1, dur - 1), 'Master builders duration');
+    check(withTech(6, () => armyPay(A)) <= Math.ceil(armyPay(A) * .8) + 1 && withTech(6, () => armyPay(A)) < armyPay(A), 'Logistics pay');
+    let at = A.loc; A.loc = S.p.findIndex((q, i) => q.owner !== 0 && !neighbors(i).some(j => S.p[j].owner === 0)); let cut = campaignSupply(A).delta, cutL = withTech(6, () => campaignSupply(A).delta); A.loc = at;
+    check(cut < 0 && cutL === Math.round(cut / 2), 'Logistics supply loss ' + cut + ' → ' + cutL);
+    check(siegeRate(0, 5) === 1 && withTech(7, () => siegeRate(0, 5)) === 2, 'Siege engineers rate');
+    near(withTech(9, () => governorAutoDefense(cap)) / governorAutoDefense(cap), 1.2, 'Wardcraft defence');
+    check(withTech(8, () => { armySeason(); return A.mp }) === 3 && maxMP(0) === 2, 'Forced march movement');
+    armySeason();
+    check(withTech(11, () => researchSlots()) === 2 && withTech(11, () => researchBlock(2)) === '', 'Grand council second slot');
+    withTech(11, () => { research(2); check(S.project2?.i === 2, 'second project did not start') });
+    let far = S.p.findIndex((q, i) => q.owner !== 0 && !localReport(i) && S.p.some((r, j) => r.owner === 0 && neighbors(j).some(k => neighbors(k).includes(i))));
+    if (far >= 0) check(withTech(10, () => localReport(far)), 'Spymasters reports');
+    openRoyalPanel('Research'); await hm.wait(200);
+    let txt = document.getElementById('panel')?.textContent || '';
+    check(/Economy/.test(txt) && /Military/.test(txt) && /Arcane & State/.test(txt) && /Tier 4/.test(txt) && /Locked/.test(txt), 'Research tab does not show the three branches');
+    check(/Spymasters reveal/.test(txt) && !/Intelligence/.test(txt), 'rival intelligence shown without Spymasters');
+    let h = [...Array(NEUTRAL).keys()].find(x => x > 0 && S.p.some(q => q.owner === x));
+    let q = S.p.find(x => x.owner === h); let g0 = governorAIGrossIncome(q); S.aiResearch = { [h]: [0, 1] }; near(governorAIGrossIncome(q) / g0, 1.2, 'AI Trade guilds'); S.aiResearch = {};
+    S.research = []; S.project = null; S.project2 = null;
+    let errs = await hm.seasons(12);
+    check(!errs.length, errs.join('; '));
+    let learned = Object.values(S.aiResearch || {}).reduce((n, v) => n + v.length, 0);
+    check(learned >= 5, 'AI houses learned only ' + learned + ' techs in 12 seasons');
+    check(Object.entries(S.aiResearch || {}).every(([hh, v]) => v.every(i => techPrereq(i) === null || v.includes(techPrereq(i)))), 'AI skipped a prerequisite');
+    let r = advisorEngine().research; check(r.every(x => x.t), 'Orrin research advice broken');
+    return { bad, learned };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `AI houses learned ${res.learned} techs in 12 seasons`;
+});
+
+// ---------- Territory panel: the castle is the wide button at the bottom ----------
+check('territory panel lists the castle last', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [], cap = playerCapital(), t = territoryOf(cap);
+    for (const i of [cap, t.members.find(k => k !== t.seat)]) {
+      castleOverview(i); await hm.wait(250);
+      let b = [...document.querySelectorAll('#campaignDrawer .territoryTabs button')];
+      if (b.length !== t.members.length) bad.push('territory buttons missing');
+      let last = b.at(-1);
+      if (!last?.classList.contains('territorySeat') || !last.textContent.includes(S.p[t.seat].name)) bad.push('castle is not the last button');
+      if (b.slice(0, -1).some(x => x.classList.contains('territorySeat'))) bad.push('castle listed twice');
+      if (last && b.length > 1 && last.getBoundingClientRect().width < b[0].getBoundingClientRect().width * 1.5) bad.push('castle button is not the wide one');
+    }
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
 });
 
 check('troop reserves', async () => {

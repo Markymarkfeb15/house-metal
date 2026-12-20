@@ -13,6 +13,8 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - troop reserves keep their experience and cost half pay
+- armies sharing a province stack into one banner when zoomed out, and the list picks the right army
+- the research tree: prerequisites, two projects with Grand council, every tech's effect, and AI houses researching on their own
 - Arcane studies makes your battle mages 25% stronger and faster to train, and leaves enemy mages alone
 - the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, a new player can finish every lesson by tapping only where he points, and his season forecast names exactly the provinces the AI then attacks without changing the campaign
 - the campaign can be won and lost: holding 60% of the realm and the home seat for a full season crowns you once (and play continues), losing the share or the seat lapses the claim, and a house with no provinces falls and cannot end the season
