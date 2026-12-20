@@ -43,6 +43,7 @@ async function openGame(seed) {
   const page = await ctx.newPage();
   const problems = [];
   page.on('pageerror', e => problems.push('Page error: ' + e.message));
+  page.on('response', r => { if (r.status() >= 400 && new URL(r.url()).hostname === '127.0.0.1') problems.push('Missing file ' + r.status() + ': ' + new URL(r.url()).pathname); });
   page.on('dialog', d => { problems.push('Native browser dialog: ' + d.type() + ' "' + d.message().slice(0, 80) + '"'); d.dismiss(); });
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
   await page.goto(URL_BASE, { waitUntil: 'load', timeout: 120000 });
@@ -76,6 +77,19 @@ check('no native alert/confirm/prompt in code', async () => {
   const s = fs.readFileSync(path.join(root, 'index.html'), 'utf8').replace(/data:[a-z]+\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+/g, '');
   const hits = [...s.matchAll(/(?<![\w.$])(?:window\.)?(alert|confirm|prompt)\(/g)].map(m => m[1]);
   expect(!hits.length, `found ${hits.length}: ${[...new Set(hits)].join(', ')}`);
+});
+
+check('every art file is present and used', async () => {
+  const s = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const refs = new Set(s.match(/assets\/art\/[0-9a-f]{16}\.webp/g) || []);
+  const files = new Set(fs.readdirSync(path.join(root, 'assets/art')).map(f => 'assets/art/' + f));
+  const missing = [...refs].filter(r => !files.has(r)), unused = [...files].filter(f => !refs.has(f));
+  const embedded = (s.match(/[A-Za-z0-9+\/]{2000,}/g) || []).length;
+  expect(!missing.length, 'missing: ' + missing.slice(0, 5).join(', '));
+  expect(!unused.length, 'unused: ' + unused.slice(0, 5).join(', '));
+  expect(!embedded, embedded + ' large images are still embedded in index.html');
+  expect(fs.statSync(path.join(root, 'index.html')).size < 3e6, 'index.html is over 3 MB');
+  return `${refs.size} art files, index.html ${(fs.statSync(path.join(root, 'index.html')).size / 1e6).toFixed(1)} MB`;
 });
 
 // ---------- 2. Game loads ----------
@@ -177,6 +191,59 @@ check('tactical battle flow', async () => {
 });
 
 // ---------- 6. Troop reserves keep XP and cost half pay ----------
+// ---------- DEV-047. The campaign can be won (crowned) and lost (fallen) ----------
+check('campaign victory and defeat', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const endOpen = () => document.getElementById('campaignEnd')?.open;
+    const closeEnd = () => { let d = document.getElementById('campaignEnd'); if (d.open) d.close() };
+    await hm.newCampaign(0);
+    let need = crownNeed(), seat = playerCapital();
+    check(need === Math.ceil(S.p.length * .6), 'crown needs ' + need + ' provinces');
+    openRealmMenu(); check(/Claim to the crown/.test(document.getElementById('drawerExtra').textContent), 'crown progress missing from the royal council'); closePanel();
+    // Hold exactly the share needed, seat included.
+    let held = () => S.p.filter(own).length;
+    for (let i = 0; i < S.p.length && held() < need; i++) if (S.p[i].owner !== 0) S.p[i].owner = 0;
+    campaignEndSeason();
+    check(S.crownClaim === S.turn && S.crowned == null, 'council did not convene at ' + held() + ' provinces');
+    let spare = S.p.findIndex((p, i) => own(p) && i !== seat); S.p[spare].owner = NEUTRAL;
+    campaignEndSeason();
+    check(S.crownClaim == null, 'claim did not lapse below the share');
+    S.p[spare].owner = 0; campaignEndSeason(); S.turn++;
+    S.p[seat].owner = NEUTRAL; campaignEndSeason();
+    check(S.crowned == null && S.crownClaim == null, 'crowned without the home seat');
+    S.p[seat].owner = 0; campaignEndSeason();
+    check(S.crowned == null, 'crowned after a single season'); S.turn++; campaignEndSeason();
+    check(S.crowned === S.turn, 'not crowned after holding a full season');
+    check(S.chronicle.some(e => e.kind === 'Crowned'), 'crowning missing from the chronicle');
+    render(); await hm.wait(200);
+    check(endOpen() && /is crowned/.test(document.getElementById('campaignEnd').textContent), 'victory screen not shown');
+    closeEnd(); render(); await hm.wait(200);
+    check(!endOpen(), 'victory screen shown twice');
+    save(); check(JSON.parse(localStorage.getItem('metal-v1')).crowned === S.crowned, 'save lost the crowning');
+    let turn = S.turn, errs = await hm.seasons(1);
+    check(!errs.length && S.turn === turn + 1, 'campaign did not continue after the crowning: ' + errs.join(' | '));
+    check(!endOpen(), 'victory screen reappeared next season');
+    // Defeat: the house loses every province.
+    await hm.newCampaign(0); closeEnd();
+    check(S.crowned == null && S.defeated == null, 'new campaign kept the old ending');
+    S.p.forEach(p => { if (own(p)) p.owner = NEUTRAL }); render(); await hm.wait(200);
+    check(S.defeated === S.turn, 'house with no provinces not defeated');
+    check(endOpen() && /has fallen/.test(document.getElementById('campaignEnd').textContent), 'defeat screen not shown');
+    check(/Choose house/.test(document.querySelector('#campaignEnd .campaignEndPrimary')?.textContent || ''), 'defeat screen has no new-game button');
+    closeEnd(); turn = S.turn; advance(); await hm.wait(200);
+    check(S.turn === turn && endOpen(), 'a fallen house could end the season');
+    closeEnd();
+    return { bad, need };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `crowned at ${res.need} provinces held a full season; fallen with none`;
+});
+
 // ---------- DEV-043. Arcane studies: battle mages strike harder and train faster ----------
 check('Arcane studies strengthens battle mages', async () => {
   const { ctx, page, problems } = await openGame();
@@ -352,7 +419,7 @@ check('wizard advisor', async () => {
     const title = () => eval(card), click = eval(press), bad = [];
     await hm.newCampaign(0); await hm.wait(300);
     if (title() !== 'Shall I teach you the realm?') bad.push('no welcome: ' + title());
-    if (!document.querySelector('#advisorAvatar img')?.src.startsWith('data:image/webp')) bad.push('wizard portrait missing');
+    { let im = document.querySelector('#advisorAvatar img'); if (!im || !/\/assets\/art\/[0-9a-f]{16}\.webp$/.test(im.src)) bad.push('wizard portrait missing'); else { if (!im.complete) await new Promise(z => { im.onload = im.onerror = z; setTimeout(z, 3000) }); if (!im.naturalWidth) bad.push('wizard portrait did not load'); } }
     click('Begin lessons'); await hm.wait(200);
     if (title() !== 'Survey your castle') bad.push('first lesson: ' + title());
     await hm.wait(300); if (document.getElementById('advisorPointer')?.hidden !== false) bad.push('Orrin is not pointing at the castle');
