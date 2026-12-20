@@ -7193,8 +7193,9 @@ function provPoint(i){let ctr=geom.centers[i],pad=6*MAPW/Math.max(1,c.clientWidt
  for(let gx=0;gx<=8;gx++)for(let gy=0;gy<=8;gy++)cands.push({x:x0+(x1-x0)*gx/8,y:y0+(y1-y0)*gy/8});
  cands=cands.filter(q=>clearSpot(q,i,pad));
  const r=c.getBoundingClientRect(),cardR=document.getElementById('advisorCard')?.getBoundingClientRect(),under=q=>{if(!cardR||!cardR.width)return 0;let sx=r.left+q.x/MAPW*r.width,sy=r.top+q.y/MAPH*r.height;return sx>=cardR.left&&sx<=cardR.right&&sy>=cardR.top&&sy<=cardR.bottom?1:0},off=q=>{let sx=r.left+q.x/MAPW*r.width,sy=r.top+q.y/MAPH*r.height;return sx<20||sy<120||sx>innerWidth-20||sy>innerHeight-20?1:0};
- cands.sort((a,b)=>(off(a)-off(b))||Math.hypot(a.x-ctr.x,a.y-ctr.y)-Math.hypot(b.x-ctr.x,b.y-ctr.y));let q=cands[0];
- if(q&&counselFocus&&(off(q)||under(q))&&!S.tactical&&typeof mapwrap!=='undefined'&&Date.now()-(panned[i]||0)>4000){panned[i]=Date.now();
+ const usable=q=>!off(q)&&!!targetPoint({map:q});
+ cands=cands.map(q=>({q,score:usable(q)?(under(q)?1:0):2})).sort((a,b)=>a.score-b.score||Math.hypot(a.q.x-ctr.x,a.q.y-ctr.y)-Math.hypot(b.q.x-ctr.x,b.q.y-ctr.y)).map(v=>v.q);let q=cands[0];
+ if(q&&(counselFocus||tutorialActive())&&(!usable(q)||under(q))&&!S.tactical&&typeof mapwrap!=='undefined'&&Date.now()-(panned[i]||0)>1500){panned[i]=Date.now();
   let w=mapwrap.getBoundingClientRect(),want=cardR&&cardR.height?(cardR.top>innerHeight/2?(130+cardR.top)/2:(cardR.bottom+innerHeight-110)/2):innerHeight*.35;
   scrollMapTo(q.x,q.y,mapwrap.clientWidth/2,want-w.top-mapwrap.clientTop);try{draw()}catch{}}
  return q?{map:{x:q.x,y:q.y}}:null}
@@ -7482,7 +7483,7 @@ function targetPoint(tg){if(!tg)return null;
  let e=tg.el;if(!e||!e.isConnected)return null;let r=e.getBoundingClientRect();if(!r.width||!r.height)return null;let x=r.left+r.width/2,y=r.top+r.height/2;
  if(x<0||y<0||x>innerWidth||y>innerHeight)return null;let hit=document.elementFromPoint(x,y);if(!hit||!(e===hit||e.contains(hit)||hit.closest?.('#advisorCard')))return null;return {x,y,size:Math.max(30,Math.min(70,Math.max(r.width,r.height)+10))}}
 function placePointer(){let p=pointerEl(),tg=pointTarget,host=tg?.el?.closest?.('dialog[open]')||(S.tactical&&dlgOpen('tactical')?document.getElementById('tactical'):document.body);
- if(p.parentNode!==host)host.appendChild(p);let pt=targetPoint(tg);if(!pt&&tg?.el?.isConnected&&(tg.tile||tg.scroll)&&A.on&&Date.now()-lastScroll>1500){lastScroll=Date.now();try{tg.el.scrollIntoView({block:'nearest',inline:'nearest'})}catch{}pt=targetPoint(tg)}if(!pt||!A.on){p.hidden=true;return}
+ if(p.parentNode!==host)host.appendChild(p);let pt=targetPoint(tg);if(!pt&&tg?.el?.isConnected&&(tg.tile||tg.scroll)&&A.on&&Date.now()-lastScroll>1500){lastScroll=Date.now();try{tg.el.scrollIntoView({block:'nearest',inline:'nearest'})}catch{}pt=targetPoint(tg)}if(!pt&&tg?.map&&A.on&&!S.tactical&&(tutorialActive()||counselFocus)&&Date.now()-lastScroll>1500){lastScroll=Date.now();let w=mapwrap.getBoundingClientRect(),cardR=document.getElementById('advisorCard')?.getBoundingClientRect(),want=cardR?.height?(cardR.top>innerHeight/2?(w.top+cardR.top)/2:(cardR.bottom+w.bottom)/2):w.top+w.height/2;scrollMapTo(tg.map.x,tg.map.y,mapwrap.clientWidth/2,want-w.top-mapwrap.clientTop);try{draw()}catch{}pt=targetPoint(tg)}if(!pt||!A.on){p.hidden=true;return}
  p.hidden=false;p.style.left=pt.x+'px';p.style.top=pt.y+'px';p.style.setProperty('--ring',pt.size+'px');p.classList.toggle('below',pt.y<90);
  let card=document.getElementById('advisorCard');if(card&&!card.hidden&&!(tg.el&&card.contains(tg.el))){let r=card.getBoundingClientRect();if(pt.x>r.left-10&&pt.x<r.right+10&&pt.y>r.top-10&&pt.y<r.bottom+10)card.classList.toggle('advisorLow',pt.y<innerHeight/2)}}
 function setPointer(tg){let key=tg?(tg.map?tg.map.x+','+tg.map.y:tg.el):null;if(key!==pointKey&&tg?.el&&(tg.tile||tg.scroll)){let pt=targetPoint(tg);if(!pt)try{tg.el.scrollIntoView({block:'center',inline:'center',behavior:'smooth'})}catch{}}
