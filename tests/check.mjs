@@ -353,7 +353,7 @@ check('grand tournament', async () => {
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
     let bad = [], cost = tourneyCost(), lvl = h => h.level * 1000 + h.xp, before = Object.fromEntries(Object.values(S.heroes).map(h => [h.name, lvl(h)]));
-    S.gold = 5000; let mark = lordArmy('Mark'); if (mark) mark.mp = 2;
+    S.gold = 5000; S.food = 400; let mark = lordArmy('Mark'); if (mark) mark.mp = 2;
     if (cost !== 600 + 40 * S.p.filter(own).length) bad.push('cost ' + cost);
     if (!hostTournament()) bad.push('host refused: ' + tourneyBlock());
     let L = S.tournament.last, c = S.tournamentChampion;
@@ -409,6 +409,32 @@ for (const [style, label] of [['economy', 'builds the economy'], ['military', 'r
     return `${res.gold} G, peak ${res.net} G/season`;
   });
 }
+
+// ---------- 14. Granaries: food above capacity spoils; mercenaries and tournaments eat ----------
+check('granaries and rations', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], farms = S.p.filter(own).reduce((v, p) => v + p.b[1], 0), cap = foodCapacity();
+    if (cap !== 300 + 150 * farms) bad.push('capacity ' + cap + ' for ' + farms + ' farm levels');
+    if (!document.getElementById('resources').textContent.includes('/' + cap)) bad.push('resources bar does not show capacity');
+    S.food = cap + 400; if (foodSpoil() !== 400 || S.food !== cap) bad.push('spoil left ' + S.food);
+    S.food = cap - 10; if (foodSpoil() !== 0) bad.push('spoiled below capacity');
+    // a season's harvest that overflows spoils at season end
+    S.food = cap; let f = surplus(); await hm.seasons(1); if (f > 0 && S.food > foodCapacity()) bad.push('season ended above capacity: ' + S.food + '/' + foodCapacity());
+    // mercenaries eat double rations
+    let c = playerCapital(); S.p[c].b[0] = Math.max(2, S.p[c].b[0]); S.gold = 5000; let f0 = surplus(); hireMercenaries(c, 'grand'); let a = mercArmies()[0];
+    let ration = Math.ceil(100 / 12 * 2 * (1 - governorBenefits(a.loc).foodUse));
+    if (f0 - surplus() !== ration) bad.push('mercenary rations ' + (f0 - surplus()) + ' expected ' + ration);
+    // the tournament feeds its guests
+    S.food = 100; if (!/150 food/.test(tourneyBlock())) bad.push('tournament without food: ' + tourneyBlock());
+    S.food = 400; S.gold = 5000; hostTournament(); if (S.food !== 250) bad.push('tournament food ' + S.food);
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
 
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
 check('wizard advisor', async () => {
