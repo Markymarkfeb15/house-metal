@@ -432,6 +432,19 @@ check('every research and building level has an effect', async () => {
     if (mag < 15) bad.push('Mage tower 6 adds ' + mag + ' mages per recruitment over level 1, expected at least 15');
     if (slotsBy !== '1,2,3,3,4,4,5') bad.push('training slots by Barracks level ' + slotsBy + ', expected 1,2,3,3,4,4,5');
     p.b = orig; p.branch = branch;
+    // Rival houses use the same buildings: bigger batches from Barracks 4/6, extra cavalry and mages, and they build them.
+    { let q = { ...p, b: [5, 0, 0, 6, 0, 4, 3, 0] }, u = [10, 0, 0, 20, 5, 0, 0], v = rivalBuildingBonus(q, u);
+      if (v[3] !== 20 + 15 || v[4] !== 5 + 6 || v[0] !== 10) bad.push('rival batch bonus ' + v.join(',') + ', expected 10,0,0,35,11,0,0');
+      if (rivalBuildingBonus(q, [10, 0, 0, 0, 0, 0, 0])[3] !== 0) bad.push('rival batch without cavalry gained cavalry');
+      if (Math.abs(rivalBarracksFactor(q) - 5 / 3) > 1e-9 || rivalBarracksFactor({ ...q, b: [5, 0, 0, 3, 0, 0, 0, 0] }) !== 1) bad.push('rival Barracks batch factor wrong'); }
+    { let h = houses.indexOf('Sun'), lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0);
+      if (h > 0 && lands.length) {
+        let keep = lands.map(i => S.p[i].b.slice()), k = kingdomState(), proj = k.projects[h], gold = S.rivalTreasury[h], turn = S.turn;
+        lands.forEach(i => { let q = S.p[i]; q.b = [5, 1, 1, 3, 2, 0, 0, 3]; q.branch = q.branch || 'Sword' }); delete k.projects[h]; S.rivalTreasury[h] = 4000; S.turn = Math.max(S.turn, 6);
+        kingdomBuild(h, lands); let chosen = k.projects[h];
+        if (chosen?.b !== 5) bad.push('Sun Horsemen (55% cavalry) chose ' + (chosen ? buildings[chosen.b][0] : 'nothing') + ' instead of Stables');
+        lands.forEach((i, n) => { S.p[i].b = keep[n] }); if (proj) k.projects[h] = proj; else delete k.projects[h]; S.rivalTreasury[h] = gold; S.turn = turn;
+      } else bad.push('House Sun missing from a new campaign'); }
     for (const d of dead) if (!known.includes(d)) bad.push(d + ' does nothing: give it an effect');
     for (const d of known) if (!dead.includes(d)) bad.push(d + ' now has an effect: remove it from KNOWN_NO_EFFECT');
     return { bad, techs: techs.length, levels, dead: dead.length };
