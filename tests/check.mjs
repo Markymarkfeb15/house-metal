@@ -301,6 +301,28 @@ check('research tree', async () => {
   return `AI houses learned ${res.learned} techs in 12 seasons`;
 });
 
+// ---------- Territory panel: the castle is the wide button at the bottom ----------
+check('territory panel lists the castle last', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    let bad = [], cap = playerCapital(), t = territoryOf(cap);
+    for (const i of [cap, t.members.find(k => k !== t.seat)]) {
+      castleOverview(i); await hm.wait(250);
+      let b = [...document.querySelectorAll('#campaignDrawer .territoryTabs button')];
+      if (b.length !== t.members.length) bad.push('territory buttons missing');
+      let last = b.at(-1);
+      if (!last?.classList.contains('territorySeat') || !last.textContent.includes(S.p[t.seat].name)) bad.push('castle is not the last button');
+      if (b.slice(0, -1).some(x => x.classList.contains('territorySeat'))) bad.push('castle listed twice');
+      if (last && b.length > 1 && last.getBoundingClientRect().width < b[0].getBoundingClientRect().width * 1.5) bad.push('castle button is not the wide one');
+    }
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
 check('troop reserves', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
