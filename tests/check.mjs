@@ -432,7 +432,7 @@ check('wizard counsel and season forecast', async () => {
     check(document.querySelectorAll('#advisorCard .advisorItem .advisorShow').length === items.length, 'counsel card is missing Show me buttons');
     closeCounsel();
     for (const house of [0, 10]) {
-      await hm.newCampaign(house); await hm.wait(300);
+      await hm.newCampaign(house); await hm.wait(300); S.difficulty = 'easy';
       for (let s = 0; s < 9; s++) {
         try { if (campaignDepth().council) resolveWarCouncil(0) } catch {}
         document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
@@ -457,6 +457,48 @@ check('wizard counsel and season forecast', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return `${res.seasons} seasons forecast exactly, ${res.hits} attacks foreseen`;
+});
+
+// ---------- DEV-047. AI dice: Easy is predictable; Normal and Hard reroll each season, so reloading changes the AI ----------
+check('AI dice reroll on reload', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    await hm.newCampaign(0); try { toggleAdvisor() } catch {}
+    await hm.seasons(5);
+    const snapshot = () => JSON.stringify(S.armies.filter(a => a.owner !== 0).map(a => [a.id, a.loc, armySize(a), a.aiIntent]).concat([Object.values(S.aiResearch || {})]));
+    const play = (seed) => { let keep = globalThis.drawAiSeed; if (seed !== undefined) globalThis.drawAiSeed = () => seed; try { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }); advance(); return snapshot() } finally { globalThis.drawAiSeed = keep; document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }) } };
+    for (let k = 0; k < 4 && (pendingDefense() || campaignDepth().council); k++) { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} if (pendingDefense()) resolveDefense('auto'); await hm.wait(50) }
+    document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
+    const saved = JSON.stringify(S);
+    const reload = () => { S = JSON.parse(saved); S.tactical = null };
+    // Easy: two reloads of the same save play out identically.
+    reload(); S.difficulty = 'easy'; let e1 = play(); reload(); S.difficulty = 'easy'; let e2 = play();
+    check(e1 === e2, 'Easy should replay the same AI moves after a reload');
+    check(drawAiSeed() === 0, 'Easy should not roll dice');
+    // Hard: reloads differ across a few tries; the same dice give the same result.
+    let outcomes = new Set();
+    for (let k = 0; k < 4; k++) { reload(); S.difficulty = 'hard'; outcomes.add(play()) }
+    check(outcomes.size > 1, 'Hard replayed identical AI moves in 4 reloads');
+    reload(); S.difficulty = 'hard'; let a = play(424); reload(); S.difficulty = 'hard'; let b = play(424);
+    check(a === b, 'the same dice should give the same AI moves');
+    // Orrin's forecast with a given die matches the season played with that die.
+    reload(); S.difficulty = 'normal';
+    let mine = new Set(S.p.filter(own).map(p => p.name)), f = advisorForecast([777]);
+    check(f && f.runs === 1, 'forecast with one die failed');
+    play(777);
+    let real = [...new Set([...S.defenseQueue.map(z => S.p[z.intended ?? z.target].name), ...S.sieges.filter(z => S.armies.find(x => x.id === z.armyId)?.owner !== 0).map(z => S.p[z.target].name)].filter(n => mine.has(n)))].sort().join();
+    check(real === [...new Set((f?.hits || []).map(x => x.at))].sort().join(), 'forecast with the same die differs from the season');
+    reload(); S.difficulty = 'hard'; let f4 = advisorForecast();
+    check(f4 && f4.runs === 4 && f4.hits.every(x => x.chance > 0 && x.chance <= 1), 'Hard forecast should play 4 seasons and give chances');
+    reload();
+    return { bad, outcomes: outcomes.size };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `${res.outcomes} different outcomes in 4 reloads on Hard`;
 });
 
 // ---------- DEV-035. Governors: recruitment, management UI, authority, defense and escape ----------
