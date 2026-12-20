@@ -57,7 +57,7 @@ const HELPERS = `window.hm={
  wait:ms=>new Promise(z=>setTimeout(z,ms)),
  async confirm(){await hm.wait(150);let b=document.getElementById('hmNoticeConfirm');if(document.getElementById('hmNoticeDialog')?.open)b.click();await hm.wait(150)},
  async newCampaign(h){S.tactical=null;switchCampaign(h,true);await hm.confirm();await hm.wait(900);return S.playerHouse},
- async seasons(n){let errs=[];for(let k=0;k<n;k++){try{if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1)}catch(e){errs.push('council: '+e.message)}try{if(pendingDefense())resolveDefense('auto')}catch(e){errs.push('defense: '+e.message)}if(S.tactical)S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});let before=S.turn;try{let r=advance();if(r?.then)await Promise.race([r,hm.wait(6000)])}catch(e){errs.push('advance: '+e.message)}await hm.wait(80);if(S.turn===before){try{if(pendingDefense())resolveDefense('auto');if(campaignDepth().council)resolveWarCouncil(0);document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});advance()}catch(e){errs.push('retry: '+e.message)}await hm.wait(80)}}return errs}
+ async seasons(n){let errs=[];for(let k=0;k<n;k++){try{if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1)}catch(e){errs.push('council: '+e.message)}try{if(pendingDefense())resolveDefense('auto')}catch(e){errs.push('defense: '+e.message)}if(S.tactical)S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});let before=S.turn;try{let r=advance();if(r?.then)await Promise.race([r,hm.wait(6000)])}catch(e){errs.push('advance: '+e.message)}await hm.wait(80);if(S.turn===before){try{if(pendingDefense())resolveDefense('auto');if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1);document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});advance()}catch(e){errs.push('retry: '+e.message)}await hm.wait(80)}}return errs}
 }`;
 
 const checks = [];
@@ -168,7 +168,7 @@ for (const [label, house] of [['Metal', 0], ['Shade', 14]]) {
 
 // ---------- 4b. A long campaign: the AI houses play each other for 60 seasons ----------
 // The player only ends seasons. Dice are fixed so a failure can be replayed. Drawing is skipped to keep it fast.
-// On Hard the AI houses usually conquer this idle player before season 60. The check then confirms the fall
+// If the player ever falls (they are allied with every house, so normally they do not), the check confirms the fall
 // (recorded, end screen shown, End season stops) and spectates: it clears the fall before each season, which only
 // a test can do, so the AI houses play on to season 60 under the same checks.
 check('long AI campaign', async () => {
@@ -176,7 +176,8 @@ check('long AI campaign', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async n => {
     await hm.newCampaign(0);
-    S.difficulty = 'hard'; drawAiSeed = () => (S.turn * 7907 + 13) % 99991 + 1; render = () => {};
+    // The player is allied with every house, so the rival houses fight each other to the end.
+    S.difficulty = 'hard'; for (let h = 1; h < NEUTRAL; h++) S.relations[h] = 'Alliance'; drawAiSeed = () => (S.turn * 7907 + 13) % 99991 + 1; render = () => {};
     let errs = [], bad = [], stuck = 0, ms = 0, flips = 0, owners = S.p.map(p => p.owner), start = S.turn, fell = null, fallBad = [];
     const note = (turn, msg) => { if (bad.length < 12 && !bad.some(b => b.endsWith(msg))) bad.push('season ' + turn + ': ' + msg) };
     for (let k = 0; k < n; k++) {
@@ -215,8 +216,8 @@ check('long AI campaign', async () => {
       }
     }
     save();
-    let size = JSON.stringify(S).length, houses = new Set(S.p.map(p => p.owner)).size;
-    return { turns: S.turn - start, fell, fallBad, errs: [...new Set(errs)].slice(0, 6), bad, stuck, avg: Math.round(ms / n), flips, size, houses, turn: S.turn, storage: Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])) };
+    let size = JSON.stringify(S).length, houses = new Set(S.p.map(p => p.owner)).size, alive = [...Array(NEUTRAL - 1)].map((_, k) => k + 1).filter(h => S.p.some(p => p.owner === h)), leader = Math.max(...alive.map(h => S.p.filter(p => p.owner === h).length));
+    return { turns: S.turn - start, fell, fallBad, errs: [...new Set(errs)].slice(0, 6), bad, stuck, avg: Math.round(ms / n), flips, size, houses, alive: alive.length, leader, turn: S.turn, storage: Object.fromEntries(Object.keys(localStorage).map(k => [k, localStorage.getItem(k)])) };
   }, LONG);
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
@@ -225,7 +226,9 @@ check('long AI campaign', async () => {
   expect(!res.fallBad.length, `fall at season ${res.fell}: ` + res.fallBad.join(' | '));
   expect(!res.stuck, `${res.stuck} seasons did not advance`);
   expect(res.turns >= LONG, `only ${res.turns} of ${LONG} seasons advanced`);
-  expect(res.flips >= 40, `only ${res.flips} provinces changed hands; the AI houses are not fighting`);
+  // Before the conquest doctrine about 280 provinces changed hands and the largest house held about 27; with it (and #12-13 castles) about 400 and 37.
+  expect(res.flips >= 300, `only ${res.flips} provinces changed hands; the AI houses are not fighting`);
+  expect(res.leader >= 32, `the largest house holds only ${res.leader} provinces; the AI is not playing to win`);
   expect(res.size < 2e6, `save is ${(res.size / 1e6).toFixed(2)} MB after ${res.turns} seasons`);
   // The late-game save loads in a fresh browser and plays on.
   const again = await openGame(res.storage);
@@ -235,7 +238,38 @@ check('long AI campaign', async () => {
   expect(back.turn === res.turn, `reloaded at season ${back.turn}, saved at ${res.turn}`);
   expect(res.fell == null || back.fell != null, 'the fall was not kept in the save');
   expect(!back.errs.length && back.after >= back.turn + 2, 'after reload: ' + (back.errs.join(' | ') || 'seasons did not advance'));
-  return `${res.turns} seasons${res.fell != null ? ` (player fell at season ${res.fell}, AI played on)` : ''}, ${res.flips} provinces changed hands, ${res.houses} owners left, ${res.avg} ms a season, save ${(res.size / 1e6).toFixed(2)} MB`;
+  return `${res.turns} seasons, ${res.flips} provinces changed hands, ${res.alive} of 14 houses left, leader ${res.leader} provinces, ${res.avg} ms a season, save ${(res.size / 1e6).toFixed(2)} MB`;
+});
+
+// ---------- 4c. Ending a season does not wait for the landscape to be repainted ----------
+check('landscape repaints after the season', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); S.difficulty = 'easy'; render(); await hm.wait(1500);
+    let paints = 0;
+    for (const n of ['paintLandUnder', 'paintLandOver']) { const f = globalThis[n]; globalThis[n] = function (...a) { paints++; return f.apply(this, a) } }
+    let bad = [], i = S.p.findIndex(p => p.owner !== 0 && p.owner !== NEUTRAL), was = S.p[i].owner, tint = mapFrameCache.key;
+    S.p[i].owner = S.p.find(p => p.owner !== was && p.owner !== NEUTRAL).owner; draw();
+    if (paints) bad.push('a change of owner repainted the landscape');
+    if (mapFrameCache.key === tint) bad.push('a change of owner did not recolour the map');
+    S.p[i].owner = was; draw();
+    if (campaignDepth().council) resolveWarCouncil(0); if (pendingDefense()) resolveDefense('auto');
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
+    let turn = S.turn, t0 = performance.now(); advance(); let ms = performance.now() - t0, during = paints;
+    if (S.turn !== turn + 1) bad.push('the season did not end');
+    if (during) bad.push('ending the season repainted the landscape before showing the result');
+    await hm.wait(2500);
+    let k = landKeys();
+    if (!paints) bad.push('the landscape was never repainted for the new season');
+    if (landUnder.key !== k.under || landOver.key !== k.over) bad.push('the landscape is still out of date');
+    paints = 0; landUnder = landOver = mapFrameCache = null; draw();
+    if (paints !== 2) bad.push('clearing the map cache did not repaint the landscape at once');
+    return { bad, ms: Math.round(ms) };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `season ended in ${res.ms} ms`;
 });
 
 // ---------- 5. A battle: deploy, weapons, group move, enemy turn, withdraw ----------
@@ -916,13 +950,14 @@ check('grand tournament', async () => {
 });
 
 // ---------- 13. Gold balance: the v0.104.57 rebalance stays in place ----------
-// Plays 16 seasons as Metal two ways and checks the treasury stays in the band the rebalance produced (v0.104.76: Trade guilds +10%, Royal mint +15%, castles 500 + 250 per level).
+// Plays 16 seasons as Metal two ways and checks the treasury stays in the band the rebalance produced (v0.104.79: Trade guilds +10%, Royal mint +15%, castles 500 + 250 per level).
 // Before it (market 85 G/level, half troop pay) these ended at 16,149 G and 15,338 G.
 for (const [style, label] of [['economy', 'builds the economy'], ['military', 'recruits the maximum']]) {
   check(`gold balance: ${label}`, async () => {
     const { ctx, page, problems } = await openGame();
     const res = await page.evaluate(async style => {
-      await hm.newCampaign(0);
+      // The economy is measured in peace: the player is allied with every house, so the rivals' wars do not move the treasury.
+      await hm.newCampaign(0); for (let h = 1; h < NEUTRAL; h++) S.relations[h] = 'Alliance';
       const tryBuild = (i, b, reserve) => { sel = i; let p = S.p[i]; if (p.jobs.length || !buildAllowed(p, b) || S.gold - governorBuildCost(p, b) < reserve) return false; build(b); return true };
       let errs = [], nets = [];
       for (let k = 0; k < 16; k++) {
