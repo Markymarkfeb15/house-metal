@@ -271,6 +271,38 @@ check('drill grounds', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- 10. Great Works: Grand Arsenal and Royal Roads ----------
+check('great works', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let cap = playerCapital(), p = S.p[cap], bad = [];
+    p.b[4] = 2; p.b[0] = 2; S.gold = 20000;
+    if (!/Armory III/.test(greatWorkBlock('arsenal'))) bad.push('arsenal without Armory III');
+    if (!/Castle III/.test(greatWorkBlock('roads'))) bad.push('roads without Castle III');
+    p.b[4] = 3; p.b[0] = 3;
+    // movement and power before
+    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), from = a.loc, to = neighbors(from).find(j => S.p[j].owner === 0);
+    let move0 = to !== undefined ? moveCost(from, to, a) : null, power0 = armyPower(a), str0 = strength(p);
+    if (!buildGreatWork('arsenal') || !buildGreatWork('roads')) bad.push('could not start works');
+    if (S.gold !== 20000 - 9000) bad.push('gold ' + S.gold);
+    if (buildGreatWork('arsenal')) bad.push('started twice');
+    openRoyalPanel('Court'); if (!/Grand Arsenal/.test(document.getElementById('panel').innerHTML)) bad.push('Court tab missing');
+    for (let k = 0; k < 4; k++) greatWorksSeason();
+    if (!greatWorkBuilt('roads') || greatWorkBuilt('arsenal')) bad.push('after 4 seasons ' + JSON.stringify(S.greatWorks));
+    greatWorksSeason();
+    if (!greatWorkBuilt('arsenal')) bad.push('arsenal not done after 5 seasons');
+    if (to !== undefined && Math.abs(moveCost(from, to, a) - move0 * .75) > 1e-9) bad.push('roads move ' + move0 + ' -> ' + moveCost(from, to, a));
+    if (Math.abs(armyPower(a) / power0 - 1 / Math.sqrt(.92)) > 1e-9 || Math.abs(strength(p) / str0 - 1 / Math.sqrt(.92)) > 1e-9) bad.push('arsenal auto-resolve power');
+    if (arsenalTactical({ side: 0 }) !== .92 || arsenalTactical({ side: 1 }) !== 1) bad.push('arsenal tactical factor');
+    return { bad, to };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  expect(res.to !== undefined, 'no friendly neighbour to test movement');
+});
+
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
 check('wizard advisor', async () => {
   const { ctx, page, problems } = await openGame();
