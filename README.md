@@ -12,6 +12,9 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - a new campaign starts correctly for every playable house
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
+- every research option changes the number it promises, and every building level changes something in play (including Stables and Mage tower recruit sizes and the extra Barracks training slots), and rival houses build and use them too
+- no building is raised above its castle (Stables and Mage towers need a level 2 castle), and castles reach level 6
+- second castles: founded at seat level 4 (another at 6), work as full castles up to the seat's level, cost 15% more, and rival houses found them too
 - troop reserves keep their experience and cost half pay
 - lords cannot lead more than 150 + 25 soldiers per Leadership point
 - gold balance: 16 seasons of economy play and of maximum recruiting keep the treasury in the range set by the v0.104.57 rebalance (it fails if market income or troop pay drift back)
