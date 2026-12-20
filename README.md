@@ -1,17 +1,30 @@
 # house-metal
+
+The game is `index.html`. Its pictures are separate `.webp` files in `assets/art/`, named after their contents; add new art there rather than embedding it in the page.
+
 ## Safety check
 
 `tests/check.mjs` plays the game in a headless browser and checks the things that have broken before:
 
 - version numbers match, and no plain browser pop-ups are used
-- the game loads with no errors
+- every picture file the game names in `assets/art/` exists, none is unused, and no large picture is embedded in `index.html` again
+- the game loads with no errors and asks for no missing file
 - a new campaign starts correctly for every playable house
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - troop reserves keep their experience and cost half pay
+- lords cannot lead more than 150 + 25 soldiers per Leadership point
+- gold balance: 16 seasons of economy play and of maximum recruiting keep the treasury in the range set by the v0.104.57 rebalance (it fails if market income or troop pay drift back)
+- granaries: food above 300 + 150 per Farm level spoils at season end; mercenaries eat double rations; a tournament costs 150 food
+- late-game spending: higher-tier gear, drill grounds, Great Works (Grand Arsenal, Royal Roads), mercenary companies and the Grand Tournament charge the right gold and apply their effects
+- armies sharing a province stack into one banner when zoomed out, and the list picks the right army
+- a long AI campaign safety check plays 60 seasons and reloads the late-game save
+- the AI rerolls its dice each season on Normal and Hard (reloading changes its moves) and stays predictable on Easy
+- the research tree: prerequisites, two projects with Grand council, every tech's effect, and AI houses researching on their own
 - Arcane studies makes your battle mages 25% stronger and faster to train, and leaves enemy mages alone
 - personal lord quests: every named lord has three quests, steps wait for levels 2, 4 and 6, battles and captures count, rival lords progress from AI battles, and a finished quest shows its title and applies its boost
 - the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, a new player can finish every lesson by tapping only where he points, and his season forecast names exactly the provinces the AI then attacks without changing the campaign
+- the campaign can be won and lost: holding 60% of the realm and the home seat for a full season crowns you once (and play continues), losing the share or the seat lapses the claim, and a house with no provinces falls and cannot end the season
 - saves from older versions (in `tests/fixtures`) load with every province owner and lord intact
 
 Run it before pushing a change:
