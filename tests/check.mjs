@@ -332,9 +332,11 @@ check('research tree', async () => {
     research(1); check(!S.project, 'locked tech could be researched');
     research(0); check(S.project?.i === 0 && /underway/.test(researchBlock(2)), 'second project allowed with one slot');
     let cap = playerCapital(), p = S.p[cap], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
-    near(withTech(1, () => income(p)) / income(p), 1.2, 'Trade guilds income');
+    near(withTech(1, () => income(p)) / income(p), 1.1, 'Trade guilds income');
+    { let u = S.p.find(q => own(q) && unifiedTerritory(q)); if (u) near(withTech(5, () => income(u)) / income(u), 1.15, 'Royal mint income') }
+    { let c0 = p.b[0], costs = []; for (let l = 0; l < 5; l++) { p.b[0] = l; costs.push(buildingBaseCost(p, 0)) } p.b[0] = c0; check(costs.join() === '500,750,1000,1250,1500', 'castle costs ' + costs.join()) }
     let cost = governorBuildCost(p, 2), dur = constructionDuration(p, 2);
-    near(withTech(4, () => governorBuildCost(p, 2)), Math.ceil(buildings[2][1] * (p.b[2] + 1) * (1 - governorBenefits(p).buildCost) * .8), 'Master builders cost');
+    near(withTech(4, () => governorBuildCost(p, 2)), Math.ceil(buildingBaseCost(p, 2) * (1 - governorBenefits(p).buildCost) * .8), 'Master builders cost');
     check(withTech(4, () => constructionDuration(p, 2)) === Math.max(1, dur - 1), 'Master builders duration');
     check(withTech(6, () => armyPay(A)) <= Math.ceil(armyPay(A) * .8) + 1 && withTech(6, () => armyPay(A)) < armyPay(A), 'Logistics pay');
     let at = A.loc; A.loc = S.p.findIndex((q, i) => q.owner !== 0 && !neighbors(i).some(j => S.p[j].owner === 0)); let cut = campaignSupply(A).delta, cutL = withTech(6, () => campaignSupply(A).delta); A.loc = at;
@@ -352,7 +354,7 @@ check('research tree', async () => {
     check(/Economy/.test(txt) && /Military/.test(txt) && /Arcane & State/.test(txt) && /Tier 4/.test(txt) && /Locked/.test(txt), 'Research tab does not show the three branches');
     check(/Spymasters reveal/.test(txt) && !/Intelligence/.test(txt), 'rival intelligence shown without Spymasters');
     let h = [...Array(NEUTRAL).keys()].find(x => x > 0 && S.p.some(q => q.owner === x));
-    let q = S.p.find(x => x.owner === h); let g0 = governorAIGrossIncome(q); S.aiResearch = { [h]: [0, 1] }; near(governorAIGrossIncome(q) / g0, 1.2, 'AI Trade guilds'); S.aiResearch = {};
+    let q = S.p.find(x => x.owner === h); let g0 = governorAIGrossIncome(q); S.aiResearch = { [h]: [0, 1] }; near(governorAIGrossIncome(q) / g0, 1.1, 'AI Trade guilds'); S.aiResearch = {};
     S.research = []; S.project = null; S.project2 = null;
     let errs = await hm.seasons(12);
     check(!errs.length, errs.join('; '));
@@ -913,7 +915,7 @@ check('local nobility and progressive governors', async () => {
     check(!!document.querySelector('.governorCard .governorPortrait'), 'governor portrait missing from council');
     governorAssign(g.id, cap); await hm.wait(150);
     check(g.status === 'appointed' && g.home === cap && governorCoverage(g).length === 1, 'level 1 appointment or coverage incorrect');
-    check(governorBenefits(cap).income > 0 && governorBuildCost(S.p[cap],0) < buildings[0][1]*(S.p[cap].b[0]+1), 'economy/build bonus absent');
+    check(governorBenefits(cap).income > 0 && governorBuildCost(S.p[cap],0) < buildingBaseCost(S.p[cap],0), 'economy/build bonus absent');
     const initial = g.stats.slice(); governorEarn(g, governorGoal(g), 'test advancement');
     check(g.level === 2 && g.statPoints === 1 && g.stats.reduce((n,v,i)=>n+v-initial[i],0) === 2, 'hybrid growth incorrect');
     const first = g.lastGrowth.join(','); governorEarn(g, governorGoal(g), 'test advancement');
