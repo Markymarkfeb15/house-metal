@@ -2,7 +2,7 @@
 
 > **For ChatGPT or any coding agent:** when Mark says "do ticket N", read "### Rules for every ticket" and then "### Ticket N" in the ChatGPT tickets section of this file, and follow both exactly. Do one ticket per pull request, in order, and only the ticket you were given. This file is the plan and is kept on `main`; the work itself happens on the `battle-plans` branch.
 >
-> Written by Claude (project manager) and kept the same as the shared plan document. Last updated 21 Dec 2026: Mark chose the full rebuild, so soldier counts leave the code (tickets 2 to 13).
+> Written by Claude (project manager) and kept the same as the shared plan document. Last updated 21 Dec 2026: Mark chose the full rebuild, so soldier counts leave the code (tickets 2 to 13). Two lanes: ChatGPT does tickets 2 to 13 in order; tickets 14 to 21 are Claude's, so ChatGPT should not start them.
 
 
 ## Overview
@@ -70,7 +70,7 @@ I’m the project manager here: I keep this plan up to date, adjust later ticket
 
 ## Stages and tickets
 
-The 27 tickets run in this order, and each needs the one before it merged. Size is how much one ChatGPT session takes on: S is small, M medium, L the most one session should carry.
+The 27 tickets run in two lanes, and within a lane each ticket needs the one before it merged. Size is how much one ChatGPT session takes on: S is small, M medium, L the most one session should carry.
 
 | # | Stage | Ticket | What you get | Size | Core? |
 | --- | --- | --- | --- | --- | --- |
@@ -101,6 +101,13 @@ The 27 tickets run in this order, and each needs the one before it merged. Size 
 | 25 | 6 Polish | Balance and silly-move test | Plans compared over many seeded battles; tuning; a test that fails on silly AI | M | Yes |
 | 26 | 6 Polish | Lord trait moments | Grudge, Sworn comrade and Upper hand play out as moments you watch | M | No |
 | 27 | 6 Polish | Master Orrin and the docs | His battle lessons teach the plan flow; README and backlog updated | S | No |
+
+**Who does what (agreed Dec 21):**
+
+- **ChatGPT:** the regiment rebuild, tickets 2 to 13, in order.
+- **Claude:** tickets 14 and 15 straight away, then 16 to 21 once ChatGPT’s ticket 4 is merged, because ticket 16 records the enemy’s moves on the new combat rules.
+- **Later:** tickets 22 to 27 are split when we get there.
+- Both lanes merge into `battle-plans`. Where our pull requests clash, mostly on the version number and the backlog line, Claude fixes it on Claude’s side.
 
 “Core” tickets change the battle loop, the AI or how armies are stored. ChatGPT can do them from the ticket, but they are the ones most likely to need a fix-up round, and I review them most closely. Tickets 1, 12, 13, 14, 20, 22 and 27 are the most self-contained.
 
@@ -143,7 +150,7 @@ The regiment stage comes before the plan stages, so the AI and the balance work 
 
 ## ChatGPT tickets
 
-Every ticket goes with the rules block just below. When you tell ChatGPT “do ticket N”, it reads both in `BATTLE_PLANS.md`. To paste instead, copy the rules block first, then the ticket. Hand the tickets over in order, one at a time.
+Every ticket goes with the rules block just below. When you tell ChatGPT “do ticket N”, it reads both in `BATTLE_PLANS.md`. To paste instead, copy the rules block first, then the ticket. Hand ChatGPT its tickets in order, one at a time; tickets 14 to 21 are Claude’s.
 
 ### Rules for every ticket (read first)
 
@@ -381,7 +388,7 @@ DONE WHEN:
 - Screenshots at 430x900 of the selection panel, the grid and the result screen are in the pull request.
 ```
 
-### Ticket 14 · Plan data and the steward's plan (medium)
+### Ticket 14 · Plan data and the steward's plan (medium) — Claude
 
 ```text
 TICKET 14 of 27: Plan data and the steward's plan (medium). Data and helpers only, no screen, no change to how battles play.
@@ -407,7 +414,7 @@ DONE WHEN:
 - Saving and reloading during deployment keeps the same t.playerPlan.
 - All checks pass, and battles play exactly as before.
 ```
-### Ticket 15 · Plan screen (large)
+### Ticket 15 · Plan screen (large) — Claude
 
 ```text
 TICKET 15 of 27: Plan screen (large). Screen only; how a battle plays doesn't change yet.
@@ -427,7 +434,7 @@ DONE WHEN:
 - The 'tactical battle flow' check and all others pass.
 - Screenshots at 430x900 of the plan bar, the job panel and the arrows are in the pull request.
 ```
-### Ticket 16 · The planner works for either side (medium, core)
+### Ticket 16 · The planner works for either side (medium, core) — Claude
 
 ```text
 TICKET 16 of 27: The planner works for either side (medium). A refactor: the enemy must behave exactly as before.
@@ -446,7 +453,7 @@ DONE WHEN:
 - tacticalTeamPlan(t,0) returns a role for every player unit without errors.
 - All other checks pass.
 ```
-### Ticket 17 · Your plan drives the planner (medium, core)
+### Ticket 17 · Your plan drives the planner (medium, core) — Claude
 
 ```text
 TICKET 17 of 27: Your plan drives the planner (medium). Roles only; nothing acts for the player yet.
@@ -461,7 +468,7 @@ DONE WHEN:
 - The 'battle plans' check confirms: a 'take' job gives role assault with that tile as goal; a reserve-until-round-3 unit has role reserve in round 2 and its default role in round 3; a unit at 40% health with rule half becomes fallback, and one with rule last doesn't.
 - The 'enemy AI unchanged' check still matches, and all checks pass.
 ```
-### Ticket 18 · Your army acts on its own (large, core)
+### Ticket 18 · Your army acts on its own (large, core) — Claude
 
 ```text
 TICKET 18 of 27: Your army acts on its own (large).
@@ -483,7 +490,7 @@ DONE WHEN:
 - Reloading in the middle of the player phase carries on correctly.
 - The 'enemy AI unchanged' and 'tactical battle flow' checks pass, and all others.
 ```
-### Ticket 19 · Watch mode (medium, core)
+### Ticket 19 · Watch mode (medium, core) — Claude
 
 ```text
 TICKET 19 of 27: Watch mode (medium).
@@ -501,7 +508,7 @@ DONE WHEN:
 - A check pauses, reloads and resumes.
 - 'tactical battle flow' passes for battles in direct command, and 'wizard advisor' and 'wizard advisor pointing walk-through' pass (if a battle lesson needs manual controls, start that battle in direct command).
 ```
-### Ticket 20 · Key-moment banners and battle log lines (medium)
+### Ticket 20 · Key-moment banners and battle log lines (medium) — Claude
 
 ```text
 TICKET 20 of 27: Key-moment banners and battle log lines (medium).
@@ -525,7 +532,7 @@ DONE WHEN:
 - All checks pass.
 ```
 
-### Ticket 21 · Lord's orders, the first playable version (medium, core)
+### Ticket 21 · Lord's orders, the first playable version (medium, core) — Claude
 
 ```text
 TICKET 21 of 27: Lord's orders (medium). This makes the first playable version.
