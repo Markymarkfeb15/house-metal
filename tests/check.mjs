@@ -392,6 +392,96 @@ check('personal lord quests', async () => {
   return `${res.lords} lords, 72 quests`;
 });
 
+// ---------- Backlog #3. Lord traits from scars, rivalries and comrades ----------
+check('lord traits', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const near = (x, y) => Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(y));
+    const X = LORD_TRAIT_FX, ids = L => lordTraits(L).map(x => x.id).join();
+    let M = S.heroes.Mark, B = S.heroes.Braxton, H = S.heroes.Hannah, A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
+    let rl = Object.values(S.rivalLords).find(l => rivalLordArmy(l) && !rivalLordArmy(l).aiOfficer), ra = rl && rivalLordArmy(rl);
+    if (!A || !ra) return { bad: ['no army for Mark or no rival lord army'] };
+    let j = neighbors(A.loc).find(i => S.p[i].owner !== 0) ?? neighbors(A.loc)[0]; ra.loc = j; ra.campaignRestUntil = 0;
+    let key = 'lord:' + rl.id;
+    check(traitFoeKey(ra) === key, 'rival foe key ' + traitFoeKey(ra));
+    for (let h of [M, B, H]) { h.record.injuries = 0; h.rivalries = {}; h.bonds = {} }
+    rl.losses = 0; rl.feuds = {};
+    let p0 = armyPower(A), rp0 = armyPower(ra);
+    check(!lordTraits(M).length && near(armyPower(A, ra), p0), 'a lord with no record has traits');
+    // Wounds: Scarred at 2, Old wounds added at 5.
+    M.record.injuries = 1; check(ids(M) === '', '1 wound: ' + ids(M));
+    M.record.injuries = 2; check(ids(M) === 'scarred' && near(armyPower(A) / p0, 1 / (1 - X.scarred)), 'Scarred: ' + ids(M) + ' power ×' + (armyPower(A) / p0).toFixed(3));
+    M.record.injuries = 5; check(ids(M) === 'scarred,oldWounds' && near(armyPower(A) / p0, (1 - X.oldWounds) / (1 - X.scarred)), 'Old wounds: ' + ids(M) + ' power ×' + (armyPower(A) / p0).toFixed(3));
+    M.record.injuries = 0;
+    // Rivalries: a grudge after 2 defeats by one foe (more defeats than wins), the upper hand after 3 wins (more wins than defeats). Only against that foe.
+    M.rivalries[key] = { name: rl.name, wins: 0, losses: 1, last: S.turn, loc: j }; check(ids(M) === '', 'one defeat already a grudge');
+    M.rivalries[key].losses = 2;
+    check(ids(M) === 'grudge' && near(armyPower(A), p0) && near(armyPower(A, ra) / p0, 1 + X.grudge), 'grudge: ' + ids(M) + ' power vs rival ×' + (armyPower(A, ra) / p0).toFixed(3));
+    let other = S.armies.find(x => x.owner > 0 && x.owner < NEUTRAL && x !== ra && traitFoeKey(x));
+    if (other) check(near(armyPower(A, other), p0), 'grudge counts against another lord');
+    M.rivalries[key] = { name: rl.name, wins: 3, losses: 2, last: S.turn, loc: j };
+    check(ids(M) === 'upperHand' && near(armyPower(A, ra) / p0, 1 / (1 - X.upperHand)), 'upper hand: ' + ids(M) + ' power ×' + (armyPower(A, ra) / p0).toFixed(3));
+    M.rivalries = {};
+    // Comrades: 4 shared battles, and the bonus only while the comrade's army stands in the same province.
+    M.bonds = { Braxton: 3 }; check(ids(M) === '', '3 shared battles already sworn comrades');
+    M.bonds = { Braxton: 4 }; check(ids(M) === 'comrade', '4 shared battles: ' + ids(M));
+    let BA = S.armies.find(a => a.owner === 0 && a.commander === 'Braxton');
+    if (!BA) bad.push('Braxton has no army'); else { let keep = BA.loc; BA.loc = -1; check(near(armyPower(A), p0), 'comrade bonus while apart'); BA.loc = A.loc; check(near(armyPower(A) / p0, 1 + X.comrade), 'comrade bonus together ×' + (armyPower(A) / p0).toFixed(3)); BA.loc = keep }
+    M.bonds = {};
+    // Rival lords follow the same rules (their defeats are their wounds) and show them on their cards.
+    rl.losses = 2; check(ids(rl) === 'scarred' && near(armyPower(ra) / rp0, 1 / (1 - X.scarred)), 'rival Scarred: ' + ids(rl));
+    rl.losses = 0; rl.feuds = { 'hero:Mark': { key: 'hero:Mark', name: 'Mark', house: 0, wins: 0, losses: 2, last: S.turn, loc: j } };
+    check(near(armyPower(ra, A) / rp0, 1 + X.grudge) && near(armyPower(ra), rp0), 'rival grudge vs Mark ×' + (armyPower(ra, A) / rp0).toFixed(3));
+    check(/Grudge: Mark/.test(rivalLordCard(ra)) && /Grudge: Mark/.test(rivalLordRosterHTML(ra.owner)), 'rival cards do not list the grudge');
+    rl.feuds = {};
+    // A new trait is announced once and shown on the lord's profile.
+    B.record.injuries = 1; B.traitsSeen = undefined; announceLordTraits(); B.record.injuries = 2;
+    defeatHero('Braxton', BA?.loc ?? A.loc);
+    let notes = () => S.log.filter(x => /Braxton gains a trait: Scarred/.test(x)).length;
+    check(ids(B) === 'scarred' && notes() === 1, 'defeat: Braxton ' + ids(B) + ', ' + notes() + ' notices');
+    announceLordTraits(); check(notes() === 1, 'trait announced twice');
+    check(/Traits <span>1<\/span>/.test(lordIdentityPanel(B)) && /Scarred/.test(lordIdentityPanel(B)) && /None yet/.test(lordIdentityPanel(H)), 'profile traits panel');
+    B.recoverUntil = 0; delete B.injury; B.record.injuries = 0;
+    // Tactical field battle against that rival lord: the commander's traits change the whole side's damage.
+    S.relations[ra.owner] = 'War'; A.mp = 5; sel = A.loc; selectedArmy = A.id; fieldTarget = ra.id; resolveField('fight'); await hm.wait(700);
+    let t = S.tactical;
+    if (!t) bad.push('field battle did not start'); else {
+      if (t.deploying) { beginEngagement(); await hm.wait(200) }
+      let u = alive(t).find(x => x.side === 0 && !x.hero), v = alive(t).find(x => x.side === 1 && !x.brigandLeader), army = battlePlayerArmy(t);
+      let f = () => lordBattleModifiers(t, u, v, army), g = () => lordBattleModifiers(t, v, u, army), base = f().factor, back = g().factor, d0 = damage(t, u, v, { uncapped: true });
+      M.rivalries[key] = { name: rl.name, wins: 0, losses: 3, last: S.turn, loc: j };
+      check(near(f().factor / base, 1 + X.grudge) && f().labels.includes('Grudge'), 'tactical grudge ×' + (f().factor / base).toFixed(3));
+      check(damage(t, u, v, { uncapped: true }) > d0, 'grudge did not raise damage (' + d0 + ')');
+      M.rivalries = {}; M.record.injuries = 2;
+      check(near(g().factor / back, 1 - X.scarred) && g().labels.includes('Scarred'), 'tactical Scarred ×' + (g().factor / back).toFixed(3));
+      M.record.injuries = 0; rl.feuds = { 'hero:Mark': { key: 'hero:Mark', name: 'Mark', house: 0, wins: 4, losses: 0, last: S.turn, loc: j } };
+      check(near(f().factor / base, 1 - X.upperHand) && f().labels.includes('Upper hand'), 'tactical rival upper hand ×' + (f().factor / base).toFixed(3));
+      rl.feuds = {}; M.bonds = { Braxton: 4 };
+      let lord = t.units.find(x => x.hero === 'Mark'); t.units.push({ ...lord, id: 'traitProbe', hero: 'Braxton', x: -9, y: -9 });
+      check(traitComradesOnField(t, 0) && f().labels.includes('Sworn comrades'), 'sworn comrades on the field');
+      t.units = t.units.filter(x => x.id !== 'traitProbe'); M.bonds = {};
+      for (let w of t.units) if (w.side === 1) w.n = 0;
+      finishTactical(true); await hm.wait(400); document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
+      check(S.tactical === null, 'battle did not end');
+      check(M.rivalries[key]?.wins === 1 && rl.feuds?.['hero:Mark']?.losses === 1, 'battle did not record the rivalry on both sides');
+    }
+    // Seasons run with traits on every rival lord.
+    for (let l of Object.values(S.rivalLords)) l.losses = Math.max(l.losses || 0, 5);
+    let errs = await hm.seasons(3);
+    check(!errs.length, errs.join('; '));
+    let all = [...Object.values(S.heroes), ...Object.values(S.rivalLords)], withTraits = all.filter(L => lordTraits(L).length).length;
+    for (let L of Object.values(S.heroes)) traitPanel(L);
+    return { bad, withTraits, all: all.length };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `${res.withTraits} of ${res.all} lords with traits after the test`;
+});
+
 // ---------- 6. Troop reserves keep XP and cost half pay ----------
 // ---------- DEV-047. The campaign can be won (crowned) and lost (fallen) ----------
 check('campaign victory and defeat', async () => {
