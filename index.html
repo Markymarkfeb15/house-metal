@@ -3988,9 +3988,10 @@ function validatePlayerPlan(t){let pl=t?.playerPlan;if(!pl)return null;if(!BATTL
  for(let id of Object.keys(pl.fallback))if(!ids.has(id))delete pl.fallback[id];
  let taken={};for(let j of Object.values(pl.jobs))if(j?.job==='guardUnit'&&j.target?.id!=null)taken[j.target.id]=true;
  for(let u of mine){let j=pl.jobs[u.id],info=regimentJobInfo(j?.job),ok=!!j&&bpJobFits(info,u);
-  if(ok&&info.target==='tile'&&!bpTileOk(t,j.target))ok=false;
-  if(ok&&info.target==='tile?'&&j.target&&!bpTileOk(t,j.target))j.target=null;
-  if(ok&&info.target==='unit'){let f=t.units.find(v=>v.id===j.target?.id);if(!f||f.side!==0||f.n<=0||f.id===u.id)ok=false}
+  // A bad target is dropped. A job the player set by hand then waits for a new target; the steward's job goes back to the plan's default.
+  if(ok&&(info.target==='tile'||info.target==='tile?')&&j.target&&!bpTileOk(t,j.target))j.target=null;
+  if(ok&&info.target==='tile'&&!j.target&&!j.byHand)ok=false;
+  if(ok&&info.target==='unit'){let f=t.units.find(v=>v.id===j.target?.id);if(!f||f.side!==0||f.n<=0||f.id===u.id){j.target=null;if(!j.byHand)ok=false}}
   if(ok&&info.target==='lord'){if(!lord)ok=false;else j.target={id:lord.id}}
   if(ok&&info.target==='round')j.round=Math.max(2,Math.min(5,Math.round(Number(j.round)||BP_RESERVE_ROUND)));
   if(!ok)pl.jobs[u.id]=bpDefaultJob(t,plan,u,taken);

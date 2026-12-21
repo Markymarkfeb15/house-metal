@@ -434,7 +434,9 @@ check('battle plans: steward and plan data', async () => {
       c.playerPlan.jobs[moved.id] = { job: 'take', target: { x: bad1.x, y: bad1.y }, round: null, byHand: true };
       gone.n = 0; validatePlayerPlan(c);
       if (c.playerPlan.jobs[gone.id]) bad.push('a destroyed regiment kept its job');
-      let j = c.playerPlan.jobs[moved.id]; if (!j || (j.job === 'take' && !bpTileOk(c, j.target))) bad.push('a target on water, a wall or off the map was kept');
+      let j = c.playerPlan.jobs[moved.id]; if (!j || (j.target && !bpTileOk(c, j.target))) bad.push('a target on water, a wall or off the map was kept');
+      if (j?.job !== 'take') bad.push('a job set by hand should wait for a new target, not be replaced');
+      let steward = melee[2]; if (steward) { c.playerPlan.jobs[steward.id] = { job: 'take', target: { x: bad1.x, y: bad1.y }, round: null, byHand: false }; validatePlayerPlan(c); if (c.playerPlan.jobs[steward.id].job === 'take') bad.push('a steward job with a bad target should go back to the plan default') }
     } else bad.push('not enough melee regiments for the repair test');
     // The plan is saved with the battle: change it, save, and the reload must bring back the same plan.
     t.playerPlan.planId = 'storm'; let first = mine.find(u => BP_MELEE.includes(u.type)); if (first) t.playerPlan.jobs[first.id] = { job: 'reserve', target: null, round: 4, byHand: true };
