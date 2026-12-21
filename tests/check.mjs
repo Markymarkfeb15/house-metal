@@ -396,6 +396,62 @@ check('regiments add up', async () => {
   return '20 seasons, helper operations and exact save/reload';
 });
 
+// ---------- Backlog #16, ticket 14. Battle plans: plan presets, regiment jobs and the steward's plan ----------
+check('battle plans: steward and plan data', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), bad = [];
+    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
+    if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
+    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
+    let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
+    if (!t.playerPlan) return { bad: ['a new battle has no plan'] };
+    let mine = bpPlanUnits(t);
+    for (let u of mine) {
+      let j = t.playerPlan.jobs[u.id];
+      if (!j || !bpJobFits(regimentJobInfo(j.job), u)) bad.push('regiment ' + u.id + ' has no fitting job');
+      if (!FALLBACK_RULES.some(r => r.id === t.playerPlan.fallback[u.id])) bad.push('regiment ' + u.id + ' has no fallback rule');
+    }
+    if (BATTLE_PLANS.some(p => p.text.length >= 60)) bad.push('a plan text is 60 characters or longer');
+    const copy = () => JSON.parse(JSON.stringify(t));
+    const types = (c, side, list) => c.units.filter(u => u.side === side && !u.hero).forEach((u, k) => { u.type = list[k % list.length] });
+    const want = (name, c, id) => { let a = stewardPlan(c), b = stewardPlan(c); if (a.planId !== id) bad.push(name + ': steward picked ' + a.planId + ', expected ' + id); if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(name + ': steward plan is not the same twice') };
+    let c = copy(); c.defensive = true; c.mission = { kind: 'standard', points: [] }; want('defensive battle', c, 'hold');
+    c = copy(); c.field = true; c.mission = { kind: 'standard', points: [] }; types(c, 0, [0, 1]); types(c, 1, [0, 1]); want('field battle', c, 'advance');
+    c = copy(); c.castle = 3; c.mission = { kind: 'keep', points: [] }; want('castle assault', c, 'hold');
+    c = copy(); c.mission = { kind: 'standard', points: [] }; types(c, 0, [3, 0, 1]); types(c, 1, [0]); c.units.filter(u => u.side === 1).forEach(u => { u.n = 1 }); want('army with cavalry', c, 'flank');
+    let cav = stewardPlan(c); if (bpPlanUnits(c).some(u => u.type === 3 && cav.jobs[u.id].job !== 'flank')) bad.push('flank plan: cavalry should sweep a flank');
+    c = copy(); c.mission = { kind: 'standard', points: [] }; types(c, 0, [0, 2, 1]); types(c, 1, [3, 0]); want('army without cavalry', c, 'screen');
+    let sc = stewardPlan(c); if (!bpPlanUnits(c).some(u => u.type === 1 && sc.jobs[u.id].job === 'guardUnit')) bad.push('screen plan: no spearmen guard the archers');
+    c = copy(); let spot = allBattleCells(c).find(p => scenarioPassable(c, p.x, p.y) && !c.units.some(u => u.n > 0 && u.x === p.x && u.y === p.y));
+    c.mission = { kind: 'hold', points: [spot], held: 0, limit: 5, claimed: [] }; types(c, 0, [0, 1]); want('hold mission', c, 'hold');
+    let hp = stewardPlan(c); if (!Object.values(hp.jobs).some(j => j.job === 'hold' && j.target?.x === spot.x && j.target?.y === spot.y)) bad.push('hold mission: no regiment holds the marked point');
+    // validatePlayerPlan: a destroyed regiment loses its job; a target that can't be stood on is repaired.
+    c = copy(); c.playerPlan = stewardPlan(c); let melee = bpPlanUnits(c).filter(u => BP_MELEE.includes(u.type));
+    if (melee.length >= 2) {
+      let [gone, moved] = melee; let bad1 = allBattleCells(c).find(p => !scenarioPassable(c, p.x, p.y)) || { x: -3, y: -3 };
+      c.playerPlan.jobs[moved.id] = { job: 'take', target: { x: bad1.x, y: bad1.y }, round: null, byHand: true };
+      gone.n = 0; validatePlayerPlan(c);
+      if (c.playerPlan.jobs[gone.id]) bad.push('a destroyed regiment kept its job');
+      let j = c.playerPlan.jobs[moved.id]; if (!j || (j.job === 'take' && !bpTileOk(c, j.target))) bad.push('a target on water, a wall or off the map was kept');
+    } else bad.push('not enough melee regiments for the repair test');
+    // The plan is saved with the battle: change it, save, and the reload must bring back the same plan.
+    t.playerPlan.planId = 'storm'; let first = mine.find(u => BP_MELEE.includes(u.type)); if (first) t.playerPlan.jobs[first.id] = { job: 'reserve', target: null, round: 4, byHand: true };
+    validatePlayerPlan(t); save();
+    return { bad, plan: JSON.stringify(t.playerPlan) };
+  });
+  if (res.plan) {
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+    const after = await page.evaluate(() => S.tactical?.playerPlan ? JSON.stringify(S.tactical.playerPlan) : null);
+    if (after !== res.plan) res.bad.push('the plan changed after a reload during deployment');
+  }
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
 check('personal lord quests', async () => {
   const { ctx, page, problems } = await openGame();
