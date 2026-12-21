@@ -12,6 +12,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - a new campaign starts correctly for every playable house
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
+- battle plans: new battles have plan and fighter version flags, while an in-progress old battle keeps its existing rules
 - every research option changes the number it promises, and every building level changes something in play (including Stables and Mage tower recruit sizes and the extra Barracks training slots), and rival houses build and use them too
 - no building is raised above its castle (Stables and Mage towers need a level 2 castle), and castles reach level 6
 - second castles: founded at seat level 4 (another at 6), work as full castles up to the seat's level, cost 15% more, and rival houses found them too

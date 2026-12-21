@@ -314,6 +314,31 @@ check('tactical battle flow', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- Backlog #16. Battle plans: new battle flags and legacy battles ----------
+check('battle plans', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), bad = [];
+    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
+    if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
+    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
+    let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
+    if (t.planVersion !== 1 || bpPlanBattle(t) !== true) bad.push('new battle is not marked as a plan battle');
+    if (t.fighterVersion !== 0 || bpFighterBattle(t) !== false) bad.push('new battle should still use soldier counts');
+    const legacy = JSON.parse(JSON.stringify(t));
+    delete legacy.planVersion;
+    delete legacy.fighterVersion;
+    if (bpPlanBattle(legacy) !== false || bpFighterBattle(legacy) !== false) bad.push('unversioned battle must keep its old rules');
+    battleSetup(legacy);
+    if ('planVersion' in legacy || 'fighterVersion' in legacy) bad.push('setup added flags to an in-progress old battle');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
 check('personal lord quests', async () => {
   const { ctx, page, problems } = await openGame();
