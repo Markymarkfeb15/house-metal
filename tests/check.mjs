@@ -57,6 +57,8 @@ const HELPERS = `window.hm={
  wait:ms=>new Promise(z=>setTimeout(z,ms)),
  async confirm(){await hm.wait(150);let b=document.getElementById('hmNoticeConfirm');if(document.getElementById('hmNoticeDialog')?.open)b.click();await hm.wait(150)},
  async newCampaign(h){S.tactical=null;switchCampaign(h,true);await hm.confirm();await hm.wait(900);return S.playerHouse},
+ regimentProblems(){let bad=[],ids=new Set();for(let h of [...S.p,...S.armies]){if(!Array.isArray(h.regiments)){bad.push(h.name+' has no regiment list');continue}let totals=unitNames.map(()=>0),sizes=unitNames.map(()=>0),xp=unitNames.map(()=>0),hp=unitNames.map(()=>0);for(let r of h.regiments){if(!/^r[1-9][0-9]*$/.test(r.id)||ids.has(r.id)||Number(r.id.slice(1))>S.regimentSerial)bad.push(h.name+' invalid or duplicate regiment ID '+r.id);ids.add(r.id);if(!Number.isInteger(r.type)||r.type<0||r.type>=unitNames.length){bad.push(h.name+' invalid regiment type');continue}if(!Number.isFinite(r.hp)||!Number.isFinite(r.maxHp)||r.hp<=0||r.hp>r.maxHp||!Number.isFinite(r.xp)||r.xp<0||r.xp>100)bad.push(h.name+' invalid regiment health/XP');totals[r.type]+=regimentSoldiers(r);sizes[r.type]++;hp[r.type]+=r.hp;xp[r.type]+=r.hp*r.xp}for(let k=0;k<unitNames.length;k++){if(Math.abs(totals[k]-h.units[k])>sizes[k]+1e-7)bad.push(h.name+' '+unitNames[k]+': '+totals[k]+' regiment soldiers vs '+h.units[k]);if(hp[k]&&Math.round(xp[k]/hp[k])!==Math.round(veteranValue(h,k)))bad.push(h.name+' '+unitNames[k]+' veteran XP mismatch')}}return bad},
+ regimentSnapshot(){return JSON.stringify({serial:S.regimentSerial,p:S.p.map(p=>p.regiments),armies:S.armies.map(a=>[a.id,a.regiments])})},
  async seasons(n){let errs=[];for(let k=0;k<n;k++){try{if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1)}catch(e){errs.push('council: '+e.message)}try{if(pendingDefense())resolveDefense('auto')}catch(e){errs.push('defense: '+e.message)}if(S.tactical)S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});let before=S.turn;try{let r=advance();if(r?.then)await Promise.race([r,hm.wait(6000)])}catch(e){errs.push('advance: '+e.message)}await hm.wait(80);if(S.turn===before){try{if(pendingDefense())resolveDefense('auto');if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1);document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});advance()}catch(e){errs.push('retry: '+e.message)}await hm.wait(80)}}return errs}
 }`;
 
@@ -337,6 +339,61 @@ check('battle plans', async () => {
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- Backlog #16. Regiments mirror soldier counts, persist, and keep veteran XP ----------
+check('regiments add up', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const near = (a,b) => Math.abs(a-b)<1e-7;
+    // Exercise every helper independently, without changing the campaign's armies or garrisons.
+    const a = {units:[95,0,0,0,0,0,0],regimentXP:[24,0,0,0,0,0,0]}, b = {units:unitNames.map(()=>0),b:[],army:0};
+    let rs = regimentsOf(a), [first,second,last] = rs;
+    check(rs.length===3&&first.hp===100&&second.hp===100&&near(last.hp,37.5)&&rs.every(r=>r.xp===24), 'initial split or veteran XP');
+    let ids = rs.map(r=>r.id).join(',');
+    ensureRegiments(a); check(a.regiments.map(r=>r.id).join(',')===ids, 'unchanged count replaced IDs');
+    a.units[0]=130; ensureRegiments(a);
+    let extra=a.regiments.find(r=>!ids.split(',').includes(r.id));
+    check(last.hp===100&&extra&&near(extra.hp,25)&&a.regiments.length===4, 'increased count did not heal before adding');
+    a.units[0]=115; ensureRegiments(a);
+    check(!a.regiments.includes(extra)&&near(first.hp,87.5)&&second.hp===100&&last.hp===100, 'decreased count did not remove most wounded first and break ties by ID');
+    a.regimentXP[0]=45; ensureRegiments(a); check(a.regiments.every(r=>r.xp===45), 'direct veteran XP change not mirrored');
+    let r=regimentAdd(a,1,120,90,30);
+    check(r&&r.maxHp===120&&r.hp===90&&r.xp===30&&a.units[1]===41, 'regimentAdd');
+    regimentHeal(a,r.id,100); check(r.hp===120&&a.units[1]===54, 'regimentHeal cap');
+    regimentDamage(a,r.id,20); check(r.hp===100&&a.units[1]===45, 'regimentDamage');
+    let prior=regimentAdd(b,1,100,100,10);
+    regimentMove(a,b,r.id); check(a.units[1]===0&&b.units[1]===90&&b.army===90&&b.regiments.includes(r)&&r.hp===100&&r.xp===30&&veteranValue(b,1)===20, 'regimentMove did not retain ID/health/XP or update totals');
+    ensureRegiments(b); check(r.xp===30&&prior.xp===10, 'mixed XP lost on no-op sync');
+    regimentRemove(b,prior.id); check(b.units[1]===45&&b.army===45&&veteranValue(b,1)===30, 'regimentRemove');
+    regimentDamage(b,r.id,1000); check(b.units[1]===0&&b.army===0&&b.regiments.length===0, 'destroyed regiment not removed');
+    // Twenty actual seasons, with predictable dice and the player allied so the campaign can play on.
+    S.difficulty='hard'; for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';
+    drawAiSeed=()=> (S.turn*7907+13)%99991+1; render=()=>{};
+    let start=S.turn;
+    bad.push(...hm.regimentProblems().slice(0,10));
+    for(let k=0;k<20;k++){
+      let before=S.turn,errs=await hm.seasons(1);
+      if(errs.length)bad.push(...errs);
+      check(S.turn===before+1,'season '+k+' did not advance');
+      let errors=hm.regimentProblems();if(errors.length)bad.push('season '+S.turn+': '+errors.slice(0,5).join(' | '));
+    }
+    check(S.turn===start+20,'did not complete 20 seasons');
+    check(save(),'campaign save failed');
+    return {bad,snapshot:hm.regimentSnapshot(),turn:S.turn,storage:{'metal-v1':localStorage.getItem('metal-v1'),[campaignSlot(0)]:localStorage.getItem(campaignSlot(0))}};
+  });
+  await ctx.close();
+  expect(!problems.length,problems.join(' | '));
+  expect(!res.bad.length,res.bad.slice(0,10).join(' | '));
+  const again=await openGame(res.storage);
+  const reloaded=await again.page.evaluate(()=>({snapshot:hm.regimentSnapshot(),turn:S.turn,bad:hm.regimentProblems()}));
+  await again.ctx.close();
+  expect(!again.problems.length,again.problems.join(' | '));
+  expect(!reloaded.bad.length,reloaded.bad.slice(0,10).join(' | '));
+  expect(reloaded.turn===res.turn&&reloaded.snapshot===res.snapshot,'regiment IDs, health, XP or serial changed on save/reload');
+  return '20 seasons, helper operations and exact save/reload';
 });
 
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
@@ -1525,8 +1582,12 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
         if (!after || after.name !== 'Mordren Hollow' || after.level !== before.level || (before.xp != null && after.xp !== before.xp) || S.heroes['Edwin Marlowe']) lords.push('Mordren Hollow (migration did not retain identity/progress)');
         if (S.armies.some(a => a.commander === 'Edwin Marlowe')) lords.push('Mordren Hollow (stale army commander)');
       }
+      let regiments = hm.regimentProblems(), changedCounts=[];
+      for (let [i,p] of old.p.entries()) if(JSON.stringify(p.units)!==JSON.stringify(S.p[i]?.units)) changedCounts.push(p.name);
+      for (let a of old.armies) if(JSON.stringify(a.units)!==JSON.stringify(S.armies.find(b=>b.id===a.id)?.units)) changedCounts.push(a.name+' ('+a.id+')');
       let errs = await hm.seasons(1);
-      return { house: S.playerHouse, schema: S.factionSchema, turn: [old.turn, S.turn], moved, lords, errs };
+      regiments.push(...hm.regimentProblems());
+      return { house: S.playerHouse, schema: S.factionSchema, turn: [old.turn, S.turn], moved, lords, errs, regiments, changedCounts };
     }, { old: fx.save, h });
     await ctx.close();
     expect(!problems.length, problems.join(' | '));
@@ -1534,6 +1595,8 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
     expect(res.schema === 5, `schema ${res.schema}`);
     expect(!res.moved.length, `province owners changed: ${res.moved.slice(0, 5).join(', ')}`);
     expect(!res.lords.length, `lords lost: ${res.lords.join(', ')}`);
+    expect(!res.changedCounts.length, 'legacy soldier counts changed: '+res.changedCounts.slice(0,8).join(', '));
+    expect(!res.regiments.length, 'legacy regiment migration: '+res.regiments.slice(0,8).join(' | '));
     expect(!res.errs.length, res.errs.join(' | '));
     return `from v${fx.version}, turn ${res.turn[0]} → ${res.turn[1]}`;
   });
