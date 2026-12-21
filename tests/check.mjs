@@ -454,6 +454,66 @@ check('battle plans: steward and plan data', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- Backlog #16, ticket 15. Battle plans: the plan screen during deployment ----------
+check('battle plans: plan screen', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), bad = [];
+    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
+    if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
+    A.units[0] = Math.max(A.units[0], 60); A.units[1] = Math.max(A.units[1], 60);
+    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
+    let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
+    renderTactical(); await hm.wait(100);
+    const panel = () => document.getElementById('battlePlanPanel');
+    const chip = text => [...panel().querySelectorAll('button')].find(b => b.textContent.trim() === text);
+    if (!panel() || panel().hidden) return { bad: ['the plan panel is not shown during deployment'] };
+    for (const p of BATTLE_PLANS) { let b = chip(p.name); if (!b) { bad.push('no chip for ' + p.name); continue } b.click(); await hm.wait(30); if (t.playerPlan.planId !== p.id) bad.push('picking ' + p.name + ' did not set the plan') }
+    let melee = bpPlanUnits(t).filter(u => [0, 1, 5, 6].includes(u.type));
+    if (melee.length < 3) return { bad: bad.concat(['need 3 melee regiments, have ' + melee.length]) };
+    let [a, b, c] = melee;
+    // A 'take' job with a square as its target.
+    selectedUnit = a.id; renderTactical(); chip('Take this ground')?.click(); await hm.wait(30);
+    if (t.playerPlan.jobs[a.id]?.job !== 'take') bad.push('the take job was not set');
+    if (bpTargetMode?.unitId !== a.id) bad.push('choosing a take job did not ask for a target');
+    let spot = allBattleCells(t).find(p => bpTileOk(t, p) && !t.zones[0].includes(p.x + ',' + p.y)) || allBattleCells(t).find(p => bpTileOk(t, p));
+    await battleTap(spot.x, spot.y); await hm.wait(30);
+    let ja = t.playerPlan.jobs[a.id]; if (ja?.target?.x !== spot.x || ja?.target?.y !== spot.y) bad.push('tapping a square did not set the take target');
+    // A 'guard a regiment' job with another regiment as its target.
+    selectedUnit = b.id; renderTactical(); chip('Guard a regiment')?.click(); await hm.wait(30);
+    await battleTap(c.x, c.y); await hm.wait(30);
+    if (t.playerPlan.jobs[b.id]?.target?.id !== c.id) bad.push('tapping a regiment did not set the guard target');
+    if (bpTargetMode) bad.push('target mode stayed on after a target was set');
+    // Jobs set by hand survive a change of plan; the map shows arrows and letters.
+    chip('Hold the line')?.click(); await hm.wait(30);
+    if (t.playerPlan.jobs[a.id]?.job !== 'take' || t.playerPlan.jobs[b.id]?.job !== 'guardUnit') bad.push('a new plan replaced jobs set by hand');
+    let overlay = document.querySelector('#battleGrid .planOverlay');
+    if (!overlay) bad.push('no plan overlay on the map');
+    else { if (overlay.querySelectorAll('line.planArrow').length < 2) bad.push('fewer than 2 arrows on the map'); if (overlay.querySelectorAll('.planBadge').length !== bpPlanUnits(t).filter(u => u.x >= 0).length) bad.push('not every regiment has a job letter') }
+    if (document.getElementById('battleGrid').children[0] !== tacticalTile(0, 0) || !tacticalTile(0, 0)?.classList.contains('tile')) bad.push('the overlay disturbed the grid squares');
+    // The steward's plan resets everything; then set the two jobs again for the reload test.
+    let steward = [...panel().querySelectorAll('button')].find(x => x.classList.contains('planSteward')); steward?.click(); await hm.wait(30);
+    if (Object.values(t.playerPlan.jobs).some(j => j.byHand)) bad.push("the steward's plan did not reset jobs set by hand");
+    bpSetJob(a.id, 'take'); await battleTap(spot.x, spot.y); bpSetJob(b.id, 'guardUnit'); await battleTap(c.x, c.y); await hm.wait(30);
+    // A battle without planVersion shows no plan screen.
+    let keep = t.planVersion; delete t.planVersion; renderTactical(); await hm.wait(30);
+    if (!panel().hidden || document.querySelector('#battleGrid .planOverlay')) bad.push('an old battle shows the plan screen');
+    t.planVersion = keep; renderTactical(); save();
+    return { bad, plan: JSON.stringify(t.playerPlan) };
+  });
+  if (res.plan) {
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+    const after = await page.evaluate(async () => { if (!S.tactical) return null; renderTactical(); await new Promise(r => setTimeout(r, 100)); return { plan: JSON.stringify(S.tactical.playerPlan), arrows: document.querySelectorAll('#battleGrid .planOverlay line.planArrow').length, shown: !document.getElementById('battlePlanPanel').hidden } });
+    if (!after) res.bad.push('the battle was gone after a reload');
+    else { if (after.plan !== res.plan) res.bad.push('the plan changed after a reload'); if (after.arrows < 2) res.bad.push('the arrows were gone after a reload'); if (!after.shown) res.bad.push('the plan panel was gone after a reload') }
+  }
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
 check('personal lord quests', async () => {
   const { ctx, page, problems } = await openGame();
