@@ -286,6 +286,10 @@ check('tactical battle flow', async () => {
     if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
     A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
     let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
+    for (let side of [0, 1]) { let dir = side ? t.opposite : t.direction, own = t.units.filter(u => u.side === side && !u.waiting), front = Math.max(...own.map(u => battleDepth(t, u, dir)));
+      let lords = own.filter(u => (u.hero && !u.officerArmyId) || u.brigandLeader || u.id === t.rivalCommandId);
+      if (side === 0 && !lords.some(u => u.hero === 'Mark')) bad.push('lord missing');
+      for (let u of lords) if (battleDepth(t, u, dir) !== front) bad.push((side ? 'enemy' : 'player') + ' lord not deployed in the front rank'); }
     beginEngagement(); await hm.wait(300);
     if (t.deploying) bad.push('still deploying');
     let lord = t.units.find(u => u.hero === 'Mark'); selectedUnit = lord.id; renderTactical(); await hm.wait(200);
