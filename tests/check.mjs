@@ -37,6 +37,15 @@ const URL_BASE = `http://127.0.0.1:${server.address().port}/index.html`;
 const browser = await playwright.chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
 
 // Every check gets a fresh browser context (empty storage). Page errors and native dialogs fail the check.
+// Saves a 430x900 screenshot to tests/out (kept as the "screenshots" artifact on GitHub). On GitHub it also prints a small JPEG copy
+// to the log as one "SCREENSHOT <name> <base64>" line, so the picture can be read back without downloading the artifact.
+async function saveShot(page, name, problems) {
+  try {
+    fs.mkdirSync(path.join(root, 'tests', 'out'), { recursive: true });
+    await page.screenshot({ path: path.join(root, 'tests', 'out', name) });
+    if (process.env.GITHUB_ACTIONS) console.log('SCREENSHOT ' + name.replace(/\.png$/, '.jpg') + ' ' + (await page.screenshot({ type: 'jpeg', quality: 70 })).toString('base64'));
+  } catch (e) { problems.push('screenshot ' + name + ': ' + e.message) }
+}
 async function openGame(seed) {
   const ctx = await browser.newContext({ viewport: { width: 430, height: 900 } });
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
@@ -57,7 +66,11 @@ const HELPERS = `window.hm={
  wait:ms=>new Promise(z=>setTimeout(z,ms)),
  async confirm(){await hm.wait(150);let b=document.getElementById('hmNoticeConfirm');if(document.getElementById('hmNoticeDialog')?.open)b.click();await hm.wait(150)},
  async newCampaign(h){S.tactical=null;switchCampaign(h,true);await hm.confirm();await hm.wait(900);return S.playerHouse},
- async seasons(n){let errs=[];for(let k=0;k<n;k++){try{if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1)}catch(e){errs.push('council: '+e.message)}try{if(pendingDefense())resolveDefense('auto')}catch(e){errs.push('defense: '+e.message)}if(S.tactical)S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});let before=S.turn;try{let r=advance();if(r?.then)await Promise.race([r,hm.wait(6000)])}catch(e){errs.push('advance: '+e.message)}await hm.wait(80);if(S.turn===before){try{if(pendingDefense())resolveDefense('auto');if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1);document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});advance()}catch(e){errs.push('retry: '+e.message)}await hm.wait(80)}}return errs}
+ fixtureRoster(holder,weights,xp=[]){holder.regiments=legacyRosterFromWeights(weights,xp);return holder},
+ setTypeWeight(holder,k,n){let keep=regimentsOf(holder).filter(r=>r.type!==k);holder.regiments=keep.concat(legacyRosterFromWeights(unitNames.map((_,i)=>i===k?n:0)));return holder},
+ regimentProblems(){let bad=[],ids=new Set();for(let h of regimentHolders()){if(!Array.isArray(h.regiments)){bad.push(h.name+' has no regiment list');continue}if('units' in h||'army' in h||'regimentXP' in h)bad.push(h.name+' has a legacy roster field');for(let r of h.regiments){if(!/^r[1-9][0-9]*$/.test(r.id)||ids.has(r.id)||Number(r.id.slice(1))>S.regimentSerial)bad.push(h.name+' invalid or duplicate regiment ID '+r.id);ids.add(r.id);if(!Number.isInteger(r.type)||r.type<0||r.type>=unitNames.length)bad.push(h.name+' invalid regiment type');if(!Number.isFinite(r.hp)||!Number.isFinite(r.maxHp)||r.hp<=0||r.hp>r.maxHp||!Number.isFinite(r.xp)||r.xp<0||r.xp>100)bad.push(h.name+' invalid regiment health/XP')}}return bad},
+ regimentSnapshot(){return JSON.stringify({serial:S.regimentSerial,p:S.p.map(p=>p.regiments),armies:S.armies.map(a=>[a.id,a.regiments])})},
+ async seasons(n){let errs=[];for(let k=0;k<n;k++){try{if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1)}catch(e){errs.push('council: '+e.message)}try{if(pendingDefense())await resolveDefense('auto')}catch(e){errs.push('defense: '+e.message)}if(S.tactical)S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});let before=S.turn;try{let r=advance();if(r?.then)await Promise.race([r,hm.wait(6000)])}catch(e){errs.push('advance: '+e.message)}await hm.wait(80);if(S.turn===before){try{if(pendingDefense())await resolveDefense('auto');if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1);document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});advance()}catch(e){errs.push('retry: '+e.message)}await hm.wait(80)}}return errs}
 }`;
 
 const checks = [];
@@ -153,11 +166,11 @@ for (const [label, house] of [['Metal', 0], ['Shade', 14]]) {
       let before = S.p.map(q => q.b.slice()), start = S.turn, errs = await hm.seasons(n), bad = [];
       S.p.forEach((q, i) => q.b.forEach((lv, k) => { if (k && lv > (before[i][k] || 0) && buildingCastleNeed(k, lv) > territoryCastleLevel(q)) bad.push(houses[q.owner] + ' raised ' + buildings[k][0] + ' to ' + lv + ' above its castle at ' + q.name) }));
       for (const a of S.armies) {
-        if (a.units.some(x => !Number.isFinite(x) || x < 0)) bad.push('bad troop count in ' + a.name);
+        if (a.regiments.some(r => !Number.isFinite(r.hp) || r.hp <= 0)) bad.push('bad troop count in ' + a.name);
         if (!S.p[a.loc]) bad.push('army off map ' + a.name);
-        if (a.aiOfficer) { let info = officerRankInfo(a.aiOfficer), types = a.units.filter(x => x > 0).length; if (armySize(a) > info.soldiers || types > info.cap) bad.push(a.name + ' over officer cap'); }
+        if (a.aiOfficer) { let info = officerRankInfo(a.aiOfficer), types = new Set(a.regiments.map(r=>r.type)).size; if (regimentCount(a) > info.regiments || types > info.cap) bad.push(a.name + ' over officer cap'); }
       }
-      for (const p of S.p) { if (!(p.owner >= 0 && p.owner <= NEUTRAL)) bad.push('bad owner at ' + p.name); if (p.units.some(x => !Number.isFinite(x) || x < 0)) bad.push('bad garrison at ' + p.name); }
+      for (const p of S.p) { if (!(p.owner >= 0 && p.owner <= NEUTRAL)) bad.push('bad owner at ' + p.name); if (p.regiments.some(r => !Number.isFinite(r.hp) || r.hp <= 0)) bad.push('bad garrison at ' + p.name); }
       if (!Number.isFinite(S.gold)) bad.push('gold is ' + S.gold);
       return { turns: S.turn - start, errs, bad: bad.slice(0, 5), own: S.p.filter(p => p.owner === 0).length };
     }, { house, n: SEASONS });
@@ -198,13 +211,13 @@ check('long AI campaign', async () => {
         if (ids.has(a.id)) note(t, 'two armies with id ' + a.id); ids.add(a.id);
         if (!S.p[a.loc]) note(t, a.name + ' is off the map');
         if (!(a.owner >= 0 && a.owner <= NEUTRAL)) note(t, a.name + ' has owner ' + a.owner);
-        if (a.units.some(x => !Number.isFinite(x) || x < 0)) note(t, a.name + ' has a bad troop count');
-        if (armySize(a) <= 0) note(t, a.name + ' has no troops');
+        if (a.regiments.some(r => !Number.isFinite(r.hp) || r.hp <= 0)) note(t, a.name + ' has a bad troop count');
+        if (forceWeight(a) <= 0) note(t, a.name + ' has no troops');
         if (a.owner > 0 && a.owner < NEUTRAL && !S.p.some(p => p.owner === a.owner)) note(t, a.name + ' belongs to a fallen house');
       }
       for (const p of S.p) {
         if (!(p.owner >= 0 && p.owner <= NEUTRAL)) note(t, p.name + ' has owner ' + p.owner);
-        if (p.units.some(x => !Number.isFinite(x) || x < 0)) note(t, p.name + ' has a bad garrison');
+        if (p.regiments.some(r => !Number.isFinite(r.hp) || r.hp <= 0)) note(t, p.name + ' has a bad garrison');
         if (!(p.pop >= 0) || p.prosperity < 0 || p.prosperity > 100 || p.morale < 0 || p.morale > 100) note(t, p.name + ' pop/prosperity/morale out of range');
       }
       for (let h = 1; h < NEUTRAL; h++) if (!(S.rivalTreasury[h] >= 0 && Number.isFinite(S.rivalTreasury[h]))) note(t, 'house ' + h + ' treasury ' + S.rivalTreasury[h]);
@@ -257,7 +270,7 @@ check('landscape repaints after the season', async () => {
     if (paints) bad.push('a change of owner repainted the landscape');
     if (mapFrameCache.key === tint) bad.push('a change of owner did not recolour the map');
     S.p[i].owner = was; draw();
-    if (campaignDepth().council) resolveWarCouncil(0); if (pendingDefense()) resolveDefense('auto');
+    if (campaignDepth().council) resolveWarCouncil(0); if (pendingDefense()) await resolveDefense('auto');
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     let turn = S.turn, t0 = performance.now(); advance(); let ms = performance.now() - t0, during = paints;
     if (S.turn !== turn + 1) bad.push('the season did not end');
@@ -286,6 +299,7 @@ check('tactical battle flow', async () => {
     if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
     A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
     let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
+    t.planMode = 'manual'; // this check drives the manual controls, as in direct command
     beginEngagement(); await hm.wait(300);
     if (t.deploying) bad.push('still deploying');
     let lord = t.units.find(u => u.hero === 'Mark'); selectedUnit = lord.id; renderTactical(); await hm.wait(200);
@@ -312,6 +326,1378 @@ check('tactical battle flow', async () => {
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// BP13: the battle presentation uses HP, without rounding the actual fighter records.
+check('battle health labels and forecast', async () => {
+  const {ctx,page,problems}=await openGame();
+  const start=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(300);
+    let t=S.tactical;if(!t)return {bad:['no battle']};
+    t.planMode='manual';beginEngagement();await hm.wait(100);
+    let u=alive(t).find(x=>x.side===0&&bpRegimentUnit(t,x)&&!x.officerArmyId);
+    u.n=Math.min(u.max,66.66666666666667);let hp=u.n;
+    await battleTap(u.x,u.y);await hm.wait(100);
+    let dialog=document.getElementById('tactical'),tile=tacticalTile(u.x,u.y),piece=tile.querySelector('.piece'),bad=[];
+    if(u.n!==hp)bad.push('selection rounded actual health');
+    if(!document.getElementById('battleSelection').innerText.includes(battleHealthPair(t,u)))bad.push('selection does not show current / maximum HP');
+    if(piece.querySelectorAll('.battleSprite').length!==1||piece.querySelectorAll('.battleHealth').length!==1)bad.push('regiment should have one figure and one health bar');
+    if(!/^\d+(?:\.\d?k)?$/.test(piece.querySelector(':scope>small')?.innerText||'')||piece.querySelector(':scope>small').innerText.length>5)bad.push('grid health is not compact');
+    if(piece.querySelector('.battleHealth').getAttribute('aria-label')!=='Health '+battleHealthPair(t,u))bad.push('health bar has no readable health label');
+    if(/soldiers?/i.test(dialog.textContent))bad.push('soldier wording in selection');
+    if(!document.getElementById('battleTileInfo').innerText.includes(battleHealthPair(t,u)))bad.push('visible selection readout lacks health pair');
+    if(!document.getElementById('unitPicker').innerText.includes(battleHealthPair(t,u)))bad.push('roster missing health pair');
+    return {bad};
+  });
+  await page.locator('#battleTileInfo').scrollIntoViewIfNeeded();
+  await saveShot(page,'ticket13-selection.png',problems);
+  await page.locator('#tacticalZoomButton').click();
+  await page.evaluate(()=>{let u=S.tactical.units.find(u=>u.id===selectedUnit);if(u)focusBattleCell(u.x,u.y)});
+  await page.locator('#battlePan').scrollIntoViewIfNeeded();
+  await saveShot(page,'ticket13-grid.png',problems);
+  await page.locator('#tacticalZoomButton').click();
+  const after=await page.evaluate(async()=>{
+    let t=S.tactical,bad=[];if(!t)return {bad:['battle missing']};
+    t.planMode='manual';beginEngagement();await hm.wait(100);
+    let u=alive(t).find(x=>x.side===0&&bpRegimentUnit(t,x)&&!x.officerArmyId&&lordMinRange(t,x)<=1),v=alive(t).find(x=>x.side===1&&!x.hero&&!x.brigandLeader);
+    if(!u||!v)return {bad:['need two nearby fighters']};
+    // Fixture positions make a real single-tap forecast deterministically reachable.
+    let cells=allBattleCells(t).filter(p=>scenarioPassable(t,p.x,p.y)&&!at(t,p.x,p.y)&&!['forest','water','wall'].includes(battleTerrain(t.terrain,p.x,p.y))),pair=null;
+    for(let a of cells){let b=cells.find(b=>dist(a,b)===1);if(b){pair=[a,b];break}}
+    if(!pair)return {bad:['no free adjacent squares']};
+    Object.assign(u,pair[0]);Object.assign(v,pair[1]);selectedUnit=null;inspectedEnemyId=null;battleGroup=[];renderTactical();
+    await battleTap(u.x,u.y);await battleTap(v.x,v.y);
+    let box=document.getElementById('battleForecast'),dialog=document.getElementById('tactical');
+    if(box.hidden||!/Health \(HP\)/.test(box.innerText)||!/HP lost/.test(box.innerText))bad.push('attack forecast does not use HP');
+    if(/soldiers?/i.test(dialog.textContent)||[...dialog.querySelectorAll('[aria-label],[title]')].some(e=>/soldiers?/i.test((e.getAttribute('aria-label')||'')+' '+(e.getAttribute('title')||''))))bad.push('soldier wording remained in battle dialog or labels');
+    if(!Number.isFinite(u.n)||!Number.isFinite(v.n))bad.push('non-finite health');
+    let snapshot=JSON.stringify(t);battleHealthReport(t);if(JSON.stringify(t)!==snapshot)bad.push('report changed the battle state');
+    return {bad};
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(![...start.bad,...after.bad].length,[...start.bad,...after.bad].join(' | '));
+});
+
+check('battle health result report', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(250);
+    let t=S.tactical,bad=[];if(!t)return {bad:['battle missing']};
+    t.planMode='manual';beginEngagement();let mine=t.units.filter(u=>u.side===0&&bpRegimentUnit(t,u));if(mine.length<2)return {bad:['not enough regiments']};
+    mine[0].n=0;mine[1].n=Math.max(1,mine[1].n-33.33333333333333);
+    for(let u of t.units.filter(u=>u.side===1))u.n=0;
+    let report=battleHealthReport(t),expected='Your regiments: '+report[0].before.regiments+' → '+report[0].after.regiments;
+    if(report[0].before.regiments-report[0].after.regiments!==1)bad.push('report does not count actual destroyed regiments');
+    finishTactical(true);await hm.wait(250);
+    if(document.getElementById('battleRecap')?.open)closeDialog('battleRecap');
+    const result=document.getElementById('battleResult'),txt=result.innerText;
+    if(!result.open||!txt.includes(expected)||!/health lost: .* HP/.test(txt)||!/Enemy regiments:.*→ 0/.test(txt))bad.push('result missing or incorrect health totals: '+txt);
+    if(/soldiers?/i.test(txt))bad.push('soldier wording in result');
+    return {bad};
+  });
+  await saveShot(page,'ticket13-result.png',problems);
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
+check('battle health alternate result paths', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);let base=JSON.stringify(S),bad=[];
+    const reset=()=>{S=JSON.parse(base);document.querySelectorAll('dialog[open]').forEach(d=>d.close());selectedUnit=null;selectedArmy=null;let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark');a.mp=5;sel=a.loc;selectedArmy=a.id;return a};
+    const result=(name)=>{let el=document.getElementById('battleResult'),txt=el.innerText;if(!el.open||!/regiments: .*→/.test(txt)||!/health: .*HP/.test(txt)||/soldiers?/i.test(txt))bad.push(name+' result incorrect: '+txt);closeDialog('battleResult');if(document.getElementById('battleRecap')?.open)closeDialog('battleRecap')};
+    const win=()=>{let t=S.tactical;t.planMode='manual';beginEngagement();for(let u of t.units.filter(u=>u.side===1))u.n=0;finishTactical(true)};
+    let A=reset(),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL&&raidGuardPlan(i).reserveCount>0&&raidGuardPlan(i).ids.length>0);
+    if(target===undefined){target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);if(target!==undefined){regimentAdd(S.p[target],0);regimentAdd(S.p[target],1)}}
+    if(target===undefined)bad.push('no raid fixture');else{startTactical(target,true);if(!S.tactical)bad.push('raid did not start');else{win();result('raid')}}
+    A=reset();let B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!battleOfficer(a)),site=neighbors(A.loc).find(i=>!armiesAt(i).length);
+    if(site===undefined||!B)bad.push('no field fixture');else{B.loc=site;fieldTarget=B.id;resolveField('fight');if(!S.tactical)bad.push('field did not start');else{win();result('field')}}
+    A=reset();B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!battleOfficer(a));B.loc=neighbors(A.loc)[0];S.defenseQueue=[{target:A.loc,armyId:B.id}];resolveDefense('fight');if(!S.tactical)bad.push('defense did not start');else{win();result('defense')}
+    return {bad};
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
+// ---------- Backlog #16. Battle plans: new battle flags and legacy battles ----------
+check('battle plans', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), bad = [];
+    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
+    if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
+    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
+    let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
+    if (t.planVersion !== 1 || bpPlanBattle(t) !== true) bad.push('new battle is not marked as a plan battle');
+    if (t.fighterVersion !== 1 || bpFighterBattle(t) !== true) bad.push('new battle should use persistent regiment fighters');
+    const legacy = JSON.parse(JSON.stringify(t));
+    delete legacy.planVersion;
+    delete legacy.fighterVersion;
+    if (bpPlanBattle(legacy) !== false || bpFighterBattle(legacy) !== false) bad.push('unversioned battle must keep its old rules');
+    battleSetup(legacy);
+    if ('planVersion' in legacy || 'fighterVersion' in legacy) bad.push('setup added flags to an in-progress old battle');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
+check('regiment battles', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    const bad = [], near = (x,y) => Math.abs(x-y)<1e-7, assert = (ok,msg) => { if (!ok) bad.push(msg) };
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
+    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
+    if (target === undefined) return { bad: ['no unclaimed neighbour'] };
+    const snapshot = JSON.stringify(S);
+    A.mp=5; sel=A.loc; selectedArmy=A.id; startTactical(target);
+    let t=S.tactical, original=regimentsOf(A).map(r=>({...r}));
+    let mine=t.units.filter(u=>u.side===0&&u.regimentId);
+    assert(mine.length===original.length && mine.every(u=>original.some(r=>r.id===u.regimentId&&r.type===u.type&&near(r.hp,u.n)&&r.maxHp===u.max)&&u.regimentHolder===A.id),'real regiments did not deploy one-for-one');
+    assert(t.units.filter(u=>u.side===1&&!u.hero&&!u.brigandLeader).every(u=>u.regimentHolder==='p'+target||S.armies.some(a=>a.id===u.regimentHolder)), 'garrison fighters lack a source');
+    if(mine.length<3)return {bad:bad.concat('need three regiments')};
+    mine[0].n-=7; mine[1].n-=11; mine[1].routed=true; mine[2].n=0;
+    const wounds=mine.slice(0,2).map(u=>[u.regimentId,u.n]), killed=mine[2].regimentId;
+    finishTactical(false,true);
+    assert(!S.tactical,'fighter battle did not finish on withdrawal');
+    for(let [id,hp] of wounds)assert(regimentsOf(A).some(r=>r.id===id&&near(r.hp,hp)),'withdrawal lost the ID or health of '+id);
+    assert(!regimentsOf(A).some(r=>r.id===killed),'destroyed regiment survived');
+    assert(!hm.regimentProblems().length,hm.regimentProblems().slice(0,5).join(' | '));
+    document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+    // The cap combines existing fighters temporarily; partial health and original IDs come back.
+    S=JSON.parse(snapshot); A=S.armies.find(a=>a.commander==='Mark');
+    const cappedType=0;
+    for(let j=0;j<14;j++)regimentAdd(A,cappedType,100,35+j*3,0);
+    const cappedBefore=regimentsOf(A).filter(r=>r.type===cappedType).map(r=>({...r}));
+    const cap={fighterVersion:1,log:[],units:[]};cap.units=capRegimentSquads(cap,regimentSquads(A,0),0);
+    const groups=cap.units.filter(u=>u.type===cappedType), merged=groups.find(u=>u.regimentMembers);
+    assert(groups.length===12&&!!merged&&cap.log.length>0,'cap did not combine the smallest fighters or report it');
+    assert(near(groups.reduce((x,u)=>x+u.n,0),cappedBefore.reduce((x,r)=>x+r.hp,0)),'cap lost health');
+    if(merged){merged.n*=.5;merged.routed=true;settleBattleRegiments(cap,0,A);for(let r of cappedBefore)assert(regimentsOf(A).some(q=>q.id===r.id),'merged fighter lost original regiment '+r.id);assert(near(regimentsOf(A).filter(r=>r.type===cappedType).reduce((n,r)=>n+r.hp,0),groups.reduce((n,u)=>n+u.n,0)),'merged fighter settlement lost health')}
+    // Build the pre-fighter format and migrate it before finishing (schema 2 no longer
+    // creates count-based battles, even when there is no plan).
+    S=JSON.parse(snapshot); A=S.armies.find(a=>a.commander==='Mark'); A.mp=5;sel=A.loc;selectedArmy=A.id;
+    startTactical(target);t=S.tactical;delete t.fighterVersion;delete t.planVersion;
+    for(let u of t.units.filter(u=>!u.hero&&!u.brigandLeader)){u.n=weightFromHealth(u.n,u.type);u.max=weightFromHealth(u.max,u.type);delete u.regimentId;delete u.regimentHolder;delete u.regimentMembers;delete u.regimentStartHp}
+    assert(!t.units.some(u=>u.regimentId),'legacy fixture unexpectedly has persistent units');
+    migrateBattleHealth();assert(t.fighterVersion===1&&t.units.filter(u=>!u.hero&&!u.brigandLeader).every(u=>u.regimentId),'old fighters failed migration');
+    finishTactical(false,true);assert(!S.tactical,'converted battle could not finish');
+    return {bad};
+  });
+  await ctx.close();
+  expect(!problems.length,problems.join(' | '));
+  expect(!res.bad.length,res.bad.join(' | '));
+});
+
+check('regiment battle balance: ten seeded pairs', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res=await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    const baseline=JSON.stringify(S), realFlag=bpFighterBattle, originalRandom=Math.random, realAttack=fighterAttackSize;
+    // Isolate ticket 3's representation change, before ticket 4 intentionally changes wound damage.
+    fighterAttackSize=battleDamageWeight;
+    // Paired field battles use the same map seed, army composition and symmetric
+    // deterministic move/strike policy. Combat uses the game's real rules.
+    function battleCompare(fighter,seed){
+      S=JSON.parse(baseline);bpFighterBattle=realFlag;Math.random=battleRandom(seed);
+      let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);
+      let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
+      hm.fixtureRoster(a,[30+seed*2,40,30,seed%3?0:35,0,20,0]);hm.fixtureRoster(b,[30,25+seed*3,30,0,seed%2?25:0,15,0]);S.battleSerial=seed;
+      let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:'plains',castle:0,units:[],log:[]};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);if(!fighter){delete t.fighterVersion;for(let u of t.units.filter(v=>!v.hero&&!v.brigandLeader)){u.n=battleDamageWeight({...t,fighterVersion:1},u);u.max=battleDamageWeight({...t,fighterVersion:1},u,u.max);delete u.regimentId;delete u.regimentMembers}migrateBattleHealth()}t.deploying=false;t.mission={kind:'standard',points:[]};battleGoldInit(t);
+      let initial=[t.beforeWeight,t.enemyBeforeWeight],round=0;
+      for(;round<12&&alive(t).some(u=>u.side===0)&&alive(t).some(u=>u.side===1);round++){
+        t.round=round+1;deployScenarioReserves(t);
+        for(let side of [0,1]){
+          let team=alive(t).filter(u=>u.side===side);for(let u of team){u.acted=false;u.moved=false;u.braced=false;u.chargeSteps=0}
+          for(let u of team){
+            if(!alive(t).includes(u))continue;let foes=alive(t).filter(v=>v.side!==side);if(!foes.length)break;
+            let options=reachable(t,u),best=null;
+            for(let [key,cost] of options){let [x,y]=key.split(',').map(Number),p={...u,x,y},near=Math.min(...foes.map(v=>dist(p,v))),hits=foes.filter(v=>canAttack(p,v)),score=hits.length?20+Math.max(...hits.map(v=>battleDamageWeight(t,v,damage(t,p,v))))-cost*.25:-Math.abs(near-Math.max(1,lordRange(t,u)))*4-cost*.1;if(!best||score>best.score)best={x,y,score}}
+            if(best){u.x=best.x;u.y=best.y}
+            let v=foes.filter(v=>canAttack(u,v)).sort((a,b)=>battleDamageWeight(t,b,damage(t,u,b))-battleDamageWeight(t,a,damage(t,u,a)))[0];
+            if(v)strike(t,u,v);else{u.braced=true;u.acted=true;u.moved=true}
+          }
+        }
+      }
+      return {round,loss:[0,1].map(side=>1-battleSideWeights(t,side).reduce((a,b)=>a+b,0)/initial[side])};
+    }
+    let rows=[],mean=[0,0];
+    try {
+      for(let seed=1;seed<=10;seed++){let old=battleCompare(false,seed),fighter=battleCompare(true,seed);rows.push({seed,old:old.loss,fighter:fighter.loss});mean=mean.map((v,i)=>v+Math.abs(old.loss[i]-fighter.loss[i])*10)}
+    } finally {bpFighterBattle=realFlag;fighterAttackSize=realAttack;Math.random=originalRandom;S=JSON.parse(baseline)}
+    return {mean,rows};
+  });
+  await ctx.close();
+  console.log('    seeded losses (old → fighter): '+JSON.stringify(res.rows));
+  console.log('    mean absolute loss-share difference (percentage points): '+res.mean.map(n=>n.toFixed(2)).join(', '));
+  expect(!problems.length,problems.join(' | '));
+  expect(res.mean.every(n=>n<10),'loss-share difference exceeds ten percentage points: '+res.mean.join(', '));
+});
+
+// ---------- Backlog #16, ticket 4. Single-fighter combat rules ----------
+check('single-fighter combat rules', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const bad=[],check=(ok,msg)=>{if(!ok)bad.push(msg)},near=(a,b)=>Math.abs(a-b)<1e-7;
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    if(target===undefined)return {bad:['no unclaimed neighbor']};
+    let r1=regimentAdd(A,0,100,100,5),r2=regimentAdd(A,0,100,100,65);
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);let t=S.tactical;
+    let u=t.units.find(v=>v.regimentId===r1.id),w=t.units.find(v=>v.regimentId===r2.id),v=t.units.find(v=>v.side===1&&v.regimentId),hero=t.units.find(v=>v.hero==='Mark');
+    if(!u||!w||!v||!hero)return {bad:['fixture missing deployed fighters or lord']};
+    check(u.veteranXP===5&&w.veteranXP===65,'same-type regiments did not bring their individual XP');
+    // An in-progress Ticket 3 battle may have only the previous, shared XP snapshot.
+    u.combatVeteranEarned=7;delete u.regimentStartXP;u.veteranXP=veteranValue(A,0)+7;prepareBattleVeterans(t);
+    check(u.regimentStartXP===5&&u.veteranXP===12,'old fighter save did not recover own XP and preserve earned XP');
+    let original=u.n;const hpDamage=(t,a,b)=>battleDamageWeight(t,b,damage(t,a,b,{uncapped:true}));
+    u.n=u.max;let full=hpDamage(t,u,v),fullPower=tacticalPower(u,t),fullSize=fighterAttackSize(t,u);
+    u.n=u.max*.5;let half=hpDamage(t,u,v),halfPower=tacticalPower(u,t);
+    check(near(fullSize,unitSize[u.type]*u.max/100*FIGHTER_DAMAGE_SCALE)&&near(fighterAttackSize(t,u),fullSize*.8),'half-health fighter should have 80% attack size');
+    check(near(halfPower,Math.max(2,Math.min(24,fullSize*.8*.38))*(.75+battleMorale(u)*.0025))&&halfPower<fullPower,'threat/strength estimator did not use the fighter formula');
+    check(Math.abs(half-full*.8)<=1.6,'actual half-health damage '+half+' vs full '+full+' not near 80%');
+    u.n=u.max*.01;
+    check(near(fighterAttackSize(t,u),fullSize*.604),'near-dead regiment did not retain the 60% floor');
+    let nearDead=hpDamage(t,u,v);check(Math.abs(nearDead-full*.604)<=1.6,'near-dead damage '+nearDead+' vs full '+full);
+    u.n=u.max;let recruitDamage=hpDamage(t,u,v);let xp=u.veteranXP;u.veteranXP=w.veteranXP;let seasonedDamage=hpDamage(t,u,v);u.veteranXP=xp;
+    check(seasonedDamage>recruitDamage,'regiment veterancy did not increase damage');
+    // Lords retain their own HP scale and damage independent of a regiment's type weighting.
+    check(near(fighterAttackSize(t,hero),hero.n),'lord attack size was changed');
+    let legacyFull=full,legacyHalf=half;
+    u.n=original;finishTactical(false,true);
+    let persisted=regimentsOf(A);
+    check(persisted.find(r=>r.id===r1.id)?.xp===12&&persisted.find(r=>r.id===r2.id)?.xp===65,'individual XP was not kept on withdrawal');
+    check(!hm.regimentProblems().length,hm.regimentProblems().slice(0,5).join(' | '));
+    return {bad,full,half,nearDead};
+  });
+  await ctx.close();
+  console.log('    damage full / half / almost dead: '+[res.full,res.half,res.nearDead].join(' / '));
+  expect(!problems.length,problems.join(' | '));
+  expect(!res.bad.length,res.bad.join(' | '));
+});
+
+check('single-fighter balance: twenty seeded pairs', async()=>{
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const baseline=JSON.stringify(S),realAttack=fighterAttackSize,originalRandom=Math.random;
+    const original={save,render,renderTactical,battleDelay,battleMotionAvailable,playWarSound,finishTactical};
+    const rows=[];
+    let outcome=null;
+    try {
+      // Keep the real movement, strike, morale, turns and victory checks. Skip only presentation,
+      // persistence and the post-battle campaign screen so forty battles run quickly.
+      save=()=>{};render=()=>{};renderTactical=()=>{};battleDelay=async()=>{};battleMotionAvailable=()=>false;playWarSound=()=>{};
+      finishTactical=(win)=>{outcome=win?0:1;S.tactical=null};
+      async function play(seed,old){
+        S=JSON.parse(baseline);Math.random=battleRandom(seed);fighterAttackSize=old?battleDamageWeight:realAttack;
+        let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);
+        let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
+        // Alternate which side has the larger force. Mix melee/ranged/cavalry/mages
+        // and four degrees of numerical advantage, keeping the exact same fixture per pair.
+        const types=[0,1,2,5,3,6,4],roster=(n,offset)=>{let counts=unitNames.map(()=>0);for(let j=0;j<n;j++){let k=types[(j+offset)%types.length];counts[k]+=unitSize[k]}return counts};
+        const weak=4+seed%3,extra=1+Math.floor((seed-1)/5)%4;
+        hm.fixtureRoster(a,roster(weak+(seed%2?extra:0),seed%7));hm.fixtureRoster(b,roster(weak+(seed%2?0:extra),(seed+2)%7));S.battleSerial=seed;
+        let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:['plains','forest','mountain','river'][seed%4],castle:0,units:[],log:[]};
+        offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};beginEngagement();
+        let strength=[armyPower(a,b),armyPower(b,a)],stronger=strength[0]>=strength[1]?0:1;
+        let hp=side=>t.units.filter(u=>u.side===side).reduce((n,u)=>n+Math.max(0,u.n),0),initial=[hp(0),hp(1)],rounds=0;
+        outcome=null;
+        while(S.tactical===t&&rounds<30){
+          rounds++;
+          for(let u of alive(t).filter(u=>u.side===0&&!u.acted)){if(S.tactical!==t||!alive(t).includes(u))continue;playerOfficerAutoAction(t,u);if(checkBattle())break}
+          if(S.tactical===t)await enemyTurn();
+        }
+        let loss=initial.map((n,side)=>Math.max(0,Math.min(1,1-hp(side)/n)));
+        return {rounds,winner:outcome,stronger,strength,loss};
+      }
+      for(let seed=1;seed<=20;seed++){let before=await play(seed,true),after=await play(seed,false);rows.push({seed,before,after})}
+    }finally{({save,render,renderTactical,battleDelay,battleMotionAvailable,playWarSound,finishTactical}=original);fighterAttackSize=realAttack;Math.random=originalRandom;S=JSON.parse(baseline)}
+    const summarize=key=>{let rs=rows.map(r=>r[key]);return {rounds:rs.reduce((n,r)=>n+r.rounds,0)/rs.length,strongWins:rs.filter(r=>r.winner===r.stronger).length,weakWins:rs.filter(r=>r.winner!=null&&r.winner!==r.stronger).length,draws:rs.filter(r=>r.winner==null).length,margin:rs.reduce((n,r)=>n+r.loss[1-r.stronger]-r.loss[r.stronger],0)/rs.length,loss:[0,1].map(side=>rs.reduce((n,r)=>n+r.loss[side],0)/rs.length)}};
+    return {rows,before:summarize('before'),after:summarize('after')};
+  });
+  await ctx.close();
+  console.log('    paired results: '+JSON.stringify(res.rows));
+  console.log('    old: '+JSON.stringify(res.before)+'; new: '+JSON.stringify(res.after));
+  expect(!problems.length,problems.join(' | '));
+  expect(Math.abs(res.after.rounds/res.before.rounds-1)<=.20,'average battle length changed by more than 20%');
+  expect(res.after.strongWins>res.after.weakWins,'stronger armies no longer win more often');
+  expect(res.after.strongWins-res.after.weakWins<res.before.strongWins-res.before.weakWins,'stronger army win margin was not narrowed');
+  expect(res.after.margin<res.before.margin,'stronger army casualty advantage was not narrowed');
+});
+
+// ---------- Backlog #16. Regiments mirror soldier counts, persist, and keep veteran XP ----------
+check('regiments add up', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const near = (a,b) => Math.abs(a-b)<1e-7;
+    // Exercise every helper independently, without changing the campaign's armies or garrisons.
+    const a={regiments:legacyRosterFromWeights([95,0,0,0,0,0,0],[24,0,0,0,0,0,0])},b={...regimentEmpty(),b:[]};
+    let rs=regimentsOf(a),[first,second,last]=rs;
+    check(rs.length===3&&first.hp===100&&second.hp===100&&near(last.hp,37.5)&&rs.every(r=>r.xp===24),'old import split or veteran XP');
+    let ids=regimentIds(rs).join(',');check(regimentIds(regimentsOf(a)).join(',')===ids,'read replaced IDs');
+    regimentHeal(a,last.id,62.5);let extra=regimentAdd(a,0,100,25,24);
+    check(last.hp===100&&extra.hp===25&&regimentCount(a)===4,'explicit heal and new regiment');
+    regimentCasualties(a,0,15);check(!regimentsOf(a).includes(extra)&&near(first.hp,87.5)&&second.hp===100&&last.hp===100,'most-wounded-first casualty behavior');
+    setVeteranValue(a,0,45);check(regimentsOf(a).every(r=>r.xp===45),'explicit veteran XP change');
+    let r=regimentAdd(a,1,120,90,30);check(r&&r.maxHp===120&&r.hp===90&&r.xp===30,'regimentAdd');
+    regimentHeal(a,r.id,100);check(r.hp===120,'regimentHeal cap');
+    regimentDamage(a,r.id,20);check(r.hp===100,'regimentDamage');
+    let prior=regimentAdd(b,1,100,100,10);
+    regimentMove(a,b,r.id);check(!regimentTypeHealth(a)[1]&&totalHealth(b)===200&&regimentsOf(b).includes(r)&&r.hp===100&&r.xp===30&&veteranValue(b,1)===20,'regimentMove preserves identity/HP/XP');
+    check(r.xp===30&&prior.xp===10,'mixed XP lost on read');
+    regimentRemove(b,prior.id);check(totalHealth(b)===100&&veteranValue(b,1)===30,'regimentRemove');
+    regimentDamage(b,r.id,1000);check(!regimentCount(b)&&totalHealth(b)===0,'destroyed regiment not removed');
+    // Twenty actual seasons, with predictable dice and the player allied so the campaign can play on.
+    S.difficulty='hard'; for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';
+    drawAiSeed=()=> (S.turn*7907+13)%99991+1; render=()=>{};
+    let start=S.turn;
+    bad.push(...hm.regimentProblems().slice(0,10));
+    for(let k=0;k<20;k++){
+      let before=S.turn,errs=await hm.seasons(1);
+      if(errs.length)bad.push(...errs);
+      check(S.turn===before+1,'season '+k+' did not advance');
+      let errors=hm.regimentProblems();if(errors.length)bad.push('season '+S.turn+': '+errors.slice(0,5).join(' | '));
+    }
+    check(S.turn===start+20,'did not complete 20 seasons');
+    check(save(),'campaign save failed');
+    return {bad,snapshot:hm.regimentSnapshot(),turn:S.turn,storage:{'metal-v1':localStorage.getItem('metal-v1'),[campaignSlot(0)]:localStorage.getItem(campaignSlot(0))}};
+  });
+  await ctx.close();
+  expect(!problems.length,problems.join(' | '));
+  expect(!res.bad.length,res.bad.slice(0,10).join(' | '));
+  const again=await openGame(res.storage);
+  const reloaded=await again.page.evaluate(()=>({snapshot:hm.regimentSnapshot(),turn:S.turn,bad:hm.regimentProblems()}));
+  await again.ctx.close();
+  expect(!again.problems.length,again.problems.join(' | '));
+  expect(!reloaded.bad.length,reloaded.bad.slice(0,10).join(' | '));
+  expect(reloaded.turn===res.turn&&reloaded.snapshot===res.snapshot,'regiment IDs, health, XP or serial changed on save/reload');
+  return '20 seasons, helper operations and exact save/reload';
+});
+
+// ---------- Backlog #16, ticket 14. Battle plans: plan presets, regiment jobs and the steward's plan ----------
+check('battle plans: steward and plan data', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), bad = [];
+    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
+    if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
+    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
+    let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
+    if (!t.playerPlan) return { bad: ['a new battle has no plan'] };
+    let mine = bpPlanUnits(t);
+    for (let u of mine) {
+      let j = t.playerPlan.jobs[u.id];
+      if (!j || !bpJobFits(regimentJobInfo(j.job), u)) bad.push('regiment ' + u.id + ' has no fitting job');
+      if (!FALLBACK_RULES.some(r => r.id === t.playerPlan.fallback[u.id])) bad.push('regiment ' + u.id + ' has no fallback rule');
+    }
+    if (BATTLE_PLANS.some(p => p.text.length >= 60)) bad.push('a plan text is 60 characters or longer');
+    const copy = () => JSON.parse(JSON.stringify(t));
+    const types = (c, side, list) => c.units.filter(u => u.side === side && !u.hero).forEach((u, k) => { u.type = list[k % list.length] });
+    const want = (name, c, id) => { let a = stewardPlan(c), b = stewardPlan(c); if (a.planId !== id) bad.push(name + ': steward picked ' + a.planId + ', expected ' + id); if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(name + ': steward plan is not the same twice') };
+    let c = copy(); c.defensive = true; c.mission = { kind: 'standard', points: [] }; want('defensive battle', c, 'hold');
+    c = copy(); c.field = true; c.mission = { kind: 'standard', points: [] }; types(c, 0, [0, 1]); types(c, 1, [0, 1]); want('field battle', c, 'advance');
+    c = copy(); c.castle = 3; c.mission = { kind: 'keep', points: [] }; want('castle assault', c, 'hold');
+    c = copy(); c.mission = { kind: 'standard', points: [] }; types(c, 0, [3, 0, 1]); types(c, 1, [0]); c.units.filter(u => u.side === 1).forEach(u => { u.n = 1 }); want('army with cavalry', c, 'flank');
+    let cav = stewardPlan(c); if (bpPlanUnits(c).some(u => u.type === 3 && cav.jobs[u.id].job !== 'flank')) bad.push('flank plan: cavalry should sweep a flank');
+    c = copy(); c.mission = { kind: 'standard', points: [] }; types(c, 0, [0, 2, 1]); types(c, 1, [3, 0]); want('army without cavalry', c, 'screen');
+    let sc = stewardPlan(c); if (!bpPlanUnits(c).some(u => u.type === 1 && sc.jobs[u.id].job === 'guardUnit')) bad.push('screen plan: no spearmen guard the archers');
+    c = copy(); let spot = allBattleCells(c).find(p => scenarioPassable(c, p.x, p.y) && !c.units.some(u => u.n > 0 && u.x === p.x && u.y === p.y));
+    c.mission = { kind: 'hold', points: [spot], held: 0, limit: 5, claimed: [] }; types(c, 0, [0, 1]); want('hold mission', c, 'hold');
+    let hp = stewardPlan(c); if (!Object.values(hp.jobs).some(j => j.job === 'hold' && j.target?.x === spot.x && j.target?.y === spot.y)) bad.push('hold mission: no regiment holds the marked point');
+    // validatePlayerPlan: a destroyed regiment loses its job; a target that can't be stood on is repaired.
+    c = copy(); c.playerPlan = stewardPlan(c); let melee = bpPlanUnits(c).filter(u => BP_MELEE.includes(u.type));
+    if (melee.length >= 2) {
+      let [gone, moved] = melee; let bad1 = allBattleCells(c).find(p => !scenarioPassable(c, p.x, p.y)) || { x: -3, y: -3 };
+      c.playerPlan.jobs[moved.id] = { job: 'take', target: { x: bad1.x, y: bad1.y }, round: null, byHand: true };
+      gone.n = 0; validatePlayerPlan(c);
+      if (c.playerPlan.jobs[gone.id]) bad.push('a destroyed regiment kept its job');
+      let j = c.playerPlan.jobs[moved.id]; if (!j || (j.target && !bpTileOk(c, j.target))) bad.push('a target on water, a wall or off the map was kept');
+      if (j?.job !== 'take') bad.push('a job set by hand should wait for a new target, not be replaced');
+      let steward = melee[2]; if (steward) { c.playerPlan.jobs[steward.id] = { job: 'take', target: { x: bad1.x, y: bad1.y }, round: null, byHand: false }; validatePlayerPlan(c); if (c.playerPlan.jobs[steward.id].job === 'take') bad.push('a steward job with a bad target should go back to the plan default') }
+    } else bad.push('not enough melee regiments for the repair test');
+    // The plan is saved with the battle: change it, save, and the reload must bring back the same plan.
+    t.playerPlan.planId = 'storm'; let first = mine.find(u => BP_MELEE.includes(u.type)); if (first) t.playerPlan.jobs[first.id] = { job: 'reserve', target: null, round: 4, byHand: true };
+    validatePlayerPlan(t); save();
+    return { bad, plan: JSON.stringify(t.playerPlan) };
+  });
+  if (res.plan) {
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+    const after = await page.evaluate(() => S.tactical?.playerPlan ? JSON.stringify(S.tactical.playerPlan) : null);
+    if (after !== res.plan) res.bad.push('the plan changed after a reload during deployment');
+  }
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- Backlog #16, ticket 15. Battle plans: the plan screen during deployment ----------
+check('battle plans: plan screen', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), bad = [];
+    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
+    if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
+    hm.setTypeWeight(A,0,Math.max(forceTypeWeights(A)[0],60));hm.setTypeWeight(A,1,Math.max(forceTypeWeights(A)[1],60));
+    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
+    let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
+    renderTactical(); await hm.wait(100);
+    const panel = () => document.getElementById('battlePlanPanel');
+    const chip = text => [...panel().querySelectorAll('button')].find(b => b.textContent.trim() === text);
+    if (!panel() || panel().hidden) return { bad: ['the plan panel is not shown during deployment'] };
+    for (const p of BATTLE_PLANS) { let b = chip(p.name); if (!b) { bad.push('no chip for ' + p.name); continue } b.click(); await hm.wait(30); if (t.playerPlan.planId !== p.id) bad.push('picking ' + p.name + ' did not set the plan') }
+    let melee = bpPlanUnits(t).filter(u => [0, 1, 5, 6].includes(u.type));
+    if (melee.length < 3) return { bad: bad.concat(['need 3 melee regiments, have ' + melee.length]) };
+    let [a, b, c] = melee;
+    // A 'take' job with a square as its target.
+    selectedUnit = a.id; renderTactical(); chip('Take this ground')?.click(); await hm.wait(30);
+    if (t.playerPlan.jobs[a.id]?.job !== 'take') bad.push('the take job was not set');
+    if (bpTargetMode?.unitId !== a.id) bad.push('choosing a take job did not ask for a target');
+    let spot = allBattleCells(t).find(p => bpTileOk(t, p) && !t.zones[0].includes(p.x + ',' + p.y)) || allBattleCells(t).find(p => bpTileOk(t, p));
+    await battleTap(spot.x, spot.y); await hm.wait(30);
+    let ja = t.playerPlan.jobs[a.id]; if (ja?.target?.x !== spot.x || ja?.target?.y !== spot.y) bad.push('tapping a square did not set the take target');
+    // A 'guard a regiment' job with another regiment as its target.
+    selectedUnit = b.id; renderTactical(); chip('Guard a regiment')?.click(); await hm.wait(30);
+    await battleTap(c.x, c.y); await hm.wait(30);
+    if (t.playerPlan.jobs[b.id]?.target?.id !== c.id) bad.push('tapping a regiment did not set the guard target');
+    if (bpTargetMode) bad.push('target mode stayed on after a target was set');
+    // Jobs set by hand survive a change of plan; the map shows arrows and letters.
+    chip('Hold the line')?.click(); await hm.wait(30);
+    if (t.playerPlan.jobs[a.id]?.job !== 'take' || t.playerPlan.jobs[b.id]?.job !== 'guardUnit') bad.push('a new plan replaced jobs set by hand');
+    let overlay = document.querySelector('#battleGrid .planOverlay');
+    if (!overlay) bad.push('no plan overlay on the map');
+    else { if (overlay.querySelectorAll('line.planArrow').length < 2) bad.push('fewer than 2 arrows on the map'); if (overlay.querySelectorAll('.planBadge').length !== bpPlanUnits(t).filter(u => u.x >= 0).length) bad.push('not every regiment has a job letter') }
+    if (document.getElementById('battleGrid').children[0] !== tacticalTile(0, 0) || !tacticalTile(0, 0)?.classList.contains('tile')) bad.push('the overlay disturbed the grid squares');
+    // The steward's plan resets everything; then set the two jobs again for the reload test.
+    let steward = [...panel().querySelectorAll('button')].find(x => x.classList.contains('planSteward')); steward?.click(); await hm.wait(30);
+    if (Object.values(t.playerPlan.jobs).some(j => j.byHand)) bad.push("the steward's plan did not reset jobs set by hand");
+    bpSetJob(a.id, 'take'); await battleTap(spot.x, spot.y); bpSetJob(b.id, 'guardUnit'); await battleTap(c.x, c.y); await hm.wait(30);
+    // A battle without planVersion shows no plan screen.
+    let keep = t.planVersion; delete t.planVersion; renderTactical(); await hm.wait(30);
+    if (!panel().hidden || document.querySelector('#battleGrid .planOverlay')) bad.push('an old battle shows the plan screen');
+    t.planVersion = keep; renderTactical(); save();
+    return { bad, plan: JSON.stringify(t.playerPlan) };
+  });
+  if (res.plan) {
+    await page.reload({ waitUntil: 'load' });
+    await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+    const after = await page.evaluate(async () => { if (!S.tactical) return null; renderTactical(); await new Promise(r => setTimeout(r, 100)); return { plan: JSON.stringify(S.tactical.playerPlan), arrows: document.querySelectorAll('#battleGrid .planOverlay line.planArrow').length, shown: !document.getElementById('battlePlanPanel').hidden } });
+    if (!after) res.bad.push('the battle was gone after a reload');
+    else { if (after.plan !== res.plan) res.bad.push('the plan changed after a reload'); if (after.arrows < 2) res.bad.push('the arrows were gone after a reload'); if (!after.shown) res.bad.push('the plan panel was gone after a reload') }
+  }
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- Backlog #16, ticket 16. The enemy's battle AI must not change while the planner learns to plan for either side ----------
+// AI_BASELINE_RECORDER plays 12 set battles (raids on brigands, defences and a castle assault) with the player standing still,
+// and records every move, strike and end-of-round position. tests/fixtures/battle-ai-baseline.json holds the record made before
+// the planner was changed. To make a new record on purpose (only when combat rules change on purpose): RECORD_AI_BASELINE=1 ONLY='enemy AI unchanged' npm run check
+const AI_BASELINE_RECORDER = `(async () => {
+  // Plays 12 set battles with the player standing still and records every move, strike, rally and brace each round.
+  const real = { move: animateBattleMove, strike: animateBattleStrike, motion: battleMotionAvailable, delay: battleDelay };
+  let log = null, t0 = Date.now();
+  animateBattleMove = async (t, u, x, y) => { let r = await real.move(t, u, x, y); log?.push('r' + t.round + ' ' + u.id + ' move ' + x + ',' + y); return r };
+  animateBattleStrike = async (t, u, v) => { log?.push('r' + t.round + ' ' + u.id + ' hits ' + v.id); return real.strike(t, u, v) };
+  battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+  const setups = [
+    [0, 'raid', 15, 146], [0, 'raid', 17, 146], [0, 'raid', 17, 117], [0, 'raid', 18, 87], [0, 'raid', 18, 138],
+    [11, 'raid', 17, 172], [13, 'raid', 18, 214], [14, 'raid', 18, 216], [14, 'raid', 15, 215],
+    [0, 'defend', 0, 1], [11, 'defend', 0, 2], [0, 'assault', 0, 0]
+  ];
+  const battles = [];
+  let house = null, base = null;
+  try {
+    for (const [h, kind, armyId, target] of setups) {
+      if (house !== h) { await hm.newCampaign(h); house = h; base = JSON.stringify(S); }
+      S = JSON.parse(base); S.tactical = null;
+      let A = S.armies.find(a => a.owner === 0 && (kind === 'raid' ? a.id === armyId : a.commander)), name = h + ' ' + kind + ' ' + target;
+      if (kind === 'raid') { A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); }
+      else {
+        let rivals = S.armies.filter(a => a.owner > 0 && a.owner !== NEUTRAL && forceWeight(a) >= 40 && !protectedHouse(a.owner));
+        if (kind === 'defend') { let B = rivals.find(a => a.id === target); B.loc = neighbors(A.loc).find(i => S.p[i].owner !== 0) ?? neighbors(A.loc)[0]; S.defenseQueue = [{ target: A.loc, armyId: B.id }]; resolveDefense('fight'); }
+        else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp); }
+      }
+      let t = S.tactical;
+      if (!t) { battles.push({ name, error: 'no battle' }); continue }
+      t.planMode = 'manual'; // the player stands still; their officers act as they always have
+      renderTactical();
+      log = [];
+      const snap = () => log.push('end r' + t.round + ' ' + t.units.map(u => u.id + ':' + u.x + ',' + u.y + ':' + u.n + (u.routed ? 'R' : '') + (u.braced ? 'B' : '')).join(' '));
+      let guard = 0;
+      while (S.tactical === t && t.round <= 15 && guard++ < 40) { let r = t.round, d = t.deploying; await enemyTurn(); if (S.tactical === t && !d && t.round === r) { log.push('stuck at round ' + r); break } if (S.tactical === t) snap(); }
+      battles.push({ name, units: [0, 1].map(s => t.units.filter(u => u.side === s).length), rounds: t.round, ended: S.tactical !== t, log });
+      log = null; S.tactical = null; try { closeDialog('tactical') } catch (e) {}
+    }
+  } finally { animateBattleMove = real.move; animateBattleStrike = real.strike; battleMotionAvailable = real.motion; battleDelay = real.delay; }
+  return { battles, ms: Date.now() - t0 };
+})()`;
+const AI_BASELINE_FILE = path.join(root, 'tests', 'fixtures', 'battle-ai-baseline.json');
+check('enemy AI unchanged', async () => {
+  const { ctx, page, problems } = await openGame();
+  const rec = await page.evaluate(AI_BASELINE_RECORDER);
+  // The planner works for the player's side too, without errors, and never aims at brigands hidden in a forest.
+  const side0 = await page.evaluate(async () => {
+    let bad = [];
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); await hm.wait(300);
+    let t = S.tactical; if (!t) return ['battle did not start'];
+    beginEngagement();
+    let plan = tacticalTeamPlan(t, 0, 'Cunning');
+    for (let u of alive(t).filter(u => u.side === 0)) if (!plan.roles[u.id]?.role) bad.push('player unit ' + u.id + ' has no role');
+    if (plan.style !== 'Cunning') bad.push('side 0 plan style should come from the argument');
+    if (tacticalTeamPlan(t, 0).style !== 'Veteran') bad.push('side 0 plan style should default to Veteran');
+    let lord = battleUnitCommand(t, 0); if (!lord || !lord.hero || lord.side !== 0) bad.push('side 0 commander should be the player lord');
+    for (let u of alive(t).filter(u => u.side === 0)) { let a = tacticalChooseAction(t, u, plan); if (!a) bad.push('no action for ' + u.id) }
+    // Hide every brigand in forest, out of sight of the player's units: the side 0 planner must not see them.
+    let forest = allBattleCells(t).filter(p => battleTerrain(t.terrain, p.x, p.y) === 'forest' && !t.units.some(u => u.n > 0 && u.x === p.x && u.y === p.y) && !alive(t).some(a => a.side === 0 && dist(a, p) <= 2));
+    let foes = alive(t).filter(u => u.side === 1);
+    if (forest.length >= foes.length) {
+      foes.forEach((u, k) => { u.x = forest[k].x; u.y = forest[k].y; u.ambushSpent = false });
+      let hidden = foes.filter(v => brigandHidden(t, v)).map(v => v.id);
+      if (!hidden.length) bad.push('could not hide a brigand for the test');
+      let p2 = tacticalTeamPlan(t, 0);
+      if (hidden.includes(p2.focusId)) bad.push('the side 0 planner focused a hidden brigand');
+      for (let u of alive(t).filter(u => u.side === 0)) { let a = tacticalChooseAction(t, u, p2); if (a && hidden.includes(a.targetId)) bad.push(u.id + ' aimed at hidden brigand ' + a.targetId) }
+      for (let [, list] of p2.threat) if (list.some(v => hidden.includes(v.id))) { bad.push('hidden brigands show in the side 0 threat map'); break }
+    } else bad.push('not enough forest to hide the brigands for the test');
+    S.tactical = null; closeDialog('tactical');
+    return bad;
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!side0.length, side0.join(' | '));
+  expect(rec.battles.length === 12 && rec.battles.every(b => !b.error && b.log.length > 5), 'set battles did not run: ' + rec.battles.map(b => b.name + ' ' + (b.error || b.log?.length)).join(', '));
+  if (process.env.RECORD_AI_BASELINE) { fs.writeFileSync(AI_BASELINE_FILE, JSON.stringify(rec.battles, null, 1) + '\n'); return 'new record written to tests/fixtures/battle-ai-baseline.json'; }
+  const want = JSON.parse(fs.readFileSync(AI_BASELINE_FILE, 'utf8'));
+  for (let k = 0; k < want.length; k++) {
+    const a = want[k], b = rec.battles[k];
+    expect(b && a.name === b.name, 'battle ' + k + ' is ' + b?.name + ', expected ' + a.name);
+    const n = Math.max(a.log.length, b.log.length);
+    for (let i = 0; i < n; i++) expect(a.log[i] === b.log[i], a.name + ', line ' + i + ': expected "' + String(a.log[i]).slice(0, 160) + '", got "' + String(b.log[i]).slice(0, 160) + '"');
+  }
+  return want.length + ' battles, ' + want.reduce((s, b) => s + b.log.length, 0) + ' lines match, ' + Math.round(rec.ms / 1000) + 's';
+});
+
+// ---------- Backlog #16, ticket 17. Battle plans: the player's plan sets each regiment's role for the planner ----------
+check('battle plans: plan roles', async () => {
+  const { ctx, page, problems } = await openGame();
+  const bad = await page.evaluate(async () => {
+    let bad = [];
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); await hm.wait(300);
+    let t = S.tactical; if (!t || !t.playerPlan) return ['plan battle did not start'];
+    beginEngagement();
+    let mine = bpPlanUnits(t), melee = mine.filter(u => BP_MELEE.includes(u.type) && u.type !== 3);
+    // This army may bring fewer than three melee regiments; for this test, make the others swordsmen.
+    for (let u of mine) if (melee.length < 3 && !melee.includes(u)) { u.type = 0; melee.push(u) }
+    if (melee.length < 3) return ['not enough regiments: ' + mine.length];
+    let [taker, waiter, faller] = melee, pl = t.playerPlan;
+    let spot = allBattleCells(t).find(p => scenarioPassable(t, p.x, p.y) && !t.units.some(u => u.n > 0 && u.x === p.x && u.y === p.y) && dist(p, taker) >= 3);
+    pl.jobs[taker.id] = { job: 'take', target: { x: spot.x, y: spot.y }, round: null, byHand: true };
+    pl.jobs[waiter.id] = { job: 'reserve', target: null, round: 3, byHand: true };
+    // A 'take' job is the planner's assault role, with that square as its goal.
+    t.round = 2; let plan = playerTeamPlan(t), r = plan.roles[taker.id];
+    if (r?.role !== 'assault' || r.goal?.x !== spot.x || r.goal?.y !== spot.y) bad.push('take job gave ' + JSON.stringify(r));
+    // A reserve until round 3 waits in round 2, stays where it is, then takes its plan's default job.
+    let w = plan.roles[waiter.id];
+    if (w?.role !== 'reserve' || !w.wait) bad.push('reserve in round 2 gave ' + JSON.stringify(w));
+    if (!alive(t).some(v => v.side === 1 && dist(v, waiter) <= 1)) { let a = tacticalChooseAction(t, waiter, plan); if (!a || a.x !== waiter.x || a.y !== waiter.y || a.targetId) bad.push('a waiting reserve moved or attacked: ' + JSON.stringify(a)) }
+    t.round = 3; plan = playerTeamPlan(t);
+    let want = bpJobRole(t, waiter, bpReserveJob(t, battlePlanInfo(pl.planId), waiter)).role;
+    if (plan.roles[waiter.id]?.role !== want || plan.roles[waiter.id]?.wait) bad.push('reserve in round 3 gave ' + JSON.stringify(plan.roles[waiter.id]) + ', expected ' + want);
+    // Fallback rules: at 40% health, 'half' pulls back once (with one log line) and 'last' never does.
+    let keep = faller.n; faller.n = Math.floor(faller.max * .4); pl.fallback[faller.id] = 'half';
+    let lines = t.log.length; plan = playerTeamPlan(t); playerTeamPlan(t);
+    let f = plan.roles[faller.id];
+    if (f?.role !== 'fallback') bad.push('a regiment at 40% with rule half gave ' + JSON.stringify(f));
+    else if (!f.goal || !scenarioPassable(t, f.goal.x, f.goal.y)) bad.push('fallback has no square to pull back to');
+    let said = t.log.slice(lines).filter(l => l.includes('pull back, as ordered'));
+    if (said.length !== 1 || !said[0].startsWith(unitNames[faller.type])) bad.push('fallback log lines: ' + JSON.stringify(said));
+    if (f?.role === 'fallback' && [...reachable(t, faller).keys()].length > 1) { let a = tacticalChooseAction(t, faller, plan); if (a?.targetId) bad.push('a regiment pulling back chose to attack while it could move') }
+    pl.fallback[faller.id] = 'last'; plan = playerTeamPlan(t);
+    if (plan.roles[faller.id]?.role === 'fallback') bad.push('rule last should never pull back');
+    pl.fallback[faller.id] = 'broken'; faller.n = keep; faller.resolve = 20; plan = playerTeamPlan(t);
+    if (plan.roles[faller.id]?.role !== 'fallback') bad.push('rule broken should pull back a shaken regiment');
+    // The lord commands, and every regiment of the player's has a role.
+    let lord = bpPlanLord(t); if (lord && plan.roles[lord.id]?.role !== 'command') bad.push('the lord should have the command role');
+    for (let u of alive(t).filter(u => u.side === 0)) if (!plan.roles[u.id]) bad.push(u.id + ' has no role');
+    if (tacticalRoleNames.fallback !== 'Pull back') bad.push('tacticalRoleNames has no fallback');
+    S.tactical = null; closeDialog('tactical');
+    return bad;
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!bad.length, bad.join(' | '));
+  return 'take, reserve, fallback and command roles';
+});
+
+// ---------- Backlog #16, ticket 18. Battle plans: your army acts on its own, by the plan ----------
+check('battle plans: your army acts on its own', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    let bad = [], report = [], totals = { ranged: 0, hold: 0, wounded: 0, reserveEntry: 0, cavalry: 0, exposed: 0 }, ends = {};
+    const real = { motion: battleMotionAvailable, delay: battleDelay, choose: tacticalChooseAction, finish: finishTactical };
+    battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+    let current = null, result = null;
+    tacticalChooseAction = (t, u, plan) => { let hidden = u.side === 0 ? alive(t).filter(v => v.side === 1 && brigandHidden(t, v)).map(v => v.id) : [], a = real.choose(t, u, plan); if (a && hidden.includes(a.targetId)) bad.push(current + ': ' + u.id + ' aimed at hidden brigand ' + a.targetId); return a };
+    finishTactical = (victory, withdraw) => { result = withdraw ? 'withdrew' : victory ? 'victory' : 'defeat'; return real.finish(victory, withdraw) };
+    const setups = [[0, 'raid', 15, 146], [0, 'raid', 17, 146], [0, 'raid', 17, 117], [0, 'raid', 18, 87], [0, 'raid', 18, 138], [11, 'raid', 17, 172], [13, 'raid', 18, 214], [14, 'raid', 18, 216], [0, 'defend', 0, 1], [0, 'assault', 0, 0]];
+    let house = null, base = null;
+    try {
+      for (const [h, kind, armyId, target] of setups) {
+        if (house !== h) { await hm.newCampaign(h); house = h; base = JSON.stringify(S); }
+        S = JSON.parse(base); S.tactical = null; current = h + ' ' + kind + ' ' + target; result = null;
+        let A = S.armies.find(a => a.owner === 0 && (kind === 'raid' ? a.id === armyId : a.commander));
+        if (kind === 'raid') { A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target) }
+        else {
+          let rivals = S.armies.filter(a => a.owner > 0 && a.owner !== NEUTRAL && forceWeight(a) >= 40 && !protectedHouse(a.owner));
+          if (kind === 'defend') { let B = rivals.find(a => a.id === target); B.loc = neighbors(A.loc).find(i => S.p[i].owner !== 0) ?? neighbors(A.loc)[0]; S.defenseQueue = [{ target: A.loc, armyId: B.id }]; resolveDefense('fight') }
+          else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp) }
+        }
+        let t = S.tactical; if (!t) { bad.push(current + ': no battle'); continue }
+        if (!bpPlanBattle(t) || !t.playerPlan) { bad.push(current + ': not a plan battle'); continue }
+        renderTactical(); let rounds = 0;
+        while (S.tactical === t && rounds < 30) {
+          rounds++; await bpAutoRound();
+          if (S.tactical !== t) break;
+          let spots = alive(t).filter(u => !u.waiting && u.x >= 0).map(u => u.x + ',' + u.y);
+          if (new Set(spots).size !== spots.length) { bad.push(current + ': two units on one square in round ' + t.round); break }
+        }
+        let st = t.planStats || { sanity: {}, exposed: 0 };
+        for (let k of Object.keys(totals)) totals[k] += k === 'exposed' ? st.exposed || 0 : st.sanity?.[k] || 0;
+        if (S.tactical === t) bad.push(current + ': still going after 30 rounds');
+        ends[result || 'unfinished'] = (ends[result || 'unfinished'] || 0) + 1;
+        report.push(current + ' ' + (result || 'unfinished') + ' in ' + rounds);
+        S.tactical = null; try { closeDialog('tactical') } catch (e) {}
+      }
+    } finally { battleMotionAvailable = real.motion; battleDelay = real.delay; tacticalChooseAction = real.choose; finishTactical = real.finish }
+    return { bad, report, totals, ends };
+  });
+  // A reload in the middle of the player's plan phase carries on where it stopped.
+  const first = await page.evaluate(async () => {
+    // Stop the player's plan phase right after its first regiment has acted and been saved, as if the page closed.
+    battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); await hm.wait(200);
+    let t = S.tactical; renderTactical(); beginEngagement();
+    const realSave = save; let stopped = null;
+    save = (...a) => { let r = realSave(...a); if (S.tactical?.planPhase?.done?.length === 1 && S.tactical.enemyPhase?.stage === 'friendly' && !stopped) { stopped = S.tactical.planPhase.done[0]; throw new Error('stop') } return r };
+    try { await enemyTurn() } catch (e) { if (e.message !== 'stop') throw e } finally { save = realSave; lockBattle(false) }
+    return { stopped, round: t.round, done: t.planPhase?.done || [], acted: alive(t).filter(u => u.side === 0 && u.acted).map(u => u.id) };
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+  const second = await page.evaluate(async (STOPPED) => {
+    // After the reload: End turn carries on with the regiments that haven't acted and finishes the round.
+    battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+    let t = S.tactical, bad = [], acting = [];
+    if (!t) return { bad: ['the battle was not saved'] };
+    const rm = animateBattleMove, rs = animateBattleStrike;
+    animateBattleMove = async (t, u, x, y) => { acting.push(u.id); return rm(t, u, x, y) };
+    animateBattleStrike = async (t, u, v) => { acting.push(u.id); return rs(t, u, v) };
+    let round = t.round;
+    try { await enemyTurn() } finally { animateBattleMove = rm; animateBattleStrike = rs }
+    if (acting.includes(STOPPED)) bad.push('the regiment that already acted acted again after the reload');
+    if (S.tactical === t && t.round !== round + 1) bad.push('the round did not finish after the reload: ' + round + ' → ' + t.round);
+    if (S.tactical === t && t.planPhase?.round === round && !t.planPhase.done.includes(STOPPED)) bad.push('the phase forgot the regiment that acted');
+    return { bad };
+  }, first.stopped);
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  expect(first.stopped, 'the plan phase did not stop after its first regiment');
+  expect(!second.bad.length, second.bad.join(' | '));
+  const silly = Object.entries(res.totals).map(([k, v]) => k + ' ' + v).join(', ');
+  console.log('      plan battles: ' + res.report.join('; '));
+  return Object.entries(res.ends).map(([k, v]) => v + ' ' + k).join(', ') + ' · sanity rules and exposed moves: ' + silly;
+});
+
+// ---------- Backlog #16, ticket 19. Battle plans: watch mode ----------
+check('battle plans: watch mode', async () => {
+  const { ctx, page, problems } = await openGame();
+  const first = await page.evaluate(async () => {
+    let bad = [], log = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    if (bpTutorialBattle()) bad.push('the test campaign should not be in Orrin\'s lessons');
+    bpSetPauseMode('never');
+    const base = JSON.stringify(S);
+    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
+    let outcome = null; const realFinish = finishTactical;
+    finishTactical = (victory, withdraw) => { let t = S.tactical; outcome = { victory: !!victory, withdraw: !!withdraw, round: t.round, units: t.units.map(u => u.id + ':' + Math.round(u.n * 100) / 100).join(' ') }; return realFinish(victory, withdraw) };
+    try {
+      // 1. At 4x a plan battle plays to the end from Begin with no other input, and the battle report opens.
+      let t = start(); bpSetSpeed(4);
+      if (localStorage.getItem('hm-battle-speed') !== '4') bad.push('the speed was not remembered on the device');
+      document.querySelector('.battleEndTurn').click();
+      if (!bpWatch.running) bad.push('Begin did not start watching');
+      if (!document.getElementById('tactical').classList.contains('bpWatching')) bad.push('the manual controls are not hidden while watching');
+      if (document.getElementById('battleWatchBar').hidden) bad.push('the watch controls are not showing');
+      await waitFor(() => S.tactical !== t, 120000);
+      if (S.tactical === t) bad.push('the watched battle did not end on its own');
+      else if (!document.getElementById('battleResult').open) bad.push('no battle report after the watched battle');
+      let played = outcome; log.push('played: ' + JSON.stringify(played).slice(0, 120));
+      // 2. Skip to end gives the same winner and survivors as watching the same battle.
+      outcome = null; t = start(); document.querySelector('.battleEndTurn').click(); await bpSkipToEnd();
+      await waitFor(() => S.tactical !== t, 60000);
+      if (S.tactical === t) bad.push('Skip did not finish the battle');
+      if (!outcome || !played || outcome.victory !== played.victory || outcome.withdraw !== played.withdraw || outcome.units !== played.units) bad.push('Skip ended differently: ' + JSON.stringify(outcome)?.slice(0, 200) + ' vs ' + JSON.stringify(played)?.slice(0, 200));
+      // 3. Take direct command: today's manual turn controls come back for the rest of the battle.
+      t = start(); document.querySelector('.battleEndTurn').click(); await bpDirectCommand();
+      if (S.tactical === t) {
+        if (t.planMode !== 'manual' || bpPlanActive(t)) bad.push('direct command did not switch the battle to manual');
+        if (document.getElementById('tactical').classList.contains('bpWatching')) bad.push('the manual controls are still hidden after direct command');
+        let r = t.round; await enemyTurn(); if (S.tactical === t && t.round !== r + 1) bad.push('End turn in direct command did not finish the round');
+      }
+    } finally { finishTactical = realFinish }
+    // 4. Pause in the middle of the battle, for the reload test.
+    outcome = null; let t = start(); bpSetSpeed(4); document.querySelector('.battleEndTurn').click();
+    await waitFor(() => S.tactical !== t || t.round >= 2, 60000);
+    if (S.tactical !== t) return { bad: bad.concat(['the battle ended before it could be paused']), log };
+    bpWatchPause(); await (bpWatch.loop || Promise.resolve());
+    if (bpWatch.running) bad.push('Pause did not stop the battle');
+    let round = t.round; save();
+    return { bad, log, round };
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+  await page.evaluate(HELPERS); // a reload drops the test helpers
+  const second = await page.evaluate(async (ROUND) => {
+    // After a reload the battle opens paused; Play carries it on to the end.
+    let bad = [], t = S.tactical;
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    if (!t) return { bad: ['the paused battle was not saved'] };
+    renderTactical();
+    if (bpWatch.running) bad.push('a reloaded plan battle should open paused');
+    let bar = document.getElementById('battleWatchBar');
+    if (bar.hidden || ![...bar.querySelectorAll('button')].some(b => b.textContent === 'Play')) bad.push('no Play button after the reload');
+    if (t.round !== ROUND) bad.push('the round changed across the reload: ' + ROUND + ' → ' + t.round);
+    [...bar.querySelectorAll('button')].find(b => b.textContent === 'Play')?.click();
+    await waitFor(() => S.tactical !== t, 120000);
+    if (S.tactical === t) bad.push('the resumed battle did not end');
+    else if (!document.getElementById('battleResult').open) bad.push('no battle report after the resumed battle');
+    return { bad };
+  }, first.round);
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!first.bad.length, first.bad.join(' | '));
+  expect(!second.bad.length, second.bad.join(' | '));
+  return '4x to the end, Skip matches, direct command, paused across a reload';
+});
+check('battle plans: key moments', async () => {
+  const { ctx, page, problems } = await openGame();
+  const shot = name => saveShot(page, name, problems);
+  const first = await page.evaluate(async () => {
+    let bad = [], log = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    const base = JSON.stringify(S); window.__t20base = base;
+    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
+    // 1. Every text stays under 70 characters, even filled with long names.
+    const long = { u: 'Veteran Crossbowmen', lord: 'Sir Aldric Ironhand', foe: 'Lady Morwen Blackbriar', v: 'Veteran Crossbowmen', place: 'the high ground', plan: 'Hold the centre and strike the flank' };
+    let texts = [];
+    for (let [k, v] of Object.entries(BP_MOMENT_TEXT)) { let fill = k === 'orders' ? { ...long, plan: BATTLE_PLANS.map(p => p.name).sort((a, b) => b.length - a.length)[0] } : long; for (let x of Array.isArray(v) ? v : Object.values(v)) texts.push([x, fill]) }
+    for (let [x, fill] of texts) { let f = bpFill(x, fill); if (f.length >= 70) bad.push('text too long (' + f.length + '): ' + f); if (/\{\w+\}/.test(f)) bad.push('text left a blank: ' + f) }
+    log.push(texts.length + ' texts');
+    // 2. Each banner, in a set-up battle, with every moment on.
+    let t = start(); beginEngagement(); bpSetPauseMode('all');
+    if (localStorage.getItem('hm-battle-pause') !== 'all') bad.push('the pause setting was not remembered on the device');
+    bpWatch.running = true;
+    try {
+      bpScanMoments(t);
+      if (t.bpMoments.queue.length) bad.push('a banner at the very start: ' + t.bpMoments.queue[0].id);
+      let lord = bpPlanLord(t), mine = t.units.filter(u => u.side === 0 && !u.hero && u.n > 0), foes = t.units.filter(u => u.side === 1 && !u.hero && u.n > 0);
+      if (!lord || mine.length < 3 || foes.length < 2) return { bad: bad.concat(['the test battle needs a lord, 3 regiments and 2 enemy regiments']), log };
+      if (t.bpMoments.cmd == null) t.bpMoments.cmd = foes[1].id;
+      const expect = (id, set) => { set(); let hit = bpScanMoments(t), m = t.bpMoments.queue.find(m => m.id === id); if (!hit || !m) bad.push(id + ' raised no banner'); else if (!t.log.includes(m.text)) bad.push(id + ' was not written to the log'); t.bpMoments.queue = [] };
+      expect('lordHalf', () => { lord.n = lord.max * .4 });
+      expect('regimentBreaks', () => { mine[0].routed = true });
+      expect('regimentLost', () => { mine[1].n = 0 });
+      expect('firstEnemy', () => { foes[0].n = 0 });
+      expect('enemyCommander', () => { t.units.find(u => u.id === t.bpMoments.cmd).n = 0 });
+      expect('enemyReserve', () => { t.units.find(u => u.side === 1 && u.n > 0).reserveArrivedRound = t.round });
+      expect('yourReserve', () => { t.playerPlan.jobs[mine[2].id] = { ...t.playerPlan.jobs[mine[2].id], job: 'reserve', round: t.round } });
+      expect('objectiveOurs', () => { t.objectives = t.objectives || {}; t.objectives['9,9'] = 0 });
+      expect('objectiveTheirs', () => { t.objectives['9,9'] = 1 });
+      expect('lordDown', () => { lord.n = 0 });
+      // Each moment shows once per battle for each unit.
+      let n = t.log.length; if (bpScanMoments(t) || t.log.length !== n) bad.push('a moment showed twice');
+      // The enemy changing its plan goes in the log only.
+      t.enemyPlanSummary = 'Plan A'; bpScanMoments(t); t.enemyPlanSummary = 'Plan B';
+      if (bpScanMoments(t) || t.bpMoments.queue.length) bad.push('the enemy changing plan paused the battle');
+      if (!t.log.includes('The enemy changes its plan: Plan B.')) bad.push('the enemy plan change was not logged');
+      // Big ones (the default): a broken regiment is logged but does not pause; the lord does.
+      t = start(); beginEngagement(); bpSetPauseMode('big'); bpScanMoments(t);
+      mine = t.units.filter(u => u.side === 0 && !u.hero && u.n > 0); lord = bpPlanLord(t); mine[0].routed = true;
+      if (bpScanMoments(t)) bad.push('Big ones paused for a broken regiment');
+      if (!t.log.includes(bpFill(BP_MOMENT_TEXT.regimentBreaks[1], { u: battleUnitName(mine[0]) }))) bad.push('the broken regiment was not logged');
+      lord.n = lord.max * .4; if (!bpScanMoments(t)) bad.push('Big ones did not pause for the lord');
+      // Never: logged, no pause.
+      t = start(); beginEngagement(); bpSetPauseMode('never'); bpScanMoments(t); lord = bpPlanLord(t); lord.n = lord.max * .4;
+      if (bpScanMoments(t) || t.bpMoments.queue.length) bad.push('Never still paused');
+      if (!t.log.some(l => l.includes('bleeds'))) bad.push('Never did not log the moment');
+    } finally { bpWatch.running = false }
+    // 3. A watched battle stops on a banner: the lord is hurt when the battle begins.
+    bpSetPauseMode('big'); bpSetSpeed(4); t = start(); window.__t20 = t;
+    document.querySelector('.battleEndTurn').click(); let lord = bpPlanLord(t); lord.n = lord.max * .4;
+    await waitFor(() => !bpWatch.running || S.tactical !== t, 60000);
+    let b = document.getElementById('battleMomentBanner');
+    if (S.tactical !== t) bad.push('the battle ended instead of showing the banner');
+    else if (!b || b.hidden || b.dataset.moment !== 'lordHalf') bad.push('no banner for the wounded lord: ' + (b && b.dataset.moment));
+    else if (![...b.querySelectorAll('button')].some(x => x.textContent === 'Continue')) bad.push('the banner has no Continue');
+    if (b && !b.textContent.includes(lord.hero)) bad.push('the banner does not name the lord');
+    return { bad, log, banner: b && b.textContent };
+  });
+  if (!first.bad.length) await shot('ticket20-banner-lord.png');
+  const second = first.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    let t = window.__t20, b = document.getElementById('battleMomentBanner');
+    // Continue plays on; a second banner comes when the enemy reserve takes the field.
+    [...b.querySelectorAll('button')].find(x => x.textContent === 'Continue').click();
+    if (!bpWatch.running) bad.push('Continue did not resume the battle');
+    if (!b.hidden) bad.push('the banner stayed up after Continue');
+    let foe = t.units.find(u => u.side === 1 && u.n > 0 && !u.hero); foe.reserveArrivedRound = t.round;
+    await waitFor(() => !bpWatch.running || S.tactical !== t, 60000);
+    if (S.tactical !== t) bad.push('the battle ended before the second banner');
+    else if (b.hidden || b.dataset.moment !== 'enemyReserve') bad.push('no banner for the enemy reserve: ' + b.dataset.moment);
+    return { bad, banner: b.textContent };
+  });
+  if (!first.bad.length && !second.bad.length) await shot('ticket20-banner-reserve.png');
+  const third = await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // Skip to end: every moment goes in the log, and no banner shows.
+    let base = window.__t20base; S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical();
+    bpSetPauseMode('all'); let shown = 0; const real = bpRenderMomentBanner; bpRenderMomentBanner = (tt, m) => { if (m) shown++; return real(tt, m) };
+    try {
+      document.querySelector('.battleEndTurn').click(); let lord = bpPlanLord(t); lord.n = lord.max * .4;
+      await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000);
+      if (S.tactical === t) bad.push('Skip did not finish the battle');
+      if (shown) bad.push('Skip showed ' + shown + ' banner(s)');
+      if (t.bpMoments?.queue?.length) bad.push('Skip left banners waiting');
+      if (!t.log.some(l => l === bpFill(BP_MOMENT_TEXT.lordHalf[1], { lord: lord.hero }))) bad.push('Skip did not log the wounded lord');
+      let lines = t.log.filter(l => Object.values(BP_MOMENT_TEXT.log).some(x => new RegExp('^' + x.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\\{|\\\}/g, '').replace(/\{\w+\}/g, '.+') + '$').test(l)));
+      if (!lines.length) bad.push('no job log lines in a whole battle');
+      return { bad, lines: lines.slice(0, 8), moments: t.bpMoments.seen, planChanges: t.log.filter(l => l.startsWith('The enemy changes')).length, rounds: t.round };
+    } finally { bpRenderMomentBanner = real }
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!first.bad.length, first.bad.join(' | '));
+  expect(!second.bad.length, second.bad.join(' | '));
+  expect(!third.bad.length, third.bad.join(' | '));
+  return first.log.join(', ') + '; banners: ' + JSON.stringify(first.banner) + ', ' + JSON.stringify(second.banner) + '; skip logged ' + third.moments.length + ' moments and ' + third.lines.length + ' job lines';
+});
+check("battle plans: lord's orders", async () => {
+  const { ctx, page, problems } = await openGame();
+  const shot = name => saveShot(page, name, problems);
+  const a = await page.evaluate(async () => {
+    let bad = [], log = [];
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    const base = JSON.stringify(S); window.__t21base = base;
+    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
+    log.push('Leadership now: ' + Object.values(S.heroes).filter(h => !h.officer).map(h => h.name + ' ' + heroStats(h)[4]).join(', '));
+    // 1. The budget: 2 for a starting lord, more with high Leadership, 1 with no lord of yours.
+    let t = start(), lord = bpPlanLord(t), H = S.heroes[lord.hero], extra = heroStats(H)[4] - H.stats[4];
+    const budgetAt = L => { H.stats[4] = L - extra; return bpOrderBudget(t, lord) };
+    if (bpOrderBudget(t, lord) !== 2) bad.push('a starting lord (Leadership ' + bpLordLeadership(t, lord) + ') should have 2 orders, has ' + bpOrderBudget(t, lord));
+    if (budgetAt(6) !== 2) bad.push('Leadership 6 should give 2 orders');
+    if (budgetAt(14) !== 3) bad.push('Leadership 14 should give 3 orders');
+    if (budgetAt(24) !== 4) bad.push('Leadership 24 should give 4 orders');
+    t = start(); t.units = t.units.filter(u => !(u.side === 0 && u.hero)); if (bpOrderState(t).budget !== 1) bad.push('a battle with no lord should have 1 order');
+    // 2. Each order, in a set-up battle.
+    t = start(); beginEngagement(); lord = bpPlanLord(t); let O = bpOrderState(t); O.budget = 9;
+    let mine = bpPlanUnits(t), pl = t.playerPlan;
+    if (mine.length < 3) return { bad: bad.concat(['the test battle needs 3 regiments']), log };
+    // Send in the reserve.
+    let r = mine[0]; pl.jobs[r.id] = { job: 'reserve', target: null, round: 9, byHand: true };
+    if (playerTeamPlan(t).roles[r.id]?.role !== 'reserve') bad.push('the set-up reserve is not waiting');
+    if (!await bpOrder('reserve')) bad.push('Send in the reserve was refused');
+    if (playerTeamPlan(t).roles[r.id]?.role === 'reserve') bad.push('the reserve still waits after Send in the reserve');
+    if (!t.log.includes(lord.hero + ' sends in the reserve.')) bad.push('Send in the reserve was not logged');
+    // Rally, after the lord has acted this round.
+    let near = mine.slice().sort((a, b) => dist(a, lord) - dist(b, lord))[0];
+    if (dist(near, lord) > 3) bad.push('no regiment within 3 squares of the lord to rally');
+    near.resolve = 10; lord.acted = true; lord.moved = true;
+    if (!await bpOrder('rally')) bad.push('Rally was refused after the lord acted');
+    if (battleMorale(near) <= 10) bad.push('Rally did not lift a shaken regiment');
+    if (!lord.acted) bad.push('Rally changed whether the lord has acted');
+    if (!t.log.includes(lord.hero + ' rallies the army.')) bad.push('Rally was not logged');
+    // Change plan: jobs set by hand stay, the rest take the new plan's jobs.
+    let cur = pl.planId, other = BATTLE_PLANS.find(p => p.id !== cur && p.id === 'flank') || BATTLE_PLANS.find(p => p.id !== cur), w = mine[1];
+    pl.jobs[w.id] = { job: 'hold', target: { x: w.x, y: w.y }, round: null, byHand: true };
+    if (!await bpOrder('plan', other.id)) bad.push('Change plan was refused');
+    if (pl.planId !== other.id) bad.push('the plan did not change');
+    if (pl.jobs[w.id]?.job !== 'hold' || !pl.jobs[w.id]?.byHand) bad.push('a job set by hand did not stay');
+    for (let u of mine.filter(u => !pl.jobs[u.id]?.byHand)) if (pl.jobs[u.id]?.job !== bpDefaultJob(t, other, u).job) bad.push(battleUnitName(u) + ' did not take the new plan\'s job');
+    if (!t.log.includes(lord.hero + ' changes the plan: ' + other.name + '.')) bad.push('Change plan was not logged');
+    if (await bpOrder('plan', other.id)) bad.push('changing to the same plan was allowed');
+    // Charge: no fallback, everyone attacks the enemy commander or the focus, this round and the next.
+    let f = mine[2]; pl.fallback[f.id] = 'broken'; f.resolve = 5;
+    if (playerTeamPlan(t).roles[f.id]?.role !== 'fallback') bad.push('the shaken regiment should fall back before the charge');
+    if (!await bpOrder('charge')) bad.push('Charge was refused');
+    let plan = playerTeamPlan(t), cmd = battleUnitCommand(t, 1), goal = cmd && cmd.n > 0 && !cmd.waiting ? cmd.id : plan.focusId;
+    for (let u of bpPlanUnits(t)) { let ro = plan.roles[u.id]; if (ro?.role !== 'assault' || ro.goal?.id !== goal) { bad.push(battleUnitName(u) + ' is not charging the commander: ' + JSON.stringify(ro)); break } }
+    t.round++; if (!bpChargeActive(t)) bad.push('the charge should last into the next round'); t.round++;
+    if (bpChargeActive(t)) bad.push('the charge should end after two rounds');
+    if (playerTeamPlan(t).roles[f.id]?.role !== 'fallback') bad.push('the fallback rule did not come back after the charge'); t.round -= 2;
+    if (!t.log.includes(lord.hero + ' orders a charge!')) bad.push('Charge was not logged');
+    // The budget runs out, and the buttons show it.
+    if (O.used.length !== 4) bad.push('4 orders should be counted, found ' + O.used.length);
+    O.budget = 4; renderTactical();
+    if (bpOrdersLeft(t) !== 0 || await bpOrder('charge')) bad.push('an order was allowed with none left');
+    let bar = document.getElementById('battleWatchBar');
+    if (!bar.textContent.includes('Orders 0/4')) bad.push('the watch controls do not show Orders 0/4');
+    if (![...bar.querySelectorAll('button')].find(b => b.textContent === 'Rally')?.disabled) bad.push('Rally is not greyed out with no orders left');
+    // No more orders once the lord is struck down.
+    t = start(); beginEngagement(); bpOrderState(t); lord = bpPlanLord(t); lord.n = 0; renderTactical();
+    if (bpOrdersLeft(t) !== 0) bad.push('orders are still allowed after the lord fell');
+    if (!document.getElementById('battleWatchBar').textContent.includes('Your lord has fallen')) bad.push('the watch controls do not say the lord has fallen');
+    // Sound the retreat ends the battle as a withdrawal, with no confirm.
+    let outcome = null, realFinish = finishTactical, asked = 0, realGate = hmConfirmGate;
+    finishTactical = (v, wd) => { outcome = { victory: !!v, withdraw: !!wd }; return realFinish(v, wd) }; hmConfirmGate = (...a) => { asked++; return realGate(...a) };
+    try {
+      t = start(); bpSetPauseMode('never'); bpSetSpeed(4); document.querySelector('.battleEndTurn').click(); lord = bpPlanLord(t);
+      if (!await bpOrder('retreat')) bad.push('Sound the retreat was refused');
+      if (S.tactical === t) bad.push('the battle went on after Sound the retreat');
+      if (!outcome || outcome.victory || !outcome.withdraw) bad.push('Sound the retreat did not end as a withdrawal: ' + JSON.stringify(outcome));
+      if (asked) bad.push('Sound the retreat asked for confirmation');
+      if (!t.log.includes(lord.hero + ' sounds the retreat.')) bad.push('Sound the retreat was not logged');
+    } finally { finishTactical = realFinish; hmConfirmGate = realGate; try { closeDialog('battleResult') } catch (e) {} }
+    return { bad, log };
+  });
+  const b = await page.evaluate(async () => {
+    // The plan screen before the battle, for the walk-through.
+    let base = window.__t21base; S = JSON.parse(base); S.tactical = null; let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); renderTactical(); const shown = el => { if (!el || el.hidden) return false; for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false; return true };
+    let panel = document.getElementById('battlePlanPanel'); panel?.scrollIntoView({ block: 'center' }); await hm.wait(200);
+    let bad = S.tactical?.deploying ? [] : ['the battle did not open on the plan screen'];
+    if (!shown(panel)) bad.push('the plan panel is hidden from view');
+    return { bad };
+  });
+  if (!b.bad.length) await shot('ticket21-1-plan-screen.png');
+  const c = await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // Watch the battle with the order buttons, then a banner with orders on it.
+    let t = S.tactical; bpSetPauseMode('never'); bpSetSpeed(4); document.querySelector('.battleEndTurn').click();
+    let bar = document.getElementById('battleWatchBar');
+    const shown = el => { if (!el || el.hidden) return false; for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false; return true };
+    if (!shown(bar)) bad.push('the watch controls are hidden from view');
+    if (!bar.textContent.includes('Orders 2/2')) bad.push('the watch controls do not show Orders 2/2: ' + bar.textContent.slice(0, 160));
+    await waitFor(() => S.tactical !== t || t.round >= 2, 60000);
+    bpWatchPause(); await (bpWatch.loop || Promise.resolve());
+    if (S.tactical !== t) return { bad: bad.concat(['the battle ended before round 2']) };
+    return { bad, round: t.round };
+  });
+  if (!c.bad.length) await shot('ticket21-2-watching-with-orders.png');
+  const d = c.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    let t = S.tactical; bpSetPauseMode('big'); let lord = bpPlanLord(t); lord.n = lord.max * .4; bpWatchPlay();
+    await waitFor(() => !bpWatch.running || S.tactical !== t, 60000);
+    let b = document.getElementById('battleMomentBanner');
+    if (S.tactical !== t || !b || b.hidden) return { bad: ['no banner for the wounded lord'] };
+    if (![...b.querySelectorAll('button')].some(x => x.textContent === 'Rally')) bad.push('the banner has no order buttons');
+    return { bad };
+  });
+  if (!c.bad.length && !d.bad.length) await shot('ticket21-3-banner-with-orders.png');
+  const e = c.bad.length || d.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    // One order from the banner, then save for the reload.
+    let t = S.tactical, b = document.getElementById('battleMomentBanner');
+    [...b.querySelectorAll('button')].find(x => x.textContent === 'Rally').click(); await hm.wait(100);
+    if (t.bpOrders.used.length !== 1) bad.push('the order from the banner was not counted');
+    if (b.hidden) bad.push('the banner closed after an order; it should wait for Continue');
+    save();
+    return { bad, used: t.bpOrders.used.length };
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+  await page.evaluate(HELPERS); // a reload drops the test helpers
+  const f = c.bad.length || d.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // After a reload the budget and the order used are still there; then the battle plays out.
+    let t = S.tactical; if (!t) return { bad: ['the battle was not saved'] };
+    renderTactical();
+    if (t.bpOrders?.budget !== 2 || t.bpOrders?.used?.length !== 1) bad.push('the order budget did not survive the reload: ' + JSON.stringify(t.bpOrders));
+    if (!document.getElementById('battleWatchBar').textContent.includes('Orders 1/2')) bad.push('the watch controls do not show Orders 1/2 after the reload');
+    bpSetPauseMode('never'); await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000);
+    if (S.tactical === t) bad.push('the battle did not finish');
+    else if (!document.getElementById('battleResult').open) bad.push('no battle report');
+    return { bad };
+  });
+  if (!f.bad.length && !c.bad.length) await shot('ticket21-4-battle-report.png');
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  for (const [k, r] of Object.entries({ a, b, c, d, e, f })) expect(!r.bad.length, k + ': ' + r.bad.join(' | '));
+  return a.log.join(', ') + '; budgets 2/3/4 and 1 without a lord; all five orders; the budget survives a reload';
+});
+check('battle plans: battle recap', async () => {
+  const { ctx, page, problems } = await openGame();
+  const shot = name => saveShot(page, name, problems);
+  const a = await page.evaluate(async () => {
+    let bad = [], log = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // 1. The turning point is the round where the share of health swung most, with a moment from that round.
+    let R = { rounds: [{ round: 0, hp: [100, 100] }, { round: 1, hp: [90, 95] }, { round: 2, hp: [60, 90] }, { round: 3, hp: [50, 40] }], moments: [{ round: 2, id: 'regimentLost', text: 'Spearmen are cut down to the last.' }, { round: 3, id: 'enemyCommander', text: 'Their captain is down, and the enemy line wavers.' }] };
+    let tp = bpTurningPoint(R);
+    if (!tp || tp.round !== 3 || tp.toward !== 0 || tp.moment !== R.moments[1].text) bad.push('turning point: ' + JSON.stringify(tp));
+    // 2. A seeded plan battle, skipped to the end, records a recap with a result for every regiment.
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical();
+    bpSetPauseMode('never'); bpLastRecap = null;
+    document.querySelector('.battleEndTurn').click(); let jobs = bpPlanUnits(t).length; await bpSkipToEnd();
+    await waitFor(() => S.tactical !== t && document.getElementById('battleRecap')?.open, 60000);
+    let r = bpLastRecap;
+    if (!r) return { bad: bad.concat(['no recap after the battle']), log };
+    if (!t.recap || t.recap.rounds.length < 2) bad.push('health was not recorded each round: ' + JSON.stringify(t.recap?.rounds));
+    if (r.regiments.length !== jobs || r.regiments.some(g => !BP_RECAP_RESULTS[g.result])) bad.push('not every regiment has a result: ' + JSON.stringify(r.regiments));
+    if (!r.turning || r.turning.round < 1 || r.turning.round > r.rounds) bad.push('turning point round ' + JSON.stringify(r.turning) + ' of ' + r.rounds);
+    if (r.lost[0] < 0 || r.dealt[0] !== r.lost[1]) bad.push('health lost and dealt do not add up');
+    let d = document.getElementById('battleRecap');
+    if (!d?.open) bad.push('the recap card did not open');
+    else {
+      if (!document.getElementById('battleResult').open) bad.push('the result screen should wait under the recap');
+      if (!/TURNING POINT/.test(d.textContent) || !/HEALTH LOST/.test(d.textContent) || !/ORDERS USED/.test(d.textContent)) bad.push('the recap card is missing a part');
+      if (d.querySelectorAll('.bpRecapDetails li').length !== jobs) bad.push('Details does not list every regiment');
+      let st = d.querySelector('.bpRecapSteward'); if (!st || st.hidden || !/expected to cost \d+ health/.test(st.textContent) || !Number.isFinite(r.steward)) bad.push('the steward line is missing: ' + (st?.textContent || 'none'));
+    }
+    log.push(r.regiments.map(g => g.name + ' ' + g.result).join(', ') + '; turning ' + JSON.stringify(r.turning));
+    return { bad, log };
+  });
+  if (!a.bad.length) await shot('ticket22-recap.png');
+  const b = a.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    // Details open, for the second screenshot; then Continue closes the recap and leaves the result screen.
+    let d = document.getElementById('battleRecap'), bad = [];
+    d.querySelector('.bpRecapDetails').open = true; await hm.wait(150);
+    return { bad };
+  });
+  if (!a.bad.length) await shot('ticket22-recap-details.png');
+  const c = a.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let d = document.getElementById('battleRecap'), bad = [];
+    [...d.querySelectorAll('button')].find(b => b.textContent === 'Continue').click(); await hm.wait(100);
+    if (d.open) bad.push('Continue did not close the recap');
+    if (!document.getElementById('battleResult').open) bad.push('the result screen did not stay open');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  for (const [k, r] of Object.entries({ a, b, c })) expect(!r.bad.length, k + ': ' + r.bad.join(' | '));
+  return a.log.join('; ');
+});
+
+check('battle plans: fast battle simulator', async () => {
+  const { ctx, page, problems } = await openGame();
+  const a = await page.evaluate(async () => {
+    let bad = [], log = [], rows = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(50); return cond() };
+    const setups = [[0, 'raid', 15, 146], [0, 'raid', 17, 117], [0, 'raid', 18, 87], [0, 'raid', 18, 138], [0, 'assault', 0, 0]];
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {} bpSetPauseMode('never');
+    const base = JSON.stringify(S);
+    const start = ([h, kind, armyId, target]) => {
+      S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} try { closeDialog('battleRecap') } catch (e) {}
+      let A = S.armies.find(a => a.owner === 0 && (kind === 'raid' ? a.id === armyId : a.commander));
+      if (kind === 'raid') { A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target) }
+      else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp) }
+      renderTactical(); return S.tactical };
+    const units = t => t.units.map(u => u.id + ':' + Math.round(Math.max(0, u.n) * 100) / 100).join(' ');
+    let outcome = null; const realFinish = finishTactical;
+    for (const set of setups) {
+      let name = set.join(' '), t = start(set);
+      if (!t || !bpPlanBattle(t)) { bad.push(name + ': not a plan battle'); continue }
+      // The simulator: deterministic, and S left exactly as it was.
+      let before = JSON.stringify(S), a = await runBattleSim(t), after = JSON.stringify(S);
+      if (before !== after) bad.push(name + ': the simulator changed S');
+      if (S.tactical !== t || !t.deploying) bad.push(name + ': the simulator touched the battle');
+      let b = await runBattleSim(t);
+      if (JSON.stringify({ ...a, ms: 0 }) !== JSON.stringify({ ...b, ms: 0 })) bad.push(name + ': two runs differ');
+      // The same battle skipped to the end.
+      outcome = null; finishTactical = (v, w) => { let tt = S.tactical; outcome = { victory: !!v, withdraw: !!w, round: tt.round, units: units(tt) }; return realFinish(v, w) };
+      try { document.querySelector('.battleEndTurn').click(); await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000) } finally { finishTactical = realFinish }
+      let simUnits = t.units.map(u => u.id + ':' + (a.health[u.side][u.id] ?? 0)).join(' ');
+      if (!outcome) bad.push(name + ': the skipped battle did not finish');
+      else if (outcome.victory !== a.victory || outcome.withdraw !== a.withdraw || outcome.round !== a.rounds || outcome.units !== simUnits) bad.push(name + ': sim ' + JSON.stringify({ v: a.victory, w: a.withdraw, r: a.rounds, u: simUnits }).slice(0, 220) + ' vs skip ' + JSON.stringify(outcome).slice(0, 220));
+      rows.push(name + ': ' + (a.withdraw ? 'withdrew' : a.victory ? 'won' : 'lost') + ' in ' + a.rounds + ', ' + a.ms + ' ms');
+    }
+    try { closeDialog('battleResult') } catch (e) {} try { closeDialog('battleRecap') } catch (e) {}
+    return { bad, log: rows };
+  });
+  const b = await page.evaluate(async () => {
+    // Timing for small (4 against 3), medium (8 against 8) and large (14 against 14) armies, built on the same field.
+    let out = {}, bad = [];
+    await hm.newCampaign(0); const base = JSON.stringify(S);
+    const build = (mine, theirs) => {
+      S = JSON.parse(base); S.tactical = null; let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical;
+      const fill = (side, want) => {
+        let have = t.units.filter(u => u.side === side && !u.hero && u.n > 0 && !u.waiting);
+        while (have.length > want) { let u = have.pop(); t.units.splice(t.units.indexOf(u), 1) }
+        let k = 0, taken = () => new Set(t.units.filter(u => u.n > 0 && !u.waiting).map(u => u.x + ',' + u.y));
+        while (have.length < want && have.length) {
+          let src = have[k++ % have.length], spot = allBattleCells(t).filter(p => scenarioPassable(t, p.x, p.y) && !taken().has(p.x + ',' + p.y)).sort((p, q) => dist(p, src) - dist(q, src))[0];
+          if (!spot) break; let u = JSON.parse(JSON.stringify(src)); u.id = side + '-x' + have.length; u.x = spot.x; u.y = spot.y; u.n = u.max; delete u.regimentId; t.units.push(u); have.push(u) }
+        return have.length };
+      let n0 = fill(0, mine), n1 = fill(1, theirs); t.playerPlan = null; t.playerPlan = stewardPlan(t); return [t, n0, n1] };
+    for (const [label, mine, theirs] of [['small', 4, 3], ['medium', 8, 8], ['large', 14, 14]]) {
+      let ms = [], made;
+      for (let k = 0; k < 3; k++) { let [t, n0, n1] = build(mine, theirs); made = n0 + ' vs ' + n1; let r = await runBattleSim(t); if (!r) { bad.push(label + ': no result'); break } ms.push(r.ms) }
+      ms.sort((a, b) => a - b); out[label] = made + ': ' + ms[1] + ' ms (median of 3)';
+    }
+    S.tactical = null; try { closeDialog('tactical') } catch (e) {}
+    return { bad, out };
+  });
+  await ctx.close();
+  console.log('    simulator: ' + a.log.join('; '));
+  console.log('    simulator timing: ' + Object.entries(b.out || {}).map(([k, v]) => k + ' ' + v).join('; '));
+  expect(!problems.length, problems.join(' | '));
+  expect(!a.bad.length, a.bad.join(' | '));
+  expect(!b.bad.length, b.bad.join(' | '));
+  return '5 battles match Skip, deterministic, S unchanged; ' + Object.entries(b.out || {}).map(([k, v]) => k + ' ' + v).join(', ');
+});
+
+// ---------- Backlog #16 (ticket 24). Auto-resolve plays the battle through the simulator with the steward's plan ----------
+check('battle plans: auto-resolve uses the simulator', async () => {
+  const { ctx, page, problems } = await openGame();
+  const a = await page.evaluate(async () => {
+    let bad = [], rows = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(50); return cond() };
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {} bpSetPauseMode('never');
+    const base = JSON.stringify(S), limit = bpAutoSimLimit;
+    const closeAll = () => { for (const id of ['battleResult', 'battleRecap', 'tactical']) try { closeDialog(id) } catch (e) {} };
+    const units = t => t.units.map(u => u.id + ':' + Math.round(Math.max(0, u.n) * 100) / 100).join(' ');
+    const regs = h => !h ? 'none' : (regimentsOf(h) || []).map(r => r.type + ':' + r.hp).sort().join(' ');
+    // Set-ups: an assault on a rival province, and a field battle against a rival army.
+    const setups = {
+      assault: go => { let A = S.armies.find(a => a.owner === 0 && a.commander), rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; invasionTarget = rp; return { A, target: rp, run: () => resolveInvasion(go) } },
+      field: go => { let A = S.armies.find(a => a.owner === 0 && a.commander), B = S.armies.find(b => b.owner > 0 && b.owner !== NEUTRAL && !protectedHouse(b.owner) && !b.outlawHost && forceWeight(b) >= 10 && !battleOfficer(b)); if (!B) return null; A.loc = neighbors(B.loc)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; fieldTarget = B.id; return { A, B, target: B.loc, run: () => resolveField(go) } }
+    };
+    let outcome = null; const realFinish = finishTactical;
+    const spy = () => { outcome = null; finishTactical = (v, w) => { let tt = S.tactical; if (tt && !outcome) outcome = { victory: !!v, withdraw: !!w, round: tt.round, units: units(tt), steward: tt.recap?.steward ?? null, auto: !!tt.autoResolved }; return realFinish(v, w) } };
+    for (const [name, make] of Object.entries(setups)) {
+      // 1. Fought with the steward's plan and skipped to the end.
+      S = JSON.parse(base); S.tactical = null; closeAll(); bpAutoSimLimit = 1e9;
+      let A = make('fight'); if (!A) { rows.push(name + ': no set-up'); continue }
+      A.run(); let t = S.tactical;
+      if (!t || !bpPlanBattle(t)) { bad.push(name + ': fight did not start a plan battle'); continue }
+      t.playerPlan = stewardPlan(t); spy();
+      try { renderTactical(); document.querySelector('.battleEndTurn').click(); await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000) } finally { finishTactical = realFinish }
+      let skip = outcome, skipOwner = S.p[A.target].owner, skipRegs = regs(S.armies.find(a => a.id === A.A.id));
+      if (!skip) { bad.push(name + ': the skipped battle did not finish'); continue }
+      if (skip.steward == null) bad.push(name + ': the fought battle has no steward forecast');
+      closeAll();
+      // 2. The same battle auto-resolved.
+      S = JSON.parse(base); S.tactical = null; closeAll();
+      let B = make('auto'); spy(); let t0 = performance.now();
+      try { await B.run() } finally { finishTactical = realFinish }
+      let ms = Math.round(performance.now() - t0), auto = outcome;
+      if (S.tactical) bad.push(name + ': auto-resolve left a battle open');
+      if (!auto) { bad.push(name + ': auto-resolve did not finish through the battle finish code'); continue }
+      if (!auto.auto) bad.push(name + ': auto-resolve used the formula');
+      for (const k of ['victory', 'withdraw', 'round', 'units']) if (auto[k] !== skip[k]) bad.push(name + ': ' + k + ' differs, auto ' + JSON.stringify(auto[k]).slice(0, 160) + ' vs skip ' + JSON.stringify(skip[k]).slice(0, 160));
+      if (auto.steward !== skip.steward) bad.push(name + ': steward line ' + auto.steward + ' vs forecast ' + skip.steward);
+      if (S.p[B.target].owner !== skipOwner) bad.push(name + ': province owner differs');
+      let autoRegs = regs(S.armies.find(a => a.id === B.A.id));
+      if (autoRegs !== skipRegs) bad.push(name + ': regiments after differ: ' + autoRegs.slice(0, 120) + ' vs ' + skipRegs.slice(0, 120));
+      await hm.wait(30);
+      let d = document.getElementById('battleRecap'), r = document.getElementById('battleResult');
+      if (!d?.open) bad.push(name + ': no recap after auto-resolve');
+      else { let st = d.querySelector('.bpRecapSteward'); if (!st || st.hidden || !/expected to cost \d+ health/.test(st.textContent)) bad.push(name + ': recap has no steward line') }
+      if (!r?.open) bad.push(name + ': no result screen after auto-resolve');
+      rows.push(name + ': ' + (auto.withdraw ? 'withdrew' : auto.victory ? 'won' : 'lost') + ' in ' + auto.round + ' rounds, steward ' + auto.steward + ', ' + ms + ' ms');
+      closeAll();
+      // 3. Over the time limit, the formula decides it and the battle still ends.
+      S = JSON.parse(base); S.tactical = null; closeAll(); bpAutoSimLimit = -1;
+      let C = make('auto'); spy();
+      try { await C.run() } finally { finishTactical = realFinish; bpAutoSimLimit = limit }
+      if (S.tactical) bad.push(name + ': the formula fallback left a battle open');
+      if (outcome?.auto) bad.push(name + ': the fallback still used the simulator');
+      closeAll();
+    }
+    bpAutoSimLimit = limit; S = JSON.parse(base); S.tactical = null; closeAll();
+    return { bad, log: rows };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!a.bad.length, a.bad.join(' | '));
+  return a.log.join('; ');
+});
+
+// ---------- Backlog #16 (ticket 25). Balance: every plan and the steward's plan in 30 seeded set-ups, played by the simulator ----------
+check('battle plan balance', async () => {
+  const { ctx, page, problems } = await openGame();
+  const a = await page.evaluate(async () => {
+    let bad = [], rows = [], data = [];
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    const base = JSON.stringify(S);
+    const closeAll = () => { for (const id of ['battleResult', 'battleRecap', 'tactical', 'fieldPrompt', 'defensePrompt']) try { closeDialog(id) } catch (e) {} };
+    const fill = (h, types) => { clearRegimentRoster(h); for (const k of types) regimentAdd(h, k, 100, 100, 10) };
+    const comps = {
+      even: [[0, 0, 1, 1], [0, 0, 1, 1]],
+      archers: [[0, 1, 2, 2], [0, 0, 1, 5]],
+      cavalry: [[0, 1, 3, 3], [1, 1, 2, 0]],
+      mixed: [[0, 0, 1, 2, 3, 5], [0, 1, 1, 2, 5, 6]],
+      strong: [[0, 0, 1, 1, 2, 3, 5, 6], [0, 1, 2]],
+      weak: [[0, 1, 2], [0, 0, 1, 1, 2, 5, 6]],
+      spears: [[1, 1, 1, 2, 2], [3, 3, 3, 0, 0]],
+      big: [[0, 0, 1, 1, 2, 2, 3, 5, 6, 6], [0, 0, 1, 1, 2, 2, 3, 5, 5, 6]]
+    };
+    const only = { spears: ['field', 'assault', 'castle'], big: ['field', 'assault', 'castle'] };
+    const lordArmyOf = () => S.armies.find(a => a.owner === 0 && a.commander === 'Mark') || S.armies.find(a => a.owner === 0 && a.commander);
+    const rivalArmy = () => S.armies.find(b => b.owner > 0 && b.owner !== NEUTRAL && !protectedHouse(b.owner) && !b.outlawHost && !battleOfficer(b) && b.lordId);
+    const kinds = {
+      field: (mine, theirs) => { let A = lordArmyOf(), B = rivalArmy(); if (!A || !B) return null; let i = neighbors(A.loc).find(j => !seaCrossing(A.loc, j)); if (i === undefined) return null; B.loc = i; S.p[i].owner = B.owner; S.relations[B.owner] = 'War'; A.mp = 5; A.supply = 100; A.morale = 100; B.morale = 100; B.supply = 100; fill(A, mine); fill(B, theirs); sel = A.loc; selectedArmy = A.id; fieldAttack(B.id); if (fieldTarget !== B.id) return null; resolveField('fight'); return S.tactical },
+      assault: (mine, theirs, castle) => { let A = lordArmyOf(), i = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); if (!A || i < 0) return null; let p = S.p[i]; p.b[0] = castle; S.armies = S.armies.filter(x => x.loc !== i || x.owner === 0); A.loc = neighbors(i)[0]; A.mp = 5; A.supply = 100; A.morale = 100; fill(A, mine); fill(p, theirs); p.reserve = null; sel = A.loc; selectedArmy = A.id; startTactical(i); return S.tactical },
+      castle: (mine, theirs) => kinds.assault(mine, theirs, 2),
+      defence: (mine, theirs) => { let A = lordArmyOf(), B = rivalArmy(); if (!A || !B) return null; let P = A.loc; if (S.p[P].owner !== 0) return null; let i = neighbors(P).find(j => !seaCrossing(P, j)); if (i === undefined) return null; B.loc = i; S.p[i].owner = B.owner; S.relations[B.owner] = 'War'; S.armies = S.armies.filter(x => x.loc !== P || x === A); fill(A, mine); clearRegimentRoster(S.p[P]); fill(B, theirs); S.defenseQueue = [{ armyId: B.id, target: P }]; resolveDefense('fight'); return S.tactical }
+    };
+    const plans = BATTLE_PLANS.map(p => p.id);
+    let serial = 0;
+    for (const kind of Object.keys(kinds)) for (const [cname, [mine, theirs]] of Object.entries(comps)) {
+      if (only[cname] && !only[cname].includes(kind)) continue;
+      let name = kind + ' ' + cname;
+      S = JSON.parse(base); S.tactical = null; closeAll(); S.battleSerial = 100 + serial++;
+      let t = null;
+      try { t = kinds[kind](mine, theirs, 0) } catch (e) { bad.push(name + ': set-up threw ' + e.message); continue }
+      if (!t || !bpPlanBattle(t) || !t.deploying) { rows.push(name + ': no plan battle'); continue }
+      let ratio = bpSideStrength(t, 0) / Math.max(1e-9, bpSideStrength(t, 1)), res = {};
+      for (const id of [...plans, 'steward']) {
+        t.playerPlan = stewardPlan(t); if (id !== 'steward') bpApplyPlan(t, id);
+        let out = await runBattleSim(t, { keep: true });
+        let st = out.battle.planStats || { sanity: {} }, silly = Object.values(st.sanity || {}).reduce((a, b) => a + b, 0);
+        res[id] = { win: out.winner === 0, withdraw: out.withdraw, lost: out.lost[0], dealt: out.lost[1], rounds: out.rounds, silly, ms: out.ms };
+      }
+      data.push({ name, kind, comp: cname, ratio: Math.round(ratio * 100) / 100, res });
+      closeAll(); S.tactical = null;
+    }
+    // Summary
+    let better = 0, bestIds = new Set(), sillySum = 0, battles = 0, twice = 0, twiceWins = 0;
+    for (const d of data) {
+      let ids = plans.slice().sort((a, b) => (d.res[b].win - d.res[a].win) || (d.res[a].lost - d.res[b].lost));
+      d.best = ids[0]; bestIds.add(ids[0]);
+      if (d.res[ids[0]].lost < d.res.steward.lost || (d.res[ids[0]].win && !d.res.steward.win)) better++;
+      for (const id of [...plans, 'steward']) { sillySum += d.res[id].silly; battles++; if (d.ratio >= 2) { twice++; if (d.res[id].win) twiceWins++ } }
+      rows.push(d.name + ' x' + d.ratio + ': steward ' + (d.res.steward.win ? 'won' : 'lost') + ' -' + Math.round(d.res.steward.lost) + '; best ' + d.best + ' ' + (d.res[d.best].win ? 'won' : 'lost') + ' -' + Math.round(d.res[d.best].lost) + '; ' + plans.map(id => id + (d.res[id].win ? 'W' : 'L') + Math.round(d.res[id].lost)).join(' '));
+    }
+    let summary = { setups: data.length, betterThanSteward: better, bestPlans: [...bestIds], sillyPerBattle: battles ? Math.round(sillySum / battles * 100) / 100 : null, twiceBattles: twice, twiceWinRate: twice ? Math.round(twiceWins / twice * 100) : null };
+    S = JSON.parse(base); S.tactical = null; closeAll();
+    return { bad, summary, rows };
+  });
+  await ctx.close();
+  console.log('    balance: ' + JSON.stringify(a.summary));
+  for (const r of a.rows) console.log('    ' + r);
+  expect(!problems.length, problems.join(' | '));
+  expect(!a.bad.length, a.bad.join(' | '));
+  const m = a.summary;
+  expect(m.setups === 30, 'expected 30 set-ups, built ' + m.setups);
+  expect(m.sillyPerBattle <= 2, 'silly moves per battle ' + m.sillyPerBattle + ' (limit 2)');
+  expect(m.twiceBattles > 0 && m.twiceWinRate >= 80, 'an army with twice the strength won ' + m.twiceWinRate + '% (limit 80%)');
+  expect(m.bestPlans.length > 1, 'one plan is best everywhere: ' + m.bestPlans.join(', '));
+  expect(m.betterThanSteward * 2 > m.setups, 'the best plan beat the steward in only ' + m.betterThanSteward + ' of ' + m.setups + ' set-ups');
+  return m.setups + ' set-ups; best plan beats the steward in ' + m.betterThanSteward + '; best plans ' + m.bestPlans.join('/') + '; ' + m.sillyPerBattle + ' silly moves a battle; twice the strength wins ' + m.twiceWinRate + '%';
+});
+
+// ---------- Backlog #16 (ticket 26). Lord trait moments: grudge, upper hand and sworn comrades, for your lord and a rival lord ----------
+check('battle plans: lord trait moments', async () => {
+  const { ctx, page, problems } = await openGame();
+  const a = await page.evaluate(async () => {
+    let bad = [], log = [];
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {} bpSetPauseMode('never');
+    const base = JSON.stringify(S);
+    const closeAll = () => { for (const id of ['battleResult', 'battleRecap', 'tactical', 'fieldPrompt']) try { closeDialog(id) } catch (e) {} };
+    const count = (t, text) => t.log.filter(l => l === text).length;
+    // A field battle against a rival lord's army, with the records that earn each trait set first.
+    const start = setup => {
+      S = JSON.parse(base); S.tactical = null; closeAll();
+      let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), B = S.armies.find(b => b.owner > 0 && b.owner !== NEUTRAL && !protectedHouse(b.owner) && !b.outlawHost && !battleOfficer(b) && b.lordId && S.rivalLords?.[b.lordId]);
+      if (!A || !B) return null;
+      let i = neighbors(A.loc).find(j => !seaCrossing(A.loc, j)); B.loc = i; S.p[i].owner = B.owner; S.relations[B.owner] = 'War'; A.mp = 5; A.supply = 100;
+      let mark = S.heroes.Mark, L = S.rivalLords[B.lordId], key = 'lord:' + B.lordId;
+      mark.rivalries = {}; L.feuds = {}; mark.bonds = {};
+      setup({ mark, L, key });
+      sel = A.loc; selectedArmy = A.id; fieldAttack(B.id); if (fieldTarget !== B.id) return null; resolveField('fight');
+      let t = S.tactical; if (!t || !bpPlanBattle(t)) return null; t.playerPlan = stewardPlan(t); return { t, mark, L, A, B };
+    };
+    const play = async t => { renderTactical(); document.querySelector('.battleEndTurn').click(); await bpSkipToEnd(); let t0 = Date.now(); while (S.tactical === t && Date.now() - t0 < 60000) await hm.wait(50); closeAll() };
+    // 1. Your grudge: the banner once, and your lord goes for the old enemy.
+    let r = start(({ mark, L, key }) => { mark.rivalries[key] = { name: L.name, wins: 0, losses: 2 } });
+    if (!r) bad.push('no grudge set-up'); else {
+      let { t, L } = r; beginEngagement(); bpScanMoments(t);
+      let g = t.traitMoments?.grudge?.[0], plan = playerTeamPlan(t), lord = bpPlanLord(t);
+      if (!g) bad.push('your grudge did not start');
+      else if (plan.roles[lord.id]?.job !== 'grudge' || plan.roles[lord.id]?.goal?.id !== g.target) bad.push('your lord does not charge the old enemy: ' + JSON.stringify(plan.roles[lord.id]));
+      bpScanMoments(t);
+      await play(t);
+      let line = 'Mark sees an old enemy across the field.';
+      if (count(t, line) !== 1) bad.push('your grudge banner showed ' + count(t, line) + ' times');
+      log.push('grudge: ' + (t.traitMoments.grudge[0].done ? 'charged' : 'not reached'));
+    }
+    // 1b. An order holds your lord back.
+    r = start(({ mark, L, key }) => { mark.rivalries[key] = { name: L.name, wins: 0, losses: 2 } });
+    if (r) { let { t } = r; beginEngagement(); t.planMode = 'plan'; bpScanMoments(t); let ok = await bpOrder('holdBack'), lord = bpPlanLord(t), plan = playerTeamPlan(t);
+      if (!ok) bad.push('Hold back was refused'); if (plan.roles[lord.id]?.job === 'grudge') bad.push('your lord still charges after Hold back');
+      if (!t.log.includes('Mark holds back from the old enemy.')) bad.push('Hold back was not logged'); if (!bpOrderBlock(t, 'holdBack')) bad.push('Hold back is still offered');
+      S.tactical = null; closeAll() }
+    // 2. A rival lord's grudge against Mark.
+    r = start(({ mark, L }) => { L.feuds['hero:Mark'] = { name: 'Mark', wins: 0, losses: 2 } });
+    if (!r) bad.push('no rival grudge set-up'); else {
+      let { t, L } = r; beginEngagement(); bpScanMoments(t);
+      let g = t.traitMoments?.grudge?.[1], cmd = battleUnitCommand(t, 1), plan = tacticalTeamPlan(t, 1);
+      if (!g) bad.push('the rival grudge did not start');
+      else if (plan.roles[cmd.id]?.role !== 'assault' || plan.roles[cmd.id]?.goal?.id !== g.target) bad.push('the rival lord does not charge Mark: ' + JSON.stringify(plan.roles[cmd.id]));
+      await play(t);
+      let line = L.name + ' spots an old enemy: Mark.';
+      if (count(t, line) !== 1) bad.push('the rival grudge showed ' + count(t, line) + ' times');
+    }
+    // 3. Your upper hand: their line wavers once.
+    r = start(({ mark, L, key }) => { mark.rivalries[key] = { name: L.name, wins: 3, losses: 0 } });
+    if (!r) bad.push('no upper hand set-up'); else {
+      let { t } = r; await play(t);
+      let line = 'They remember losing to Mark. Their line wavers.';
+      if (count(t, line) !== 1) bad.push('your upper hand showed ' + count(t, line) + ' times');
+    }
+    // 4. A rival lord's upper hand over Mark.
+    r = start(({ L }) => { L.feuds['hero:Mark'] = { name: 'Mark', wins: 3, losses: 0 } });
+    if (!r) bad.push('no rival upper hand set-up'); else {
+      let { t, L } = r; await play(t);
+      let line = 'Your men remember losing to ' + L.name + '. The line wavers.';
+      if (count(t, line) !== 1) bad.push('the rival upper hand showed ' + count(t, line) + ' times');
+    }
+    // 5. Sworn comrades: a second lord on the field, and the planner keeps them close.
+    let mateName = Object.keys(S.heroes).find(n => n !== 'Mark' && !S.heroes[n].officer);
+    r = mateName && start(({ mark }) => { mark.bonds[mateName] = 4 });
+    if (!r) bad.push('no comrade set-up'); else {
+      let { t } = r; beginEngagement(); let lord = bpPlanLord(t), mate = { ...lord, id: 'comrade-test', hero: mateName, x: lord.x, y: lord.y + 1 };
+      if (at(t, mate.x, mate.y)) mate.y = lord.y - 1; t.units.push(mate); S.heroes[mateName].bonds = { Mark: 4 };
+      bpScanMoments(t); bpScanMoments(t);
+      let line = 'Mark and ' + mateName + ' fight side by side.';
+      if (count(t, line) !== 1) bad.push('the comrade line showed ' + count(t, line) + ' times');
+      if (bpComradeOf(t, lord)?.id !== mate.id) bad.push('Mark does not see his sworn comrade');
+      let plan = playerTeamPlan(t), near = { x: mate.x, y: mate.y + 1 }, far = { x: mate.x + 4, y: mate.y };
+      let pn = bpSaneChoice(t, lord, near, plan, [], [], null).penalty, pf = bpSaneChoice(t, lord, far, plan, [], [], null).penalty;
+      if (pf - pn !== -BP_COMRADE_BIAS) bad.push('the comrade bias is ' + (pf - pn));
+      S.tactical = null; closeAll();
+    }
+    S = JSON.parse(base); S.tactical = null; closeAll();
+    return { bad, log };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!a.bad.length, a.bad.join(' | '));
+  return a.log.join('; ');
 });
 
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
@@ -390,6 +1776,96 @@ check('personal lord quests', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return `${res.lords} lords, 72 quests`;
+});
+
+// ---------- Backlog #3. Lord traits from scars, rivalries and comrades ----------
+check('lord traits', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [];
+    const check = (ok, msg) => { if (!ok) bad.push(msg) };
+    const near = (x, y) => Math.abs(x - y) <= 1e-6 * Math.max(1, Math.abs(y));
+    const X = LORD_TRAIT_FX, ids = L => lordTraits(L).map(x => x.id).join();
+    let M = S.heroes.Mark, B = S.heroes.Braxton, H = S.heroes.Hannah, A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
+    let rl = Object.values(S.rivalLords).find(l => rivalLordArmy(l) && !rivalLordArmy(l).aiOfficer), ra = rl && rivalLordArmy(rl);
+    if (!A || !ra) return { bad: ['no army for Mark or no rival lord army'] };
+    let j = neighbors(A.loc).find(i => S.p[i].owner !== 0) ?? neighbors(A.loc)[0]; ra.loc = j; ra.campaignRestUntil = 0;
+    let key = 'lord:' + rl.id;
+    check(traitFoeKey(ra) === key, 'rival foe key ' + traitFoeKey(ra));
+    for (let h of [M, B, H]) { h.record.injuries = 0; h.rivalries = {}; h.bonds = {} }
+    rl.losses = 0; rl.feuds = {};
+    let p0 = armyPower(A), rp0 = armyPower(ra);
+    check(!lordTraits(M).length && near(armyPower(A, ra), p0), 'a lord with no record has traits');
+    // Wounds: Scarred at 2, Old wounds added at 5.
+    M.record.injuries = 1; check(ids(M) === '', '1 wound: ' + ids(M));
+    M.record.injuries = 2; check(ids(M) === 'scarred' && near(armyPower(A) / p0, 1 / (1 - X.scarred)), 'Scarred: ' + ids(M) + ' power ×' + (armyPower(A) / p0).toFixed(3));
+    M.record.injuries = 5; check(ids(M) === 'scarred,oldWounds' && near(armyPower(A) / p0, (1 - X.oldWounds) / (1 - X.scarred)), 'Old wounds: ' + ids(M) + ' power ×' + (armyPower(A) / p0).toFixed(3));
+    M.record.injuries = 0;
+    // Rivalries: a grudge after 2 defeats by one foe (more defeats than wins), the upper hand after 3 wins (more wins than defeats). Only against that foe.
+    M.rivalries[key] = { name: rl.name, wins: 0, losses: 1, last: S.turn, loc: j }; check(ids(M) === '', 'one defeat already a grudge');
+    M.rivalries[key].losses = 2;
+    check(ids(M) === 'grudge' && near(armyPower(A), p0) && near(armyPower(A, ra) / p0, 1 + X.grudge), 'grudge: ' + ids(M) + ' power vs rival ×' + (armyPower(A, ra) / p0).toFixed(3));
+    let other = S.armies.find(x => x.owner > 0 && x.owner < NEUTRAL && x !== ra && traitFoeKey(x));
+    if (other) check(near(armyPower(A, other), p0), 'grudge counts against another lord');
+    M.rivalries[key] = { name: rl.name, wins: 3, losses: 2, last: S.turn, loc: j };
+    check(ids(M) === 'upperHand' && near(armyPower(A, ra) / p0, 1 / (1 - X.upperHand)), 'upper hand: ' + ids(M) + ' power ×' + (armyPower(A, ra) / p0).toFixed(3));
+    M.rivalries = {};
+    // Comrades: 4 shared battles, and the bonus only while the comrade's army stands in the same province.
+    M.bonds = { Braxton: 3 }; check(ids(M) === '', '3 shared battles already sworn comrades');
+    M.bonds = { Braxton: 4 }; check(ids(M) === 'comrade', '4 shared battles: ' + ids(M));
+    let BA = S.armies.find(a => a.owner === 0 && a.commander === 'Braxton');
+    if (!BA) bad.push('Braxton has no army'); else { let keep = BA.loc; BA.loc = -1; check(near(armyPower(A), p0), 'comrade bonus while apart'); BA.loc = A.loc; check(near(armyPower(A) / p0, 1 + X.comrade), 'comrade bonus together ×' + (armyPower(A) / p0).toFixed(3)); BA.loc = keep }
+    M.bonds = {};
+    // Rival lords follow the same rules (their defeats are their wounds) and show them on their cards.
+    rl.losses = 2; check(ids(rl) === 'scarred' && near(armyPower(ra) / rp0, 1 / (1 - X.scarred)), 'rival Scarred: ' + ids(rl));
+    rl.losses = 0; rl.feuds = { 'hero:Mark': { key: 'hero:Mark', name: 'Mark', house: 0, wins: 0, losses: 2, last: S.turn, loc: j } };
+    check(near(armyPower(ra, A) / rp0, 1 + X.grudge) && near(armyPower(ra), rp0), 'rival grudge vs Mark ×' + (armyPower(ra, A) / rp0).toFixed(3));
+    check(/Grudge: Mark/.test(rivalLordCard(ra)) && /Grudge: Mark/.test(rivalLordRosterHTML(ra.owner)), 'rival cards do not list the grudge');
+    rl.feuds = {};
+    // A new trait is announced once and shown on the lord's profile.
+    B.record.injuries = 1; B.traitsSeen = undefined; announceLordTraits(); B.record.injuries = 2;
+    defeatHero('Braxton', BA?.loc ?? A.loc);
+    let notes = () => S.log.filter(x => /Braxton gains a trait: Scarred/.test(x)).length;
+    check(ids(B) === 'scarred' && notes() === 1, 'defeat: Braxton ' + ids(B) + ', ' + notes() + ' notices');
+    announceLordTraits(); check(notes() === 1, 'trait announced twice');
+    check(/Traits <span>1<\/span>/.test(lordIdentityPanel(B)) && /Scarred/.test(lordIdentityPanel(B)) && /None yet/.test(lordIdentityPanel(H)), 'profile traits panel');
+    B.recoverUntil = 0; delete B.injury; B.record.injuries = 0;
+    // Tactical field battle against that rival lord: the commander's traits change the whole side's damage.
+    S.relations[ra.owner] = 'War'; A.mp = 5; sel = A.loc; selectedArmy = A.id; fieldTarget = ra.id; resolveField('fight'); await hm.wait(700);
+    let t = S.tactical;
+    if (!t) bad.push('field battle did not start'); else {
+      if (t.deploying) { beginEngagement(); await hm.wait(200) }
+      let u = alive(t).find(x => x.side === 0 && !x.hero), v = alive(t).find(x => x.side === 1 && !x.brigandLeader), army = battlePlayerArmy(t);
+      let f = () => lordBattleModifiers(t, u, v, army), g = () => lordBattleModifiers(t, v, u, army), base = f().factor, back = g().factor, d0 = damage(t, u, v, { uncapped: true });
+      M.rivalries[key] = { name: rl.name, wins: 0, losses: 3, last: S.turn, loc: j };
+      check(near(f().factor / base, 1 + X.grudge) && f().labels.includes('Grudge'), 'tactical grudge ×' + (f().factor / base).toFixed(3));
+      check(damage(t, u, v, { uncapped: true }) > d0, 'grudge did not raise damage (' + d0 + ')');
+      M.rivalries = {}; M.record.injuries = 2;
+      check(near(g().factor / back, 1 - X.scarred) && g().labels.includes('Scarred'), 'tactical Scarred ×' + (g().factor / back).toFixed(3));
+      M.record.injuries = 0; rl.feuds = { 'hero:Mark': { key: 'hero:Mark', name: 'Mark', house: 0, wins: 4, losses: 0, last: S.turn, loc: j } };
+      check(near(f().factor / base, 1 - X.upperHand) && f().labels.includes('Upper hand'), 'tactical rival upper hand ×' + (f().factor / base).toFixed(3));
+      rl.feuds = {}; M.bonds = { Braxton: 4 };
+      let lord = t.units.find(x => x.hero === 'Mark'); t.units.push({ ...lord, id: 'traitProbe', hero: 'Braxton', x: -9, y: -9 });
+      check(traitComradesOnField(t, 0) && f().labels.includes('Sworn comrades'), 'sworn comrades on the field');
+      t.units = t.units.filter(x => x.id !== 'traitProbe'); M.bonds = {};
+      for (let w of t.units) if (w.side === 1) w.n = 0;
+      finishTactical(true); await hm.wait(400); document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
+      check(S.tactical === null, 'battle did not end');
+      check(M.rivalries[key]?.wins === 1 && rl.feuds?.['hero:Mark']?.losses === 1, 'battle did not record the rivalry on both sides');
+    }
+    // Seasons run with traits on every rival lord.
+    for (let l of Object.values(S.rivalLords)) l.losses = Math.max(l.losses || 0, 5);
+    let errs = await hm.seasons(3);
+    check(!errs.length, errs.join('; '));
+    let all = [...Object.values(S.heroes), ...Object.values(S.rivalLords)], withTraits = all.filter(L => lordTraits(L).length).length;
+    for (let L of Object.values(S.heroes)) traitPanel(L);
+    return { bad, withTraits, all: all.length };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return `${res.withTraits} of ${res.all} lords with traits after the test`;
 });
 
 // ---------- 6. Troop reserves keep XP and cost half pay ----------
@@ -485,14 +1961,20 @@ check('Arcane studies strengthens battle mages', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
-    let bad = [], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), keep = A.units.slice();
+    let bad = [], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
     const check = (ok, msg) => { if (!ok) bad.push(msg) };
     check(!S.research.includes(3), 'new campaign already has Arcane studies');
-    A.units = A.units.map(() => 0); A.units[4] = 40;
-    let mageOff = armyPower(A); S.research.push(3); let mageOn = armyPower(A); S.research.pop();
-    A.units = A.units.map(() => 0); A.units[0] = 40;
-    let swordOff = armyPower(A); S.research.push(3); let swordOn = armyPower(A); S.research.pop();
-    A.units = keep; sync?.(A);
+    let mage={...A,...regimentEmpty()}, sword={...A,...regimentEmpty()};
+    regimentAdd(mage,4,100,100,0);regimentAdd(sword,0,100,100,0);
+    let mageOff = armyPower(mage); S.research.push(3); let mageOn = armyPower(mage); S.research.pop();
+    let swordOff = armyPower(sword); S.research.push(3); let swordOn = armyPower(sword); S.research.pop();
+    let rival=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL), rivalMage={...rival,...regimentEmpty()}, h=rival.owner;
+    regimentAdd(rivalMage,4,100,100,0);
+    S.aiResearch=S.aiResearch||{};let keepResearch=(S.aiResearch[h]||[]).slice();S.aiResearch[h]=keepResearch.filter(x=>x!==3);
+    let rivalOff=armyPower(rivalMage);S.aiResearch[h].push(3);let rivalOn=armyPower(rivalMage);
+    check(Math.abs(rivalOn/rivalOff-1.25)<.001,'rival Arcane studies did not improve its mage regiment');
+    check(recruitDuration(S.p[rival.loc],4)===1,'rival research did not reduce mage training duration');
+    S.aiResearch[h]=keepResearch;
     check(Math.abs(mageOn / mageOff - 1.25) < .001, 'mage army power ×' + (mageOn / mageOff).toFixed(3) + ', expected ×1.25');
     check(Math.abs(swordOn / swordOff - 1) < .001, 'Arcane studies changed non-mage power');
     let cap = playerCapital(), p = S.p[cap]; sel = cap; S.gold = 99999;
@@ -500,14 +1982,18 @@ check('Arcane studies strengthens battle mages', async () => {
     const trainTime = () => { p.training = []; p.b[3] = Math.max(p.b[3], 3); if (!recruitAllowed(p, 4)) return null; recruit(4); return p.training.at(-1)?.left };
     let before = trainTime(); S.research.push(3); let after = trainTime(); S.research.pop(); p.training = []; globalThis.troopRecruitmentReady = ready;
     check(before === 2 && after === 1, 'mage training seasons ' + before + ' → ' + after + ', expected 2 → 1');
-    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
-    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
-    let t = S.tactical; if (!t) return { bad: [...bad, 'battle did not start'] };
-    let u = alive(t).find(x => x.side === 0 && !x.hero), v = alive(t).find(x => x.side !== 0 && !x.hero), type = u.type;
-    u.type = 4; let dOff = damage(t, u, v, { uncapped: true }); S.research.push(3); let dOn = damage(t, u, v, { uncapped: true }); S.research.pop(); u.type = type;
-    check(dOn > dOff * 1.2, 'commanded-battle mage damage ' + dOff.toFixed(2) + ' → ' + dOn.toFixed(2));
-    let enemy = alive(t).find(x => x.side !== 0 && !x.hero), et = enemy.type; enemy.type = 4; let target2 = alive(t).find(x => x.side === 0);
-    let eOff = damage(t, enemy, target2, { uncapped: true }); S.research.push(3); let eOn = damage(t, enemy, target2, { uncapped: true }); S.research.pop(); enemy.type = et;
+    let target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    let myMage=regimentAdd(A,4,100,100,0), theirMage=regimentAdd(S.p[target],4,100,100,0);
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(700);
+    let t=S.tactical;if(!t)return {bad:[...bad,'battle did not start']};
+    let u=alive(t).find(x=>x.regimentId===myMage.id),targets=alive(t).filter(x=>x.side===1&&!x.hero);
+    let enemy=alive(t).find(x=>x.regimentId===theirMage.id),target2=alive(t).find(x=>x.side===0);
+    if(!u||!enemy)return {bad:[...bad,'mage regiment did not deploy with its persistent ID']};
+    let hits=targets.map(v=>{let off=damage(t,u,v,{uncapped:true});S.research.push(3);let on=damage(t,u,v,{uncapped:true});S.research.pop();return {off,on}});
+    // Damage rounds on the pre-HP scale, so compare several genuine opponents rather than inventing a mage by changing a unit's type.
+    let {off:dOff,on:dOn}=hits.sort((a,b)=>b.on/b.off-a.on/a.off)[0];
+    check(dOn > dOff*1.2 && hits.every(x=>x.on>x.off), 'commanded-battle mage damage ' + dOff.toFixed(2) + ' → ' + dOn.toFixed(2));
+    let eOff=damage(t,enemy,target2,{uncapped:true});S.research.push(3);let eOn=damage(t,enemy,target2,{uncapped:true});S.research.pop();
     check(Math.abs(eOn - eOff) < 1e-9, 'Arcane studies also strengthened enemy mages');
     openRoyalPanel('Research'); await hm.wait(200);
     check(/Battle mages strike 25% harder/.test(document.getElementById('panel')?.textContent || document.body.textContent), 'Research tab does not describe Arcane studies');
@@ -619,7 +2105,7 @@ check('every research and building level has an effect', async () => {
     S.gold = 1e6;
     // --- research: each tech changes the number its card promises ---
     let t = territoryOf(cap); t.members.forEach(i => { S.p[i].owner = 0 });
-    let mages = { ...A, units: A.units.map((_, i) => i === 4 ? 40 : 0) };
+    let mages = { ...A, ...regimentEmpty() }; regimentAdd(mages,4,100,100,0);
     const probes = {
       'Crop rotation': () => food(p),
       'Trade guilds': () => income(p),
@@ -646,11 +2132,11 @@ check('every research and building level has an effect', async () => {
     S.research = saved;
     // --- buildings: each level changes at least one gameplay number (not just running costs or its own upgrade time) ---
     const probe = k => {
-      let v = { income: income(p), food: food(p), strength: Math.round(strength(p) * 1000), garrison: standingGarrison(p), capacity: capacity(p), slots: buildingSlotLimit(p),
+      let v = { income: income(p), food: food(p), strength: Math.round(strength(p) * 1000), garrison: standingGarrisonMass(p), capacity: capacity(p), slots: buildingSlotLimit(p),
         officers: officerCapacity(), academy: JSON.stringify(officerAcademy(cap)), defence: Math.round(governorAutoDefense(cap) * 1000), tower: towerAutoFactor(cap),
         outlaws: JSON.stringify(outlawGuard(cap)), reports: S.p.map((q, i) => localReport(i) ? 1 : 0).join(''), trainSlots: trainingSlots(p), equipment: JSON.stringify(lordEquipment(S.heroes.Mark)) };
       for (let j = 0; j < buildings.length; j++) if (j !== k) v['time' + j] = constructionDuration(p, j);
-      for (let i = 0; i < unitNames.length; i++) { v['ready' + i] = troopRecruitmentReady(p, i); v['amount' + i] = recruitAmount(p, i) }
+      for (let i = 0; i < unitNames.length; i++) { v['ready' + i] = troopRecruitmentReady(p, i); v['hp' + i] = recruitRegimentSpec(p, i).maxHp }
       return v;
     };
     let orig = p.b.slice(), branch = p.branch, dead = [], levels = 0;
@@ -664,16 +2150,20 @@ check('every research and building level has an effect', async () => {
     }
     // Backlog #11 effects: Stables +5 cavalry and Mage tower +3 mages per level above 1; Barracks 4 and 6 add training slots.
     const at = (k, L, f) => { p.b = orig.slice(); p.b[0] = 6; p.b[3] = Math.max(1, p.b[3]); p.b[k] = L; return f() };
-    let cav = at(5, 6, () => recruitAmount(p, 3)) - at(5, 1, () => recruitAmount(p, 3)), mag = at(6, 6, () => recruitAmount(p, 4)) - at(6, 1, () => recruitAmount(p, 4));
+    let cav = at(5, 6, () => recruitRegimentSpec(p, 3).maxHp) - at(5, 1, () => recruitRegimentSpec(p, 3).maxHp), mag = at(6, 6, () => recruitRegimentSpec(p, 4).maxHp) - at(6, 1, () => recruitRegimentSpec(p, 4).maxHp);
     let slotsBy = [0, 1, 2, 3, 4, 5, 6].map(L => at(3, L, () => trainingSlots(p))).join(',');
-    if (cav < 25) bad.push('Stables 6 adds ' + cav + ' cavalry per recruitment over Stables 1, expected at least 25');
-    if (mag < 15) bad.push('Mage tower 6 adds ' + mag + ' mages per recruitment over level 1, expected at least 15');
+    if (cav < Math.floor(recruitHealth(3,25))) bad.push('Stables 6 adds ' + cav + ' max HP per regiment over Stables 1, expected at least 71');
+    if (mag < recruitHealth(4,15)) bad.push('Mage tower 6 adds ' + mag + ' max HP per regiment over level 1, expected at least 60');
     if (slotsBy !== '1,2,3,3,4,4,5') bad.push('training slots by Barracks level ' + slotsBy + ', expected 1,2,3,3,4,4,5');
     p.b = orig; p.branch = branch;
     // Rival houses use the same buildings: bigger batches from Barracks 4/6, extra cavalry and mages, and they build them.
-    { let q = { ...p, b: [5, 0, 0, 6, 0, 4, 3, 0] }, u = [10, 0, 0, 20, 5, 0, 0], v = rivalBuildingBonus(q, u);
-      if (v[3] !== 20 + 15 || v[4] !== 5 + 6 || v[0] !== 10) bad.push('rival batch bonus ' + v.join(',') + ', expected 10,0,0,35,11,0,0');
-      if (rivalBuildingBonus(q, [10, 0, 0, 0, 0, 0, 0])[3] !== 0) bad.push('rival batch without cavalry gained cavalry');
+    { let q = { ...p, owner:1, b: [5, 0, 0, 6, 0, 4, 3, 0] }, hp = [10, 0, 0, 20, 5, 0, 0].map((n,k)=>recruitHealth(k,n)), v = rivalBuildingRecruitHealth(q, hp), near=(a,b)=>Math.abs(a-b)<1e-8;
+      if (!near(v[3],recruitHealth(3,35)) || !near(v[4],recruitHealth(4,11)) || !near(v[0],recruitHealth(0,10))) bad.push('rival batch health bonus ' + v.join(','));
+      if (rivalBuildingRecruitHealth(q, [25, 0, 0, 0, 0, 0, 0])[3] !== 0) bad.push('rival batch without cavalry gained cavalry');
+      const base={...regimentEmpty(),owner:q.owner}, boosted={...regimentEmpty(),owner:q.owner};
+      rivalRecruitHealth(base,{...q,b:[5,0,0,6,0,1,1,0]},hp); rivalRecruitHealth(boosted,q,v);
+      for(let k of [3,4]){let b=regimentsOf(base).filter(r=>r.type===k),c=regimentsOf(boosted).filter(r=>r.type===k);
+        if(b.length!==1||c.length!==1||c[0].maxHp<=b[0].maxHp||c[0].hp!==c[0].maxHp)bad.push('rival bonus did not make one larger full-health regiment of type '+k)}
       if (Math.abs(rivalBarracksFactor(q) - 5 / 3) > 1e-9 || rivalBarracksFactor({ ...q, b: [5, 0, 0, 3, 0, 0, 0, 0] }) !== 1) bad.push('rival Barracks batch factor wrong'); }
     { let h = houses.indexOf('Sun'), lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0);
       if (h > 0 && lands.length) {
@@ -692,7 +2182,7 @@ check('every research and building level has an effect', async () => {
       if (!blocked(1, 2, { 1: 2 }) || blocked(1, 3, { 1: 2 })) bad.push('Farm 3 should need castle 3');
       if (!blocked(2, 2, { 2: 4 })) bad.push('a Market above its castle could still be upgraded');
       p.b = orig.slice(); p.b[0] = 5; p.jobs = []; let up = buildingUpgradeInfo(p, 0); p.b[0] = 6; let top = buildingUpgradeInfo(p, 0);
-      if (up.complete || !top.complete || standingGarrison(p) <= castleGuardLevels[5] || chains[0].length !== 6) bad.push('castles should reach level 6 (Imperial Fortress)');
+      if (up.complete || !top.complete || standingGarrisonMass(p) <= castleGuardRegimentMass[5] || chains[0].length !== 6) bad.push('castles should reach level 6 (Imperial Fortress)');
       p.b = orig; p.branch = branch;
       let h = houses.indexOf('Sun'), lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0), keep = lands.map(i => S.p[i].b.slice()), k = kingdomState(), proj = k.projects[h], gold = S.rivalTreasury[h], turn = S.turn;
       lands.forEach(i => { S.p[i].b = [1, 1, 1, 1, 1, 0, 0, 1] }); delete k.projects[h]; S.rivalTreasury[h] = 4800; S.turn = Math.max(S.turn, 6);
@@ -707,6 +2197,47 @@ check('every research and building level has an effect', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return `${res.techs} techs and ${res.levels} building levels; ${res.dead} levels still do nothing (listed)`;
+});
+
+// BP10: effect sources change actual full-health orders and the garrison refill plan.
+check('regiment recruitment bonuses', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    let bad=[],check=(ok,msg)=>{if(!ok)bad.push(msg)},cap=playerCapital(),p=S.p[cap],t=territoryOf(cap),g=governorFor(cap)||governorById(t.seat)||governorCreate(t,cap,0);
+    if(g){g.owner=0;g.home=cap;g.status='candidate'};p.b=[6,1,1,3,1,1,1,1];p.resource='';p.branch='';p.specialization='';p.raidUntil=0;p.training=[];S.gold=100000;
+    let member=t.members.find(i=>i!==cap);if(member!==undefined)S.p[member].owner=NEUTRAL;
+    let hp=k=>recruitRegimentSpec(p,k).maxHp,base=unitNames.map((_,k)=>hp(k));
+    const one=(label,k,set,unset,expected)=>{let before=hp(k);set();let after=hp(k),r=recruitRegimentSpec(p,k),job=recruitHealthOrder(r,1),holder=regimentEmpty();completeRecruitOrder(holder,job);let actual=regimentsOf(holder);
+      check(after===Math.round(recruitHealth(k,weightFromHealth(before,k)+expected)),label+' max HP '+before+' → '+after);
+      check(actual.length===1&&actual[0].hp===after&&actual[0].maxHp===after,label+' did not produce exactly one bigger full-health regiment');unset()};
+    one('horses',3,()=>p.resource='horses',()=>p.resource='',10);
+    one('crystal',4,()=>p.resource='crystal',()=>p.resource='',10);
+    one('Sword doctrine',0,()=>p.branch='Sword',()=>p.branch='',10);
+    one('Military focus',1,()=>p.specialization='Military',()=>p.specialization='',10);
+    one('Magic focus',4,()=>p.specialization='Magic',()=>p.specialization='',15);
+    one('Stables',3,()=>p.b[5]=2,()=>p.b[5]=1,5);
+    one('Mage tower',4,()=>p.b[6]=2,()=>p.b[6]=1,3);
+    for(let k=0;k<unitNames.length;k++)check(base[k]===Math.round(recruitHealth(k,unitSize[k]+(houseCulture(p.owner).unit.includes(k)?5:0))),'culture size for '+unitNames[k]);
+    p.raidUntil=S.turn+2;check(hp(0)===Math.round(recruitHealth(0,Math.floor(weightFromHealth(base[0],0)*.5))),'raid-halved regiment size');p.raidUntil=0;
+    t.members.forEach(i=>S.p[i].owner=0);
+    check(hp(0)===Math.round(recruitHealth(0,Math.floor(weightFromHealth(base[0],0)*territoryBonus.recruit+1e-9))),'unified territory max HP');
+    let ungoverned=hp(0),guard=standingGarrisonMass(p);
+    check(!!g,'governor fixture not found');if(g){g.status='appointed';g.archetype=governorArchetypes.findIndex(x=>x.name==='Recruiter');g.stats[4]=20;
+      check(hp(0)>ungoverned,'governor recruitment did not enlarge regiment');check(standingGarrisonMass(p)>guard,'governor leadership did not improve garrison health')}
+    clearRegimentRoster(p);
+    let plan=standingGarrisonRegiments(p),forecast=nextSeasonRegiments(p);
+    check(plan.length&&plan.every(r=>r.hp===r.maxHp)&&JSON.stringify(plan)===JSON.stringify(forecast),'forecast disagrees with fresh garrison HP plan');
+    refillStandingGarrison(p);let actual=regimentsOf(p).map(({type,hp,maxHp,xp})=>({type,hp,maxHp,xp}));
+    check(JSON.stringify(actual)===JSON.stringify(plan),'actual refill did not create the forecasted regiments');
+    // Rival full-batch orders use the same culture/resource/doctrine/specialization ceiling.
+    let q=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0);q.b=[6,1,1,3,1,4,3,1];q.resource='horses';q.specialization='Military';q.branch='Sword';
+    let offer=recruitRegimentSpec(q,3),holder={...regimentEmpty(),owner:q.owner};
+    rivalRecruitHealth(holder,q,unitNames.map((_,k)=>k===3?recruitHealth(k,weightFromHealth(offer.maxHp,k))*2:0));
+    check(regimentCount(holder)===2&&regimentsOf(holder).every(r=>Math.abs(r.maxHp-offer.maxHp)<=1&&r.hp===r.maxHp),'rival full typed orders did not use the same enlarged max HP');
+    return {bad};
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
 });
 
 // ---------- Backlog #13. Second castles: found one at seat level 4, another at 6; full castles; 15% dearer; rivals too ----------
@@ -787,15 +2318,20 @@ check('troop reserves', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
-    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = a.units.findIndex(n => n >= 20), bad = [];
-    sel = a.loc; selectedArmy = a.id; veteranPool(a)[k] = 40; let up = upkeep(p), garrison = JSON.stringify(p.units), mp = a.mp;
-    reserveDeposit(a.id, k, 20);
-    if (p.reserve?.units[k] !== 20 || p.reserve.regimentXP[k] !== 40) bad.push('deposit lost troops or XP');
-    if (JSON.stringify(p.units) !== garrison) bad.push('garrison changed');
+    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], bad = [];
+    sel = a.loc; selectedArmy = a.id;
+    let r=regimentsOf(a)[0],k=r.type; regimentDamage(a,r.id,r.hp*.25); r.xp=40; importLegacyType(a,k);
+    let snapshot=JSON.stringify(r),up=upkeep(p),garrison=JSON.stringify(p.regiments),mp=a.mp;
+    reserveDeposit(a.id,[r.id]);
+    if (!p.reserve||JSON.stringify(regimentsOf(p.reserve)[0])!==snapshot) bad.push('deposit changed regiment identity, HP or XP');
+    if (JSON.stringify(p.regiments) !== garrison) bad.push('garrison changed');
     if (a.mp !== mp) bad.push('deposit cost movement');
-    if (upkeep(p) - up !== Math.ceil(20 * unitPay[k] * .65 * .5)) bad.push('reserve pay is not half pay');
-    reserveWithdraw(a.id, k, 20);
-    if (reserveTotal(p) !== 0 || veteranPool(a)[k] !== 40) bad.push('pick-up lost XP');
+    if (upkeep(p) - up !== Math.ceil(regimentWeight(r)*unitPay[k]*.65*.5)) bad.push('reserve pay is not half pay');
+    reserveWithdraw(a.id,[r.id]);
+    if (reserveTotal(p) !== 0 || JSON.stringify(regimentsOf(a).find(q=>q.id===r.id))!==snapshot) bad.push('pick-up changed regiment');
+    // Mustering and returning survivors also preserves their IDs.
+    reserveDeposit(a.id,[r.id]); musterReserves(a.loc); reserveSweep();
+    if(!p.reserve||JSON.stringify(regimentsOf(p.reserve).find(q=>q.id===r.id))!==snapshot) bad.push('defending reserve changed regiment');
     return { bad };
   });
   await ctx.close();
@@ -803,31 +2339,60 @@ check('troop reserves', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
-// ---------- 7. Lords lead at most 150 + 25 soldiers per Leadership point ----------
-check('lord soldier cap', async () => {
+// ---------- BP-06. Regiment limits and identity-preserving transfers ----------
+check('lord regiment cap and moves', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
-    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = a.units.findIndex(n => n >= 20), bad = [];
-    let cap = commandSoldierCap('Mark'), lead = heroStats(S.heroes.Mark)[4];
-    if (cap !== 150 + 25 * lead) bad.push('cap ' + cap + ' for Leadership ' + lead);
-    let to = n => a.units.map((v, i) => i === k ? v + n : v), room = cap - armySize(a);
-    if (!commandRosterAllowed('Mark', a.units, to(room))) bad.push('cannot fill to the cap');
-    if (commandRosterAllowed('Mark', a.units, to(room + 1))) bad.push('can exceed the cap');
-    let big = to(cap);
-    if (!commandRosterAllowed('Mark', big, a.units) || commandRosterAllowed('Mark', big, big.map((v, i) => i === k ? v + 1 : v))) bad.push('oversized army rule');
-    if (fitCommandRoster('Mark', big, big).reduce((v, n) => v + n, 0) !== big.reduce((v, n) => v + n, 0)) bad.push('fitting an oversized army cut troops');
-    // a reserve pick-up stops at the cap and leaves the rest in the reserve
-    sel = a.loc; selectedArmy = a.id; reserveAdd(p, unitNames.map((_, j) => j === k ? room + 30 : 0), unitNames.map(() => 0));
-    reserveWithdraw(a.id, k, room + 30); await hm.confirm(); p = S.p[a.loc];
-    if (armySize(a) !== cap || p.reserve?.units[k] !== 30) bad.push('reserve pick-up: army ' + armySize(a) + '/' + cap + ', left ' + p.reserve?.units[k]);
-    document.querySelectorAll('dialog[open]').forEach(d => d.close());
-    return { bad, cap };
+    let a = lordArmy('Mark'), p = S.p[a.loc], k = regimentsOf(a)[0].type, bad=[];
+    let cap=commandRegimentCap('Mark'),lead=heroStats(S.heroes.Mark)[4];
+    if(cap!==4+Math.floor(lead/2))bad.push('wrong Leadership cap');
+    // Keep legacy oversize armies unchanged, then fill a test roster to precisely the limit.
+    let old=regimentsOf(a).slice();
+    if(!regimentRosterAllowed('Mark',old,old))bad.push('existing army cannot retain its regiments');
+    for(let r of old.slice(1))regimentMove(a,p,r.id);
+    for(let j=regimentCount(a);j<cap;j++){let r=regimentAdd(p,k);regimentMove(p,a,r.id)}
+    let r=regimentAdd(p,k,100,65,37),snapshot=JSON.stringify(r);
+    if(regimentCanReceive(a,[r]))bad.push('lord can exceed regiment cap');
+    // Exercise the real reserve and retinue orders, not just their shared helper.
+    regimentMove(p,reservePool(p),r.id);
+    if(reserveWithdraw(a.id,[r.id])||!regimentsOf(p.reserve).some(q=>q.id===r.id))bad.push('at-cap reserve gain was not blocked');
+    await hm.confirm();
+    regimentMove(p.reserve,p,r.id);delete p.reserve;
+    sel=a.loc;selectedArmy=a.id;openRetinue('Mark');
+    if(!retinueDraft||setRetinue(r.id,true))bad.push('at-cap retinue gain was not blocked');
+    await hm.confirm();retinueDraft=null;closePanel();
+    if(regimentRosterAllowed('Mark',[...regimentsOf(a),r],[...regimentsOf(a),r,regimentAdd(p,k)]))bad.push('oversized army can accept more');
+    let a0=regimentsOf(a)[0];regimentMove(a,p,a0.id);
+    if(!regimentCanReceive(a,[r]))bad.push('room not freed after returning a regiment');
+    regimentMove(p,a,r.id);
+    if(JSON.stringify(regimentsOf(a).find(q=>q.id===r.id))!==snapshot)bad.push('whole move altered ID/HP/XP');
+    // Send a whole regiment over a friendly route and save/reload it in transit.
+    let origin=a.loc,dest=transferNeighbors(origin).find(j=>S.p[j].owner===0&&!transferProvinceBlock(j)&&!transferOrderRoute(origin,j).reason);
+    if(dest===undefined){dest=transferNeighbors(origin)[0];S.p[dest].owner=0;S.p[dest].occupiedUntil=0;S.sieges=S.sieges.filter(z=>z.target!==dest);S.armies=S.armies.filter(v=>v.loc!==dest||v.owner===0)}
+    let sent=regimentAdd(p,k,100,61,29),expected=JSON.stringify(sent);
+    let t=dispatchTroopTransfer(origin,dest,[sent.id]);
+    if(t.reason)bad.push('dispatch failed: '+t.reason);
+    else{
+      if(JSON.stringify(regimentsOf(t.transfer)[0])!==expected)bad.push('transit changed regiment');
+      save();let raw=JSON.parse(JSON.stringify(S));S=raw;regimentMigration();
+      for(let i=0;i<8&&S.troopTransfers.some(q=>q.id===t.transfer.id);i++){S.turn++;transferSeason()}
+      if(JSON.stringify(regimentsOf(S.p[dest]).find(q=>q.id===sent.id))!==expected)bad.push('arrival changed regiment');
+    }
+    for(let rank=0;rank<3;rank++){let h={officer:true,officerRank:rank};S.heroes['test officer']=h;if(commandRegimentCap('test officer')!==rank+1)bad.push('officer rank cap')}
+    delete S.heroes['test officer'];
+    let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&forceWeight(q)>standingGarrison(q));
+    if(rival){let ai={...regimentEmpty(),aiOfficer:{officer:true,officerRank:0}};for(let j=0;j<3;j++)regimentAdd(rival,0,100,100,30);
+      let prior=new Map(regimentsOf(rival).map(r=>[r.id,JSON.stringify(r)]));aiOfficerFill(ai,rival);aiOfficerFill(ai,rival);
+      if(regimentCount(ai)!==1||JSON.stringify(regimentsOf(ai)[0])!==prior.get(regimentsOf(ai)[0]?.id))bad.push('AI officer gained too many or altered a regiment');}
+
+    let ids=regimentHolders().flatMap(h=>regimentIds(regimentsOf(h)));if(new Set(ids).size!==ids.length)bad.push('duplicate IDs across holders');
+    return {bad,cap};
   });
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
-  return `Mark leads up to ${res.cap}`;
+  return `Mark leads up to ${res.cap} regiments`;
 });
 
 // ---------- 8. Higher-tier lord gear ----------
@@ -858,9 +2423,9 @@ check('drill grounds', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
-    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = a.units.findIndex(n => n >= 20), bad = [];
-    p.b[3] = Math.max(1, p.b[3]); a.mp = 2; S.gold = 5000; veteranPool(a)[k] = 40;
-    let cost = drillCost(a, k), n = a.units[k];
+    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = forceTypeWeights(a).findIndex(n => n >= 20), bad = [];
+    p.b[3] = Math.max(1, p.b[3]); a.mp = 2; S.gold = 5000; setVeteranValue(a,k,40);
+    let cost = drillCost(a, k), n = forceTypeWeights(a)[k];
     if (cost !== Math.ceil(n * 2 * 1.5)) bad.push('cost ' + cost + ' for ' + n + ' Seasoned soldiers');
     sel = a.loc; selectedArmy = a.id;
     if (!/Drill grounds/.test(drillPanel(a))) bad.push('no drill panel');
@@ -868,7 +2433,7 @@ check('drill grounds', async () => {
     if (veteranPool(a)[k] !== 55 || S.gold !== 5000 - cost || a.mp !== 0) bad.push('after drill xp ' + veteranPool(a)[k] + ' gold ' + S.gold + ' mp ' + a.mp);
     a.mp = 2; if (drillTroops(a.id, k)) bad.push('drilled twice in one season');
     a.drilledTurn = -1; a.mp = 1; if (drillTroops(a.id, k)) bad.push('drilled after moving');
-    a.mp = 2; veteranPool(a)[k] = 95; drillTroops(a.id, k); if (veteranPool(a)[k] !== 100) bad.push('XP cap ' + veteranPool(a)[k]);
+    a.mp = 2; setVeteranValue(a,k,95); drillTroops(a.id, k); if (veteranPool(a)[k] !== 100) bad.push('XP cap ' + veteranPool(a)[k]);
     a.drilledTurn = -1; a.mp = 2; let b = p.b[3]; p.b[3] = 0; if (!/Barracks/.test(drillBlock(a, k))) bad.push('no barracks requirement'); p.b[3] = b;
     return { bad };
   });
@@ -915,25 +2480,25 @@ check('mercenary companies', async () => {
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
     let cap = playerCapital(), p = S.p[cap], bad = [], lords = Object.values(S.heroes).filter(x => !x.officer).length;
-    p.b[0] = Math.max(2, p.b[0]); S.gold = 5000; let net0 = net(), garrison = JSON.stringify(p.units);
+    p.b[0] = Math.max(2, p.b[0]); S.gold = 5000; let net0 = net(), garrison = JSON.stringify(p.regiments);
     if (!/Grand Company/.test(mercenaryPanel(cap))) bad.push('no hire panel');
     if (!hireMercenaries(cap, 'grand')) bad.push('hire refused: ' + mercHireBlock(cap, 'grand'));
     if (hireMercenaries(cap, 'band')) bad.push('two companies in one season');
     let a = mercArmies()[0], h = S.heroes[a?.commander];
-    if (!a || armySize(a) !== 100 || !h?.officer || officerRankInfo(h).title !== 'General' || a.mp !== 2) bad.push('company ' + JSON.stringify(a?.units) + ' ' + h?.cls);
+    if (!a || forceWeight(a) !== 100 || !h?.officer || officerRankInfo(h).title !== 'General' || a.mp !== 2) bad.push('company ' + JSON.stringify(a?.regiments) + ' ' + h?.cls);
     if (S.gold !== 5000 - 1400) bad.push('gold ' + S.gold);
-    let troopPay = Math.ceil(a.units.reduce((v, n, k) => v + n * unitPay[k], 0) * 2);
+    let troopPay = Math.ceil(forceTypeWeights(a).reduce((v, n, k) => v + n * unitPay[k], 0) * 2);
     if (armyPay(a) !== troopPay) bad.push('pay ' + armyPay(a) + ' expected ' + troopPay);
     if (net0 - net() !== troopPay + 32) bad.push('net change ' + (net0 - net()));
     if (officerUsed() !== 0) bad.push('mercenary captain uses an officer slot');
-    if (JSON.stringify(p.units) !== garrison) bad.push('garrison changed');
+    if (JSON.stringify(p.regiments) !== garrison) bad.push('garrison changed');
     // troops cannot be added or taken away
-    let more = a.units.slice(); more[0] += 1;
-    if (commandRosterAllowed(h.name, a.units, more)) bad.push('company can gain troops');
+    let more = [...regimentsOf(a), {id:'extra',type:0}];
+    if (regimentCount(a)!==3 || commandRosterAllowed(h.name, regimentsOf(a), more)) bad.push('company can gain troops');
     sel = a.loc; selectedArmy = a.id;
     if (!reserveOrderBlock(a)) bad.push('company can use reserves');
     let mark = S.armies.find(x => x.owner === 0 && x.commander === 'Mark');
-    if (mark && transferArmy(a.id, mark.id, 0, 10)) bad.push('company troops moved to a lord');
+    if (mark && transferArmy(a.id, mark.id, [regimentsOf(a)[0].id])) bad.push('company troops moved to a lord');
     // renew, expiry warning and departure
     let until = a.mercenary.until; renewMercenaries(a.id);
     if (a.mercenary.until !== until + 6 || S.gold !== 3600 - 700) bad.push('renew until ' + a.mercenary.until + ' gold ' + S.gold);
@@ -985,6 +2550,178 @@ check('grand tournament', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return 'champion ' + res.champ;
+});
+
+// ---------- BP-05. One recruit order, one regiment; pay and rations use current health ----------
+check('recruiting and pay by regiment', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], check = (ok, msg) => { if (!ok) bad.push(msg) }, near = (a,b) => Math.abs(a-b)<1e-7;
+    for (let h=1;h<NEUTRAL;h++) S.relations[h]='Alliance';
+    sel=playerCapital();let p=S.p[sel],k=3;p.b[0]=6;p.b[3]=3;p.b[5]=1;S.gold=10000;
+    let before=new Set(regimentsOf(p).map(r=>r.id)),sizes=[],amounts=[],gold=S.gold;
+    for(let j=0;j<3;j++){
+      if(j===2)p.b[5]=3;
+      let n=recruitAmount(p,k),maxHp=Math.round(100*n/unitSize[k]);sizes.push(maxHp);amounts.push(n);
+      check(recruitAllowed(p,k),'order '+j+' unavailable');recruit(k);
+      let job=p.training[j];check(job?.i===k&&job.left===2&&job.regiment?.type===k&&job.regiment.maxHp===maxHp,'queue order '+j);
+    }
+    check(sizes[2]>sizes[0]&&sizes[0]===sizes[1],'Stables bonus did not increase regiment size');
+    check(S.gold===gold-3*unitCosts[k],'recruit prices changed');
+    // A saved legacy order with only i/n/left still trains as one regiment.
+    p.training[1].n=amounts[1];delete p.training[1].regiment;
+    bad.push(...await hm.seasons(1));
+    check(p.training.length===3&&p.training.every(j=>j.left===1),'training finished too soon');
+    bad.push(...await hm.seasons(1));
+    let trained=regimentsOf(p).filter(r=>r.type===k&&!before.has(r.id));
+    check(p.training.length===0&&trained.length===3,'expected three completed regiments, got '+trained.length);
+    check(trained.every((r,j)=>r.hp===sizes[j]&&r.maxHp===sizes[j]),'trained sizes/health '+JSON.stringify(trained));
+    for(let r of trained) check(near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/100),'wrong regiment pay');
+    if(trained.length){
+      let r=trained[0],maxHp=r.maxHp,pay=upkeep(p),harvest=food(p);
+      regimentDamage(p,r.id,r.hp/2);
+      check(r.maxHp===maxHp&&near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/100)&&near(regimentFood(r),unitSize[k]*r.hp/1200),'wounded regiment not priced by current HP');
+      check(upkeep(p)<pay&&food(p)>harvest,'wounded garrison did not cost less pay and food');
+      regimentHeal(p,r.id,maxHp);check(upkeep(p)===pay&&food(p)===harvest,'healed garrison did not restore pay and food');
+      let a={owner:0,loc:sel,...regimentEmpty()},field=regimentAdd(a,k,100),fieldPay=armyPay(a),rations=armyRations(a);
+      regimentDamage(a,field.id,60);check(armyPay(a)<fieldPay&&armyRations(a)<rations,'wounded field regiment did not cost less pay and food');
+    }
+    // Rival batches share the order/completion path, retaining a separate regiment for each order.
+    let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0),holder={...regimentEmpty()},n=recruitAmount(rival,k);
+    rivalRecruitHealth(holder,rival,unitNames.map((_,i)=>i===k?recruitHealth(k,n*2+7):0));
+    check(holder.regiments.length===3&&holder.regiments.every(r=>r.hp===r.maxHp)&&holder.regiments[2].maxHp===Math.round(700/unitSize[k]),'rival typed orders not kept separate');
+    // Recruit repeated fractional-HP orders without changing the paid soldier total or
+    // creating extra regiments. The AI's flat payroll uses whole soldiers at current HP.
+    let repeat={...regimentEmpty()};
+    for(let j=0;j<12;j++)rivalRecruitHealth(repeat,rival,unitNames.map((_,i)=>i===k?recruitHealth(k,8):0));
+    check(forceTypeWeights(repeat)[k]===96&&rivalPaidWeight(repeat)===96,'AI recruitment accumulated rounding drift');
+    check(repeat.regiments.length===12&&repeat.regiments.every(r=>r.hp===r.maxHp),'AI recruitment created extra/wounded regiments');
+    regimentDamage(repeat,repeat.regiments[0].id,repeat.regiments[0].hp);
+    check(rivalPaidWeight(repeat)===88,'AI payroll did not decrease with lost health');
+    // A ledger read on a holder with a legacy count edit is a projection, not a mutation.
+    let snapshot=JSON.stringify(holder),serial=S.regimentSerial;regimentPayroll(holder);regimentRations(holder);
+    check(JSON.stringify(holder)===snapshot&&S.regimentSerial===serial,'economy read changed regiments or serial');
+    bad.push(...hm.regimentProblems().slice(0,10));
+    return { bad, sizes, amounts };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return 'three Cavalry orders '+res.amounts.join('/')+' soldiers, '+res.sizes.join('/')+' max HP';
+});
+
+// ---------- BP-07. Seasonal healing, permanent losses and recovery retinues ----------
+check('regiment seasonal healing', async () => {
+  const { ctx, page, problems } = await openGame();
+  const bad = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad=[],check=(ok,msg)=>{if(!ok)bad.push(msg)},a=lordArmy('Mark'),castle=playerCapital(),field=S.p.findIndex((p,i)=>p.owner===0&&!isCapital(i)),hostile=S.p.findIndex(p=>p.owner!==0);
+    let k=regimentsOf(a)[0].type,r=regimentAdd(a,k,120,15,37),dead=regimentAdd(a,k,100,20,0);
+    regimentDamage(a,dead.id,20);a.loc=field;a.supply=100;S.food=1000;let gold=S.gold,foodBefore=S.food;
+    let g=regimentAdd(S.p[field],k,100,25,45),reserve=reservePool(S.p[field]),rr=regimentAdd(reserve,k,100,30,20);
+    healCampaignRegiments();
+    check(r.hp===35&&g.hp===45&&rr.hp===50,'friendly field: army, garrison or reserve did not heal 20');
+    check(r.xp===37&&g.xp===45&&rr.xp===20,'healing changed XP');
+    a.loc=castle;healCampaignRegiments();check(r.hp===75,'castle did not heal 40');
+    healCampaignRegiments();healCampaignRegiments();check(r.hp===120&&r.maxHp===120,'healing exceeded enlarged max HP');
+    check(!regimentsOf(a).some(q=>q.id===dead.id),'destroyed ID returned');
+    check(S.gold===gold&&S.food===foodBefore,'healing charged gold or food');
+    regimentDamage(a,r.id,80);a.supply=0;healCampaignRegiments();check(r.hp===40,'no-supply army healed');
+    a.supply=100;a.loc=hostile;healCampaignRegiments();check(r.hp===40,'hostile-land army healed');
+    a.loc=castle;let cg=regimentAdd(S.p[castle],k,100,15,19);S.sieges.push({target:castle,armyId:-1});healCampaignRegiments();
+    check(r.hp===40&&cg.hp===15,'besieged province healed');S.sieges.pop();
+    S.sieges.push({target:hostile,armyId:a.id});healCampaignRegiments();check(r.hp===40,'army conducting a siege healed');S.sieges.pop();
+    S.food=0;regimentDamage(S.p[field],g.id,30);let before=g.hp;healCampaignRegiments();check(g.hp===before,'unsupplied garrison healed');S.food=1000;
+    // Standing militia replacement is a newly enlisted regiment, not a resurrection or extra healing.
+    let p=S.p[field],destroyed=regimentsOf(p).map(q=>q.id);for(let id of destroyed)regimentRemove(p,id);
+    let added=refillStandingGarrison(p);check(added>0&&regimentsOf(p).every(q=>!destroyed.includes(q.id)&&q.hp===q.maxHp),'local recruitment did not create distinct fresh regiments');
+    // Run a real season: a supplied army that stays at a castle gains exactly 40 HP once.
+    regimentDamage(a,r.id,r.hp-10);for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';let errors=await hm.seasons(1);
+    check(errors.length===0,'season errors: '+errors.join(', '));check(r.hp===50,'season did not heal exactly once: '+r.hp);
+    // Serious defeat grants one contingent only after recovery, only when no regiment survived.
+    let lord=S.heroes.Mark;defeatHero('Mark',castle);for(let q of regimentsOf(a).slice())regimentRemove(a,q.id);S.armies=S.armies.filter(b=>b!==a);
+    recoverLordContingent(lord,0);check(!lordArmy('Mark'),'recovery retinue granted before recovery ended');
+    lord.recoverUntil=S.turn;S.sieges.push({target:castle,armyId:-1});
+    // Existing safe-return search can pick another site; use a surviving empty army to test the blocked site.
+    S.armies.push(a);recoverLordContingent(lord,0);check(regimentCount(a)===0&&lord.recoveryContingentPending,'besieged recovery granted');S.sieges.pop();
+    S.armies=S.armies.filter(b=>b!==a);recoverLordContingent(lord,0);a=lordArmy('Mark');let rs=regimentsOf(a);check(rs.length===1&&rs[0].hp===50&&rs[0].maxHp===100&&rs[0].type===recoveryContingentType(0),'player recovery was not one half-health house regiment');
+    let id=rs[0]?.id;recoverLordContingent(lord,0);check(regimentCount(a)===1&&regimentsOf(a)[0].id===id,'repeat recovery duplicated a regiment');
+    regimentDamage(a,id,45);lord.recoveryContingentPending=true;recoverLordContingent(lord,0);check(regimentCount(a)===1&&regimentsOf(a)[0].hp===5&&!lord.recoveryContingentPending,'surviving wounded lord received an extra regiment');
+    let rival=S.armies.find(b=>b.owner>0&&b.owner<NEUTRAL&&b.lordId&&recoverySafeProvince(b.loc,b.owner)),l=rival&&rivalLordFor(rival);
+    if(!l)bad.push('no safe rival lord for recovery test');else{for(let q of regimentsOf(rival).slice())regimentRemove(rival,q.id);l.recoveryContingentPending=true;l.recoverUntil=S.turn;l.capturedUntil=S.turn+1;recoverLordContingent(l,rival.owner);check(regimentCount(rival)===0,'captured rival received a recovery regiment');l.capturedUntil=0;recoverLordContingent(l,rival.owner);
+      let r=regimentsOf(rival);check(r.length===1&&r[0].hp===50&&r[0].maxHp===100&&r[0].type===recoveryContingentType(rival.owner),'rival recovery differs from player');}
+    // A new recovery regiment does not also receive the healing for the season that just ended.
+    for(let q of regimentsOf(a).slice())regimentRemove(a,q.id);S.armies=S.armies.filter(b=>b!==a);
+    lord.recoveryContingentPending=true;lord.recoverUntil=S.turn+1;lord.home=castle;
+    errors=await hm.seasons(1);let returned=lordArmy('Mark');
+    check(!errors.length&&returned&&regimentCount(returned)===1&&regimentsOf(returned)[0].hp===50,'new recovery regiment gained same-season healing');
+    bad.push(...hm.regimentProblems().slice(0,10));return bad;
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!bad.length, bad.join(' | '));
+  return '20/40 HP, max cap, no-supply/siege/hostile blocks, permanent losses, both recovery paths';
+});
+
+// ---------- BP-08. Actual regiment strength, casualties and campaign balance ----------
+check('army strength from regiments', async () => {
+  const { ctx, page, problems } = await openGame();
+  const result = await page.evaluate(async () => {
+    await hm.newCampaign(0);for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';
+    drawAiSeed=()=>(S.turn*7907+13)%99991+1;render=()=>{};
+    let bad=[],samples=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    // Verbatim pre-ticket count formula, including all bonuses and traits.
+    const oldPower=(a,vs=null)=>arsenalPower(a.owner)*forceTypeWeights(a).reduce((v,n,i)=>v+n*cultureUnitPower(a.owner,i)*veteranAttack(veteranValue(a,i))/Math.sqrt(veteranArmor(veteranValue(a,i))),0)*(.65+a.morale/250)*(1+Math.min(.3,a.xp/300))*(.7+a.supply*.003)*heroAttack(a)*statOfficerPower(a)*sitePower(a)*eliteBonus(a)*(1+combinedArms(forceTypeWeights(a)).bonus)/Math.sqrt(1-armyDiscipline(a,'Warden')*.04)*lordTraitPower(a,vs);
+    for(let season=0;season<20;season++){
+      bad.push(...await hm.seasons(1));let armies=S.armies.filter(a=>forceWeight(a)>=10).sort((a,b)=>a.owner-b.owner||a.id-b.id);
+      for(let offset of [0,Math.floor(armies.length/2)]){let a=armies[(season*7+offset)%armies.length],old=oldPower(a),now=armyPower(a),diff=Math.abs(now-old)/Math.max(1e-9,old);samples.push({season:S.turn,id:a.id,owner:a.owner,soldiers:forceWeight(a),old:+old.toFixed(3),now:+now.toFixed(3),delta:+(diff*100).toFixed(3)});q(diff<=.05,'season '+S.turn+' army '+a.id+' strength delta '+(diff*100).toFixed(3)+'%')}
+    }
+    let mean=samples.reduce((v,x)=>v+x.delta,0)/Math.max(1,samples.length);q(mean<=1,'mean strength change '+mean.toFixed(3)+'% is over 1%');
+    // Two regiments of the same type with different XP: verify each factor rather than the old average.
+    let a={...regimentEmpty(),owner:0},k=0,r=regimentAdd(a,k,100,24,80),s=regimentAdd(a,k,100,96,10),dead=r.id,alive=s.id;
+    let expected=[r,s].reduce((v,x)=>v+cultureUnitPower(0,k)*unitSize[k]*x.hp/100*veteranAttack(x.xp)/Math.sqrt(veteranArmor(x.xp)),0);
+    q(Math.abs(armyStrength(a)-expected)<1e-7,'individual XP strength wrong');
+    // Ticket 25 removed ticket 8's temporary guard: armyPower now uses each regiment's own health and veterancy, not the pooled old figure.
+    q(typeof balancedArmyStrength==='undefined','the temporary strength guard is still there');
+    let snap=JSON.stringify(a),serial=S.regimentSerial;armyStrength(a);combinedArms(regimentsOf(a));q(snap===JSON.stringify(a)&&serial===S.regimentSerial,'strength read mutated holder');
+    armyLoss(a,12);q(regimentsOf(a).length===1&&regimentsOf(a)[0].id===alive&&!regimentsOf(a).some(x=>x.id===dead)&&regimentsOf(a)[0].xp===10,'casualties did not remove weaker regiment first, or changed surviving ID/XP');
+    q(forceWeight(a)===36,'casualties changed compatible count: '+forceWeight(a));
+    let i=S.p.findIndex(p=>p.owner===NEUTRAL&&forceWeight(p)>0),p=S.p[i],ids=regimentsOf(p).map(r=>r.id),before=defenseWeight(i);
+    defenseLoss(i,Math.min(5,before));q(defenseWeight(i)===Math.max(0,before-5),'garrison casualty count changed');q(regimentsOf(p).every(r=>ids.includes(r.id)),'garrison loss created a regiment');
+    clearRegimentRoster(p);q(!regimentCount(p)&&forceWeight(p)===0,'destroyed garrison survived');
+    // Field auto-resolve stock loss and the same exact member IDs on tactical return.
+    let t={fighterVersion:1,officerAuto:true,units:[{side:0,id:'weak',type:0,n:20,max:100,regimentId:'r1',regimentStartHp:20,regimentHolder:1},{side:0,id:'strong',type:0,n:100,max:100,regimentId:'r2',regimentStartHp:100,regimentHolder:1},{side:1,id:'foe',type:0,n:100,max:100,regimentId:'r3',regimentStartHp:100,regimentHolder:2}]};
+    autoBattleRegimentCasualties(t,true,.75,.15);
+    q(t.units[0].n===0&&Math.abs(t.units[1].n-90)<1e-7&&Math.abs(t.units[2].n-15)<1e-7,'auto-resolve HP share or wounded order incorrect');
+    return {bad,samples};
+  });
+  console.log('    40 power samples: '+JSON.stringify(result.samples));
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(result.samples.length===40,'expected 40 samples');expect(!result.bad.length,result.bad.join(' | '));
+  return '40 armies in 20 seasons: max '+Math.max(...result.samples.map(s=>s.delta)).toFixed(3)+'% deviation; wounded-first losses';
+});
+
+check('regiment auto-resolve entry points', async () => {
+  const { ctx, page, problems } = await openGame();
+  const bad = await page.evaluate(async () => {
+    let bad=[],check=(ok,msg)=>{if(!ok)bad.push(msg)};
+    await hm.newCampaign(0);let a=lordArmy('Mark'),i=neighbors(a.loc).find(j=>S.p[j].owner===NEUTRAL&&!seaCrossing(a.loc,j));
+    if(i===undefined)return ['no adjacent unclaimed province'];
+    let p=S.p[i];clearRegimentRoster(p);let dead=regimentAdd(p,0,100,12,50).id;
+    a.mp=5;sel=a.loc;selectedArmy=a.id;let original=regimentIds(regimentsOf(a));
+    check(moveArmy(i)&&p.owner===0,'campaign auto-resolve did not capture province');
+    check(regimentsOf(p).length>0&&!regimentsOf(p).some(r=>r.id===dead),'conquest garrison reused defeated regiment ID');
+    check(regimentsOf(a).every(r=>original.includes(r.id)),'auto-resolve created a field regiment');
+    await hm.newCampaign(0);a=lordArmy('Mark');i=neighbors(a.loc).find(j=>S.p[j].owner===NEUTRAL&&!seaCrossing(a.loc,j));
+    let b=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&a.lordId);if(!b||i===undefined)return bad.concat('no rival field fixture');
+    b.loc=i;S.p[i].owner=b.owner;S.relations[b.owner]='War';a.mp=5;a.supply=100;a.morale=100;
+    clearRegimentRoster(a);let weak=regimentAdd(a,0,100,5,17).id;regimentAdd(a,0,100,100,35);regimentAdd(a,0,100,100,22);
+    clearRegimentRoster(b);regimentAdd(b,0,100,20,10);
+    let ids=regimentIds(regimentsOf(a));sel=a.loc;selectedArmy=a.id;fieldAttack(b.id);
+    check(fieldTarget===b.id,'real field battle control was blocked');let base=JSON.stringify(S),limit=bpAutoSimLimit;if(fieldTarget===b.id){bpAutoSimLimit=-1;try{await resolveField('auto')}finally{bpAutoSimLimit=limit}check(!S.tactical&&document.getElementById('battleResult').open,'field auto-resolve did not finish');check(regimentCount(a)>0&&regimentsOf(a).every(r=>ids.includes(r.id))&&!regimentsOf(a).some(r=>r.id===weak),'field auto-resolve did not retain survivors and remove weakest regiment');}document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});S=JSON.parse(base);S.tactical=null;a=S.armies.find(x=>x.id===a.id);b=S.armies.find(x=>x.id===b.id);sel=a.loc;selectedArmy=a.id;fieldAttack(b.id);if(fieldTarget===b.id){await resolveField('auto');check(!S.tactical&&document.getElementById('battleResult').open,'simulated field auto-resolve did not finish');let after=S.armies.find(x=>x.id===a.id);check(!after||regimentsOf(after).every(r=>ids.includes(r.id)),'simulated field auto-resolve created a regiment');}
+    bad.push(...hm.regimentProblems().slice(0,10));return bad;
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
 });
 
 // ---------- 13. Gold balance: the v0.104.57 rebalance stays in place ----------
@@ -1045,6 +2782,46 @@ check('granaries and rations', async () => {
 });
 
 // ---------- 15. AI economy: markets, caps, Great Works, mercenaries, drilling, gear, tournaments ----------
+// Battle plans ticket 9: AI makes readiness and recruitment decisions from regiment health.
+check('AI regiment decisions', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const bad=[], test=(ok,msg)=>{if(!ok)bad.push(msg)};
+    let a=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer), p=S.p[a.loc];
+    clearRegimentRoster(a); let r=regimentAdd(a,0,100,100,10);
+    a.supply=a.morale=100; a.mp=2; delete a.campaignRestUntil;
+    test(aiRegimentMass(a)===1&&rivalPrepared(a),'healthy standard regiment is ready');
+    regimentDamage(a,r.id,50);
+    test(aiRegimentMass(a)===.5&&!rivalPrepared(a),'half-health regiment is not a full fighting force');
+    let oldIds=regimentIds(regimentsOf(a));
+    aiRecruitMass(a,p,a.owner,1,rivalLordFor(a));
+    test(oldIds.every(id=>regimentsOf(a).some(r=>r.id===id))&&regimentsOf(a).length>oldIds.length,'AI recruitment did not create new regiment IDs');
+    test(regimentsOf(a).find(v=>v.id===r.id)?.hp===50,'recruitment healed a wounded regiment');
+    test(regimentsOf(a).filter(v=>!oldIds.includes(v.id)).every(v=>v.hp===v.maxHp),'new AI recruits are not full health');
+    // Officer cap and type slots use the same whole-regiment move and preserve health and XP.
+    clearRegimentRoster(p); let keep=regimentAdd(p,0,100,100,0), give=regimentAdd(p,0,100,68,33);
+    p.b[0]=0; for(let j=0;j<3;j++)regimentAdd(p,0,100,100,0); let officer={...regimentEmpty(),owner:a.owner,loc:a.loc,aiOfficer:{officer:true,officerRank:0}};
+    fillOfficerRegiments(officer,p,officer.aiOfficer);
+    test(regimentCount(officer)>0&&regimentCount(officer)<=officerRankInfo(officer.aiOfficer).regiments,'AI officer exceeded regiment limit');
+    let all=[...regimentsOf(p),...regimentsOf(officer)];
+    test(all.some(v=>v.id===give.id&&v.hp===68&&v.xp===33)&&all.some(v=>v.id===keep.id),'officer transfer changed or lost regiment');
+    // Camp fighters are the actual camp roster, with wounds and XP instead of newly split bandits.
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'), i=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    if(i===undefined)return {bad:bad.concat('no adjacent camp')};
+    let camp=S.p[i];clearRegimentRoster(camp);
+    let campRs=[regimentAdd(camp,0,100,72,21),regimentAdd(camp,5,100,34,45)].map(r=>({...r}));
+    camp.outlaw={tier:2,growth:0,since:0,cooldown:0};
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(i);
+    let t=S.tactical, foes=t?.units.filter(u=>u.side===1&&u.regimentId)||[];
+    test(t?.brigand&&foes.length===campRs.length&&campRs.every(r=>foes.some(u=>u.regimentId===r.id&&u.n===r.hp&&u.max===r.maxHp&&u.veteranXP===r.xp&&u.brigandCulture)), 'brigand deployment did not preserve the camp regiment roster');
+    return {bad};
+  });
+  await ctx.close();
+  expect(!problems.length,problems.join(' | '));
+  expect(!res.bad.length,res.bad.join(' | '));
+});
+
 check('AI spends like the player', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
@@ -1063,14 +2840,14 @@ check('AI spends like the player', async () => {
     if (key === 'arsenal' && arsenalPower(h) <= 1) bad.push('AI arsenal has no effect');
     // mercenaries: at war with a castle under threat
     let castle = L.find(i => isCapital(i)); S.p[castle].b[0] = Math.max(2, S.p[castle].b[0]); S.relations[h] = 'War'; S.pacts[h] = 0; delete kingdomState().playerTruce[h];
-    let j = neighbors(castle)[0]; S.armies.push({ id: S.nextArmy++, owner: 0, loc: j, commander: 'Mark', name: 'test host', units: [2000, 0, 0, 0, 0, 0, 0], regimentXP: [0, 0, 0, 0, 0, 0, 0], morale: 90, xp: 0, mp: 2, supply: 100 });
+    let j = neighbors(castle)[0]; S.armies.push({ id: S.nextArmy++, owner: 0, loc: j, commander: 'Mark', name: 'test host', regiments:legacyRosterFromWeights([2000,0,0,0,0,0,0]), morale: 90, xp: 0, mp: 2, supply: 100 });
     S.rivalTreasury[h] = 5000; aiMercSeason(h, L); let merc = S.armies.find(a => a.owner === h && a.mercenary);
     if (!merc || !merc.aiOfficer || S.rivalTreasury[h] !== 5000 - mercCompany(merc.mercenary.company).cost) bad.push('AI did not hire mercenaries');
-    if (merc) { let before = armySize(merc); aiOfficerFill(merc, S.p[merc.loc]); if (armySize(merc) !== before) bad.push('AI company refilled from the garrison'); S.turn = merc.mercenary.until; aiMercSeason(h, L); if (S.armies.includes(merc)) bad.push('AI company stayed past its contract'); S.turn = 0 }
+    if (merc) { let before = forceWeight(merc); aiOfficerFill(merc, S.p[merc.loc]); if (forceWeight(merc) !== before) bad.push('AI company refilled from the garrison'); S.turn = merc.mercenary.until; aiMercSeason(h, L); if (S.armies.includes(merc)) bad.push('AI company stayed past its contract'); S.turn = 0 }
     S.armies = S.armies.filter(a => a.name !== 'test host');
     // drilling
-    let army = S.armies.find(a => a.owner === h && !a.mercenary && armySize(a) && S.p[a.loc].owner === h);
-    if (army) { S.p[army.loc].b[3] = Math.max(1, S.p[army.loc].b[3]); let k = army.units.indexOf(Math.max(...army.units)), xp = veteranPool(army)[k] || 0; S.rivalTreasury[h] = 5000; aiDrillSeason(h); if ((veteranPool(army)[k] || 0) !== Math.min(100, xp + 15)) bad.push('AI did not drill') }
+    let army = S.armies.find(a => a.owner === h && !a.mercenary && forceWeight(a) && S.p[a.loc].owner === h);
+    if (army) { S.p[army.loc].b[3] = Math.max(1, S.p[army.loc].b[3]); let k = forceTypeWeights(army).indexOf(Math.max(...forceTypeWeights(army))), xp = veteranPool(army)[k] || 0; S.rivalTreasury[h] = 5000; aiDrillSeason(h); if ((veteranPool(army)[k] || 0) !== Math.min(100, xp + 15)) bad.push('AI did not drill') }
     // gear
     let seat = aiSeat(h, L); S.p[seat].b[4] = 6; let lord = rivalLordsOf(h)[0], atk = lord.attack; S.rivalTreasury[h] = 9000; aiGearSeason(h, L);
     if (lord.attack !== atk + 2 || lord.gear.weapon !== 1) bad.push('AI lord did not buy a weapon');
@@ -1131,6 +2908,39 @@ check('treasury breakdown matches the season', async () => {
   return res.rows;
 });
 
+// ---------- Battle plans ticket 12: regiment-first campaign screens ----------
+check('campaign screens show regiments', async () => {
+  const {ctx,page,problems}=await openGame();
+  const bad=[];
+  const check=(ok,why)=>{if(!ok)bad.push(why)};
+  await page.evaluate(async()=>{await hm.newCampaign(0);let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark');let r=regimentsOf(a)[0];regimentDamage(a,r.id,Math.min(r.hp/2,20));sel=a.loc;selectedArmy=a.id;openPanel('Army');});
+  const validate=async(scope,expected)=>page.evaluate(({scope,expected})=>{
+    let el=document.querySelector(scope),text=el?.innerText||'',bad=[];
+    if(!el)bad.push('missing '+scope);
+    if(/\bsoldiers?\b/i.test(text+' '+[...el.querySelectorAll('[aria-label],[title]')].map(x=>(x.getAttribute('aria-label')||'')+' '+(x.getAttribute('title')||'')).join(' ')))bad.push('soldier wording in '+scope);
+    if(expected&&!expected.every(x=>text.includes(x)))bad.push('missing regiment info in '+scope+': '+text.slice(0,400));
+    return bad;
+  },{scope,expected});
+  bad.push(...await validate('#panel',['Regiments in command','HP','Lv']));
+  let army=await page.evaluate(()=>{let a=currentArmy(),cards=[...document.querySelectorAll('#panel .lordPocketRoster [data-regiment-id]')],rs=regimentsOf(a);return {actual:cards.map(x=>x.dataset.regimentId),expected:rs.map(r=>r.id),bars:cards.every(x=>x.querySelector('[role=progressbar]')&&x.innerText.includes('HP')),wound:cards[0]?.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')}});
+  check(JSON.stringify(army.actual)===JSON.stringify(army.expected)&&army.bars&&Number(army.wound)<100,'army cards must retain each actual ID, wounded HP and health bar');
+  await page.locator('#panel .lordPocketRoster').scrollIntoViewIfNeeded();await saveShot(page,'bp12-army.png',problems);
+  await page.evaluate(()=>openExtra('armies'));bad.push(...await validate('#drawerExtra',['regiments','HP','Lv']));check(await page.locator('#drawerExtra .armyCardRegiment').count()>0,'army list no individual regiment cards');await page.locator('#drawerExtra .armyRosterRow').first().scrollIntoViewIfNeeded();await saveShot(page,'bp12-army-roster.png',problems);
+  await page.evaluate(()=>{closePanel();sel=playerCapital();selectedArmy=null;openPanel('Settlement')});
+  bad.push(...await validate('#panel',['Settlement garrison','Recruit regiments','HP']));
+  let province=await page.evaluate(()=>{let p=S.p[sel],cards=[...document.querySelectorAll('#panel .campaignRosterList [data-regiment-id]')];return {actual:cards.map(x=>x.dataset.regimentId),expected:regimentsOf(p).map(r=>r.id),offers:[...document.querySelectorAll('.recruitmentRoster button')].map((b,k)=>({label:b.getAttribute('aria-label'),required:campaignRecruitLabel(p,k),cost:unitCosts[k]}))}});
+  check(province.expected.every(id=>province.actual.includes(id)),'missing actual garrison regiment');
+  check(province.offers.length===7&&province.offers.every(x=>x.label===x.required+' for '+x.cost+' gold'),'recruit labels do not match real max HP/price');
+  await page.locator('#panel .provinceMetrics').first().scrollIntoViewIfNeeded();await saveShot(page,'bp12-province.png',problems);
+  await page.locator('.recruitmentRoster').locator('button').first().scrollIntoViewIfNeeded();await saveShot(page,'bp12-recruit.png',problems);
+  await page.evaluate(()=>openPanel('CastleLegions'));bad.push(...await validate('#panel',['Stationed regiments','HP']));await page.locator('#panel .castleRoster').scrollIntoViewIfNeeded();await saveShot(page,'bp12-garrison.png',problems);
+  await page.evaluate(()=>openRetinue('Mark'));bad.push(...await validate('#panel',['regiments','HP']));await saveShot(page,'bp12-retinue.png',problems);
+  await page.evaluate(()=>{closePanel();sel=playerCapital();openTroopTransfer(sel)});
+  bad.push(...await validate('#troopTransferDialog',['HP','regiments']));await saveShot(page,'bp12-transfer.png',problems);
+  await page.evaluate(()=>{closeDialog('troopTransferDialog');closePanel();openRoyalPanel('Officers')});bad.push(...await validate('#panel',[]));await saveShot(page,'bp12-officers.png',problems);
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));return 'army, province, recruit, castle garrison, retinue, transfer and officer views; 8 screenshots';
+});
+
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
 check('wizard advisor', async () => {
   const { ctx, page, problems } = await openGame();
@@ -1149,7 +2959,7 @@ check('wizard advisor', async () => {
     if (!/I recommend/.test(document.querySelector('#advisorCard .advisorRec')?.textContent || '')) bad.push('no building recommendation');
     if (!document.querySelector('#advisorCard .advisorStep')) bad.push('no step-by-step instruction');
     let i = buildings.findIndex((_, k) => buildingUpgradeInfo(S.p[sel], k).blockers.length === 0); build(i); await hm.wait(100);
-    if (title() !== 'Train new soldiers') bad.push('build lesson did not complete: ' + title());
+    if (title() !== 'Train new regiments') bad.push('build lesson did not complete: ' + title());
     if (S.advisor !== undefined || JSON.stringify(S).includes('Master Orrin')) bad.push('advisor data leaked into the campaign save');
     closePanel(); click('Turn off advisor'); await hm.wait(200);
     if (!document.getElementById('advisorAvatar').hidden || title()) bad.push('advisor still visible when off');
@@ -1160,12 +2970,12 @@ check('wizard advisor', async () => {
     const title = () => eval(card), click = eval(press), bad = [];
     if (advisorState().on || !document.getElementById('advisorAvatar').hidden) bad.push('off setting not kept after reload');
     toggleAdvisor(); await hm.wait(200);
-    if (title() !== 'Train new soldiers') bad.push('progress lost after off/on: ' + title());
+    if (title() !== 'Train new regiments') bad.push('progress lost after off/on: ' + title());
     openRealmMenu(); await hm.wait(100);
     if (!document.querySelector('.advisorTile')) bad.push('council advisor tile missing');
     openAdvisorSettings(); click('Skip lessons'); await hm.confirm(); await hm.wait(200);
     if (!advisorState().skipped || advisorState().steps.build !== true) bad.push('skip lost completed lessons');
-    closePanel(); S.armies.find(x => x.owner === 0).units[0] += 4000; render(); await hm.wait(200);
+    closePanel(); {let a=S.armies.find(x=>x.owner===0);hm.setTypeWeight(a,0,forceTypeWeights(a)[0]+4000)}; render(); await hm.wait(200);
     if (net() >= 0 || title() !== 'The treasury is bleeding') bad.push('no warning for negative income: ' + title() + ' (net ' + net() + ')');
     click('Understood'); await hm.wait(200);
     if (title() !== 'The granaries are emptying') bad.push('no warning for food shortfall: ' + title());
@@ -1174,6 +2984,23 @@ check('wizard advisor', async () => {
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length && !res2.bad.length, [...res.bad, ...res2.bad].join(' | '));
+  // A fresh wizard starts the new battle tutorial, not direct command. Turning
+  // the advisor off and on retains a plan already picked.
+  const fresh=await openGame();
+  const battle=await fresh.page.evaluate(async()=>{
+    await hm.newCampaign(0);await hm.wait(200);
+    [...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='Begin lessons').click();
+    let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL),bad=[];
+    a.mp=5;sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(300);
+    const title=()=>document.querySelector('#advisorBattleCard .advisorHead strong')?.textContent;
+    if(title()!=='Choose a battle plan')bad.push('first battle lesson: '+title());
+    let plan=S.tactical.playerPlan.planId,chip=[...document.querySelectorAll('#battlePlanPanel button')].find(b=>b.getAttribute('onclick')==="bpSetPlan('"+plan+"')");
+    chip?.click();await hm.wait(200);if(title()!=='Give a regiment a job'||!advisorState().steps['b-plan'])bad.push('plan lesson did not complete by picking the plan: '+title());
+    toggleAdvisor();await hm.wait(100);if(!document.getElementById('advisorBattleCard').hidden)bad.push('advisor visible when off in battle');
+    toggleAdvisor();await hm.wait(100);if(title()!=='Give a regiment a job')bad.push('battle lesson progress lost when toggling');
+    return bad;
+  });
+  await fresh.ctx.close();expect(!fresh.problems.length,fresh.problems.join(' | '));expect(!battle.length,battle.join(' | '));
 });
 
 // ---------- DEV-042. Tapping only where Orrin points finishes every lesson, including the first battle ----------
@@ -1181,10 +3008,10 @@ check('wizard advisor pointing walk-through', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0); await hm.wait(300);
-    const card = () => S.tactical ? document.getElementById('advisorBattleCard') : document.getElementById('advisorCard');
+    const card = () => S.tactical ? document.getElementById('advisorBattleCard') : document.getElementById('battleRecap')?.open ? document.getElementById('advisorRecapCard')||document.getElementById('advisorCard') : document.getElementById('advisorCard');
     const step = () => card().querySelector('.advisorHead strong')?.textContent + ': ' + (card().querySelector('.advisorStep')?.textContent || '-');
     [...document.querySelectorAll('#advisorCard button')].find(b => b.textContent === 'Begin lessons').click(); await hm.wait(600);
-    let taps = 0, seen = new Set();
+    let taps = 0, seen = new Set(), actions=new Set(),bad=[];
     for (; taps < 120 && !advisorState().complete; taps++) {
       let p = document.getElementById('advisorPointer');
       for (let k = 0; k < 24 && p.hidden && !advisorState().complete; k++) await hm.wait(500);
@@ -1194,15 +3021,23 @@ check('wizard advisor pointing walk-through', async () => {
       let x = parseFloat(p.style.left), y = parseFloat(p.style.top), e = document.elementsFromPoint(x, y).find(v => !v.closest('#advisorPointer'));
       if (e === c) { mapTap(x, y); if (/Double-tap/.test(now)) { await hm.wait(80); mapTap(x, y); } }
       else if (e.closest('.tile')) { let i = [...document.getElementById('battleGrid').children].indexOf(e.closest('.tile')), w = battleWidth(S.tactical); await battleTap(i % w, Math.floor(i / w)); }
-      else (e.closest('button') || e).click();
+      else {let button=e.closest('button')||e,call=button.getAttribute('onclick')||'';let recap=document.getElementById('battleRecap')?.open;
+        if(call.startsWith('bpSetPlan('))actions.add('plan');
+        if(call.startsWith('bpSetJob('))actions.add('job');
+        if(button.classList.contains('battleEndTurn')&&S.tactical?.deploying){actions.add('begin');button.click();if(!bpPlanActive(S.tactical)||!bpWatch.running)bad.push('Begin forced direct command instead of watch mode');}
+        else {if(call.startsWith('bpSetSpeed('))actions.add('speed');if(call.startsWith('bpOrder(')&&!button.disabled)actions.add('order');if(recap&&call==="closeDialog('battleRecap')"){actions.add('recap');if(advisorState().complete||advisorState().steps['b-recap'])bad.push('recap was marked complete before the player read it');}button.click();}
+      }
       await hm.wait(S.tactical ? 1100 : 800);
     }
-    return { bad: advisorState().complete ? [] : ['lessons not finished after ' + taps + ' taps, at ' + step()], taps, lessons: seen.size };
+    if(!advisorState().complete)bad.push('lessons not finished after '+taps+' taps, at '+step());
+    for(let action of ['plan','job','begin','speed','order','recap'])if(!actions.has(action))bad.push('Orrin did not point to a real '+action+' action');
+    for(let title of ['Choose a battle plan','Give a regiment a job','Begin the battle','Change the watch speed','Give your lord an order','Read the battle recap'])if(!seen.has(title))bad.push('lesson was skipped: '+title);
+    return { bad, taps, lessons: seen.size, actions:[...actions] };
   });
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
-  return `${res.taps} taps, ${res.lessons} lessons`;
+  return `${res.taps} taps, ${res.lessons} lessons; actual battle actions ${res.actions.join('/')}`;
 });
 
 check('wizard counsel and season forecast', async () => {
@@ -1224,7 +3059,7 @@ check('wizard counsel and season forecast', async () => {
       for (let s = 0; s < 9; s++) {
         try { if (campaignDepth().council) resolveWarCouncil(0) } catch {}
         document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
-        if (pendingDefense()) { resolveDefense('auto'); await hm.wait(80); continue }
+        if (pendingDefense()) { await resolveDefense('auto'); await hm.wait(80); continue }
         let mine = new Set(S.p.filter(own).map(p => p.name)), before = JSON.stringify(S), store = localStorage.getItem('metal-v1'), selBefore = sel, marchBefore = march;
         let f = advisorForecast();
         check(f, 'forecast unavailable in house ' + house + ' season ' + s);
@@ -1235,7 +3070,7 @@ check('wizard counsel and season forecast', async () => {
         let said = [...new Set((f?.hits || []).map(x => x.at))].sort().join();
         hits += real ? real.split(',').length : 0;
         check(real === said, 'forecast said [' + said + '] but [' + real + '] was attacked (house ' + house + ' season ' + s + ')');
-        if (pendingDefense()) resolveDefense('auto');
+        if (pendingDefense()) await resolveDefense('auto');
         document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }); await hm.wait(40);
       }
     }
@@ -1255,9 +3090,9 @@ check('AI dice reroll on reload', async () => {
     const check = (ok, msg) => { if (!ok) bad.push(msg) };
     await hm.newCampaign(0); try { toggleAdvisor() } catch {}
     await hm.seasons(5);
-    const snapshot = () => JSON.stringify(S.armies.filter(a => a.owner !== 0).map(a => [a.id, a.loc, armySize(a), a.aiIntent]).concat([Object.values(S.aiResearch || {})]));
+    const snapshot = () => JSON.stringify(S.armies.filter(a => a.owner !== 0).map(a => [a.id, a.loc, forceWeight(a), a.aiIntent]).concat([Object.values(S.aiResearch || {})]));
     const play = (seed) => { let keep = globalThis.drawAiSeed; if (seed !== undefined) globalThis.drawAiSeed = () => seed; try { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }); advance(); return snapshot() } finally { globalThis.drawAiSeed = keep; document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }) } };
-    for (let k = 0; k < 4 && (pendingDefense() || campaignDepth().council); k++) { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} if (pendingDefense()) resolveDefense('auto'); await hm.wait(50) }
+    for (let k = 0; k < 4 && (pendingDefense() || campaignDepth().council); k++) { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} if (pendingDefense()) await resolveDefense('auto'); await hm.wait(50) }
     document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
     const saved = JSON.stringify(S);
     const reload = () => { S = JSON.parse(saved); S.tactical = null };
@@ -1424,6 +3259,60 @@ check('campaign map edge padding and camera anchors', async () => {
   return result.report.join(', ');
 });
 
+// BP11: a save made before regiments reached the battlefield converts the in-progress
+// battle itself, preserving its position, wounds, round and commanders.
+check('regiment-only migration preserves existing IDs and transfers', async () => {
+  const {ctx,page,problems}=await openGame();
+  const fixture=await page.evaluate(async()=>{
+    await hm.newCampaign(0);let a=lordArmy('Mark'),r=regimentsOf(a)[0];r.hp=47.5;r.xp=83;
+    let p=S.p[a.loc],destination=neighbors(a.loc).find(i=>S.p[i].owner===0)??a.loc;
+    let transfer={id:99,owner:0,origin:a.loc,destination,current:a.loc,lastProcessedTurn:S.turn,regiments:[]};
+    let moving=regimentAdd(transfer,2,123,64.5,41);S.troopTransfers.push(transfer);
+    let old=JSON.parse(JSON.stringify(S));delete old.regimentSchema;
+    for(let h of [...old.p,...old.armies,...old.p.map(p=>p.reserve).filter(Boolean),...old.troopTransfers]){h.units=unitNames.map(()=>0);h.regimentXP=unitNames.map(()=>0)}
+    return {raw:JSON.stringify(old),r:JSON.stringify(r),moving:JSON.stringify(moving),army:a.id};
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));
+  const resumed=await openGame({'metal-v1':fixture.raw,'metal-v1-house-0':fixture.raw});
+  const bad=await resumed.page.evaluate(f=>{let a=S.armies.find(a=>a.id===f.army),t=S.troopTransfers.find(t=>t.id===99),bad=hm.regimentProblems();if(!a?.regiments.some(r=>JSON.stringify(r)===f.r))bad.push('existing regiment HP/XP/ID lost');if(!t?.regiments.some(r=>JSON.stringify(r)===f.moving))bad.push('transfer regiment lost');return bad},fixture);
+  await resumed.ctx.close();expect(!resumed.problems.length,resumed.problems.join(' | '));expect(!bad.length,bad.join(' | '));
+});
+
+check('old battle save converts to regiment health', async () => {
+  const {ctx,page,problems}=await openGame();
+  const fixture=await page.evaluate(async()=>{
+    await hm.newCampaign(0);let a=lordArmy('Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);
+    a.mp=5;sel=a.loc;selectedArmy=a.id;startTactical(target);
+    let t=S.tactical;t.planMode='manual';beginEngagement();
+    let u=t.units.find(u=>u.side===0&&!u.hero&&u.regimentId);u.n*=.65;
+    let old=JSON.parse(JSON.stringify(S)),snapshot=old.tactical;
+    // Construct an old-format fixture only; these columns must never be written by a new save.
+    for(let h of [...old.p,...old.armies,...old.p.map(p=>p.reserve).filter(Boolean),...(old.troopTransfers||[])]){
+      let hp=unitNames.map(()=>0),xp=unitNames.map(()=>0);
+      for(let r of h.regiments||[]){hp[r.type]+=r.hp;xp[r.type]+=r.hp*r.xp}
+      h.units=hp.map((n,k)=>weightFromHealth(n,k));h.regimentXP=hp.map((n,k)=>n?Math.round(xp[k]/n):0);
+      if(Array.isArray(h.b))h.army=h.units.reduce((v,n)=>v+n,0);delete h.regiments;
+    }
+    delete old.regimentSchema;delete snapshot.fighterVersion;delete snapshot.planVersion;
+    snapshot.before=snapshot.beforeWeight;delete snapshot.beforeWeight;snapshot.enemyBefore=snapshot.enemyBeforeWeight;delete snapshot.enemyBeforeWeight;
+    let expect=[];
+    for(let v of snapshot.units){if(v.hero||v.brigandLeader)continue;v.n=weightFromHealth(v.n,v.type);v.max=weightFromHealth(v.max,v.type);delete v.regimentId;delete v.regimentHolder;delete v.regimentMembers;delete v.regimentStartHp;
+      expect.push({id:v.id,n:Math.round(recruitHealth(v.type,v.n)),max:Math.round(recruitHealth(v.type,v.max)),x:v.x,y:v.y})}
+    return {raw:JSON.stringify(old),expect,round:t.round};
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));
+  const resumed=await openGame({'metal-v1':fixture.raw,'metal-v1-house-0':fixture.raw});
+  const res=await resumed.page.evaluate(async f=>{
+    let t=S.tactical,bad=hm.regimentProblems();if(!t)return {bad:bad.concat('old battle discarded')};
+    if(t.fighterVersion!==1||t.round!==f.round)bad.push('old battle not converted in place');
+    for(let w of f.expect){let u=t.units.find(u=>u.id===w.id);if(!u||!u.regimentId||u.n!==w.n||u.max!==w.max||u.x!==w.x||u.y!==w.y)bad.push('legacy fighter failed conversion '+w.id)}
+    finishTactical(false,true);if(S.tactical)bad.push('converted battle did not finish');
+    bad.push(...await hm.seasons(1),...hm.regimentProblems());
+    if(S.regimentSchema!==2)bad.push('regiment schema not raised');return {bad};
+  },fixture);
+  await resumed.ctx.close();expect(!resumed.problems.length,resumed.problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
 // ---------- 7. Old saves load with every province owner preserved ----------
 const fixtureDir = path.join(root, 'tests', 'fixtures');
 for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter(f => f.endsWith('.json.gz')).sort() : []) {
@@ -1444,8 +3333,15 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
         if (!after || after.name !== 'Mordren Hollow' || after.level !== before.level || (before.xp != null && after.xp !== before.xp) || S.heroes['Edwin Marlowe']) lords.push('Mordren Hollow (migration did not retain identity/progress)');
         if (S.armies.some(a => a.commander === 'Edwin Marlowe')) lords.push('Mordren Hollow (stale army commander)');
       }
+      let regiments = hm.regimentProblems(), changedCounts=[];
+      // Historical fixture columns are import evidence only. Compare their equivalent type HP
+      // to the imported roster; a fixture already containing IDs retains those IDs/HP.
+      const same=(prior,now)=>{if(!now)return false;if(prior.regiments)return JSON.stringify(prior.regiments)===JSON.stringify(now.regiments);let expected=(prior.units||[]).map((n,k)=>recruitHealth(k,n)),got=regimentTypeHealth(now);return expected.every((hp,k)=>Math.abs(hp-got[k])<1e-7)};
+      for(let [i,p] of old.p.entries())if(!same(p,S.p[i]))changedCounts.push(p.name);
+      for(let a of old.armies)if(!same(a,S.armies.find(b=>b.id===a.id)))changedCounts.push(a.name+' ('+a.id+')');
       let errs = await hm.seasons(1);
-      return { house: S.playerHouse, schema: S.factionSchema, turn: [old.turn, S.turn], moved, lords, errs };
+      regiments.push(...hm.regimentProblems());
+      return { house: S.playerHouse, schema: S.factionSchema, turn: [old.turn, S.turn], moved, lords, errs, regiments, changedCounts };
     }, { old: fx.save, h });
     await ctx.close();
     expect(!problems.length, problems.join(' | '));
@@ -1453,6 +3349,8 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
     expect(res.schema === 5, `schema ${res.schema}`);
     expect(!res.moved.length, `province owners changed: ${res.moved.slice(0, 5).join(', ')}`);
     expect(!res.lords.length, `lords lost: ${res.lords.join(', ')}`);
+    expect(!res.changedCounts.length, 'legacy roster health changed: '+res.changedCounts.slice(0,8).join(', '));
+    expect(!res.regiments.length, 'legacy regiment migration: '+res.regiments.slice(0,8).join(' | '));
     expect(!res.errs.length, res.errs.join(' | '));
     return `from v${fx.version}, turn ${res.turn[0]} → ${res.turn[1]}`;
   });

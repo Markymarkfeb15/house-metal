@@ -2,6 +2,12 @@
 
 The game is `index.html`. Its pictures are separate `.webp` files in `assets/art/`, named after their contents; add new art there rather than embedding it in the page.
 
+## Battle plans and regiments
+
+Every regiment is a persistent fighter with its own type, current/max health and experience. Regiments keep their identity when assigned, transferred or healed; a destroyed regiment is removed. Older saves migrate to the regiment-only roster, including battles already in progress.
+
+For a new battle, the steward suggests a plan. Pick another plan if you wish, select individual regiments to assign their jobs, targets and fallback rules, and begin. Your army fights the plan automatically; watch at 1×, 2× or 4×, pause on key moments, or give a limited number of lord orders. Skip to end plays the same simulation faster; Take direct command is still available. The recap shows the turning point, every regiment’s result, health lost and dealt, and orders used. Master Orrin teaches this flow through six battle lessons.
+
 ## Safety check
 
 `tests/check.mjs` plays the game in a headless browser and checks the things that have broken before:
@@ -12,17 +18,44 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - a new campaign starts correctly for every playable house
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
+- battle plans: new battles have plan and fighter version flags, while an in-progress old battle keeps its plan/manual controls and migrates to fighter health
+- regiment battles: deployed persistent regiment IDs and health survive withdrawal (including routed fighters); destroyed regiments are removed, temporary combined fighters split back into their originals, converted pre-fighter battles still finish, and ten paired seeded field battles keep the average loss-share difference below ten percentage points per side (isolating the ticket 3 combat rules)
+- single-fighter combat rules: wounded persistent regiment attack, independent veterancy, health-weighted attack and threat estimates; twenty paired seeded battles using the real turns check battle length and reduced stronger-army advantage
+- regiments add up: helper operations, 20 seasons of armies and garrisons, unique IDs, old save conversion and a save/reload round trip keep regiments and health intact without saved parallel headcounts
+- regiment-only save schema 2: import all five old fixtures and play a season; migrate an in-progress battle to fighter health, preserving the round, positions and damage, finish it and reload; verify that existing regiment IDs and marching transfers survive migration with stale legacy fields removed; run 20 seasons without tracking parallel headcounts
+- regiment-first campaign screens: army, province, recruit, garrison, assignment, transfer and officer panels show real regiment IDs, health bars, health totals, ranks and recruitment HP/prices; soldier wording is rejected in the army, province and recruit panels; eight 430×900 screenshots in tests/out. Orrin follows the same campaign lesson controls and pointers.
+- battle plan data: every new battle gets the steward's plan, which picks the right plan for defensive, field, castle, cavalry and hold battles; broken plans are repaired; the plan survives a reload during deployment
+- battle plan screen: during deployment you can pick each plan, give a regiment a ground target or another regiment to guard, see the arrows on the map, reset to the steward's plan, and find it all again after a reload; old battles show none of it
+- enemy AI unchanged: twelve set battles replay the enemy's moves, strikes and positions exactly as recorded in tests/fixtures/battle-ai-baseline.json, and the planner can plan for the player's side without seeing brigands hidden in a forest
+- battle plan roles: a 'take' job becomes the planner's assault on that square, a reserve waits in place until its round and then takes its plan's job, fallback rules pull a regiment back (once in the log) and 'hold to the last' never does, and the lord commands
+- recruiting and pay by regiment: three orders (including a Stables bonus) produce three full-health regiments, legacy queued orders still train, rival orders use the same helpers, and wounds reduce upkeep and rations in proportion to current regiment health
+- lord regiment cap and whole-regiment movement: limits follow Leadership and officer rank; assignment, reserves, and queued transfers retain each regiment’s identity, health and XP.
+- regiment seasonal healing: supplied friendly field and stationed regiments heal 20 HP (40 at castles), capped at max health; no healing while besieged, hostile or unsupplied; destroyed IDs stay gone, and defeated player and rival lords with no survivors get one half-health house regiment.
+- army strength from regiments: 40 army-power comparisons across a seeded 20-season campaign have a mean deviation at most 1% and individual deviation at most 5% from the pooled reference; verify exact individual XP strength and most-wounded-first auto-resolve and garrison losses.
+- regiment auto-resolve entry points: campaign capture creates new local defenders, and field auto-resolve preserves surviving regiment IDs while removing the weakest regiment.
+- AI regiment decisions: wounded readiness, full-health recruits, whole-regiment officer transfers, and brigand camp fighters preserve persistent identities and health.
+- regiment recruitment bonuses: resources, doctrine, culture, province focus, buildings, governors and territory modifiers size new regiments; live and forecast garrison refills match, and rival full orders use the same HP ceiling.
+- battle health labels and forecast / battle health result report / battle health alternate result paths: 430×900 screenshots and regression checks for one figure/health bar, compact rounded HP, health forecasts and end-of-battle regiment/health totals.
+- battle plans, your army acts on its own: ten set plan battles play to the end with the player's army run by its plan, never two units on a square and never a hidden brigand aimed at, castle gates battered, sanity-rule and exposed-move counts printed, and a reload in the middle of the player's phase carries on
+- battle plans, watch mode: a plan battle plays itself from Begin at 4x to the battle report, Skip to end gives the same result, Take direct command brings back the manual controls, and a battle paused and reloaded opens paused and plays on
+- battle plans, key moments: every banner (reserves, your lord, a broken or lost regiment, first enemy loss, objectives, the enemy commander) is raised in a set-up battle and logged once, the pause setting (all, big ones, never) is remembered, a watched battle stops on a banner and Continue plays on, Skip logs moments without banners, every text is under 70 characters, and two banners are saved as 430x900 screenshots in tests/out
+- battle plans, lord's orders: a starting lord has 2 orders, Leadership 12 gives 3 and 20 gives 4, a battle with no lord has 1; Send in the reserve, Rally (after the lord has acted), Change plan (jobs set by hand stay), Charge (no fallback, everyone at the enemy commander for two rounds) and Sound the retreat (a withdrawal with no confirm) each do what they say and are logged; no orders once the budget is spent or the lord falls; orders work from a banner; the budget survives a reload; four 430x900 screenshots of a whole battle go to tests/out
+- battle plans, battle recap: the turning point is the round where the share of health swung most, with its moment; a seeded plan battle skipped to the end records health each round and a result for every regiment, and opens the recap (turning point, regiments with Details, health lost and dealt, regiments lost, orders used) over the result screen, with two 430x900 screenshots in tests/out
+- battle plans, fast battle simulator: runBattleSim plays five set plan battles to the same winner, round and health for every unit as Skip to end, gives the same result twice, leaves S exactly as it was, and prints its time for small, medium and large armies
+- battle plans, auto-resolve uses the simulator: an assault and a field battle auto-resolved with the steward's plan end exactly as the same battle fought and skipped to the end (winner, rounds, every unit's health, the army's regiments and the province's owner), through the normal finish code, with the recap and its steward line; over the time limit the old formula decides it
+- battle plan balance: 30 seeded set-ups (field battles, assaults, castle assaults and defences; even and uneven; with and without cavalry and archers) play every plan and the steward's plan through the simulator; fails if silly moves pass 2 a battle, an army with twice the strength wins under 80% of the time, one plan is best everywhere, or the best plan beats the steward in half the set-ups or fewer
+- battle plans, lord trait moments: with the records that earn each trait, your lord's grudge shows its banner once and he charges the old enemy (Hold back spends an order to stop him), a rival lord's grudge sends him at Mark, your and a rival's upper hand each shake the other line once, and sworn comrades are logged once and kept close by the planner
 - every research option changes the number it promises, and every building level changes something in play (including Stables and Mage tower recruit sizes and the extra Barracks training slots), and rival houses build and use them too
 - no building is raised above its castle (Stables and Mage towers need a level 2 castle), and castles reach level 6
 - second castles: founded at seat level 4 (another at 6), work as full castles up to the seat's level, cost 15% more, and rival houses found them too
 - troop reserves keep their experience and cost half pay
-- lords cannot lead more than 150 + 25 soldiers per Leadership point
+- lords and officers cannot exceed their regiment caps
 - gold balance: 16 seasons of economy play and of maximum recruiting keep the treasury and income in the range set by the v0.104.57 and v0.104.79 rebalances (it fails if market income, troop pay or research income drift back)
 - research and castle prices: Trade guilds +10%, Royal mint +15%, castles cost 500 / 750 / 1,000 / 1,250 / 1,500 / 1,750 G
 - treasury breakdown: the gold and food ledgers add up to the season's change, include mercenary pay, record spoiled food, and show in Chronicle & treasury
 - granaries: food above 300 + 150 per Farm level spoils at season end; mercenaries eat double rations; a tournament costs 150 food
 - late-game spending: higher-tier gear, drill grounds, Great Works (Grand Arsenal, Royal Roads), mercenary companies and the Grand Tournament charge the right gold and apply their effects
-- AI spending: rival houses build markets and, alongside the conquest doctrine, save for one late-game goal at a time (Great Work, hosting a Grand Tournament, lord gear) while spending the rest on soldiers; they also hire mercenaries and drill. A house due to host invites you a season ahead; your lords can enter even at war (pacts only with houses at peace)
+- AI spending: rival houses build markets and, alongside the conquest doctrine, save for one late-game goal at a time (Great Work, hosting a Grand Tournament, lord gear) while spending the rest on regiments; they also hire mercenaries and drill. A house due to host invites you a season ahead; your lords can enter even at war (pacts only with houses at peace)
 - armies sharing a province stack into one banner when zoomed out, and the list picks the right army
 - a rival house that holds 60% of the realm for two season ends is crowned, and the campaign is lost
 - the rival houses spend all their gold, fight to conquer, and stop sparing weak houses or a small player (except on Easy)
@@ -32,7 +65,10 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - the research tree: prerequisites, two projects with Grand council, every tech's effect, and AI houses researching on their own
 - Arcane studies makes your battle mages 25% stronger and faster to train, and leaves enemy mages alone
 - personal lord quests: every named lord has three quests, steps wait for levels 2, 4 and 6, battles and captures count, rival lords progress from AI battles, and a finished quest shows its title and applies its boost
-- the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, a new player can finish every lesson by tapping only where he points, and his season forecast names exactly the provinces the AI then attacks without changing the campaign
+- lord traits: battle wounds, repeated defeats or victories against one foe, and battles beside another lord give Scarred, Old wounds, Grudge, Upper hand and Sworn comrade; each changes tactical damage and auto-resolve strength by the amount it promises, only against the right foe, for rival lords too, and shows on lord profiles and rival cards
+- wizard advisor: campaign lessons complete from real actions, turning him off and on keeps campaign and battle lesson progress, and warnings appear. The first battle opens the plan lesson rather than forcing direct command.
+- wizard advisor pointing walk-through: a new player finishes every campaign and six battle lessons by tapping only where Orrin points; the check requires real plan selection, a regiment job, Begin in watch mode, a speed change, an order and reading the recap.
+- wizard counsel and season forecast: his forecast names exactly the provinces the AI then attacks without changing the campaign
 - the campaign can be won and lost: holding 60% of the realm and the home seat for a full season crowns you once (and play continues), losing the share or the seat lapses the claim, and a house with no provinces falls and cannot end the season
 - saves from older versions (in `tests/fixtures`) load with every province owner and lord intact
 
@@ -44,4 +80,4 @@ npx playwright install chromium
 npm run check
 ```
 
-It takes about two minutes and ends with "All checks passed" or a list of what failed. It also runs automatically on GitHub after every push (see the Actions tab). Options: `SEASONS=20 npm run check` for longer runs, `ONLY=battle npm run check` to run matching checks only, `CHROME_PATH=/path/to/chrome` to use an installed Chrome.
+The full suite takes several minutes and ends with "All checks passed" or a list of what failed. It also runs automatically on GitHub after every push (see the Actions tab). Options: `SEASONS=20 npm run check` for longer runs, `ONLY=battle npm run check` to run matching checks only, `CHROME_PATH=/path/to/chrome` to use an installed Chrome.
