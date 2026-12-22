@@ -10,12 +10,13 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: WAITING
 
-There is nothing for ChatGPT right now. Claude is reviewing PR 51 (ticket 7). A fix or the next ticket will be posted here.
+There is nothing for ChatGPT right now. PR 51 (ticket 7) passed review and waits for Mark to merge it. Ticket 8 will be posted here after the merge.
 
 ---
 
 ## Done
 
+- Dec 22: PR 51 (ticket 7) fix a8a91da passed both check runs and Claude's review; waiting for Mark's merge.
 - Dec 22: ticket 7 opened as PR 51; in review.
 - Dec 22: PR 49 (ticket 6) merged into battle-plans as v0.104.94.
 - Dec 22: ticket 6 opened as PR 49; in review.
