@@ -18,7 +18,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 ```text
 Open BATTLE_PLANS.md on the main branch of Markymarkfeb15/house-metal and do ticket 13 (Battle screens and reports show health), exactly as written there.
 
-Start the branch bp-13-battle-screens from the latest battle-plans branch. Ticket 10 is merged (v0.104.101) and Claude's ticket 24 (PR 57, v0.104.102) is in checks, so use version 0.104.103, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. When ticket 24 merges into battle-plans, merge battle-plans into your branch. Ticket 24 adds an auto-resolve recap and a steward line to the recap; keep both working.
+Start the branch bp-13-battle-screens from the latest battle-plans branch. Ticket 10 is merged (v0.104.101) and Claude's ticket 24 (PR 57, v0.104.102) is in checks, so use version 0.104.103, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. If you started before ticket 24 merged, merge battle-plans into your branch. Ticket 24 adds an auto-resolve recap and a steward line to the recap; keep both working.
 
 Open one pull request into battle-plans (not main) titled "Battle plans ticket 13/27: battle screens and reports show health (v0.104.103)", and say in it how each DONE WHEN item is met. Then comment on pull request 59 with its number.
 ```
@@ -27,6 +27,7 @@ Open one pull request into battle-plans (not main) titled "Battle plans ticket 1
 
 ## Done
 
+- Dec 22: Claude's PR 57 (ticket 24, auto-resolve through the simulator) merged into battle-plans as v0.104.102.
 - Dec 22: PR 58 (ticket 10) merged into battle-plans as v0.104.101.
 - Dec 22: PR 56 (ticket 9) merged into battle-plans as v0.104.100.
 - Dec 22: PR 55 (ticket 8) merged into battle-plans as v0.104.98.
