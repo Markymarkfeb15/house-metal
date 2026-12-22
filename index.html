@@ -4106,7 +4106,7 @@ async function playerPlanPhase(t){bpOrderState(t);bpRecapState(t);if(!t.planPhas
  if(bpScanMoments(t)&&bpWatch.running){bpWatch.halt=true;save();return 'paused'}
  let stats=bpPlanStatsFor(t),plan=playerTeamPlan(t);
  let queue=alive(t).filter(u=>u.side===0&&!u.acted&&!t.planPhase.done.includes(u.id)).sort((a,b)=>tacticalInitiative(t,b,plan)-tacticalInitiative(t,a,plan)||String(a.id).localeCompare(String(b.id)));
- for(let u of queue){if(S.tactical!==t)return 'ended';if(bpWatch.skipping)await new Promise(r=>setTimeout(r,0));if(S.tactical!==t)return 'ended';
+ for(let u of queue){if(S.tactical!==t)return 'ended';if(bpWatch.skipping&&!bpSim)await new Promise(r=>setTimeout(r,0));if(S.tactical!==t)return 'ended';
   if(!alive(t).includes(u)||u.acted){t.planPhase.done.push(u.id);continue}
   if(weaponStunned(t,u)){u.acted=u.moved=true;t.planPhase.done.push(u.id);t.log.push(battleUnitName(u)+' loses its action to stun.');save();continue}
   if(!tacticalFoes(t,0).length)break;
@@ -4275,6 +4275,33 @@ function bpRecapMarkup(r){let tally={};for(let g of r.regiments)tally[g.result]=
   '<p class="bpRecapSteward"'+(r.steward==null?' hidden':'')+'>'+(r.steward==null?'':'The steward’s plan was expected to cost '+r.steward+' health.')+'</p>'+
   '<button type="button" class="planChip active" onclick="closeDialog(\'battleRecap\')">Continue</button>'}
 function bpShowRecap(r){let d=document.getElementById('battleRecap');if(!d){d=document.createElement('dialog');d.id='battleRecap';d.className='warDialog';document.body.appendChild(d)}d.innerHTML=bpRecapMarkup(r);if(!d.open)d.showModal()}
+// Backlog #16 (ticket 23). Fast battle simulator: a whole plan battle in code by the same rules, with no animation, screen, sound, waiting or saving.
+// It works on a copy of the campaign, so S, the battle and the screen are left exactly as they were.
+let bpSim=null;
+function bpSimHealth(t,side){let out={};for(let u of t.units)if(u.side===side)out[u.id]=Math.round(Math.max(0,u.n)*100)/100;return out}
+// A battle still going at the round limit ends by its mission's own rule for running out of time, as Skip's safety stop does.
+function bpSimTimeout(t){let m=t.mission?.kind;return m==='survive'||m==='hold'?{victory:true,withdraw:false}:m==='relief'?{victory:false,withdraw:false}:{victory:false,withdraw:true}}
+async function runBattleSim(t,opts={}){if(!t)return null;if(bpSim)throw Error('runBattleSim is already running');
+ let maxRounds=opts.maxRounds||40,real={S,selectedUnit,inspectedEnemyId,inspectedBattleTile,forecastChoice,tacticalAnimating,running:bpWatch.running,halt:bpWatch.halt,skipping:bpWatch.skipping,loop:bpWatch.loop,save,renderTactical,finishTactical,playWarSound,battleDelay,note},t0=performance.now(),out=null;
+ let copy=typeof structuredClone==='function'?structuredClone(S):JSON.parse(JSON.stringify(S)),ct=typeof structuredClone==='function'?structuredClone(t):JSON.parse(JSON.stringify(t));
+ bpSim={result:null};
+ try{
+  S=copy;S.tactical=ct;selectedUnit=null;inspectedEnemyId=null;inspectedBattleTile=null;forecastChoice=null;tacticalAnimating=false;
+  bpWatch.running=false;bpWatch.halt=false;bpWatch.skipping=true;bpWatch.loop=null;
+  save=()=>true;renderTactical=()=>{};playWarSound=()=>{};battleDelay=()=>Promise.resolve();note=()=>{};
+  finishTactical=(victory,withdraw=false)=>{if(!bpSim.result)bpSim.result={victory:!!victory,withdraw:!!withdraw};S.tactical=null};
+  if(!ct.planVersion)ct.planVersion=1;if(!ct.playerPlan)ct.playerPlan=stewardPlan(ct);ct.planMode='plan';
+  if(ct.deploying)beginEngagement();
+  let guard=0;
+  while(!bpSim.result&&S.tactical===ct&&guard++<maxRounds*4){if(ct.round>maxRounds){bpSim.result={...bpSimTimeout(ct),timeout:true};break}let r=ct.round;await enemyTurn();if(S.tactical!==ct)break;if(ct.round===r&&!tacticalPhasePending(ct))break}
+  let res=bpSim.result||{...bpSimTimeout(ct),timeout:true},before=[0,1].map(side=>t.units.filter(u=>u.side===side).reduce((v,u)=>v+Math.max(0,u.n),0)),after=[0,1].map(side=>ct.units.filter(u=>u.side===side).reduce((v,u)=>v+Math.max(0,u.n),0));
+  out={winner:res.withdraw?null:res.victory?0:1,victory:res.victory,withdraw:res.withdraw,timeout:!!res.timeout,rounds:ct.round,health:[bpSimHealth(ct,0),bpSimHealth(ct,1)],lost:[0,1].map(k=>Math.round((before[k]-after[k])*100)/100),moments:(ct.bpMoments?.seen||[]).slice(),ms:0};
+ }finally{
+  S=real.S;selectedUnit=real.selectedUnit;inspectedEnemyId=real.inspectedEnemyId;inspectedBattleTile=real.inspectedBattleTile;forecastChoice=real.forecastChoice;tacticalAnimating=real.tacticalAnimating;
+  bpWatch.running=real.running;bpWatch.halt=real.halt;bpWatch.skipping=real.skipping;bpWatch.loop=real.loop;
+  save=real.save;renderTactical=real.renderTactical;finishTactical=real.finishTactical;playWarSound=real.playWarSound;battleDelay=real.battleDelay;note=real.note;bpSim=null;
+  lockBattle(real.tacticalAnimating)}
+ if(out)out.ms=Math.round(performance.now()-t0);return out}
 // Backlog #16 (ticket 15). The plan screen: plan chips, each regiment's job, target, reserve round and fallback rule, and the plan drawn on the map while deploying.
 let bpTargetMode=null;
 function bpPlanEditable(t){return !!(t&&t.deploying&&bpPlanBattle(t)&&t.playerPlan)}
