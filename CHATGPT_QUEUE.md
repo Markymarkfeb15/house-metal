@@ -10,24 +10,23 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-**Job:** ticket 9, rival houses, officers and brigands by regiment (new branch `bp-09-ai-regiments`)
+**Job:** ticket 10, research, building and culture bonuses as bigger regiments (new branch `bp-10-bonuses`)
 
-**Posted:** Dec 22, 2026, by Claude
+**Posted:** Dec 22, 2026, by Claude. Claude is reviewing ticket 9 (PR 56) at the same time; ticket 10 doesn't depend on it, so start now.
 
 ```text
-Open BATTLE_PLANS.md on the main branch of Markymarkfeb15/house-metal and do ticket 9 (Rival houses, officers and brigands by regiment), exactly as written there.
+Open BATTLE_PLANS.md on the main branch of Markymarkfeb15/house-metal and do ticket 10 (Research, building and culture bonuses as bigger regiments), exactly as written there.
 
-Start the branch bp-09-ai-regiments from the latest battle-plans branch. Tickets 1 to 8 and 14 to 23 are merged, so battle-plans is at version 0.104.98. Claude's ticket 24 has taken 0.104.99, so use version 0.104.100, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. If battle-plans moves on while you work, merge it into your branch.
+Start the branch bp-10-bonuses from the latest battle-plans branch. Ticket 9 (PR 56) is in review and Claude's ticket 24 (PR 57) is in checks; they take versions 0.104.100 and 0.104.99. Use version 0.104.101, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. When ticket 9 or 24 merges into battle-plans, merge battle-plans into your branch.
 
-Keep ticket 8's temporary balance guard (balancedArmyStrength) as it is; Claude removes it in ticket 25. In the pull request, also give the long AI campaign check's leader size (largest house's provinces) before and after your change.
-
-Open one pull request into battle-plans (not main) titled "Battle plans ticket 9/27: rival houses, officers and brigands by regiment (v0.104.100)", and say in it how each DONE WHEN item is met.
+Open one pull request into battle-plans (not main) titled "Battle plans ticket 10/27: research, building and culture bonuses as bigger regiments (v0.104.101)", and say in it how each DONE WHEN item is met.
 ```
 
 ---
 
 ## Done
 
+- Dec 22: ticket 9 opened as PR 56; in review.
 - Dec 22: PR 55 (ticket 8) merged into battle-plans as v0.104.98.
 - Dec 22: Claude's PRs 52 (ticket 22) and 53 (ticket 23) merged into battle-plans as v0.104.96 and v0.104.97.
 - Dec 22: PR 51 (ticket 7) merged into battle-plans as v0.104.95.
