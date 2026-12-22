@@ -18,6 +18,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - regiments add up: helper operations, 20 seasons of armies and garrisons, unique IDs, old save conversion and a save/reload round trip keep regiments and soldier counts in step
 - battle plan data: every new battle gets the steward's plan, which picks the right plan for defensive, field, castle, cavalry and hold battles; broken plans are repaired; the plan survives a reload during deployment
 - battle plan screen: during deployment you can pick each plan, give a regiment a ground target or another regiment to guard, see the arrows on the map, reset to the steward's plan, and find it all again after a reload; old battles show none of it
+- enemy AI unchanged: twelve set battles replay the enemy's moves, strikes and positions exactly as recorded in tests/fixtures/battle-ai-baseline.json, and the planner can plan for the player's side without seeing brigands hidden in a forest
 - every research option changes the number it promises, and every building level changes something in play (including Stables and Mage tower recruit sizes and the extra Barracks training slots), and rival houses build and use them too
 - no building is raised above its castle (Stables and Mage towers need a level 2 castle), and castles reach level 6
 - second castles: founded at seat level 4 (another at 6), work as full castles up to the seat's level, cost 15% more, and rival houses found them too

@@ -713,6 +713,95 @@ check('battle plans: plan screen', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- Backlog #16, ticket 16. The enemy's battle AI must not change while the planner learns to plan for either side ----------
+// AI_BASELINE_RECORDER plays 12 set battles (raids on brigands, defences and a castle assault) with the player standing still,
+// and records every move, strike and end-of-round position. tests/fixtures/battle-ai-baseline.json holds the record made before
+// the planner was changed. To make a new record on purpose (only when combat rules change on purpose): RECORD_AI_BASELINE=1 ONLY='enemy AI unchanged' npm run check
+const AI_BASELINE_RECORDER = `(async () => {
+  // Plays 12 set battles with the player standing still and records every move, strike, rally and brace each round.
+  const real = { move: animateBattleMove, strike: animateBattleStrike, motion: battleMotionAvailable, delay: battleDelay };
+  let log = null, t0 = Date.now();
+  animateBattleMove = async (t, u, x, y) => { let r = await real.move(t, u, x, y); log?.push('r' + t.round + ' ' + u.id + ' move ' + x + ',' + y); return r };
+  animateBattleStrike = async (t, u, v) => { log?.push('r' + t.round + ' ' + u.id + ' hits ' + v.id); return real.strike(t, u, v) };
+  battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+  const setups = [
+    [0, 'raid', 15, 146], [0, 'raid', 17, 146], [0, 'raid', 17, 117], [0, 'raid', 18, 87], [0, 'raid', 18, 138],
+    [11, 'raid', 17, 172], [13, 'raid', 18, 214], [14, 'raid', 18, 216], [14, 'raid', 15, 215],
+    [0, 'defend', 0, 1], [11, 'defend', 0, 2], [0, 'assault', 0, 0]
+  ];
+  const battles = [];
+  let house = null, base = null;
+  try {
+    for (const [h, kind, armyId, target] of setups) {
+      if (house !== h) { await hm.newCampaign(h); house = h; base = JSON.stringify(S); }
+      S = JSON.parse(base); S.tactical = null;
+      let A = S.armies.find(a => a.owner === 0 && (kind === 'raid' ? a.id === armyId : a.commander)), name = h + ' ' + kind + ' ' + target;
+      if (kind === 'raid') { A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); }
+      else {
+        let rivals = S.armies.filter(a => a.owner > 0 && a.owner !== NEUTRAL && armySize(a) >= 40 && !protectedHouse(a.owner));
+        if (kind === 'defend') { let B = rivals.find(a => a.id === target); B.loc = neighbors(A.loc).find(i => S.p[i].owner !== 0) ?? neighbors(A.loc)[0]; S.defenseQueue = [{ target: A.loc, armyId: B.id }]; resolveDefense('fight'); }
+        else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp); }
+      }
+      let t = S.tactical;
+      if (!t) { battles.push({ name, error: 'no battle' }); continue }
+      renderTactical();
+      log = [];
+      const snap = () => log.push('end r' + t.round + ' ' + t.units.map(u => u.id + ':' + u.x + ',' + u.y + ':' + u.n + (u.routed ? 'R' : '') + (u.braced ? 'B' : '')).join(' '));
+      let guard = 0;
+      while (S.tactical === t && t.round <= 15 && guard++ < 40) { let r = t.round, d = t.deploying; await enemyTurn(); if (S.tactical === t && !d && t.round === r) { log.push('stuck at round ' + r); break } if (S.tactical === t) snap(); }
+      battles.push({ name, units: [0, 1].map(s => t.units.filter(u => u.side === s).length), rounds: t.round, ended: S.tactical !== t, log });
+      log = null; S.tactical = null; try { closeDialog('tactical') } catch (e) {}
+    }
+  } finally { animateBattleMove = real.move; animateBattleStrike = real.strike; battleMotionAvailable = real.motion; battleDelay = real.delay; }
+  return { battles, ms: Date.now() - t0 };
+})()`;
+const AI_BASELINE_FILE = path.join(root, 'tests', 'fixtures', 'battle-ai-baseline.json');
+check('enemy AI unchanged', async () => {
+  const { ctx, page, problems } = await openGame();
+  const rec = await page.evaluate(AI_BASELINE_RECORDER);
+  // The planner works for the player's side too, without errors, and never aims at brigands hidden in a forest.
+  const side0 = await page.evaluate(async () => {
+    let bad = [];
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); await hm.wait(300);
+    let t = S.tactical; if (!t) return ['battle did not start'];
+    beginEngagement();
+    let plan = tacticalTeamPlan(t, 0, 'Cunning');
+    for (let u of alive(t).filter(u => u.side === 0)) if (!plan.roles[u.id]?.role) bad.push('player unit ' + u.id + ' has no role');
+    if (plan.style !== 'Cunning') bad.push('side 0 plan style should come from the argument');
+    if (tacticalTeamPlan(t, 0).style !== 'Veteran') bad.push('side 0 plan style should default to Veteran');
+    let lord = battleUnitCommand(t, 0); if (!lord || !lord.hero || lord.side !== 0) bad.push('side 0 commander should be the player lord');
+    for (let u of alive(t).filter(u => u.side === 0)) { let a = tacticalChooseAction(t, u, plan); if (!a) bad.push('no action for ' + u.id) }
+    // Hide every brigand in forest, out of sight of the player's units: the side 0 planner must not see them.
+    let forest = allBattleCells(t).filter(p => battleTerrain(t.terrain, p.x, p.y) === 'forest' && !t.units.some(u => u.n > 0 && u.x === p.x && u.y === p.y) && !alive(t).some(a => a.side === 0 && dist(a, p) <= 2));
+    let foes = alive(t).filter(u => u.side === 1);
+    if (forest.length >= foes.length) {
+      foes.forEach((u, k) => { u.x = forest[k].x; u.y = forest[k].y; u.ambushSpent = false });
+      let hidden = foes.filter(v => brigandHidden(t, v)).map(v => v.id);
+      if (!hidden.length) bad.push('could not hide a brigand for the test');
+      let p2 = tacticalTeamPlan(t, 0);
+      if (hidden.includes(p2.focusId)) bad.push('the side 0 planner focused a hidden brigand');
+      for (let u of alive(t).filter(u => u.side === 0)) { let a = tacticalChooseAction(t, u, p2); if (a && hidden.includes(a.targetId)) bad.push(u.id + ' aimed at hidden brigand ' + a.targetId) }
+      for (let [, list] of p2.threat) if (list.some(v => hidden.includes(v.id))) { bad.push('hidden brigands show in the side 0 threat map'); break }
+    } else bad.push('not enough forest to hide the brigands for the test');
+    S.tactical = null; closeDialog('tactical');
+    return bad;
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!side0.length, side0.join(' | '));
+  expect(rec.battles.length === 12 && rec.battles.every(b => !b.error && b.log.length > 5), 'set battles did not run: ' + rec.battles.map(b => b.name + ' ' + (b.error || b.log?.length)).join(', '));
+  if (process.env.RECORD_AI_BASELINE) { fs.writeFileSync(AI_BASELINE_FILE, JSON.stringify(rec.battles, null, 1) + '\n'); return 'new record written to tests/fixtures/battle-ai-baseline.json'; }
+  const want = JSON.parse(fs.readFileSync(AI_BASELINE_FILE, 'utf8'));
+  for (let k = 0; k < want.length; k++) {
+    const a = want[k], b = rec.battles[k];
+    expect(b && a.name === b.name, 'battle ' + k + ' is ' + b?.name + ', expected ' + a.name);
+    const n = Math.max(a.log.length, b.log.length);
+    for (let i = 0; i < n; i++) expect(a.log[i] === b.log[i], a.name + ', line ' + i + ': expected "' + String(a.log[i]).slice(0, 160) + '", got "' + String(b.log[i]).slice(0, 160) + '"');
+  }
+  return want.length + ' battles, ' + want.reduce((s, b) => s + b.log.length, 0) + ' lines match, ' + Math.round(rec.ms / 1000) + 's';
+});
+
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
 check('personal lord quests', async () => {
   const { ctx, page, problems } = await openGame();
