@@ -13,6 +13,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - battle plans: new battles have plan and fighter version flags, while an in-progress old battle keeps its existing rules
+- regiment battles: deployed persistent regiment IDs and health survive withdrawal (including routed fighters); destroyed regiments are removed, temporary combined fighters split back into their originals, unversioned battles still finish, and ten paired seeded field battles keep the average loss-share difference below ten percentage points per side
 - regiments add up: helper operations, 20 seasons of armies and garrisons, unique IDs, old save conversion and a save/reload round trip keep regiments and soldier counts in step
 - battle plan data: every new battle gets the steward's plan, which picks the right plan for defensive, field, castle, cavalry and hold battles; broken plans are repaired; the plan survives a reload during deployment
 - battle plan screen: during deployment you can pick each plan, give a regiment a ground target or another regiment to guard, see the arrows on the map, reset to the steward's plan, and find it all again after a reload; old battles show none of it
