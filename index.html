@@ -4286,7 +4286,9 @@ let bpSim=null;
 function bpSimHealth(t,side){let out={};for(let u of t.units)if(u.side===side)out[u.id]=Math.round(Math.max(0,u.n)*100)/100;return out}
 // A battle still going at the round limit ends by its mission's own rule for running out of time, as Skip's safety stop does.
 function bpSimTimeout(t){let m=t.mission?.kind;return m==='survive'||m==='hold'?{victory:true,withdraw:false}:m==='relief'?{victory:false,withdraw:false}:{victory:false,withdraw:true}}
-async function runBattleSim(t,opts={}){if(!t)return null;if(bpSim)throw Error('runBattleSim is already running');
+// The simulator swaps the global campaign for a copy while it runs. It starts on a fresh task, so code that called it (a click, a test) never sees the copy,
+// and it then runs without waiting on any timer, so nothing else runs while the copy is in place.
+async function runBattleSim(t,opts={}){if(!t)return null;if(bpSim)throw Error('runBattleSim is already running');if(!opts.now)await new Promise(r=>setTimeout(r,0));if(bpSim)throw Error('runBattleSim is already running');
  let maxRounds=opts.maxRounds||40,real={S,selectedUnit,inspectedEnemyId,inspectedBattleTile,forecastChoice,tacticalAnimating,running:bpWatch.running,halt:bpWatch.halt,skipping:bpWatch.skipping,loop:bpWatch.loop,save,renderTactical,finishTactical,playWarSound,battleDelay,note},t0=performance.now(),out=null;
  let copy=typeof structuredClone==='function'?structuredClone(S):JSON.parse(JSON.stringify(S)),ct=typeof structuredClone==='function'?structuredClone(t):JSON.parse(JSON.stringify(t));
  bpSim={result:null};
@@ -4295,7 +4297,7 @@ async function runBattleSim(t,opts={}){if(!t)return null;if(bpSim)throw Error('r
   bpWatch.running=false;bpWatch.halt=false;bpWatch.skipping=true;bpWatch.loop=null;
   save=()=>true;renderTactical=()=>{};playWarSound=()=>{};battleDelay=()=>Promise.resolve();note=()=>{};
   finishTactical=(victory,withdraw=false)=>{if(!bpSim.result)bpSim.result={victory:!!victory,withdraw:!!withdraw};S.tactical=null};
-  if(!ct.planVersion)ct.planVersion=1;if(!ct.playerPlan||opts.steward)ct.playerPlan=stewardPlan(ct);ct.planMode='plan';if(opts.auto)ct.officerAuto=true;
+  if(!ct.planVersion)ct.planVersion=1;if(!ct.playerPlan||opts.steward)ct.playerPlan=stewardPlan(ct);ct.planMode='plan';if(opts.auto)ct.officerAuto=true;if(ct.bpMoments)ct.bpMoments.queue=[];
   if(ct.deploying)beginEngagement();
   let guard=0;
   while(!bpSim.result&&S.tactical===ct&&guard++<maxRounds*4){if(ct.round>maxRounds){bpSim.result={...bpSimTimeout(ct),timeout:true};break}let r=ct.round;await enemyTurn();if(S.tactical!==ct)break;if(ct.round===r&&!tacticalPhasePending(ct))break}
