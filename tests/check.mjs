@@ -1269,6 +1269,73 @@ check("battle plans: lord's orders", async () => {
   for (const [k, r] of Object.entries({ a, b, c, d, e, f })) expect(!r.bad.length, k + ': ' + r.bad.join(' | '));
   return a.log.join(', ') + '; budgets 2/3/4 and 1 without a lord; all five orders; the budget survives a reload';
 });
+check('battle plans: fast battle simulator', async () => {
+  const { ctx, page, problems } = await openGame();
+  const a = await page.evaluate(async () => {
+    let bad = [], log = [], rows = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(50); return cond() };
+    const setups = [[0, 'raid', 15, 146], [0, 'raid', 17, 117], [0, 'raid', 18, 87], [0, 'raid', 18, 138], [0, 'assault', 0, 0]];
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {} bpSetPauseMode('never');
+    const base = JSON.stringify(S);
+    const start = ([h, kind, armyId, target]) => {
+      S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} try { closeDialog('battleRecap') } catch (e) {}
+      let A = S.armies.find(a => a.owner === 0 && (kind === 'raid' ? a.id === armyId : a.commander));
+      if (kind === 'raid') { A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target) }
+      else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp) }
+      renderTactical(); return S.tactical };
+    const units = t => t.units.map(u => u.id + ':' + Math.round(Math.max(0, u.n) * 100) / 100).join(' ');
+    let outcome = null; const realFinish = finishTactical;
+    for (const set of setups) {
+      let name = set.join(' '), t = start(set);
+      if (!t || !bpPlanBattle(t)) { bad.push(name + ': not a plan battle'); continue }
+      // The simulator: deterministic, and S left exactly as it was.
+      let before = JSON.stringify(S), a = await runBattleSim(t), after = JSON.stringify(S);
+      if (before !== after) bad.push(name + ': the simulator changed S');
+      if (S.tactical !== t || !t.deploying) bad.push(name + ': the simulator touched the battle');
+      let b = await runBattleSim(t);
+      if (JSON.stringify({ ...a, ms: 0 }) !== JSON.stringify({ ...b, ms: 0 })) bad.push(name + ': two runs differ');
+      // The same battle skipped to the end.
+      outcome = null; finishTactical = (v, w) => { let tt = S.tactical; outcome = { victory: !!v, withdraw: !!w, round: tt.round, units: units(tt) }; return realFinish(v, w) };
+      try { document.querySelector('.battleEndTurn').click(); await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000) } finally { finishTactical = realFinish }
+      let simUnits = t.units.map(u => u.id + ':' + (a.health[u.side][u.id] ?? 0)).join(' ');
+      if (!outcome) bad.push(name + ': the skipped battle did not finish');
+      else if (outcome.victory !== a.victory || outcome.withdraw !== a.withdraw || outcome.round !== a.rounds || outcome.units !== simUnits) bad.push(name + ': sim ' + JSON.stringify({ v: a.victory, w: a.withdraw, r: a.rounds, u: simUnits }).slice(0, 220) + ' vs skip ' + JSON.stringify(outcome).slice(0, 220));
+      rows.push(name + ': ' + (a.withdraw ? 'withdrew' : a.victory ? 'won' : 'lost') + ' in ' + a.rounds + ', ' + a.ms + ' ms');
+    }
+    try { closeDialog('battleResult') } catch (e) {} try { closeDialog('battleRecap') } catch (e) {}
+    return { bad, log: rows };
+  });
+  const b = await page.evaluate(async () => {
+    // Timing for small (4 against 3), medium (8 against 8) and large (14 against 14) armies, built on the same field.
+    let out = {}, bad = [];
+    await hm.newCampaign(0); const base = JSON.stringify(S);
+    const build = (mine, theirs) => {
+      S = JSON.parse(base); S.tactical = null; let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical;
+      const fill = (side, want) => {
+        let have = t.units.filter(u => u.side === side && !u.hero && u.n > 0 && !u.waiting);
+        while (have.length > want) { let u = have.pop(); t.units.splice(t.units.indexOf(u), 1) }
+        let k = 0, taken = () => new Set(t.units.filter(u => u.n > 0 && !u.waiting).map(u => u.x + ',' + u.y));
+        while (have.length < want && have.length) {
+          let src = have[k++ % have.length], spot = allBattleCells(t).filter(p => scenarioPassable(t, p.x, p.y) && !taken().has(p.x + ',' + p.y)).sort((p, q) => dist(p, src) - dist(q, src))[0];
+          if (!spot) break; let u = JSON.parse(JSON.stringify(src)); u.id = side + '-x' + have.length; u.x = spot.x; u.y = spot.y; u.n = u.max; delete u.regimentId; t.units.push(u); have.push(u) }
+        return have.length };
+      let n0 = fill(0, mine), n1 = fill(1, theirs); t.playerPlan = null; t.playerPlan = stewardPlan(t); return [t, n0, n1] };
+    for (const [label, mine, theirs] of [['small', 4, 3], ['medium', 8, 8], ['large', 14, 14]]) {
+      let ms = [], made;
+      for (let k = 0; k < 3; k++) { let [t, n0, n1] = build(mine, theirs); made = n0 + ' vs ' + n1; let r = await runBattleSim(t); if (!r) { bad.push(label + ': no result'); break } ms.push(r.ms) }
+      ms.sort((a, b) => a - b); out[label] = made + ': ' + ms[1] + ' ms (median of 3)';
+    }
+    S.tactical = null; try { closeDialog('tactical') } catch (e) {}
+    return { bad, out };
+  });
+  await ctx.close();
+  console.log('    simulator: ' + a.log.join('; '));
+  console.log('    simulator timing: ' + Object.entries(b.out || {}).map(([k, v]) => k + ' ' + v).join('; '));
+  expect(!problems.length, problems.join(' | '));
+  expect(!a.bad.length, a.bad.join(' | '));
+  expect(!b.bad.length, b.bad.join(' | '));
+  return '5 battles match Skip, deterministic, S unchanged; ' + Object.entries(b.out || {}).map(([k, v]) => k + ' ' + v).join(', ');
+});
 
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
 check('personal lord quests', async () => {
