@@ -1584,6 +1584,49 @@ check('grand tournament', async () => {
   return 'champion ' + res.champ;
 });
 
+// ---------- BP-05. One recruit order, one regiment; pay and rations use established size ----------
+check('recruiting and pay by regiment', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [], check = (ok, msg) => { if (!ok) bad.push(msg) }, near = (a,b) => Math.abs(a-b)<1e-7;
+    for (let h=1;h<NEUTRAL;h++) S.relations[h]='Alliance';
+    sel=playerCapital();let p=S.p[sel],k=3;p.b[0]=6;p.b[3]=3;p.b[5]=1;S.gold=10000;
+    let before=new Set(regimentsOf(p).map(r=>r.id)),sizes=[],amounts=[],gold=S.gold;
+    for(let j=0;j<3;j++){
+      if(j===2)p.b[5]=3;
+      let n=recruitAmount(p,k),maxHp=Math.round(100*n/unitSize[k]);sizes.push(maxHp);amounts.push(n);
+      check(recruitAllowed(p,k),'order '+j+' unavailable');recruit(k);
+      let job=p.training[j];check(job?.i===k&&job.n===n&&job.left===2&&job.regiment?.type===k&&job.regiment.maxHp===maxHp,'queue order '+j);
+    }
+    check(sizes[2]>sizes[0]&&sizes[0]===sizes[1],'Stables bonus did not increase regiment size');
+    check(S.gold===gold-3*unitCosts[k],'recruit prices changed');
+    // A saved legacy order with only i/n/left still trains as one regiment.
+    delete p.training[1].regiment;
+    bad.push(...await hm.seasons(1));
+    check(p.training.length===3&&p.training.every(j=>j.left===1),'training finished too soon');
+    bad.push(...await hm.seasons(1));
+    let trained=regimentsOf(p).filter(r=>r.type===k&&!before.has(r.id));
+    check(p.training.length===0&&trained.length===3,'expected three completed regiments, got '+trained.length);
+    check(trained.every((r,j)=>r.hp===sizes[j]&&r.maxHp===sizes[j]),'trained sizes/health '+JSON.stringify(trained));
+    for(let r of trained) check(near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.maxHp/100),'wrong regiment pay');
+    if(trained.length){let r=trained[0],pay=upkeep(p),ration=food(p);regimentDamage(p,r.id,Math.min(20,r.hp/2));check(upkeep(p)===pay&&food(p)===ration,'wounds changed established pay or rations')}
+    // Rival batches share the order/completion path, retaining a separate regiment for each order.
+    let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0),holder={units:unitNames.map(()=>0),regimentXP:unitNames.map(()=>0)},n=recruitAmount(rival,k);
+    rivalRecruitRegiments(holder,rival,unitNames.map((_,i)=>i===k?n*2+7:0));
+    check(holder.regiments.length===3&&holder.regiments.every(r=>r.hp===r.maxHp)&&holder.regiments[2].maxHp===Math.round(700/unitSize[k]),'rival typed orders not kept separate');
+    // A ledger read on a holder with a legacy count edit is a projection, not a mutation.
+    holder.units[k]++;let snapshot=JSON.stringify(holder),serial=S.regimentSerial;regimentPayroll(holder);regimentRations(holder);
+    check(JSON.stringify(holder)===snapshot&&S.regimentSerial===serial,'economy read changed regiments or serial');
+    bad.push(...hm.regimentProblems().slice(0,10));
+    return { bad, sizes, amounts };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return 'three Cavalry orders '+res.amounts.join('/')+' soldiers, '+res.sizes.join('/')+' max HP';
+});
+
 // ---------- 13. Gold balance: the v0.104.57 rebalance stays in place ----------
 // Plays 16 seasons as Metal two ways and checks the treasury stays in the band the rebalance produced (v0.104.79: Trade guilds +10%, Royal mint +15%, castles 500 + 250 per level).
 // Before it (market 85 G/level, half troop pay) these ended at 16,149 G and 15,338 G.
