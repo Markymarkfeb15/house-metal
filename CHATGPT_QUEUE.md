@@ -17,7 +17,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 ```text
 Open BATTLE_PLANS.md on the main branch of Markymarkfeb15/house-metal and do ticket 10 (Research, building and culture bonuses as bigger regiments), exactly as written there.
 
-Start the branch bp-10-bonuses from the latest battle-plans branch. Ticket 9 is merged (v0.104.100) and Claude's ticket 24 (PR 57, v0.104.99) is in checks. Use version 0.104.101, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. When ticket 24 merges into battle-plans, merge battle-plans into your branch.
+Start the branch bp-10-bonuses from the latest battle-plans branch. Ticket 9 is merged (v0.104.100) and Claude's ticket 24 (PR 57, now v0.104.102) is in checks. Use version 0.104.101, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. When ticket 24 merges into battle-plans, merge battle-plans into your branch.
 
 Open one pull request into battle-plans (not main) titled "Battle plans ticket 10/27: research, building and culture bonuses as bigger regiments (v0.104.101)", and say in it how each DONE WHEN item is met.
 ```
