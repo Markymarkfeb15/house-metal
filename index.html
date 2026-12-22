@@ -1063,7 +1063,8 @@ function territoryCastleLevel(p){if(p?.extraCastle)return Math.min(6,p.b[0]||0);
 function territoryController(t){if(!t)return NEUTRAL;let h=S.p[t.seat]?.owner;return h!==undefined&&h!==NEUTRAL&&t.members.every(i=>S.p[i]?.owner===h)?h:NEUTRAL}
 function unifiedTerritory(p){let t=territoryOf(S.p.indexOf(p));return !!p&&p.owner!==NEUTRAL&&territoryController(t)===p.owner}
 const territoryBonus={income:1.20,food:1.15,recruit:1.15,supply:10};
-const castleGuardLevels=[0,80,120,170,230,300,380];
+// Standing force is measured in standard 40-size regiment equivalents, not a headcount.
+const castleGuardRegimentMass=[0,2,3,4.25,5.75,7.5,9.5],castleGuardLevels=castleGuardRegimentMass.map(n=>n*40); // display / legacy saves
 function villageBuildingAllowed(p,i){return isCapital(S.p.indexOf(p))||[1,2,7].includes(i)||i===0&&extraCastleOffered(p)}
 function territoryMigration(){if(S.territoryVersion===1)return;
  for(const t of territoryGroups){let seat=S.p[t.seat];if(!seat)continue;seat.b[0]=Math.max(1,seat.b[0]||0);
@@ -1826,13 +1827,13 @@ function aiRegimentMass(holder){return aiRegimentTypes(holder).reduce((v,n)=>v+n
 function aiRegimentFloor(n){return Math.floor(n*AI_REGIMENT_BASE+1e-8)/AI_REGIMENT_BASE}
 function aiRegimentRound(n){return Math.round(n*AI_REGIMENT_BASE)/AI_REGIMENT_BASE}
 function aiRegimentCeil(n){return Math.ceil(n*AI_REGIMENT_BASE-1e-8)/AI_REGIMENT_BASE}
-function aiGarrisonFloor(p){return standingGarrison(p)/AI_REGIMENT_BASE}
+function aiGarrisonFloor(p){return standingGarrisonMass(p)}
 function aiDefenseMass(i){return [S.p[i],...defenders(i)].reduce((v,h)=>v+aiRegimentMass(h),0)}
 function aiMassLoss(holder,mass){armyLoss(holder,Math.round(mass*AI_REGIMENT_BASE))}
 function aiDefenseMassLoss(i,mass){defenseLoss(i,Math.round(mass*AI_REGIMENT_BASE))}
 function aiRegimentFit(holder,budget){let rs=[],left=Math.round(budget*AI_REGIMENT_BASE);for(let r of regimentsOf(holder)){let hp=regimentWholeSoldiers(r.hp,r.type);if(hp<=left){rs.push(r);left-=hp}}return rs}
 function aiRegimentMove(from,to,mass){let rs=aiRegimentFit(from,mass);regimentMoveAll(from,to,rs);return regimentUnits(rs).reduce((v,n)=>v+n,0)/AI_REGIMENT_BASE}
-function aiRecruitMass(holder,p,h,mass,l=null,bonus=false){let n=Math.round(mass*AI_REGIMENT_BASE);if(!n)return;let u=l?rivalRecruitUnits(h,l,p,n):houseUnits(h,n);rivalRecruitRegiments(holder,p,bonus?rivalBuildingBonus(p,u):u)}
+function aiRecruitMass(holder,p,h,mass,l=null,bonus=false){let n=Math.round(mass*AI_REGIMENT_BASE);if(!n)return;let u=l?rivalRecruitUnits(h,l,p,n):houseUnits(h,n),hp=u.map((v,k)=>recruitHealth(k,v));rivalRecruitHealth(holder,p,bonus?rivalBuildingRecruitHealth(p,hp):hp)}
 function regimentPay(r){return regimentSoldiers(r)*unitPay[r.type]*.65}
 function regimentFood(r){return regimentSoldiers(r)/12}
 function regimentPayroll(holder){return economicRegiments(holder).reduce((v,r)=>v+regimentPay(r),0)}
@@ -1876,12 +1877,13 @@ const militaryDoctrines={Sword:{unit:0,benefit:'Swordsmen'},Spear:{unit:1,benefi
 /* Backlog #11 (effects proposed by Claude, used at Mark's request; rival houses use them too): every Stables level above 1 adds 5 cavalry to each recruitment,
    every Mage tower level above 1 adds 3 battle mages, and Barracks levels 4 and 6 each add a training slot (3 → 4 → 5). */
 const STABLES_CAVALRY=5,TOWER_MAGES=3;
-function buildingRecruitBonus(p,i){return i===3?STABLES_CAVALRY*Math.max(0,(p.b[5]||0)-1):i===4?TOWER_MAGES*Math.max(0,(p.b[6]||0)-1):0}
+function recruitHealth(type,amount){return amount*100/unitSize[type]}
+function buildingRecruitHealth(p,i){return recruitHealth(i,i===3?STABLES_CAVALRY*Math.max(0,(p.b[5]||0)-1):i===4?TOWER_MAGES*Math.max(0,(p.b[6]||0)-1):0)}
 function trainingSlots(p){let b=p.b[3]||0;return Math.min(3,b+1)+(b>=4?1:0)+(b>=6?1:0)}
 /* Rival houses raise one batch a season at each castle instead of training in slots: Barracks 4 and 6 enlarge that batch by the
    same proportion as the player's extra slots (4/3, then 5/3), and Stables / Mage tower levels add the same cavalry and mages. */
 function rivalBarracksFactor(p){return Math.max(1,trainingSlots(p)/3)}
-function rivalBuildingBonus(p,u){u=u.slice();for(const i of [3,4])if(u[i]>0)u[i]+=buildingRecruitBonus(p,i);return u}
+function rivalBuildingRecruitHealth(p,hp){return hp.map((n,i)=>n>0?n+buildingRecruitHealth(p,i):0)}
 /* Backlog #12: no building may be a higher level than its territory castle (Mark, 2026-12-20); a first level stays allowed so unconnected
    villages can still build. Stables and Mage towers need a level 2 castle from their first level. Buildings already above
    their castle in older saves or starting layouts are kept, but cannot be upgraded until the castle catches up. */
@@ -1901,38 +1903,44 @@ function extraCastleBlockers(p,next){let k=S.p.indexOf(p),t=territoryOf(k);if(!t
  return out}
 function castleCompleted(i){let p=S.p[i],t=territoryOf(i);if(!t||t.seat===i||p.extraCastle)return;p.extraCastle=true;p.extraCastleSince=S.turn;refillStandingGarrison?.(p);note(p.name+' becomes a second castle of '+S.p[t.seat].name+' territory under House '+houses[p.owner]+'.');chronicle('Construction',p.owner,null,i,p.name+' · second castle founded')}
 function buildingLevelEffect(i,level){if(i===5&&level>=2)return '+'+STABLES_CAVALRY+' cavalry per recruitment ('+'+'+STABLES_CAVALRY*(level-1)+' in all)';if(i===6&&level>=2)return '+'+TOWER_MAGES+' battle mages per recruitment ('+'+'+TOWER_MAGES*(level-1)+' in all)';if(i===3&&(level===4||level===6))return 'Unlocks a '+(level===4?'4th':'5th')+' training slot';return ''}
-function doctrineBonus(p,i){return p.b[3]>=2&&Object.hasOwn(militaryDoctrines,p.branch)&&militaryDoctrines[p.branch].unit===i?10:0}
+function doctrineRecruitHealth(p,i){return p.b[3]>=2&&Object.hasOwn(militaryDoctrines,p.branch)&&militaryDoctrines[p.branch].unit===i?recruitHealth(i,10):0}
+function doctrineBonus(p,i){return regimentWholeSoldiers(doctrineRecruitHealth(p,i),i)} // legacy description
 function doctrineChoices(p){return '<div class="buildDoctrine">'+Object.entries(militaryDoctrines).map(([name,d])=>'<button '+(own(p)?'':'disabled')+' onclick="specialize(\''+name+'\')" title="After Barracks II: recruit 10 extra '+d.benefit.toLowerCase()+' for the same gold."><strong>'+name+' doctrine</strong><small>+10 '+d.benefit.toLowerCase()+'</small></button>').join('')+'</div><small class="doctrineExplain">Choose once per province. Bonus begins at barracks level 2; recruitment cost and combat stats are unchanged.</small>'}
 function doctrineSummary(p){let d=Object.hasOwn(militaryDoctrines,p.branch)?militaryDoctrines[p.branch]:null;return d?'<p class="muted">'+p.branch+' Academy · '+(p.b[3]>=2?'Active: ':'Upgrade barracks to level 2: ')+'+10 '+d.benefit.toLowerCase()+' per recruitment at the same cost.</p>':'<p class="muted">Build barracks to choose a doctrine.</p>'}
 function specialize(v){let p=S.p[sel];if(!own(p)||p.branch||p.b[3]!==1||p.jobs.some(j=>j.i===3)||!Object.hasOwn(militaryDoctrines,v))return;p.branch=v;save();render()}
 function troopRecruitmentReady(p,i){return (p.b[unitReq[i]]||0)>0&&(i!==2||p.b[3]>=2)&&(i!==6||p.b[3]>=2&&p.b[4]>=1)}
 function troopRecruitmentRequirement(i){return i===2?'Barracks II':i===6?'Barracks II + Smithy I':buildings[unitReq[i]][0]}
 function recruitAllowed(p,i){return isCapital(S.p.indexOf(p))&&own(p)&&!occupiedProvince(p)&&!siegeAt(S.p.indexOf(p))&&troopRecruitmentReady(p,i)&&p.training.length<trainingSlots(p)&&S.gold>=unitCosts[i]}
-function recruitAmount(p,i){let n=unitSize[i]+buildingRecruitBonus(p,i)+(i===3&&p.resource==='horses'?10:0)+(i===4&&p.resource==='crystal'?10:0)+doctrineBonus(p,i);n+=cultureRecruitBonus(p.owner,i);n+=(p.specialization==='Military'?10:0)+(p.specialization==='Magic'&&i===4?15:0);return Math.max(1,Math.floor(n*raidRecruitFactor(p)*(unifiedTerritory(p)?territoryBonus.recruit:1)*(1+governorBenefits(p).recruit)))}
+// Recruitment bonuses add max HP to a single new regiment, never additional orders.
+function recruitRegimentSpec(p,i){
+ let extra=buildingRecruitHealth(p,i)+recruitHealth(i,(i===3&&p.resource==='horses'?10:0)+(i===4&&p.resource==='crystal'?10:0))+doctrineRecruitHealth(p,i)+cultureRecruitHealth(p.owner,i)+recruitHealth(i,(p.specialization==='Military'?10:0)+(p.specialization==='Magic'&&i===4?15:0));
+ // Quantize the bonus-adjusted HP on the old order-size grid before applying multipliers, preserving the exact old floor.
+ let base=regimentWholeSoldiers(100+extra,i),amount=Math.max(1,Math.floor(base*raidRecruitFactor(p)*(unifiedTerritory(p)?territoryBonus.recruit:1)*(1+governorBenefits(p).recruit)));return {type:i,maxHp:Math.max(1,Math.round(recruitHealth(i,amount)))};
+}
+function recruitAmount(p,i){return regimentWholeSoldiers(recruitRegimentSpec(p,i).maxHp,i)} // old queue/card display
+function recruitDuration(p,i){return i===3||i===4&&!hasTech(p.owner,3)?2:1}
 // One order is one full-health regiment. Keep i/n/left for the legacy queue UI and old saves.
-function recruitOrderRegiment(j){return j.regiment||{type:j.i,maxHp:Math.max(1,Math.round(100*j.n/unitSize[j.i]))}}
-function recruitOrder(i,n,left){let j={i,n,left};j.regiment=recruitOrderRegiment(j);return j}
+function recruitOrderRegiment(j){return j.regiment||{type:j.i,maxHp:Math.max(1,Math.round(recruitHealth(j.i,j.n)))}}
+function recruitHealthOrder(r,left){return {i:r.type,n:regimentWholeSoldiers(r.maxHp,r.type),left,regiment:{...r}}}
 function completeRecruitOrder(holder,j,xp=0){let r=recruitOrderRegiment(j);return regimentAdd(holder,r.type,r.maxHp,r.maxHp,xp)}
-function recruit(i){let p=S.p[sel];if(!recruitAllowed(p,i))return;let n=recruitAmount(p,i);S.gold-=unitCosts[i];p.training.push(recruitOrder(i,n,i===3||i===4&&!hasTech(0,3)?2:1));save();render()}
-// The AI buys mixed batches with its existing budget and composition. Each typed order uses
-// the same constructor/completion path as the player, including a smaller final order if needed.
-function rivalRecruitRegiments(holder,p,amounts){
+function recruit(i){let p=S.p[sel];if(!recruitAllowed(p,i))return;S.gold-=unitCosts[i];p.training.push(recruitHealthOrder(recruitRegimentSpec(p,i),recruitDuration(p,i)));save();render()}
+// Rival batch budgets are unchanged; every typed order has the same bonus-adjusted HP ceiling as the player's.
+function rivalRecruitHealth(holder,p,health){
  let xp=governorBenefits(p).trainingXP;
  for(let k=0;k<unitNames.length;k++){
-  let left=amounts[k]||0,size=recruitAmount(p,k);if(!left)continue;
-  let before=holder.units[k]||0,priorXP=veteranValue(holder,k),total=left;
+  let left=regimentWholeSoldiers(health[k]||0,k),offer=recruitRegimentSpec(p,k),size=regimentWholeSoldiers(offer.maxHp,k);if(!left)continue;
+  let before=regimentUnits(regimentsOf(holder))[k],priorXP=veteranValue(holder,k),total=left;
   while(left>0){
-   let n=Math.min(left,size),j=recruitOrder(k,n,0),hp=regimentsOf(holder).filter(r=>r.type===k).reduce((v,r)=>v+r.hp,0);
-   // Carry conversion rounding between AI orders so every bought soldier is represented
-   // and no fractional drift creates or deletes legacy soldiers. Each new order is still full HP.
-   j.regiment.maxHp=Math.max(1,Math.round((holder.units[k]+n)*100/unitSize[k]-hp));
-   completeRecruitOrder(holder,j,xp);left-=n;
+   let n=Math.min(left,size),rs=regimentsOf(holder),hp=rs.filter(r=>r.type===k).reduce((v,r)=>v+r.hp,0),owned=regimentWholeSoldiers(hp,k);
+   // Carry conversion rounding between AI orders; keep the paid health and veteran totals in step until ticket 11.
+   let maxHp=Math.max(1,Math.round(recruitHealth(k,owned+n)-hp));
+   completeRecruitOrder(holder,recruitHealthOrder({type:k,maxHp},0),xp);left-=n;
   }
-  // Match the existing batch-based veteran average during the legacy-count transition.
   veteranPool(holder)[k]=Math.round((priorXP*before+xp*total)/(before+total));
   ensureRegiments(holder);if(Array.isArray(holder.b))sync(holder);
  }
 }
+function rivalRecruitRegiments(holder,p,amounts){return rivalRecruitHealth(holder,p,amounts.map((n,k)=>recruitHealth(k,n||0)))} // legacy callers/tests
 function extract(p,n){let out=Array(unitNames.length).fill(0),total=p.units.reduce((a,b)=>a+b,0);if(!total)return out;n=Math.min(total,Math.max(0,n));for(let i=0;i<unitNames.length;i++)out[i]=Math.floor(p.units[i]*n/total);let rem=n-out.reduce((a,b)=>a+b,0);for(let i=0;i<unitNames.length&&rem;i++){let a=Math.min(rem,p.units[i]-out[i]);out[i]+=a;rem-=a}p.units=p.units.map((v,i)=>v-out[i]);sync(p);return out}
 function addUnits(p,u,sourceXP=[]){for(let k=0;k<unitNames.length;k++)mixRecruitPool(p,k,u[k]||0,sourceXP[k]||0);p.units=unitNames.map((_,i)=>(p.units[i]||0)+(u[i]||0));sync(p)}
 // Battle plans #8: campaign strength reads regiment health and individual veterancy. Reads never allocate live IDs.
@@ -3389,7 +3397,8 @@ function cultureUnitPower(h,k){let c=houseCulture(h);return unitPower[k]*(c.unit
 // Arcane studies: the player's battle mages strike 25% harder, on the map and in commanded battles.
 function arcaneMageFactor(h,k){return k===4&&h>=0&&hasTech(h,3)?1.25:1}
 function cultureTargetScore(h,i){let c=houseCulture(h),p=S.p[i],y=geom.centers[i].y,score=p.resource===c.resource?12:0;switch(c.goal){case 'forge':score+=(p.b[4]||0)*6;break;case 'border':score+=neighbors(i).filter(j=>S.p[j].owner!==h).length*3;break;case 'port':score+=militaryPort(i)?24:0;break;case 'north':score+=(y<300?20:0)+(p.terrain==='mountain'?17:0);break;case 'forest':score+=p.terrain==='forest'?28:0;break;case 'south':score+=y>650?23:0;break;case 'arcane':score+=(p.resource==='crystal'?22:0)+(p.b[6]||0)*7;break;case 'sea':score+=militaryPort(i)?32:0;break;case 'raid':score+=Math.max(0,18-p.army*.15);break;case 'capital':score+=isCapital(i)?28:0;break}return score}
-function cultureRecruitBonus(h,k){return houseCulture(h).unit.includes(k)?5:0}
+function cultureRecruitHealth(h,k){return houseCulture(h).unit.includes(k)?recruitHealth(k,5):0}
+function cultureRecruitBonus(h,k){return regimentWholeSoldiers(cultureRecruitHealth(h,k),k)} // legacy description
 function cultureSummary(h){let c=houseCulture(h);return '<div class="cultureNote"><strong>'+c.title+'</strong><small>'+c.desc+'</small><small>Specialists: '+c.unit.map(k=>unitNames[k]).join(' / ')+' · Resource: '+c.resource+' · +'+Math.round((c.attack-1)*100)+'% specialist power</small></div>'}
 
 function houseUnits(h,n){let mix=unitNames.map((_,i)=>houseMilitary[h].mix[i]||0),out=mix.map(w=>Math.floor(n*w/100)),left=n-out.reduce((a,b)=>a+b,0),rank=mix.map((w,i)=>({w,i})).sort((a,b)=>b.w-a.w);for(let k=0;k<left;k++)out[rank[k%rank.length].i]++;return out}
@@ -3752,11 +3761,23 @@ function regimentDefenseSurvivors(i,u){let list=[S.p[i],...defenders(i)];for(let
 function defenseLoss(i,n){let u=defenseUnits(i),tmp={units:u,army:u.reduce((a,b)=>a+b,0)};extract(tmp,n);regimentDefenseSurvivors(i,tmp.units)}
 function clearRegimentRoster(holder){regimentsOf(holder);holder.regiments=[];for(let k=0;k<unitNames.length;k++)regimentSyncType(holder,k)}
 function campaignBalanceMigration(){if(S.conquestBalance===1)return;for(let p of S.p){if(p.owner===0)continue;let i=S.p.indexOf(p),floor=isCapital(i)?Math.max(standingGarrison(p),p.owner===NEUTRAL?65:100):p.owner===NEUTRAL?18+(i%5)*4:standingGarrison(p);if(p.army<floor)addUnits(p,houseUnits(p.owner,floor-p.army))}S.conquestBalance=1}
-function standingGarrison(p){let n=isCapital(S.p.indexOf(p))?castleGuardLevels[Math.max(1,Math.min(6,p.b[0]||1))]:12+4*territoryCastleLevel(p);return Math.round(n*(1+governorBenefits(p).garrison))}function occupationRequirement(p){return Math.ceil(standingGarrison(p)/2)}
+function standingGarrisonMass(p){let mass=isCapital(S.p.indexOf(p))?castleGuardRegimentMass[Math.max(1,Math.min(6,p.b[0]||1))]:.3+.1*territoryCastleLevel(p);return Math.round(Math.round(mass*AI_REGIMENT_BASE)*(1+governorBenefits(p).garrison))/AI_REGIMENT_BASE}
+function standingGarrison(p){return Math.round(standingGarrisonMass(p)*AI_REGIMENT_BASE)} // legacy UI and migration
+function occupationRequirement(p){return Math.round(aiRegimentCeil(standingGarrisonMass(p)/2)*AI_REGIMENT_BASE)}
 function occupiedProvince(p){return p.owner===0&&p.occupiedUntil>S.turn}
 function conquestAftermath(a,q,former){q.regimentXP=Array(unitNames.length).fill(0);q.occupiedUntil=S.turn+2+(former!==NEUTRAL?1:0)+(q.b[0]>=2?1:0);q.morale=55;q.prosperity=Math.max(15,q.prosperity-10);addUnits(q,houseUnits(0,Math.ceil(standingGarrison(q)/2)));a.mp=0;a.supply=Math.max(0,a.supply-20);a.morale=Math.max(20,a.morale-10);a.campaignRestUntil=S.turn+1;note(q.name+' raises a local garrison of '+q.army+' troops. Local garrison recovers each season. '+a.name+' can march next season.');if(unifiedTerritory(q))note(S.p[territoryOf(S.p.indexOf(q)).seat].name+' Territory unified: income, harvest, recruitment and supply bonuses unlocked.')}
 function occupationSeason(){for(let i=0;i<S.p.length;i++){let p=S.p[i];if(!occupiedProvince(p))continue;if(aiRegimentMass(p)<occupationRequirement(p)/AI_REGIMENT_BASE)p.occupiedUntil=Math.max(p.occupiedUntil,S.turn+1)}}
-function refillStandingGarrison(p){if(p.owner===NEUTRAL||siegeAt(S.p.indexOf(p)))return 0;let missing=Math.max(0,aiGarrisonFloor(p)-aiRegimentMass(p));if(missing<.000001)return 0;let n=Math.round(Math.min(missing,aiRegimentCeil(aiGarrisonFloor(p)*(occupiedProvince(p)?.25:.5)*raidRecruitFactor(p)))*AI_REGIMENT_BASE);let u=houseUnits(p.owner,n);for(let k=0;k<u.length;k++)for(let left=u[k];left>0;){let take=Math.min(left,unitSize[k]),hp=take*100/unitSize[k];regimentAdd(p,k,hp,hp,0);left-=take}return n}
+// One plan for actual and forecast garrison replenishment: bigger castles and governor bonuses add fresh regiment HP.
+function standingGarrisonRegiments(p,rs=economicRegiments(p)){
+ if(p.owner===NEUTRAL||siegeAt(S.p.indexOf(p)))return [];
+ let mass=regimentUnits(rs).reduce((v,n)=>v+n,0)/AI_REGIMENT_BASE,missing=Math.max(0,standingGarrisonMass(p)-mass);
+ let n=Math.round(Math.min(missing,aiRegimentCeil(standingGarrisonMass(p)*(occupiedProvince(p)?.25:.5)*raidRecruitFactor(p)))*AI_REGIMENT_BASE),out=[];
+ for(let [type,amount] of houseUnits(p.owner,n).entries())for(let left=amount;left>0;){let take=Math.min(left,unitSize[type]),hp=recruitHealth(type,take);out.push({type,hp,maxHp:hp,xp:0});left-=take}
+ return out;
+}
+function nextSeasonRegiments(p){let rs=strengthRegiments(p).slice(),add=(type,hp,xp)=>rs.push({type,hp,maxHp:hp,xp});for(let j of p.training)if(j.left<=1){let r=recruitOrderRegiment(j);add(r.type,r.maxHp,governorBenefits(p).trainingXP)}
+ rs.push(...standingGarrisonRegiments(p,rs));return rs}
+function refillStandingGarrison(p){let rs=standingGarrisonRegiments(p);for(let r of rs)regimentAdd(p,r.type,r.maxHp,r.hp,r.xp);return regimentUnits(rs).reduce((v,n)=>v+n,0)}
 function standingGarrisonMigration(){if(S.standingGarrisonVersion||S.tactical)return;for(let p of S.p){delete p.order;if(p.owner!==NEUTRAL&&p.army<standingGarrison(p))addUnits(p,houseUnits(p.owner,standingGarrison(p)-p.army))}S.standingGarrisonVersion=1}
 
 // A raid engages only a detachment of the actual garrison.
@@ -8263,8 +8284,6 @@ function atWarWithMe(h){return h>0&&h<NEUTRAL&&S.relations?.[h]==='War'}
 
 /* Threats: the exact test an AI house uses before it assaults one of your provinces (rivalAssault). */
 /* What a province will hold when the enemy moves: advance() finishes training and refills the standing garrison first. */
-function nextSeasonRegiments(p){let rs=strengthRegiments(p).slice(),add=(type,hp,xp)=>rs.push({type,hp,maxHp:hp,xp});for(let j of p.training)if(j.left<=1){let r=recruitOrderRegiment(j);add(r.type,r.maxHp,governorBenefits(p).trainingXP)}
- let army=regimentUnits(rs).reduce((n,v)=>n+v,0);if(p.owner!==NEUTRAL&&!siegeAt(S.p.indexOf(p))){let missing=Math.max(0,standingGarrison(p)-army);if(missing){let n=Math.min(missing,Math.ceil(standingGarrison(p)*(occupiedProvince(p)?.25:.5)*raidRecruitFactor(p)));houseUnits(p.owner,n).forEach((v,k)=>{for(let left=v;left>0;){let take=Math.min(left,unitSize[k]);add(k,take*100/unitSize[k],0);left-=take}})}}return rs}
 function nextSeasonUnits(p){return regimentUnits(nextSeasonRegiments(p))}
 function defenseNextSeason(i,h){return rivalDefensePower(i,h,null,nextSeasonRegiments(S.p[i]))}
 /* An AI army tied up by its own orders (rivalRecover, rivalReinforce, a lord's guard duty) does not attack this season. */

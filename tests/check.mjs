@@ -1685,14 +1685,20 @@ check('Arcane studies strengthens battle mages', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
-    let bad = [], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), keep = A.units.slice();
+    let bad = [], A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
     const check = (ok, msg) => { if (!ok) bad.push(msg) };
     check(!S.research.includes(3), 'new campaign already has Arcane studies');
-    A.units = A.units.map(() => 0); A.units[4] = 40;
-    let mageOff = armyPower(A); S.research.push(3); let mageOn = armyPower(A); S.research.pop();
-    A.units = A.units.map(() => 0); A.units[0] = 40;
-    let swordOff = armyPower(A); S.research.push(3); let swordOn = armyPower(A); S.research.pop();
-    A.units = keep; sync?.(A);
+    let mage={...A,...regimentEmpty()}, sword={...A,...regimentEmpty()};
+    regimentAdd(mage,4,100,100,0);regimentAdd(sword,0,100,100,0);
+    let mageOff = armyPower(mage); S.research.push(3); let mageOn = armyPower(mage); S.research.pop();
+    let swordOff = armyPower(sword); S.research.push(3); let swordOn = armyPower(sword); S.research.pop();
+    let rival=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL), rivalMage={...rival,...regimentEmpty()}, h=rival.owner;
+    regimentAdd(rivalMage,4,100,100,0);
+    S.aiResearch=S.aiResearch||{};let keepResearch=(S.aiResearch[h]||[]).slice();S.aiResearch[h]=keepResearch.filter(x=>x!==3);
+    let rivalOff=armyPower(rivalMage);S.aiResearch[h].push(3);let rivalOn=armyPower(rivalMage);
+    check(Math.abs(rivalOn/rivalOff-1.25)<.001,'rival Arcane studies did not improve its mage regiment');
+    check(recruitDuration(S.p[rival.loc],4)===1,'rival research did not reduce mage training duration');
+    S.aiResearch[h]=keepResearch;
     check(Math.abs(mageOn / mageOff - 1.25) < .001, 'mage army power ×' + (mageOn / mageOff).toFixed(3) + ', expected ×1.25');
     check(Math.abs(swordOn / swordOff - 1) < .001, 'Arcane studies changed non-mage power');
     let cap = playerCapital(), p = S.p[cap]; sel = cap; S.gold = 99999;
@@ -1700,14 +1706,18 @@ check('Arcane studies strengthens battle mages', async () => {
     const trainTime = () => { p.training = []; p.b[3] = Math.max(p.b[3], 3); if (!recruitAllowed(p, 4)) return null; recruit(4); return p.training.at(-1)?.left };
     let before = trainTime(); S.research.push(3); let after = trainTime(); S.research.pop(); p.training = []; globalThis.troopRecruitmentReady = ready;
     check(before === 2 && after === 1, 'mage training seasons ' + before + ' → ' + after + ', expected 2 → 1');
-    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
-    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
-    let t = S.tactical; if (!t) return { bad: [...bad, 'battle did not start'] };
-    let u = alive(t).find(x => x.side === 0 && !x.hero), v = alive(t).find(x => x.side !== 0 && !x.hero), type = u.type;
-    u.type = 4; let dOff = damage(t, u, v, { uncapped: true }); S.research.push(3); let dOn = damage(t, u, v, { uncapped: true }); S.research.pop(); u.type = type;
-    check(dOn > dOff * 1.2, 'commanded-battle mage damage ' + dOff.toFixed(2) + ' → ' + dOn.toFixed(2));
-    let enemy = alive(t).find(x => x.side !== 0 && !x.hero), et = enemy.type; enemy.type = 4; let target2 = alive(t).find(x => x.side === 0);
-    let eOff = damage(t, enemy, target2, { uncapped: true }); S.research.push(3); let eOn = damage(t, enemy, target2, { uncapped: true }); S.research.pop(); enemy.type = et;
+    let target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    let myMage=regimentAdd(A,4,100,100,0), theirMage=regimentAdd(S.p[target],4,100,100,0);
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(700);
+    let t=S.tactical;if(!t)return {bad:[...bad,'battle did not start']};
+    let u=alive(t).find(x=>x.regimentId===myMage.id),targets=alive(t).filter(x=>x.side===1&&!x.hero);
+    let enemy=alive(t).find(x=>x.regimentId===theirMage.id),target2=alive(t).find(x=>x.side===0);
+    if(!u||!enemy)return {bad:[...bad,'mage regiment did not deploy with its persistent ID']};
+    let hits=targets.map(v=>{let off=damage(t,u,v,{uncapped:true});S.research.push(3);let on=damage(t,u,v,{uncapped:true});S.research.pop();return {off,on}});
+    // Damage rounds on the pre-HP scale, so compare several genuine opponents rather than inventing a mage by changing a unit's type.
+    let {off:dOff,on:dOn}=hits.sort((a,b)=>b.on/b.off-a.on/a.off)[0];
+    check(dOn > dOff*1.2 && hits.every(x=>x.on>x.off), 'commanded-battle mage damage ' + dOff.toFixed(2) + ' → ' + dOn.toFixed(2));
+    let eOff=damage(t,enemy,target2,{uncapped:true});S.research.push(3);let eOn=damage(t,enemy,target2,{uncapped:true});S.research.pop();
     check(Math.abs(eOn - eOff) < 1e-9, 'Arcane studies also strengthened enemy mages');
     openRoyalPanel('Research'); await hm.wait(200);
     check(/Battle mages strike 25% harder/.test(document.getElementById('panel')?.textContent || document.body.textContent), 'Research tab does not describe Arcane studies');
@@ -1819,7 +1829,7 @@ check('every research and building level has an effect', async () => {
     S.gold = 1e6;
     // --- research: each tech changes the number its card promises ---
     let t = territoryOf(cap); t.members.forEach(i => { S.p[i].owner = 0 });
-    let mages = { ...A, units: A.units.map((_, i) => i === 4 ? 40 : 0) };
+    let mages = { ...A, ...regimentEmpty() }; regimentAdd(mages,4,100,100,0);
     const probes = {
       'Crop rotation': () => food(p),
       'Trade guilds': () => income(p),
@@ -1846,11 +1856,11 @@ check('every research and building level has an effect', async () => {
     S.research = saved;
     // --- buildings: each level changes at least one gameplay number (not just running costs or its own upgrade time) ---
     const probe = k => {
-      let v = { income: income(p), food: food(p), strength: Math.round(strength(p) * 1000), garrison: standingGarrison(p), capacity: capacity(p), slots: buildingSlotLimit(p),
+      let v = { income: income(p), food: food(p), strength: Math.round(strength(p) * 1000), garrison: standingGarrisonMass(p), capacity: capacity(p), slots: buildingSlotLimit(p),
         officers: officerCapacity(), academy: JSON.stringify(officerAcademy(cap)), defence: Math.round(governorAutoDefense(cap) * 1000), tower: towerAutoFactor(cap),
         outlaws: JSON.stringify(outlawGuard(cap)), reports: S.p.map((q, i) => localReport(i) ? 1 : 0).join(''), trainSlots: trainingSlots(p), equipment: JSON.stringify(lordEquipment(S.heroes.Mark)) };
       for (let j = 0; j < buildings.length; j++) if (j !== k) v['time' + j] = constructionDuration(p, j);
-      for (let i = 0; i < unitNames.length; i++) { v['ready' + i] = troopRecruitmentReady(p, i); v['amount' + i] = recruitAmount(p, i) }
+      for (let i = 0; i < unitNames.length; i++) { v['ready' + i] = troopRecruitmentReady(p, i); v['hp' + i] = recruitRegimentSpec(p, i).maxHp }
       return v;
     };
     let orig = p.b.slice(), branch = p.branch, dead = [], levels = 0;
@@ -1864,16 +1874,20 @@ check('every research and building level has an effect', async () => {
     }
     // Backlog #11 effects: Stables +5 cavalry and Mage tower +3 mages per level above 1; Barracks 4 and 6 add training slots.
     const at = (k, L, f) => { p.b = orig.slice(); p.b[0] = 6; p.b[3] = Math.max(1, p.b[3]); p.b[k] = L; return f() };
-    let cav = at(5, 6, () => recruitAmount(p, 3)) - at(5, 1, () => recruitAmount(p, 3)), mag = at(6, 6, () => recruitAmount(p, 4)) - at(6, 1, () => recruitAmount(p, 4));
+    let cav = at(5, 6, () => recruitRegimentSpec(p, 3).maxHp) - at(5, 1, () => recruitRegimentSpec(p, 3).maxHp), mag = at(6, 6, () => recruitRegimentSpec(p, 4).maxHp) - at(6, 1, () => recruitRegimentSpec(p, 4).maxHp);
     let slotsBy = [0, 1, 2, 3, 4, 5, 6].map(L => at(3, L, () => trainingSlots(p))).join(',');
-    if (cav < 25) bad.push('Stables 6 adds ' + cav + ' cavalry per recruitment over Stables 1, expected at least 25');
-    if (mag < 15) bad.push('Mage tower 6 adds ' + mag + ' mages per recruitment over level 1, expected at least 15');
+    if (cav < Math.floor(recruitHealth(3,25))) bad.push('Stables 6 adds ' + cav + ' max HP per regiment over Stables 1, expected at least 71');
+    if (mag < recruitHealth(4,15)) bad.push('Mage tower 6 adds ' + mag + ' max HP per regiment over level 1, expected at least 60');
     if (slotsBy !== '1,2,3,3,4,4,5') bad.push('training slots by Barracks level ' + slotsBy + ', expected 1,2,3,3,4,4,5');
     p.b = orig; p.branch = branch;
     // Rival houses use the same buildings: bigger batches from Barracks 4/6, extra cavalry and mages, and they build them.
-    { let q = { ...p, b: [5, 0, 0, 6, 0, 4, 3, 0] }, u = [10, 0, 0, 20, 5, 0, 0], v = rivalBuildingBonus(q, u);
-      if (v[3] !== 20 + 15 || v[4] !== 5 + 6 || v[0] !== 10) bad.push('rival batch bonus ' + v.join(',') + ', expected 10,0,0,35,11,0,0');
-      if (rivalBuildingBonus(q, [10, 0, 0, 0, 0, 0, 0])[3] !== 0) bad.push('rival batch without cavalry gained cavalry');
+    { let q = { ...p, owner:1, b: [5, 0, 0, 6, 0, 4, 3, 0] }, hp = [10, 0, 0, 20, 5, 0, 0].map((n,k)=>recruitHealth(k,n)), v = rivalBuildingRecruitHealth(q, hp), near=(a,b)=>Math.abs(a-b)<1e-8;
+      if (!near(v[3],recruitHealth(3,35)) || !near(v[4],recruitHealth(4,11)) || !near(v[0],recruitHealth(0,10))) bad.push('rival batch health bonus ' + v.join(','));
+      if (rivalBuildingRecruitHealth(q, [25, 0, 0, 0, 0, 0, 0])[3] !== 0) bad.push('rival batch without cavalry gained cavalry');
+      const base={...regimentEmpty(),owner:q.owner}, boosted={...regimentEmpty(),owner:q.owner};
+      rivalRecruitHealth(base,{...q,b:[5,0,0,6,0,1,1,0]},hp); rivalRecruitHealth(boosted,q,v);
+      for(let k of [3,4]){let b=regimentsOf(base).filter(r=>r.type===k),c=regimentsOf(boosted).filter(r=>r.type===k);
+        if(b.length!==1||c.length!==1||c[0].maxHp<=b[0].maxHp||c[0].hp!==c[0].maxHp)bad.push('rival bonus did not make one larger full-health regiment of type '+k)}
       if (Math.abs(rivalBarracksFactor(q) - 5 / 3) > 1e-9 || rivalBarracksFactor({ ...q, b: [5, 0, 0, 3, 0, 0, 0, 0] }) !== 1) bad.push('rival Barracks batch factor wrong'); }
     { let h = houses.indexOf('Sun'), lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0);
       if (h > 0 && lands.length) {
@@ -1892,7 +1906,7 @@ check('every research and building level has an effect', async () => {
       if (!blocked(1, 2, { 1: 2 }) || blocked(1, 3, { 1: 2 })) bad.push('Farm 3 should need castle 3');
       if (!blocked(2, 2, { 2: 4 })) bad.push('a Market above its castle could still be upgraded');
       p.b = orig.slice(); p.b[0] = 5; p.jobs = []; let up = buildingUpgradeInfo(p, 0); p.b[0] = 6; let top = buildingUpgradeInfo(p, 0);
-      if (up.complete || !top.complete || standingGarrison(p) <= castleGuardLevels[5] || chains[0].length !== 6) bad.push('castles should reach level 6 (Imperial Fortress)');
+      if (up.complete || !top.complete || standingGarrisonMass(p) <= castleGuardRegimentMass[5] || chains[0].length !== 6) bad.push('castles should reach level 6 (Imperial Fortress)');
       p.b = orig; p.branch = branch;
       let h = houses.indexOf('Sun'), lands = S.p.map((q, i) => q.owner === h ? i : -1).filter(i => i >= 0), keep = lands.map(i => S.p[i].b.slice()), k = kingdomState(), proj = k.projects[h], gold = S.rivalTreasury[h], turn = S.turn;
       lands.forEach(i => { S.p[i].b = [1, 1, 1, 1, 1, 0, 0, 1] }); delete k.projects[h]; S.rivalTreasury[h] = 4800; S.turn = Math.max(S.turn, 6);
@@ -1907,6 +1921,47 @@ check('every research and building level has an effect', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return `${res.techs} techs and ${res.levels} building levels; ${res.dead} levels still do nothing (listed)`;
+});
+
+// BP10: effect sources change actual full-health orders and the garrison refill plan.
+check('regiment recruitment bonuses', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    let bad=[],check=(ok,msg)=>{if(!ok)bad.push(msg)},cap=playerCapital(),p=S.p[cap],t=territoryOf(cap),g=governorFor(cap)||governorById(t.seat)||governorCreate(t,cap,0);
+    if(g){g.owner=0;g.home=cap;g.status='candidate'};p.b=[6,1,1,3,1,1,1,1];p.resource='';p.branch='';p.specialization='';p.raidUntil=0;p.training=[];S.gold=100000;
+    let member=t.members.find(i=>i!==cap);if(member!==undefined)S.p[member].owner=NEUTRAL;
+    let hp=k=>recruitRegimentSpec(p,k).maxHp,base=unitNames.map((_,k)=>hp(k));
+    const one=(label,k,set,unset,expected)=>{let before=hp(k);set();let after=hp(k),r=recruitRegimentSpec(p,k),job=recruitHealthOrder(r,1),holder=regimentEmpty();completeRecruitOrder(holder,job);let actual=regimentsOf(holder);
+      check(after===Math.round(recruitHealth(k,regimentWholeSoldiers(before,k)+expected)),label+' max HP '+before+' → '+after);
+      check(actual.length===1&&actual[0].hp===after&&actual[0].maxHp===after,label+' did not produce exactly one bigger full-health regiment');unset()};
+    one('horses',3,()=>p.resource='horses',()=>p.resource='',10);
+    one('crystal',4,()=>p.resource='crystal',()=>p.resource='',10);
+    one('Sword doctrine',0,()=>p.branch='Sword',()=>p.branch='',10);
+    one('Military focus',1,()=>p.specialization='Military',()=>p.specialization='',10);
+    one('Magic focus',4,()=>p.specialization='Magic',()=>p.specialization='',15);
+    one('Stables',3,()=>p.b[5]=2,()=>p.b[5]=1,5);
+    one('Mage tower',4,()=>p.b[6]=2,()=>p.b[6]=1,3);
+    for(let k=0;k<unitNames.length;k++)check(base[k]===Math.round(recruitHealth(k,unitSize[k]+(houseCulture(p.owner).unit.includes(k)?5:0))),'culture size for '+unitNames[k]);
+    p.raidUntil=S.turn+2;check(hp(0)===Math.round(recruitHealth(0,Math.floor(regimentWholeSoldiers(base[0],0)*.5))),'raid-halved regiment size');p.raidUntil=0;
+    t.members.forEach(i=>S.p[i].owner=0);
+    check(hp(0)===Math.round(recruitHealth(0,Math.floor(regimentWholeSoldiers(base[0],0)*territoryBonus.recruit+1e-9))),'unified territory max HP');
+    let ungoverned=hp(0),guard=standingGarrisonMass(p);
+    check(!!g,'governor fixture not found');if(g){g.status='appointed';g.archetype=governorArchetypes.findIndex(x=>x.name==='Recruiter');g.stats[4]=20;
+      check(hp(0)>ungoverned,'governor recruitment did not enlarge regiment');check(standingGarrisonMass(p)>guard,'governor leadership did not improve garrison health')}
+    clearRegimentRoster(p);
+    let plan=standingGarrisonRegiments(p),forecast=nextSeasonRegiments(p);
+    check(plan.length&&plan.every(r=>r.hp===r.maxHp)&&JSON.stringify(plan)===JSON.stringify(forecast),'forecast disagrees with fresh garrison HP plan');
+    refillStandingGarrison(p);let actual=regimentsOf(p).map(({type,hp,maxHp,xp})=>({type,hp,maxHp,xp}));
+    check(JSON.stringify(actual)===JSON.stringify(plan),'actual refill did not create the forecasted regiments');
+    // Rival full-batch orders use the same culture/resource/doctrine/specialization ceiling.
+    let q=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0);q.b=[6,1,1,3,1,4,3,1];q.resource='horses';q.specialization='Military';q.branch='Sword';
+    let offer=recruitRegimentSpec(q,3),holder={...regimentEmpty(),owner:q.owner};
+    rivalRecruitHealth(holder,q,unitNames.map((_,k)=>k===3?recruitHealth(k,regimentWholeSoldiers(offer.maxHp,k))*2:0));
+    check(regimentCount(holder)===2&&regimentsOf(holder).every(r=>Math.abs(r.maxHp-offer.maxHp)<=1&&r.hp===r.maxHp),'rival full typed orders did not use the same enlarged max HP');
+    return {bad};
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
 });
 
 // ---------- Backlog #13. Second castles: found one at seat level 4, another at 6; full castles; 15% dearer; rivals too ----------
