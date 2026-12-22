@@ -66,7 +66,9 @@ const HELPERS = `window.hm={
  wait:ms=>new Promise(z=>setTimeout(z,ms)),
  async confirm(){await hm.wait(150);let b=document.getElementById('hmNoticeConfirm');if(document.getElementById('hmNoticeDialog')?.open)b.click();await hm.wait(150)},
  async newCampaign(h){S.tactical=null;switchCampaign(h,true);await hm.confirm();await hm.wait(900);return S.playerHouse},
- regimentProblems(){let bad=[],ids=new Set();for(let h of [...S.p,...S.armies]){if(!Array.isArray(h.regiments)){bad.push(h.name+' has no regiment list');continue}let totals=unitNames.map(()=>0),sizes=unitNames.map(()=>0),xp=unitNames.map(()=>0),hp=unitNames.map(()=>0);for(let r of h.regiments){if(!/^r[1-9][0-9]*$/.test(r.id)||ids.has(r.id)||Number(r.id.slice(1))>S.regimentSerial)bad.push(h.name+' invalid or duplicate regiment ID '+r.id);ids.add(r.id);if(!Number.isInteger(r.type)||r.type<0||r.type>=unitNames.length){bad.push(h.name+' invalid regiment type');continue}if(!Number.isFinite(r.hp)||!Number.isFinite(r.maxHp)||r.hp<=0||r.hp>r.maxHp||!Number.isFinite(r.xp)||r.xp<0||r.xp>100)bad.push(h.name+' invalid regiment health/XP');totals[r.type]+=regimentSoldiers(r);sizes[r.type]++;hp[r.type]+=r.hp;xp[r.type]+=r.hp*r.xp}for(let k=0;k<unitNames.length;k++){if(Math.abs(totals[k]-h.units[k])>sizes[k]+1e-7)bad.push(h.name+' '+unitNames[k]+': '+totals[k]+' regiment soldiers vs '+h.units[k]);if(hp[k]&&Math.round(xp[k]/hp[k])!==Math.round(veteranValue(h,k)))bad.push(h.name+' '+unitNames[k]+' veteran XP mismatch')}}return bad},
+ fixtureRoster(holder,weights,xp=[]){holder.regiments=legacyRosterFromWeights(weights,xp);return holder},
+ setTypeWeight(holder,k,n){let keep=regimentsOf(holder).filter(r=>r.type!==k);holder.regiments=keep.concat(legacyRosterFromWeights(unitNames.map((_,i)=>i===k?n:0)));return holder},
+ regimentProblems(){let bad=[],ids=new Set();for(let h of regimentHolders()){if(!Array.isArray(h.regiments)){bad.push(h.name+' has no regiment list');continue}if('units' in h||'army' in h||'regimentXP' in h)bad.push(h.name+' has a legacy roster field');for(let r of h.regiments){if(!/^r[1-9][0-9]*$/.test(r.id)||ids.has(r.id)||Number(r.id.slice(1))>S.regimentSerial)bad.push(h.name+' invalid or duplicate regiment ID '+r.id);ids.add(r.id);if(!Number.isInteger(r.type)||r.type<0||r.type>=unitNames.length)bad.push(h.name+' invalid regiment type');if(!Number.isFinite(r.hp)||!Number.isFinite(r.maxHp)||r.hp<=0||r.hp>r.maxHp||!Number.isFinite(r.xp)||r.xp<0||r.xp>100)bad.push(h.name+' invalid regiment health/XP')}}return bad},
  regimentSnapshot(){return JSON.stringify({serial:S.regimentSerial,p:S.p.map(p=>p.regiments),armies:S.armies.map(a=>[a.id,a.regiments])})},
  async seasons(n){let errs=[];for(let k=0;k<n;k++){try{if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1)}catch(e){errs.push('council: '+e.message)}try{if(pendingDefense())await resolveDefense('auto')}catch(e){errs.push('defense: '+e.message)}if(S.tactical)S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});let before=S.turn;try{let r=advance();if(r?.then)await Promise.race([r,hm.wait(6000)])}catch(e){errs.push('advance: '+e.message)}await hm.wait(80);if(S.turn===before){try{if(pendingDefense())await resolveDefense('auto');if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1);document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});advance()}catch(e){errs.push('retry: '+e.message)}await hm.wait(80)}}return errs}
 }`;
@@ -164,11 +166,11 @@ for (const [label, house] of [['Metal', 0], ['Shade', 14]]) {
       let before = S.p.map(q => q.b.slice()), start = S.turn, errs = await hm.seasons(n), bad = [];
       S.p.forEach((q, i) => q.b.forEach((lv, k) => { if (k && lv > (before[i][k] || 0) && buildingCastleNeed(k, lv) > territoryCastleLevel(q)) bad.push(houses[q.owner] + ' raised ' + buildings[k][0] + ' to ' + lv + ' above its castle at ' + q.name) }));
       for (const a of S.armies) {
-        if (a.units.some(x => !Number.isFinite(x) || x < 0)) bad.push('bad troop count in ' + a.name);
+        if (a.regiments.some(r => !Number.isFinite(r.hp) || r.hp <= 0)) bad.push('bad troop count in ' + a.name);
         if (!S.p[a.loc]) bad.push('army off map ' + a.name);
-        if (a.aiOfficer) { let info = officerRankInfo(a.aiOfficer), types = a.units.filter(x => x > 0).length; if (armySize(a) > info.soldiers || types > info.cap) bad.push(a.name + ' over officer cap'); }
+        if (a.aiOfficer) { let info = officerRankInfo(a.aiOfficer), types = new Set(a.regiments.map(r=>r.type)).size; if (regimentCount(a) > info.regiments || types > info.cap) bad.push(a.name + ' over officer cap'); }
       }
-      for (const p of S.p) { if (!(p.owner >= 0 && p.owner <= NEUTRAL)) bad.push('bad owner at ' + p.name); if (p.units.some(x => !Number.isFinite(x) || x < 0)) bad.push('bad garrison at ' + p.name); }
+      for (const p of S.p) { if (!(p.owner >= 0 && p.owner <= NEUTRAL)) bad.push('bad owner at ' + p.name); if (p.regiments.some(r => !Number.isFinite(r.hp) || r.hp <= 0)) bad.push('bad garrison at ' + p.name); }
       if (!Number.isFinite(S.gold)) bad.push('gold is ' + S.gold);
       return { turns: S.turn - start, errs, bad: bad.slice(0, 5), own: S.p.filter(p => p.owner === 0).length };
     }, { house, n: SEASONS });
@@ -209,13 +211,13 @@ check('long AI campaign', async () => {
         if (ids.has(a.id)) note(t, 'two armies with id ' + a.id); ids.add(a.id);
         if (!S.p[a.loc]) note(t, a.name + ' is off the map');
         if (!(a.owner >= 0 && a.owner <= NEUTRAL)) note(t, a.name + ' has owner ' + a.owner);
-        if (a.units.some(x => !Number.isFinite(x) || x < 0)) note(t, a.name + ' has a bad troop count');
-        if (armySize(a) <= 0) note(t, a.name + ' has no troops');
+        if (a.regiments.some(r => !Number.isFinite(r.hp) || r.hp <= 0)) note(t, a.name + ' has a bad troop count');
+        if (forceWeight(a) <= 0) note(t, a.name + ' has no troops');
         if (a.owner > 0 && a.owner < NEUTRAL && !S.p.some(p => p.owner === a.owner)) note(t, a.name + ' belongs to a fallen house');
       }
       for (const p of S.p) {
         if (!(p.owner >= 0 && p.owner <= NEUTRAL)) note(t, p.name + ' has owner ' + p.owner);
-        if (p.units.some(x => !Number.isFinite(x) || x < 0)) note(t, p.name + ' has a bad garrison');
+        if (p.regiments.some(r => !Number.isFinite(r.hp) || r.hp <= 0)) note(t, p.name + ' has a bad garrison');
         if (!(p.pop >= 0) || p.prosperity < 0 || p.prosperity > 100 || p.morale < 0 || p.morale > 100) note(t, p.name + ' pop/prosperity/morale out of range');
       }
       for (let h = 1; h < NEUTRAL; h++) if (!(S.rivalTreasury[h] >= 0 && Number.isFinite(S.rivalTreasury[h]))) note(t, 'house ' + h + ' treasury ' + S.rivalTreasury[h]);
@@ -407,7 +409,8 @@ check('battle health alternate result paths', async () => {
     const reset=()=>{S=JSON.parse(base);document.querySelectorAll('dialog[open]').forEach(d=>d.close());selectedUnit=null;selectedArmy=null;let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark');a.mp=5;sel=a.loc;selectedArmy=a.id;return a};
     const result=(name)=>{let el=document.getElementById('battleResult'),txt=el.innerText;if(!el.open||!/regiments: .*→/.test(txt)||!/health: .*HP/.test(txt)||/soldiers?/i.test(txt))bad.push(name+' result incorrect: '+txt);closeDialog('battleResult');if(document.getElementById('battleRecap')?.open)closeDialog('battleRecap')};
     const win=()=>{let t=S.tactical;t.planMode='manual';beginEngagement();for(let u of t.units.filter(u=>u.side===1))u.n=0;finishTactical(true)};
-    let A=reset(),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL&&raidGuardPlan(i).main>0);
+    let A=reset(),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL&&raidGuardPlan(i).reserveCount>0&&raidGuardPlan(i).ids.length>0);
+    if(target===undefined){target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);if(target!==undefined){regimentAdd(S.p[target],0);regimentAdd(S.p[target],1)}}
     if(target===undefined)bad.push('no raid fixture');else{startTactical(target,true);if(!S.tactical)bad.push('raid did not start');else{win();result('raid')}}
     A=reset();let B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!battleOfficer(a)),site=neighbors(A.loc).find(i=>!armiesAt(i).length);
     if(site===undefined||!B)bad.push('no field fixture');else{B.loc=site;fieldTarget=B.id;resolveField('fight');if(!S.tactical)bad.push('field did not start');else{win();result('field')}}
@@ -496,18 +499,17 @@ check('regiment battle balance: ten seeded pairs', async () => {
     await hm.newCampaign(0);
     const baseline=JSON.stringify(S), realFlag=bpFighterBattle, originalRandom=Math.random, realAttack=fighterAttackSize;
     // Isolate ticket 3's representation change, before ticket 4 intentionally changes wound damage.
-    fighterAttackSize=bpSoldiers;
+    fighterAttackSize=battleDamageWeight;
     // Paired field battles use the same map seed, army composition and symmetric
     // deterministic move/strike policy. Combat uses the game's real rules.
     function battleCompare(fighter,seed){
-      S=JSON.parse(baseline);bpFighterBattle=fighter?realFlag:()=>false;Math.random=battleRandom(seed);
+      S=JSON.parse(baseline);bpFighterBattle=realFlag;Math.random=battleRandom(seed);
       let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);
       let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
-      a.units=[30+seed*2,40,30,seed%3?0:35,0,20,0];b.units=[30,25+seed*3,30,0,seed%2?25:0,15,0];
-      ensureRegiments(a);ensureRegiments(b);S.battleSerial=seed;
-      let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],before:armySize(a),enemyBefore:armySize(b),round:1,terrain:'plains',castle:0,units:[],log:[]};
-      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.deploying=false;t.mission={kind:'standard',points:[]};battleGoldInit(t);
-      let initial=[t.before,t.enemyBefore],round=0;
+      hm.fixtureRoster(a,[30+seed*2,40,30,seed%3?0:35,0,20,0]);hm.fixtureRoster(b,[30,25+seed*3,30,0,seed%2?25:0,15,0]);S.battleSerial=seed;
+      let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:'plains',castle:0,units:[],log:[]};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);if(!fighter){delete t.fighterVersion;for(let u of t.units.filter(v=>!v.hero&&!v.brigandLeader)){u.n=battleDamageWeight({...t,fighterVersion:1},u);u.max=battleDamageWeight({...t,fighterVersion:1},u,u.max);delete u.regimentId;delete u.regimentMembers}migrateBattleHealth()}t.deploying=false;t.mission={kind:'standard',points:[]};battleGoldInit(t);
+      let initial=[t.beforeWeight,t.enemyBeforeWeight],round=0;
       for(;round<12&&alive(t).some(u=>u.side===0)&&alive(t).some(u=>u.side===1);round++){
         t.round=round+1;deployScenarioReserves(t);
         for(let side of [0,1]){
@@ -515,14 +517,14 @@ check('regiment battle balance: ten seeded pairs', async () => {
           for(let u of team){
             if(!alive(t).includes(u))continue;let foes=alive(t).filter(v=>v.side!==side);if(!foes.length)break;
             let options=reachable(t,u),best=null;
-            for(let [key,cost] of options){let [x,y]=key.split(',').map(Number),p={...u,x,y},near=Math.min(...foes.map(v=>dist(p,v))),hits=foes.filter(v=>canAttack(p,v)),score=hits.length?20+Math.max(...hits.map(v=>bpSoldiers(t,v,damage(t,p,v))))-cost*.25:-Math.abs(near-Math.max(1,lordRange(t,u)))*4-cost*.1;if(!best||score>best.score)best={x,y,score}}
+            for(let [key,cost] of options){let [x,y]=key.split(',').map(Number),p={...u,x,y},near=Math.min(...foes.map(v=>dist(p,v))),hits=foes.filter(v=>canAttack(p,v)),score=hits.length?20+Math.max(...hits.map(v=>battleDamageWeight(t,v,damage(t,p,v))))-cost*.25:-Math.abs(near-Math.max(1,lordRange(t,u)))*4-cost*.1;if(!best||score>best.score)best={x,y,score}}
             if(best){u.x=best.x;u.y=best.y}
-            let v=foes.filter(v=>canAttack(u,v)).sort((a,b)=>bpSoldiers(t,b,damage(t,u,b))-bpSoldiers(t,a,damage(t,u,a)))[0];
+            let v=foes.filter(v=>canAttack(u,v)).sort((a,b)=>battleDamageWeight(t,b,damage(t,u,b))-battleDamageWeight(t,a,damage(t,u,a)))[0];
             if(v)strike(t,u,v);else{u.braced=true;u.acted=true;u.moved=true}
           }
         }
       }
-      return {round,loss:[0,1].map(side=>1-tally(t,side).reduce((a,b)=>a+b,0)/initial[side])};
+      return {round,loss:[0,1].map(side=>1-battleSideWeights(t,side).reduce((a,b)=>a+b,0)/initial[side])};
     }
     let rows=[],mean=[0,0];
     try {
@@ -553,7 +555,7 @@ check('single-fighter combat rules', async () => {
     // An in-progress Ticket 3 battle may have only the previous, shared XP snapshot.
     u.combatVeteranEarned=7;delete u.regimentStartXP;u.veteranXP=veteranValue(A,0)+7;prepareBattleVeterans(t);
     check(u.regimentStartXP===5&&u.veteranXP===12,'old fighter save did not recover own XP and preserve earned XP');
-    let original=u.n;const hpDamage=(t,a,b)=>bpSoldiers(t,b,damage(t,a,b,{uncapped:true}));
+    let original=u.n;const hpDamage=(t,a,b)=>battleDamageWeight(t,b,damage(t,a,b,{uncapped:true}));
     u.n=u.max;let full=hpDamage(t,u,v),fullPower=tacticalPower(u,t),fullSize=fighterAttackSize(t,u);
     u.n=u.max*.5;let half=hpDamage(t,u,v),halfPower=tacticalPower(u,t);
     check(near(fullSize,unitSize[u.type]*u.max/100*FIGHTER_DAMAGE_SCALE)&&near(fighterAttackSize(t,u),fullSize*.8),'half-health fighter should have 80% attack size');
@@ -564,25 +566,17 @@ check('single-fighter combat rules', async () => {
     let nearDead=hpDamage(t,u,v);check(Math.abs(nearDead-full*.604)<=1.6,'near-dead damage '+nearDead+' vs full '+full);
     u.n=u.max;let recruitDamage=hpDamage(t,u,v);let xp=u.veteranXP;u.veteranXP=w.veteranXP;let seasonedDamage=hpDamage(t,u,v);u.veteranXP=xp;
     check(seasonedDamage>recruitDamage,'regiment veterancy did not increase damage');
-    // The very same attackers/targets, converted to the old soldier representation;
-    // without fighterVersion damage must decline in proportion to the remaining soldiers.
-    let legacy={...t,units:t.units.map(q=>({...q,n:bpSoldiers(t,q),max:bpSoldiers(t,q,q.max)}))};delete legacy.fighterVersion;
-    let lu=legacy.units.find(q=>q.id===u.id),lv=legacy.units.find(q=>q.id===v.id),lh=legacy.units.find(q=>q.id===hero.id);
-    let legacyFull=damage(legacy,lu,lv,{uncapped:true}),oldPower=tacticalPower(lu,legacy);lu.n=lu.max*.5;
-    let legacyHalf=damage(legacy,lu,lv,{uncapped:true}),oldHalfPower=tacticalPower(lu,legacy);
-    check(near(fighterAttackSize(legacy,lu),lu.n),'unversioned battle did not use the soldier count');
-    check(Math.abs(legacyHalf-legacyFull*.5)<=1.6,'legacy half-health damage '+legacyHalf+' vs full '+legacyFull+' not proportional');
-    check(near(oldHalfPower,Math.max(2,Math.min(24,lu.n*.38))*(.75+battleMorale(lu)*.0025))&&oldHalfPower<oldPower,'legacy power estimate changed');
-    check(hpDamage(t,hero,v)===damage(legacy,lh,lv,{uncapped:true}),'lord damage changed between the two representations');
+    // Lords retain their own HP scale and damage independent of a regiment's type weighting.
     check(near(fighterAttackSize(t,hero),hero.n),'lord attack size was changed');
+    let legacyFull=full,legacyHalf=half;
     u.n=original;finishTactical(false,true);
     let persisted=regimentsOf(A);
     check(persisted.find(r=>r.id===r1.id)?.xp===12&&persisted.find(r=>r.id===r2.id)?.xp===65,'individual XP was not kept on withdrawal');
     check(!hm.regimentProblems().length,hm.regimentProblems().slice(0,5).join(' | '));
-    return {bad,full,half,nearDead,legacyFull,legacyHalf};
+    return {bad,full,half,nearDead};
   });
   await ctx.close();
-  console.log('    damage full / half / almost dead: '+[res.full,res.half,res.nearDead].join(' / ')+'; legacy full / half: '+[res.legacyFull,res.legacyHalf].join(' / '));
+  console.log('    damage full / half / almost dead: '+[res.full,res.half,res.nearDead].join(' / '));
   expect(!problems.length,problems.join(' | '));
   expect(!res.bad.length,res.bad.join(' | '));
 });
@@ -601,19 +595,15 @@ check('single-fighter balance: twenty seeded pairs', async()=>{
       save=()=>{};render=()=>{};renderTactical=()=>{};battleDelay=async()=>{};battleMotionAvailable=()=>false;playWarSound=()=>{};
       finishTactical=(win)=>{outcome=win?0:1;S.tactical=null};
       async function play(seed,old){
-        S=JSON.parse(baseline);Math.random=battleRandom(seed);fighterAttackSize=old?bpSoldiers:realAttack;
+        S=JSON.parse(baseline);Math.random=battleRandom(seed);fighterAttackSize=old?battleDamageWeight:realAttack;
         let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);
         let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
         // Alternate which side has the larger force. Mix melee/ranged/cavalry/mages
         // and four degrees of numerical advantage, keeping the exact same fixture per pair.
         const types=[0,1,2,5,3,6,4],roster=(n,offset)=>{let counts=unitNames.map(()=>0);for(let j=0;j<n;j++){let k=types[(j+offset)%types.length];counts[k]+=unitSize[k]}return counts};
         const weak=4+seed%3,extra=1+Math.floor((seed-1)/5)%4;
-        a.units=roster(weak+(seed%2?extra:0),seed%7);
-        b.units=roster(weak+(seed%2?0:extra),(seed+2)%7);
-        a.regiments=null;b.regiments=null;
-        a.regimentXP=unitNames.map(()=>0);b.regimentXP=unitNames.map(()=>0);
-        ensureRegiments(a);ensureRegiments(b);S.battleSerial=seed;
-        let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],before:armySize(a),enemyBefore:armySize(b),round:1,terrain:['plains','forest','mountain','river'][seed%4],castle:0,units:[],log:[]};
+        hm.fixtureRoster(a,roster(weak+(seed%2?extra:0),seed%7));hm.fixtureRoster(b,roster(weak+(seed%2?0:extra),(seed+2)%7));S.battleSerial=seed;
+        let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:['plains','forest','mountain','river'][seed%4],castle:0,units:[],log:[]};
         offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};beginEngagement();
         let strength=[armyPower(a,b),armyPower(b,a)],stronger=strength[0]>=strength[1]?0:1;
         let hp=side=>t.units.filter(u=>u.side===side).reduce((n,u)=>n+Math.max(0,u.n),0),initial=[hp(0),hp(1)],rounds=0;
@@ -649,26 +639,22 @@ check('regiments add up', async () => {
     let bad = [], check = (ok, msg) => { if (!ok) bad.push(msg) };
     const near = (a,b) => Math.abs(a-b)<1e-7;
     // Exercise every helper independently, without changing the campaign's armies or garrisons.
-    const a = {units:[95,0,0,0,0,0,0],regimentXP:[24,0,0,0,0,0,0]}, b = {units:unitNames.map(()=>0),b:[],army:0};
-    let rs = regimentsOf(a), [first,second,last] = rs;
-    check(rs.length===3&&first.hp===100&&second.hp===100&&near(last.hp,37.5)&&rs.every(r=>r.xp===24), 'initial split or veteran XP');
-    let ids = rs.map(r=>r.id).join(',');
-    ensureRegiments(a); check(a.regiments.map(r=>r.id).join(',')===ids, 'unchanged count replaced IDs');
-    a.units[0]=130; ensureRegiments(a);
-    let extra=a.regiments.find(r=>!ids.split(',').includes(r.id));
-    check(last.hp===100&&extra&&near(extra.hp,25)&&a.regiments.length===4, 'increased count did not heal before adding');
-    a.units[0]=115; ensureRegiments(a);
-    check(!a.regiments.includes(extra)&&near(first.hp,87.5)&&second.hp===100&&last.hp===100, 'decreased count did not remove most wounded first and break ties by ID');
-    a.regimentXP[0]=45; ensureRegiments(a); check(a.regiments.every(r=>r.xp===45), 'direct veteran XP change not mirrored');
-    let r=regimentAdd(a,1,120,90,30);
-    check(r&&r.maxHp===120&&r.hp===90&&r.xp===30&&a.units[1]===41, 'regimentAdd');
-    regimentHeal(a,r.id,100); check(r.hp===120&&a.units[1]===54, 'regimentHeal cap');
-    regimentDamage(a,r.id,20); check(r.hp===100&&a.units[1]===45, 'regimentDamage');
+    const a={regiments:legacyRosterFromWeights([95,0,0,0,0,0,0],[24,0,0,0,0,0,0])},b={...regimentEmpty(),b:[]};
+    let rs=regimentsOf(a),[first,second,last]=rs;
+    check(rs.length===3&&first.hp===100&&second.hp===100&&near(last.hp,37.5)&&rs.every(r=>r.xp===24),'old import split or veteran XP');
+    let ids=regimentIds(rs).join(',');check(regimentIds(regimentsOf(a)).join(',')===ids,'read replaced IDs');
+    regimentHeal(a,last.id,62.5);let extra=regimentAdd(a,0,100,25,24);
+    check(last.hp===100&&extra.hp===25&&regimentCount(a)===4,'explicit heal and new regiment');
+    regimentCasualties(a,0,15);check(!regimentsOf(a).includes(extra)&&near(first.hp,87.5)&&second.hp===100&&last.hp===100,'most-wounded-first casualty behavior');
+    setVeteranValue(a,0,45);check(regimentsOf(a).every(r=>r.xp===45),'explicit veteran XP change');
+    let r=regimentAdd(a,1,120,90,30);check(r&&r.maxHp===120&&r.hp===90&&r.xp===30,'regimentAdd');
+    regimentHeal(a,r.id,100);check(r.hp===120,'regimentHeal cap');
+    regimentDamage(a,r.id,20);check(r.hp===100,'regimentDamage');
     let prior=regimentAdd(b,1,100,100,10);
-    regimentMove(a,b,r.id); check(a.units[1]===0&&b.units[1]===90&&b.army===90&&b.regiments.includes(r)&&r.hp===100&&r.xp===30&&veteranValue(b,1)===20, 'regimentMove did not retain ID/health/XP or update totals');
-    ensureRegiments(b); check(r.xp===30&&prior.xp===10, 'mixed XP lost on no-op sync');
-    regimentRemove(b,prior.id); check(b.units[1]===45&&b.army===45&&veteranValue(b,1)===30, 'regimentRemove');
-    regimentDamage(b,r.id,1000); check(b.units[1]===0&&b.army===0&&b.regiments.length===0, 'destroyed regiment not removed');
+    regimentMove(a,b,r.id);check(!regimentTypeHealth(a)[1]&&totalHealth(b)===200&&regimentsOf(b).includes(r)&&r.hp===100&&r.xp===30&&veteranValue(b,1)===20,'regimentMove preserves identity/HP/XP');
+    check(r.xp===30&&prior.xp===10,'mixed XP lost on read');
+    regimentRemove(b,prior.id);check(totalHealth(b)===100&&veteranValue(b,1)===30,'regimentRemove');
+    regimentDamage(b,r.id,1000);check(!regimentCount(b)&&totalHealth(b)===0,'destroyed regiment not removed');
     // Twenty actual seasons, with predictable dice and the player allied so the campaign can play on.
     S.difficulty='hard'; for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';
     drawAiSeed=()=> (S.turn*7907+13)%99991+1; render=()=>{};
@@ -762,7 +748,7 @@ check('battle plans: plan screen', async () => {
     let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), bad = [];
     let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
     if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
-    A.units[0] = Math.max(A.units[0], 60); A.units[1] = Math.max(A.units[1], 60);
+    hm.setTypeWeight(A,0,Math.max(forceTypeWeights(A)[0],60));hm.setTypeWeight(A,1,Math.max(forceTypeWeights(A)[1],60));
     A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
     let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
     renderTactical(); await hm.wait(100);
@@ -839,7 +825,7 @@ const AI_BASELINE_RECORDER = `(async () => {
       let A = S.armies.find(a => a.owner === 0 && (kind === 'raid' ? a.id === armyId : a.commander)), name = h + ' ' + kind + ' ' + target;
       if (kind === 'raid') { A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); }
       else {
-        let rivals = S.armies.filter(a => a.owner > 0 && a.owner !== NEUTRAL && armySize(a) >= 40 && !protectedHouse(a.owner));
+        let rivals = S.armies.filter(a => a.owner > 0 && a.owner !== NEUTRAL && forceWeight(a) >= 40 && !protectedHouse(a.owner));
         if (kind === 'defend') { let B = rivals.find(a => a.id === target); B.loc = neighbors(A.loc).find(i => S.p[i].owner !== 0) ?? neighbors(A.loc)[0]; S.defenseQueue = [{ target: A.loc, armyId: B.id }]; resolveDefense('fight'); }
         else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp); }
       }
@@ -976,7 +962,7 @@ check('battle plans: your army acts on its own', async () => {
         let A = S.armies.find(a => a.owner === 0 && (kind === 'raid' ? a.id === armyId : a.commander));
         if (kind === 'raid') { A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target) }
         else {
-          let rivals = S.armies.filter(a => a.owner > 0 && a.owner !== NEUTRAL && armySize(a) >= 40 && !protectedHouse(a.owner));
+          let rivals = S.armies.filter(a => a.owner > 0 && a.owner !== NEUTRAL && forceWeight(a) >= 40 && !protectedHouse(a.owner));
           if (kind === 'defend') { let B = rivals.find(a => a.id === target); B.loc = neighbors(A.loc).find(i => S.p[i].owner !== 0) ?? neighbors(A.loc)[0]; S.defenseQueue = [{ target: A.loc, armyId: B.id }]; resolveDefense('fight') }
           else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp) }
         }
@@ -1496,7 +1482,7 @@ check('battle plans: auto-resolve uses the simulator', async () => {
     // Set-ups: an assault on a rival province, and a field battle against a rival army.
     const setups = {
       assault: go => { let A = S.armies.find(a => a.owner === 0 && a.commander), rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; invasionTarget = rp; return { A, target: rp, run: () => resolveInvasion(go) } },
-      field: go => { let A = S.armies.find(a => a.owner === 0 && a.commander), B = S.armies.find(b => b.owner > 0 && b.owner !== NEUTRAL && !protectedHouse(b.owner) && !b.outlawHost && armySize(b) >= 10 && !battleOfficer(b)); if (!B) return null; A.loc = neighbors(B.loc)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; fieldTarget = B.id; return { A, B, target: B.loc, run: () => resolveField(go) } }
+      field: go => { let A = S.armies.find(a => a.owner === 0 && a.commander), B = S.armies.find(b => b.owner > 0 && b.owner !== NEUTRAL && !protectedHouse(b.owner) && !b.outlawHost && forceWeight(b) >= 10 && !battleOfficer(b)); if (!B) return null; A.loc = neighbors(B.loc)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; fieldTarget = B.id; return { A, B, target: B.loc, run: () => resolveField(go) } }
     };
     let outcome = null; const realFinish = finishTactical;
     const spy = () => { outcome = null; finishTactical = (v, w) => { let tt = S.tactical; if (tt && !outcome) outcome = { victory: !!v, withdraw: !!w, round: tt.round, units: units(tt), steward: tt.recap?.steward ?? null, auto: !!tt.autoResolved }; return realFinish(v, w) } };
@@ -2098,7 +2084,7 @@ check('regiment recruitment bonuses', async () => {
     let member=t.members.find(i=>i!==cap);if(member!==undefined)S.p[member].owner=NEUTRAL;
     let hp=k=>recruitRegimentSpec(p,k).maxHp,base=unitNames.map((_,k)=>hp(k));
     const one=(label,k,set,unset,expected)=>{let before=hp(k);set();let after=hp(k),r=recruitRegimentSpec(p,k),job=recruitHealthOrder(r,1),holder=regimentEmpty();completeRecruitOrder(holder,job);let actual=regimentsOf(holder);
-      check(after===Math.round(recruitHealth(k,regimentWholeSoldiers(before,k)+expected)),label+' max HP '+before+' → '+after);
+      check(after===Math.round(recruitHealth(k,weightFromHealth(before,k)+expected)),label+' max HP '+before+' → '+after);
       check(actual.length===1&&actual[0].hp===after&&actual[0].maxHp===after,label+' did not produce exactly one bigger full-health regiment');unset()};
     one('horses',3,()=>p.resource='horses',()=>p.resource='',10);
     one('crystal',4,()=>p.resource='crystal',()=>p.resource='',10);
@@ -2108,9 +2094,9 @@ check('regiment recruitment bonuses', async () => {
     one('Stables',3,()=>p.b[5]=2,()=>p.b[5]=1,5);
     one('Mage tower',4,()=>p.b[6]=2,()=>p.b[6]=1,3);
     for(let k=0;k<unitNames.length;k++)check(base[k]===Math.round(recruitHealth(k,unitSize[k]+(houseCulture(p.owner).unit.includes(k)?5:0))),'culture size for '+unitNames[k]);
-    p.raidUntil=S.turn+2;check(hp(0)===Math.round(recruitHealth(0,Math.floor(regimentWholeSoldiers(base[0],0)*.5))),'raid-halved regiment size');p.raidUntil=0;
+    p.raidUntil=S.turn+2;check(hp(0)===Math.round(recruitHealth(0,Math.floor(weightFromHealth(base[0],0)*.5))),'raid-halved regiment size');p.raidUntil=0;
     t.members.forEach(i=>S.p[i].owner=0);
-    check(hp(0)===Math.round(recruitHealth(0,Math.floor(regimentWholeSoldiers(base[0],0)*territoryBonus.recruit+1e-9))),'unified territory max HP');
+    check(hp(0)===Math.round(recruitHealth(0,Math.floor(weightFromHealth(base[0],0)*territoryBonus.recruit+1e-9))),'unified territory max HP');
     let ungoverned=hp(0),guard=standingGarrisonMass(p);
     check(!!g,'governor fixture not found');if(g){g.status='appointed';g.archetype=governorArchetypes.findIndex(x=>x.name==='Recruiter');g.stats[4]=20;
       check(hp(0)>ungoverned,'governor recruitment did not enlarge regiment');check(standingGarrisonMass(p)>guard,'governor leadership did not improve garrison health')}
@@ -2122,7 +2108,7 @@ check('regiment recruitment bonuses', async () => {
     // Rival full-batch orders use the same culture/resource/doctrine/specialization ceiling.
     let q=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0);q.b=[6,1,1,3,1,4,3,1];q.resource='horses';q.specialization='Military';q.branch='Sword';
     let offer=recruitRegimentSpec(q,3),holder={...regimentEmpty(),owner:q.owner};
-    rivalRecruitHealth(holder,q,unitNames.map((_,k)=>k===3?recruitHealth(k,regimentWholeSoldiers(offer.maxHp,k))*2:0));
+    rivalRecruitHealth(holder,q,unitNames.map((_,k)=>k===3?recruitHealth(k,weightFromHealth(offer.maxHp,k))*2:0));
     check(regimentCount(holder)===2&&regimentsOf(holder).every(r=>Math.abs(r.maxHp-offer.maxHp)<=1&&r.hp===r.maxHp),'rival full typed orders did not use the same enlarged max HP');
     return {bad};
   });
@@ -2209,13 +2195,13 @@ check('troop reserves', async () => {
     await hm.newCampaign(0);
     let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], bad = [];
     sel = a.loc; selectedArmy = a.id;
-    let r=regimentsOf(a)[0],k=r.type; regimentDamage(a,r.id,r.hp*.25); r.xp=40; regimentSyncType(a,k);
-    let snapshot=JSON.stringify(r),up=upkeep(p),garrison=JSON.stringify(p.units),mp=a.mp;
+    let r=regimentsOf(a)[0],k=r.type; regimentDamage(a,r.id,r.hp*.25); r.xp=40; importLegacyType(a,k);
+    let snapshot=JSON.stringify(r),up=upkeep(p),garrison=JSON.stringify(p.regiments),mp=a.mp;
     reserveDeposit(a.id,[r.id]);
     if (!p.reserve||JSON.stringify(regimentsOf(p.reserve)[0])!==snapshot) bad.push('deposit changed regiment identity, HP or XP');
-    if (JSON.stringify(p.units) !== garrison) bad.push('garrison changed');
+    if (JSON.stringify(p.regiments) !== garrison) bad.push('garrison changed');
     if (a.mp !== mp) bad.push('deposit cost movement');
-    if (upkeep(p) - up !== Math.ceil(regimentWholeSoldiers(r.hp,k)*unitPay[k]*.65*.5)) bad.push('reserve pay is not half pay');
+    if (upkeep(p) - up !== Math.ceil(regimentWeight(r)*unitPay[k]*.65*.5)) bad.push('reserve pay is not half pay');
     reserveWithdraw(a.id,[r.id]);
     if (reserveTotal(p) !== 0 || JSON.stringify(regimentsOf(a).find(q=>q.id===r.id))!==snapshot) bad.push('pick-up changed regiment');
     // Mustering and returning survivors also preserves their IDs.
@@ -2270,7 +2256,7 @@ check('lord regiment cap and moves', async () => {
     }
     for(let rank=0;rank<3;rank++){let h={officer:true,officerRank:rank};S.heroes['test officer']=h;if(commandRegimentCap('test officer')!==rank+1)bad.push('officer rank cap')}
     delete S.heroes['test officer'];
-    let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.army>standingGarrison(q));
+    let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&forceWeight(q)>standingGarrison(q));
     if(rival){let ai={...regimentEmpty(),aiOfficer:{officer:true,officerRank:0}};for(let j=0;j<3;j++)regimentAdd(rival,0,100,100,30);
       let prior=new Map(regimentsOf(rival).map(r=>[r.id,JSON.stringify(r)]));aiOfficerFill(ai,rival);aiOfficerFill(ai,rival);
       if(regimentCount(ai)!==1||JSON.stringify(regimentsOf(ai)[0])!==prior.get(regimentsOf(ai)[0]?.id))bad.push('AI officer gained too many or altered a regiment');}
@@ -2312,9 +2298,9 @@ check('drill grounds', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
-    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = a.units.findIndex(n => n >= 20), bad = [];
-    p.b[3] = Math.max(1, p.b[3]); a.mp = 2; S.gold = 5000; veteranPool(a)[k] = 40;
-    let cost = drillCost(a, k), n = a.units[k];
+    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = forceTypeWeights(a).findIndex(n => n >= 20), bad = [];
+    p.b[3] = Math.max(1, p.b[3]); a.mp = 2; S.gold = 5000; setVeteranValue(a,k,40);
+    let cost = drillCost(a, k), n = forceTypeWeights(a)[k];
     if (cost !== Math.ceil(n * 2 * 1.5)) bad.push('cost ' + cost + ' for ' + n + ' Seasoned soldiers');
     sel = a.loc; selectedArmy = a.id;
     if (!/Drill grounds/.test(drillPanel(a))) bad.push('no drill panel');
@@ -2322,7 +2308,7 @@ check('drill grounds', async () => {
     if (veteranPool(a)[k] !== 55 || S.gold !== 5000 - cost || a.mp !== 0) bad.push('after drill xp ' + veteranPool(a)[k] + ' gold ' + S.gold + ' mp ' + a.mp);
     a.mp = 2; if (drillTroops(a.id, k)) bad.push('drilled twice in one season');
     a.drilledTurn = -1; a.mp = 1; if (drillTroops(a.id, k)) bad.push('drilled after moving');
-    a.mp = 2; veteranPool(a)[k] = 95; drillTroops(a.id, k); if (veteranPool(a)[k] !== 100) bad.push('XP cap ' + veteranPool(a)[k]);
+    a.mp = 2; setVeteranValue(a,k,95); drillTroops(a.id, k); if (veteranPool(a)[k] !== 100) bad.push('XP cap ' + veteranPool(a)[k]);
     a.drilledTurn = -1; a.mp = 2; let b = p.b[3]; p.b[3] = 0; if (!/Barracks/.test(drillBlock(a, k))) bad.push('no barracks requirement'); p.b[3] = b;
     return { bad };
   });
@@ -2369,18 +2355,18 @@ check('mercenary companies', async () => {
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
     let cap = playerCapital(), p = S.p[cap], bad = [], lords = Object.values(S.heroes).filter(x => !x.officer).length;
-    p.b[0] = Math.max(2, p.b[0]); S.gold = 5000; let net0 = net(), garrison = JSON.stringify(p.units);
+    p.b[0] = Math.max(2, p.b[0]); S.gold = 5000; let net0 = net(), garrison = JSON.stringify(p.regiments);
     if (!/Grand Company/.test(mercenaryPanel(cap))) bad.push('no hire panel');
     if (!hireMercenaries(cap, 'grand')) bad.push('hire refused: ' + mercHireBlock(cap, 'grand'));
     if (hireMercenaries(cap, 'band')) bad.push('two companies in one season');
     let a = mercArmies()[0], h = S.heroes[a?.commander];
-    if (!a || armySize(a) !== 100 || !h?.officer || officerRankInfo(h).title !== 'General' || a.mp !== 2) bad.push('company ' + JSON.stringify(a?.units) + ' ' + h?.cls);
+    if (!a || forceWeight(a) !== 100 || !h?.officer || officerRankInfo(h).title !== 'General' || a.mp !== 2) bad.push('company ' + JSON.stringify(a?.regiments) + ' ' + h?.cls);
     if (S.gold !== 5000 - 1400) bad.push('gold ' + S.gold);
-    let troopPay = Math.ceil(a.units.reduce((v, n, k) => v + n * unitPay[k], 0) * 2);
+    let troopPay = Math.ceil(forceTypeWeights(a).reduce((v, n, k) => v + n * unitPay[k], 0) * 2);
     if (armyPay(a) !== troopPay) bad.push('pay ' + armyPay(a) + ' expected ' + troopPay);
     if (net0 - net() !== troopPay + 32) bad.push('net change ' + (net0 - net()));
     if (officerUsed() !== 0) bad.push('mercenary captain uses an officer slot');
-    if (JSON.stringify(p.units) !== garrison) bad.push('garrison changed');
+    if (JSON.stringify(p.regiments) !== garrison) bad.push('garrison changed');
     // troops cannot be added or taken away
     let more = [...regimentsOf(a), {id:'extra',type:0}];
     if (regimentCount(a)!==3 || commandRosterAllowed(h.name, regimentsOf(a), more)) bad.push('company can gain troops');
@@ -2454,12 +2440,12 @@ check('recruiting and pay by regiment', async () => {
       if(j===2)p.b[5]=3;
       let n=recruitAmount(p,k),maxHp=Math.round(100*n/unitSize[k]);sizes.push(maxHp);amounts.push(n);
       check(recruitAllowed(p,k),'order '+j+' unavailable');recruit(k);
-      let job=p.training[j];check(job?.i===k&&job.n===n&&job.left===2&&job.regiment?.type===k&&job.regiment.maxHp===maxHp,'queue order '+j);
+      let job=p.training[j];check(job?.i===k&&job.left===2&&job.regiment?.type===k&&job.regiment.maxHp===maxHp,'queue order '+j);
     }
     check(sizes[2]>sizes[0]&&sizes[0]===sizes[1],'Stables bonus did not increase regiment size');
     check(S.gold===gold-3*unitCosts[k],'recruit prices changed');
     // A saved legacy order with only i/n/left still trains as one regiment.
-    delete p.training[1].regiment;
+    p.training[1].n=amounts[1];delete p.training[1].regiment;
     bad.push(...await hm.seasons(1));
     check(p.training.length===3&&p.training.every(j=>j.left===1),'training finished too soon');
     bad.push(...await hm.seasons(1));
@@ -2473,23 +2459,23 @@ check('recruiting and pay by regiment', async () => {
       check(r.maxHp===maxHp&&near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/100)&&near(regimentFood(r),unitSize[k]*r.hp/1200),'wounded regiment not priced by current HP');
       check(upkeep(p)<pay&&food(p)>harvest,'wounded garrison did not cost less pay and food');
       regimentHeal(p,r.id,maxHp);check(upkeep(p)===pay&&food(p)===harvest,'healed garrison did not restore pay and food');
-      let a={owner:0,loc:sel,units:unitNames.map(()=>0),regimentXP:unitNames.map(()=>0)},field=regimentAdd(a,k,100),fieldPay=armyPay(a),rations=armyRations(a);
+      let a={owner:0,loc:sel,...regimentEmpty()},field=regimentAdd(a,k,100),fieldPay=armyPay(a),rations=armyRations(a);
       regimentDamage(a,field.id,60);check(armyPay(a)<fieldPay&&armyRations(a)<rations,'wounded field regiment did not cost less pay and food');
     }
     // Rival batches share the order/completion path, retaining a separate regiment for each order.
-    let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0),holder={units:unitNames.map(()=>0),regimentXP:unitNames.map(()=>0)},n=recruitAmount(rival,k);
-    rivalRecruitRegiments(holder,rival,unitNames.map((_,i)=>i===k?n*2+7:0));
+    let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0),holder={...regimentEmpty()},n=recruitAmount(rival,k);
+    rivalRecruitHealth(holder,rival,unitNames.map((_,i)=>i===k?recruitHealth(k,n*2+7):0));
     check(holder.regiments.length===3&&holder.regiments.every(r=>r.hp===r.maxHp)&&holder.regiments[2].maxHp===Math.round(700/unitSize[k]),'rival typed orders not kept separate');
     // Recruit repeated fractional-HP orders without changing the paid soldier total or
     // creating extra regiments. The AI's flat payroll uses whole soldiers at current HP.
-    let repeat={units:unitNames.map(()=>0),regimentXP:unitNames.map(()=>0)};
-    for(let j=0;j<12;j++)rivalRecruitRegiments(repeat,rival,unitNames.map((_,i)=>i===k?8:0));
-    check(repeat.units[k]===96&&rivalPaidSoldiers(repeat)===96,'AI recruitment accumulated rounding drift');
+    let repeat={...regimentEmpty()};
+    for(let j=0;j<12;j++)rivalRecruitHealth(repeat,rival,unitNames.map((_,i)=>i===k?recruitHealth(k,8):0));
+    check(forceTypeWeights(repeat)[k]===96&&rivalPaidWeight(repeat)===96,'AI recruitment accumulated rounding drift');
     check(repeat.regiments.length===12&&repeat.regiments.every(r=>r.hp===r.maxHp),'AI recruitment created extra/wounded regiments');
     regimentDamage(repeat,repeat.regiments[0].id,repeat.regiments[0].hp);
-    check(rivalPaidSoldiers(repeat)===88,'AI payroll did not decrease with lost health');
+    check(rivalPaidWeight(repeat)===88,'AI payroll did not decrease with lost health');
     // A ledger read on a holder with a legacy count edit is a projection, not a mutation.
-    holder.units[k]++;let snapshot=JSON.stringify(holder),serial=S.regimentSerial;regimentPayroll(holder);regimentRations(holder);
+    let snapshot=JSON.stringify(holder),serial=S.regimentSerial;regimentPayroll(holder);regimentRations(holder);
     check(JSON.stringify(holder)===snapshot&&S.regimentSerial===serial,'economy read changed regiments or serial');
     bad.push(...hm.regimentProblems().slice(0,10));
     return { bad, sizes, amounts };
@@ -2561,10 +2547,10 @@ check('army strength from regiments', async () => {
     drawAiSeed=()=>(S.turn*7907+13)%99991+1;render=()=>{};
     let bad=[],samples=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
     // Verbatim pre-ticket count formula, including all bonuses and traits.
-    const oldPower=(a,vs=null)=>arsenalPower(a.owner)*a.units.reduce((v,n,i)=>v+n*cultureUnitPower(a.owner,i)*veteranAttack(veteranValue(a,i))/Math.sqrt(veteranArmor(veteranValue(a,i))),0)*(.65+a.morale/250)*(1+Math.min(.3,a.xp/300))*(.7+a.supply*.003)*heroAttack(a)*statOfficerPower(a)*sitePower(a)*eliteBonus(a)*(1+combinedArms(a.units).bonus)/Math.sqrt(1-armyDiscipline(a,'Warden')*.04)*lordTraitPower(a,vs);
+    const oldPower=(a,vs=null)=>arsenalPower(a.owner)*forceTypeWeights(a).reduce((v,n,i)=>v+n*cultureUnitPower(a.owner,i)*veteranAttack(veteranValue(a,i))/Math.sqrt(veteranArmor(veteranValue(a,i))),0)*(.65+a.morale/250)*(1+Math.min(.3,a.xp/300))*(.7+a.supply*.003)*heroAttack(a)*statOfficerPower(a)*sitePower(a)*eliteBonus(a)*(1+combinedArms(forceTypeWeights(a)).bonus)/Math.sqrt(1-armyDiscipline(a,'Warden')*.04)*lordTraitPower(a,vs);
     for(let season=0;season<20;season++){
-      bad.push(...await hm.seasons(1));let armies=S.armies.filter(a=>armySize(a)>=10).sort((a,b)=>a.owner-b.owner||a.id-b.id);
-      for(let offset of [0,Math.floor(armies.length/2)]){let a=armies[(season*7+offset)%armies.length],old=oldPower(a),now=armyPower(a),diff=Math.abs(now-old)/Math.max(1e-9,old);samples.push({season:S.turn,id:a.id,owner:a.owner,soldiers:armySize(a),old:+old.toFixed(3),now:+now.toFixed(3),delta:+(diff*100).toFixed(3)});q(diff<=.05,'season '+S.turn+' army '+a.id+' strength delta '+(diff*100).toFixed(3)+'%')}
+      bad.push(...await hm.seasons(1));let armies=S.armies.filter(a=>forceWeight(a)>=10).sort((a,b)=>a.owner-b.owner||a.id-b.id);
+      for(let offset of [0,Math.floor(armies.length/2)]){let a=armies[(season*7+offset)%armies.length],old=oldPower(a),now=armyPower(a),diff=Math.abs(now-old)/Math.max(1e-9,old);samples.push({season:S.turn,id:a.id,owner:a.owner,soldiers:forceWeight(a),old:+old.toFixed(3),now:+now.toFixed(3),delta:+(diff*100).toFixed(3)});q(diff<=.05,'season '+S.turn+' army '+a.id+' strength delta '+(diff*100).toFixed(3)+'%')}
     }
     let mean=samples.reduce((v,x)=>v+x.delta,0)/Math.max(1,samples.length);q(mean<=1,'mean strength change '+mean.toFixed(3)+'% is over 1%');
     // Two regiments of the same type with different XP: verify each factor rather than the old average.
@@ -2575,10 +2561,10 @@ check('army strength from regiments', async () => {
     q(typeof balancedArmyStrength==='undefined','the temporary strength guard is still there');
     let snap=JSON.stringify(a),serial=S.regimentSerial;armyStrength(a);combinedArms(regimentsOf(a));q(snap===JSON.stringify(a)&&serial===S.regimentSerial,'strength read mutated holder');
     armyLoss(a,12);q(regimentsOf(a).length===1&&regimentsOf(a)[0].id===alive&&!regimentsOf(a).some(x=>x.id===dead)&&regimentsOf(a)[0].xp===10,'casualties did not remove weaker regiment first, or changed surviving ID/XP');
-    q(armySize(a)===36,'casualties changed compatible count: '+armySize(a));
-    let i=S.p.findIndex(p=>p.owner===NEUTRAL&&p.army>0),p=S.p[i],ids=regimentsOf(p).map(r=>r.id),before=defenseCount(i);
-    defenseLoss(i,Math.min(5,before));q(defenseCount(i)===Math.max(0,before-5),'garrison casualty count changed');q(regimentsOf(p).every(r=>ids.includes(r.id)),'garrison loss created a regiment');
-    clearRegimentRoster(p);q(!regimentCount(p)&&p.army===0,'destroyed garrison survived');
+    q(forceWeight(a)===36,'casualties changed compatible count: '+forceWeight(a));
+    let i=S.p.findIndex(p=>p.owner===NEUTRAL&&forceWeight(p)>0),p=S.p[i],ids=regimentsOf(p).map(r=>r.id),before=defenseWeight(i);
+    defenseLoss(i,Math.min(5,before));q(defenseWeight(i)===Math.max(0,before-5),'garrison casualty count changed');q(regimentsOf(p).every(r=>ids.includes(r.id)),'garrison loss created a regiment');
+    clearRegimentRoster(p);q(!regimentCount(p)&&forceWeight(p)===0,'destroyed garrison survived');
     // Field auto-resolve stock loss and the same exact member IDs on tactical return.
     let t={fighterVersion:1,officerAuto:true,units:[{side:0,id:'weak',type:0,n:20,max:100,regimentId:'r1',regimentStartHp:20,regimentHolder:1},{side:0,id:'strong',type:0,n:100,max:100,regimentId:'r2',regimentStartHp:100,regimentHolder:1},{side:1,id:'foe',type:0,n:100,max:100,regimentId:'r3',regimentStartHp:100,regimentHolder:2}]};
     autoBattleRegimentCasualties(t,true,.75,.15);
@@ -2729,14 +2715,14 @@ check('AI spends like the player', async () => {
     if (key === 'arsenal' && arsenalPower(h) <= 1) bad.push('AI arsenal has no effect');
     // mercenaries: at war with a castle under threat
     let castle = L.find(i => isCapital(i)); S.p[castle].b[0] = Math.max(2, S.p[castle].b[0]); S.relations[h] = 'War'; S.pacts[h] = 0; delete kingdomState().playerTruce[h];
-    let j = neighbors(castle)[0]; S.armies.push({ id: S.nextArmy++, owner: 0, loc: j, commander: 'Mark', name: 'test host', units: [2000, 0, 0, 0, 0, 0, 0], regimentXP: [0, 0, 0, 0, 0, 0, 0], morale: 90, xp: 0, mp: 2, supply: 100 });
+    let j = neighbors(castle)[0]; S.armies.push({ id: S.nextArmy++, owner: 0, loc: j, commander: 'Mark', name: 'test host', regiments:legacyRosterFromWeights([2000,0,0,0,0,0,0]), morale: 90, xp: 0, mp: 2, supply: 100 });
     S.rivalTreasury[h] = 5000; aiMercSeason(h, L); let merc = S.armies.find(a => a.owner === h && a.mercenary);
     if (!merc || !merc.aiOfficer || S.rivalTreasury[h] !== 5000 - mercCompany(merc.mercenary.company).cost) bad.push('AI did not hire mercenaries');
-    if (merc) { let before = armySize(merc); aiOfficerFill(merc, S.p[merc.loc]); if (armySize(merc) !== before) bad.push('AI company refilled from the garrison'); S.turn = merc.mercenary.until; aiMercSeason(h, L); if (S.armies.includes(merc)) bad.push('AI company stayed past its contract'); S.turn = 0 }
+    if (merc) { let before = forceWeight(merc); aiOfficerFill(merc, S.p[merc.loc]); if (forceWeight(merc) !== before) bad.push('AI company refilled from the garrison'); S.turn = merc.mercenary.until; aiMercSeason(h, L); if (S.armies.includes(merc)) bad.push('AI company stayed past its contract'); S.turn = 0 }
     S.armies = S.armies.filter(a => a.name !== 'test host');
     // drilling
-    let army = S.armies.find(a => a.owner === h && !a.mercenary && armySize(a) && S.p[a.loc].owner === h);
-    if (army) { S.p[army.loc].b[3] = Math.max(1, S.p[army.loc].b[3]); let k = army.units.indexOf(Math.max(...army.units)), xp = veteranPool(army)[k] || 0; S.rivalTreasury[h] = 5000; aiDrillSeason(h); if ((veteranPool(army)[k] || 0) !== Math.min(100, xp + 15)) bad.push('AI did not drill') }
+    let army = S.armies.find(a => a.owner === h && !a.mercenary && forceWeight(a) && S.p[a.loc].owner === h);
+    if (army) { S.p[army.loc].b[3] = Math.max(1, S.p[army.loc].b[3]); let k = forceTypeWeights(army).indexOf(Math.max(...forceTypeWeights(army))), xp = veteranPool(army)[k] || 0; S.rivalTreasury[h] = 5000; aiDrillSeason(h); if ((veteranPool(army)[k] || 0) !== Math.min(100, xp + 15)) bad.push('AI did not drill') }
     // gear
     let seat = aiSeat(h, L); S.p[seat].b[4] = 6; let lord = rivalLordsOf(h)[0], atk = lord.attack; S.rivalTreasury[h] = 9000; aiGearSeason(h, L);
     if (lord.attack !== atk + 2 || lord.gear.weapon !== 1) bad.push('AI lord did not buy a weapon');
@@ -2831,7 +2817,7 @@ check('wizard advisor', async () => {
     if (!document.querySelector('.advisorTile')) bad.push('council advisor tile missing');
     openAdvisorSettings(); click('Skip lessons'); await hm.confirm(); await hm.wait(200);
     if (!advisorState().skipped || advisorState().steps.build !== true) bad.push('skip lost completed lessons');
-    closePanel(); S.armies.find(x => x.owner === 0).units[0] += 4000; render(); await hm.wait(200);
+    closePanel(); {let a=S.armies.find(x=>x.owner===0);hm.setTypeWeight(a,0,forceTypeWeights(a)[0]+4000)}; render(); await hm.wait(200);
     if (net() >= 0 || title() !== 'The treasury is bleeding') bad.push('no warning for negative income: ' + title() + ' (net ' + net() + ')');
     click('Understood'); await hm.wait(200);
     if (title() !== 'The granaries are emptying') bad.push('no warning for food shortfall: ' + title());
@@ -2921,7 +2907,7 @@ check('AI dice reroll on reload', async () => {
     const check = (ok, msg) => { if (!ok) bad.push(msg) };
     await hm.newCampaign(0); try { toggleAdvisor() } catch {}
     await hm.seasons(5);
-    const snapshot = () => JSON.stringify(S.armies.filter(a => a.owner !== 0).map(a => [a.id, a.loc, armySize(a), a.aiIntent]).concat([Object.values(S.aiResearch || {})]));
+    const snapshot = () => JSON.stringify(S.armies.filter(a => a.owner !== 0).map(a => [a.id, a.loc, forceWeight(a), a.aiIntent]).concat([Object.values(S.aiResearch || {})]));
     const play = (seed) => { let keep = globalThis.drawAiSeed; if (seed !== undefined) globalThis.drawAiSeed = () => seed; try { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }); advance(); return snapshot() } finally { globalThis.drawAiSeed = keep; document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }) } };
     for (let k = 0; k < 4 && (pendingDefense() || campaignDepth().council); k++) { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} if (pendingDefense()) await resolveDefense('auto'); await hm.wait(50) }
     document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
@@ -3090,6 +3076,60 @@ check('campaign map edge padding and camera anchors', async () => {
   return result.report.join(', ');
 });
 
+// BP11: a save made before regiments reached the battlefield converts the in-progress
+// battle itself, preserving its position, wounds, round and commanders.
+check('regiment-only migration preserves existing IDs and transfers', async () => {
+  const {ctx,page,problems}=await openGame();
+  const fixture=await page.evaluate(async()=>{
+    await hm.newCampaign(0);let a=lordArmy('Mark'),r=regimentsOf(a)[0];r.hp=47.5;r.xp=83;
+    let p=S.p[a.loc],destination=neighbors(a.loc).find(i=>S.p[i].owner===0)??a.loc;
+    let transfer={id:99,owner:0,origin:a.loc,destination,current:a.loc,lastProcessedTurn:S.turn,regiments:[]};
+    let moving=regimentAdd(transfer,2,123,64.5,41);S.troopTransfers.push(transfer);
+    let old=JSON.parse(JSON.stringify(S));delete old.regimentSchema;
+    for(let h of [...old.p,...old.armies,...old.p.map(p=>p.reserve).filter(Boolean),...old.troopTransfers]){h.units=unitNames.map(()=>0);h.regimentXP=unitNames.map(()=>0)}
+    return {raw:JSON.stringify(old),r:JSON.stringify(r),moving:JSON.stringify(moving),army:a.id};
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));
+  const resumed=await openGame({'metal-v1':fixture.raw,'metal-v1-house-0':fixture.raw});
+  const bad=await resumed.page.evaluate(f=>{let a=S.armies.find(a=>a.id===f.army),t=S.troopTransfers.find(t=>t.id===99),bad=hm.regimentProblems();if(!a?.regiments.some(r=>JSON.stringify(r)===f.r))bad.push('existing regiment HP/XP/ID lost');if(!t?.regiments.some(r=>JSON.stringify(r)===f.moving))bad.push('transfer regiment lost');return bad},fixture);
+  await resumed.ctx.close();expect(!resumed.problems.length,resumed.problems.join(' | '));expect(!bad.length,bad.join(' | '));
+});
+
+check('old battle save converts to regiment health', async () => {
+  const {ctx,page,problems}=await openGame();
+  const fixture=await page.evaluate(async()=>{
+    await hm.newCampaign(0);let a=lordArmy('Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);
+    a.mp=5;sel=a.loc;selectedArmy=a.id;startTactical(target);
+    let t=S.tactical;t.planMode='manual';beginEngagement();
+    let u=t.units.find(u=>u.side===0&&!u.hero&&u.regimentId);u.n*=.65;
+    let old=JSON.parse(JSON.stringify(S)),snapshot=old.tactical;
+    // Construct an old-format fixture only; these columns must never be written by a new save.
+    for(let h of [...old.p,...old.armies,...old.p.map(p=>p.reserve).filter(Boolean),...(old.troopTransfers||[])]){
+      let hp=unitNames.map(()=>0),xp=unitNames.map(()=>0);
+      for(let r of h.regiments||[]){hp[r.type]+=r.hp;xp[r.type]+=r.hp*r.xp}
+      h.units=hp.map((n,k)=>weightFromHealth(n,k));h.regimentXP=hp.map((n,k)=>n?Math.round(xp[k]/n):0);
+      if(Array.isArray(h.b))h.army=h.units.reduce((v,n)=>v+n,0);delete h.regiments;
+    }
+    delete old.regimentSchema;delete snapshot.fighterVersion;delete snapshot.planVersion;
+    snapshot.before=snapshot.beforeWeight;delete snapshot.beforeWeight;snapshot.enemyBefore=snapshot.enemyBeforeWeight;delete snapshot.enemyBeforeWeight;
+    let expect=[];
+    for(let v of snapshot.units){if(v.hero||v.brigandLeader)continue;v.n=weightFromHealth(v.n,v.type);v.max=weightFromHealth(v.max,v.type);delete v.regimentId;delete v.regimentHolder;delete v.regimentMembers;delete v.regimentStartHp;
+      expect.push({id:v.id,n:Math.round(recruitHealth(v.type,v.n)),max:Math.round(recruitHealth(v.type,v.max)),x:v.x,y:v.y})}
+    return {raw:JSON.stringify(old),expect,round:t.round};
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));
+  const resumed=await openGame({'metal-v1':fixture.raw,'metal-v1-house-0':fixture.raw});
+  const res=await resumed.page.evaluate(async f=>{
+    let t=S.tactical,bad=hm.regimentProblems();if(!t)return {bad:bad.concat('old battle discarded')};
+    if(t.fighterVersion!==1||t.round!==f.round)bad.push('old battle not converted in place');
+    for(let w of f.expect){let u=t.units.find(u=>u.id===w.id);if(!u||!u.regimentId||u.n!==w.n||u.max!==w.max||u.x!==w.x||u.y!==w.y)bad.push('legacy fighter failed conversion '+w.id)}
+    finishTactical(false,true);if(S.tactical)bad.push('converted battle did not finish');
+    bad.push(...await hm.seasons(1),...hm.regimentProblems());
+    if(S.regimentSchema!==2)bad.push('regiment schema not raised');return {bad};
+  },fixture);
+  await resumed.ctx.close();expect(!resumed.problems.length,resumed.problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
 // ---------- 7. Old saves load with every province owner preserved ----------
 const fixtureDir = path.join(root, 'tests', 'fixtures');
 for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter(f => f.endsWith('.json.gz')).sort() : []) {
@@ -3111,8 +3151,11 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
         if (S.armies.some(a => a.commander === 'Edwin Marlowe')) lords.push('Mordren Hollow (stale army commander)');
       }
       let regiments = hm.regimentProblems(), changedCounts=[];
-      for (let [i,p] of old.p.entries()) if(JSON.stringify(p.units)!==JSON.stringify(S.p[i]?.units)) changedCounts.push(p.name);
-      for (let a of old.armies) if(JSON.stringify(a.units)!==JSON.stringify(S.armies.find(b=>b.id===a.id)?.units)) changedCounts.push(a.name+' ('+a.id+')');
+      // Historical fixture columns are import evidence only. Compare their equivalent type HP
+      // to the imported roster; a fixture already containing IDs retains those IDs/HP.
+      const same=(prior,now)=>{if(!now)return false;if(prior.regiments)return JSON.stringify(prior.regiments)===JSON.stringify(now.regiments);let expected=(prior.units||[]).map((n,k)=>recruitHealth(k,n)),got=regimentTypeHealth(now);return expected.every((hp,k)=>Math.abs(hp-got[k])<1e-7)};
+      for(let [i,p] of old.p.entries())if(!same(p,S.p[i]))changedCounts.push(p.name);
+      for(let a of old.armies)if(!same(a,S.armies.find(b=>b.id===a.id)))changedCounts.push(a.name+' ('+a.id+')');
       let errs = await hm.seasons(1);
       regiments.push(...hm.regimentProblems());
       return { house: S.playerHouse, schema: S.factionSchema, turn: [old.turn, S.turn], moved, lords, errs, regiments, changedCounts };
@@ -3123,7 +3166,7 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
     expect(res.schema === 5, `schema ${res.schema}`);
     expect(!res.moved.length, `province owners changed: ${res.moved.slice(0, 5).join(', ')}`);
     expect(!res.lords.length, `lords lost: ${res.lords.join(', ')}`);
-    expect(!res.changedCounts.length, 'legacy soldier counts changed: '+res.changedCounts.slice(0,8).join(', '));
+    expect(!res.changedCounts.length, 'legacy roster health changed: '+res.changedCounts.slice(0,8).join(', '));
     expect(!res.regiments.length, 'legacy regiment migration: '+res.regiments.slice(0,8).join(' | '));
     expect(!res.errs.length, res.errs.join(' | '));
     return `from v${fx.version}, turn ${res.turn[0]} → ${res.turn[1]}`;
