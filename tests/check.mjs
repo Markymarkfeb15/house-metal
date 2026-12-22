@@ -1269,6 +1269,60 @@ check("battle plans: lord's orders", async () => {
   for (const [k, r] of Object.entries({ a, b, c, d, e, f })) expect(!r.bad.length, k + ': ' + r.bad.join(' | '));
   return a.log.join(', ') + '; budgets 2/3/4 and 1 without a lord; all five orders; the budget survives a reload';
 });
+check('battle plans: battle recap', async () => {
+  const { ctx, page, problems } = await openGame();
+  const shot = name => saveShot(page, name, problems);
+  const a = await page.evaluate(async () => {
+    let bad = [], log = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // 1. The turning point is the round where the share of health swung most, with a moment from that round.
+    let R = { rounds: [{ round: 0, hp: [100, 100] }, { round: 1, hp: [90, 95] }, { round: 2, hp: [60, 90] }, { round: 3, hp: [50, 40] }], moments: [{ round: 2, id: 'regimentLost', text: 'Spearmen are cut down to the last.' }, { round: 3, id: 'enemyCommander', text: 'Their captain is down, and the enemy line wavers.' }] };
+    let tp = bpTurningPoint(R);
+    if (!tp || tp.round !== 3 || tp.toward !== 0 || tp.moment !== R.moments[1].text) bad.push('turning point: ' + JSON.stringify(tp));
+    // 2. A seeded plan battle, skipped to the end, records a recap with a result for every regiment.
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical();
+    bpSetPauseMode('never'); bpLastRecap = null;
+    document.querySelector('.battleEndTurn').click(); let jobs = bpPlanUnits(t).length; await bpSkipToEnd();
+    await waitFor(() => S.tactical !== t && document.getElementById('battleRecap')?.open, 60000);
+    let r = bpLastRecap;
+    if (!r) return { bad: bad.concat(['no recap after the battle']), log };
+    if (!t.recap || t.recap.rounds.length < 2) bad.push('health was not recorded each round: ' + JSON.stringify(t.recap?.rounds));
+    if (r.regiments.length !== jobs || r.regiments.some(g => !BP_RECAP_RESULTS[g.result])) bad.push('not every regiment has a result: ' + JSON.stringify(r.regiments));
+    if (!r.turning || r.turning.round < 1 || r.turning.round > r.rounds) bad.push('turning point round ' + JSON.stringify(r.turning) + ' of ' + r.rounds);
+    if (r.lost[0] < 0 || r.dealt[0] !== r.lost[1]) bad.push('health lost and dealt do not add up');
+    let d = document.getElementById('battleRecap');
+    if (!d?.open) bad.push('the recap card did not open');
+    else {
+      if (!document.getElementById('battleResult').open) bad.push('the result screen should wait under the recap');
+      if (!/TURNING POINT/.test(d.textContent) || !/HEALTH LOST/.test(d.textContent) || !/ORDERS USED/.test(d.textContent)) bad.push('the recap card is missing a part');
+      if (d.querySelectorAll('.bpRecapDetails li').length !== jobs) bad.push('Details does not list every regiment');
+      if (!d.querySelector('.bpRecapSteward')?.hidden) bad.push('the steward line should wait for ticket 24');
+    }
+    log.push(r.regiments.map(g => g.name + ' ' + g.result).join(', ') + '; turning ' + JSON.stringify(r.turning));
+    return { bad, log };
+  });
+  if (!a.bad.length) await shot('ticket22-recap.png');
+  const b = a.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    // Details open, for the second screenshot; then Continue closes the recap and leaves the result screen.
+    let d = document.getElementById('battleRecap'), bad = [];
+    d.querySelector('.bpRecapDetails').open = true; await hm.wait(150);
+    return { bad };
+  });
+  if (!a.bad.length) await shot('ticket22-recap-details.png');
+  const c = a.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let d = document.getElementById('battleRecap'), bad = [];
+    [...d.querySelectorAll('button')].find(b => b.textContent === 'Continue').click(); await hm.wait(100);
+    if (d.open) bad.push('Continue did not close the recap');
+    if (!document.getElementById('battleResult').open) bad.push('the result screen did not stay open');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  for (const [k, r] of Object.entries({ a, b, c })) expect(!r.bad.length, k + ': ' + r.bad.join(' | '));
+  return a.log.join('; ');
+});
+
 check('battle plans: fast battle simulator', async () => {
   const { ctx, page, problems } = await openGame();
   const a = await page.evaluate(async () => {
@@ -2157,6 +2211,59 @@ check('recruiting and pay by regiment', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return 'three Cavalry orders '+res.amounts.join('/')+' soldiers, '+res.sizes.join('/')+' max HP';
+});
+
+// ---------- BP-07. Seasonal healing, permanent losses and recovery retinues ----------
+check('regiment seasonal healing', async () => {
+  const { ctx, page, problems } = await openGame();
+  const bad = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad=[],check=(ok,msg)=>{if(!ok)bad.push(msg)},a=lordArmy('Mark'),castle=playerCapital(),field=S.p.findIndex((p,i)=>p.owner===0&&!isCapital(i)),hostile=S.p.findIndex(p=>p.owner!==0);
+    let k=regimentsOf(a)[0].type,r=regimentAdd(a,k,120,15,37),dead=regimentAdd(a,k,100,20,0);
+    regimentDamage(a,dead.id,20);a.loc=field;a.supply=100;S.food=1000;let gold=S.gold,foodBefore=S.food;
+    let g=regimentAdd(S.p[field],k,100,25,45),reserve=reservePool(S.p[field]),rr=regimentAdd(reserve,k,100,30,20);
+    healCampaignRegiments();
+    check(r.hp===35&&g.hp===45&&rr.hp===50,'friendly field: army, garrison or reserve did not heal 20');
+    check(r.xp===37&&g.xp===45&&rr.xp===20,'healing changed XP');
+    a.loc=castle;healCampaignRegiments();check(r.hp===75,'castle did not heal 40');
+    healCampaignRegiments();healCampaignRegiments();check(r.hp===120&&r.maxHp===120,'healing exceeded enlarged max HP');
+    check(!regimentsOf(a).some(q=>q.id===dead.id),'destroyed ID returned');
+    check(S.gold===gold&&S.food===foodBefore,'healing charged gold or food');
+    regimentDamage(a,r.id,80);a.supply=0;healCampaignRegiments();check(r.hp===40,'no-supply army healed');
+    a.supply=100;a.loc=hostile;healCampaignRegiments();check(r.hp===40,'hostile-land army healed');
+    a.loc=castle;let cg=regimentAdd(S.p[castle],k,100,15,19);S.sieges.push({target:castle,armyId:-1});healCampaignRegiments();
+    check(r.hp===40&&cg.hp===15,'besieged province healed');S.sieges.pop();
+    S.sieges.push({target:hostile,armyId:a.id});healCampaignRegiments();check(r.hp===40,'army conducting a siege healed');S.sieges.pop();
+    S.food=0;regimentDamage(S.p[field],g.id,30);let before=g.hp;healCampaignRegiments();check(g.hp===before,'unsupplied garrison healed');S.food=1000;
+    // Standing militia replacement is a newly enlisted regiment, not a resurrection or extra healing.
+    let p=S.p[field],destroyed=regimentsOf(p).map(q=>q.id);for(let id of destroyed)regimentRemove(p,id);
+    let added=refillStandingGarrison(p);check(added>0&&regimentsOf(p).every(q=>!destroyed.includes(q.id)&&q.hp===q.maxHp),'local recruitment did not create distinct fresh regiments');
+    // Run a real season: a supplied army that stays at a castle gains exactly 40 HP once.
+    regimentDamage(a,r.id,r.hp-10);for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';let errors=await hm.seasons(1);
+    check(errors.length===0,'season errors: '+errors.join(', '));check(r.hp===50,'season did not heal exactly once: '+r.hp);
+    // Serious defeat grants one contingent only after recovery, only when no regiment survived.
+    let lord=S.heroes.Mark;defeatHero('Mark',castle);for(let q of regimentsOf(a).slice())regimentRemove(a,q.id);S.armies=S.armies.filter(b=>b!==a);
+    recoverLordContingent(lord,0);check(!lordArmy('Mark'),'recovery retinue granted before recovery ended');
+    lord.recoverUntil=S.turn;S.sieges.push({target:castle,armyId:-1});
+    // Existing safe-return search can pick another site; use a surviving empty army to test the blocked site.
+    S.armies.push(a);recoverLordContingent(lord,0);check(regimentCount(a)===0&&lord.recoveryContingentPending,'besieged recovery granted');S.sieges.pop();
+    S.armies=S.armies.filter(b=>b!==a);recoverLordContingent(lord,0);a=lordArmy('Mark');let rs=regimentsOf(a);check(rs.length===1&&rs[0].hp===50&&rs[0].maxHp===100&&rs[0].type===recoveryContingentType(0),'player recovery was not one half-health house regiment');
+    let id=rs[0]?.id;recoverLordContingent(lord,0);check(regimentCount(a)===1&&regimentsOf(a)[0].id===id,'repeat recovery duplicated a regiment');
+    regimentDamage(a,id,45);lord.recoveryContingentPending=true;recoverLordContingent(lord,0);check(regimentCount(a)===1&&regimentsOf(a)[0].hp===5&&!lord.recoveryContingentPending,'surviving wounded lord received an extra regiment');
+    let rival=S.armies.find(b=>b.owner>0&&b.owner<NEUTRAL&&b.lordId&&recoverySafeProvince(b.loc,b.owner)),l=rival&&rivalLordFor(rival);
+    if(!l)bad.push('no safe rival lord for recovery test');else{for(let q of regimentsOf(rival).slice())regimentRemove(rival,q.id);l.recoveryContingentPending=true;l.recoverUntil=S.turn;l.capturedUntil=S.turn+1;recoverLordContingent(l,rival.owner);check(regimentCount(rival)===0,'captured rival received a recovery regiment');l.capturedUntil=0;recoverLordContingent(l,rival.owner);
+      let r=regimentsOf(rival);check(r.length===1&&r[0].hp===50&&r[0].maxHp===100&&r[0].type===recoveryContingentType(rival.owner),'rival recovery differs from player');}
+    // A new recovery regiment does not also receive the healing for the season that just ended.
+    for(let q of regimentsOf(a).slice())regimentRemove(a,q.id);S.armies=S.armies.filter(b=>b!==a);
+    lord.recoveryContingentPending=true;lord.recoverUntil=S.turn+1;lord.home=castle;
+    errors=await hm.seasons(1);let returned=lordArmy('Mark');
+    check(!errors.length&&returned&&regimentCount(returned)===1&&regimentsOf(returned)[0].hp===50,'new recovery regiment gained same-season healing');
+    bad.push(...hm.regimentProblems().slice(0,10));return bad;
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!bad.length, bad.join(' | '));
+  return '20/40 HP, max cap, no-supply/siege/hostile blocks, permanent losses, both recovery paths';
 });
 
 // ---------- 13. Gold balance: the v0.104.57 rebalance stays in place ----------
