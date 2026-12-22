@@ -37,6 +37,15 @@ const URL_BASE = `http://127.0.0.1:${server.address().port}/index.html`;
 const browser = await playwright.chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
 
 // Every check gets a fresh browser context (empty storage). Page errors and native dialogs fail the check.
+// Saves a 430x900 screenshot to tests/out (kept as the "screenshots" artifact on GitHub). On GitHub it also prints a small JPEG copy
+// to the log as one "SCREENSHOT <name> <base64>" line, so the picture can be read back without downloading the artifact.
+async function saveShot(page, name, problems) {
+  try {
+    fs.mkdirSync(path.join(root, 'tests', 'out'), { recursive: true });
+    await page.screenshot({ path: path.join(root, 'tests', 'out', name) });
+    if (process.env.GITHUB_ACTIONS) console.log('SCREENSHOT ' + name.replace(/\.png$/, '.jpg') + ' ' + (await page.screenshot({ type: 'jpeg', quality: 70 })).toString('base64'));
+  } catch (e) { problems.push('screenshot ' + name + ': ' + e.message) }
+}
 async function openGame(seed) {
   const ctx = await browser.newContext({ viewport: { width: 430, height: 900 } });
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
@@ -946,6 +955,7 @@ check('battle plans: watch mode', async () => {
     const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
     await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
     if (bpTutorialBattle()) bad.push('the test campaign should not be in Orrin\'s lessons');
+    bpSetPauseMode('never');
     const base = JSON.stringify(S);
     const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
     let outcome = null; const realFinish = finishTactical;
@@ -1008,6 +1018,111 @@ check('battle plans: watch mode', async () => {
   expect(!first.bad.length, first.bad.join(' | '));
   expect(!second.bad.length, second.bad.join(' | '));
   return '4x to the end, Skip matches, direct command, paused across a reload';
+});
+check('battle plans: key moments', async () => {
+  const { ctx, page, problems } = await openGame();
+  const shot = name => saveShot(page, name, problems);
+  const first = await page.evaluate(async () => {
+    let bad = [], log = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    const base = JSON.stringify(S); window.__t20base = base;
+    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
+    // 1. Every text stays under 70 characters, even filled with long names.
+    const long = { u: 'Veteran Crossbowmen', lord: 'Sir Aldric Ironhand', v: 'Veteran Crossbowmen', place: 'the high ground', plan: 'Hold the centre and strike the flank' };
+    let texts = [];
+    for (let [k, v] of Object.entries(BP_MOMENT_TEXT)) { if (k === 'log') texts.push(...Object.values(v)); else texts.push(...v) }
+    for (let x of texts) { let f = bpFill(x, long); if (f.length >= 70) bad.push('text too long (' + f.length + '): ' + f); if (/\{\w+\}/.test(f)) bad.push('text left a blank: ' + f) }
+    log.push(texts.length + ' texts');
+    // 2. Each banner, in a set-up battle, with every moment on.
+    let t = start(); beginEngagement(); bpSetPauseMode('all');
+    if (localStorage.getItem('hm-battle-pause') !== 'all') bad.push('the pause setting was not remembered on the device');
+    bpWatch.running = true;
+    try {
+      bpScanMoments(t);
+      if (t.bpMoments.queue.length) bad.push('a banner at the very start: ' + t.bpMoments.queue[0].id);
+      let lord = bpPlanLord(t), mine = t.units.filter(u => u.side === 0 && !u.hero && u.n > 0), foes = t.units.filter(u => u.side === 1 && !u.hero && u.n > 0);
+      if (!lord || mine.length < 3 || foes.length < 2) return { bad: bad.concat(['the test battle needs a lord, 3 regiments and 2 enemy regiments']), log };
+      if (t.bpMoments.cmd == null) t.bpMoments.cmd = foes[1].id;
+      const expect = (id, set) => { set(); let hit = bpScanMoments(t), m = t.bpMoments.queue.find(m => m.id === id); if (!hit || !m) bad.push(id + ' raised no banner'); else if (!t.log.includes(m.text)) bad.push(id + ' was not written to the log'); t.bpMoments.queue = [] };
+      expect('lordHalf', () => { lord.n = lord.max * .4 });
+      expect('regimentBreaks', () => { mine[0].routed = true });
+      expect('regimentLost', () => { mine[1].n = 0 });
+      expect('firstEnemy', () => { foes[0].n = 0 });
+      expect('enemyCommander', () => { t.units.find(u => u.id === t.bpMoments.cmd).n = 0 });
+      expect('enemyReserve', () => { t.units.find(u => u.side === 1 && u.n > 0).reserveArrivedRound = t.round });
+      expect('yourReserve', () => { t.playerPlan.jobs[mine[2].id] = { ...t.playerPlan.jobs[mine[2].id], job: 'reserve', round: t.round } });
+      expect('objectiveOurs', () => { t.objectives = t.objectives || {}; t.objectives['9,9'] = 0 });
+      expect('objectiveTheirs', () => { t.objectives['9,9'] = 1 });
+      expect('lordDown', () => { lord.n = 0 });
+      // Each moment shows once per battle for each unit.
+      let n = t.log.length; if (bpScanMoments(t) || t.log.length !== n) bad.push('a moment showed twice');
+      // The enemy changing its plan goes in the log only.
+      t.enemyPlanSummary = 'Plan A'; bpScanMoments(t); t.enemyPlanSummary = 'Plan B';
+      if (bpScanMoments(t) || t.bpMoments.queue.length) bad.push('the enemy changing plan paused the battle');
+      if (!t.log.includes('The enemy changes its plan: Plan B.')) bad.push('the enemy plan change was not logged');
+      // Big ones (the default): a broken regiment is logged but does not pause; the lord does.
+      t = start(); beginEngagement(); bpSetPauseMode('big'); bpScanMoments(t);
+      mine = t.units.filter(u => u.side === 0 && !u.hero && u.n > 0); lord = bpPlanLord(t); mine[0].routed = true;
+      if (bpScanMoments(t)) bad.push('Big ones paused for a broken regiment');
+      if (!t.log.includes(bpFill(BP_MOMENT_TEXT.regimentBreaks[1], { u: battleUnitName(mine[0]) }))) bad.push('the broken regiment was not logged');
+      lord.n = lord.max * .4; if (!bpScanMoments(t)) bad.push('Big ones did not pause for the lord');
+      // Never: logged, no pause.
+      t = start(); beginEngagement(); bpSetPauseMode('never'); bpScanMoments(t); lord = bpPlanLord(t); lord.n = lord.max * .4;
+      if (bpScanMoments(t) || t.bpMoments.queue.length) bad.push('Never still paused');
+      if (!t.log.some(l => l.includes('bleeds'))) bad.push('Never did not log the moment');
+    } finally { bpWatch.running = false }
+    // 3. A watched battle stops on a banner: the lord is hurt when the battle begins.
+    bpSetPauseMode('big'); bpSetSpeed(4); t = start(); window.__t20 = t;
+    document.querySelector('.battleEndTurn').click(); let lord = bpPlanLord(t); lord.n = lord.max * .4;
+    await waitFor(() => !bpWatch.running || S.tactical !== t, 60000);
+    let b = document.getElementById('battleMomentBanner');
+    if (S.tactical !== t) bad.push('the battle ended instead of showing the banner');
+    else if (!b || b.hidden || b.dataset.moment !== 'lordHalf') bad.push('no banner for the wounded lord: ' + (b && b.dataset.moment));
+    else if (![...b.querySelectorAll('button')].some(x => x.textContent === 'Continue')) bad.push('the banner has no Continue');
+    if (b && !b.textContent.includes(lord.hero)) bad.push('the banner does not name the lord');
+    return { bad, log, banner: b && b.textContent };
+  });
+  if (!first.bad.length) await shot('ticket20-banner-lord.png');
+  const second = first.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    let t = window.__t20, b = document.getElementById('battleMomentBanner');
+    // Continue plays on; a second banner comes when the enemy reserve takes the field.
+    [...b.querySelectorAll('button')].find(x => x.textContent === 'Continue').click();
+    if (!bpWatch.running) bad.push('Continue did not resume the battle');
+    if (!b.hidden) bad.push('the banner stayed up after Continue');
+    let foe = t.units.find(u => u.side === 1 && u.n > 0 && !u.hero); foe.reserveArrivedRound = t.round;
+    await waitFor(() => !bpWatch.running || S.tactical !== t, 60000);
+    if (S.tactical !== t) bad.push('the battle ended before the second banner');
+    else if (b.hidden || b.dataset.moment !== 'enemyReserve') bad.push('no banner for the enemy reserve: ' + b.dataset.moment);
+    return { bad, banner: b.textContent };
+  });
+  if (!first.bad.length && !second.bad.length) await shot('ticket20-banner-reserve.png');
+  const third = await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // Skip to end: every moment goes in the log, and no banner shows.
+    let base = window.__t20base; S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical();
+    bpSetPauseMode('all'); let shown = 0; const real = bpRenderMomentBanner; bpRenderMomentBanner = (tt, m) => { if (m) shown++; return real(tt, m) };
+    try {
+      document.querySelector('.battleEndTurn').click(); let lord = bpPlanLord(t); lord.n = lord.max * .4;
+      await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000);
+      if (S.tactical === t) bad.push('Skip did not finish the battle');
+      if (shown) bad.push('Skip showed ' + shown + ' banner(s)');
+      if (t.bpMoments?.queue?.length) bad.push('Skip left banners waiting');
+      if (!t.log.some(l => l === bpFill(BP_MOMENT_TEXT.lordHalf[1], { lord: lord.hero }))) bad.push('Skip did not log the wounded lord');
+      let lines = t.log.filter(l => Object.values(BP_MOMENT_TEXT.log).some(x => new RegExp('^' + x.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\\{|\\\}/g, '').replace(/\{\w+\}/g, '.+') + '$').test(l)));
+      if (!lines.length) bad.push('no job log lines in a whole battle');
+      return { bad, lines: lines.slice(0, 8), moments: t.bpMoments.seen, planChanges: t.log.filter(l => l.startsWith('The enemy changes')).length, rounds: t.round };
+    } finally { bpRenderMomentBanner = real }
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!first.bad.length, first.bad.join(' | '));
+  expect(!second.bad.length, second.bad.join(' | '));
+  expect(!third.bad.length, third.bad.join(' | '));
+  return first.log.join(', ') + '; banners: ' + JSON.stringify(first.banner) + ', ' + JSON.stringify(second.banner) + '; skip logged ' + third.moments.length + ' moments and ' + third.lines.length + ' job lines';
 });
 
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
