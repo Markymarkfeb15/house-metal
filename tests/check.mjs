@@ -1799,15 +1799,20 @@ check('troop reserves', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
-    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = a.units.findIndex(n => n >= 20), bad = [];
-    sel = a.loc; selectedArmy = a.id; veteranPool(a)[k] = 40; let up = upkeep(p), garrison = JSON.stringify(p.units), mp = a.mp;
-    reserveDeposit(a.id, k, 20);
-    if (p.reserve?.units[k] !== 20 || p.reserve.regimentXP[k] !== 40) bad.push('deposit lost troops or XP');
+    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], bad = [];
+    sel = a.loc; selectedArmy = a.id;
+    let r=regimentsOf(a)[0],k=r.type; regimentDamage(a,r.id,r.hp*.25); r.xp=40; regimentSyncType(a,k);
+    let snapshot=JSON.stringify(r),up=upkeep(p),garrison=JSON.stringify(p.units),mp=a.mp;
+    reserveDeposit(a.id,[r.id]);
+    if (!p.reserve||JSON.stringify(regimentsOf(p.reserve)[0])!==snapshot) bad.push('deposit changed regiment identity, HP or XP');
     if (JSON.stringify(p.units) !== garrison) bad.push('garrison changed');
     if (a.mp !== mp) bad.push('deposit cost movement');
-    if (upkeep(p) - up !== Math.ceil(20 * unitPay[k] * .65 * .5)) bad.push('reserve pay is not half pay');
-    reserveWithdraw(a.id, k, 20);
-    if (reserveTotal(p) !== 0 || veteranPool(a)[k] !== 40) bad.push('pick-up lost XP');
+    if (upkeep(p) - up !== Math.ceil(regimentWholeSoldiers(r.hp,k)*unitPay[k]*.65*.5)) bad.push('reserve pay is not half pay');
+    reserveWithdraw(a.id,[r.id]);
+    if (reserveTotal(p) !== 0 || JSON.stringify(regimentsOf(a).find(q=>q.id===r.id))!==snapshot) bad.push('pick-up changed regiment');
+    // Mustering and returning survivors also preserves their IDs.
+    reserveDeposit(a.id,[r.id]); musterReserves(a.loc); reserveSweep();
+    if(!p.reserve||JSON.stringify(regimentsOf(p.reserve).find(q=>q.id===r.id))!==snapshot) bad.push('defending reserve changed regiment');
     return { bad };
   });
   await ctx.close();
@@ -1815,31 +1820,60 @@ check('troop reserves', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
-// ---------- 7. Lords lead at most 150 + 25 soldiers per Leadership point ----------
-check('lord soldier cap', async () => {
+// ---------- BP-06. Regiment limits and identity-preserving transfers ----------
+check('lord regiment cap and moves', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
-    let a = S.armies.find(x => x.owner === 0 && x.commander === 'Mark'), p = S.p[a.loc], k = a.units.findIndex(n => n >= 20), bad = [];
-    let cap = commandSoldierCap('Mark'), lead = heroStats(S.heroes.Mark)[4];
-    if (cap !== 150 + 25 * lead) bad.push('cap ' + cap + ' for Leadership ' + lead);
-    let to = n => a.units.map((v, i) => i === k ? v + n : v), room = cap - armySize(a);
-    if (!commandRosterAllowed('Mark', a.units, to(room))) bad.push('cannot fill to the cap');
-    if (commandRosterAllowed('Mark', a.units, to(room + 1))) bad.push('can exceed the cap');
-    let big = to(cap);
-    if (!commandRosterAllowed('Mark', big, a.units) || commandRosterAllowed('Mark', big, big.map((v, i) => i === k ? v + 1 : v))) bad.push('oversized army rule');
-    if (fitCommandRoster('Mark', big, big).reduce((v, n) => v + n, 0) !== big.reduce((v, n) => v + n, 0)) bad.push('fitting an oversized army cut troops');
-    // a reserve pick-up stops at the cap and leaves the rest in the reserve
-    sel = a.loc; selectedArmy = a.id; reserveAdd(p, unitNames.map((_, j) => j === k ? room + 30 : 0), unitNames.map(() => 0));
-    reserveWithdraw(a.id, k, room + 30); await hm.confirm(); p = S.p[a.loc];
-    if (armySize(a) !== cap || p.reserve?.units[k] !== 30) bad.push('reserve pick-up: army ' + armySize(a) + '/' + cap + ', left ' + p.reserve?.units[k]);
-    document.querySelectorAll('dialog[open]').forEach(d => d.close());
-    return { bad, cap };
+    let a = lordArmy('Mark'), p = S.p[a.loc], k = regimentsOf(a)[0].type, bad=[];
+    let cap=commandRegimentCap('Mark'),lead=heroStats(S.heroes.Mark)[4];
+    if(cap!==4+Math.floor(lead/2))bad.push('wrong Leadership cap');
+    // Keep legacy oversize armies unchanged, then fill a test roster to precisely the limit.
+    let old=regimentsOf(a).slice();
+    if(!regimentRosterAllowed('Mark',old,old))bad.push('existing army cannot retain its regiments');
+    for(let r of old.slice(1))regimentMove(a,p,r.id);
+    for(let j=regimentCount(a);j<cap;j++){let r=regimentAdd(p,k);regimentMove(p,a,r.id)}
+    let r=regimentAdd(p,k,100,65,37),snapshot=JSON.stringify(r);
+    if(regimentCanReceive(a,[r]))bad.push('lord can exceed regiment cap');
+    // Exercise the real reserve and retinue orders, not just their shared helper.
+    regimentMove(p,reservePool(p),r.id);
+    if(reserveWithdraw(a.id,[r.id])||!regimentsOf(p.reserve).some(q=>q.id===r.id))bad.push('at-cap reserve gain was not blocked');
+    await hm.confirm();
+    regimentMove(p.reserve,p,r.id);delete p.reserve;
+    sel=a.loc;selectedArmy=a.id;openRetinue('Mark');
+    if(!retinueDraft||setRetinue(r.id,true))bad.push('at-cap retinue gain was not blocked');
+    await hm.confirm();retinueDraft=null;closePanel();
+    if(regimentRosterAllowed('Mark',[...regimentsOf(a),r],[...regimentsOf(a),r,regimentAdd(p,k)]))bad.push('oversized army can accept more');
+    let a0=regimentsOf(a)[0];regimentMove(a,p,a0.id);
+    if(!regimentCanReceive(a,[r]))bad.push('room not freed after returning a regiment');
+    regimentMove(p,a,r.id);
+    if(JSON.stringify(regimentsOf(a).find(q=>q.id===r.id))!==snapshot)bad.push('whole move altered ID/HP/XP');
+    // Send a whole regiment over a friendly route and save/reload it in transit.
+    let origin=a.loc,dest=transferNeighbors(origin).find(j=>S.p[j].owner===0&&!transferProvinceBlock(j)&&!transferOrderRoute(origin,j).reason);
+    if(dest===undefined){dest=transferNeighbors(origin)[0];S.p[dest].owner=0;S.p[dest].occupiedUntil=0;S.sieges=S.sieges.filter(z=>z.target!==dest);S.armies=S.armies.filter(v=>v.loc!==dest||v.owner===0)}
+    let sent=regimentAdd(p,k,100,61,29),expected=JSON.stringify(sent);
+    let t=dispatchTroopTransfer(origin,dest,[sent.id]);
+    if(t.reason)bad.push('dispatch failed: '+t.reason);
+    else{
+      if(JSON.stringify(regimentsOf(t.transfer)[0])!==expected)bad.push('transit changed regiment');
+      save();let raw=JSON.parse(JSON.stringify(S));S=raw;regimentMigration();
+      for(let i=0;i<8&&S.troopTransfers.some(q=>q.id===t.transfer.id);i++){S.turn++;transferSeason()}
+      if(JSON.stringify(regimentsOf(S.p[dest]).find(q=>q.id===sent.id))!==expected)bad.push('arrival changed regiment');
+    }
+    for(let rank=0;rank<3;rank++){let h={officer:true,officerRank:rank};S.heroes['test officer']=h;if(commandRegimentCap('test officer')!==rank+1)bad.push('officer rank cap')}
+    delete S.heroes['test officer'];
+    let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.army>standingGarrison(q));
+    if(rival){let ai={...regimentEmpty(),aiOfficer:{officer:true,officerRank:0}};for(let j=0;j<3;j++)regimentAdd(rival,0,100,100,30);
+      let prior=new Map(regimentsOf(rival).map(r=>[r.id,JSON.stringify(r)]));aiOfficerFill(ai,rival);aiOfficerFill(ai,rival);
+      if(regimentCount(ai)!==1||JSON.stringify(regimentsOf(ai)[0])!==prior.get(regimentsOf(ai)[0]?.id))bad.push('AI officer gained too many or altered a regiment');}
+
+    let ids=regimentHolders().flatMap(h=>regimentIds(regimentsOf(h)));if(new Set(ids).size!==ids.length)bad.push('duplicate IDs across holders');
+    return {bad,cap};
   });
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
-  return `Mark leads up to ${res.cap}`;
+  return `Mark leads up to ${res.cap} regiments`;
 });
 
 // ---------- 8. Higher-tier lord gear ----------
@@ -1940,12 +1974,12 @@ check('mercenary companies', async () => {
     if (officerUsed() !== 0) bad.push('mercenary captain uses an officer slot');
     if (JSON.stringify(p.units) !== garrison) bad.push('garrison changed');
     // troops cannot be added or taken away
-    let more = a.units.slice(); more[0] += 1;
-    if (commandRosterAllowed(h.name, a.units, more)) bad.push('company can gain troops');
+    let more = [...regimentsOf(a), {id:'extra',type:0}];
+    if (regimentCount(a)!==3 || commandRosterAllowed(h.name, regimentsOf(a), more)) bad.push('company can gain troops');
     sel = a.loc; selectedArmy = a.id;
     if (!reserveOrderBlock(a)) bad.push('company can use reserves');
     let mark = S.armies.find(x => x.owner === 0 && x.commander === 'Mark');
-    if (mark && transferArmy(a.id, mark.id, 0, 10)) bad.push('company troops moved to a lord');
+    if (mark && transferArmy(a.id, mark.id, [regimentsOf(a)[0].id])) bad.push('company troops moved to a lord');
     // renew, expiry warning and departure
     let until = a.mercenary.until; renewMercenaries(a.id);
     if (a.mercenary.until !== until + 6 || S.gold !== 3600 - 700) bad.push('renew until ' + a.mercenary.until + ' gold ' + S.gold);
