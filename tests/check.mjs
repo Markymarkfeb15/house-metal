@@ -447,6 +447,40 @@ check('campaign victory and defeat', async () => {
 });
 
 // ---------- DEV-043. Arcane studies: battle mages strike harder and train faster ----------
+check('a rival house can be crowned', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0); let bad = [], need = crownNeed();
+    const give = (h, n) => { for (const p of S.p) { if (S.p.filter(q => q.owner === h).length >= n) break; if (p.owner !== 0 && p.owner !== h) p.owner = h } };
+    let h = S.p.find(p => p.owner > 0 && p.owner < NEUTRAL).owner;
+    give(h, need); campaignEndSeason();
+    if (S.rivalCrownClaim?.h !== h) bad.push('no claim at ' + need + ' provinces');
+    if (S.defeated != null) bad.push('defeated on the claim itself');
+    let others = [...Array(NEUTRAL - 1)].map((_, k) => k + 1).filter(g => g !== h && S.p.some(p => p.owner === g));
+    if (others.some(g => !kingdomAtWar(g, h))) bad.push('not every house declared war on the claimant');
+    if (!/claims the crown/.test(crownMenuRow())) bad.push('crown row does not show the claim');
+    if (!S.log.some(m => String(m).includes('claims the crown'))) bad.push('no warning in the log');
+    // Taking one province back below the share ends the claim.
+    S.p.find(p => p.owner === h).owner = NEUTRAL; S.turn++; campaignEndSeason();
+    if (S.rivalCrownClaim) bad.push('claim did not lapse below the share');
+    // A claim held for a full season crowns the rival and ends the campaign.
+    give(h, need); campaignEndSeason(); S.turn++; campaignEndSeason();
+    if (S.rivalCrowned?.h !== h || S.defeated == null) bad.push('rival not crowned after holding a season');
+    render(); await hm.wait(300);
+    let d = document.getElementById('campaignEnd');
+    if (!d?.open || !d.textContent.includes('House ' + houses[h] + ' is crowned')) bad.push('defeat screen: ' + (d?.textContent || '').slice(0, 80));
+    let turn = S.turn; d.close(); advance(); if (S.turn !== turn) bad.push('season ended after the rival was crowned');
+    // Once the player is crowned, no rival can take the crown.
+    await hm.newCampaign(0); S.crowned = S.turn; give(h, need); campaignEndSeason(); S.turn++; campaignEndSeason();
+    if (S.rivalCrownClaim || S.rivalCrowned || S.defeated != null) bad.push('a rival claimed a crown the player already holds');
+    return { bad, house: houses[h] };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  return 'House ' + res.house + ' crowned at ' + 140 + ' provinces';
+});
+
 check('Arcane studies strengthens battle mages', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
