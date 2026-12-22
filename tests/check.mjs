@@ -68,7 +68,7 @@ const HELPERS = `window.hm={
  async newCampaign(h){S.tactical=null;switchCampaign(h,true);await hm.confirm();await hm.wait(900);return S.playerHouse},
  regimentProblems(){let bad=[],ids=new Set();for(let h of [...S.p,...S.armies]){if(!Array.isArray(h.regiments)){bad.push(h.name+' has no regiment list');continue}let totals=unitNames.map(()=>0),sizes=unitNames.map(()=>0),xp=unitNames.map(()=>0),hp=unitNames.map(()=>0);for(let r of h.regiments){if(!/^r[1-9][0-9]*$/.test(r.id)||ids.has(r.id)||Number(r.id.slice(1))>S.regimentSerial)bad.push(h.name+' invalid or duplicate regiment ID '+r.id);ids.add(r.id);if(!Number.isInteger(r.type)||r.type<0||r.type>=unitNames.length){bad.push(h.name+' invalid regiment type');continue}if(!Number.isFinite(r.hp)||!Number.isFinite(r.maxHp)||r.hp<=0||r.hp>r.maxHp||!Number.isFinite(r.xp)||r.xp<0||r.xp>100)bad.push(h.name+' invalid regiment health/XP');totals[r.type]+=regimentSoldiers(r);sizes[r.type]++;hp[r.type]+=r.hp;xp[r.type]+=r.hp*r.xp}for(let k=0;k<unitNames.length;k++){if(Math.abs(totals[k]-h.units[k])>sizes[k]+1e-7)bad.push(h.name+' '+unitNames[k]+': '+totals[k]+' regiment soldiers vs '+h.units[k]);if(hp[k]&&Math.round(xp[k]/hp[k])!==Math.round(veteranValue(h,k)))bad.push(h.name+' '+unitNames[k]+' veteran XP mismatch')}}return bad},
  regimentSnapshot(){return JSON.stringify({serial:S.regimentSerial,p:S.p.map(p=>p.regiments),armies:S.armies.map(a=>[a.id,a.regiments])})},
- async seasons(n){let errs=[];for(let k=0;k<n;k++){try{if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1)}catch(e){errs.push('council: '+e.message)}try{if(pendingDefense())resolveDefense('auto')}catch(e){errs.push('defense: '+e.message)}if(S.tactical)S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});let before=S.turn;try{let r=advance();if(r?.then)await Promise.race([r,hm.wait(6000)])}catch(e){errs.push('advance: '+e.message)}await hm.wait(80);if(S.turn===before){try{if(pendingDefense())resolveDefense('auto');if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1);document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});advance()}catch(e){errs.push('retry: '+e.message)}await hm.wait(80)}}return errs}
+ async seasons(n){let errs=[];for(let k=0;k<n;k++){try{if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1)}catch(e){errs.push('council: '+e.message)}try{if(pendingDefense())await resolveDefense('auto')}catch(e){errs.push('defense: '+e.message)}if(S.tactical)S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});let before=S.turn;try{let r=advance();if(r?.then)await Promise.race([r,hm.wait(6000)])}catch(e){errs.push('advance: '+e.message)}await hm.wait(80);if(S.turn===before){try{if(pendingDefense())await resolveDefense('auto');if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1);document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});advance()}catch(e){errs.push('retry: '+e.message)}await hm.wait(80)}}return errs}
 }`;
 
 const checks = [];
@@ -268,7 +268,7 @@ check('landscape repaints after the season', async () => {
     if (paints) bad.push('a change of owner repainted the landscape');
     if (mapFrameCache.key === tint) bad.push('a change of owner did not recolour the map');
     S.p[i].owner = was; draw();
-    if (campaignDepth().council) resolveWarCouncil(0); if (pendingDefense()) resolveDefense('auto');
+    if (campaignDepth().council) resolveWarCouncil(0); if (pendingDefense()) await resolveDefense('auto');
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     let turn = S.turn, t0 = performance.now(); advance(); let ms = performance.now() - t0, during = paints;
     if (S.turn !== turn + 1) bad.push('the season did not end');
@@ -1297,7 +1297,7 @@ check('battle plans: battle recap', async () => {
       if (!document.getElementById('battleResult').open) bad.push('the result screen should wait under the recap');
       if (!/TURNING POINT/.test(d.textContent) || !/HEALTH LOST/.test(d.textContent) || !/ORDERS USED/.test(d.textContent)) bad.push('the recap card is missing a part');
       if (d.querySelectorAll('.bpRecapDetails li').length !== jobs) bad.push('Details does not list every regiment');
-      if (!d.querySelector('.bpRecapSteward')?.hidden) bad.push('the steward line should wait for ticket 24');
+      let st = d.querySelector('.bpRecapSteward'); if (!st || st.hidden || !/expected to cost \d+ health/.test(st.textContent) || !Number.isFinite(r.steward)) bad.push('the steward line is missing: ' + (st?.textContent || 'none'));
     }
     log.push(r.regiments.map(g => g.name + ' ' + g.result).join(', ') + '; turning ' + JSON.stringify(r.turning));
     return { bad, log };
@@ -1389,6 +1389,73 @@ check('battle plans: fast battle simulator', async () => {
   expect(!a.bad.length, a.bad.join(' | '));
   expect(!b.bad.length, b.bad.join(' | '));
   return '5 battles match Skip, deterministic, S unchanged; ' + Object.entries(b.out || {}).map(([k, v]) => k + ' ' + v).join(', ');
+});
+
+// ---------- Backlog #16 (ticket 24). Auto-resolve plays the battle through the simulator with the steward's plan ----------
+check('battle plans: auto-resolve uses the simulator', async () => {
+  const { ctx, page, problems } = await openGame();
+  const a = await page.evaluate(async () => {
+    let bad = [], rows = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(50); return cond() };
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {} bpSetPauseMode('never');
+    const base = JSON.stringify(S), limit = bpAutoSimLimit;
+    const closeAll = () => { for (const id of ['battleResult', 'battleRecap', 'tactical']) try { closeDialog(id) } catch (e) {} };
+    const units = t => t.units.map(u => u.id + ':' + Math.round(Math.max(0, u.n) * 100) / 100).join(' ');
+    const regs = h => !h ? 'none' : (regimentsOf(h) || []).map(r => r.type + ':' + r.hp).sort().join(' ');
+    // Set-ups: an assault on a rival province, and a field battle against a rival army.
+    const setups = {
+      assault: go => { let A = S.armies.find(a => a.owner === 0 && a.commander), rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; invasionTarget = rp; return { A, target: rp, run: () => resolveInvasion(go) } },
+      field: go => { let A = S.armies.find(a => a.owner === 0 && a.commander), B = S.armies.find(b => b.owner > 0 && b.owner !== NEUTRAL && !protectedHouse(b.owner) && !b.outlawHost && armySize(b) >= 10 && !battleOfficer(b)); if (!B) return null; A.loc = neighbors(B.loc)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; fieldTarget = B.id; return { A, B, target: B.loc, run: () => resolveField(go) } }
+    };
+    let outcome = null; const realFinish = finishTactical;
+    const spy = () => { outcome = null; finishTactical = (v, w) => { let tt = S.tactical; if (tt && !outcome) outcome = { victory: !!v, withdraw: !!w, round: tt.round, units: units(tt), steward: tt.recap?.steward ?? null, auto: !!tt.autoResolved }; return realFinish(v, w) } };
+    for (const [name, make] of Object.entries(setups)) {
+      // 1. Fought with the steward's plan and skipped to the end.
+      S = JSON.parse(base); S.tactical = null; closeAll(); bpAutoSimLimit = 1e9;
+      let A = make('fight'); if (!A) { rows.push(name + ': no set-up'); continue }
+      A.run(); let t = S.tactical;
+      if (!t || !bpPlanBattle(t)) { bad.push(name + ': fight did not start a plan battle'); continue }
+      t.playerPlan = stewardPlan(t); spy();
+      try { renderTactical(); document.querySelector('.battleEndTurn').click(); await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000) } finally { finishTactical = realFinish }
+      let skip = outcome, skipOwner = S.p[A.target].owner, skipRegs = regs(S.armies.find(a => a.id === A.A.id));
+      if (!skip) { bad.push(name + ': the skipped battle did not finish'); continue }
+      if (skip.steward == null) bad.push(name + ': the fought battle has no steward forecast');
+      closeAll();
+      // 2. The same battle auto-resolved.
+      S = JSON.parse(base); S.tactical = null; closeAll();
+      let B = make('auto'); spy(); let t0 = performance.now();
+      try { await B.run() } finally { finishTactical = realFinish }
+      let ms = Math.round(performance.now() - t0), auto = outcome;
+      if (S.tactical) bad.push(name + ': auto-resolve left a battle open');
+      if (!auto) { bad.push(name + ': auto-resolve did not finish through the battle finish code'); continue }
+      if (!auto.auto) bad.push(name + ': auto-resolve used the formula');
+      for (const k of ['victory', 'withdraw', 'round', 'units']) if (auto[k] !== skip[k]) bad.push(name + ': ' + k + ' differs, auto ' + JSON.stringify(auto[k]).slice(0, 160) + ' vs skip ' + JSON.stringify(skip[k]).slice(0, 160));
+      if (auto.steward !== skip.steward) bad.push(name + ': steward line ' + auto.steward + ' vs forecast ' + skip.steward);
+      if (S.p[B.target].owner !== skipOwner) bad.push(name + ': province owner differs');
+      let autoRegs = regs(S.armies.find(a => a.id === B.A.id));
+      if (autoRegs !== skipRegs) bad.push(name + ': regiments after differ: ' + autoRegs.slice(0, 120) + ' vs ' + skipRegs.slice(0, 120));
+      await hm.wait(30);
+      let d = document.getElementById('battleRecap'), r = document.getElementById('battleResult');
+      if (!d?.open) bad.push(name + ': no recap after auto-resolve');
+      else { let st = d.querySelector('.bpRecapSteward'); if (!st || st.hidden || !/expected to cost \d+ health/.test(st.textContent)) bad.push(name + ': recap has no steward line') }
+      if (!r?.open) bad.push(name + ': no result screen after auto-resolve');
+      rows.push(name + ': ' + (auto.withdraw ? 'withdrew' : auto.victory ? 'won' : 'lost') + ' in ' + auto.round + ' rounds, steward ' + auto.steward + ', ' + ms + ' ms');
+      closeAll();
+      // 3. Over the time limit, the formula decides it and the battle still ends.
+      S = JSON.parse(base); S.tactical = null; closeAll(); bpAutoSimLimit = -1;
+      let C = make('auto'); spy();
+      try { await C.run() } finally { finishTactical = realFinish; bpAutoSimLimit = limit }
+      if (S.tactical) bad.push(name + ': the formula fallback left a battle open');
+      if (outcome?.auto) bad.push(name + ': the fallback still used the simulator');
+      closeAll();
+    }
+    bpAutoSimLimit = limit; S = JSON.parse(base); S.tactical = null; closeAll();
+    return { bad, log: rows };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!a.bad.length, a.bad.join(' | '));
+  return a.log.join('; ');
 });
 
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
@@ -2374,7 +2441,7 @@ check('regiment auto-resolve entry points', async () => {
     clearRegimentRoster(a);let weak=regimentAdd(a,0,100,5,17).id;regimentAdd(a,0,100,100,35);regimentAdd(a,0,100,100,22);
     clearRegimentRoster(b);regimentAdd(b,0,100,20,10);
     let ids=regimentIds(regimentsOf(a));sel=a.loc;selectedArmy=a.id;fieldAttack(b.id);
-    check(fieldTarget===b.id,'real field battle control was blocked');if(fieldTarget===b.id){resolveField('auto');check(!S.tactical&&document.getElementById('battleResult').open,'field auto-resolve did not finish');check(regimentCount(a)>0&&regimentsOf(a).every(r=>ids.includes(r.id))&&!regimentsOf(a).some(r=>r.id===weak),'field auto-resolve did not retain survivors and remove weakest regiment');}
+    check(fieldTarget===b.id,'real field battle control was blocked');let base=JSON.stringify(S),limit=bpAutoSimLimit;if(fieldTarget===b.id){bpAutoSimLimit=-1;try{await resolveField('auto')}finally{bpAutoSimLimit=limit}check(!S.tactical&&document.getElementById('battleResult').open,'field auto-resolve did not finish');check(regimentCount(a)>0&&regimentsOf(a).every(r=>ids.includes(r.id))&&!regimentsOf(a).some(r=>r.id===weak),'field auto-resolve did not retain survivors and remove weakest regiment');}document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});S=JSON.parse(base);S.tactical=null;a=S.armies.find(x=>x.id===a.id);b=S.armies.find(x=>x.id===b.id);sel=a.loc;selectedArmy=a.id;fieldAttack(b.id);if(fieldTarget===b.id){await resolveField('auto');check(!S.tactical&&document.getElementById('battleResult').open,'simulated field auto-resolve did not finish');let after=S.armies.find(x=>x.id===a.id);check(!after||regimentsOf(after).every(r=>ids.includes(r.id)),'simulated field auto-resolve created a regiment');}
     bad.push(...hm.regimentProblems().slice(0,10));return bad;
   });
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
@@ -2657,7 +2724,7 @@ check('wizard counsel and season forecast', async () => {
       for (let s = 0; s < 9; s++) {
         try { if (campaignDepth().council) resolveWarCouncil(0) } catch {}
         document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
-        if (pendingDefense()) { resolveDefense('auto'); await hm.wait(80); continue }
+        if (pendingDefense()) { await resolveDefense('auto'); await hm.wait(80); continue }
         let mine = new Set(S.p.filter(own).map(p => p.name)), before = JSON.stringify(S), store = localStorage.getItem('metal-v1'), selBefore = sel, marchBefore = march;
         let f = advisorForecast();
         check(f, 'forecast unavailable in house ' + house + ' season ' + s);
@@ -2668,7 +2735,7 @@ check('wizard counsel and season forecast', async () => {
         let said = [...new Set((f?.hits || []).map(x => x.at))].sort().join();
         hits += real ? real.split(',').length : 0;
         check(real === said, 'forecast said [' + said + '] but [' + real + '] was attacked (house ' + house + ' season ' + s + ')');
-        if (pendingDefense()) resolveDefense('auto');
+        if (pendingDefense()) await resolveDefense('auto');
         document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }); await hm.wait(40);
       }
     }
@@ -2690,7 +2757,7 @@ check('AI dice reroll on reload', async () => {
     await hm.seasons(5);
     const snapshot = () => JSON.stringify(S.armies.filter(a => a.owner !== 0).map(a => [a.id, a.loc, armySize(a), a.aiIntent]).concat([Object.values(S.aiResearch || {})]));
     const play = (seed) => { let keep = globalThis.drawAiSeed; if (seed !== undefined) globalThis.drawAiSeed = () => seed; try { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }); advance(); return snapshot() } finally { globalThis.drawAiSeed = keep; document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }) } };
-    for (let k = 0; k < 4 && (pendingDefense() || campaignDepth().council); k++) { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} if (pendingDefense()) resolveDefense('auto'); await hm.wait(50) }
+    for (let k = 0; k < 4 && (pendingDefense() || campaignDepth().council); k++) { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} if (pendingDefense()) await resolveDefense('auto'); await hm.wait(50) }
     document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
     const saved = JSON.stringify(S);
     const reload = () => { S = JSON.parse(saved); S.tactical = null };
