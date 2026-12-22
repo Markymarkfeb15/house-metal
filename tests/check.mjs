@@ -1623,6 +1623,14 @@ check('recruiting and pay by regiment', async () => {
     let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0),holder={units:unitNames.map(()=>0),regimentXP:unitNames.map(()=>0)},n=recruitAmount(rival,k);
     rivalRecruitRegiments(holder,rival,unitNames.map((_,i)=>i===k?n*2+7:0));
     check(holder.regiments.length===3&&holder.regiments.every(r=>r.hp===r.maxHp)&&holder.regiments[2].maxHp===Math.round(700/unitSize[k]),'rival typed orders not kept separate');
+    // Recruit repeated fractional-HP orders without changing the paid soldier total or
+    // creating extra regiments. The AI's flat payroll uses whole soldiers at current HP.
+    let repeat={units:unitNames.map(()=>0),regimentXP:unitNames.map(()=>0)};
+    for(let j=0;j<12;j++)rivalRecruitRegiments(repeat,rival,unitNames.map((_,i)=>i===k?8:0));
+    check(repeat.units[k]===96&&rivalPaidSoldiers(repeat)===96,'AI recruitment accumulated rounding drift');
+    check(repeat.regiments.length===12&&repeat.regiments.every(r=>r.hp===r.maxHp),'AI recruitment created extra/wounded regiments');
+    regimentDamage(repeat,repeat.regiments[0].id,repeat.regiments[0].hp);
+    check(rivalPaidSoldiers(repeat)===88,'AI payroll did not decrease with lost health');
     // A ledger read on a holder with a legacy count edit is a projection, not a mutation.
     holder.units[k]++;let snapshot=JSON.stringify(holder),serial=S.regimentSerial;regimentPayroll(holder);regimentRations(holder);
     check(JSON.stringify(holder)===snapshot&&S.regimentSerial===serial,'economy read changed regiments or serial');
