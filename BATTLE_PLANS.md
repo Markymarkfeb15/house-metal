@@ -109,6 +109,7 @@ The 27 tickets run in two lanes, and within a lane each ticket needs the one bef
 - **ChatGPT:** the regiment rebuild, tickets 2 to 13, in order.
 - **Claude:** tickets 14 and 15 straight away, then 16 to 21 once ChatGPT’s ticket 4 is merged, because ticket 16 records the enemy’s moves on the new combat rules.
 - **Tickets 22 to 27 (agreed Dec 22):** Claude does 22 and 23 straight away, 24 once ChatGPT’s ticket 8 is merged (both change auto-resolve), and 25 last, once everything else is merged. ChatGPT does 26 after its ticket 13, then 27 after ticket 24 (Orrin’s lessons cover the recap and auto-resolve).
+- **Ticket 26 moved to Claude (Mark, Dec 22):** Claude takes ticket 26 now, since it doesn't depend on ticket 11. ChatGPT's remaining tickets are 11, 12 and 27.
 - Both lanes merge into `battle-plans`. Where our pull requests clash, mostly on the version number and the backlog line, Claude fixes it on Claude’s side.
 
 “Core” tickets change the battle loop, the AI or how armies are stored. ChatGPT can do them from the ticket, but they are the ones most likely to need a fix-up round, and I review them most closely. Tickets 1, 12, 13, 14, 20, 22 and 27 are the most self-contained.
@@ -624,7 +625,7 @@ DONE WHEN:
 - The before and after table is in the pull request.
 - The new check and all others pass, within the 30-minute limit of the GitHub check.
 ```
-### Ticket 26 · Lord trait moments (medium) — ChatGPT
+### Ticket 26 · Lord trait moments (medium) — Claude
 
 ```text
 TICKET 26 of 27: Lord trait moments (medium).
