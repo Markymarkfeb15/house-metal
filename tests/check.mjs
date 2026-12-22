@@ -744,6 +744,7 @@ const AI_BASELINE_RECORDER = `(async () => {
       }
       let t = S.tactical;
       if (!t) { battles.push({ name, error: 'no battle' }); continue }
+      t.planMode = 'manual'; // the player stands still; their officers act as they always have
       renderTactical();
       log = [];
       const snap = () => log.push('end r' + t.round + ' ' + t.units.map(u => u.id + ':' + u.x + ',' + u.y + ':' + u.n + (u.routed ? 'R' : '') + (u.braced ? 'B' : '')).join(' '));
@@ -853,6 +854,87 @@ check('battle plans: plan roles', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!bad.length, bad.join(' | '));
   return 'take, reserve, fallback and command roles';
+});
+
+// ---------- Backlog #16, ticket 18. Battle plans: your army acts on its own, by the plan ----------
+check('battle plans: your army acts on its own', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    let bad = [], report = [], totals = { ranged: 0, hold: 0, wounded: 0, reserveEntry: 0, cavalry: 0, exposed: 0 }, ends = {};
+    const real = { motion: battleMotionAvailable, delay: battleDelay, choose: tacticalChooseAction, finish: finishTactical };
+    battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+    let current = null, result = null;
+    tacticalChooseAction = (t, u, plan) => { let hidden = u.side === 0 ? alive(t).filter(v => v.side === 1 && brigandHidden(t, v)).map(v => v.id) : [], a = real.choose(t, u, plan); if (a && hidden.includes(a.targetId)) bad.push(current + ': ' + u.id + ' aimed at hidden brigand ' + a.targetId); return a };
+    finishTactical = (victory, withdraw) => { result = withdraw ? 'withdrew' : victory ? 'victory' : 'defeat'; return real.finish(victory, withdraw) };
+    const setups = [[0, 'raid', 15, 146], [0, 'raid', 17, 146], [0, 'raid', 17, 117], [0, 'raid', 18, 87], [0, 'raid', 18, 138], [11, 'raid', 17, 172], [13, 'raid', 18, 214], [14, 'raid', 18, 216], [0, 'defend', 0, 1], [0, 'assault', 0, 0]];
+    let house = null, base = null;
+    try {
+      for (const [h, kind, armyId, target] of setups) {
+        if (house !== h) { await hm.newCampaign(h); house = h; base = JSON.stringify(S); }
+        S = JSON.parse(base); S.tactical = null; current = h + ' ' + kind + ' ' + target; result = null;
+        let A = S.armies.find(a => a.owner === 0 && (kind === 'raid' ? a.id === armyId : a.commander));
+        if (kind === 'raid') { A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target) }
+        else {
+          let rivals = S.armies.filter(a => a.owner > 0 && a.owner !== NEUTRAL && armySize(a) >= 40 && !protectedHouse(a.owner));
+          if (kind === 'defend') { let B = rivals.find(a => a.id === target); B.loc = neighbors(A.loc).find(i => S.p[i].owner !== 0) ?? neighbors(A.loc)[0]; S.defenseQueue = [{ target: A.loc, armyId: B.id }]; resolveDefense('fight') }
+          else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp) }
+        }
+        let t = S.tactical; if (!t) { bad.push(current + ': no battle'); continue }
+        if (!bpPlanBattle(t) || !t.playerPlan) { bad.push(current + ': not a plan battle'); continue }
+        renderTactical(); let rounds = 0;
+        while (S.tactical === t && rounds < 30) {
+          rounds++; await bpAutoRound();
+          if (S.tactical !== t) break;
+          let spots = alive(t).filter(u => !u.waiting && u.x >= 0).map(u => u.x + ',' + u.y);
+          if (new Set(spots).size !== spots.length) { bad.push(current + ': two units on one square in round ' + t.round); break }
+        }
+        let st = t.planStats || { sanity: {}, exposed: 0 };
+        for (let k of Object.keys(totals)) totals[k] += k === 'exposed' ? st.exposed || 0 : st.sanity?.[k] || 0;
+        if (S.tactical === t) bad.push(current + ': still going after 30 rounds');
+        ends[result || 'unfinished'] = (ends[result || 'unfinished'] || 0) + 1;
+        report.push(current + ' ' + (result || 'unfinished') + ' in ' + rounds);
+        S.tactical = null; try { closeDialog('tactical') } catch (e) {}
+      }
+    } finally { battleMotionAvailable = real.motion; battleDelay = real.delay; tacticalChooseAction = real.choose; finishTactical = real.finish }
+    return { bad, report, totals, ends };
+  });
+  // A reload in the middle of the player's plan phase carries on where it stopped.
+  const first = await page.evaluate(async () => {
+    // Stop the player's plan phase right after its first regiment has acted and been saved, as if the page closed.
+    battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); await hm.wait(200);
+    let t = S.tactical; renderTactical(); beginEngagement();
+    const realSave = save; let stopped = null;
+    save = (...a) => { let r = realSave(...a); if (S.tactical?.planPhase?.done?.length === 1 && S.tactical.enemyPhase?.stage === 'friendly' && !stopped) { stopped = S.tactical.planPhase.done[0]; throw new Error('stop') } return r };
+    try { await enemyTurn() } catch (e) { if (e.message !== 'stop') throw e } finally { save = realSave; lockBattle(false) }
+    return { stopped, round: t.round, done: t.planPhase?.done || [], acted: alive(t).filter(u => u.side === 0 && u.acted).map(u => u.id) };
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+  const second = await page.evaluate(async (STOPPED) => {
+    // After the reload: End turn carries on with the regiments that haven't acted and finishes the round.
+    battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+    let t = S.tactical, bad = [], acting = [];
+    if (!t) return { bad: ['the battle was not saved'] };
+    const rm = animateBattleMove, rs = animateBattleStrike;
+    animateBattleMove = async (t, u, x, y) => { acting.push(u.id); return rm(t, u, x, y) };
+    animateBattleStrike = async (t, u, v) => { acting.push(u.id); return rs(t, u, v) };
+    let round = t.round;
+    try { await enemyTurn() } finally { animateBattleMove = rm; animateBattleStrike = rs }
+    if (acting.includes(STOPPED)) bad.push('the regiment that already acted acted again after the reload');
+    if (S.tactical === t && t.round !== round + 1) bad.push('the round did not finish after the reload: ' + round + ' → ' + t.round);
+    if (S.tactical === t && t.planPhase?.round === round && !t.planPhase.done.includes(STOPPED)) bad.push('the phase forgot the regiment that acted');
+    return { bad };
+  }, first.stopped);
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  expect(first.stopped, 'the plan phase did not stop after its first regiment');
+  expect(!second.bad.length, second.bad.join(' | '));
+  const silly = Object.entries(res.totals).map(([k, v]) => k + ' ' + v).join(', ');
+  console.log('      plan battles: ' + res.report.join('; '));
+  return Object.entries(res.ends).map(([k, v]) => v + ' ' + k).join(', ') + ' · sanity rules and exposed moves: ' + silly;
 });
 
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
