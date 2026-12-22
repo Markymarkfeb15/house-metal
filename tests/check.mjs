@@ -1549,6 +1549,80 @@ check('battle plans: auto-resolve uses the simulator', async () => {
   return a.log.join('; ');
 });
 
+// ---------- Backlog #16 (ticket 25). Balance: every plan and the steward's plan in 30 seeded set-ups, played by the simulator ----------
+check('battle plan balance', async () => {
+  const { ctx, page, problems } = await openGame();
+  const a = await page.evaluate(async () => {
+    let bad = [], rows = [], data = [];
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    const base = JSON.stringify(S);
+    const closeAll = () => { for (const id of ['battleResult', 'battleRecap', 'tactical', 'fieldPrompt', 'defensePrompt']) try { closeDialog(id) } catch (e) {} };
+    const fill = (h, types) => { clearRegimentRoster(h); for (const k of types) regimentAdd(h, k, 100, 100, 10) };
+    const comps = {
+      even: [[0, 0, 1, 1], [0, 0, 1, 1]],
+      archers: [[0, 1, 2, 2], [0, 0, 1, 5]],
+      cavalry: [[0, 1, 3, 3], [1, 1, 2, 0]],
+      mixed: [[0, 0, 1, 2, 3, 5], [0, 1, 1, 2, 5, 6]],
+      strong: [[0, 0, 1, 1, 2, 3, 5, 6], [0, 1, 2]],
+      weak: [[0, 1, 2], [0, 0, 1, 1, 2, 5, 6]],
+      spears: [[1, 1, 1, 2, 2], [3, 3, 3, 0, 0]],
+      big: [[0, 0, 1, 1, 2, 2, 3, 5, 6, 6], [0, 0, 1, 1, 2, 2, 3, 5, 5, 6]]
+    };
+    const only = { spears: ['field', 'assault', 'castle'], big: ['field', 'assault', 'castle'] };
+    const lordArmyOf = () => S.armies.find(a => a.owner === 0 && a.commander === 'Mark') || S.armies.find(a => a.owner === 0 && a.commander);
+    const rivalArmy = () => S.armies.find(b => b.owner > 0 && b.owner !== NEUTRAL && !protectedHouse(b.owner) && !b.outlawHost && !battleOfficer(b) && b.lordId);
+    const kinds = {
+      field: (mine, theirs) => { let A = lordArmyOf(), B = rivalArmy(); if (!A || !B) return null; let i = neighbors(A.loc).find(j => !seaCrossing(A.loc, j)); if (i === undefined) return null; B.loc = i; S.p[i].owner = B.owner; S.relations[B.owner] = 'War'; A.mp = 5; A.supply = 100; A.morale = 100; B.morale = 100; B.supply = 100; fill(A, mine); fill(B, theirs); sel = A.loc; selectedArmy = A.id; fieldAttack(B.id); if (fieldTarget !== B.id) return null; resolveField('fight'); return S.tactical },
+      assault: (mine, theirs, castle) => { let A = lordArmyOf(), i = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); if (!A || i < 0) return null; let p = S.p[i]; p.b[0] = castle; S.armies = S.armies.filter(x => x.loc !== i || x.owner === 0); A.loc = neighbors(i)[0]; A.mp = 5; A.supply = 100; A.morale = 100; fill(A, mine); fill(p, theirs); p.reserve = null; sel = A.loc; selectedArmy = A.id; startTactical(i); return S.tactical },
+      castle: (mine, theirs) => kinds.assault(mine, theirs, 2),
+      defence: (mine, theirs) => { let A = lordArmyOf(), B = rivalArmy(); if (!A || !B) return null; let P = A.loc; if (S.p[P].owner !== 0) return null; let i = neighbors(P).find(j => !seaCrossing(P, j)); if (i === undefined) return null; B.loc = i; S.p[i].owner = B.owner; S.relations[B.owner] = 'War'; S.armies = S.armies.filter(x => x.loc !== P || x === A); fill(A, mine); clearRegimentRoster(S.p[P]); fill(B, theirs); S.defenseQueue = [{ armyId: B.id, target: P }]; resolveDefense('fight'); return S.tactical }
+    };
+    const plans = BATTLE_PLANS.map(p => p.id);
+    let serial = 0;
+    for (const kind of Object.keys(kinds)) for (const [cname, [mine, theirs]] of Object.entries(comps)) {
+      if (only[cname] && !only[cname].includes(kind)) continue;
+      let name = kind + ' ' + cname;
+      S = JSON.parse(base); S.tactical = null; closeAll(); S.battleSerial = 100 + serial++;
+      let t = null;
+      try { t = kinds[kind](mine, theirs, 0) } catch (e) { bad.push(name + ': set-up threw ' + e.message); continue }
+      if (!t || !bpPlanBattle(t) || !t.deploying) { rows.push(name + ': no plan battle'); continue }
+      let ratio = bpSideStrength(t, 0) / Math.max(1e-9, bpSideStrength(t, 1)), res = {};
+      for (const id of [...plans, 'steward']) {
+        t.playerPlan = stewardPlan(t); if (id !== 'steward') bpApplyPlan(t, id);
+        let out = await runBattleSim(t, { keep: true });
+        let st = out.battle.planStats || { sanity: {} }, silly = Object.values(st.sanity || {}).reduce((a, b) => a + b, 0);
+        res[id] = { win: out.winner === 0, withdraw: out.withdraw, lost: out.lost[0], dealt: out.lost[1], rounds: out.rounds, silly, ms: out.ms };
+      }
+      data.push({ name, kind, comp: cname, ratio: Math.round(ratio * 100) / 100, res });
+      closeAll(); S.tactical = null;
+    }
+    // Summary
+    let better = 0, bestIds = new Set(), sillySum = 0, battles = 0, twice = 0, twiceWins = 0;
+    for (const d of data) {
+      let ids = plans.slice().sort((a, b) => (d.res[b].win - d.res[a].win) || (d.res[a].lost - d.res[b].lost));
+      d.best = ids[0]; bestIds.add(ids[0]);
+      if (d.res[ids[0]].lost < d.res.steward.lost || (d.res[ids[0]].win && !d.res.steward.win)) better++;
+      for (const id of [...plans, 'steward']) { sillySum += d.res[id].silly; battles++; if (d.ratio >= 2) { twice++; if (d.res[id].win) twiceWins++ } }
+      rows.push(d.name + ' x' + d.ratio + ': steward ' + (d.res.steward.win ? 'won' : 'lost') + ' -' + Math.round(d.res.steward.lost) + '; best ' + d.best + ' ' + (d.res[d.best].win ? 'won' : 'lost') + ' -' + Math.round(d.res[d.best].lost) + '; ' + plans.map(id => id + (d.res[id].win ? 'W' : 'L') + Math.round(d.res[id].lost)).join(' '));
+    }
+    let summary = { setups: data.length, betterThanSteward: better, bestPlans: [...bestIds], sillyPerBattle: battles ? Math.round(sillySum / battles * 100) / 100 : null, twiceBattles: twice, twiceWinRate: twice ? Math.round(twiceWins / twice * 100) : null };
+    S = JSON.parse(base); S.tactical = null; closeAll();
+    return { bad, summary, rows };
+  });
+  await ctx.close();
+  console.log('    balance: ' + JSON.stringify(a.summary));
+  for (const r of a.rows) console.log('    ' + r);
+  expect(!problems.length, problems.join(' | '));
+  expect(!a.bad.length, a.bad.join(' | '));
+  const m = a.summary;
+  expect(m.setups === 30, 'expected 30 set-ups, built ' + m.setups);
+  expect(m.sillyPerBattle <= 2, 'silly moves per battle ' + m.sillyPerBattle + ' (limit 2)');
+  expect(m.twiceBattles > 0 && m.twiceWinRate >= 80, 'an army with twice the strength won ' + m.twiceWinRate + '% (limit 80%)');
+  expect(m.bestPlans.length > 1, 'one plan is best everywhere: ' + m.bestPlans.join(', '));
+  expect(m.betterThanSteward * 2 > m.setups, 'the best plan beat the steward in only ' + m.betterThanSteward + ' of ' + m.setups + ' set-ups');
+  return m.setups + ' set-ups; best plan beats the steward in ' + m.betterThanSteward + '; best plans ' + m.bestPlans.join('/') + '; ' + m.sillyPerBattle + ' silly moves a battle; twice the strength wins ' + m.twiceWinRate + '%';
+});
+
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
 check('personal lord quests', async () => {
   const { ctx, page, problems } = await openGame();
@@ -2490,14 +2564,15 @@ check('army strength from regiments', async () => {
     const oldPower=(a,vs=null)=>arsenalPower(a.owner)*a.units.reduce((v,n,i)=>v+n*cultureUnitPower(a.owner,i)*veteranAttack(veteranValue(a,i))/Math.sqrt(veteranArmor(veteranValue(a,i))),0)*(.65+a.morale/250)*(1+Math.min(.3,a.xp/300))*(.7+a.supply*.003)*heroAttack(a)*statOfficerPower(a)*sitePower(a)*eliteBonus(a)*(1+combinedArms(a.units).bonus)/Math.sqrt(1-armyDiscipline(a,'Warden')*.04)*lordTraitPower(a,vs);
     for(let season=0;season<20;season++){
       bad.push(...await hm.seasons(1));let armies=S.armies.filter(a=>armySize(a)>=10).sort((a,b)=>a.owner-b.owner||a.id-b.id);
-      for(let offset of [0,Math.floor(armies.length/2)]){let a=armies[(season*7+offset)%armies.length],old=oldPower(a),now=armyPower(a),diff=Math.abs(now-old)/Math.max(1e-9,old);samples.push({season:S.turn,id:a.id,owner:a.owner,soldiers:armySize(a),old:+old.toFixed(3),now:+now.toFixed(3),delta:+(diff*100).toFixed(3)});q(diff<=.02,'season '+S.turn+' army '+a.id+' strength delta '+(diff*100).toFixed(3)+'%')}
+      for(let offset of [0,Math.floor(armies.length/2)]){let a=armies[(season*7+offset)%armies.length],old=oldPower(a),now=armyPower(a),diff=Math.abs(now-old)/Math.max(1e-9,old);samples.push({season:S.turn,id:a.id,owner:a.owner,soldiers:armySize(a),old:+old.toFixed(3),now:+now.toFixed(3),delta:+(diff*100).toFixed(3)});q(diff<=.05,'season '+S.turn+' army '+a.id+' strength delta '+(diff*100).toFixed(3)+'%')}
     }
+    let mean=samples.reduce((v,x)=>v+x.delta,0)/Math.max(1,samples.length);q(mean<=1,'mean strength change '+mean.toFixed(3)+'% is over 1%');
     // Two regiments of the same type with different XP: verify each factor rather than the old average.
     let a={...regimentEmpty(),owner:0},k=0,r=regimentAdd(a,k,100,24,80),s=regimentAdd(a,k,100,96,10),dead=r.id,alive=s.id;
     let expected=[r,s].reduce((v,x)=>v+cultureUnitPower(0,k)*unitSize[k]*x.hp/100*veteranAttack(x.xp)/Math.sqrt(veteranArmor(x.xp)),0);
     q(Math.abs(armyStrength(a)-expected)<1e-7,'individual XP strength wrong');
-    let pooled=48*cultureUnitPower(0,k)*veteranAttack(veteranValue(a,k))/Math.sqrt(veteranArmor(veteranValue(a,k)));
-    q(Math.abs(balancedArmyStrength(a,regimentsOf(a))-pooled)<=pooled*.02,'mixed veteran rank campaign calibration failed');
+    // Ticket 25 removed ticket 8's temporary guard: armyPower now uses each regiment's own health and veterancy, not the pooled old figure.
+    q(typeof balancedArmyStrength==='undefined','the temporary strength guard is still there');
     let snap=JSON.stringify(a),serial=S.regimentSerial;armyStrength(a);combinedArms(regimentsOf(a));q(snap===JSON.stringify(a)&&serial===S.regimentSerial,'strength read mutated holder');
     armyLoss(a,12);q(regimentsOf(a).length===1&&regimentsOf(a)[0].id===alive&&!regimentsOf(a).some(x=>x.id===dead)&&regimentsOf(a)[0].xp===10,'casualties did not remove weaker regiment first, or changed surviving ID/XP');
     q(armySize(a)===36,'casualties changed compatible count: '+armySize(a));
