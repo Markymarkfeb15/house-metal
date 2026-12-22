@@ -2383,6 +2383,46 @@ check('granaries and rations', async () => {
 });
 
 // ---------- 15. AI economy: markets, caps, Great Works, mercenaries, drilling, gear, tournaments ----------
+// Battle plans ticket 9: AI makes readiness and recruitment decisions from regiment health.
+check('AI regiment decisions', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const bad=[], test=(ok,msg)=>{if(!ok)bad.push(msg)};
+    let a=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer), p=S.p[a.loc];
+    clearRegimentRoster(a); let r=regimentAdd(a,0,100,100,10);
+    a.supply=a.morale=100; a.mp=2; delete a.campaignRestUntil;
+    test(aiRegimentMass(a)===1&&rivalPrepared(a),'healthy standard regiment is ready');
+    regimentDamage(a,r.id,50);
+    test(aiRegimentMass(a)===.5&&!rivalPrepared(a),'half-health regiment is not a full fighting force');
+    let oldIds=regimentIds(regimentsOf(a));
+    aiRecruitMass(a,p,a.owner,1,rivalLordFor(a));
+    test(oldIds.every(id=>regimentsOf(a).some(r=>r.id===id))&&regimentsOf(a).length>oldIds.length,'AI recruitment did not create new regiment IDs');
+    test(regimentsOf(a).find(v=>v.id===r.id)?.hp===50,'recruitment healed a wounded regiment');
+    test(regimentsOf(a).filter(v=>!oldIds.includes(v.id)).every(v=>v.hp===v.maxHp),'new AI recruits are not full health');
+    // Officer cap and type slots use the same whole-regiment move and preserve health and XP.
+    clearRegimentRoster(p); let keep=regimentAdd(p,0,100,100,0), give=regimentAdd(p,0,100,68,33);
+    p.b[0]=0; for(let j=0;j<3;j++)regimentAdd(p,0,100,100,0); let officer={...regimentEmpty(),owner:a.owner,loc:a.loc,aiOfficer:{officer:true,officerRank:0}};
+    fillOfficerRegiments(officer,p,officer.aiOfficer);
+    test(regimentCount(officer)>0&&regimentCount(officer)<=officerRankInfo(officer.aiOfficer).regiments,'AI officer exceeded regiment limit');
+    let all=[...regimentsOf(p),...regimentsOf(officer)];
+    test(all.some(v=>v.id===give.id&&v.hp===68&&v.xp===33)&&all.some(v=>v.id===keep.id),'officer transfer changed or lost regiment');
+    // Camp fighters are the actual camp roster, with wounds and XP instead of newly split bandits.
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'), i=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    if(i===undefined)return {bad:bad.concat('no adjacent camp')};
+    let camp=S.p[i];clearRegimentRoster(camp);
+    let campRs=[regimentAdd(camp,0,100,72,21),regimentAdd(camp,5,100,34,45)].map(r=>({...r}));
+    camp.outlaw={tier:2,growth:0,since:0,cooldown:0};
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(i);
+    let t=S.tactical, foes=t?.units.filter(u=>u.side===1&&u.regimentId)||[];
+    test(t?.brigand&&foes.length===campRs.length&&campRs.every(r=>foes.some(u=>u.regimentId===r.id&&u.n===r.hp&&u.max===r.maxHp&&u.veteranXP===r.xp&&u.brigandCulture)), 'brigand deployment did not preserve the camp regiment roster');
+    return {bad};
+  });
+  await ctx.close();
+  expect(!problems.length,problems.join(' | '));
+  expect(!res.bad.length,res.bad.join(' | '));
+});
+
 check('AI spends like the player', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
