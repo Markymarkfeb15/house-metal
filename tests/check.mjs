@@ -479,13 +479,14 @@ check('regiment battles', async () => {
     assert(groups.length===12&&!!merged&&cap.log.length>0,'cap did not combine the smallest fighters or report it');
     assert(near(groups.reduce((x,u)=>x+u.n,0),cappedBefore.reduce((x,r)=>x+r.hp,0)),'cap lost health');
     if(merged){merged.n*=.5;merged.routed=true;settleBattleRegiments(cap,0,A);for(let r of cappedBefore)assert(regimentsOf(A).some(q=>q.id===r.id),'merged fighter lost original regiment '+r.id);assert(near(regimentsOf(A).filter(r=>r.type===cappedType).reduce((n,r)=>n+r.hp,0),groups.reduce((n,u)=>n+u.n,0)),'merged fighter settlement lost health')}
-    // Construct a genuine old soldier-count battle, then finish it without either version flag.
+    // Build the pre-fighter format and migrate it before finishing (schema 2 no longer
+    // creates count-based battles, even when there is no plan).
     S=JSON.parse(snapshot); A=S.armies.find(a=>a.commander==='Mark'); A.mp=5;sel=A.loc;selectedArmy=A.id;
-    const fighterFlag=bpFighterBattle;
-    try {bpFighterBattle=()=>false;startTactical(target)} finally {bpFighterBattle=fighterFlag}
-    t=S.tactical; delete t.fighterVersion;delete t.planVersion;
+    startTactical(target);t=S.tactical;delete t.fighterVersion;delete t.planVersion;
+    for(let u of t.units.filter(u=>!u.hero&&!u.brigandLeader)){u.n=weightFromHealth(u.n,u.type);u.max=weightFromHealth(u.max,u.type);delete u.regimentId;delete u.regimentHolder;delete u.regimentMembers;delete u.regimentStartHp}
     assert(!t.units.some(u=>u.regimentId),'legacy fixture unexpectedly has persistent units');
-    finishTactical(false,true);assert(!S.tactical,'unversioned battle could not finish');
+    migrateBattleHealth();assert(t.fighterVersion===1&&t.units.filter(u=>!u.hero&&!u.brigandLeader).every(u=>u.regimentId),'old fighters failed migration');
+    finishTactical(false,true);assert(!S.tactical,'converted battle could not finish');
     return {bad};
   });
   await ctx.close();
