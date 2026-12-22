@@ -2874,6 +2874,39 @@ check('treasury breakdown matches the season', async () => {
   return res.rows;
 });
 
+// ---------- Battle plans ticket 12: regiment-first campaign screens ----------
+check('campaign screens show regiments', async () => {
+  const {ctx,page,problems}=await openGame();
+  const bad=[];
+  const check=(ok,why)=>{if(!ok)bad.push(why)};
+  await page.evaluate(async()=>{await hm.newCampaign(0);let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark');let r=regimentsOf(a)[0];regimentDamage(a,r.id,Math.min(r.hp/2,20));sel=a.loc;selectedArmy=a.id;openPanel('Army');});
+  const validate=async(scope,expected)=>page.evaluate(({scope,expected})=>{
+    let el=document.querySelector(scope),text=el?.innerText||'',bad=[];
+    if(!el)bad.push('missing '+scope);
+    if(/\bsoldiers?\b/i.test(text+' '+[...el.querySelectorAll('[aria-label],[title]')].map(x=>(x.getAttribute('aria-label')||'')+' '+(x.getAttribute('title')||'')).join(' ')))bad.push('soldier wording in '+scope);
+    if(expected&&!expected.every(x=>text.includes(x)))bad.push('missing regiment info in '+scope+': '+text.slice(0,400));
+    return bad;
+  },{scope,expected});
+  bad.push(...await validate('#panel',['Regiments in command','HP','Lv']));
+  let army=await page.evaluate(()=>{let a=currentArmy(),cards=[...document.querySelectorAll('#panel .lordPocketRoster [data-regiment-id]')],rs=regimentsOf(a);return {actual:cards.map(x=>x.dataset.regimentId),expected:rs.map(r=>r.id),bars:cards.every(x=>x.querySelector('[role=progressbar]')&&x.innerText.includes('HP')),wound:cards[0]?.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')}});
+  check(JSON.stringify(army.actual)===JSON.stringify(army.expected)&&army.bars&&Number(army.wound)<100,'army cards must retain each actual ID, wounded HP and health bar');
+  await page.locator('#panel .lordPocketRoster').scrollIntoViewIfNeeded();await saveShot(page,'bp12-army.png',problems);
+  await page.evaluate(()=>openExtra('armies'));bad.push(...await validate('#drawerExtra',['regiments','HP','Lv']));check(await page.locator('#drawerExtra .armyCardRegiment').count()>0,'army list no individual regiment cards');await page.locator('#drawerExtra .armyRosterRow').first().scrollIntoViewIfNeeded();await saveShot(page,'bp12-army-roster.png',problems);
+  await page.evaluate(()=>{closePanel();sel=playerCapital();selectedArmy=null;openPanel('Settlement')});
+  bad.push(...await validate('#panel',['Settlement garrison','Recruit regiments','HP']));
+  let province=await page.evaluate(()=>{let p=S.p[sel],cards=[...document.querySelectorAll('#panel .campaignRosterList [data-regiment-id]')];return {actual:cards.map(x=>x.dataset.regimentId),expected:regimentsOf(p).map(r=>r.id),offers:[...document.querySelectorAll('.recruitmentRoster button')].map((b,k)=>({label:b.getAttribute('aria-label'),required:campaignRecruitLabel(p,k),cost:unitCosts[k]}))}});
+  check(province.expected.every(id=>province.actual.includes(id)),'missing actual garrison regiment');
+  check(province.offers.length===7&&province.offers.every(x=>x.label===x.required+' for '+x.cost+' gold'),'recruit labels do not match real max HP/price');
+  await page.locator('#panel .provinceMetrics').first().scrollIntoViewIfNeeded();await saveShot(page,'bp12-province.png',problems);
+  await page.locator('.recruitmentRoster').locator('button').first().scrollIntoViewIfNeeded();await saveShot(page,'bp12-recruit.png',problems);
+  await page.evaluate(()=>openPanel('CastleLegions'));bad.push(...await validate('#panel',['Stationed regiments','HP']));await page.locator('#panel .castleRoster').scrollIntoViewIfNeeded();await saveShot(page,'bp12-garrison.png',problems);
+  await page.evaluate(()=>openRetinue('Mark'));bad.push(...await validate('#panel',['regiments','HP']));await saveShot(page,'bp12-retinue.png',problems);
+  await page.evaluate(()=>{closePanel();sel=playerCapital();openTroopTransfer(sel)});
+  bad.push(...await validate('#troopTransferDialog',['HP','regiments']));await saveShot(page,'bp12-transfer.png',problems);
+  await page.evaluate(()=>{closeDialog('troopTransferDialog');closePanel();openRoyalPanel('Officers')});bad.push(...await validate('#panel',[]));await saveShot(page,'bp12-officers.png',problems);
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));return 'army, province, recruit, castle garrison, retinue, transfer and officer views; 8 screenshots';
+});
+
 // ---------- DEV-042. Wizard advisor: guided lessons, on/off with progress kept, contextual advice ----------
 check('wizard advisor', async () => {
   const { ctx, page, problems } = await openGame();
@@ -2892,7 +2925,7 @@ check('wizard advisor', async () => {
     if (!/I recommend/.test(document.querySelector('#advisorCard .advisorRec')?.textContent || '')) bad.push('no building recommendation');
     if (!document.querySelector('#advisorCard .advisorStep')) bad.push('no step-by-step instruction');
     let i = buildings.findIndex((_, k) => buildingUpgradeInfo(S.p[sel], k).blockers.length === 0); build(i); await hm.wait(100);
-    if (title() !== 'Train new soldiers') bad.push('build lesson did not complete: ' + title());
+    if (title() !== 'Train new regiments') bad.push('build lesson did not complete: ' + title());
     if (S.advisor !== undefined || JSON.stringify(S).includes('Master Orrin')) bad.push('advisor data leaked into the campaign save');
     closePanel(); click('Turn off advisor'); await hm.wait(200);
     if (!document.getElementById('advisorAvatar').hidden || title()) bad.push('advisor still visible when off');
@@ -2903,7 +2936,7 @@ check('wizard advisor', async () => {
     const title = () => eval(card), click = eval(press), bad = [];
     if (advisorState().on || !document.getElementById('advisorAvatar').hidden) bad.push('off setting not kept after reload');
     toggleAdvisor(); await hm.wait(200);
-    if (title() !== 'Train new soldiers') bad.push('progress lost after off/on: ' + title());
+    if (title() !== 'Train new regiments') bad.push('progress lost after off/on: ' + title());
     openRealmMenu(); await hm.wait(100);
     if (!document.querySelector('.advisorTile')) bad.push('council advisor tile missing');
     openAdvisorSettings(); click('Skip lessons'); await hm.confirm(); await hm.wait(200);
