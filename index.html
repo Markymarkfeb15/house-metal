@@ -4245,6 +4245,7 @@ function bpRenderMomentBanner(t,m){let d=document.getElementById('tactical');if(
 // Backlog #16 (ticket 22). Battle recap: what each side lost each round, the key moments, the orders, and how each regiment's job went, shown on one screen when a plan battle ends.
 let bpLastRecap=null;
 const BP_RECAP_RESULTS={done:'Did its job',held:'Held its ground',broke:'Broke and fled',destroyed:'Destroyed',pulledBack:'Pulled back, as ordered'};
+const BP_RECAP_PLURAL={done:'Did their jobs',held:'Held their ground',broke:'Broke and fled',destroyed:'Destroyed',pulledBack:'Pulled back, as ordered'};
 function bpSideHealth(t,side){return Math.round(t.units.filter(u=>u.side===side).reduce((v,u)=>v+Math.max(0,u.n),0)*10)/10}
 function bpRecapState(t){if(!t.recap){let pl=t.playerPlan;t.recap={rounds:[{round:0,hp:[bpSideHealth(t,0),bpSideHealth(t,1)]}],moments:[],jobs:Object.fromEntries(bpPlanUnits(t).map(u=>[u.id,pl?.jobs?.[u.id]?.job||'line'])),regiments:[0,1].map(side=>t.units.filter(u=>u.side===side&&!u.hero&&u.n>0).length),steward:null}}return t.recap}
 // After each finished round, and once more where the battle stops. A round's entry is the health at its end.
@@ -4263,7 +4264,7 @@ function bpRecapMarkup(r){let tally={};for(let g of r.regiments)tally[g.result]=
  let tp=r.turning?'Round '+r.turning.round+(r.turning.moment?': '+r.turning.moment:': the fighting swung '+(r.turning.toward?'against you.':'your way.')):'There was no clear turning point.';
  return '<h2>'+(r.withdraw?'You withdrew':r.victory?'Victory':'Defeat')+' · battle recap</h2>'+
   '<div class="bpRecapLine"><small>TURNING POINT</small><p>'+tp+'</p></div>'+
-  '<div class="bpRecapLine"><small>YOUR REGIMENTS</small><p>'+Object.entries(tally).map(([k,n])=>n+' '+BP_RECAP_RESULTS[k].toLowerCase()).join(' · ')+'</p>'+
+  '<div class="bpRecapLine"><small>YOUR REGIMENTS</small><p>'+Object.entries(tally).map(([k,n])=>n+' '+(n===1?BP_RECAP_RESULTS[k]:BP_RECAP_PLURAL[k]).toLowerCase()).join(' · ')+'</p>'+
   '<details class="bpRecapDetails"><summary>Details</summary><ul>'+r.regiments.map(g=>'<li><b>'+g.name+'</b> · '+g.job+' · '+BP_RECAP_RESULTS[g.result]+'</li>').join('')+'</ul></details></div>'+
   '<div class="bpRecapStats"><div><small>HEALTH LOST</small><b>'+r.lost[0]+'</b></div><div><small>HEALTH DEALT</small><b>'+r.dealt[0]+'</b></div><div><small>REGIMENTS LOST</small><b>'+r.destroyed[0]+' / enemy '+r.destroyed[1]+'</b></div><div><small>ORDERS USED</small><b>'+(r.orders?r.orders.used+' of '+r.orders.budget:'none')+'</b></div></div>'+
   '<p class="bpRecapSteward"'+(r.steward==null?' hidden':'')+'>'+(r.steward==null?'':'The steward’s plan was expected to cost '+r.steward+' health.')+'</p>'+
