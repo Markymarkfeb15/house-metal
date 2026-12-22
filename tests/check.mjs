@@ -986,6 +986,7 @@ check('battle plans: watch mode', async () => {
   });
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+  await page.evaluate(HELPERS); // a reload drops the test helpers
   const second = await page.evaluate(async (ROUND) => {
     // After a reload the battle opens paused; Play carries it on to the end.
     let bad = [], t = S.tactical;
