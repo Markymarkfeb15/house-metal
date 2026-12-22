@@ -802,6 +802,59 @@ check('enemy AI unchanged', async () => {
   return want.length + ' battles, ' + want.reduce((s, b) => s + b.log.length, 0) + ' lines match, ' + Math.round(rec.ms / 1000) + 's';
 });
 
+// ---------- Backlog #16, ticket 17. Battle plans: the player's plan sets each regiment's role for the planner ----------
+check('battle plans: plan roles', async () => {
+  const { ctx, page, problems } = await openGame();
+  const bad = await page.evaluate(async () => {
+    let bad = [];
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); await hm.wait(300);
+    let t = S.tactical; if (!t || !t.playerPlan) return ['plan battle did not start'];
+    beginEngagement();
+    let mine = bpPlanUnits(t), melee = mine.filter(u => BP_MELEE.includes(u.type) && u.type !== 3);
+    // This army may bring fewer than three melee regiments; for this test, make the others swordsmen.
+    for (let u of mine) if (melee.length < 3 && !melee.includes(u)) { u.type = 0; melee.push(u) }
+    if (melee.length < 3) return ['not enough regiments: ' + mine.length];
+    let [taker, waiter, faller] = melee, pl = t.playerPlan;
+    let spot = allBattleCells(t).find(p => scenarioPassable(t, p.x, p.y) && !t.units.some(u => u.n > 0 && u.x === p.x && u.y === p.y) && dist(p, taker) >= 3);
+    pl.jobs[taker.id] = { job: 'take', target: { x: spot.x, y: spot.y }, round: null, byHand: true };
+    pl.jobs[waiter.id] = { job: 'reserve', target: null, round: 3, byHand: true };
+    // A 'take' job is the planner's assault role, with that square as its goal.
+    t.round = 2; let plan = playerTeamPlan(t), r = plan.roles[taker.id];
+    if (r?.role !== 'assault' || r.goal?.x !== spot.x || r.goal?.y !== spot.y) bad.push('take job gave ' + JSON.stringify(r));
+    // A reserve until round 3 waits in round 2, stays where it is, then takes its plan's default job.
+    let w = plan.roles[waiter.id];
+    if (w?.role !== 'reserve' || !w.wait) bad.push('reserve in round 2 gave ' + JSON.stringify(w));
+    if (!alive(t).some(v => v.side === 1 && dist(v, waiter) <= 1)) { let a = tacticalChooseAction(t, waiter, plan); if (!a || a.x !== waiter.x || a.y !== waiter.y || a.targetId) bad.push('a waiting reserve moved or attacked: ' + JSON.stringify(a)) }
+    t.round = 3; plan = playerTeamPlan(t);
+    let want = bpJobRole(t, waiter, bpReserveJob(t, battlePlanInfo(pl.planId), waiter)).role;
+    if (plan.roles[waiter.id]?.role !== want || plan.roles[waiter.id]?.wait) bad.push('reserve in round 3 gave ' + JSON.stringify(plan.roles[waiter.id]) + ', expected ' + want);
+    // Fallback rules: at 40% health, 'half' pulls back once (with one log line) and 'last' never does.
+    let keep = faller.n; faller.n = Math.floor(faller.max * .4); pl.fallback[faller.id] = 'half';
+    let lines = t.log.length; plan = playerTeamPlan(t); playerTeamPlan(t);
+    let f = plan.roles[faller.id];
+    if (f?.role !== 'fallback') bad.push('a regiment at 40% with rule half gave ' + JSON.stringify(f));
+    else if (!f.goal || !scenarioPassable(t, f.goal.x, f.goal.y)) bad.push('fallback has no square to pull back to');
+    let said = t.log.slice(lines).filter(l => l.includes('pull back, as ordered'));
+    if (said.length !== 1 || !said[0].startsWith(unitNames[faller.type])) bad.push('fallback log lines: ' + JSON.stringify(said));
+    if (f?.role === 'fallback' && [...reachable(t, faller).keys()].length > 1) { let a = tacticalChooseAction(t, faller, plan); if (a?.targetId) bad.push('a regiment pulling back chose to attack while it could move') }
+    pl.fallback[faller.id] = 'last'; plan = playerTeamPlan(t);
+    if (plan.roles[faller.id]?.role === 'fallback') bad.push('rule last should never pull back');
+    pl.fallback[faller.id] = 'broken'; faller.n = keep; faller.resolve = 20; plan = playerTeamPlan(t);
+    if (plan.roles[faller.id]?.role !== 'fallback') bad.push('rule broken should pull back a shaken regiment');
+    // The lord commands, and every regiment of the player's has a role.
+    let lord = bpPlanLord(t); if (lord && plan.roles[lord.id]?.role !== 'command') bad.push('the lord should have the command role');
+    for (let u of alive(t).filter(u => u.side === 0)) if (!plan.roles[u.id]) bad.push(u.id + ' has no role');
+    if (tacticalRoleNames.fallback !== 'Pull back') bad.push('tacticalRoleNames has no fallback');
+    S.tactical = null; closeDialog('tactical');
+    return bad;
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!bad.length, bad.join(' | '));
+  return 'take, reserve, fallback and command roles';
+});
+
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
 check('personal lord quests', async () => {
   const { ctx, page, problems } = await openGame();
