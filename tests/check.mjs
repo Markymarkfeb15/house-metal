@@ -2132,6 +2132,11 @@ check('regiment seasonal healing', async () => {
     let rival=S.armies.find(b=>b.owner>0&&b.owner<NEUTRAL&&b.lordId&&recoverySafeProvince(b.loc,b.owner)),l=rival&&rivalLordFor(rival);
     if(!l)bad.push('no safe rival lord for recovery test');else{for(let q of regimentsOf(rival).slice())regimentRemove(rival,q.id);l.recoveryContingentPending=true;l.recoverUntil=S.turn;l.capturedUntil=S.turn+1;recoverLordContingent(l,rival.owner);check(regimentCount(rival)===0,'captured rival received a recovery regiment');l.capturedUntil=0;recoverLordContingent(l,rival.owner);
       let r=regimentsOf(rival);check(r.length===1&&r[0].hp===50&&r[0].maxHp===100&&r[0].type===recoveryContingentType(rival.owner),'rival recovery differs from player');}
+    // A new recovery regiment does not also receive the healing for the season that just ended.
+    for(let q of regimentsOf(a).slice())regimentRemove(a,q.id);S.armies=S.armies.filter(b=>b!==a);
+    lord.recoveryContingentPending=true;lord.recoverUntil=S.turn+1;lord.home=castle;
+    errors=await hm.seasons(1);let returned=lordArmy('Mark');
+    check(!errors.length&&returned&&regimentCount(returned)===1&&regimentsOf(returned)[0].hp===50,'new recovery regiment gained same-season healing');
     bad.push(...hm.regimentProblems().slice(0,10));return bad;
   });
   await ctx.close();
