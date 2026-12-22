@@ -1810,7 +1810,7 @@ function aiReserveSeason(stage){for(let a of S.armies){if(a.owner===0||a.owner==
   if(stage==='pickup'){let r=p.reserve;if(!r||r.owner!==a.owner)continue;let take=r.units.slice();if(!transferTotal(take))continue;let xp=reserveTake(p,take),pool=veteranPool(a);for(let k=0;k<unitNames.length;k++){if(!take[k])continue;let old=a.units[k];pool[k]=Math.round((pool[k]*old+xp[k]*take[k])/(old+take[k]));a.units[k]=old+take[k]}continue}
   let border=neighbors(a.loc).some(j=>S.p[j].owner!==a.owner),resting=a.morale<50||a.supply<35||(a.campaignRestUntil||0)>S.turn,extra=armySize(a)-AI_RESERVE_KEEP;if(!border||!resting||extra<20)continue;let total=armySize(a),leave=a.units.map(n=>Math.floor(n*extra/total));if(!transferTotal(leave))continue;let xp=leave.map((_,k)=>veteranValue(a,k));reserveAdd(p,leave,xp,a.owner);a.units=a.units.map((n,k)=>n-leave[k]);a.units.forEach((n,k)=>{if(!n)veteranPool(a)[k]=0})}}
 
-// Cost the established size, not the current wounds. Legacy count-only changes are
+// Cost the soldiers currently represented by regiment health. Legacy count-only changes are
 // projected on a detached copy so opening an economy panel cannot allocate IDs or alter XP.
 function economicRegiments(holder){
  let list=holder.regiments,health=unitNames.map(()=>0);
@@ -1818,9 +1818,8 @@ function economicRegiments(holder){
  let serial=S.regimentSerial||0,copy={units:holder.units,regimentXP:holder.regimentXP?.slice(),regiments:list?.map(r=>({...r}))};
  return ensureRegiments(copy,(type,maxHp,hp,xp)=>({id:'r'+(++serial),type,maxHp,hp,xp}));
 }
-function regimentCapacity(r){return unitSize[r.type]*r.maxHp/100}
-function regimentPay(r){return regimentCapacity(r)*unitPay[r.type]*.65}
-function regimentFood(r){return regimentCapacity(r)/12}
+function regimentPay(r){return regimentSoldiers(r)*unitPay[r.type]*.65}
+function regimentFood(r){return regimentSoldiers(r)/12}
 function regimentPayroll(holder){return economicRegiments(holder).reduce((v,r)=>v+regimentPay(r),0)}
 function regimentRations(holder){return economicRegiments(holder).reduce((v,r)=>v+regimentFood(r),0)}
 function upkeep(p){let discount=1-governorBenefits(p).upkeep;return Math.ceil(regimentPayroll(p)*discount)+Math.ceil(reservePay(p)*discount)+p.b.reduce((a,n,i)=>a+n*(i===0?8:4),0)}
@@ -3454,7 +3453,7 @@ function rivalMusterOpening(onlyNew=false,onlyCanonical=null){if((S.rivalCommand
  }S.rivalCommandVersion=1}
 function rivalMobilize(){rivalMusterOpening();refreshRivalLords();S.rivalTreasury=S.rivalTreasury||Array(NEUTRAL).fill(600);
  for(let h=1;h<NEUTRAL;h++){let lands=S.p.map((p,i)=>p.owner===h?i:-1).filter(i=>i>=0);if(!lands.length)continue;let q=kingdomProfiles[h],armies=S.armies.filter(a=>a.owner===h&&!a.aiOfficer);
- let treasuryBefore=S.rivalTreasury[h]||0,income=Math.round(lands.reduce((n,i)=>n+governorAIGrossIncome(S.p[i]),0)*difficultyMod().income),upkeep=armies.reduce((n,a)=>n+Math.ceil(economicRegiments(a).reduce((v,r)=>v+regimentCapacity(r),0)*.60*(1-(S.p[a.loc]?.owner===h?governorBenefits(a.loc).upkeep:0))*(hasTech(h,6)?.8:1)),0);S.rivalTreasury[h]=Math.max(0,Math.min(aiTreasuryCap(),treasuryBefore+income-upkeep));
+ let treasuryBefore=S.rivalTreasury[h]||0,income=Math.round(lands.reduce((n,i)=>n+governorAIGrossIncome(S.p[i]),0)*difficultyMod().income),upkeep=armies.reduce((n,a)=>n+Math.ceil(economicRegiments(a).reduce((v,r)=>v+regimentSoldiers(r),0)*.60*(1-(S.p[a.loc]?.owner===h?governorBenefits(a.loc).upkeep:0))*(hasTech(h,6)?.8:1)),0);S.rivalTreasury[h]=Math.max(0,Math.min(aiTreasuryCap(),treasuryBefore+income-upkeep));
  let rich=S.rivalTreasury[h]>=3000,broke=S.rivalTreasury[h]<400&&income<upkeep,behind=farBehind(h);
  // Broke houses send field troops above 100 per army home to the unpaid garrison instead of draining the treasury.
  let unpaid=broke?Math.ceil((upkeep-income)/(.6*(hasTech(h,6)?.8:1))):0;if(broke)for(let a of armies.slice().sort((x,y)=>armySize(y)-armySize(x))){let p=S.p[a.loc];if(unpaid<=0||p.owner!==h||armySiege(a)||siegeAt(a.loc)||armySize(a)<=100)continue;let extra=Math.min(unpaid,armySize(a)-100),total=armySize(a),back=a.units.map(n=>Math.floor(n*extra/total));unpaid-=transferTotal(back);if(!transferTotal(back))continue;addUnits(p,back,back.map((_,k)=>veteranValue(a,k)));a.units=a.units.map((n,k)=>n-back[k]);a.units.forEach((n,k)=>{if(!n)veteranPool(a)[k]=0})}
@@ -3472,7 +3471,7 @@ function rivalArmyCap(a,land){return Math.round((180+land*9)*rivalDoctrine(rival
 function rivalSavings(h){return rivalBaseSavings(h)+(aiGoal(h)?.cost||0)}
 function rivalBaseSavings(h){let done=S.aiResearch?.[h]||[],list=S.aiProjects?.[h]||[],goals=[];if(S.turn>=3&&list.length<(done.includes(11)?2:1)){let open=techs.map((t,i)=>i).filter(i=>!done.includes(i)&&!list.some(x=>x.i===i)&&(techPrereq(i)===null||done.includes(techPrereq(i))));if(open.length)goals.push(Math.min(...open.map(i=>techs[i][1])))}if(S.turn>=4&&!kingdomState().projects[h])goals.push(650);return goals.length?Math.min(...goals):0}
 function rivalSpendAll(h,lands,behind,income){let price=behind?3:5,pay=.6*(hasTech(h,6)?.8:1),keep=rivalSavings(h),spare=()=>(S.rivalTreasury[h]||0)-keep-40,spent=0;if(spare()<price*8)return 0;let budget=income+Math.max(0,spare())/6;
- let field=S.armies.filter(a=>a.owner===h&&!a.aiOfficer),hostile=i=>neighbors(i).filter(j=>rivalHostile(h,j)).length,upkeep=()=>field.reduce((n,a)=>n+economicRegiments(a).reduce((v,r)=>v+regimentCapacity(r),0)*pay,0);
+ let field=S.armies.filter(a=>a.owner===h&&!a.aiOfficer),hostile=i=>neighbors(i).filter(j=>rivalHostile(h,j)).length,upkeep=()=>field.reduce((n,a)=>n+economicRegiments(a).reduce((v,r)=>v+regimentSoldiers(r),0)*pay,0);
  const raise=(a,p,n)=>{let lord=rivalLordFor(a)||availableRivalLord(h);rivalRecruitRegiments(a,p,rivalBuildingBonus(p,lord?rivalRecruitUnits(h,lord,p,n):houseUnits(h,n)));S.rivalTreasury[h]-=n*price;spent+=n};
  // 1. Fill the armies standing on the house's own land, nearest the enemy first, as far as the lands can pay for them.
  for(let a of field.filter(a=>S.p[a.loc]?.owner===h&&!armySiege(a)&&!siegeAt(a.loc)).sort((x,y)=>hostile(y.loc)-hostile(x.loc)||armySize(x)-armySize(y))){let n=Math.min(Math.floor(spare()/price),rivalArmyCap(a,lands.length)-armySize(a),Math.floor((budget-upkeep())/pay));if(n>=8)raise(a,S.p[a.loc],n)}

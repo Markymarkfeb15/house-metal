@@ -1584,7 +1584,7 @@ check('grand tournament', async () => {
   return 'champion ' + res.champ;
 });
 
-// ---------- BP-05. One recruit order, one regiment; pay and rations use established size ----------
+// ---------- BP-05. One recruit order, one regiment; pay and rations use current health ----------
 check('recruiting and pay by regiment', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
@@ -1609,8 +1609,16 @@ check('recruiting and pay by regiment', async () => {
     let trained=regimentsOf(p).filter(r=>r.type===k&&!before.has(r.id));
     check(p.training.length===0&&trained.length===3,'expected three completed regiments, got '+trained.length);
     check(trained.every((r,j)=>r.hp===sizes[j]&&r.maxHp===sizes[j]),'trained sizes/health '+JSON.stringify(trained));
-    for(let r of trained) check(near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.maxHp/100),'wrong regiment pay');
-    if(trained.length){let r=trained[0],pay=upkeep(p),ration=food(p);regimentDamage(p,r.id,Math.min(20,r.hp/2));check(upkeep(p)===pay&&food(p)===ration,'wounds changed established pay or rations')}
+    for(let r of trained) check(near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/100),'wrong regiment pay');
+    if(trained.length){
+      let r=trained[0],maxHp=r.maxHp,pay=upkeep(p),harvest=food(p);
+      regimentDamage(p,r.id,r.hp/2);
+      check(r.maxHp===maxHp&&near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/100)&&near(regimentFood(r),unitSize[k]*r.hp/1200),'wounded regiment not priced by current HP');
+      check(upkeep(p)<pay&&food(p)>harvest,'wounded garrison did not cost less pay and food');
+      regimentHeal(p,r.id,maxHp);check(upkeep(p)===pay&&food(p)===harvest,'healed garrison did not restore pay and food');
+      let a={owner:0,loc:sel,units:unitNames.map(()=>0),regimentXP:unitNames.map(()=>0)},field=regimentAdd(a,k,100),fieldPay=armyPay(a),rations=armyRations(a);
+      regimentDamage(a,field.id,60);check(armyPay(a)<fieldPay&&armyRations(a)<rations,'wounded field regiment did not cost less pay and food');
+    }
     // Rival batches share the order/completion path, retaining a separate regiment for each order.
     let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0),holder={units:unitNames.map(()=>0),regimentXP:unitNames.map(()=>0)},n=recruitAmount(rival,k);
     rivalRecruitRegiments(holder,rival,unitNames.map((_,i)=>i===k?n*2+7:0));
