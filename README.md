@@ -24,6 +24,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - late-game spending: higher-tier gear, drill grounds, Great Works (Grand Arsenal, Royal Roads), mercenary companies and the Grand Tournament charge the right gold and apply their effects
 - AI spending: rival houses build markets and, alongside the conquest doctrine, save for one late-game goal at a time (Great Work, hosting a Grand Tournament, lord gear) while spending the rest on soldiers; they also hire mercenaries and drill. A house due to host invites you a season ahead; your lords can enter even at war (pacts only with houses at peace)
 - armies sharing a province stack into one banner when zoomed out, and the list picks the right army
+- every lord, yours or a rival's, starts a battle in the front rank
 - the rival houses spend all their gold, fight to conquer, and stop sparing weak houses or a small player (except on Easy)
 - ending a season no longer waits for the landscape to be repainted
 - a long AI campaign safety check plays 60 seasons and reloads the late-game save
