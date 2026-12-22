@@ -288,6 +288,7 @@ check('tactical battle flow', async () => {
     if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
     A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
     let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
+    t.planMode = 'manual'; // this check drives the manual controls, as in direct command
     beginEngagement(); await hm.wait(300);
     if (t.deploying) bad.push('still deploying');
     let lord = t.units.find(u => u.hero === 'Mark'); selectedUnit = lord.id; renderTactical(); await hm.wait(200);
@@ -935,6 +936,77 @@ check('battle plans: your army acts on its own', async () => {
   const silly = Object.entries(res.totals).map(([k, v]) => k + ' ' + v).join(', ');
   console.log('      plan battles: ' + res.report.join('; '));
   return Object.entries(res.ends).map(([k, v]) => v + ' ' + k).join(', ') + ' · sanity rules and exposed moves: ' + silly;
+});
+
+// ---------- Backlog #16, ticket 19. Battle plans: watch mode ----------
+check('battle plans: watch mode', async () => {
+  const { ctx, page, problems } = await openGame();
+  const first = await page.evaluate(async () => {
+    let bad = [], log = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    if (bpTutorialBattle()) bad.push('the test campaign should not be in Orrin\'s lessons');
+    const base = JSON.stringify(S);
+    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
+    let outcome = null; const realFinish = finishTactical;
+    finishTactical = (victory, withdraw) => { let t = S.tactical; outcome = { victory: !!victory, withdraw: !!withdraw, round: t.round, units: t.units.map(u => u.id + ':' + Math.round(u.n * 100) / 100).join(' ') }; return realFinish(victory, withdraw) };
+    try {
+      // 1. At 4x a plan battle plays to the end from Begin with no other input, and the battle report opens.
+      let t = start(); bpSetSpeed(4);
+      if (localStorage.getItem('hm-battle-speed') !== '4') bad.push('the speed was not remembered on the device');
+      document.querySelector('.battleEndTurn').click();
+      if (!bpWatch.running) bad.push('Begin did not start watching');
+      if (!document.getElementById('tactical').classList.contains('bpWatching')) bad.push('the manual controls are not hidden while watching');
+      if (document.getElementById('battleWatchBar').hidden) bad.push('the watch controls are not showing');
+      await waitFor(() => S.tactical !== t, 120000);
+      if (S.tactical === t) bad.push('the watched battle did not end on its own');
+      else if (!document.getElementById('battleResult').open) bad.push('no battle report after the watched battle');
+      let played = outcome; log.push('played: ' + JSON.stringify(played).slice(0, 120));
+      // 2. Skip to end gives the same winner and survivors as watching the same battle.
+      outcome = null; t = start(); document.querySelector('.battleEndTurn').click(); await bpSkipToEnd();
+      await waitFor(() => S.tactical !== t, 60000);
+      if (S.tactical === t) bad.push('Skip did not finish the battle');
+      if (!outcome || !played || outcome.victory !== played.victory || outcome.withdraw !== played.withdraw || outcome.units !== played.units) bad.push('Skip ended differently: ' + JSON.stringify(outcome)?.slice(0, 200) + ' vs ' + JSON.stringify(played)?.slice(0, 200));
+      // 3. Take direct command: today's manual turn controls come back for the rest of the battle.
+      t = start(); document.querySelector('.battleEndTurn').click(); await bpDirectCommand();
+      if (S.tactical === t) {
+        if (t.planMode !== 'manual' || bpPlanActive(t)) bad.push('direct command did not switch the battle to manual');
+        if (document.getElementById('tactical').classList.contains('bpWatching')) bad.push('the manual controls are still hidden after direct command');
+        let r = t.round; await enemyTurn(); if (S.tactical === t && t.round !== r + 1) bad.push('End turn in direct command did not finish the round');
+      }
+    } finally { finishTactical = realFinish }
+    // 4. Pause in the middle of the battle, for the reload test.
+    outcome = null; let t = start(); bpSetSpeed(4); document.querySelector('.battleEndTurn').click();
+    await waitFor(() => S.tactical !== t || t.round >= 2, 60000);
+    if (S.tactical !== t) return { bad: bad.concat(['the battle ended before it could be paused']), log };
+    bpWatchPause(); await (bpWatch.loop || Promise.resolve());
+    if (bpWatch.running) bad.push('Pause did not stop the battle');
+    let round = t.round; save();
+    return { bad, log, round };
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+  const second = await page.evaluate(async (ROUND) => {
+    // After a reload the battle opens paused; Play carries it on to the end.
+    let bad = [], t = S.tactical;
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    if (!t) return { bad: ['the paused battle was not saved'] };
+    renderTactical();
+    if (bpWatch.running) bad.push('a reloaded plan battle should open paused');
+    let bar = document.getElementById('battleWatchBar');
+    if (bar.hidden || ![...bar.querySelectorAll('button')].some(b => b.textContent === 'Play')) bad.push('no Play button after the reload');
+    if (t.round !== ROUND) bad.push('the round changed across the reload: ' + ROUND + ' → ' + t.round);
+    [...bar.querySelectorAll('button')].find(b => b.textContent === 'Play')?.click();
+    await waitFor(() => S.tactical !== t, 120000);
+    if (S.tactical === t) bad.push('the resumed battle did not end');
+    else if (!document.getElementById('battleResult').open) bad.push('no battle report after the resumed battle');
+    return { bad };
+  }, first.round);
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!first.bad.length, first.bad.join(' | '));
+  expect(!second.bad.length, second.bad.join(' | '));
+  return '4x to the end, Skip matches, direct command, paused across a reload';
 });
 
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
