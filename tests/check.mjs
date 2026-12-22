@@ -2198,6 +2198,65 @@ check('regiment seasonal healing', async () => {
   return '20/40 HP, max cap, no-supply/siege/hostile blocks, permanent losses, both recovery paths';
 });
 
+// ---------- BP-08. Actual regiment strength, casualties and campaign balance ----------
+check('army strength from regiments', async () => {
+  const { ctx, page, problems } = await openGame();
+  const result = await page.evaluate(async () => {
+    await hm.newCampaign(0);for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';
+    drawAiSeed=()=>(S.turn*7907+13)%99991+1;render=()=>{};
+    let bad=[],samples=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    // Verbatim pre-ticket count formula, including all bonuses and traits.
+    const oldPower=(a,vs=null)=>arsenalPower(a.owner)*a.units.reduce((v,n,i)=>v+n*cultureUnitPower(a.owner,i)*veteranAttack(veteranValue(a,i))/Math.sqrt(veteranArmor(veteranValue(a,i))),0)*(.65+a.morale/250)*(1+Math.min(.3,a.xp/300))*(.7+a.supply*.003)*heroAttack(a)*statOfficerPower(a)*sitePower(a)*eliteBonus(a)*(1+combinedArms(a.units).bonus)/Math.sqrt(1-armyDiscipline(a,'Warden')*.04)*lordTraitPower(a,vs);
+    for(let season=0;season<20;season++){
+      bad.push(...await hm.seasons(1));let armies=S.armies.filter(a=>armySize(a)>=10).sort((a,b)=>a.owner-b.owner||a.id-b.id);
+      for(let offset of [0,Math.floor(armies.length/2)]){let a=armies[(season*7+offset)%armies.length],old=oldPower(a),now=armyPower(a),diff=Math.abs(now-old)/Math.max(1e-9,old);samples.push({season:S.turn,id:a.id,owner:a.owner,soldiers:armySize(a),old:+old.toFixed(3),now:+now.toFixed(3),delta:+(diff*100).toFixed(3)});q(diff<=.02,'season '+S.turn+' army '+a.id+' strength delta '+(diff*100).toFixed(3)+'%')}
+    }
+    // Two regiments of the same type with different XP: verify each factor rather than the old average.
+    let a={...regimentEmpty(),owner:0},k=0,r=regimentAdd(a,k,100,24,80),s=regimentAdd(a,k,100,96,10),dead=r.id,alive=s.id;
+    let expected=[r,s].reduce((v,x)=>v+cultureUnitPower(0,k)*unitSize[k]*x.hp/100*veteranAttack(x.xp)/Math.sqrt(veteranArmor(x.xp)),0);
+    q(Math.abs(armyStrength(a)-expected)<1e-7,'individual XP strength wrong');
+    let pooled=48*cultureUnitPower(0,k)*veteranAttack(veteranValue(a,k))/Math.sqrt(veteranArmor(veteranValue(a,k)));
+    q(Math.abs(balancedArmyStrength(a,regimentsOf(a))-pooled)<=pooled*.02,'mixed veteran rank campaign calibration failed');
+    let snap=JSON.stringify(a),serial=S.regimentSerial;armyStrength(a);combinedArms(regimentsOf(a));q(snap===JSON.stringify(a)&&serial===S.regimentSerial,'strength read mutated holder');
+    armyLoss(a,12);q(regimentsOf(a).length===1&&regimentsOf(a)[0].id===alive&&!regimentsOf(a).some(x=>x.id===dead)&&regimentsOf(a)[0].xp===10,'casualties did not remove weaker regiment first, or changed surviving ID/XP');
+    q(armySize(a)===36,'casualties changed compatible count: '+armySize(a));
+    let i=S.p.findIndex(p=>p.owner===NEUTRAL&&p.army>0),p=S.p[i],ids=regimentsOf(p).map(r=>r.id),before=defenseCount(i);
+    defenseLoss(i,Math.min(5,before));q(defenseCount(i)===Math.max(0,before-5),'garrison casualty count changed');q(regimentsOf(p).every(r=>ids.includes(r.id)),'garrison loss created a regiment');
+    clearRegimentRoster(p);q(!regimentCount(p)&&p.army===0,'destroyed garrison survived');
+    // Field auto-resolve stock loss and the same exact member IDs on tactical return.
+    let t={fighterVersion:1,officerAuto:true,units:[{side:0,id:'weak',type:0,n:20,max:100,regimentId:'r1',regimentStartHp:20,regimentHolder:1},{side:0,id:'strong',type:0,n:100,max:100,regimentId:'r2',regimentStartHp:100,regimentHolder:1},{side:1,id:'foe',type:0,n:100,max:100,regimentId:'r3',regimentStartHp:100,regimentHolder:2}]};
+    autoBattleRegimentCasualties(t,true,.75,.15);
+    q(t.units[0].n===0&&Math.abs(t.units[1].n-90)<1e-7&&Math.abs(t.units[2].n-15)<1e-7,'auto-resolve HP share or wounded order incorrect');
+    return {bad,samples};
+  });
+  console.log('    40 power samples: '+JSON.stringify(result.samples));
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(result.samples.length===40,'expected 40 samples');expect(!result.bad.length,result.bad.join(' | '));
+  return '40 armies in 20 seasons: max '+Math.max(...result.samples.map(s=>s.delta)).toFixed(3)+'% deviation; wounded-first losses';
+});
+
+check('regiment auto-resolve entry points', async () => {
+  const { ctx, page, problems } = await openGame();
+  const bad = await page.evaluate(async () => {
+    let bad=[],check=(ok,msg)=>{if(!ok)bad.push(msg)};
+    await hm.newCampaign(0);let a=lordArmy('Mark'),i=neighbors(a.loc).find(j=>S.p[j].owner===NEUTRAL&&!seaCrossing(a.loc,j));
+    if(i===undefined)return ['no adjacent unclaimed province'];
+    let p=S.p[i];clearRegimentRoster(p);let dead=regimentAdd(p,0,100,12,50).id;
+    a.mp=5;sel=a.loc;selectedArmy=a.id;let original=regimentIds(regimentsOf(a));
+    check(moveArmy(i)&&p.owner===0,'campaign auto-resolve did not capture province');
+    check(regimentsOf(p).length>0&&!regimentsOf(p).some(r=>r.id===dead),'conquest garrison reused defeated regiment ID');
+    check(regimentsOf(a).every(r=>original.includes(r.id)),'auto-resolve created a field regiment');
+    await hm.newCampaign(0);a=lordArmy('Mark');i=neighbors(a.loc).find(j=>S.p[j].owner===NEUTRAL&&!seaCrossing(a.loc,j));
+    let b=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&a.lordId);if(!b||i===undefined)return bad.concat('no rival field fixture');
+    b.loc=i;S.p[i].owner=b.owner;S.relations[b.owner]='War';a.mp=5;a.supply=100;a.morale=100;
+    clearRegimentRoster(a);let weak=regimentAdd(a,0,100,5,17).id;regimentAdd(a,0,100,100,35);regimentAdd(a,0,100,100,22);
+    clearRegimentRoster(b);regimentAdd(b,0,100,20,10);
+    let ids=regimentIds(regimentsOf(a));sel=a.loc;selectedArmy=a.id;fieldAttack(b.id);
+    check(fieldTarget===b.id,'real field battle control was blocked');if(fieldTarget===b.id){resolveField('auto');check(!S.tactical&&document.getElementById('battleResult').open,'field auto-resolve did not finish');check(regimentCount(a)>0&&regimentsOf(a).every(r=>ids.includes(r.id))&&!regimentsOf(a).some(r=>r.id===weak),'field auto-resolve did not retain survivors and remove weakest regiment');}
+    bad.push(...hm.regimentProblems().slice(0,10));return bad;
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
+});
+
 // ---------- 13. Gold balance: the v0.104.57 rebalance stays in place ----------
 // Plays 16 seasons as Metal two ways and checks the treasury stays in the band the rebalance produced (v0.104.79: Trade guilds +10%, Royal mint +15%, castles 500 + 250 per level).
 // Before it (market 85 G/level, half troop pay) these ended at 16,149 G and 15,338 G.
