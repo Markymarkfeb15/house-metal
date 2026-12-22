@@ -37,6 +37,15 @@ const URL_BASE = `http://127.0.0.1:${server.address().port}/index.html`;
 const browser = await playwright.chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
 
 // Every check gets a fresh browser context (empty storage). Page errors and native dialogs fail the check.
+// Saves a 430x900 screenshot to tests/out (kept as the "screenshots" artifact on GitHub). On GitHub it also prints a small JPEG copy
+// to the log as one "SCREENSHOT <name> <base64>" line, so the picture can be read back without downloading the artifact.
+async function saveShot(page, name, problems) {
+  try {
+    fs.mkdirSync(path.join(root, 'tests', 'out'), { recursive: true });
+    await page.screenshot({ path: path.join(root, 'tests', 'out', name) });
+    if (process.env.GITHUB_ACTIONS) console.log('SCREENSHOT ' + name.replace(/\.png$/, '.jpg') + ' ' + (await page.screenshot({ type: 'jpeg', quality: 70 })).toString('base64'));
+  } catch (e) { problems.push('screenshot ' + name + ': ' + e.message) }
+}
 async function openGame(seed) {
   const ctx = await browser.newContext({ viewport: { width: 430, height: 900 } });
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
@@ -1012,7 +1021,7 @@ check('battle plans: watch mode', async () => {
 });
 check('battle plans: key moments', async () => {
   const { ctx, page, problems } = await openGame();
-  const shot = async name => { try { fs.mkdirSync(path.join(root, 'tests', 'out'), { recursive: true }); await page.screenshot({ path: path.join(root, 'tests', 'out', name) }) } catch (e) { problems.push('screenshot ' + name + ': ' + e.message) } };
+  const shot = name => saveShot(page, name, problems);
   const first = await page.evaluate(async () => {
     let bad = [], log = [];
     const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
