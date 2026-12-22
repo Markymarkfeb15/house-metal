@@ -618,7 +618,8 @@ DO:
    - fewer than 1 silly move per battle on average;
    - an army with twice the enemy's strength (armyPower) wins over 90% of the time.
 3. Tune only the constants in BATTLE_PLANS and REGIMENT_JOBS, the sanity rule penalties from ticket 18, and FIGHTER_WOUND_FLOOR and FIGHTER_DAMAGE_SCALE from ticket 4. Don't change other combat rules.
-4. Make the check fail if silly moves rise above 2 per battle, or an army with twice the strength wins under 80% of the time.
+4. Remove ticket 8's temporary strength guard: balancedArmyStrength, and the pooled-XP rounding in strengthRegiments, so armyPower uses each regiment's own health and veterancy. Report the long AI campaign check's province changes and largest house before and after (ticket 9 left them at 388 and 47).
+5. Make the check fail if silly moves rise above 2 per battle, or an army with twice the strength wins under 80% of the time.
 DONE WHEN:
 - The before and after table is in the pull request.
 - The new check and all others pass, within the 30-minute limit of the GitHub check.
