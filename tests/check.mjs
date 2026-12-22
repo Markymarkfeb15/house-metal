@@ -1269,6 +1269,59 @@ check("battle plans: lord's orders", async () => {
   for (const [k, r] of Object.entries({ a, b, c, d, e, f })) expect(!r.bad.length, k + ': ' + r.bad.join(' | '));
   return a.log.join(', ') + '; budgets 2/3/4 and 1 without a lord; all five orders; the budget survives a reload';
 });
+check('battle plans: battle recap', async () => {
+  const { ctx, page, problems } = await openGame();
+  const shot = name => saveShot(page, name, problems);
+  const a = await page.evaluate(async () => {
+    let bad = [], log = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // 1. The turning point is the round where the share of health swung most, with a moment from that round.
+    let R = { rounds: [{ round: 0, hp: [100, 100] }, { round: 1, hp: [90, 95] }, { round: 2, hp: [60, 90] }, { round: 3, hp: [50, 40] }], moments: [{ round: 2, id: 'regimentLost', text: 'Spearmen are cut down to the last.' }, { round: 3, id: 'enemyCommander', text: 'Their captain is down, and the enemy line wavers.' }] };
+    let tp = bpTurningPoint(R);
+    if (!tp || tp.round !== 3 || tp.toward !== 0 || tp.moment !== R.moments[1].text) bad.push('turning point: ' + JSON.stringify(tp));
+    // 2. A seeded plan battle, skipped to the end, records a recap with a result for every regiment.
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical();
+    bpSetPauseMode('never'); bpLastRecap = null;
+    document.querySelector('.battleEndTurn').click(); let jobs = bpPlanUnits(t).length; await bpSkipToEnd();
+    await waitFor(() => S.tactical !== t && document.getElementById('battleRecap')?.open, 60000);
+    let r = bpLastRecap;
+    if (!r) return { bad: bad.concat(['no recap after the battle']), log };
+    if (!t.recap || t.recap.rounds.length < 2) bad.push('health was not recorded each round: ' + JSON.stringify(t.recap?.rounds));
+    if (r.regiments.length !== jobs || r.regiments.some(g => !BP_RECAP_RESULTS[g.result])) bad.push('not every regiment has a result: ' + JSON.stringify(r.regiments));
+    if (!r.turning || r.turning.round < 1 || r.turning.round > r.rounds) bad.push('turning point round ' + JSON.stringify(r.turning) + ' of ' + r.rounds);
+    if (r.lost[0] < 0 || r.dealt[0] !== r.lost[1]) bad.push('health lost and dealt do not add up');
+    let d = document.getElementById('battleRecap');
+    if (!d?.open) bad.push('the recap card did not open');
+    else {
+      if (!document.getElementById('battleResult').open) bad.push('the result screen should wait under the recap');
+      if (!/TURNING POINT/.test(d.textContent) || !/HEALTH LOST/.test(d.textContent) || !/ORDERS USED/.test(d.textContent)) bad.push('the recap card is missing a part');
+      if (d.querySelectorAll('.bpRecapDetails li').length !== jobs) bad.push('Details does not list every regiment');
+      if (!d.querySelector('.bpRecapSteward')?.hidden) bad.push('the steward line should wait for ticket 24');
+    }
+    log.push(r.regiments.map(g => g.name + ' ' + g.result).join(', ') + '; turning ' + JSON.stringify(r.turning));
+    return { bad, log };
+  });
+  if (!a.bad.length) await shot('ticket22-recap.png');
+  const b = a.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    // Details open, for the second screenshot; then Continue closes the recap and leaves the result screen.
+    let d = document.getElementById('battleRecap'), bad = [];
+    d.querySelector('.bpRecapDetails').open = true; await hm.wait(150);
+    return { bad };
+  });
+  if (!a.bad.length) await shot('ticket22-recap-details.png');
+  const c = a.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let d = document.getElementById('battleRecap'), bad = [];
+    [...d.querySelectorAll('button')].find(b => b.textContent === 'Continue').click(); await hm.wait(100);
+    if (d.open) bad.push('Continue did not close the recap');
+    if (!document.getElementById('battleResult').open) bad.push('the result screen did not stay open');
+    return { bad };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  for (const [k, r] of Object.entries({ a, b, c })) expect(!r.bad.length, k + ': ' + r.bad.join(' | '));
+  return a.log.join('; ');
+});
 
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
 check('personal lord quests', async () => {
