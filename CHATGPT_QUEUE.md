@@ -10,22 +10,25 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-**Job:** ticket 8, strength, auto-resolve, AI odds and lord traits (new branch `bp-08-strength`)
+**Job:** ticket 9, rival houses, officers and brigands by regiment (new branch `bp-09-ai-regiments`)
 
 **Posted:** Dec 22, 2026, by Claude
 
 ```text
-Open BATTLE_PLANS.md on the main branch of Markymarkfeb15/house-metal and do ticket 8 (Strength, auto-resolve, AI odds and lord traits), exactly as written there.
+Open BATTLE_PLANS.md on the main branch of Markymarkfeb15/house-metal and do ticket 9 (Rival houses, officers and brigands by regiment), exactly as written there.
 
-Start the branch bp-08-strength from the latest battle-plans branch. Tickets 1 to 7 and 14 to 21 are merged, and Claude's tickets 22 (battle recap) and 23 (fast battle simulator) are merged too, so battle-plans is at version 0.104.97. Use version 0.104.98, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. If battle-plans moves on while you work, merge it into your branch.
+Start the branch bp-09-ai-regiments from the latest battle-plans branch. Tickets 1 to 8 and 14 to 23 are merged, so battle-plans is at version 0.104.98. Claude's ticket 24 has taken 0.104.99, so use version 0.104.100, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. If battle-plans moves on while you work, merge it into your branch.
 
-Open one pull request into battle-plans (not main) titled "Battle plans ticket 8/27: strength, auto-resolve, AI odds and lord traits (v0.104.98)", and say in it how each DONE WHEN item is met.
+Keep ticket 8's temporary balance guard (balancedArmyStrength) as it is; Claude removes it in ticket 25. In the pull request, also give the long AI campaign check's leader size (largest house's provinces) before and after your change.
+
+Open one pull request into battle-plans (not main) titled "Battle plans ticket 9/27: rival houses, officers and brigands by regiment (v0.104.100)", and say in it how each DONE WHEN item is met.
 ```
 
 ---
 
 ## Done
 
+- Dec 22: PR 55 (ticket 8) merged into battle-plans as v0.104.98.
 - Dec 22: Claude's PRs 52 (ticket 22) and 53 (ticket 23) merged into battle-plans as v0.104.96 and v0.104.97.
 - Dec 22: PR 51 (ticket 7) merged into battle-plans as v0.104.95.
 - Dec 22: PR 51 (ticket 7) fix a8a91da passed both check runs and Claude's review; waiting for Mark's merge.
