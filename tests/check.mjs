@@ -326,6 +326,97 @@ check('tactical battle flow', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// BP13: the battle presentation uses HP, without rounding the actual fighter records.
+check('battle health labels and forecast', async () => {
+  const {ctx,page,problems}=await openGame();
+  const start=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(300);
+    let t=S.tactical;if(!t)return {bad:['no battle']};
+    t.planMode='manual';beginEngagement();await hm.wait(100);
+    let u=alive(t).find(x=>x.side===0&&bpRegimentUnit(t,x)&&!x.officerArmyId);
+    u.n=Math.min(u.max,66.66666666666667);let hp=u.n;
+    await battleTap(u.x,u.y);await hm.wait(100);
+    let dialog=document.getElementById('tactical'),tile=tacticalTile(u.x,u.y),piece=tile.querySelector('.piece'),bad=[];
+    if(u.n!==hp)bad.push('selection rounded actual health');
+    if(!document.getElementById('battleSelection').innerText.includes(battleHealthPair(t,u)))bad.push('selection does not show current / maximum HP');
+    if(piece.querySelectorAll('.battleSprite').length!==1||piece.querySelectorAll('.battleHealth').length!==1)bad.push('regiment should have one figure and one health bar');
+    if(!/^\d+(?:\.\d?k)?$/.test(piece.querySelector(':scope>small')?.innerText||'')||piece.querySelector(':scope>small').innerText.length>5)bad.push('grid health is not compact');
+    if(piece.querySelector('.battleHealth').getAttribute('aria-label')!=='Health '+battleHealthPair(t,u))bad.push('health bar has no readable health label');
+    if(/soldiers?/i.test(dialog.textContent))bad.push('soldier wording in selection');
+    if(!document.getElementById('battleTileInfo').innerText.includes(battleHealthPair(t,u)))bad.push('visible selection readout lacks health pair');
+    if(!document.getElementById('unitPicker').innerText.includes(battleHealthPair(t,u)))bad.push('roster missing health pair');
+    return {bad};
+  });
+  await page.locator('#battleTileInfo').scrollIntoViewIfNeeded();
+  await saveShot(page,'ticket13-selection.png',problems);
+  await page.locator('#tacticalZoomButton').click();
+  await page.evaluate(()=>{let u=S.tactical.units.find(u=>u.id===selectedUnit);if(u)focusBattleCell(u.x,u.y)});
+  await page.locator('#battlePan').scrollIntoViewIfNeeded();
+  await saveShot(page,'ticket13-grid.png',problems);
+  await page.locator('#tacticalZoomButton').click();
+  const after=await page.evaluate(async()=>{
+    let t=S.tactical,bad=[];if(!t)return {bad:['battle missing']};
+    t.planMode='manual';beginEngagement();await hm.wait(100);
+    let u=alive(t).find(x=>x.side===0&&bpRegimentUnit(t,x)&&!x.officerArmyId&&lordMinRange(t,x)<=1),v=alive(t).find(x=>x.side===1&&!x.hero&&!x.brigandLeader);
+    if(!u||!v)return {bad:['need two nearby fighters']};
+    // Fixture positions make a real single-tap forecast deterministically reachable.
+    let cells=allBattleCells(t).filter(p=>scenarioPassable(t,p.x,p.y)&&!at(t,p.x,p.y)&&!['forest','water','wall'].includes(battleTerrain(t.terrain,p.x,p.y))),pair=null;
+    for(let a of cells){let b=cells.find(b=>dist(a,b)===1);if(b){pair=[a,b];break}}
+    if(!pair)return {bad:['no free adjacent squares']};
+    Object.assign(u,pair[0]);Object.assign(v,pair[1]);selectedUnit=null;inspectedEnemyId=null;battleGroup=[];renderTactical();
+    await battleTap(u.x,u.y);await battleTap(v.x,v.y);
+    let box=document.getElementById('battleForecast'),dialog=document.getElementById('tactical');
+    if(box.hidden||!/Health \(HP\)/.test(box.innerText)||!/HP lost/.test(box.innerText))bad.push('attack forecast does not use HP');
+    if(/soldiers?/i.test(dialog.textContent)||[...dialog.querySelectorAll('[aria-label],[title]')].some(e=>/soldiers?/i.test((e.getAttribute('aria-label')||'')+' '+(e.getAttribute('title')||''))))bad.push('soldier wording remained in battle dialog or labels');
+    if(!Number.isFinite(u.n)||!Number.isFinite(v.n))bad.push('non-finite health');
+    let snapshot=JSON.stringify(t);battleHealthReport(t);if(JSON.stringify(t)!==snapshot)bad.push('report changed the battle state');
+    return {bad};
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(![...start.bad,...after.bad].length,[...start.bad,...after.bad].join(' | '));
+});
+
+check('battle health result report', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(250);
+    let t=S.tactical,bad=[];if(!t)return {bad:['battle missing']};
+    t.planMode='manual';beginEngagement();let mine=t.units.filter(u=>u.side===0&&bpRegimentUnit(t,u));if(mine.length<2)return {bad:['not enough regiments']};
+    mine[0].n=0;mine[1].n=Math.max(1,mine[1].n-33.33333333333333);
+    for(let u of t.units.filter(u=>u.side===1))u.n=0;
+    let report=battleHealthReport(t),expected='Your regiments: '+report[0].before.regiments+' → '+report[0].after.regiments;
+    if(report[0].before.regiments-report[0].after.regiments!==1)bad.push('report does not count actual destroyed regiments');
+    finishTactical(true);await hm.wait(250);
+    if(document.getElementById('battleRecap')?.open)closeDialog('battleRecap');
+    const result=document.getElementById('battleResult'),txt=result.innerText;
+    if(!result.open||!txt.includes(expected)||!/health lost: .* HP/.test(txt)||!/Enemy regiments:.*→ 0/.test(txt))bad.push('result missing or incorrect health totals: '+txt);
+    if(/soldiers?/i.test(txt))bad.push('soldier wording in result');
+    return {bad};
+  });
+  await saveShot(page,'ticket13-result.png',problems);
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
+check('battle health alternate result paths', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);let base=JSON.stringify(S),bad=[];
+    const reset=()=>{S=JSON.parse(base);document.querySelectorAll('dialog[open]').forEach(d=>d.close());selectedUnit=null;selectedArmy=null;let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark');a.mp=5;sel=a.loc;selectedArmy=a.id;return a};
+    const result=(name)=>{let el=document.getElementById('battleResult'),txt=el.innerText;if(!el.open||!/regiments: .*→/.test(txt)||!/health: .*HP/.test(txt)||/soldiers?/i.test(txt))bad.push(name+' result incorrect: '+txt);closeDialog('battleResult');if(document.getElementById('battleRecap')?.open)closeDialog('battleRecap')};
+    const win=()=>{let t=S.tactical;t.planMode='manual';beginEngagement();for(let u of t.units.filter(u=>u.side===1))u.n=0;finishTactical(true)};
+    let A=reset(),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL&&raidGuardPlan(i).main>0);
+    if(target===undefined)bad.push('no raid fixture');else{startTactical(target,true);if(!S.tactical)bad.push('raid did not start');else{win();result('raid')}}
+    A=reset();let B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!battleOfficer(a)),site=neighbors(A.loc).find(i=>!armiesAt(i).length);
+    if(site===undefined||!B)bad.push('no field fixture');else{B.loc=site;fieldTarget=B.id;resolveField('fight');if(!S.tactical)bad.push('field did not start');else{win();result('field')}}
+    A=reset();B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!battleOfficer(a));B.loc=neighbors(A.loc)[0];S.defenseQueue=[{target:A.loc,armyId:B.id}];resolveDefense('fight');if(!S.tactical)bad.push('defense did not start');else{win();result('defense')}
+    return {bad};
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
 // ---------- Backlog #16. Battle plans: new battle flags and legacy battles ----------
 check('battle plans', async () => {
   const { ctx, page, problems } = await openGame();
