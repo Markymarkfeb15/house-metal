@@ -3624,7 +3624,7 @@ function rivalFrontMarch(a){let h=a.owner;if(!h||h>=NEUTRAL||a.aiOfficer||a.outl
 function rivalContactClashes(){let list=S.armies.filter(a=>a.owner>0&&a.owner<NEUTRAL&&!a.outlawHost&&(a.aiOfficer||rivalLordFor(a))&&!S.defenseQueue.some(z=>z.armyId===a.id)&&rivalPrepared(a)).sort((x,y)=>armyPower(y)-armyPower(x)||x.id-y.id);for(let a of list)if(S.armies.includes(a))rivalFieldClash(a,true)}
 function rivalIntentText(a){if(a.owner===0||!a.aiIntent||!visible(a.loc))return '';let target=Number.isInteger(a.aiTarget)?S.p[a.aiTarget]:null;return '<small class="rivalIntent">'+a.aiIntent+(target&&visible(a.aiTarget)&&a.aiTarget!==a.loc?' · '+target.name:'')+'</small>'}
 function showSeasonReport(){let d=document.getElementById('seasonReport');d.querySelector('h2').textContent=['Spring','Summer','Autumn','Winter'][S.turn%4]+' — Year '+(1+Math.floor(S.turn/4));d.querySelector('pre').textContent=S.seasonReport.join('\n\n');d.showModal()}
-function advance(){if(S.tactical||marchAnimation||heroJourney)return;if(S.defeated!=null){showCampaignEnd('defeat');return}if(!S.ashborneMusterVersion){rivalMusterOpening(true,ASHBORNE);S.ashborneMusterVersion=1}if(!S.veinMusterVersion){rivalMusterOpening(true,VEIN);S.veinMusterVersion=1}if(!S.shadeMusterVersion){rivalMusterOpening(true,SHADE);S.shadeMusterVersion=1}enforceOfficerLeadership();if(campaignDepth().council){showWarCouncil();return}plannedMarch=null;selectedMapHero=null;if(pendingDefense()){showDefense();return}mercenaryPayCheck();let oldGold=S.gold,oldLog=S.log.slice();S.gold=Math.max(0,S.gold+net());S.food=Math.max(0,S.food+surplus());foodSpoil();S.turn++;mercenarySeason();S.aiSeed=drawAiSeed();governorSeasonStart();recoverHeroes();armySeason();recoverLordContingents();navySeason();siegeSeason();towerSeason();transferSeason();for(const p of S.p.filter(own)){p.prosperity=Math.max(0,Math.min(100,p.prosperity+(S.food>0?(S.tax===2?0:2):-4)+(p.b[2]>0?1:0)+governorSeasonPoints(p,'prosperity',governorBenefits(p).prosperity)));p.pop+=Math.round(p.pop*(S.food===0?-.006:.012+governorBenefits(p).pop));p.morale=Math.max(20,Math.min(100,p.morale+(S.food===0?-Math.round(12*(1-governorBenefits(p).shortage)):4)+governorSeasonPoints(p,'morale',governorBenefits(p).morale)));for(const j of p.jobs){if(--j.left<=0){p.b[j.i]++;if(j.i===0)castleCompleted(S.p.indexOf(p));governorAchievement(S.p.indexOf(p),'build','construction completed');note(p.name+': '+nextBuildingName(p,j.i,p.b[j.i])+' completed.')}}p.jobs=p.jobs.filter(j=>j.left>0);for(const j of p.training){if(--j.left<=0){completeRecruitOrder(p,j,governorBenefits(p).trainingXP);governorAchievement(S.p.indexOf(p),'training','troop training completed');note(p.name+': '+j.n+' '+unitNames[j.i]+' trained.')}}p.training=p.training.filter(j=>j.left>0);sync(p);refillStandingGarrison(p)}occupationSeason();for(const slot of ['project','project2'])if(S[slot]&&--S[slot].left<=0){S.research.push(S[slot].i);questHouseEvent(0,'research');governorResearchComplete(S[slot]);note('Research complete: '+techs[S[slot].i][0]);S[slot]=null}if(!S.project&&S.project2){S.project=S.project2;S.project2=null}greatWorksSeason();tournamentSeason();campaignPressure();kingdomDiplomacy();outlawSeason();officerOrderSeason();aiReserveSeason('pickup');rivalResearchSeason();enemySeason();aiOfficerSeason();rivalContactClashes();aiReserveSeason('park');governorSweep();governorMilestones();completeOfficers();refreshBounties();questSeason();checkAmbitions();councilEvent();for(let h=0;h<NEUTRAL;h++)S.housePeaks[h]=Math.max(S.housePeaks[h],S.p.filter(p=>p.owner===h).length);campaignEndSeason();if(S.turn===4)note('Story: scouts discover an abandoned fortress near Dragonrest.');if(S.turn===8&&!S.playerHouse)note('Story: Reuben is named heir of House Metal.');note('Season advanced. Treasury: '+S.gold+' G.');S.seasonReport=['Treasury change: '+(S.gold-oldGold)+' G',...S.log.filter(x=>!oldLog.includes(x)).slice(0,18)];ensureCampaignRegiments();save();render();showSeasonReport()}
+function advance(){if(S.tactical||marchAnimation||heroJourney)return;if(S.defeated!=null){showCampaignEnd('defeat');return}if(!S.ashborneMusterVersion){rivalMusterOpening(true,ASHBORNE);S.ashborneMusterVersion=1}if(!S.veinMusterVersion){rivalMusterOpening(true,VEIN);S.veinMusterVersion=1}if(!S.shadeMusterVersion){rivalMusterOpening(true,SHADE);S.shadeMusterVersion=1}enforceOfficerLeadership();if(campaignDepth().council){showWarCouncil();return}plannedMarch=null;selectedMapHero=null;if(pendingDefense()){showDefense();return}mercenaryPayCheck();let oldGold=S.gold,oldLog=S.log.slice();S.gold=Math.max(0,S.gold+net());S.food=Math.max(0,S.food+surplus());foodSpoil();S.turn++;mercenarySeason();S.aiSeed=drawAiSeed();governorSeasonStart();recoverHeroes();armySeason();let healingIds=new Set(regimentHolders().flatMap(h=>regimentIds(regimentsOf(h))));recoverLordContingents();navySeason();siegeSeason();towerSeason();transferSeason();for(const p of S.p.filter(own)){p.prosperity=Math.max(0,Math.min(100,p.prosperity+(S.food>0?(S.tax===2?0:2):-4)+(p.b[2]>0?1:0)+governorSeasonPoints(p,'prosperity',governorBenefits(p).prosperity)));p.pop+=Math.round(p.pop*(S.food===0?-.006:.012+governorBenefits(p).pop));p.morale=Math.max(20,Math.min(100,p.morale+(S.food===0?-Math.round(12*(1-governorBenefits(p).shortage)):4)+governorSeasonPoints(p,'morale',governorBenefits(p).morale)));for(const j of p.jobs){if(--j.left<=0){p.b[j.i]++;if(j.i===0)castleCompleted(S.p.indexOf(p));governorAchievement(S.p.indexOf(p),'build','construction completed');note(p.name+': '+nextBuildingName(p,j.i,p.b[j.i])+' completed.')}}p.jobs=p.jobs.filter(j=>j.left>0);for(const j of p.training){if(--j.left<=0){completeRecruitOrder(p,j,governorBenefits(p).trainingXP);governorAchievement(S.p.indexOf(p),'training','troop training completed');note(p.name+': '+j.n+' '+unitNames[j.i]+' trained.')}}p.training=p.training.filter(j=>j.left>0);sync(p);refillStandingGarrison(p)}occupationSeason();for(const slot of ['project','project2'])if(S[slot]&&--S[slot].left<=0){S.research.push(S[slot].i);questHouseEvent(0,'research');governorResearchComplete(S[slot]);note('Research complete: '+techs[S[slot].i][0]);S[slot]=null}if(!S.project&&S.project2){S.project=S.project2;S.project2=null}greatWorksSeason();tournamentSeason();campaignPressure();kingdomDiplomacy();outlawSeason();officerOrderSeason();aiReserveSeason('pickup');rivalResearchSeason();enemySeason();aiOfficerSeason();rivalContactClashes();aiReserveSeason('park');governorSweep();governorMilestones();completeOfficers();healCampaignRegiments(healingIds);refreshBounties();questSeason();checkAmbitions();councilEvent();for(let h=0;h<NEUTRAL;h++)S.housePeaks[h]=Math.max(S.housePeaks[h],S.p.filter(p=>p.owner===h).length);campaignEndSeason();if(S.turn===4)note('Story: scouts discover an abandoned fortress near Dragonrest.');if(S.turn===8&&!S.playerHouse)note('Story: Reuben is named heir of House Metal.');note('Season advanced. Treasury: '+S.gold+' G.');S.seasonReport=['Treasury change: '+(S.gold-oldGold)+' G',...S.log.filter(x=>!oldLog.includes(x)).slice(0,18)];ensureCampaignRegiments();save();render();showSeasonReport()}
 
 let selectedArmy=null;
 const armySize=a=>a.units.reduce((x,y)=>x+y,0);
@@ -3638,7 +3638,7 @@ function recoveringArmy(a){return !!a&&a.owner===0&&recoveryLeft(a.commander)>0}
 function defeatHero(name,loc){let h=S.heroes?.[name];if(!h)return;announceLordTraits();if((h.recoverUntil||0)<S.turn+2){if(!(h.recoverUntil>S.turn&&h.injury))h.record.injuries=(h.record.injuries||0)+1;h.injury='Severe battle wound'}h.recoverUntil=Math.max(h.recoverUntil||0,S.turn+2);if(!h.officer)h.recoveryContingentPending=true;if(S.p[loc]?.owner===0)h.home=loc;let a=S.armies.find(a=>a.owner===0&&a.commander===name);if(a){a.mp=0;a.camp=null;S.sieges=S.sieges.filter(z=>z.armyId!==a.id)}note(name+' is wounded and must recover for 2 seasons.');announceLordTraits()}
 function recoverHeroes(){for(let h of Object.values(S.heroes))if(h.recoverUntil&&h.recoverUntil<=S.turn){h.recoverUntil=0;delete h.injury;note(h.name+' has recovered and can command again.')}}
 // DEV-015: permanent lords receive one modest house-specific recovery retinue per defeat.
-const RECOVERY_CONTINGENT_SIZE=20;
+const HEAL_PER_SEASON=20;
 function recoveryContingentMigration(){
  if(S.recoveryContingentVersion===1)return;
  // Older saves inherit only currently active serious recoveries, not historic defeats or minor wounds.
@@ -3656,30 +3656,21 @@ function recoveryReturnSite(l,owner){
  let safe=S.p.map((_,i)=>i).filter(i=>recoverySafeProvince(i,owner));
  return safe.find(i=>isCapital(i))??safe[0]??-1;
 }
-function recoveryContingentMix(owner,n,l,a){
- let before=a?.units||Array(unitNames.length).fill(0),weights=unitNames.map((_,k)=>houseMilitary[owner].mix[k]||0);
- if(owner===0){
-  let existing=before.map((v,k)=>v>0?k:-1).filter(k=>k>=0),slots=commandSlots(l.name),allowed=new Set(existing);
-  for(let k of weights.map((_,k)=>k).sort((i,j)=>weights[j]-weights[i]||i-j))if(weights[k]>0&&allowed.size<slots)allowed.add(k);
-  weights=weights.map((v,k)=>allowed.has(k)?v:0);
-  // At a full pre-existing off-house roster, reinforce the existing types rather than exceeding Leadership.
-  if(!weights.some(Boolean))weights=before.map(v=>v>0?v:0);
- }
- let sum=weights.reduce((x,y)=>x+y,0),out=unitNames.map(()=>0);if(!sum||!n)return out;
- let exact=weights.map(w=>w*n/sum);out=exact.map(Math.floor);
- let left=n-out.reduce((x,y)=>x+y,0),rank=weights.map((w,k)=>k).filter(k=>weights[k]>0).sort((i,j)=>(exact[j]-out[j])-(exact[i]-out[i])||weights[j]-weights[i]||i-j);
- for(let k=0;k<left;k++)out[rank[k%rank.length]]++;
- return out;
+function recoveryContingentType(owner){let mix=houseMilitary[owner].mix;return mix.indexOf(Math.max(...mix))}
+function regimentHealingAmount(i,owner,supplied=true){let p=S.p[i];return supplied&&owner!==NEUTRAL&&p?.owner===owner&&!siegeAt(i)?HEAL_PER_SEASON*(isCapital(i)?2:1):0}
+function healRegimentHolder(holder,amount,ids=null){if(!amount)return;let types=new Set();for(let r of regimentsOf(holder)){if(r.hp<=0||r.hp>=r.maxHp||ids&&!ids.has(r.id))continue;r.hp=Math.min(r.maxHp,r.hp+amount);types.add(r.type)}for(let k of types)regimentSyncType(holder,k)}
+// Heal once, at the end of the season; new recruits and recovery contingents did not serve that season.
+function healCampaignRegiments(ids=null){
+ for(let a of S.armies)healRegimentHolder(a,regimentHealingAmount(a.loc,a.owner,a.supply>0&&!armySiege(a)),ids);
+ for(let [i,p] of S.p.entries()){let amount=regimentHealingAmount(i,p.owner,p.owner!==0||S.food>0);healRegimentHolder(p,amount,ids);if(p.reserve&&p.reserve.owner===p.owner)healRegimentHolder(p.reserve,amount,ids)}
 }
 function recoverLordContingent(l,owner){
  if(!l.recoveryContingentPending||l.recoverUntil>S.turn||l.capturedUntil>S.turn||l.officer)return;
- let a=S.armies.find(a=>a.owner===owner&&(owner===0?a.commander===l.name:a.lordId===l.id)),before=a?armySize(a):0;
- if(before>=RECOVERY_CONTINGENT_SIZE){delete l.recoveryContingentPending;return;}
+ let a=S.armies.find(a=>a.owner===owner&&(owner===0?a.commander===l.name:a.lordId===l.id));
+ if(regimentCount(a)){delete l.recoveryContingentPending;return;}
  // Do not teleport a surviving field army to safety or create a second army for its commander.
  let i=a?a.loc:recoveryReturnSite(l,owner);
  if(!recoverySafeProvince(i,owner)||a&&(armySiege(a)||raidCommitted(a)))return;
- let u=recoveryContingentMix(owner,RECOVERY_CONTINGENT_SIZE-before,l,a),n=u.reduce((x,y)=>x+y,0);
- if(!n)return;
  if(!a){
   let id=S.nextArmy++;
   a={id,owner,loc:i,commander:l.name,name:owner===0?l.name+"'s retinue":houseMilitary[owner].legion+' '+id,units:unitNames.map(()=>0),regimentXP:unitNames.map(()=>0),morale:70,xp:0,mp:owner===0?2:0,supply:100};
@@ -3687,9 +3678,9 @@ function recoverLordContingent(l,owner){
   else{assignRivalLord(a,l);a.castleStationed=false;}
   S.armies.push(a);
  }
- addUnits(a,u);l.home=i;delete l.recoveryContingentPending;
+ regimentAdd(a,recoveryContingentType(owner),100,50,0);l.home=i;delete l.recoveryContingentPending;
  if(owner!==0){a.mp=0;a.recoveryContingentTurn=S.turn;a.aiIntent='Reassembling recovery retinue';a.aiTarget=i;}
- let msg=l.name+' returns at '+S.p[i].name+' with '+armySize(a)+' troops ('+n+' loyal recruits).';
+ let msg=l.name+' returns at '+S.p[i].name+' with one loyal regiment at half health.';
  if(owner===0||localReport(i))note(msg);
  chronicle('Lord recovery',owner,null,i,msg);
 }
@@ -3699,7 +3690,7 @@ function recoverLordContingents(){
  for(let h of Object.values(S.heroes))recoverLordContingent(h,0);
  for(let l of Object.values(ensureRivalLords()))recoverLordContingent(l,l.house);
 }
-function recoveryText(name){let n=recoveryLeft(name),pending=S.heroes?.[name]?.recoveryContingentPending,a=lordArmy(name),needsRetinue=pending&&(!a||armySize(a)<RECOVERY_CONTINGENT_SIZE);return n?'Recovering · '+n+' season'+(n===1?'':'s')+' remaining'+(needsRetinue?' · retinue replenishes to '+RECOVERY_CONTINGENT_SIZE:''):needsRetinue?'Awaiting a safe recovery retinue':''}
+function recoveryText(name){let n=recoveryLeft(name),pending=S.heroes?.[name]?.recoveryContingentPending,a=lordArmy(name),needsRetinue=pending&&!regimentCount(a);return n?'Recovering · '+n+' season'+(n===1?'':'s')+' remaining'+(needsRetinue?' · one half-health recovery regiment':''):needsRetinue?'Awaiting a safe recovery retinue':''}
 function commanderFree(g){return !recoveryLeft(g)&&!S.armies.some(a=>a.commander===g)&&!S.p.some(p=>p.governor===g)}
 let retinueDraft=null;
 function lordArmy(name){return S.armies.find(a=>a.owner===0&&a.commander===name)}
@@ -3734,7 +3725,7 @@ function standingGarrison(p){let n=isCapital(S.p.indexOf(p))?castleGuardLevels[M
 function occupiedProvince(p){return p.owner===0&&p.occupiedUntil>S.turn}
 function conquestAftermath(a,q,former){q.regimentXP=Array(unitNames.length).fill(0);q.occupiedUntil=S.turn+2+(former!==NEUTRAL?1:0)+(q.b[0]>=2?1:0);q.morale=55;q.prosperity=Math.max(15,q.prosperity-10);addUnits(q,houseUnits(0,Math.ceil(standingGarrison(q)/2)));a.mp=0;a.supply=Math.max(0,a.supply-20);a.morale=Math.max(20,a.morale-10);a.campaignRestUntil=S.turn+1;note(q.name+' raises a local garrison of '+q.army+' troops. Local garrison recovers each season. '+a.name+' can march next season.');if(unifiedTerritory(q))note(S.p[territoryOf(S.p.indexOf(q)).seat].name+' Territory unified: income, harvest, recruitment and supply bonuses unlocked.')}
 function occupationSeason(){for(let i=0;i<S.p.length;i++){let p=S.p[i];if(!occupiedProvince(p))continue;if(p.army<occupationRequirement(p))p.occupiedUntil=Math.max(p.occupiedUntil,S.turn+1)}}
-function refillStandingGarrison(p){if(p.owner===NEUTRAL||siegeAt(S.p.indexOf(p)))return 0;let missing=Math.max(0,standingGarrison(p)-p.army);if(!missing)return 0;let n=Math.min(missing,Math.ceil(standingGarrison(p)*(occupiedProvince(p)?.25:.5)*raidRecruitFactor(p)));addUnits(p,houseUnits(p.owner,n));return n}
+function refillStandingGarrison(p){if(p.owner===NEUTRAL||siegeAt(S.p.indexOf(p)))return 0;let missing=Math.max(0,standingGarrison(p)-p.army);if(!missing)return 0;let n=Math.min(missing,Math.ceil(standingGarrison(p)*(occupiedProvince(p)?.25:.5)*raidRecruitFactor(p)));let u=houseUnits(p.owner,n);for(let k=0;k<u.length;k++)for(let left=u[k];left>0;){let take=Math.min(left,unitSize[k]),hp=take*100/unitSize[k];regimentAdd(p,k,hp,hp,0);left-=take}return n}
 function standingGarrisonMigration(){if(S.standingGarrisonVersion||S.tactical)return;for(let p of S.p){delete p.order;if(p.owner!==NEUTRAL&&p.army<standingGarrison(p))addUnits(p,houseUnits(p.owner,standingGarrison(p)-p.army))}S.standingGarrisonVersion=1}
 
 // A raid engages only a detachment of the actual garrison.
