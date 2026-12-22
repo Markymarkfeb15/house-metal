@@ -11,22 +11,23 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-**Job:** ticket 13, battle screens and reports show health (new branch `bp-13-battle-screens`)
+**Job:** ticket 11, take the soldier numbers out of the code (new branch `bp-11-remove-counts`)
 
-**Posted:** Dec 22, 2026, by Claude. Ticket 10 (PR 58) is merged. Ticket 13 comes before 11 and 12 this time: it only changes battle wording and display, so it doesn't wait for ticket 10. Ticket 11 follows once ticket 10 is merged.
+**Posted:** Dec 22, 2026, by Claude. Claude is reviewing ticket 13 (PR 60) and has ticket 25 (PR 61) in checks; ticket 11 can start now.
 
 ```text
-Open BATTLE_PLANS.md on the main branch of Markymarkfeb15/house-metal and do ticket 13 (Battle screens and reports show health), exactly as written there.
+Open BATTLE_PLANS.md on the main branch of Markymarkfeb15/house-metal and do ticket 11 (Take the soldier numbers out of the code), exactly as written there.
 
-Start the branch bp-13-battle-screens from the latest battle-plans branch. Tickets 10 and 24 are merged (battle-plans is at v0.104.102), so use version 0.104.103, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. If you started before ticket 24 merged, merge battle-plans into your branch. Ticket 24 adds an auto-resolve recap and a steward line to the recap; keep both working.
+Start the branch bp-11-remove-counts from the latest battle-plans branch (tickets 1 to 10 and 14 to 24 are merged, v0.104.102). Ticket 13 (PR 60, v0.104.103) and Claude's ticket 25 (PR 61, v0.104.104) are in review, so use version 0.104.105, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. When either merges into battle-plans, merge battle-plans into your branch. Ticket 25 removes ticket 8's temporary strength guard (balancedArmyStrength); don't bring it back.
 
-Open one pull request into battle-plans (not main) titled "Battle plans ticket 13/27: battle screens and reports show health (v0.104.103)", and say in it how each DONE WHEN item is met. Then comment on pull request 59 with its number.
+Open one pull request into battle-plans (not main) titled "Battle plans ticket 11/27: take the soldier numbers out of the code (v0.104.105)", and say in it how each DONE WHEN item is met. Then comment on pull request 59 with its number.
 ```
 
 ---
 
 ## Done
 
+- Dec 22: ticket 13 opened as PR 60; in review.
 - Dec 22: Claude's PR 57 (ticket 24, auto-resolve through the simulator) merged into battle-plans as v0.104.102.
 - Dec 22: PR 58 (ticket 10) merged into battle-plans as v0.104.101.
 - Dec 22: PR 56 (ticket 9) merged into battle-plans as v0.104.100.
