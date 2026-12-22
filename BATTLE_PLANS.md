@@ -108,7 +108,7 @@ The 27 tickets run in two lanes, and within a lane each ticket needs the one bef
 
 - **ChatGPT:** the regiment rebuild, tickets 2 to 13, in order.
 - **Claude:** tickets 14 and 15 straight away, then 16 to 21 once ChatGPT’s ticket 4 is merged, because ticket 16 records the enemy’s moves on the new combat rules.
-- **Later:** tickets 22 to 27 are split when we get there.
+- **Tickets 22 to 27 (agreed Dec 22):** Claude does 22 and 23 straight away, 24 once ChatGPT’s ticket 8 is merged (both change auto-resolve), and 25 last, once everything else is merged. ChatGPT does 26 after its ticket 13, then 27 after ticket 24 (Orrin’s lessons cover the recap and auto-resolve).
 - Both lanes merge into `battle-plans`. Where our pull requests clash, mostly on the version number and the backlog line, Claude fixes it on Claude’s side.
 
 “Core” tickets change the battle loop, the AI or how armies are stored. ChatGPT can do them from the ticket, but they are the ones most likely to need a fix-up round, and I review them most closely. Tickets 1, 12, 13, 14, 20, 22 and 27 are the most self-contained.
@@ -555,7 +555,7 @@ DONE WHEN:
 - All checks pass.
 - The pull request describes how a whole battle now plays, start to finish, with screenshots at 430x900.
 ```
-### Ticket 22 · Battle recap (medium)
+### Ticket 22 · Battle recap (medium) — Claude
 
 ```text
 TICKET 22 of 27: Battle recap (medium).
@@ -572,7 +572,7 @@ DONE WHEN:
 - Screenshots at 430x900 of the recap, closed and with Details open, are in the pull request.
 - All checks pass.
 ```
-### Ticket 23 · Fast battle simulator (large, core)
+### Ticket 23 · Fast battle simulator (large, core) — Claude
 
 ```text
 TICKET 23 of 27: Fast battle simulator (large).
@@ -588,7 +588,7 @@ DONE WHEN:
 - The timing numbers are in the pull request.
 - All checks pass.
 ```
-### Ticket 24 · Auto-resolve uses the simulator (medium, core)
+### Ticket 24 · Auto-resolve uses the simulator (medium, core) — Claude
 
 ```text
 TICKET 24 of 27: Auto-resolve uses the simulator (medium).
@@ -605,7 +605,7 @@ DONE WHEN:
 - The campaign checks with AI battles are unchanged, and the long AI campaign check is no more than 10% slower (both timings in the pull request).
 - All checks pass.
 ```
-### Ticket 25 · Balance and silly-move test (medium, core)
+### Ticket 25 · Balance and silly-move test (medium, core) — Claude
 
 ```text
 TICKET 25 of 27: Balance and silly-move test (medium).
@@ -623,7 +623,7 @@ DONE WHEN:
 - The before and after table is in the pull request.
 - The new check and all others pass, within the 30-minute limit of the GitHub check.
 ```
-### Ticket 26 · Lord trait moments (medium)
+### Ticket 26 · Lord trait moments (medium) — ChatGPT
 
 ```text
 TICKET 26 of 27: Lord trait moments (medium).
@@ -639,7 +639,7 @@ DONE WHEN:
 - A check for each trait sets up the record that earns it and confirms the moment happens once, for your lord and for a rival lord.
 - The 'lord traits' check still passes, and all others.
 ```
-### Ticket 27 · Master Orrin and the docs (small)
+### Ticket 27 · Master Orrin and the docs (small) — ChatGPT
 
 ```text
 TICKET 27 of 27: Master Orrin and the docs (small).
