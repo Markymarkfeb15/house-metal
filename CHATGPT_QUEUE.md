@@ -10,22 +10,23 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-**Job:** ticket 10, research, building and culture bonuses as bigger regiments (new branch `bp-10-bonuses`)
+**Job:** ticket 13, battle screens and reports show health (new branch `bp-13-battle-screens`)
 
-**Posted:** Dec 22, 2026, by Claude. Ticket 9 (PR 56) is merged.
+**Posted:** Dec 22, 2026, by Claude. Claude is reviewing ticket 10 (PR 58). Ticket 13 comes before 11 and 12 this time: it only changes battle wording and display, so it doesn't wait for ticket 10. Ticket 11 follows once ticket 10 is merged.
 
 ```text
-Open BATTLE_PLANS.md on the main branch of Markymarkfeb15/house-metal and do ticket 10 (Research, building and culture bonuses as bigger regiments), exactly as written there.
+Open BATTLE_PLANS.md on the main branch of Markymarkfeb15/house-metal and do ticket 13 (Battle screens and reports show health), exactly as written there.
 
-Start the branch bp-10-bonuses from the latest battle-plans branch. Ticket 9 is merged (v0.104.100) and Claude's ticket 24 (PR 57, now v0.104.102) is in checks. Use version 0.104.101, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. When ticket 24 merges into battle-plans, merge battle-plans into your branch.
+Start the branch bp-13-battle-screens from the latest battle-plans branch. Ticket 10 (PR 58, v0.104.101) and Claude's ticket 24 (PR 57, v0.104.102) are in review, so use version 0.104.103, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. When either merges into battle-plans, merge battle-plans into your branch. Ticket 24 adds an auto-resolve recap and a steward line to the recap; keep both working.
 
-Open one pull request into battle-plans (not main) titled "Battle plans ticket 10/27: research, building and culture bonuses as bigger regiments (v0.104.101)", and say in it how each DONE WHEN item is met.
+Open one pull request into battle-plans (not main) titled "Battle plans ticket 13/27: battle screens and reports show health (v0.104.103)", and say in it how each DONE WHEN item is met.
 ```
 
 ---
 
 ## Done
 
+- Dec 22: ticket 10 opened as PR 58; in review.
 - Dec 22: PR 56 (ticket 9) merged into battle-plans as v0.104.100.
 - Dec 22: PR 55 (ticket 8) merged into battle-plans as v0.104.98.
 - Dec 22: Claude's PRs 52 (ticket 22) and 53 (ticket 23) merged into battle-plans as v0.104.96 and v0.104.97.
