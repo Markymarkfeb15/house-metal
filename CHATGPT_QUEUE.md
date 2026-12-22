@@ -8,14 +8,25 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: WAITING
+## Status: READY
 
-There is nothing for ChatGPT right now. PR 51 (ticket 7) passed review and waits for Mark to merge it. Ticket 8 will be posted here after the merge.
+**Job:** ticket 8, strength, auto-resolve, AI odds and lord traits (new branch `bp-08-strength`)
+
+**Posted:** Dec 22, 2026, by Claude
+
+```text
+Open BATTLE_PLANS.md on the main branch of Markymarkfeb15/house-metal and do ticket 8 (Strength, auto-resolve, AI odds and lord traits), exactly as written there.
+
+Start the branch bp-08-strength from the latest battle-plans branch. Tickets 1 to 7 and 14 to 21 are merged, and Claude's tickets 22 (battle recap) and 23 (fast battle simulator) are merging now, which takes battle-plans to version 0.104.97. Use version 0.104.98, changed in the same three places as before, with a DEVELOPMENT_BACKLOG row 16 sentence and a README check-list line. If battle-plans moves on while you work, merge it into your branch.
+
+Open one pull request into battle-plans (not main) titled "Battle plans ticket 8/27: strength, auto-resolve, AI odds and lord traits (v0.104.98)", and say in it how each DONE WHEN item is met.
+```
 
 ---
 
 ## Done
 
+- Dec 22: PR 51 (ticket 7) merged into battle-plans as v0.104.95.
 - Dec 22: PR 51 (ticket 7) fix a8a91da passed both check runs and Claude's review; waiting for Mark's merge.
 - Dec 22: ticket 7 opened as PR 51; in review.
 - Dec 22: PR 49 (ticket 6) merged into battle-plans as v0.104.94.
