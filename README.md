@@ -12,10 +12,11 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - a new campaign starts correctly for every playable house
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
-- battle plans: new battles have plan and fighter version flags, while an in-progress old battle keeps its existing rules
-- regiment battles: deployed persistent regiment IDs and health survive withdrawal (including routed fighters); destroyed regiments are removed, temporary combined fighters split back into their originals, unversioned battles still finish, and ten paired seeded field battles keep the average loss-share difference below ten percentage points per side (isolating the ticket 3 combat rules)
-- single-fighter combat rules: wounded persistent regiment attack, independent veterancy, legacy soldier damage and threat estimates; twenty paired seeded battles using the real turns check battle length and reduced stronger-army advantage
-- regiments add up: helper operations, 20 seasons of armies and garrisons, unique IDs, old save conversion and a save/reload round trip keep regiments and soldier counts in step
+- battle plans: new battles have plan and fighter version flags, while an in-progress old battle keeps its plan/manual controls and migrates to fighter health
+- regiment battles: deployed persistent regiment IDs and health survive withdrawal (including routed fighters); destroyed regiments are removed, temporary combined fighters split back into their originals, converted pre-fighter battles still finish, and ten paired seeded field battles keep the average loss-share difference below ten percentage points per side (isolating the ticket 3 combat rules)
+- single-fighter combat rules: wounded persistent regiment attack, independent veterancy, health-weighted attack and threat estimates; twenty paired seeded battles using the real turns check battle length and reduced stronger-army advantage
+- regiments add up: helper operations, 20 seasons of armies and garrisons, unique IDs, old save conversion and a save/reload round trip keep regiments and health intact without saved parallel headcounts
+- regiment-only save schema 2: import all five old fixtures and play a season; migrate an in-progress battle to fighter health, preserving the round, positions and damage, finish it and reload; run 20 seasons without tracking parallel headcounts
 - battle plan data: every new battle gets the steward's plan, which picks the right plan for defensive, field, castle, cavalry and hold battles; broken plans are repaired; the plan survives a reload during deployment
 - battle plan screen: during deployment you can pick each plan, give a regiment a ground target or another regiment to guard, see the arrows on the map, reset to the steward's plan, and find it all again after a reload; old battles show none of it
 - enemy AI unchanged: twelve set battles replay the enemy's moves, strikes and positions exactly as recorded in tests/fixtures/battle-ai-baseline.json, and the planner can plan for the player's side without seeing brigands hidden in a forest
@@ -23,7 +24,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - recruiting and pay by regiment: three orders (including a Stables bonus) produce three full-health regiments, legacy queued orders still train, rival orders use the same helpers, and wounds reduce upkeep and rations in proportion to current regiment health
 - lord regiment cap and whole-regiment movement: limits follow Leadership and officer rank; assignment, reserves, and queued transfers retain each regiment’s identity, health and XP.
 - regiment seasonal healing: supplied friendly field and stationed regiments heal 20 HP (40 at castles), capped at max health; no healing while besieged, hostile or unsupplied; destroyed IDs stay gone, and defeated player and rival lords with no survivors get one half-health house regiment.
-- army strength from regiments: 40 army-power comparisons across a seeded 20-season campaign stay within 2% of the legacy value; verify exact individual XP strength and most-wounded-first auto-resolve and garrison losses.
+- army strength from regiments: 40 army-power comparisons across a seeded 20-season campaign have a mean deviation at most 1% and individual deviation at most 5% from the pooled reference; verify exact individual XP strength and most-wounded-first auto-resolve and garrison losses.
 - regiment auto-resolve entry points: campaign capture creates new local defenders, and field auto-resolve preserves surviving regiment IDs while removing the weakest regiment.
 - AI regiment decisions: wounded readiness, full-health recruits, whole-regiment officer transfers, and brigand camp fighters preserve persistent identities and health.
 - regiment recruitment bonuses: resources, doctrine, culture, province focus, buildings, governors and territory modifiers size new regiments; live and forecast garrison refills match, and rival full orders use the same HP ceiling.
@@ -41,7 +42,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - no building is raised above its castle (Stables and Mage towers need a level 2 castle), and castles reach level 6
 - second castles: founded at seat level 4 (another at 6), work as full castles up to the seat's level, cost 15% more, and rival houses found them too
 - troop reserves keep their experience and cost half pay
-- lords cannot lead more than 150 + 25 soldiers per Leadership point
+- lords and officers cannot exceed their regiment caps
 - gold balance: 16 seasons of economy play and of maximum recruiting keep the treasury and income in the range set by the v0.104.57 and v0.104.79 rebalances (it fails if market income, troop pay or research income drift back)
 - research and castle prices: Trade guilds +10%, Royal mint +15%, castles cost 500 / 750 / 1,000 / 1,250 / 1,500 / 1,750 G
 - treasury breakdown: the gold and food ledgers add up to the season's change, include mercenary pay, record spoiled food, and show in Chronicle & treasury
