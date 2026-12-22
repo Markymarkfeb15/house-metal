@@ -327,7 +327,7 @@ check('battle plans', async () => {
     A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
     let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
     if (t.planVersion !== 1 || bpPlanBattle(t) !== true) bad.push('new battle is not marked as a plan battle');
-    if (t.fighterVersion !== 0 || bpFighterBattle(t) !== false) bad.push('new battle should still use soldier counts');
+    if (t.fighterVersion !== 1 || bpFighterBattle(t) !== true) bad.push('new battle should use persistent regiment fighters');
     const legacy = JSON.parse(JSON.stringify(t));
     delete legacy.planVersion;
     delete legacy.fighterVersion;
@@ -339,6 +339,99 @@ check('battle plans', async () => {
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
+});
+
+// ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
+check('regiment battles', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    const bad = [], near = (x,y) => Math.abs(x-y)<1e-7, assert = (ok,msg) => { if (!ok) bad.push(msg) };
+    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark');
+    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
+    if (target === undefined) return { bad: ['no unclaimed neighbour'] };
+    const snapshot = JSON.stringify(S);
+    A.mp=5; sel=A.loc; selectedArmy=A.id; startTactical(target);
+    let t=S.tactical, original=regimentsOf(A).map(r=>({...r}));
+    let mine=t.units.filter(u=>u.side===0&&u.regimentId);
+    assert(mine.length===original.length && mine.every(u=>original.some(r=>r.id===u.regimentId&&r.type===u.type&&near(r.hp,u.n)&&r.maxHp===u.max)&&u.regimentHolder===A.id),'real regiments did not deploy one-for-one');
+    assert(t.units.filter(u=>u.side===1&&!u.hero&&!u.brigandLeader).every(u=>u.regimentHolder==='p'+target||S.armies.some(a=>a.id===u.regimentHolder)), 'garrison fighters lack a source');
+    if(mine.length<3)return {bad:bad.concat('need three regiments')};
+    mine[0].n-=7; mine[1].n-=11; mine[1].routed=true; mine[2].n=0;
+    const wounds=mine.slice(0,2).map(u=>[u.regimentId,u.n]), killed=mine[2].regimentId;
+    finishTactical(false,true);
+    assert(!S.tactical,'fighter battle did not finish on withdrawal');
+    for(let [id,hp] of wounds)assert(regimentsOf(A).some(r=>r.id===id&&near(r.hp,hp)),'withdrawal lost the ID or health of '+id);
+    assert(!regimentsOf(A).some(r=>r.id===killed),'destroyed regiment survived');
+    assert(!hm.regimentProblems().length,hm.regimentProblems().slice(0,5).join(' | '));
+    document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+    // The cap combines existing fighters temporarily; partial health and original IDs come back.
+    S=JSON.parse(snapshot); A=S.armies.find(a=>a.commander==='Mark');
+    const cappedType=0;
+    for(let j=0;j<14;j++)regimentAdd(A,cappedType,100,35+j*3,0);
+    const cappedBefore=regimentsOf(A).filter(r=>r.type===cappedType).map(r=>({...r}));
+    const cap={fighterVersion:1,log:[],units:[]};cap.units=capRegimentSquads(cap,regimentSquads(A,0),0);
+    const groups=cap.units.filter(u=>u.type===cappedType), merged=groups.find(u=>u.regimentMembers);
+    assert(groups.length===12&&!!merged&&cap.log.length>0,'cap did not combine the smallest fighters or report it');
+    assert(near(groups.reduce((x,u)=>x+u.n,0),cappedBefore.reduce((x,r)=>x+r.hp,0)),'cap lost health');
+    if(merged){merged.n*=.5;merged.routed=true;settleBattleRegiments(cap,0,A);for(let r of cappedBefore)assert(regimentsOf(A).some(q=>q.id===r.id),'merged fighter lost original regiment '+r.id);assert(near(regimentsOf(A).filter(r=>r.type===cappedType).reduce((n,r)=>n+r.hp,0),groups.reduce((n,u)=>n+u.n,0)),'merged fighter settlement lost health')}
+    // Construct a genuine old soldier-count battle, then finish it without either version flag.
+    S=JSON.parse(snapshot); A=S.armies.find(a=>a.commander==='Mark'); A.mp=5;sel=A.loc;selectedArmy=A.id;
+    const fighterFlag=bpFighterBattle;
+    try {bpFighterBattle=()=>false;startTactical(target)} finally {bpFighterBattle=fighterFlag}
+    t=S.tactical; delete t.fighterVersion;delete t.planVersion;
+    assert(!t.units.some(u=>u.regimentId),'legacy fixture unexpectedly has persistent units');
+    finishTactical(false,true);assert(!S.tactical,'unversioned battle could not finish');
+    return {bad};
+  });
+  await ctx.close();
+  expect(!problems.length,problems.join(' | '));
+  expect(!res.bad.length,res.bad.join(' | '));
+});
+
+check('regiment battle balance: ten seeded pairs', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res=await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    const baseline=JSON.stringify(S), realFlag=bpFighterBattle, originalRandom=Math.random;
+    // Paired field battles use the same map seed, army composition and symmetric
+    // deterministic move/strike policy. Combat uses the game's real rules.
+    function battleCompare(fighter,seed){
+      S=JSON.parse(baseline);bpFighterBattle=fighter?realFlag:()=>false;Math.random=battleRandom(seed);
+      let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);
+      let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
+      a.units=[30+seed*2,40,30,seed%3?0:35,0,20,0];b.units=[30,25+seed*3,30,0,seed%2?25:0,15,0];
+      ensureRegiments(a);ensureRegiments(b);S.battleSerial=seed;
+      let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],before:armySize(a),enemyBefore:armySize(b),round:1,terrain:'plains',castle:0,units:[],log:[]};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.deploying=false;t.mission={kind:'standard',points:[]};battleGoldInit(t);
+      let initial=[t.before,t.enemyBefore],round=0;
+      for(;round<12&&alive(t).some(u=>u.side===0)&&alive(t).some(u=>u.side===1);round++){
+        t.round=round+1;deployScenarioReserves(t);
+        for(let side of [0,1]){
+          let team=alive(t).filter(u=>u.side===side);for(let u of team){u.acted=false;u.moved=false;u.braced=false;u.chargeSteps=0}
+          for(let u of team){
+            if(!alive(t).includes(u))continue;let foes=alive(t).filter(v=>v.side!==side);if(!foes.length)break;
+            let options=reachable(t,u),best=null;
+            for(let [key,cost] of options){let [x,y]=key.split(',').map(Number),p={...u,x,y},near=Math.min(...foes.map(v=>dist(p,v))),hits=foes.filter(v=>canAttack(p,v)),score=hits.length?20+Math.max(...hits.map(v=>bpSoldiers(t,v,damage(t,p,v))))-cost*.25:-Math.abs(near-Math.max(1,lordRange(t,u)))*4-cost*.1;if(!best||score>best.score)best={x,y,score}}
+            if(best){u.x=best.x;u.y=best.y}
+            let v=foes.filter(v=>canAttack(u,v)).sort((a,b)=>bpSoldiers(t,b,damage(t,u,b))-bpSoldiers(t,a,damage(t,u,a)))[0];
+            if(v)strike(t,u,v);else{u.braced=true;u.acted=true;u.moved=true}
+          }
+        }
+      }
+      return {round,loss:[0,1].map(side=>1-tally(t,side).reduce((a,b)=>a+b,0)/initial[side])};
+    }
+    let rows=[],mean=[0,0];
+    try {
+      for(let seed=1;seed<=10;seed++){let old=battleCompare(false,seed),fighter=battleCompare(true,seed);rows.push({seed,old:old.loss,fighter:fighter.loss});mean=mean.map((v,i)=>v+Math.abs(old.loss[i]-fighter.loss[i])*10)}
+    } finally {bpFighterBattle=realFlag;Math.random=originalRandom;S=JSON.parse(baseline)}
+    return {mean,rows};
+  });
+  await ctx.close();
+  console.log('    seeded losses (old → fighter): '+JSON.stringify(res.rows));
+  console.log('    mean absolute loss-share difference (percentage points): '+res.mean.map(n=>n.toFixed(2)).join(', '));
+  expect(!problems.length,problems.join(' | '));
+  expect(res.mean.every(n=>n<10),'loss-share difference exceeds ten percentage points: '+res.mean.join(', '));
 });
 
 // ---------- Backlog #16. Regiments mirror soldier counts, persist, and keep veteran XP ----------
