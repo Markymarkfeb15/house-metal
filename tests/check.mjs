@@ -68,7 +68,7 @@ const HELPERS = `window.hm={
  async newCampaign(h){S.tactical=null;switchCampaign(h,true);await hm.confirm();await hm.wait(900);return S.playerHouse},
  regimentProblems(){let bad=[],ids=new Set();for(let h of [...S.p,...S.armies]){if(!Array.isArray(h.regiments)){bad.push(h.name+' has no regiment list');continue}let totals=unitNames.map(()=>0),sizes=unitNames.map(()=>0),xp=unitNames.map(()=>0),hp=unitNames.map(()=>0);for(let r of h.regiments){if(!/^r[1-9][0-9]*$/.test(r.id)||ids.has(r.id)||Number(r.id.slice(1))>S.regimentSerial)bad.push(h.name+' invalid or duplicate regiment ID '+r.id);ids.add(r.id);if(!Number.isInteger(r.type)||r.type<0||r.type>=unitNames.length){bad.push(h.name+' invalid regiment type');continue}if(!Number.isFinite(r.hp)||!Number.isFinite(r.maxHp)||r.hp<=0||r.hp>r.maxHp||!Number.isFinite(r.xp)||r.xp<0||r.xp>100)bad.push(h.name+' invalid regiment health/XP');totals[r.type]+=regimentSoldiers(r);sizes[r.type]++;hp[r.type]+=r.hp;xp[r.type]+=r.hp*r.xp}for(let k=0;k<unitNames.length;k++){if(Math.abs(totals[k]-h.units[k])>sizes[k]+1e-7)bad.push(h.name+' '+unitNames[k]+': '+totals[k]+' regiment soldiers vs '+h.units[k]);if(hp[k]&&Math.round(xp[k]/hp[k])!==Math.round(veteranValue(h,k)))bad.push(h.name+' '+unitNames[k]+' veteran XP mismatch')}}return bad},
  regimentSnapshot(){return JSON.stringify({serial:S.regimentSerial,p:S.p.map(p=>p.regiments),armies:S.armies.map(a=>[a.id,a.regiments])})},
- async seasons(n){let errs=[];for(let k=0;k<n;k++){try{if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1)}catch(e){errs.push('council: '+e.message)}try{if(pendingDefense())resolveDefense('auto')}catch(e){errs.push('defense: '+e.message)}if(S.tactical)S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});let before=S.turn;try{let r=advance();if(r?.then)await Promise.race([r,hm.wait(6000)])}catch(e){errs.push('advance: '+e.message)}await hm.wait(80);if(S.turn===before){try{if(pendingDefense())resolveDefense('auto');if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1);document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});advance()}catch(e){errs.push('retry: '+e.message)}await hm.wait(80)}}return errs}
+ async seasons(n){let errs=[];for(let k=0;k<n;k++){try{if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1)}catch(e){errs.push('council: '+e.message)}try{if(pendingDefense())await resolveDefense('auto')}catch(e){errs.push('defense: '+e.message)}if(S.tactical)S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});let before=S.turn;try{let r=advance();if(r?.then)await Promise.race([r,hm.wait(6000)])}catch(e){errs.push('advance: '+e.message)}await hm.wait(80);if(S.turn===before){try{if(pendingDefense())await resolveDefense('auto');if(campaignDepth().council)resolveWarCouncil(0);if(campaignDepth().council)resolveWarCouncil(1);document.querySelectorAll('dialog[open]').forEach(d=>{try{d.close()}catch{}});advance()}catch(e){errs.push('retry: '+e.message)}await hm.wait(80)}}return errs}
 }`;
 
 const checks = [];
@@ -268,7 +268,7 @@ check('landscape repaints after the season', async () => {
     if (paints) bad.push('a change of owner repainted the landscape');
     if (mapFrameCache.key === tint) bad.push('a change of owner did not recolour the map');
     S.p[i].owner = was; draw();
-    if (campaignDepth().council) resolveWarCouncil(0); if (pendingDefense()) resolveDefense('auto');
+    if (campaignDepth().council) resolveWarCouncil(0); if (pendingDefense()) await resolveDefense('auto');
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     let turn = S.turn, t0 = performance.now(); advance(); let ms = performance.now() - t0, during = paints;
     if (S.turn !== turn + 1) bad.push('the season did not end');
@@ -2503,7 +2503,7 @@ check('wizard counsel and season forecast', async () => {
       for (let s = 0; s < 9; s++) {
         try { if (campaignDepth().council) resolveWarCouncil(0) } catch {}
         document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
-        if (pendingDefense()) { resolveDefense('auto'); await hm.wait(80); continue }
+        if (pendingDefense()) { await resolveDefense('auto'); await hm.wait(80); continue }
         let mine = new Set(S.p.filter(own).map(p => p.name)), before = JSON.stringify(S), store = localStorage.getItem('metal-v1'), selBefore = sel, marchBefore = march;
         let f = advisorForecast();
         check(f, 'forecast unavailable in house ' + house + ' season ' + s);
@@ -2514,7 +2514,7 @@ check('wizard counsel and season forecast', async () => {
         let said = [...new Set((f?.hits || []).map(x => x.at))].sort().join();
         hits += real ? real.split(',').length : 0;
         check(real === said, 'forecast said [' + said + '] but [' + real + '] was attacked (house ' + house + ' season ' + s + ')');
-        if (pendingDefense()) resolveDefense('auto');
+        if (pendingDefense()) await resolveDefense('auto');
         document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }); await hm.wait(40);
       }
     }
@@ -2536,7 +2536,7 @@ check('AI dice reroll on reload', async () => {
     await hm.seasons(5);
     const snapshot = () => JSON.stringify(S.armies.filter(a => a.owner !== 0).map(a => [a.id, a.loc, armySize(a), a.aiIntent]).concat([Object.values(S.aiResearch || {})]));
     const play = (seed) => { let keep = globalThis.drawAiSeed; if (seed !== undefined) globalThis.drawAiSeed = () => seed; try { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }); advance(); return snapshot() } finally { globalThis.drawAiSeed = keep; document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} }) } };
-    for (let k = 0; k < 4 && (pendingDefense() || campaignDepth().council); k++) { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} if (pendingDefense()) resolveDefense('auto'); await hm.wait(50) }
+    for (let k = 0; k < 4 && (pendingDefense() || campaignDepth().council); k++) { try { if (campaignDepth().council) resolveWarCouncil(0) } catch {} if (pendingDefense()) await resolveDefense('auto'); await hm.wait(50) }
     document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
     const saved = JSON.stringify(S);
     const reload = () => { S = JSON.parse(saved); S.tactical = null };
