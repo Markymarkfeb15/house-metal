@@ -8210,7 +8210,7 @@ function predictThreats(){let out=[];
    out.push({a,i,def,th,power,ratio:power/Math.max(1,def*th),busy,prepared:rivalPrepared(a)&&(!busy||i===declared),likely:null,adjacent,declared:i===declared,castle:q.b[0]>=2,capital:isCapital(i)})}}
  let fc=forecastSoon();
  if(fc){for(const t of out){let x=fc.hits.find(x=>x.armyId===t.a.id&&x.i===t.i);t.exact=true;t.runs=fc.runs;t.chance=x?x.p:0;t.likely=t.chance>=.5}
-  for(const x of fc.hits){if(x.p<.25||out.some(t=>t.a.id===x.armyId&&t.i===x.i))continue;let a=S.armies.find(v=>v.id===x.armyId);if(!a)continue;let h=a.owner,q=S.p[x.i],def=defenseNextSeason(x.i,h),th=rivalThreshold(a,x.i),power=armyPower(a);
+  for(const x of fc.hits){if(x.p<.25||out.some(t=>t.a.id===x.armyId&&t.i===x.i))continue;let a=S.armies.find(v=>v.id===x.armyId);if(!a)continue;let h=a.owner;if(h===0||h>=NEUTRAL)continue;let q=S.p[x.i],def=defenseNextSeason(x.i,h),th=rivalThreshold(a,x.i),power=armyPower(a);
    out.push({a,i:x.i,def,th,power,ratio:power/Math.max(1,def*th),busy:null,prepared:true,likely:x.p>=.5,chance:x.p,runs:fc.runs,exact:true,adjacent:neighbors(a.loc).includes(x.i),declared:false,castle:q.b[0]>=2,capital:isCapital(x.i)})}
   out=out.filter(t=>t.likely||t.chance>=.25||t.declared||t.adjacent&&t.ratio>=.85)}
  else for(const t of out)t.likely=t.adjacent&&t.prepared&&t.ratio>=1;
