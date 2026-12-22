@@ -1031,8 +1031,8 @@ check('battle plans: key moments', async () => {
     // 1. Every text stays under 70 characters, even filled with long names.
     const long = { u: 'Veteran Crossbowmen', lord: 'Sir Aldric Ironhand', v: 'Veteran Crossbowmen', place: 'the high ground', plan: 'Hold the centre and strike the flank' };
     let texts = [];
-    for (let [k, v] of Object.entries(BP_MOMENT_TEXT)) { if (k === 'log') texts.push(...Object.values(v)); else texts.push(...v) }
-    for (let x of texts) { let f = bpFill(x, long); if (f.length >= 70) bad.push('text too long (' + f.length + '): ' + f); if (/\{\w+\}/.test(f)) bad.push('text left a blank: ' + f) }
+    for (let [k, v] of Object.entries(BP_MOMENT_TEXT)) { let fill = k === 'orders' ? { ...long, plan: BATTLE_PLANS.map(p => p.name).sort((a, b) => b.length - a.length)[0] } : long; for (let x of Array.isArray(v) ? v : Object.values(v)) texts.push([x, fill]) }
+    for (let [x, fill] of texts) { let f = bpFill(x, fill); if (f.length >= 70) bad.push('text too long (' + f.length + '): ' + f); if (/\{\w+\}/.test(f)) bad.push('text left a blank: ' + f) }
     log.push(texts.length + ' texts');
     // 2. Each banner, in a set-up battle, with every moment on.
     let t = start(); beginEngagement(); bpSetPauseMode('all');
@@ -1123,6 +1123,146 @@ check('battle plans: key moments', async () => {
   expect(!second.bad.length, second.bad.join(' | '));
   expect(!third.bad.length, third.bad.join(' | '));
   return first.log.join(', ') + '; banners: ' + JSON.stringify(first.banner) + ', ' + JSON.stringify(second.banner) + '; skip logged ' + third.moments.length + ' moments and ' + third.lines.length + ' job lines';
+});
+check("battle plans: lord's orders", async () => {
+  const { ctx, page, problems } = await openGame();
+  const shot = name => saveShot(page, name, problems);
+  const a = await page.evaluate(async () => {
+    let bad = [], log = [];
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    const base = JSON.stringify(S); window.__t21base = base;
+    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
+    log.push('Leadership now: ' + Object.values(S.heroes).filter(h => !h.officer).map(h => h.name + ' ' + heroStats(h)[4]).join(', '));
+    // 1. The budget: 2 for a starting lord, more with high Leadership, 1 with no lord of yours.
+    let t = start(), lord = bpPlanLord(t), H = S.heroes[lord.hero], extra = heroStats(H)[4] - H.stats[4];
+    const budgetAt = L => { H.stats[4] = L - extra; return bpOrderBudget(t, lord) };
+    if (bpOrderBudget(t, lord) !== 2) bad.push('a starting lord (Leadership ' + bpLordLeadership(t, lord) + ') should have 2 orders, has ' + bpOrderBudget(t, lord));
+    if (budgetAt(6) !== 2) bad.push('Leadership 6 should give 2 orders');
+    if (budgetAt(14) !== 3) bad.push('Leadership 14 should give 3 orders');
+    if (budgetAt(24) !== 4) bad.push('Leadership 24 should give 4 orders');
+    t = start(); t.units = t.units.filter(u => !(u.side === 0 && u.hero)); if (bpOrderState(t).budget !== 1) bad.push('a battle with no lord should have 1 order');
+    // 2. Each order, in a set-up battle.
+    t = start(); beginEngagement(); lord = bpPlanLord(t); let O = bpOrderState(t); O.budget = 9;
+    let mine = bpPlanUnits(t), pl = t.playerPlan;
+    if (mine.length < 3) return { bad: bad.concat(['the test battle needs 3 regiments']), log };
+    // Send in the reserve.
+    let r = mine[0]; pl.jobs[r.id] = { job: 'reserve', target: null, round: 9, byHand: true };
+    if (playerTeamPlan(t).roles[r.id]?.role !== 'reserve') bad.push('the set-up reserve is not waiting');
+    if (!await bpOrder('reserve')) bad.push('Send in the reserve was refused');
+    if (playerTeamPlan(t).roles[r.id]?.role === 'reserve') bad.push('the reserve still waits after Send in the reserve');
+    if (!t.log.includes(lord.hero + ' sends in the reserve.')) bad.push('Send in the reserve was not logged');
+    // Rally, after the lord has acted this round.
+    let near = mine.slice().sort((a, b) => dist(a, lord) - dist(b, lord))[0];
+    if (dist(near, lord) > 3) bad.push('no regiment within 3 squares of the lord to rally');
+    near.resolve = 10; lord.acted = true; lord.moved = true;
+    if (!await bpOrder('rally')) bad.push('Rally was refused after the lord acted');
+    if (battleMorale(near) <= 10) bad.push('Rally did not lift a shaken regiment');
+    if (!lord.acted) bad.push('Rally changed whether the lord has acted');
+    if (!t.log.includes(lord.hero + ' rallies the army.')) bad.push('Rally was not logged');
+    // Change plan: jobs set by hand stay, the rest take the new plan's jobs.
+    let cur = pl.planId, other = BATTLE_PLANS.find(p => p.id !== cur && p.id === 'flank') || BATTLE_PLANS.find(p => p.id !== cur), w = mine[1];
+    pl.jobs[w.id] = { job: 'hold', target: { x: w.x, y: w.y }, round: null, byHand: true };
+    if (!await bpOrder('plan', other.id)) bad.push('Change plan was refused');
+    if (pl.planId !== other.id) bad.push('the plan did not change');
+    if (pl.jobs[w.id]?.job !== 'hold' || !pl.jobs[w.id]?.byHand) bad.push('a job set by hand did not stay');
+    for (let u of mine.filter(u => !pl.jobs[u.id]?.byHand)) if (pl.jobs[u.id]?.job !== bpDefaultJob(t, other, u).job) bad.push(battleUnitName(u) + ' did not take the new plan\'s job');
+    if (!t.log.includes(lord.hero + ' changes the plan: ' + other.name + '.')) bad.push('Change plan was not logged');
+    if (await bpOrder('plan', other.id)) bad.push('changing to the same plan was allowed');
+    // Charge: no fallback, everyone attacks the enemy commander or the focus, this round and the next.
+    let f = mine[2]; pl.fallback[f.id] = 'broken'; f.resolve = 5;
+    if (playerTeamPlan(t).roles[f.id]?.role !== 'fallback') bad.push('the shaken regiment should fall back before the charge');
+    if (!await bpOrder('charge')) bad.push('Charge was refused');
+    let plan = playerTeamPlan(t), cmd = battleUnitCommand(t, 1), goal = cmd && cmd.n > 0 && !cmd.waiting ? cmd.id : plan.focusId;
+    for (let u of bpPlanUnits(t)) { let ro = plan.roles[u.id]; if (ro?.role !== 'assault' || ro.goal?.id !== goal) { bad.push(battleUnitName(u) + ' is not charging the commander: ' + JSON.stringify(ro)); break } }
+    t.round++; if (!bpChargeActive(t)) bad.push('the charge should last into the next round'); t.round++;
+    if (bpChargeActive(t)) bad.push('the charge should end after two rounds');
+    if (playerTeamPlan(t).roles[f.id]?.role !== 'fallback') bad.push('the fallback rule did not come back after the charge'); t.round -= 2;
+    if (!t.log.includes(lord.hero + ' orders a charge!')) bad.push('Charge was not logged');
+    // The budget runs out, and the buttons show it.
+    if (O.used.length !== 4) bad.push('4 orders should be counted, found ' + O.used.length);
+    O.budget = 4; renderTactical();
+    if (bpOrdersLeft(t) !== 0 || await bpOrder('charge')) bad.push('an order was allowed with none left');
+    let bar = document.getElementById('battleWatchBar');
+    if (!bar.textContent.includes('Orders 0/4')) bad.push('the watch controls do not show Orders 0/4');
+    if (![...bar.querySelectorAll('button')].find(b => b.textContent === 'Rally')?.disabled) bad.push('Rally is not greyed out with no orders left');
+    // No more orders once the lord is struck down.
+    t = start(); beginEngagement(); bpOrderState(t); lord = bpPlanLord(t); lord.n = 0; renderTactical();
+    if (bpOrdersLeft(t) !== 0) bad.push('orders are still allowed after the lord fell');
+    if (!document.getElementById('battleWatchBar').textContent.includes('Your lord has fallen')) bad.push('the watch controls do not say the lord has fallen');
+    // Sound the retreat ends the battle as a withdrawal, with no confirm.
+    let outcome = null, realFinish = finishTactical, asked = 0, realGate = hmConfirmGate;
+    finishTactical = (v, wd) => { outcome = { victory: !!v, withdraw: !!wd }; return realFinish(v, wd) }; hmConfirmGate = (...a) => { asked++; return realGate(...a) };
+    try {
+      t = start(); bpSetPauseMode('never'); bpSetSpeed(4); document.querySelector('.battleEndTurn').click(); lord = bpPlanLord(t);
+      if (!await bpOrder('retreat')) bad.push('Sound the retreat was refused');
+      if (S.tactical === t) bad.push('the battle went on after Sound the retreat');
+      if (!outcome || outcome.victory || !outcome.withdraw) bad.push('Sound the retreat did not end as a withdrawal: ' + JSON.stringify(outcome));
+      if (asked) bad.push('Sound the retreat asked for confirmation');
+      if (!t.log.includes(lord.hero + ' sounds the retreat.')) bad.push('Sound the retreat was not logged');
+    } finally { finishTactical = realFinish; hmConfirmGate = realGate; try { closeDialog('battleResult') } catch (e) {} }
+    return { bad, log };
+  });
+  const b = await page.evaluate(async () => {
+    // The plan screen before the battle, for the walk-through.
+    let base = window.__t21base; S = JSON.parse(base); S.tactical = null; let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); renderTactical();
+    return { bad: S.tactical?.deploying ? [] : ['the battle did not open on the plan screen'] };
+  });
+  if (!b.bad.length) await shot('ticket21-1-plan-screen.png');
+  const c = await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // Watch the battle with the order buttons, then a banner with orders on it.
+    let t = S.tactical; bpSetPauseMode('never'); bpSetSpeed(4); document.querySelector('.battleEndTurn').click();
+    let bar = document.getElementById('battleWatchBar');
+    if (!bar.textContent.includes('Orders 2/2')) bad.push('the watch controls do not show Orders 2/2: ' + bar.textContent.slice(0, 160));
+    await waitFor(() => S.tactical !== t || t.round >= 2, 60000);
+    bpWatchPause(); await (bpWatch.loop || Promise.resolve());
+    if (S.tactical !== t) return { bad: bad.concat(['the battle ended before round 2']) };
+    return { bad, round: t.round };
+  });
+  if (!c.bad.length) await shot('ticket21-2-watching-with-orders.png');
+  const d = c.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    let t = S.tactical; bpSetPauseMode('big'); let lord = bpPlanLord(t); lord.n = lord.max * .4; bpWatchPlay();
+    await waitFor(() => !bpWatch.running || S.tactical !== t, 60000);
+    let b = document.getElementById('battleMomentBanner');
+    if (S.tactical !== t || !b || b.hidden) return { bad: ['no banner for the wounded lord'] };
+    if (![...b.querySelectorAll('button')].some(x => x.textContent === 'Rally')) bad.push('the banner has no order buttons');
+    return { bad };
+  });
+  if (!c.bad.length && !d.bad.length) await shot('ticket21-3-banner-with-orders.png');
+  const e = c.bad.length || d.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    // One order from the banner, then save for the reload.
+    let t = S.tactical, b = document.getElementById('battleMomentBanner');
+    [...b.querySelectorAll('button')].find(x => x.textContent === 'Rally').click(); await hm.wait(100);
+    if (t.bpOrders.used.length !== 1) bad.push('the order from the banner was not counted');
+    if (b.hidden) bad.push('the banner closed after an order; it should wait for Continue');
+    save();
+    return { bad, used: t.bpOrders.used.length };
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+  await page.evaluate(HELPERS); // a reload drops the test helpers
+  const f = c.bad.length || d.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // After a reload the budget and the order used are still there; then the battle plays out.
+    let t = S.tactical; if (!t) return { bad: ['the battle was not saved'] };
+    renderTactical();
+    if (t.bpOrders?.budget !== 2 || t.bpOrders?.used?.length !== 1) bad.push('the order budget did not survive the reload: ' + JSON.stringify(t.bpOrders));
+    if (!document.getElementById('battleWatchBar').textContent.includes('Orders 1/2')) bad.push('the watch controls do not show Orders 1/2 after the reload');
+    bpSetPauseMode('never'); await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000);
+    if (S.tactical === t) bad.push('the battle did not finish');
+    else if (!document.getElementById('battleResult').open) bad.push('no battle report');
+    return { bad };
+  });
+  if (!f.bad.length && !c.bad.length) await shot('ticket21-4-battle-report.png');
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  for (const [k, r] of Object.entries({ a, b, c, d, e, f })) expect(!r.bad.length, k + ': ' + r.bad.join(' | '));
+  return a.log.join(', ') + '; budgets 2/3/4 and 1 without a lord; all five orders; the budget survives a reload';
 });
 
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
