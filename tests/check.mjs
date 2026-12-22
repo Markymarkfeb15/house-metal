@@ -1107,7 +1107,7 @@ check('battle plans: key moments', async () => {
     const base = JSON.stringify(S); window.__t20base = base;
     const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
     // 1. Every text stays under 70 characters, even filled with long names.
-    const long = { u: 'Veteran Crossbowmen', lord: 'Sir Aldric Ironhand', v: 'Veteran Crossbowmen', place: 'the high ground', plan: 'Hold the centre and strike the flank' };
+    const long = { u: 'Veteran Crossbowmen', lord: 'Sir Aldric Ironhand', foe: 'Lady Morwen Blackbriar', v: 'Veteran Crossbowmen', place: 'the high ground', plan: 'Hold the centre and strike the flank' };
     let texts = [];
     for (let [k, v] of Object.entries(BP_MOMENT_TEXT)) { let fill = k === 'orders' ? { ...long, plan: BATTLE_PLANS.map(p => p.name).sort((a, b) => b.length - a.length)[0] } : long; for (let x of Array.isArray(v) ? v : Object.values(v)) texts.push([x, fill]) }
     for (let [x, fill] of texts) { let f = bpFill(x, fill); if (f.length >= 70) bad.push('text too long (' + f.length + '): ' + f); if (/\{\w+\}/.test(f)) bad.push('text left a blank: ' + f) }
@@ -1608,6 +1608,96 @@ check('battle plan balance', async () => {
   expect(m.bestPlans.length > 1, 'one plan is best everywhere: ' + m.bestPlans.join(', '));
   expect(m.betterThanSteward * 2 > m.setups, 'the best plan beat the steward in only ' + m.betterThanSteward + ' of ' + m.setups + ' set-ups');
   return m.setups + ' set-ups; best plan beats the steward in ' + m.betterThanSteward + '; best plans ' + m.bestPlans.join('/') + '; ' + m.sillyPerBattle + ' silly moves a battle; twice the strength wins ' + m.twiceWinRate + '%';
+});
+
+// ---------- Backlog #16 (ticket 26). Lord trait moments: grudge, upper hand and sworn comrades, for your lord and a rival lord ----------
+check('battle plans: lord trait moments', async () => {
+  const { ctx, page, problems } = await openGame();
+  const a = await page.evaluate(async () => {
+    let bad = [], log = [];
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {} bpSetPauseMode('never');
+    const base = JSON.stringify(S);
+    const closeAll = () => { for (const id of ['battleResult', 'battleRecap', 'tactical', 'fieldPrompt']) try { closeDialog(id) } catch (e) {} };
+    const count = (t, text) => t.log.filter(l => l === text).length;
+    // A field battle against a rival lord's army, with the records that earn each trait set first.
+    const start = setup => {
+      S = JSON.parse(base); S.tactical = null; closeAll();
+      let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), B = S.armies.find(b => b.owner > 0 && b.owner !== NEUTRAL && !protectedHouse(b.owner) && !b.outlawHost && !battleOfficer(b) && b.lordId && S.rivalLords?.[b.lordId]);
+      if (!A || !B) return null;
+      let i = neighbors(A.loc).find(j => !seaCrossing(A.loc, j)); B.loc = i; S.p[i].owner = B.owner; S.relations[B.owner] = 'War'; A.mp = 5; A.supply = 100;
+      let mark = S.heroes.Mark, L = S.rivalLords[B.lordId], key = 'lord:' + B.lordId;
+      mark.rivalries = {}; L.feuds = {}; mark.bonds = {};
+      setup({ mark, L, key });
+      sel = A.loc; selectedArmy = A.id; fieldAttack(B.id); if (fieldTarget !== B.id) return null; resolveField('fight');
+      let t = S.tactical; if (!t || !bpPlanBattle(t)) return null; t.playerPlan = stewardPlan(t); return { t, mark, L, A, B };
+    };
+    const play = async t => { renderTactical(); document.querySelector('.battleEndTurn').click(); await bpSkipToEnd(); let t0 = Date.now(); while (S.tactical === t && Date.now() - t0 < 60000) await hm.wait(50); closeAll() };
+    // 1. Your grudge: the banner once, and your lord goes for the old enemy.
+    let r = start(({ mark, L, key }) => { mark.rivalries[key] = { name: L.name, wins: 0, losses: 2 } });
+    if (!r) bad.push('no grudge set-up'); else {
+      let { t, L } = r; beginEngagement(); bpScanMoments(t);
+      let g = t.traitMoments?.grudge?.[0], plan = playerTeamPlan(t), lord = bpPlanLord(t);
+      if (!g) bad.push('your grudge did not start');
+      else if (plan.roles[lord.id]?.job !== 'grudge' || plan.roles[lord.id]?.goal?.id !== g.target) bad.push('your lord does not charge the old enemy: ' + JSON.stringify(plan.roles[lord.id]));
+      bpScanMoments(t);
+      await play(t);
+      let line = 'Mark sees an old enemy across the field.';
+      if (count(t, line) !== 1) bad.push('your grudge banner showed ' + count(t, line) + ' times');
+      log.push('grudge: ' + (t.traitMoments.grudge[0].done ? 'charged' : 'not reached'));
+    }
+    // 1b. An order holds your lord back.
+    r = start(({ mark, L, key }) => { mark.rivalries[key] = { name: L.name, wins: 0, losses: 2 } });
+    if (r) { let { t } = r; beginEngagement(); t.planMode = 'plan'; bpScanMoments(t); let ok = await bpOrder('holdBack'), lord = bpPlanLord(t), plan = playerTeamPlan(t);
+      if (!ok) bad.push('Hold back was refused'); if (plan.roles[lord.id]?.job === 'grudge') bad.push('your lord still charges after Hold back');
+      if (!t.log.includes('Mark holds back from the old enemy.')) bad.push('Hold back was not logged'); if (!bpOrderBlock(t, 'holdBack')) bad.push('Hold back is still offered');
+      S.tactical = null; closeAll() }
+    // 2. A rival lord's grudge against Mark.
+    r = start(({ mark, L }) => { L.feuds['hero:Mark'] = { name: 'Mark', wins: 0, losses: 2 } });
+    if (!r) bad.push('no rival grudge set-up'); else {
+      let { t, L } = r; beginEngagement(); bpScanMoments(t);
+      let g = t.traitMoments?.grudge?.[1], cmd = battleUnitCommand(t, 1), plan = tacticalTeamPlan(t, 1);
+      if (!g) bad.push('the rival grudge did not start');
+      else if (plan.roles[cmd.id]?.role !== 'assault' || plan.roles[cmd.id]?.goal?.id !== g.target) bad.push('the rival lord does not charge Mark: ' + JSON.stringify(plan.roles[cmd.id]));
+      await play(t);
+      let line = L.name + ' spots an old enemy: Mark.';
+      if (count(t, line) !== 1) bad.push('the rival grudge showed ' + count(t, line) + ' times');
+    }
+    // 3. Your upper hand: their line wavers once.
+    r = start(({ mark, L, key }) => { mark.rivalries[key] = { name: L.name, wins: 3, losses: 0 } });
+    if (!r) bad.push('no upper hand set-up'); else {
+      let { t } = r; await play(t);
+      let line = 'They remember losing to Mark. Their line wavers.';
+      if (count(t, line) !== 1) bad.push('your upper hand showed ' + count(t, line) + ' times');
+    }
+    // 4. A rival lord's upper hand over Mark.
+    r = start(({ L }) => { L.feuds['hero:Mark'] = { name: 'Mark', wins: 3, losses: 0 } });
+    if (!r) bad.push('no rival upper hand set-up'); else {
+      let { t, L } = r; await play(t);
+      let line = 'Your men remember losing to ' + L.name + '. The line wavers.';
+      if (count(t, line) !== 1) bad.push('the rival upper hand showed ' + count(t, line) + ' times');
+    }
+    // 5. Sworn comrades: a second lord on the field, and the planner keeps them close.
+    let mateName = Object.keys(S.heroes).find(n => n !== 'Mark' && !S.heroes[n].officer);
+    r = mateName && start(({ mark }) => { mark.bonds[mateName] = 4 });
+    if (!r) bad.push('no comrade set-up'); else {
+      let { t } = r; beginEngagement(); let lord = bpPlanLord(t), mate = { ...lord, id: 'comrade-test', hero: mateName, x: lord.x, y: lord.y + 1 };
+      if (at(t, mate.x, mate.y)) mate.y = lord.y - 1; t.units.push(mate); S.heroes[mateName].bonds = { Mark: 4 };
+      bpScanMoments(t); bpScanMoments(t);
+      let line = 'Mark and ' + mateName + ' fight side by side.';
+      if (count(t, line) !== 1) bad.push('the comrade line showed ' + count(t, line) + ' times');
+      if (bpComradeOf(t, lord)?.id !== mate.id) bad.push('Mark does not see his sworn comrade');
+      let plan = playerTeamPlan(t), near = { x: mate.x, y: mate.y + 1 }, far = { x: mate.x + 4, y: mate.y };
+      let pn = bpSaneChoice(t, lord, near, plan, [], [], null).penalty, pf = bpSaneChoice(t, lord, far, plan, [], [], null).penalty;
+      if (pf - pn !== -BP_COMRADE_BIAS) bad.push('the comrade bias is ' + (pf - pn));
+      S.tactical = null; closeAll();
+    }
+    S = JSON.parse(base); S.tactical = null; closeAll();
+    return { bad, log };
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!a.bad.length, a.bad.join(' | '));
+  return a.log.join('; ');
 });
 
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------
