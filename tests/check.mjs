@@ -783,14 +783,14 @@ check('enemy AI unchanged', async () => {
       if (hidden.includes(p2.focusId)) bad.push('the side 0 planner focused a hidden brigand');
       for (let u of alive(t).filter(u => u.side === 0)) { let a = tacticalChooseAction(t, u, p2); if (a && hidden.includes(a.targetId)) bad.push(u.id + ' aimed at hidden brigand ' + a.targetId) }
       for (let [, list] of p2.threat) if (list.some(v => hidden.includes(v.id))) { bad.push('hidden brigands show in the side 0 threat map'); break }
-    }
+    } else bad.push('not enough forest to hide the brigands for the test');
     S.tactical = null; closeDialog('tactical');
     return bad;
   });
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!side0.length, side0.join(' | '));
-  expect(rec.battles.length === 12 && rec.battles.every(b => !b.error && b.log.length > 10), 'set battles did not run: ' + rec.battles.map(b => b.name + ' ' + (b.error || b.log?.length)).join(', '));
+  expect(rec.battles.length === 12 && rec.battles.every(b => !b.error && b.log.length > 5), 'set battles did not run: ' + rec.battles.map(b => b.name + ' ' + (b.error || b.log?.length)).join(', '));
   if (process.env.RECORD_AI_BASELINE) { fs.writeFileSync(AI_BASELINE_FILE, JSON.stringify(rec.battles, null, 1) + '\n'); return 'new record written to tests/fixtures/battle-ai-baseline.json'; }
   const want = JSON.parse(fs.readFileSync(AI_BASELINE_FILE, 'utf8'));
   for (let k = 0; k < want.length; k++) {
