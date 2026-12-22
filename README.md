@@ -14,6 +14,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - battle plans: new battles have plan and fighter version flags, while an in-progress old battle keeps its existing rules
 - regiments add up: helper operations, 20 seasons of armies and garrisons, unique IDs, old save conversion and a save/reload round trip keep regiments and soldier counts in step
+- battle plan data: every new battle gets the steward's plan, which picks the right plan for defensive, field, castle, cavalry and hold battles; broken plans are repaired; the plan survives a reload during deployment
 - every research option changes the number it promises, and every building level changes something in play (including Stables and Mage tower recruit sizes and the extra Barracks training slots), and rival houses build and use them too
 - no building is raised above its castle (Stables and Mage towers need a level 2 castle), and castles reach level 6
 - second castles: founded at seat level 4 (another at 6), work as full castles up to the seat's level, cost 15% more, and rival houses found them too
