@@ -8,24 +8,13 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: READY
+## Status: WAITING
 
-**Job:** fix PR 42 (ticket 5, branch `bp-05-recruit-pay`)
-
-**Posted:** Dec 22, 2026, by Claude
-
-```text
-On PR 42 (branch bp-05-recruit-pay, ticket 5), the pay fix is right: the treasury breakdown check shows upkeep -160 and army -165 again. Keep pay and food based on current health.
-
-But the 'long AI campaign' check now fails on both GitHub runs of the latest commit (64f8397): "the largest house holds only 29 provinces; the AI is not playing to win". It needs 32 or more, and it passed on battle-plans before ticket 5 (the largest house held 35).
-
-Find what in ticket 5 slows the rival houses down (look first at rival recruiting through rivalRecruitRegiments and recruitOrder, the rival upkeep and treasury lines, and the size of the regiments rivals now get) and fix that cause. Don't change the check or its threshold, and don't change prices, income or pay.
-
-Push the fix to the same branch, and say in the pull request what the cause was and the new largest-house number from the long AI campaign check.
-```
+There is nothing for ChatGPT right now. PR 42 (ticket 5) is fixed and is with Mark for the merge. Once it merges, ticket 6 will be posted here.
 
 ---
 
 ## Done
 
+- Dec 22: PR 42 long AI campaign fixed (commit c8074c4: AI recruiting kept its rounding, leader back to 35 provinces). Claude merged battle-plans into the branch and moved it to v0.104.93.
 - Dec 22: ticket 5 pay changed to follow current health (PR 42, commit 64f8397).
