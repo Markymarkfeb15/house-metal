@@ -1204,8 +1204,11 @@ check("battle plans: lord's orders", async () => {
   });
   const b = await page.evaluate(async () => {
     // The plan screen before the battle, for the walk-through.
-    let base = window.__t21base; S = JSON.parse(base); S.tactical = null; let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); renderTactical(); document.getElementById('battlePlanPanel')?.scrollIntoView({ block: 'center' }); await hm.wait(200);
-    return { bad: S.tactical?.deploying ? [] : ['the battle did not open on the plan screen'] };
+    let base = window.__t21base; S = JSON.parse(base); S.tactical = null; let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); renderTactical(); const shown = el => { if (!el || el.hidden) return false; for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false; return true };
+    let panel = document.getElementById('battlePlanPanel'); panel?.scrollIntoView({ block: 'center' }); await hm.wait(200);
+    let bad = S.tactical?.deploying ? [] : ['the battle did not open on the plan screen'];
+    if (!shown(panel)) bad.push('the plan panel is hidden from view');
+    return { bad };
   });
   if (!b.bad.length) await shot('ticket21-1-plan-screen.png');
   const c = await page.evaluate(async () => {
@@ -1214,6 +1217,8 @@ check("battle plans: lord's orders", async () => {
     // Watch the battle with the order buttons, then a banner with orders on it.
     let t = S.tactical; bpSetPauseMode('never'); bpSetSpeed(4); document.querySelector('.battleEndTurn').click();
     let bar = document.getElementById('battleWatchBar');
+    const shown = el => { if (!el || el.hidden) return false; for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false; return true };
+    if (!shown(bar)) bad.push('the watch controls are hidden from view');
     if (!bar.textContent.includes('Orders 2/2')) bad.push('the watch controls do not show Orders 2/2: ' + bar.textContent.slice(0, 160));
     await waitFor(() => S.tactical !== t || t.round >= 2, 60000);
     bpWatchPause(); await (bpWatch.loop || Promise.resolve());
