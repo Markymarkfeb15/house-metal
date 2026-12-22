@@ -1,5 +1,7 @@
 # House Metal battle plans: build plan and tickets
 
+> **This series is finished** (all 27 tickets merged into main as v0.106.0). New work is in [REALTIME_BATTLES.md](REALTIME_BATTLES.md).
+
 > **ChatGPT: before any work, open [CHATGPT_QUEUE.md](CHATGPT_QUEUE.md) on main. Do only the job it marks READY. If it says WAITING, there is nothing for you yet.**
 
 > **For ChatGPT or any coding agent:** when Mark says "do ticket N", read "### Rules for every ticket" and then "### Ticket N" in the ChatGPT tickets section of this file, and follow both exactly. Do one ticket per pull request, in order, and only the ticket you were given. This file is the plan and is kept on `main`; the work itself happens on the `battle-plans` branch.

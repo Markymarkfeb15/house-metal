@@ -9,14 +9,17 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: WAITING
+## Status: READY
 
-**No job right now.** All 27 battle plans tickets are merged into battle-plans (v0.104.108). Claude will post here if a new job comes up.
+**Job:** Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 1.
+
+This is the first ticket of the new series, "Real-time battles" (30 tickets, plan in [REALTIME_BATTLES.md](REALTIME_BATTLES.md)). Read "### Rules for every ticket" there first, then "### Ticket 1". Ticket 1 creates the `real-time` branch from main; open your pull request from `rt-01-setup` into `real-time`, then comment on pull request 59, for example "Ticket 1 is ready: PR 70" (with your pull request number).
 
 ---
 
 ## Done
 
+- Dec 22: Mark approved the 30-ticket real-time battles plan (REALTIME_BATTLES.md). Ticket 1 is READY.
 - Dec 22: ticket 27 (PR 65) merged as v0.104.108. The battle plans series is complete.
 - Dec 22: ticket 11 (PR 63) merged into battle-plans. Ticket 26 (Claude, PR 62) merged as v0.104.106. Ticket 12 (PR 64) merged as v0.104.107.
 - Dec 22: Mark moved ticket 26 to Claude. ChatGPT's remaining tickets are 11 (now READY), 12 and 27.
