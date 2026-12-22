@@ -2950,6 +2950,23 @@ check('wizard advisor', async () => {
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length && !res2.bad.length, [...res.bad, ...res2.bad].join(' | '));
+  // A fresh wizard starts the new battle tutorial, not direct command. Turning
+  // the advisor off and on retains a plan already picked.
+  const fresh=await openGame();
+  const battle=await fresh.page.evaluate(async()=>{
+    await hm.newCampaign(0);await hm.wait(200);
+    [...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='Begin lessons').click();
+    let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL),bad=[];
+    a.mp=5;sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(300);
+    const title=()=>document.querySelector('#advisorBattleCard .advisorHead strong')?.textContent;
+    if(title()!=='Choose a battle plan')bad.push('first battle lesson: '+title());
+    let plan=S.tactical.playerPlan.planId,chip=[...document.querySelectorAll('#battlePlanPanel button')].find(b=>b.getAttribute('onclick')==="bpSetPlan('"+plan+"')");
+    chip?.click();await hm.wait(200);if(title()!=='Give a regiment a job'||!advisorState().steps['b-plan'])bad.push('plan lesson did not complete by picking the plan: '+title());
+    toggleAdvisor();await hm.wait(100);if(!document.getElementById('advisorBattleCard').hidden)bad.push('advisor visible when off in battle');
+    toggleAdvisor();await hm.wait(100);if(title()!=='Give a regiment a job')bad.push('battle lesson progress lost when toggling');
+    return bad;
+  });
+  await fresh.ctx.close();expect(!fresh.problems.length,fresh.problems.join(' | '));expect(!battle.length,battle.join(' | '));
 });
 
 // ---------- DEV-042. Tapping only where Orrin points finishes every lesson, including the first battle ----------
@@ -2957,10 +2974,10 @@ check('wizard advisor pointing walk-through', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0); await hm.wait(300);
-    const card = () => S.tactical ? document.getElementById('advisorBattleCard') : document.getElementById('advisorCard');
+    const card = () => S.tactical ? document.getElementById('advisorBattleCard') : document.getElementById('battleRecap')?.open ? document.getElementById('advisorRecapCard')||document.getElementById('advisorCard') : document.getElementById('advisorCard');
     const step = () => card().querySelector('.advisorHead strong')?.textContent + ': ' + (card().querySelector('.advisorStep')?.textContent || '-');
     [...document.querySelectorAll('#advisorCard button')].find(b => b.textContent === 'Begin lessons').click(); await hm.wait(600);
-    let taps = 0, seen = new Set();
+    let taps = 0, seen = new Set(), actions=new Set(),bad=[];
     for (; taps < 120 && !advisorState().complete; taps++) {
       let p = document.getElementById('advisorPointer');
       for (let k = 0; k < 24 && p.hidden && !advisorState().complete; k++) await hm.wait(500);
@@ -2970,15 +2987,23 @@ check('wizard advisor pointing walk-through', async () => {
       let x = parseFloat(p.style.left), y = parseFloat(p.style.top), e = document.elementsFromPoint(x, y).find(v => !v.closest('#advisorPointer'));
       if (e === c) { mapTap(x, y); if (/Double-tap/.test(now)) { await hm.wait(80); mapTap(x, y); } }
       else if (e.closest('.tile')) { let i = [...document.getElementById('battleGrid').children].indexOf(e.closest('.tile')), w = battleWidth(S.tactical); await battleTap(i % w, Math.floor(i / w)); }
-      else (e.closest('button') || e).click();
+      else {let button=e.closest('button')||e,call=button.getAttribute('onclick')||'';let recap=document.getElementById('battleRecap')?.open;
+        if(call.startsWith('bpSetPlan('))actions.add('plan');
+        if(call.startsWith('bpSetJob('))actions.add('job');
+        if(button.classList.contains('battleEndTurn')&&S.tactical?.deploying){actions.add('begin');button.click();if(!bpPlanActive(S.tactical)||!bpWatch.running)bad.push('Begin forced direct command instead of watch mode');}
+        else {if(call.startsWith('bpSetSpeed('))actions.add('speed');if(call.startsWith('bpOrder(')&&!button.disabled)actions.add('order');if(recap&&call==="closeDialog('battleRecap')"){actions.add('recap');if(advisorState().complete||advisorState().steps['b-recap'])bad.push('recap was marked complete before the player read it');}button.click();}
+      }
       await hm.wait(S.tactical ? 1100 : 800);
     }
-    return { bad: advisorState().complete ? [] : ['lessons not finished after ' + taps + ' taps, at ' + step()], taps, lessons: seen.size };
+    if(!advisorState().complete)bad.push('lessons not finished after '+taps+' taps, at '+step());
+    for(let action of ['plan','job','begin','speed','order','recap'])if(!actions.has(action))bad.push('Orrin did not point to a real '+action+' action');
+    for(let title of ['Choose a battle plan','Give a regiment a job','Begin the battle','Change the watch speed','Give your lord an order','Read the battle recap'])if(!seen.has(title))bad.push('lesson was skipped: '+title);
+    return { bad, taps, lessons: seen.size, actions:[...actions] };
   });
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
-  return `${res.taps} taps, ${res.lessons} lessons`;
+  return `${res.taps} taps, ${res.lessons} lessons; actual battle actions ${res.actions.join('/')}`;
 });
 
 check('wizard counsel and season forecast', async () => {

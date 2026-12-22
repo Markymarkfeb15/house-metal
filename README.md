@@ -2,6 +2,12 @@
 
 The game is `index.html`. Its pictures are separate `.webp` files in `assets/art/`, named after their contents; add new art there rather than embedding it in the page.
 
+## Battle plans and regiments
+
+Every regiment is a persistent fighter with its own type, current/max health and experience. Regiments keep their identity when assigned, transferred or healed; a destroyed regiment is removed. Older saves migrate to the regiment-only roster, including battles already in progress.
+
+For a new battle, the steward suggests a plan. Pick another plan if you wish, select individual regiments to assign their jobs, targets and fallback rules, and begin. Your army fights the plan automatically; watch at 1×, 2× or 4×, pause on key moments, or give a limited number of lord orders. Skip to end plays the same simulation faster; Take direct command is still available. The recap shows the turning point, every regiment’s result, health lost and dealt, and orders used. Master Orrin teaches this flow through six battle lessons.
+
 ## Safety check
 
 `tests/check.mjs` plays the game in a headless browser and checks the things that have broken before:
@@ -16,8 +22,8 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - regiment battles: deployed persistent regiment IDs and health survive withdrawal (including routed fighters); destroyed regiments are removed, temporary combined fighters split back into their originals, converted pre-fighter battles still finish, and ten paired seeded field battles keep the average loss-share difference below ten percentage points per side (isolating the ticket 3 combat rules)
 - single-fighter combat rules: wounded persistent regiment attack, independent veterancy, health-weighted attack and threat estimates; twenty paired seeded battles using the real turns check battle length and reduced stronger-army advantage
 - regiments add up: helper operations, 20 seasons of armies and garrisons, unique IDs, old save conversion and a save/reload round trip keep regiments and health intact without saved parallel headcounts
-- regiment-only save schema 2: import all five old fixtures and play a season; migrate an in-progress battle to fighter health, preserving the round, positions and damage, finish it and reload; run 20 seasons without tracking parallel headcounts
-- regiment-first campaign screens: army, province, recruit, garrison, assignment, transfer and officer panels show real regiment IDs, health bars, health totals, ranks and recruitment HP/prices; soldier wording is rejected in the army, province and recruit panels; eight 430×900 screenshots in tests/out. Orrin follows the same lesson controls and pointers.
+- regiment-only save schema 2: import all five old fixtures and play a season; migrate an in-progress battle to fighter health, preserving the round, positions and damage, finish it and reload; verify that existing regiment IDs and marching transfers survive migration with stale legacy fields removed; run 20 seasons without tracking parallel headcounts
+- regiment-first campaign screens: army, province, recruit, garrison, assignment, transfer and officer panels show real regiment IDs, health bars, health totals, ranks and recruitment HP/prices; soldier wording is rejected in the army, province and recruit panels; eight 430×900 screenshots in tests/out. Orrin follows the same campaign lesson controls and pointers.
 - battle plan data: every new battle gets the steward's plan, which picks the right plan for defensive, field, castle, cavalry and hold battles; broken plans are repaired; the plan survives a reload during deployment
 - battle plan screen: during deployment you can pick each plan, give a regiment a ground target or another regiment to guard, see the arrows on the map, reset to the steward's plan, and find it all again after a reload; old battles show none of it
 - enemy AI unchanged: twelve set battles replay the enemy's moves, strikes and positions exactly as recorded in tests/fixtures/battle-ai-baseline.json, and the planner can plan for the player's side without seeing brigands hidden in a forest
@@ -49,7 +55,7 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - treasury breakdown: the gold and food ledgers add up to the season's change, include mercenary pay, record spoiled food, and show in Chronicle & treasury
 - granaries: food above 300 + 150 per Farm level spoils at season end; mercenaries eat double rations; a tournament costs 150 food
 - late-game spending: higher-tier gear, drill grounds, Great Works (Grand Arsenal, Royal Roads), mercenary companies and the Grand Tournament charge the right gold and apply their effects
-- AI spending: rival houses build markets and, alongside the conquest doctrine, save for one late-game goal at a time (Great Work, hosting a Grand Tournament, lord gear) while spending the rest on soldiers; they also hire mercenaries and drill. A house due to host invites you a season ahead; your lords can enter even at war (pacts only with houses at peace)
+- AI spending: rival houses build markets and, alongside the conquest doctrine, save for one late-game goal at a time (Great Work, hosting a Grand Tournament, lord gear) while spending the rest on regiments; they also hire mercenaries and drill. A house due to host invites you a season ahead; your lords can enter even at war (pacts only with houses at peace)
 - armies sharing a province stack into one banner when zoomed out, and the list picks the right army
 - the rival houses spend all their gold, fight to conquer, and stop sparing weak houses or a small player (except on Easy)
 - ending a season no longer waits for the landscape to be repainted
@@ -59,7 +65,9 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 - Arcane studies makes your battle mages 25% stronger and faster to train, and leaves enemy mages alone
 - personal lord quests: every named lord has three quests, steps wait for levels 2, 4 and 6, battles and captures count, rival lords progress from AI battles, and a finished quest shows its title and applies its boost
 - lord traits: battle wounds, repeated defeats or victories against one foe, and battles beside another lord give Scarred, Old wounds, Grudge, Upper hand and Sworn comrade; each changes tactical damage and auto-resolve strength by the amount it promises, only against the right foe, for rival lords too, and shows on lord profiles and rival cards
-- the wizard advisor: lessons complete from real actions, turning him off and on keeps progress, warnings appear, a new player can finish every lesson by tapping only where he points, and his season forecast names exactly the provinces the AI then attacks without changing the campaign
+- wizard advisor: campaign lessons complete from real actions, turning him off and on keeps campaign and battle lesson progress, and warnings appear. The first battle opens the plan lesson rather than forcing direct command.
+- wizard advisor pointing walk-through: a new player finishes every campaign and six battle lessons by tapping only where Orrin points; the check requires real plan selection, a regiment job, Begin in watch mode, a speed change, an order and reading the recap.
+- wizard counsel and season forecast: his forecast names exactly the provinces the AI then attacks without changing the campaign
 - the campaign can be won and lost: holding 60% of the realm and the home seat for a full season crowns you once (and play continues), losing the share or the seat lapses the claim, and a house with no provinces falls and cannot end the season
 - saves from older versions (in `tests/fixtures`) load with every province owner and lord intact
 
@@ -71,4 +79,4 @@ npx playwright install chromium
 npm run check
 ```
 
-It takes about two minutes and ends with "All checks passed" or a list of what failed. It also runs automatically on GitHub after every push (see the Actions tab). Options: `SEASONS=20 npm run check` for longer runs, `ONLY=battle npm run check` to run matching checks only, `CHROME_PATH=/path/to/chrome` to use an installed Chrome.
+The full suite takes several minutes and ends with "All checks passed" or a list of what failed. It also runs automatically on GitHub after every push (see the Actions tab). Options: `SEASONS=20 npm run check` for longer runs, `ONLY=battle npm run check` to run matching checks only, `CHROME_PATH=/path/to/chrome` to use an installed Chrome.
