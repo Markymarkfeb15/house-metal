@@ -393,7 +393,9 @@ check('regiment battle balance: ten seeded pairs', async () => {
   const { ctx, page, problems } = await openGame();
   const res=await page.evaluate(async () => {
     await hm.newCampaign(0);
-    const baseline=JSON.stringify(S), realFlag=bpFighterBattle, originalRandom=Math.random;
+    const baseline=JSON.stringify(S), realFlag=bpFighterBattle, originalRandom=Math.random, realAttack=fighterAttackSize;
+    // Isolate ticket 3's representation change, before ticket 4 intentionally changes wound damage.
+    fighterAttackSize=bpSoldiers;
     // Paired field battles use the same map seed, army composition and symmetric
     // deterministic move/strike policy. Combat uses the game's real rules.
     function battleCompare(fighter,seed){
@@ -424,7 +426,7 @@ check('regiment battle balance: ten seeded pairs', async () => {
     let rows=[],mean=[0,0];
     try {
       for(let seed=1;seed<=10;seed++){let old=battleCompare(false,seed),fighter=battleCompare(true,seed);rows.push({seed,old:old.loss,fighter:fighter.loss});mean=mean.map((v,i)=>v+Math.abs(old.loss[i]-fighter.loss[i])*10)}
-    } finally {bpFighterBattle=realFlag;Math.random=originalRandom;S=JSON.parse(baseline)}
+    } finally {bpFighterBattle=realFlag;fighterAttackSize=realAttack;Math.random=originalRandom;S=JSON.parse(baseline)}
     return {mean,rows};
   });
   await ctx.close();
@@ -432,6 +434,110 @@ check('regiment battle balance: ten seeded pairs', async () => {
   console.log('    mean absolute loss-share difference (percentage points): '+res.mean.map(n=>n.toFixed(2)).join(', '));
   expect(!problems.length,problems.join(' | '));
   expect(res.mean.every(n=>n<10),'loss-share difference exceeds ten percentage points: '+res.mean.join(', '));
+});
+
+// ---------- Backlog #16, ticket 4. Single-fighter combat rules ----------
+check('single-fighter combat rules', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const bad=[],check=(ok,msg)=>{if(!ok)bad.push(msg)},near=(a,b)=>Math.abs(a-b)<1e-7;
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    if(target===undefined)return {bad:['no unclaimed neighbor']};
+    let r1=regimentAdd(A,0,100,100,5),r2=regimentAdd(A,0,100,100,65);
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);let t=S.tactical;
+    let u=t.units.find(v=>v.regimentId===r1.id),w=t.units.find(v=>v.regimentId===r2.id),v=t.units.find(v=>v.side===1&&v.regimentId),hero=t.units.find(v=>v.hero==='Mark');
+    if(!u||!w||!v||!hero)return {bad:['fixture missing deployed fighters or lord']};
+    check(u.veteranXP===5&&w.veteranXP===65,'same-type regiments did not bring their individual XP');
+    // An in-progress Ticket 3 battle may have only the previous, shared XP snapshot.
+    u.combatVeteranEarned=7;delete u.regimentStartXP;u.veteranXP=veteranValue(A,0)+7;prepareBattleVeterans(t);
+    check(u.regimentStartXP===5&&u.veteranXP===12,'old fighter save did not recover own XP and preserve earned XP');
+    let original=u.n;const hpDamage=(t,a,b)=>bpSoldiers(t,b,damage(t,a,b,{uncapped:true}));
+    u.n=u.max;let full=hpDamage(t,u,v),fullPower=tacticalPower(u,t),fullSize=fighterAttackSize(t,u);
+    u.n=u.max*.5;let half=hpDamage(t,u,v),halfPower=tacticalPower(u,t);
+    check(near(fullSize,unitSize[u.type]*u.max/100*FIGHTER_DAMAGE_SCALE)&&near(fighterAttackSize(t,u),fullSize*.8),'half-health fighter should have 80% attack size');
+    check(near(halfPower,Math.max(2,Math.min(24,fullSize*.8*.38))*(.75+battleMorale(u)*.0025))&&halfPower<fullPower,'threat/strength estimator did not use the fighter formula');
+    check(Math.abs(half-full*.8)<=1.6,'actual half-health damage '+half+' vs full '+full+' not near 80%');
+    u.n=u.max*.01;
+    check(near(fighterAttackSize(t,u),fullSize*.604),'near-dead regiment did not retain the 60% floor');
+    let nearDead=hpDamage(t,u,v);check(Math.abs(nearDead-full*.604)<=1.6,'near-dead damage '+nearDead+' vs full '+full);
+    u.n=u.max;let recruitDamage=hpDamage(t,u,v);let xp=u.veteranXP;u.veteranXP=w.veteranXP;let seasonedDamage=hpDamage(t,u,v);u.veteranXP=xp;
+    check(seasonedDamage>recruitDamage,'regiment veterancy did not increase damage');
+    // The very same attackers/targets, converted to the old soldier representation;
+    // without fighterVersion damage must decline in proportion to the remaining soldiers.
+    let legacy={...t,units:t.units.map(q=>({...q,n:bpSoldiers(t,q),max:bpSoldiers(t,q,q.max)}))};delete legacy.fighterVersion;
+    let lu=legacy.units.find(q=>q.id===u.id),lv=legacy.units.find(q=>q.id===v.id),lh=legacy.units.find(q=>q.id===hero.id);
+    let legacyFull=damage(legacy,lu,lv,{uncapped:true}),oldPower=tacticalPower(lu,legacy);lu.n=lu.max*.5;
+    let legacyHalf=damage(legacy,lu,lv,{uncapped:true}),oldHalfPower=tacticalPower(lu,legacy);
+    check(near(fighterAttackSize(legacy,lu),lu.n),'unversioned battle did not use the soldier count');
+    check(Math.abs(legacyHalf-legacyFull*.5)<=1.6,'legacy half-health damage '+legacyHalf+' vs full '+legacyFull+' not proportional');
+    check(near(oldHalfPower,Math.max(2,Math.min(24,lu.n*.38))*(.75+battleMorale(lu)*.0025))&&oldHalfPower<oldPower,'legacy power estimate changed');
+    check(hpDamage(t,hero,v)===damage(legacy,lh,lv,{uncapped:true}),'lord damage changed between the two representations');
+    check(near(fighterAttackSize(t,hero),hero.n),'lord attack size was changed');
+    u.n=original;finishTactical(false,true);
+    let persisted=regimentsOf(A);
+    check(persisted.find(r=>r.id===r1.id)?.xp===12&&persisted.find(r=>r.id===r2.id)?.xp===65,'individual XP was not kept on withdrawal');
+    check(!hm.regimentProblems().length,hm.regimentProblems().slice(0,5).join(' | '));
+    return {bad,full,half,nearDead,legacyFull,legacyHalf};
+  });
+  await ctx.close();
+  console.log('    damage full / half / almost dead: '+[res.full,res.half,res.nearDead].join(' / ')+'; legacy full / half: '+[res.legacyFull,res.legacyHalf].join(' / '));
+  expect(!problems.length,problems.join(' | '));
+  expect(!res.bad.length,res.bad.join(' | '));
+});
+
+check('single-fighter balance: twenty seeded pairs', async()=>{
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const baseline=JSON.stringify(S),realAttack=fighterAttackSize,originalRandom=Math.random;
+    const original={save,render,renderTactical,battleDelay,battleMotionAvailable,playWarSound,finishTactical};
+    const rows=[];
+    let outcome=null;
+    try {
+      // Keep the real movement, strike, morale, turns and victory checks. Skip only presentation,
+      // persistence and the post-battle campaign screen so forty battles run quickly.
+      save=()=>{};render=()=>{};renderTactical=()=>{};battleDelay=async()=>{};battleMotionAvailable=()=>false;playWarSound=()=>{};
+      finishTactical=(win)=>{outcome=win?0:1;S.tactical=null};
+      async function play(seed,old){
+        S=JSON.parse(baseline);Math.random=battleRandom(seed);fighterAttackSize=old?bpSoldiers:realAttack;
+        let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);
+        let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
+        // Alternate which side has the larger force. Mix melee/ranged/cavalry/mages
+        // and four degrees of numerical advantage, keeping the exact same fixture per pair.
+        const types=[0,1,2,5,3,6,4],roster=(n,offset)=>{let counts=unitNames.map(()=>0);for(let j=0;j<n;j++){let k=types[(j+offset)%types.length];counts[k]+=unitSize[k]}return counts};
+        const weak=4+seed%3,extra=1+Math.floor((seed-1)/5)%4;
+        a.units=roster(weak+(seed%2?extra:0),seed%7);
+        b.units=roster(weak+(seed%2?0:extra),(seed+2)%7);
+        a.regiments=null;b.regiments=null;
+        a.regimentXP=unitNames.map(()=>0);b.regimentXP=unitNames.map(()=>0);
+        ensureRegiments(a);ensureRegiments(b);S.battleSerial=seed;
+        let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],before:armySize(a),enemyBefore:armySize(b),round:1,terrain:['plains','forest','mountain','river'][seed%4],castle:0,units:[],log:[]};
+        offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};beginEngagement();
+        let strength=[armyPower(a,b),armyPower(b,a)],stronger=strength[0]>=strength[1]?0:1;
+        let hp=side=>t.units.filter(u=>u.side===side).reduce((n,u)=>n+Math.max(0,u.n),0),initial=[hp(0),hp(1)],rounds=0;
+        outcome=null;
+        while(S.tactical===t&&rounds<30){
+          rounds++;
+          for(let u of alive(t).filter(u=>u.side===0&&!u.acted)){if(S.tactical!==t||!alive(t).includes(u))continue;playerOfficerAutoAction(t,u);if(checkBattle())break}
+          if(S.tactical===t)await enemyTurn();
+        }
+        let loss=initial.map((n,side)=>Math.max(0,Math.min(1,1-hp(side)/n)));
+        return {rounds,winner:outcome,stronger,strength,loss};
+      }
+      for(let seed=1;seed<=20;seed++){let before=await play(seed,true),after=await play(seed,false);rows.push({seed,before,after})}
+    }finally{({save,render,renderTactical,battleDelay,battleMotionAvailable,playWarSound,finishTactical}=original);fighterAttackSize=realAttack;Math.random=originalRandom;S=JSON.parse(baseline)}
+    const summarize=key=>{let rs=rows.map(r=>r[key]);return {rounds:rs.reduce((n,r)=>n+r.rounds,0)/rs.length,strongWins:rs.filter(r=>r.winner===r.stronger).length,weakWins:rs.filter(r=>r.winner!=null&&r.winner!==r.stronger).length,draws:rs.filter(r=>r.winner==null).length,margin:rs.reduce((n,r)=>n+r.loss[1-r.stronger]-r.loss[r.stronger],0)/rs.length,loss:[0,1].map(side=>rs.reduce((n,r)=>n+r.loss[side],0)/rs.length)}};
+    return {rows,before:summarize('before'),after:summarize('after')};
+  });
+  await ctx.close();
+  console.log('    paired results: '+JSON.stringify(res.rows));
+  console.log('    old: '+JSON.stringify(res.before)+'; new: '+JSON.stringify(res.after));
+  expect(!problems.length,problems.join(' | '));
+  expect(Math.abs(res.after.rounds/res.before.rounds-1)<=.20,'average battle length changed by more than 20%');
+  expect(res.after.strongWins>res.after.weakWins,'stronger armies no longer win more often');
+  expect(res.after.strongWins-res.after.weakWins<res.before.strongWins-res.before.weakWins,'stronger army win margin was not narrowed');
+  expect(res.after.margin<res.before.margin,'stronger army casualty advantage was not narrowed');
 });
 
 // ---------- Backlog #16. Regiments mirror soldier counts, persist, and keep veteran XP ----------
