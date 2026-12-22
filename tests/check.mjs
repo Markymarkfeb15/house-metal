@@ -37,6 +37,15 @@ const URL_BASE = `http://127.0.0.1:${server.address().port}/index.html`;
 const browser = await playwright.chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
 
 // Every check gets a fresh browser context (empty storage). Page errors and native dialogs fail the check.
+// Saves a 430x900 screenshot to tests/out (kept as the "screenshots" artifact on GitHub). On GitHub it also prints a small JPEG copy
+// to the log as one "SCREENSHOT <name> <base64>" line, so the picture can be read back without downloading the artifact.
+async function saveShot(page, name, problems) {
+  try {
+    fs.mkdirSync(path.join(root, 'tests', 'out'), { recursive: true });
+    await page.screenshot({ path: path.join(root, 'tests', 'out', name) });
+    if (process.env.GITHUB_ACTIONS) console.log('SCREENSHOT ' + name.replace(/\.png$/, '.jpg') + ' ' + (await page.screenshot({ type: 'jpeg', quality: 70 })).toString('base64'));
+  } catch (e) { problems.push('screenshot ' + name + ': ' + e.message) }
+}
 async function openGame(seed) {
   const ctx = await browser.newContext({ viewport: { width: 430, height: 900 } });
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
@@ -288,6 +297,7 @@ check('tactical battle flow', async () => {
     if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
     A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
     let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
+    t.planMode = 'manual'; // this check drives the manual controls, as in direct command
     beginEngagement(); await hm.wait(300);
     if (t.deploying) bad.push('still deploying');
     let lord = t.units.find(u => u.hero === 'Mark'); selectedUnit = lord.id; renderTactical(); await hm.wait(200);
@@ -744,6 +754,7 @@ const AI_BASELINE_RECORDER = `(async () => {
       }
       let t = S.tactical;
       if (!t) { battles.push({ name, error: 'no battle' }); continue }
+      t.planMode = 'manual'; // the player stands still; their officers act as they always have
       renderTactical();
       log = [];
       const snap = () => log.push('end r' + t.round + ' ' + t.units.map(u => u.id + ':' + u.x + ',' + u.y + ':' + u.n + (u.routed ? 'R' : '') + (u.braced ? 'B' : '')).join(' '));
@@ -853,6 +864,410 @@ check('battle plans: plan roles', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!bad.length, bad.join(' | '));
   return 'take, reserve, fallback and command roles';
+});
+
+// ---------- Backlog #16, ticket 18. Battle plans: your army acts on its own, by the plan ----------
+check('battle plans: your army acts on its own', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    let bad = [], report = [], totals = { ranged: 0, hold: 0, wounded: 0, reserveEntry: 0, cavalry: 0, exposed: 0 }, ends = {};
+    const real = { motion: battleMotionAvailable, delay: battleDelay, choose: tacticalChooseAction, finish: finishTactical };
+    battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+    let current = null, result = null;
+    tacticalChooseAction = (t, u, plan) => { let hidden = u.side === 0 ? alive(t).filter(v => v.side === 1 && brigandHidden(t, v)).map(v => v.id) : [], a = real.choose(t, u, plan); if (a && hidden.includes(a.targetId)) bad.push(current + ': ' + u.id + ' aimed at hidden brigand ' + a.targetId); return a };
+    finishTactical = (victory, withdraw) => { result = withdraw ? 'withdrew' : victory ? 'victory' : 'defeat'; return real.finish(victory, withdraw) };
+    const setups = [[0, 'raid', 15, 146], [0, 'raid', 17, 146], [0, 'raid', 17, 117], [0, 'raid', 18, 87], [0, 'raid', 18, 138], [11, 'raid', 17, 172], [13, 'raid', 18, 214], [14, 'raid', 18, 216], [0, 'defend', 0, 1], [0, 'assault', 0, 0]];
+    let house = null, base = null;
+    try {
+      for (const [h, kind, armyId, target] of setups) {
+        if (house !== h) { await hm.newCampaign(h); house = h; base = JSON.stringify(S); }
+        S = JSON.parse(base); S.tactical = null; current = h + ' ' + kind + ' ' + target; result = null;
+        let A = S.armies.find(a => a.owner === 0 && (kind === 'raid' ? a.id === armyId : a.commander));
+        if (kind === 'raid') { A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target) }
+        else {
+          let rivals = S.armies.filter(a => a.owner > 0 && a.owner !== NEUTRAL && armySize(a) >= 40 && !protectedHouse(a.owner));
+          if (kind === 'defend') { let B = rivals.find(a => a.id === target); B.loc = neighbors(A.loc).find(i => S.p[i].owner !== 0) ?? neighbors(A.loc)[0]; S.defenseQueue = [{ target: A.loc, armyId: B.id }]; resolveDefense('fight') }
+          else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp) }
+        }
+        let t = S.tactical; if (!t) { bad.push(current + ': no battle'); continue }
+        if (!bpPlanBattle(t) || !t.playerPlan) { bad.push(current + ': not a plan battle'); continue }
+        renderTactical(); let rounds = 0;
+        while (S.tactical === t && rounds < 30) {
+          rounds++; await bpAutoRound();
+          if (S.tactical !== t) break;
+          let spots = alive(t).filter(u => !u.waiting && u.x >= 0).map(u => u.x + ',' + u.y);
+          if (new Set(spots).size !== spots.length) { bad.push(current + ': two units on one square in round ' + t.round); break }
+        }
+        let st = t.planStats || { sanity: {}, exposed: 0 };
+        for (let k of Object.keys(totals)) totals[k] += k === 'exposed' ? st.exposed || 0 : st.sanity?.[k] || 0;
+        if (S.tactical === t) bad.push(current + ': still going after 30 rounds');
+        ends[result || 'unfinished'] = (ends[result || 'unfinished'] || 0) + 1;
+        report.push(current + ' ' + (result || 'unfinished') + ' in ' + rounds);
+        S.tactical = null; try { closeDialog('tactical') } catch (e) {}
+      }
+    } finally { battleMotionAvailable = real.motion; battleDelay = real.delay; tacticalChooseAction = real.choose; finishTactical = real.finish }
+    return { bad, report, totals, ends };
+  });
+  // A reload in the middle of the player's plan phase carries on where it stopped.
+  const first = await page.evaluate(async () => {
+    // Stop the player's plan phase right after its first regiment has acted and been saved, as if the page closed.
+    battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+    await hm.newCampaign(0);
+    let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); await hm.wait(200);
+    let t = S.tactical; renderTactical(); beginEngagement();
+    const realSave = save; let stopped = null;
+    save = (...a) => { let r = realSave(...a); if (S.tactical?.planPhase?.done?.length === 1 && S.tactical.enemyPhase?.stage === 'friendly' && !stopped) { stopped = S.tactical.planPhase.done[0]; throw new Error('stop') } return r };
+    try { await enemyTurn() } catch (e) { if (e.message !== 'stop') throw e } finally { save = realSave; lockBattle(false) }
+    return { stopped, round: t.round, done: t.planPhase?.done || [], acted: alive(t).filter(u => u.side === 0 && u.acted).map(u => u.id) };
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+  const second = await page.evaluate(async (STOPPED) => {
+    // After the reload: End turn carries on with the regiments that haven't acted and finishes the round.
+    battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+    let t = S.tactical, bad = [], acting = [];
+    if (!t) return { bad: ['the battle was not saved'] };
+    const rm = animateBattleMove, rs = animateBattleStrike;
+    animateBattleMove = async (t, u, x, y) => { acting.push(u.id); return rm(t, u, x, y) };
+    animateBattleStrike = async (t, u, v) => { acting.push(u.id); return rs(t, u, v) };
+    let round = t.round;
+    try { await enemyTurn() } finally { animateBattleMove = rm; animateBattleStrike = rs }
+    if (acting.includes(STOPPED)) bad.push('the regiment that already acted acted again after the reload');
+    if (S.tactical === t && t.round !== round + 1) bad.push('the round did not finish after the reload: ' + round + ' → ' + t.round);
+    if (S.tactical === t && t.planPhase?.round === round && !t.planPhase.done.includes(STOPPED)) bad.push('the phase forgot the regiment that acted');
+    return { bad };
+  }, first.stopped);
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!res.bad.length, res.bad.join(' | '));
+  expect(first.stopped, 'the plan phase did not stop after its first regiment');
+  expect(!second.bad.length, second.bad.join(' | '));
+  const silly = Object.entries(res.totals).map(([k, v]) => k + ' ' + v).join(', ');
+  console.log('      plan battles: ' + res.report.join('; '));
+  return Object.entries(res.ends).map(([k, v]) => v + ' ' + k).join(', ') + ' · sanity rules and exposed moves: ' + silly;
+});
+
+// ---------- Backlog #16, ticket 19. Battle plans: watch mode ----------
+check('battle plans: watch mode', async () => {
+  const { ctx, page, problems } = await openGame();
+  const first = await page.evaluate(async () => {
+    let bad = [], log = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    if (bpTutorialBattle()) bad.push('the test campaign should not be in Orrin\'s lessons');
+    bpSetPauseMode('never');
+    const base = JSON.stringify(S);
+    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
+    let outcome = null; const realFinish = finishTactical;
+    finishTactical = (victory, withdraw) => { let t = S.tactical; outcome = { victory: !!victory, withdraw: !!withdraw, round: t.round, units: t.units.map(u => u.id + ':' + Math.round(u.n * 100) / 100).join(' ') }; return realFinish(victory, withdraw) };
+    try {
+      // 1. At 4x a plan battle plays to the end from Begin with no other input, and the battle report opens.
+      let t = start(); bpSetSpeed(4);
+      if (localStorage.getItem('hm-battle-speed') !== '4') bad.push('the speed was not remembered on the device');
+      document.querySelector('.battleEndTurn').click();
+      if (!bpWatch.running) bad.push('Begin did not start watching');
+      if (!document.getElementById('tactical').classList.contains('bpWatching')) bad.push('the manual controls are not hidden while watching');
+      if (document.getElementById('battleWatchBar').hidden) bad.push('the watch controls are not showing');
+      await waitFor(() => S.tactical !== t, 120000);
+      if (S.tactical === t) bad.push('the watched battle did not end on its own');
+      else if (!document.getElementById('battleResult').open) bad.push('no battle report after the watched battle');
+      let played = outcome; log.push('played: ' + JSON.stringify(played).slice(0, 120));
+      // 2. Skip to end gives the same winner and survivors as watching the same battle.
+      outcome = null; t = start(); document.querySelector('.battleEndTurn').click(); await bpSkipToEnd();
+      await waitFor(() => S.tactical !== t, 60000);
+      if (S.tactical === t) bad.push('Skip did not finish the battle');
+      if (!outcome || !played || outcome.victory !== played.victory || outcome.withdraw !== played.withdraw || outcome.units !== played.units) bad.push('Skip ended differently: ' + JSON.stringify(outcome)?.slice(0, 200) + ' vs ' + JSON.stringify(played)?.slice(0, 200));
+      // 3. Take direct command: today's manual turn controls come back for the rest of the battle.
+      t = start(); document.querySelector('.battleEndTurn').click(); await bpDirectCommand();
+      if (S.tactical === t) {
+        if (t.planMode !== 'manual' || bpPlanActive(t)) bad.push('direct command did not switch the battle to manual');
+        if (document.getElementById('tactical').classList.contains('bpWatching')) bad.push('the manual controls are still hidden after direct command');
+        let r = t.round; await enemyTurn(); if (S.tactical === t && t.round !== r + 1) bad.push('End turn in direct command did not finish the round');
+      }
+    } finally { finishTactical = realFinish }
+    // 4. Pause in the middle of the battle, for the reload test.
+    outcome = null; let t = start(); bpSetSpeed(4); document.querySelector('.battleEndTurn').click();
+    await waitFor(() => S.tactical !== t || t.round >= 2, 60000);
+    if (S.tactical !== t) return { bad: bad.concat(['the battle ended before it could be paused']), log };
+    bpWatchPause(); await (bpWatch.loop || Promise.resolve());
+    if (bpWatch.running) bad.push('Pause did not stop the battle');
+    let round = t.round; save();
+    return { bad, log, round };
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+  await page.evaluate(HELPERS); // a reload drops the test helpers
+  const second = await page.evaluate(async (ROUND) => {
+    // After a reload the battle opens paused; Play carries it on to the end.
+    let bad = [], t = S.tactical;
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    if (!t) return { bad: ['the paused battle was not saved'] };
+    renderTactical();
+    if (bpWatch.running) bad.push('a reloaded plan battle should open paused');
+    let bar = document.getElementById('battleWatchBar');
+    if (bar.hidden || ![...bar.querySelectorAll('button')].some(b => b.textContent === 'Play')) bad.push('no Play button after the reload');
+    if (t.round !== ROUND) bad.push('the round changed across the reload: ' + ROUND + ' → ' + t.round);
+    [...bar.querySelectorAll('button')].find(b => b.textContent === 'Play')?.click();
+    await waitFor(() => S.tactical !== t, 120000);
+    if (S.tactical === t) bad.push('the resumed battle did not end');
+    else if (!document.getElementById('battleResult').open) bad.push('no battle report after the resumed battle');
+    return { bad };
+  }, first.round);
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!first.bad.length, first.bad.join(' | '));
+  expect(!second.bad.length, second.bad.join(' | '));
+  return '4x to the end, Skip matches, direct command, paused across a reload';
+});
+check('battle plans: key moments', async () => {
+  const { ctx, page, problems } = await openGame();
+  const shot = name => saveShot(page, name, problems);
+  const first = await page.evaluate(async () => {
+    let bad = [], log = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    const base = JSON.stringify(S); window.__t20base = base;
+    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
+    // 1. Every text stays under 70 characters, even filled with long names.
+    const long = { u: 'Veteran Crossbowmen', lord: 'Sir Aldric Ironhand', v: 'Veteran Crossbowmen', place: 'the high ground', plan: 'Hold the centre and strike the flank' };
+    let texts = [];
+    for (let [k, v] of Object.entries(BP_MOMENT_TEXT)) { let fill = k === 'orders' ? { ...long, plan: BATTLE_PLANS.map(p => p.name).sort((a, b) => b.length - a.length)[0] } : long; for (let x of Array.isArray(v) ? v : Object.values(v)) texts.push([x, fill]) }
+    for (let [x, fill] of texts) { let f = bpFill(x, fill); if (f.length >= 70) bad.push('text too long (' + f.length + '): ' + f); if (/\{\w+\}/.test(f)) bad.push('text left a blank: ' + f) }
+    log.push(texts.length + ' texts');
+    // 2. Each banner, in a set-up battle, with every moment on.
+    let t = start(); beginEngagement(); bpSetPauseMode('all');
+    if (localStorage.getItem('hm-battle-pause') !== 'all') bad.push('the pause setting was not remembered on the device');
+    bpWatch.running = true;
+    try {
+      bpScanMoments(t);
+      if (t.bpMoments.queue.length) bad.push('a banner at the very start: ' + t.bpMoments.queue[0].id);
+      let lord = bpPlanLord(t), mine = t.units.filter(u => u.side === 0 && !u.hero && u.n > 0), foes = t.units.filter(u => u.side === 1 && !u.hero && u.n > 0);
+      if (!lord || mine.length < 3 || foes.length < 2) return { bad: bad.concat(['the test battle needs a lord, 3 regiments and 2 enemy regiments']), log };
+      if (t.bpMoments.cmd == null) t.bpMoments.cmd = foes[1].id;
+      const expect = (id, set) => { set(); let hit = bpScanMoments(t), m = t.bpMoments.queue.find(m => m.id === id); if (!hit || !m) bad.push(id + ' raised no banner'); else if (!t.log.includes(m.text)) bad.push(id + ' was not written to the log'); t.bpMoments.queue = [] };
+      expect('lordHalf', () => { lord.n = lord.max * .4 });
+      expect('regimentBreaks', () => { mine[0].routed = true });
+      expect('regimentLost', () => { mine[1].n = 0 });
+      expect('firstEnemy', () => { foes[0].n = 0 });
+      expect('enemyCommander', () => { t.units.find(u => u.id === t.bpMoments.cmd).n = 0 });
+      expect('enemyReserve', () => { t.units.find(u => u.side === 1 && u.n > 0).reserveArrivedRound = t.round });
+      expect('yourReserve', () => { t.playerPlan.jobs[mine[2].id] = { ...t.playerPlan.jobs[mine[2].id], job: 'reserve', round: t.round } });
+      expect('objectiveOurs', () => { t.objectives = t.objectives || {}; t.objectives['9,9'] = 0 });
+      expect('objectiveTheirs', () => { t.objectives['9,9'] = 1 });
+      expect('lordDown', () => { lord.n = 0 });
+      // Each moment shows once per battle for each unit.
+      let n = t.log.length; if (bpScanMoments(t) || t.log.length !== n) bad.push('a moment showed twice');
+      // The enemy changing its plan goes in the log only.
+      t.enemyPlanSummary = 'Plan A'; bpScanMoments(t); t.enemyPlanSummary = 'Plan B';
+      if (bpScanMoments(t) || t.bpMoments.queue.length) bad.push('the enemy changing plan paused the battle');
+      if (!t.log.includes('The enemy changes its plan: Plan B.')) bad.push('the enemy plan change was not logged');
+      // Big ones (the default): a broken regiment is logged but does not pause; the lord does.
+      t = start(); beginEngagement(); bpSetPauseMode('big'); bpScanMoments(t);
+      mine = t.units.filter(u => u.side === 0 && !u.hero && u.n > 0); lord = bpPlanLord(t); mine[0].routed = true;
+      if (bpScanMoments(t)) bad.push('Big ones paused for a broken regiment');
+      if (!t.log.includes(bpFill(BP_MOMENT_TEXT.regimentBreaks[1], { u: battleUnitName(mine[0]) }))) bad.push('the broken regiment was not logged');
+      lord.n = lord.max * .4; if (!bpScanMoments(t)) bad.push('Big ones did not pause for the lord');
+      // Never: logged, no pause.
+      t = start(); beginEngagement(); bpSetPauseMode('never'); bpScanMoments(t); lord = bpPlanLord(t); lord.n = lord.max * .4;
+      if (bpScanMoments(t) || t.bpMoments.queue.length) bad.push('Never still paused');
+      if (!t.log.some(l => l.includes('bleeds'))) bad.push('Never did not log the moment');
+    } finally { bpWatch.running = false }
+    // 3. A watched battle stops on a banner: the lord is hurt when the battle begins.
+    bpSetPauseMode('big'); bpSetSpeed(4); t = start(); window.__t20 = t;
+    document.querySelector('.battleEndTurn').click(); let lord = bpPlanLord(t); lord.n = lord.max * .4;
+    await waitFor(() => !bpWatch.running || S.tactical !== t, 60000);
+    let b = document.getElementById('battleMomentBanner');
+    if (S.tactical !== t) bad.push('the battle ended instead of showing the banner');
+    else if (!b || b.hidden || b.dataset.moment !== 'lordHalf') bad.push('no banner for the wounded lord: ' + (b && b.dataset.moment));
+    else if (![...b.querySelectorAll('button')].some(x => x.textContent === 'Continue')) bad.push('the banner has no Continue');
+    if (b && !b.textContent.includes(lord.hero)) bad.push('the banner does not name the lord');
+    return { bad, log, banner: b && b.textContent };
+  });
+  if (!first.bad.length) await shot('ticket20-banner-lord.png');
+  const second = first.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    let t = window.__t20, b = document.getElementById('battleMomentBanner');
+    // Continue plays on; a second banner comes when the enemy reserve takes the field.
+    [...b.querySelectorAll('button')].find(x => x.textContent === 'Continue').click();
+    if (!bpWatch.running) bad.push('Continue did not resume the battle');
+    if (!b.hidden) bad.push('the banner stayed up after Continue');
+    let foe = t.units.find(u => u.side === 1 && u.n > 0 && !u.hero); foe.reserveArrivedRound = t.round;
+    await waitFor(() => !bpWatch.running || S.tactical !== t, 60000);
+    if (S.tactical !== t) bad.push('the battle ended before the second banner');
+    else if (b.hidden || b.dataset.moment !== 'enemyReserve') bad.push('no banner for the enemy reserve: ' + b.dataset.moment);
+    return { bad, banner: b.textContent };
+  });
+  if (!first.bad.length && !second.bad.length) await shot('ticket20-banner-reserve.png');
+  const third = await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // Skip to end: every moment goes in the log, and no banner shows.
+    let base = window.__t20base; S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical();
+    bpSetPauseMode('all'); let shown = 0; const real = bpRenderMomentBanner; bpRenderMomentBanner = (tt, m) => { if (m) shown++; return real(tt, m) };
+    try {
+      document.querySelector('.battleEndTurn').click(); let lord = bpPlanLord(t); lord.n = lord.max * .4;
+      await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000);
+      if (S.tactical === t) bad.push('Skip did not finish the battle');
+      if (shown) bad.push('Skip showed ' + shown + ' banner(s)');
+      if (t.bpMoments?.queue?.length) bad.push('Skip left banners waiting');
+      if (!t.log.some(l => l === bpFill(BP_MOMENT_TEXT.lordHalf[1], { lord: lord.hero }))) bad.push('Skip did not log the wounded lord');
+      let lines = t.log.filter(l => Object.values(BP_MOMENT_TEXT.log).some(x => new RegExp('^' + x.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\\{|\\\}/g, '').replace(/\{\w+\}/g, '.+') + '$').test(l)));
+      if (!lines.length) bad.push('no job log lines in a whole battle');
+      return { bad, lines: lines.slice(0, 8), moments: t.bpMoments.seen, planChanges: t.log.filter(l => l.startsWith('The enemy changes')).length, rounds: t.round };
+    } finally { bpRenderMomentBanner = real }
+  });
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  expect(!first.bad.length, first.bad.join(' | '));
+  expect(!second.bad.length, second.bad.join(' | '));
+  expect(!third.bad.length, third.bad.join(' | '));
+  return first.log.join(', ') + '; banners: ' + JSON.stringify(first.banner) + ', ' + JSON.stringify(second.banner) + '; skip logged ' + third.moments.length + ' moments and ' + third.lines.length + ' job lines';
+});
+check("battle plans: lord's orders", async () => {
+  const { ctx, page, problems } = await openGame();
+  const shot = name => saveShot(page, name, problems);
+  const a = await page.evaluate(async () => {
+    let bad = [], log = [];
+    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
+    const base = JSON.stringify(S); window.__t21base = base;
+    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
+    log.push('Leadership now: ' + Object.values(S.heroes).filter(h => !h.officer).map(h => h.name + ' ' + heroStats(h)[4]).join(', '));
+    // 1. The budget: 2 for a starting lord, more with high Leadership, 1 with no lord of yours.
+    let t = start(), lord = bpPlanLord(t), H = S.heroes[lord.hero], extra = heroStats(H)[4] - H.stats[4];
+    const budgetAt = L => { H.stats[4] = L - extra; return bpOrderBudget(t, lord) };
+    if (bpOrderBudget(t, lord) !== 2) bad.push('a starting lord (Leadership ' + bpLordLeadership(t, lord) + ') should have 2 orders, has ' + bpOrderBudget(t, lord));
+    if (budgetAt(6) !== 2) bad.push('Leadership 6 should give 2 orders');
+    if (budgetAt(14) !== 3) bad.push('Leadership 14 should give 3 orders');
+    if (budgetAt(24) !== 4) bad.push('Leadership 24 should give 4 orders');
+    t = start(); t.units = t.units.filter(u => !(u.side === 0 && u.hero)); if (bpOrderState(t).budget !== 1) bad.push('a battle with no lord should have 1 order');
+    // 2. Each order, in a set-up battle.
+    t = start(); beginEngagement(); lord = bpPlanLord(t); let O = bpOrderState(t); O.budget = 9;
+    let mine = bpPlanUnits(t), pl = t.playerPlan;
+    if (mine.length < 3) return { bad: bad.concat(['the test battle needs 3 regiments']), log };
+    // Send in the reserve.
+    let r = mine[0]; pl.jobs[r.id] = { job: 'reserve', target: null, round: 9, byHand: true };
+    if (playerTeamPlan(t).roles[r.id]?.role !== 'reserve') bad.push('the set-up reserve is not waiting');
+    if (!await bpOrder('reserve')) bad.push('Send in the reserve was refused');
+    if (playerTeamPlan(t).roles[r.id]?.role === 'reserve') bad.push('the reserve still waits after Send in the reserve');
+    if (!t.log.includes(lord.hero + ' sends in the reserve.')) bad.push('Send in the reserve was not logged');
+    // Rally, after the lord has acted this round.
+    let near = mine.slice().sort((a, b) => dist(a, lord) - dist(b, lord))[0];
+    if (dist(near, lord) > 3) bad.push('no regiment within 3 squares of the lord to rally');
+    near.resolve = 10; lord.acted = true; lord.moved = true;
+    if (!await bpOrder('rally')) bad.push('Rally was refused after the lord acted');
+    if (battleMorale(near) <= 10) bad.push('Rally did not lift a shaken regiment');
+    if (!lord.acted) bad.push('Rally changed whether the lord has acted');
+    if (!t.log.includes(lord.hero + ' rallies the army.')) bad.push('Rally was not logged');
+    // Change plan: jobs set by hand stay, the rest take the new plan's jobs.
+    let cur = pl.planId, other = BATTLE_PLANS.find(p => p.id !== cur && p.id === 'flank') || BATTLE_PLANS.find(p => p.id !== cur), w = mine[1];
+    pl.jobs[w.id] = { job: 'hold', target: { x: w.x, y: w.y }, round: null, byHand: true };
+    if (!await bpOrder('plan', other.id)) bad.push('Change plan was refused');
+    if (pl.planId !== other.id) bad.push('the plan did not change');
+    if (pl.jobs[w.id]?.job !== 'hold' || !pl.jobs[w.id]?.byHand) bad.push('a job set by hand did not stay');
+    for (let u of mine.filter(u => !pl.jobs[u.id]?.byHand)) if (pl.jobs[u.id]?.job !== bpDefaultJob(t, other, u).job) bad.push(battleUnitName(u) + ' did not take the new plan\'s job');
+    if (!t.log.includes(lord.hero + ' changes the plan: ' + other.name + '.')) bad.push('Change plan was not logged');
+    if (await bpOrder('plan', other.id)) bad.push('changing to the same plan was allowed');
+    // Charge: no fallback, everyone attacks the enemy commander or the focus, this round and the next.
+    let f = mine[2]; pl.fallback[f.id] = 'broken'; f.resolve = 5;
+    if (playerTeamPlan(t).roles[f.id]?.role !== 'fallback') bad.push('the shaken regiment should fall back before the charge');
+    if (!await bpOrder('charge')) bad.push('Charge was refused');
+    let plan = playerTeamPlan(t), cmd = battleUnitCommand(t, 1), goal = cmd && cmd.n > 0 && !cmd.waiting ? cmd.id : plan.focusId;
+    for (let u of bpPlanUnits(t)) { let ro = plan.roles[u.id]; if (ro?.role !== 'assault' || ro.goal?.id !== goal) { bad.push(battleUnitName(u) + ' is not charging the commander: ' + JSON.stringify(ro)); break } }
+    t.round++; if (!bpChargeActive(t)) bad.push('the charge should last into the next round'); t.round++;
+    if (bpChargeActive(t)) bad.push('the charge should end after two rounds');
+    if (playerTeamPlan(t).roles[f.id]?.role !== 'fallback') bad.push('the fallback rule did not come back after the charge'); t.round -= 2;
+    if (!t.log.includes(lord.hero + ' orders a charge!')) bad.push('Charge was not logged');
+    // The budget runs out, and the buttons show it.
+    if (O.used.length !== 4) bad.push('4 orders should be counted, found ' + O.used.length);
+    O.budget = 4; renderTactical();
+    if (bpOrdersLeft(t) !== 0 || await bpOrder('charge')) bad.push('an order was allowed with none left');
+    let bar = document.getElementById('battleWatchBar');
+    if (!bar.textContent.includes('Orders 0/4')) bad.push('the watch controls do not show Orders 0/4');
+    if (![...bar.querySelectorAll('button')].find(b => b.textContent === 'Rally')?.disabled) bad.push('Rally is not greyed out with no orders left');
+    // No more orders once the lord is struck down.
+    t = start(); beginEngagement(); bpOrderState(t); lord = bpPlanLord(t); lord.n = 0; renderTactical();
+    if (bpOrdersLeft(t) !== 0) bad.push('orders are still allowed after the lord fell');
+    if (!document.getElementById('battleWatchBar').textContent.includes('Your lord has fallen')) bad.push('the watch controls do not say the lord has fallen');
+    // Sound the retreat ends the battle as a withdrawal, with no confirm.
+    let outcome = null, realFinish = finishTactical, asked = 0, realGate = hmConfirmGate;
+    finishTactical = (v, wd) => { outcome = { victory: !!v, withdraw: !!wd }; return realFinish(v, wd) }; hmConfirmGate = (...a) => { asked++; return realGate(...a) };
+    try {
+      t = start(); bpSetPauseMode('never'); bpSetSpeed(4); document.querySelector('.battleEndTurn').click(); lord = bpPlanLord(t);
+      if (!await bpOrder('retreat')) bad.push('Sound the retreat was refused');
+      if (S.tactical === t) bad.push('the battle went on after Sound the retreat');
+      if (!outcome || outcome.victory || !outcome.withdraw) bad.push('Sound the retreat did not end as a withdrawal: ' + JSON.stringify(outcome));
+      if (asked) bad.push('Sound the retreat asked for confirmation');
+      if (!t.log.includes(lord.hero + ' sounds the retreat.')) bad.push('Sound the retreat was not logged');
+    } finally { finishTactical = realFinish; hmConfirmGate = realGate; try { closeDialog('battleResult') } catch (e) {} }
+    return { bad, log };
+  });
+  const b = await page.evaluate(async () => {
+    // The plan screen before the battle, for the walk-through.
+    let base = window.__t21base; S = JSON.parse(base); S.tactical = null; let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); renderTactical(); const shown = el => { if (!el || el.hidden) return false; for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false; return true };
+    let panel = document.getElementById('battlePlanPanel'); panel?.scrollIntoView({ block: 'center' }); await hm.wait(200);
+    let bad = S.tactical?.deploying ? [] : ['the battle did not open on the plan screen'];
+    if (!shown(panel)) bad.push('the plan panel is hidden from view');
+    return { bad };
+  });
+  if (!b.bad.length) await shot('ticket21-1-plan-screen.png');
+  const c = await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // Watch the battle with the order buttons, then a banner with orders on it.
+    let t = S.tactical; bpSetPauseMode('never'); bpSetSpeed(4); document.querySelector('.battleEndTurn').click();
+    let bar = document.getElementById('battleWatchBar');
+    const shown = el => { if (!el || el.hidden) return false; for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false; return true };
+    if (!shown(bar)) bad.push('the watch controls are hidden from view');
+    if (!bar.textContent.includes('Orders 2/2')) bad.push('the watch controls do not show Orders 2/2: ' + bar.textContent.slice(0, 160));
+    await waitFor(() => S.tactical !== t || t.round >= 2, 60000);
+    bpWatchPause(); await (bpWatch.loop || Promise.resolve());
+    if (S.tactical !== t) return { bad: bad.concat(['the battle ended before round 2']) };
+    return { bad, round: t.round };
+  });
+  if (!c.bad.length) await shot('ticket21-2-watching-with-orders.png');
+  const d = c.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    let t = S.tactical; bpSetPauseMode('big'); let lord = bpPlanLord(t); lord.n = lord.max * .4; bpWatchPlay();
+    await waitFor(() => !bpWatch.running || S.tactical !== t, 60000);
+    let b = document.getElementById('battleMomentBanner');
+    if (S.tactical !== t || !b || b.hidden) return { bad: ['no banner for the wounded lord'] };
+    if (![...b.querySelectorAll('button')].some(x => x.textContent === 'Rally')) bad.push('the banner has no order buttons');
+    return { bad };
+  });
+  if (!c.bad.length && !d.bad.length) await shot('ticket21-3-banner-with-orders.png');
+  const e = c.bad.length || d.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    // One order from the banner, then save for the reload.
+    let t = S.tactical, b = document.getElementById('battleMomentBanner');
+    [...b.querySelectorAll('button')].find(x => x.textContent === 'Rally').click(); await hm.wait(100);
+    if (t.bpOrders.used.length !== 1) bad.push('the order from the banner was not counted');
+    if (b.hidden) bad.push('the banner closed after an order; it should wait for Continue');
+    save();
+    return { bad, used: t.bpOrders.used.length };
+  });
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
+  await page.evaluate(HELPERS); // a reload drops the test helpers
+  const f = c.bad.length || d.bad.length ? { bad: [] } : await page.evaluate(async () => {
+    let bad = [];
+    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
+    // After a reload the budget and the order used are still there; then the battle plays out.
+    let t = S.tactical; if (!t) return { bad: ['the battle was not saved'] };
+    renderTactical();
+    if (t.bpOrders?.budget !== 2 || t.bpOrders?.used?.length !== 1) bad.push('the order budget did not survive the reload: ' + JSON.stringify(t.bpOrders));
+    if (!document.getElementById('battleWatchBar').textContent.includes('Orders 1/2')) bad.push('the watch controls do not show Orders 1/2 after the reload');
+    bpSetPauseMode('never'); await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000);
+    if (S.tactical === t) bad.push('the battle did not finish');
+    else if (!document.getElementById('battleResult').open) bad.push('no battle report');
+    return { bad };
+  });
+  if (!f.bad.length && !c.bad.length) await shot('ticket21-4-battle-report.png');
+  await ctx.close();
+  expect(!problems.length, problems.join(' | '));
+  for (const [k, r] of Object.entries({ a, b, c, d, e, f })) expect(!r.bad.length, k + ': ' + r.bad.join(' | '));
+  return a.log.join(', ') + '; budgets 2/3/4 and 1 without a lord; all five orders; the budget survives a reload';
 });
 
 // ---------- Backlog #7. Personal lord quests: steps, level gates, battle tracking, titles and boosts ----------

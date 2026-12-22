@@ -14,3 +14,10 @@ jobs:
       - run: npm install
       - run: npx playwright install --with-deps chromium
       - run: npm run check
+      - name: Keep the screenshots the checks take
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: tests/out/
+          if-no-files-found: ignore
