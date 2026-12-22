@@ -1204,7 +1204,7 @@ check("battle plans: lord's orders", async () => {
   });
   const b = await page.evaluate(async () => {
     // The plan screen before the battle, for the walk-through.
-    let base = window.__t21base; S = JSON.parse(base); S.tactical = null; let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); renderTactical();
+    let base = window.__t21base; S = JSON.parse(base); S.tactical = null; let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); renderTactical(); document.getElementById('battlePlanPanel')?.scrollIntoView({ block: 'center' }); await hm.wait(200);
     return { bad: S.tactical?.deploying ? [] : ['the battle did not open on the plan screen'] };
   });
   if (!b.bad.length) await shot('ticket21-1-plan-screen.png');
