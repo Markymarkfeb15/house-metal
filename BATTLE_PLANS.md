@@ -256,7 +256,7 @@ BRANCH: bp-05-recruit-pay from battle-plans.
 BACKGROUND: recruit(i) charges unitCosts[i] and adds {i, n: recruitAmount(p,i), left} to p.training; when training ends the soldiers join the garrison. upkeep(p) charges pay per soldier (unitPay) and food is charged per soldier too. Ticket 2 added the regiment helpers.
 DO:
 1. One recruit order makes one regiment. Its maxHp = round(100*recruitAmount(p,i)/unitSize[i]), so today's bonuses that add soldiers make a bigger regiment. Price unitCosts[i] and training time stay the same. The training queue holds the regiment-to-be; when training ends, regimentAdd puts it in the garrison at full health.
-2. Pay: work out upkeep from regiments. A regiment costs regimentPay(r) = unitSize[type]*unitPay[type]*.65*r.maxHp/100 a season, today's pay for its soldiers; reserves stay at half pay as today. Food the same way, from today's food per soldier.
+2. Pay: work out upkeep from regiments. A regiment costs regimentPay(r) = unitSize[type]*unitPay[type]*.65*r.hp/100 a season, today's pay for the soldiers it actually has, so a wounded regiment costs less until it heals (Mark chose this on Dec 22); reserves stay at half pay as today. Food the same way, from today's food per soldier, also by current health.
 3. Rival houses recruit through the same code; make sure they also get one regiment per order.
 DONE WHEN:
 - Recruiting 3 orders of one type in one province makes 3 regiments with the right maxHp, including one with a building bonus.
