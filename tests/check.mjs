@@ -1061,6 +1061,41 @@ check('real-time feedback', async () => {
   }finally{await ctx.close()}
 });
 
+// ---------- Backlog #18, v0.106.23. Standing, walking and attacking look different ----------
+check('real-time animation', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const result=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
+      let t=S.tactical,w=rtPreview(t);w.paused=true;w.tick=100;let me=w.units.find(u=>u.side===0&&u.kind==='soldier'),lord=w.units.find(u=>u.side===0&&u.kind==='hero');if(!me||!lord)return {bad:['no soldier or lord']};
+      const at=(u,c)=>rtAnimPose(w,u,c);
+      // Standing breathes: the same stand frame, its height changing over time.
+      Object.assign(me,{state:'idle',vx:0,vy:0,lastAct:null,cd:0});let sys=[0,3,6,9,12].map(k=>at(me,100+k).sy);
+      q(sys.every((v,i)=>at(me,100+i*3).frame==='stand'),'a standing soldier does not use the stand frame');q(Math.max(...sys)-Math.min(...sys)>.02,'a standing soldier does not breathe');
+      // Walking runs through all four step frames with a bob, faster when faster.
+      Object.assign(me,{state:'walk',vx:2.4,vy:0});let fr=new Set(),bobs=[];for(let k=0;k<40;k++){let p=at(me,100+k*.25);fr.add(p.frame);bobs.push(p.bob)}
+      q(fr.size===4&&[...fr].every(f=>/^walk\d$/.test(f)),'walking does not cycle four step frames ('+[...fr]+')');q(Math.max(...bobs)>.03,'walking has no step bob');
+      let steps=v=>{me.vx=v;let n=0,last=null;for(let k=0;k<40;k++){let f=at(me,100+k*.25).frame;if(f!==last)n++;last=f}return n};q(steps(3.5)>steps(1.2),'a faster walk does not step faster');
+      // Fighting: a guard between blows, a wind-up before the next, then strike and follow-through for half a second.
+      Object.assign(me,{state:'fight',vx:0,vy:0,cd:1.2,lastAct:null});let guard=at(me,100);q(guard.state==='guard'&&guard.frame==='atk0'&&guard.lean>0,'a fighter between blows is not on guard');
+      me.cd=.3;q(at(me,100).frame==='atk0'&&at(me,100).lean<0,'no wind-up before a blow');
+      me.lastAct=100;me.cd=1.2;let seq=[0,1,2,3,4].map(k=>at(me,100+k).frame);q(seq[0]==='atk1'&&seq.slice(2).every(f=>f==='atk2'),'the strike does not show and hold ('+seq+')');q(at(me,100+RT_ANIM.follow+.1).state==='guard','the swing does not end in guard');
+      q(new Set([at({...me,state:'idle',lastAct:null,cd:0},100).frame,at({...me,state:'walk',vx:2.4,lastAct:null},100.5).frame,at(me,101).frame]).size===3,'standing, walking and attacking share a frame');
+      // Lords: breathing, a stride bob and a lean into the blow.
+      Object.assign(lord,{state:'idle',vx:0,vy:0,lastAct:null,cd:0});let ls=[0,4,8].map(k=>at(lord,100+k).sy);q(Math.max(...ls)-Math.min(...ls)>.02,'the lord does not breathe');
+      lord.vx=2;q(Math.max(...[0,1,2,3].map(k=>at(lord,100+k*.5).bob))>.03,'the lord has no stride bob');lord.vx=0;lord.state='fight';lord.lastAct=100;q(at(lord,100.5).lean>.1,'the lord does not lean into his blow');
+      // Drawing every state leaves the world unchanged.
+      renderTactical();await hm.wait(150);let snap=JSON.stringify(w);rtDrawFrame(t,.5);rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing changed the world');
+      return {bad};
+    });
+    await saveShot(page,'rt-animation.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!result.bad.length,result.bad.join(' | '));
+    return 'stand breathes, walk cycles four frames with a bob, fight shows guard, wind-up, strike and follow-through; lords too';
+  }finally{await ctx.close()}
+});
+
 // ---------- Backlog #18, ticket 13. Camera ----------
 check('real-time camera', async () => {
   const {ctx,page,problems}=await openGame();
