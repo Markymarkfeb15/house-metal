@@ -794,6 +794,39 @@ check('real-time drawing', async () => {
   expect(timing.units>=50&&timing.fps>55,'50 units draw at only '+timing.fps.toFixed(0)+' frames a second');
 });
 
+// ---------- Backlog #18, ticket 12. Soldier sprites that face and step ----------
+check('real-time sprites', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    // Wait for today's troop art to load, then time the atlases for every troop type and playable house.
+    for(let o of PLAYABLE_HOUSES)for(let ty=0;ty<7;ty++){let im=rtSoldierBase(ty,o);for(let k=0;k<100&&!rtSpriteReady(im);k++)await hm.wait(20);q(rtSpriteReady(im),'the art for '+unitNames[ty]+' of house '+houses[o]+' never loaded')}
+    rtAtlasCache.clear();let t0=performance.now(),missing=0;for(let o of PLAYABLE_HOUSES)for(let ty=0;ty<7;ty++){let a=rtAtlas(ty,o,0);if(!a||a.width!==RT_SPR.cell*RT_SPR.frames.length||a.height!==RT_SPR.cell*3)missing++}let ms=performance.now()-t0;
+    q(!missing,missing+' atlases did not build');q(ms<1500,'the atlases took '+Math.round(ms)+' ms (limit 1500)');
+    const cell=(a,frame,facing)=>{let c=RT_SPR.cell,g=a.getContext('2d');return g.getImageData(RT_SPR.frames.indexOf(frame)*c,RT_SPR.facings.indexOf(facing)*c,c,c).data};
+    const differ=(x,y)=>{let n=0;for(let i=3;i<x.length;i+=4)if(Math.abs(x[i]-y[i])>40||Math.abs(x[i-3]-y[i-3])>40)n++;return n>30};
+    const filled=x=>{let n=0;for(let i=3;i<x.length;i+=4)if(x[i]>40)n++;return n>200};
+    for(let ty=0;ty<7;ty++){let a=rtAtlas(ty,0,0);if(!a){q(false,unitNames[ty]+' have no sprites');continue}for(let f of RT_SPR.facings)for(let fr of RT_SPR.frames)if(!filled(cell(a,fr,f))){q(false,unitNames[ty]+' '+f+' '+fr+' is empty');break}
+      q(differ(cell(a,'walk0','side'),cell(a,'walk2','side')),unitNames[ty]+' do not step');q(differ(cell(a,'stand','side'),cell(a,'atk1','side')),unitNames[ty]+' do not strike');q(differ(cell(a,'stand','side'),cell(a,'dead','side')),unitNames[ty]+' do not lie dead');
+      q(differ(cell(a,'stand','side'),cell(a,'stand','front'))&&differ(cell(a,'stand','front'),cell(a,'stand','back')),unitNames[ty]+' look the same from every side')}
+    if(rtAtlas(0,0,0)&&rtAtlas(0,0,2))q(differ(cell(rtAtlas(0,0,0),'stand','side'),cell(rtAtlas(0,0,2),'stand','side')),'armor does not show on soldiers');
+    // Facing and frame choice.
+    let f=a=>{let r=rtSpriteFacing(a);return r.facing+(r.flip?'<':'>')};
+    q(f(0)==='side>'&&f(Math.PI)==='side<'&&f(Math.PI/2).startsWith('front')&&f(-Math.PI/2).startsWith('back'),'the facing does not follow the way a soldier faces');
+    let w={tick:100},u={id:'0-1',state:'dead',deadTick:100};q(rtSpriteFrame(w,u)==='fall0','a soldier does not start to fall when he dies');u.deadTick=80;q(rtSpriteFrame(w,u)==='dead','a fallen soldier does not stay down');
+    u={id:'0-1',state:'walk',vx:1.2,vy:0};let walks=new Set();for(w.tick=0;w.tick<10;w.tick++)walks.add(rtSpriteFrame(w,u));q(walks.size===4,'walking does not use all four steps');
+    u={id:'0-1',state:'fight',lastAct:100,vx:0,vy:0};w.tick=100;q(rtSpriteFrame(w,u)==='atk1','a strike does not show');
+    // A battle drawn with soldiers facing, walking, striking and fallen.
+    localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);let t=S.tactical,rw=rtPreview(t);rw.paused=true;
+    let mine=rw.units.filter(u=>u.side===0&&u.kind==='soldier'),them=rw.units.filter(u=>u.side===1);
+    mine.forEach((u,i)=>{u.x=44+i*3;u.y=36+(i%2)*3;u.face=[0,Math.PI/2,-Math.PI/2,Math.PI][i%4];if(i===1){u.vx=1.2}});them.forEach((u,i)=>{u.x=52+i*3;u.y=37+(i%2)*3;u.face=Math.PI});if(them[0]){them[0].lastAct=rw.tick}if(them[1]){them[1].state='dead';them[1].deadTick=rw.tick-20}
+    renderTactical();await hm.wait(200);let st=rtCamState(t);rtZoomAt(t,2.5,document.getElementById('rtField').clientWidth/2,document.getElementById('rtField').clientHeight/2);let c=rtToScreen(48,37,st.cam);rtPanBy(t,document.getElementById('rtField').clientWidth/2-c.x,document.getElementById('rtField').clientHeight/2-c.y);rtDrawFrame(t,1);
+    q(rtAtlasCache.size>0,'the battle drew no sprites');return bad});
+  await saveShot(page,'rt-sprites.png',problems);
+  await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+});
+
 // ---------- Backlog #18, ticket 13. Camera ----------
 check('real-time camera', async () => {
   const {ctx,page,problems}=await openGame();
