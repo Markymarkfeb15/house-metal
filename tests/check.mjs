@@ -662,6 +662,57 @@ check('real-time walking', async () => {
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
 });
 
+// ---------- Backlog #18, ticket 9. Fighting with soldier stats ----------
+check('real-time fighting', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const types=[0,1,2,5,3,6,4],roster=(n,offset)=>{let counts=unitNames.map(()=>0);for(let j=0;j<n;j++){let k=types[(j+offset)%types.length];counts[k]+=unitSize[k]}return counts};
+    const battle=(wa,wb,seed,opt={})=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
+      hm.fixtureRoster(a,wa,opt.xpA||[]);hm.fixtureRoster(b,wb,opt.xpB||[]);S.battleSerial=seed;
+      let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:'plains',castle:0,units:[],log:[],seed};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};if(opt.noLords)t.units=t.units.filter(u=>!u.hero);return {t,stronger:armyPower(a,b)>=armyPower(b,a)?0:1}};
+    const live=(f)=>{let t=f.t;t.rtVersion=1;let w=rtPreview(t);rtEngageAll(w);let t0=w.tick,win=rtFight(w,t);return {w,win,secs:(w.tick-t0)*RT_TICK}};
+    const typed=c=>unitNames.map((_,k)=>(c[k]||0)*unitSize[k]);
+    q(RT_TUNING&&RT_TUNING.hitScale>0&&RT_TUNING.rearAngle===120&&RT_TUNING.flankAngle===60&&RT_TUNING.support===6&&RT_TUNING.chargeRun===15,'RT_TUNING is missing a rule');
+    // Twenty seeded pairs: the stronger army wins about as often as on the grid.
+    let grid=0,real=0,rows=[];
+    for(let seed=1;seed<=20;seed++){const weak=4+seed%3,extra=1+Math.floor((seed-1)/5)%4,wa=roster(weak+(seed%2?extra:0),seed%7),wb=roster(weak+(seed%2?0:extra),(seed+2)%7);
+      let f=battle(wa,wb,seed),g=await runBattleSim(f.t,{now:true});if(g&&(g.victory?0:1)===f.stronger)grid++;
+      f=battle(wa,wb,seed);let r=live(f);if(r.win===f.stronger)real++;rows.push(seed+':'+(g?.victory?0:1)+'/'+r.win+' '+r.secs.toFixed(0)+'s');
+      if(seed===1){let again=live(battle(wa,wb,seed));q(JSON.stringify(again.w)===JSON.stringify(r.w),'the same battle played twice differs');
+        q(r.w.units.some(u=>u.state==='dead'&&Number.isFinite(u.x))&&r.w.events.some(e=>e.kind==='death'),'nobody fell, or the fallen left no body');
+        q(r.w.events.some(e=>e.kind==='hit'&&e.how==='shot')||r.w.events.some(e=>e.kind==='miss'),'no arrow or bolt landed')}}
+    q(Math.abs(grid-real)<=3,'stronger army won '+real+' of 20 in real time but '+grid+' on the grid');
+    q(real>=12,'the stronger army won only '+real+' of 20');
+    // Matchups and levels.
+    let spears=0,knights=0,duels=0,ups=0;
+    for(let s=1;s<=5;s++){if(live(battle(typed({1:4}),typed({3:3}),s,{noLords:true})).win===0)spears++;if(live(battle(typed({3:3}),typed({2:4}),s,{noLords:true})).win===0)knights++}
+    for(let s=1;s<=10;s++){let r=live(battle(typed({0:1}),typed({0:1}),s,s%2?{noLords:true,xpA:[36]}:{noLords:true,xpB:[36]}));if(r.win===(s%2?0:1))duels++;if(r.w.events.some(e=>e.kind==='levelUp'))ups++}
+    q(spears>=4,'4 spearmen beat 3 knights only '+spears+' of 5 times');
+    q(knights>=4,'3 knights beat 4 archers only '+knights+' of 5 times');
+    q(duels>=7,'a level 5 swordsman beat a level 1 only '+duels+' of 10 times');
+    // Ten against ten lasts about 45 to 120 seconds.
+    let secs=[];for(let s=1;s<=3;s++){let c=typed({0:3,1:2,2:2,5:1,3:1,6:1}),r=live(battle(c,c,s));secs.push(r.secs);q(r.win!=null,'a 10 against 10 battle did not end')}
+    q(secs.every(x=>x>=45&&x<=120),'10 against 10 lasted '+secs.map(x=>x.toFixed(0)).join(', ')+' seconds');
+    // Flank, rear and charge by angle and distance.
+    let w=rtNewWorld(1),A={id:'a',side:0,kind:'soldier',type:3,x:10,y:10,r:1.3,face:0,ran:20,order:null,hp:100,state:'idle'},B={id:'b',side:1,kind:'soldier',type:0,x:12,y:10,r:.8,face:Math.PI,order:null,hp:100,state:'idle'};w.units.push(A,B);
+    q(rtFlankFactor(w,A,B)===1&&rtChargeFactor(w,A,B)===RT_TUNING.charge,'a head-on charge after a long run is wrong');B.face=0;q(rtFlankFactor(w,A,B)===RT_TUNING.rear,'a hit from behind is not a rear hit');B.face=Math.PI/2;q(rtFlankFactor(w,A,B)===RT_TUNING.flank,'a hit from the side is not a flank hit');A.ran=3;q(rtChargeFactor(w,A,B)===1,'a charge without a run');
+    // Morale: a lone soldier among the fallen breaks and runs for his edge.
+    let m=rtNewWorld(2),mk=(id,side,x,y)=>({id,side,kind:'soldier',type:0,hero:null,level:1,stats:soldierStats(0,0),hp:100,maxHp:100,xp:0,resolve:30,x,y,r:.8,face:side?Math.PI:0,vx:0,vy:0,state:'idle',order:null,targetId:null,path:null,spd:0,slot:null,ran:0,armor:0,cd:0});
+    m.fight=true;m.units.push(mk('p',0,50,37),mk('f',0,51,38),mk('e',1,80,37));m.units[1].hp=1;rtApplyHit(m,m.units[2],m.units[1],5,'melee');rtStep(m);
+    q(m.units[0].state==='flee'&&m.events.some(e=>e.kind==='broken'),'a soldier at low resolve did not break when his friend fell');
+    rtRun(m,400);q(m.units[0].left||m.units[0].state==='idle','the broken soldier neither left the field nor rallied');
+    S=JSON.parse(base);
+    return {bad,grid,real,spears,knights,duels,ups,secs,rows};
+  });
+  await ctx.close();
+  console.log('    stronger wins '+res.real+'/20 real time, '+res.grid+'/20 grid; spears '+res.spears+'/5, knights '+res.knights+'/5, level 5 '+res.duels+'/10; 10 v 10: '+res.secs.map(x=>x.toFixed(0)).join(', ')+' s');
+  console.log('    pairs (grid/real time): '+res.rows.join(' | '));
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
 // ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
 check('regiment battles', async () => {
   const { ctx, page, problems } = await openGame();
