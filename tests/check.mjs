@@ -860,6 +860,41 @@ check('real-time abilities', async () => {
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
 });
 
+// ---------- Backlog #18, ticket 18. Siege engines as units ----------
+check('real-time engines', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const soldier=(id,side,x,y,type=0)=>({id,side,kind:'soldier',type,hero:null,level:1,stats:SOLDIER_BASE_STATS[type].slice(),hp:100,maxHp:100,xp:0,resolve:100,x,y,r:RT_RADIUS[type],face:side?Math.PI:0,vx:0,vy:0,state:'idle',order:{kind:'hold'},byPlayer:true,targetId:null,cd:0,path:null,spd:0,slot:null,ran:0,armor:0});
+    const world=(...us)=>{let w=rtNewWorld(7);w.fight=true;w.units.push(...us);return w};
+    // A catapult's stone hits two soldiers standing together.
+    let cat=rtEngineUnit(null,0,'catapult',20,37,0,0),a=soldier('b1',1,48,37),b=soldier('b2',1,49.2,37.6),w=world(cat,a,b),k=0;
+    while(!w.events.some(e=>e.kind==='stone')&&k++<400)rtStep(w);q(w.events.some(e=>e.kind==='stone'),'the catapult never threw');q(a.hp<a.maxHp&&b.hp<b.maxHp,'the stone did not hit both soldiers ('+a.hp+', '+b.hp+')');
+    // It never fires inside 12 m.
+    let cat2=rtEngineUnit(null,0,'catapult',20,37,0,1),c=soldier('c1',1,28,37);w=world(cat2,c);cat2.order={kind:'hold'};cat2.byPlayer=true;rtRun(w,200);q(!w.events.some(e=>e.kind==='throw'),'the catapult fired at a soldier 8 m away');
+    let cat3=rtEngineUnit(null,0,'catapult',20,37,0,2),d=soldier('d1',1,28,37);w=world(cat3,d);rtRun(w,400);let throws=w.events.filter(e=>e.kind==='throw');q(throws.every(e=>Math.hypot(e.x-e.x0,e.y-e.y0)>=RT_ENGINE.catapult.min-1e-6),'a catapult fired inside 12 m');q(throws.length>0,'the catapult did not back away to fire');
+    // A ram ignores soldiers and goes for the gate.
+    let ram=rtEngineUnit(null,0,'ram',20,37,0,3),e1=soldier('e1',1,23,38),gate={id:'gate-1',kind:'gate',side:1,x:40,y:37,r:1.5,hp:200,maxHp:200};w=world(ram,e1);w.structures=[gate];let x0=ram.x;rtRun(w,500);
+    q(!w.events.some(e=>e.kind==='hit'&&e.by===ram.id),'the ram attacked a soldier');q(ram.x>x0+10,'the ram did not move toward the gate');q(gate.hp<200&&w.events.some(e=>e.kind==='batter'),'the ram did not batter the gate');
+    // Arrows hardly hurt a ram; soldiers can wreck an engine.
+    let hp=ram.hp;rtApplyHit(w,e1,ram,20,'shot');q(hp-ram.hp<=20*RT_ENGINE.ram.arrow+1e-6,'an arrow hurt the ram fully');let cat4=rtEngineUnit(null,1,'catapult',30,37,Math.PI,4),f1=soldier('f1',0,28.5,37);f1.order={kind:'attack',targetId:cat4.id};f1.targetId=cat4.id;w=world(cat4,f1);rtRun(w,600);q(cat4.hp<=0,'a swordsman could not wreck a catapult');q(rtOutcome(w)===0,'a lone engine kept the battle going');
+    // A scorpion bolt hits every enemy along a short line.
+    let sc=rtEngineUnit(null,0,'scorpion',20,37,0,5),g1=soldier('g1',1,45,37),g2=soldier('g2',1,47.5,37);w=world(sc,g1,g2);k=0;while(!(g1.hp<100&&g2.hp<100)&&k++<200)rtStep(w);q(g1.hp<100&&g2.hp<100,'the scorpion bolt did not hit both soldiers in line');
+    // Engines take orders like soldiers.
+    let cat5=rtEngineUnit(null,0,'catapult',20,37,0,6);w=world(cat5);rtOrder(w,[cat5.id],{kind:'move',x:30,y:30});rtRun(w,200);q(Math.hypot(cat5.x-30,cat5.y-30)<3,'an ordered catapult did not move');
+    // A siege army's engines enter the field as rams and catapults; field battles bring none.
+    localStorage.setItem('hm-realtime','1');let A=S.armies.find(x=>x.owner===0&&x.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
+    t.engines=3;t.castle=0;q(!rtWorldFrom(t).units.some(u=>u.kind==='engine'),'engines joined a field battle');t.castle=2;let ws=rtWorldFrom(t),en=ws.units.filter(u=>u.kind==='engine');
+    q(en.filter(u=>u.engine==='ram').length===2&&en.filter(u=>u.engine==='catapult').length===1,'3 engines did not enter as 2 rams and 1 catapult');
+    // Drawn among the soldiers.
+    t.castle=0;let pw=rtPreview(t);pw.paused=true;let cx=pw.units.filter(u=>u.side===0).reduce((v,u)=>v+u.x,0)/Math.max(1,pw.units.filter(u=>u.side===0).length);[['ram',0],['catapult',1],['scorpion',2]].forEach(([kind,i])=>pw.units.push(rtEngineUnit(pw,0,kind,cx-6,30+i*5,0,10+i)));pw.units.find(u=>u.engine==='catapult').lastAct=pw.tick;
+    renderTactical();await hm.wait(200);rtCameraFit();rtZoomAt(t,2.2,...(()=>{let c=rtToScreen(cx-6,35,rtCamState(t).cam);return [c.x,c.y]})());rtDrawFrame(t,1);
+    return bad});
+  await saveShot(page,'rt-engines.png',problems);
+  await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+});
+
 // ---------- Backlog #18, ticket 15. A real battle from start to finish ----------
 check('real-time battle flow', async () => {
   const {ctx,page,problems}=await openGame();
