@@ -11,17 +11,18 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 16 (Swings, hits, falls and bodies).
+Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 17 (Arrows, bolts and stones in flight).
 
-- Branch from `real-time` (not main) as `rt-16-motion`, and open the pull request into `real-time`.
-- Version: v0.106.17 (meta tag, the V0.106.x badge and `const version=`).
-- The sprite frames from ticket 12 already have attack (atk0 to atk2), falling (fall0 to fall2) and dead frames; `rtSpriteFrame` picks them. Build on those rather than adding new ones.
+- Branch from `real-time` (not main) as `rt-17-shots`, and open the pull request into `real-time`.
+- Version: v0.106.22 (meta tag, the V0.106.x badge and `const version=`).
+- Ticket 18 (siege engines) is merged: catapult stones are shots with `splash`, scorpion bolts have `line`, and both have `land` (the tick they land) and `x0`/`y0` (where they were thrown from). Ticket 16's `rtMotionPlan` and `rtDrawMotionGround` show how to draw effects without changing the battle world; keep the world unchanged (the motion check compares it before and after drawing).
 - When the pull request is ready, comment on pull request 59 as usual.
 
 ---
 
 ## Done
 
+- Dec 23: ticket 16 (PR 88) merged into real-time as v0.106.18, after Claude merged in the objective-battles fix (v0.106.17, in main) and renumbered it. Claude's tickets 21 (lord abilities, v0.106.19) and 18 (siege engines, v0.106.20) merged. Ticket 17 is READY.
 - Dec 23: Claude's tickets 4, 5, 11 to 15 and 6 merged into real-time (v0.106.9 to v0.106.16): the first playable real-time battle. Mark said merge into main after ticket 6; real-time merged into main as v0.106.16 (PR 85). Ticket 16 is READY.
 - Dec 23: Mark said to assign tickets 4, 5 and 11 to 14 and get to work. Claude took all six; ticket 4 (ChatGPT's commit on rt-04-limits) is PR 76. Queue set to WAITING.
 - Dec 23: Claude's tickets 8 (PR 73, walking), 9 (PR 74, fighting) and 10 (PR 75, armies that think) merged into real-time as v0.106.5, v0.106.7 and v0.106.8.
