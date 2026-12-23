@@ -2952,7 +2952,10 @@ check('AI houses spend over 24 seasons', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
-    let markets0 = S.p.filter(p => p.owner > 0 && p.owner < NEUTRAL).reduce((v, p) => v + p.b[2], 0), errs = await hm.seasons(24);
+    // Fixed AI dice, so the check gives the same answer every run (drawAiSeed rolls real random numbers).
+    let die = 12345, keepDie = globalThis.drawAiSeed; globalThis.drawAiSeed = () => difficultyMod().noise ? (die = die * 48271 % 2147483647) % 99991 + 1 : 0;
+    let markets0 = S.p.filter(p => p.owner > 0 && p.owner < NEUTRAL).reduce((v, p) => v + p.b[2], 0), errs;
+    try { errs = await hm.seasons(24) } finally { globalThis.drawAiSeed = keepDie }
     let t = S.rivalTreasury.slice(1, NEUTRAL), kinds = new Set(Object.values(S.aiSpend || {}).flatMap(r => Object.keys(r)));
     return { errs, atCap: t.filter(v => v >= aiTreasuryCap() - 50).length, houses: t.length, markets: S.p.filter(p => p.owner > 0 && p.owner < NEUTRAL).reduce((v, p) => v + p.b[2], 0) - markets0, kinds: [...kinds] };
   });
@@ -3193,7 +3196,7 @@ check('AI dice reroll on reload', async () => {
     reload(); S.difficulty = 'normal';
     let mine = new Set(S.p.filter(own).map(p => p.name)), f = advisorForecast([777]);
     check(f && f.runs === 1, 'forecast with one die failed');
-    play(777);
+    { let lcg = S.turn * 9301 + 49297, rnd = Math.random; Math.random = () => (lcg = (lcg * 9301 + 49297) % 233280) / 233280; try { play(777) } finally { Math.random = rnd } }
     let real = [...new Set([...S.defenseQueue.map(z => S.p[z.intended ?? z.target].name), ...S.sieges.filter(z => S.armies.find(x => x.id === z.armyId)?.owner !== 0).map(z => S.p[z.target].name)].filter(n => mine.has(n)))].sort().join();
     check(real === [...new Set((f?.hits || []).map(x => x.at))].sort().join(), 'forecast with the same die differs from the season');
     reload(); S.difficulty = 'hard'; let f4 = advisorForecast();
