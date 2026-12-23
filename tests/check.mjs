@@ -794,6 +794,45 @@ check('real-time drawing', async () => {
   expect(timing.units>=50&&timing.fps>55,'50 units draw at only '+timing.fps.toFixed(0)+' frames a second');
 });
 
+// ---------- Backlog #18, ticket 13. Camera ----------
+check('real-time camera', async () => {
+  const {ctx,page,problems}=await openGame();
+  const open=async()=>page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);t.rt.paused=true;renderTactical();await hm.wait(150)});
+  const onScreen=(sideOnly)=>page.evaluate(side=>{let t=S.tactical,el=document.getElementById('rtField'),cam=rtCamState(t).cam;return t.rt.units.filter(u=>side==null||u.side===side).every(u=>{let p=rtToScreen(u.x,u.y,cam);return p.x>=0&&p.x<=el.clientWidth&&p.y>=0&&p.y<=el.clientHeight})},sideOnly);
+  await open();
+  const bad=[];
+  if(!await onScreen(0))bad.push('the opening view does not show the whole army in portrait');
+  await page.setViewportSize({width:900,height:430});await page.evaluate(async()=>{rtCamState(S.tactical).cam=null;rtDrawFrame(S.tactical,1)});
+  if(!await onScreen(0))bad.push('the opening view does not show the whole army in landscape');
+  await page.setViewportSize({width:430,height:900});await page.evaluate(()=>{rtCamState(S.tactical).cam=null;rtDrawFrame(S.tactical,1)});
+  const res=await page.evaluate(async()=>{
+    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let t=S.tactical,el=document.getElementById('rtField'),st=rtCamState(t),r=el.getBoundingClientRect(),taps=0,real=rtFieldTap;rtFieldTap=()=>{taps++};
+    const ev=(type,id,x,y)=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,clientX:r.left+x,clientY:r.top+y,bubbles:true,isPrimary:id===1,pointerType:'touch'}));
+    // Drag pans and never taps.
+    let x0=st.cam.x;ev('pointerdown',1,200,300);for(let k=1;k<=6;k++)ev('pointermove',1,200-k*15,300);ev('pointerup',1,110,300);
+    q(Math.abs(st.cam.x-x0)>1,'a one-finger drag did not pan');q(taps===0,'a drag tapped the field');
+    // Pinch zooms, within 0.6x to 3x of the opening view.
+    let s0=st.cam.s;ev('pointerdown',1,180,300);ev('pointerdown',2,250,300);for(let k=1;k<=8;k++){ev('pointermove',1,180-k*12,300);ev('pointermove',2,250+k*12,300)}ev('pointerup',1,84,300);ev('pointerup',2,346,300);
+    q(st.cam.s>s0*1.2,'pinching out did not zoom in');for(let k=0;k<6;k++)rtZoomAt(t,2,200,300);q(Math.abs(st.cam.s-st.s0*RT_CAM.max)<1e-6,'zoom went past 3x');for(let k=0;k<10;k++)rtZoomAt(t,.5,200,300);q(st.cam.s>=Math.min(st.sFit,st.s0*RT_CAM.min)-1e-6,'zoom went below its limit');
+    // The view never leaves the field.
+    rtZoomAt(t,2,200,300);rtPanBy(t,5000,5000);let c=st.cam,left=c.x-c.cx/c.s,top=c.y-c.cy/(c.s*RT_DRAW.depth);q(left>=-1e-6&&top>=-1e-6,'the view left the field');
+    // Wheel zooms on a computer.
+    let s1=st.cam.s;el.dispatchEvent(new WheelEvent('wheel',{deltaY:-200,clientX:r.left+200,clientY:r.top+300,bubbles:true,cancelable:true}));q(st.cam.s>s1,'the wheel did not zoom');
+    // Fit shows every unit; Follow lord keeps the lord in view until a pan.
+    [...document.querySelectorAll('#rtTools button')].find(b=>b.textContent==='Fit').click();
+    let all=t.rt.units.every(u=>{let p=rtToScreen(u.x,u.y,st.cam);return p.x>=0&&p.x<=el.clientWidth&&p.y>=0&&p.y<=el.clientHeight});q(all,'Fit does not show every unit');
+    [...document.querySelectorAll('#rtTools button')].find(b=>b.textContent==='Follow lord').click();let lord=t.rt.units.find(u=>u.side===0&&u.kind==='hero');lord.x=Math.min(t.rt.W-30,lord.x+15);rtDrawFrame(t,1);
+    q(st.follow&&Math.abs(st.cam.x-lord.x)<1e-6||Math.abs(st.cam.x-rtClampCamera(t.rt,{...st.cam,x:lord.x}).x)<1e-6,'Follow lord does not keep the lord in view');rtPanBy(t,30,0);q(!st.follow,'a pan did not stop following');
+    // The minimap moves the view.
+    let m=rtMiniRect(t.rt);ev('pointerdown',1,m.x+m.w*.1,m.y+m.h*.5);ev('pointerup',1,m.x+m.w*.1,m.y+m.h*.5);q(st.cam.x<t.rt.W*.4,'tapping the minimap did not move the view');
+    rtFieldTap=real;return bad});
+  bad.push(...res);
+  await saveShot(page,'rt-camera.png',problems);
+  await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
+});
+
 // ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
 check('regiment battles', async () => {
   const { ctx, page, problems } = await openGame();
