@@ -13,7 +13,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 **Job:** Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 4.
 
-Read "### Rules for every ticket" there first, then "### Ticket 4" (army limits by rank and Leadership). Branch rt-04-limits from the latest `real-time` (now v0.106.4 with tickets 3 and 7) and open your pull request into `real-time`, then comment on pull request 59, for example "Ticket 4 is ready: PR 73" (with your pull request number). Claude's ticket 8 (PR 73) is taking v0.106.5, so use v0.106.6 for ticket 4 (or the next number after whatever `real-time` shows when you open your pull request).
+Read "### Rules for every ticket" there first, then "### Ticket 4" (army limits by rank and Leadership). Branch rt-04-limits from the latest `real-time` (now v0.106.8 with tickets 3, 7, 8, 9 and 10) and open your pull request into `real-time`, then comment on pull request 59, for example "Ticket 4 is ready: PR 73" (with your pull request number). `real-time` is now v0.106.8, so use v0.106.9 for ticket 4 (or the next number after whatever `real-time` shows when you open your pull request).
 
 Keep the word "soldier" out of text on the campaign map screens (the check 'campaign screens show regiments' fails on it). Say "troops" or the troop type there.
 
@@ -21,6 +21,7 @@ Keep the word "soldier" out of text on the campaign map screens (the check 'camp
 
 ## Done
 
+- Dec 23: Claude's tickets 8 (PR 73, walking), 9 (PR 74, fighting) and 10 (PR 75, armies that think) merged into real-time as v0.106.5, v0.106.7 and v0.106.8.
 - Dec 23: Claude's ticket 7 (PR 70, soldiers on an open field) merged into real-time as v0.106.4.
 - Dec 23: ticket 3 (PR 71) merged into real-time as v0.106.3, with Claude's wording fix ("troops" in place of "soldier" on the Armory text). Claude's fix for two randomly failing checks (PR 72) merged too. Ticket 4 is READY.
 - Dec 23: ticket 2 (Claude, PR 69) merged into real-time as v0.106.2. Ticket 3 is READY.
