@@ -11,14 +11,17 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-**Job:** Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 3.
+**Job:** Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 4.
 
-Read "### Rules for every ticket" there first, then "### Ticket 3" (the armory raises soldiers' Defense). Branch rt-03-armory from the latest `real-time` (now v0.106.2 with ticket 2's soldier stats) and open your pull request into `real-time`, then comment on pull request 59, for example "Ticket 3 is ready: PR 70" (with your pull request number).
+Read "### Rules for every ticket" there first, then "### Ticket 4" (army limits by rank and Leadership). Branch rt-04-limits from the latest `real-time` (now v0.106.3 with ticket 3's armory armor) and open your pull request into `real-time`, then comment on pull request 59, for example "Ticket 4 is ready: PR 73" (with your pull request number). Claude's ticket 7 (PR 70) is taking v0.106.4, so use v0.106.5 for ticket 4.
+
+Keep the word "soldier" out of text on the campaign map screens (the check 'campaign screens show regiments' fails on it). Say "troops" or the troop type there.
 
 ---
 
 ## Done
 
+- Dec 23: ticket 3 (PR 71) merged into real-time as v0.106.3, with Claude's wording fix ("troops" in place of "soldier" on the Armory text). Claude's fix for two randomly failing checks (PR 72) merged too. Ticket 4 is READY.
 - Dec 23: ticket 2 (Claude, PR 69) merged into real-time as v0.106.2. Ticket 3 is READY.
 - Dec 23: ticket 1 (PR 68) merged into real-time as v0.106.1.
 - Dec 22: Mark approved the 30-ticket real-time battles plan (REALTIME_BATTLES.md). Ticket 1 is READY.
