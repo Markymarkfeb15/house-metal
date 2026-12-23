@@ -612,6 +612,56 @@ check('real-time world', async () => {
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(reload,'the world did not survive a reload');
 });
 
+// ---------- Backlog #18, ticket 8. Walking and surrounding ----------
+check('real-time walking', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(()=>{
+    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const mk=(id,side,x,y,type=0)=>({id,side,armyId:null,kind:'soldier',type,hero:null,regimentId:null,level:1,stats:soldierStats(type,0),hp:100,maxHp:100,xp:0,resolve:100,x,y,r:RT_RADIUS[type],face:side?Math.PI:0,vx:0,vy:0,state:'idle',order:null,targetId:null,path:null,spd:0,slot:null,cd:0,job:null,stance:'defensive',waiting:false,anim:null});
+    const overlap=w=>{let m=0;for(let i=0;i<w.units.length;i++)for(let j=i+1;j<w.units.length;j++){let a=w.units[i],b=w.units[j];m=Math.max(m,a.r+b.r-Math.hypot(a.x-b.x,a.y-b.y))}return m};
+    // 20 soldiers (16 on foot, 4 riders) cross a field with a wood of trees and rocks, a bush, mud and a road.
+    const walk=()=>{let w=rtNewWorld(7);w.zones.push({kind:'forest',x:38,y:20,w:22,h:35},{kind:'mud',x:62,y:10,w:8,h:15},{kind:'road',x:0,y:60,w:100,h:4});
+      for(let i=0;i<6;i++)for(let j=0;j<5;j++)if((i*5+j)%2===0)w.obstacles.push({kind:i%3?'tree':'rock',x:40+i*3.5,y:22+j*7+(i%2)*2.5,r:i%3?.6:1.1});
+      w.obstacles.push({kind:'bush',x:30,y:37,r:.9});
+      let k=0;for(let i=0;i<4;i++)for(let j=0;j<5;j++)w.units.push(mk('p'+(k++),0,10+i*2.6,30+j*2.6,j===4?3:0));
+      let moved=rtOrder(w,w.units.map(u=>u.id),{kind:'move',x:82,y:37}),places=new Map(moved.map(u=>[u.id,{x:u.order.x,y:u.order.y}])),over=0,inside=0,bent=moved.filter(u=>u.path.length>1).length;
+      for(let t=0;t<1200;t++){rtStep(w);over=Math.max(over,overlap(w));for(let u of w.units)if(w.obstacles.some(o=>Math.hypot(u.x-o.x,u.y-o.y)<o.r+u.r-.05))inside++}
+      return {w,moved:moved.length,far:Math.max(...w.units.map(u=>Math.hypot(u.x-places.get(u.id).x,u.y-places.get(u.id).y))),over,inside,bent}};
+    let a=walk(),b=walk();
+    q(a.moved===20,'not all 20 soldiers took the order');
+    q(a.far<=2,'a soldier ended '+a.far.toFixed(2)+' m from his place');
+    q(a.over<=.3,'soldiers overlapped by '+a.over.toFixed(2)+' m');
+    q(a.inside===0,'a soldier walked through a tree or rock');
+    q(a.bent>0,'no soldier needed waypoints around the wood');
+    q(JSON.stringify(a.w)===JSON.stringify(b.w),'two runs with the same seed differ');
+    // Shape: the group keeps its formation around the target point.
+    let w0=rtNewWorld(1);w0.units.push(mk('a',0,10,10),mk('b',0,14,10),mk('c',0,10,16));let m0=rtOrder(w0,['a','b','c'],{kind:'move',x:50,y:40});
+    q(Math.abs((m0[1].order.x-m0[0].order.x)-4)<.01&&Math.abs((m0[2].order.y-m0[0].order.y)-6)<.01,'a group move lost its shape');
+    // Zone speeds: forest x0.6, mud x0.7, road x1.15.
+    q(rtSpeedAt(a.w,45,30)===.6&&rtSpeedAt(a.w,65,15)===.7&&rtSpeedAt(a.w,20,62)===1.15&&rtSpeedAt(a.w,20,10)===1,'zone speeds are wrong');
+    // Surround: 6 soldiers sent at one enemy stand around him on at least three sides.
+    let s=rtNewWorld(3),foe=mk('e0',1,50,37);s.units.push(foe,mk('e1',1,52,33),mk('e2',1,53,41));for(let i=0;i<6;i++)s.units.push(mk('s'+i,0,30,32+i*2));
+    rtOrder(s,['e0','e1','e2'],{kind:'hold'});rtOrder(s,s.units.filter(u=>u.side===0).map(u=>u.id),{kind:'attack',targetId:'e0'});rtRun(s,400);
+    let ring=s.units.filter(u=>u.side===0),sides=new Set(ring.map(u=>Math.round(Math.atan2(u.y-foe.y,u.x-foe.x)/(Math.PI/2))&3));
+    q(sides.size>=3,'surrounders stand on only '+sides.size+' sides');
+    q(ring.every(u=>u.state==='fight'&&Math.hypot(u.x-foe.x,u.y-foe.y)<=foe.r+u.r+.5),'surrounders did not reach him: '+ring.map(u=>u.state+' '+Math.hypot(u.x-foe.x,u.y-foe.y).toFixed(2)).join(', '));
+    // Too many for one enemy: the rest take the nearest enemy next to him.
+    let c=rtNewWorld(4);for(let i=0;i<3;i++)c.units.push(mk('e'+i,1,50,31+i*4));for(let i=0;i<10;i++)c.units.push(mk('s'+i,0,30,28+i*2));
+    rtOrder(c,['e0','e1','e2'],{kind:'hold'});rtOrder(c,c.units.filter(u=>u.side===0).map(u=>u.id),{kind:'attack',targetId:'e1'});rtRun(c,500);
+    let tg=new Set(c.units.filter(u=>u.side===0).map(u=>u.targetId));q(tg.size>=2&&c.units.filter(u=>u.side===0&&u.targetId==='e1').length<=rtSlotCount(c.units[1],c.units[3]),'extra soldiers queued on one enemy instead of taking his neighbours');
+    // A river is crossed only at the ford.
+    let r=rtNewWorld(5);r.zones.push({kind:'river',x:48,y:0,w:4,h:75},{kind:'ford',x:47,y:55,w:6,h:6});r.units.push(mk('x',0,20,20));rtOrder(r,['x'],{kind:'move',x:80,y:20});
+    let wet=0,lowest=0;for(let t=0;t<1200;t++){rtStep(r);let u=r.units[0];if(rtWater(r,u.x,u.y))wet++;lowest=Math.max(lowest,u.y)}
+    q(wet===0&&lowest>=54&&Math.hypot(r.units[0].x-80,r.units[0].y-20)<1,'the river was not crossed at the ford');
+    // Hold stops a walker; orders work while paused.
+    let h=rtNewWorld(6);h.units.push(mk('h',0,10,10));rtOrder(h,['h'],{kind:'move',x:60,y:10});rtRun(h,20);h.paused=true;rtOrder(h,['h'],{kind:'hold'});q(h.units[0].order.kind==='hold','an order given while paused was lost');h.paused=false;let x0=h.units[0].x;rtRun(h,30);q(h.units[0].x-x0<1.5&&h.units[0].spd===0,'hold did not stop the soldier');
+    return {bad,far:a.far,over:a.over,sides:sides.size};
+  });
+  await ctx.close();
+  console.log('    furthest from place '+res.far.toFixed(2)+' m, worst overlap '+res.over.toFixed(2)+' m, surround on '+res.sides+' sides');
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
 // ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
 check('regiment battles', async () => {
   const { ctx, page, problems } = await openGame();
