@@ -445,6 +445,43 @@ check('battle plans', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- Backlog #18, ticket 1. Real-time setup, no gameplay change ----------
+check('real-time setup', async () => {
+  const { ctx, page, problems } = await openGame();
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);
+    let bad = [];
+    const expect = (ok,msg) => {if(!ok)bad.push(msg)};
+    const start = () => {let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);if(target===undefined)return null;a.mp=5;sel=a.loc;selectedArmy=a.id;startTactical(target);return S.tactical};
+    expect(!rtEnabled() && localStorage.getItem('hm-realtime')===null,'setting not off by default');
+    document.getElementById('mapOptionsToggle').click();
+    const button=document.getElementById('realtimeToggle');
+    expect(button.textContent.includes('Off')&&button.getAttribute('aria-pressed')==='false'&&button.getBoundingClientRect().height>=44,'off setting label or hit target');
+    let old=start();
+    if(!old)return {bad:['no off-setting battle']};
+    expect(!('rtVersion' in old)&&!rtBattle(old),'off-setting battle unexpectedly versioned');
+    await hm.newCampaign(0);
+    // Enable from the map options button after the first battle.
+    button.click();
+    expect(rtEnabled()&&localStorage.getItem('hm-realtime')==='1'&&button.getAttribute('aria-pressed')==='true','setting did not persist in localStorage');
+    battleSetup(old);
+    expect(!('rtVersion' in old)&&!rtBattle(old),'an in-progress unversioned battle was changed');
+    let t=start();
+    expect(t?.rtVersion===1&&rtBattle(t)&&t.scenarioReady&&t.units.every(u=>Number.isFinite(u.x)&&Number.isFinite(u.y)),'on-setting battle not flagged or grid setup broke');
+    const w=rtNewWorld(42);
+    expect(JSON.stringify(w)===JSON.stringify({v:1,tick:0,seed:42,rngState:42,W:100,H:75,paused:false,speed:1,units:[],shots:[],events:[],obstacles:[],zones:[]}),'world default fields are wrong');
+    const seq=seed=>{let world=rtNewWorld(seed);return Array.from({length:20},()=>rtRand(world))};
+    const a=seq(42),b=seq(42),c=seq(43);
+    expect(a.every((x,i)=>x===b[i]&&x>=0&&x<1)&&a.some((x,i)=>x!==c[i]),'seeded random sequence is not repeatable or different seeds collide');
+    return {bad};
+  });
+  // The preference and newly marked grid battle survive a reload.
+  await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));
+  const reload=await page.evaluate(()=>rtEnabled()&&S.tactical?.rtVersion===1&&rtBattle(S.tactical));
+  await ctx.close();
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(reload,'preference or flagged battle lost on reload');
+});
+
 // ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
 check('regiment battles', async () => {
   const { ctx, page, problems } = await openGame();

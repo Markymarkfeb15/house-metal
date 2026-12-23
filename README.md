@@ -19,6 +19,7 @@ For a new battle, the steward suggests a plan. Pick another plan if you wish, se
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - battle plans: new battles have plan and fighter version flags, while an in-progress old battle keeps its plan/manual controls and migrates to fighter health
+- real-time setup: the new map setting defaults off, versions only new battles when enabled, and the world RNG is seeded and repeatable; all battles still use the grid
 - regiment battles: deployed persistent regiment IDs and health survive withdrawal (including routed fighters); destroyed regiments are removed, temporary combined fighters split back into their originals, converted pre-fighter battles still finish, and ten paired seeded field battles keep the average loss-share difference below ten percentage points per side (isolating the ticket 3 combat rules)
 - single-fighter combat rules: wounded persistent regiment attack, independent veterancy, health-weighted attack and threat estimates; twenty paired seeded battles using the real turns check battle length and reduced stronger-army advantage
 - regiments add up: helper operations, 20 seasons of armies and garrisons, unique IDs, old save conversion and a save/reload round trip keep regiments and health intact without saved parallel headcounts
