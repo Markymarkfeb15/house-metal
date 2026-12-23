@@ -1,0 +1,45 @@
+# Detailed, animated campaign lords (House Metal)
+
+This implementation replaces the campaign figurine rendering for Mark, Hannah,
+Reuben and Braxton at 350% zoom or higher. The world map, flags, select/drag
+hit regions, fog of war, pathfinding, saves, other lords, and tactical battles
+still belong to the existing game. Fit/overview and unavailable WebGL use the
+original figures; the Map Settings **3D lords off** control restores the old
+figures at all zoom levels. The preference is separate from campaign saves.
+
+Each GLB has its own fully skinned body, gear, Idle and Walk clips, character
+materials and House Metal details. The existing map march and free-lord travel
+positions drive real skeletal animation, with foot-ground correction. A single
+lazy WebGL renderer provides local map lighting and cast shadows, then composites
+at the existing ground anchor. It caches small renders and loads visible
+figures sequentially. Idle animation is throttled at close zoom and stops under
+load, in battles, in a hidden tab, or with reduced motion enabled. The existing
+canvas remains the interaction surface; no second canvas captures taps.
+
+Approved proportions: Mark 2.23m overall including horns, 2.026m crown-to-sole;
+Braxton 1.721m (approximately one foot shorter than Mark's crown), Hannah 1.86m,
+Reuben 1.56m (dwarf). The models are adapted from CC0 reference assets with
+original character-specific armor, facial sculpts, materials, and geometry.
+References: [Vibe Assets character](https://vibeassets.io/a/9h7odik5fl),
+[Vibe Assets rig](https://vibeassets.io/a/zpepqtthci), and CC0 mint.gg
+Elf Mage / Realistic Young Woman references. No source photographs are shipped.
+
+The mobile GLBs are Meshopt-compressed, simplified on a bounded geometric error
+budget and retain their textures/bone animations. All four combined total
+approximately 9 MB instead of 45 MB unoptimized. Each figure loads only when
+seen at detailed zoom. Three.js (MIT) and meshoptimizer (MIT) are bundled locally
+with their licenses; no CDN, paid service, or runtime build dependency.
+
+To rebuild the renderer from its source (in a temporary build directory or
+with no-save dev dependencies):
+```sh
+npm install --no-save three@0.188.0 esbuild@0.28.2
+npx esbuild assets/campaign3d/renderer.source.js --bundle --format=esm --minify --legal-comments=inline --outfile=assets/campaign3d/renderer.js
+```
+
+Safety check: `ONLY='animated campaign House Metal lords' npm run check`.
+The check uses the actual game entry point and verifies loading, grounded
+animation, all four appearances, retained hit markers, and the fallback switch
+without mutating the campaign state. Physical iPhone performance remains a
+release-review gate; desktop Chromium at a phone-sized viewport is not a
+physical-device benchmark.
