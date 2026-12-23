@@ -866,7 +866,7 @@ check('real-time commands', async () => {
     let cam0={...st.cam};ev('pointerdown',1,x0,y0);for(let k=1;k<=5;k++)ev('pointermove',1,x0+(x1-x0)*k/5,y0+(y1-y0)*k/5);ev('pointerup',1,x1,y1);
     q(rtSelection(t).size===mine.length+1,'the box did not select every unit inside it');q(st.cam.x===cam0.x&&st.cam.y===cam0.y,'boxing panned the view');
     // A mouse drag on empty ground boxes; a right-drag pans.
-    rtSelect(t,[]);ev('pointerdown',1,x0,y0,{pointerType:'mouse',button:0});ev('pointermove',1,x1,y1,{pointerType:'mouse'});ev('pointerup',1,x1,y1,{pointerType:'mouse',button:0});q(rtSelection(t).size===mine.length+1,'a mouse drag did not box');
+    rtSelect(t,[]);let mx=x0,my=y0;for(let k=0;k<12&&rtUnitAt(t,{x:mx,y:my});k++){mx-=10;my-=10}q(!rtUnitAt(t,{x:mx,y:my}),'no empty ground to start a mouse box');ev('pointerdown',1,mx,my,{pointerType:'mouse',button:0});for(let k=1;k<=5;k++)ev('pointermove',1,mx+(x1-mx)*k/5,my+(y1-my)*k/5,{pointerType:'mouse'});ev('pointerup',1,x1,y1,{pointerType:'mouse',button:0});q(rtSelection(t).size===mine.length+1,'a mouse drag did not box');
     rtZoomAt(t,2,215,280);let cx=st.cam.x;ev('pointerdown',1,200,200,{pointerType:'mouse',button:2});for(let k=1;k<=5;k++)ev('pointermove',1,200-k*15,200,{pointerType:'mouse',button:2});ev('pointerup',1,125,200,{pointerType:'mouse',button:2});q(st.cam.x!==cx,'a right-drag did not pan');
     // An empty tap with nothing selected does nothing; a tap on empty ground with a selection never selects an enemy.
     rtSelect(t,[foe.id].filter(()=>false));tap(10,10);q(rtSelection(t).size===0,'an empty tap selected something');
