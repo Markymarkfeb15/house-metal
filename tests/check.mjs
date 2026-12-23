@@ -606,7 +606,8 @@ check('real-time world', async () => {
     return {bad,units:w.units.length};
   });
   await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));
-  const reload=await page.evaluate(()=>S.tactical?.rt?.tick===123&&S.tactical.rt.units.length>0);
+  // The battlefield's draw loop may already have moved the battle on after the reload.
+  const reload=await page.evaluate(()=>S.tactical?.rt?.tick>=123&&S.tactical.rt.units.length>0);
   await ctx.close();
   console.log('    world units: '+res.units);
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(reload,'the world did not survive a reload');
