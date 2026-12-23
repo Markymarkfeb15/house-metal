@@ -1169,7 +1169,9 @@ check('real-time battlefield art', async () => {
         q(JSON.stringify(rtWorldFrom(t).obstacles)===JSON.stringify(w.obstacles),'the layout is not the same when built twice');
         let trees=w.obstacles.filter(o=>o.kind==='tree'),kinds=new Set(trees.map(o=>o.v));q(w.obstacles.length>=8,'only '+w.obstacles.length+' trees, rocks and props');
         if(terr==='forest')q(trees.length>=10&&kinds.size>=3,'the woods have '+trees.length+' trees of '+kinds.size+' kinds');
-        if(terr==='river')q(w.zones.some(z=>z.kind==='river')&&w.zones.some(z=>z.kind==='ford'),'the river or its fords are missing');
+        if(terr==='river')q(w.zones.some(z=>z.kind==='shallows')&&w.zones.some(z=>z.kind==='ford')&&rtSpeedAt(w,...(z=>[z.x+z.w/2,z.y+z.h/2])(w.zones.find(z=>z.kind==='shallows')))<1,'the river, its fords or its slowing water are missing');
+        // Plan jobs aim at the middle of a grid square, so no tree or prop stands there.
+        {let bw=battleWidth(t),bh=battleHeight(t),sx=w.W/bw,sy=w.H/bh;q(w.obstacles.every(o=>Math.hypot(o.x-(Math.floor(o.x/sx)+.5)*sx,o.y-(Math.floor(o.y/sy)+.5)*sy)>o.r+(o.kind==='prop'?.9:1.9)),'a tree or prop stands where a plan job aims')}
         q(w.units.every(u=>w.obstacles.every(o=>Math.hypot(o.x-u.x,o.y-u.y)>o.r+u.r)),'a tree or prop stands on a soldier');
         if(t.brigand){let camp=w.obstacles.filter(o=>o.kind==='prop');q(camp.some(o=>o.p==='tent'),'the outlaw camp has no tents');q(camp.some(o=>o.p==='stakes'),'the outlaw camp has no palisade')}
         // A soldier behind a tree shows through it.
