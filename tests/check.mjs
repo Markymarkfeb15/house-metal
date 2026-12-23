@@ -528,6 +528,53 @@ check('soldier stats', async () => {
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
 });
 
+// ---------- Backlog #18, ticket 3. Best Armory supplies the entire house ----------
+check('soldier armor', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost),rival=B?.owner;
+    if(!A||!B)return {bad:['missing army fixture']};
+    let ours=S.p.filter(p=>p.owner===0),theirs=S.p.filter(p=>p.owner===rival),neutral=S.p.find(p=>p.owner===NEUTRAL);
+    if(ours.length<2||theirs.length<1||!neutral)return {bad:['missing Armory provinces']};
+    for(let p of [...ours,...theirs])p.b[4]=0;
+    ours[0].b[4]=2;ours[1].b[4]=1;theirs[0].b[4]=4;neutral.b[4]=6;
+    q(JSON.stringify(ARMORY_DEFENSE)===JSON.stringify([0,1,2,3,4,5,6]),'wrong Armory level table');
+    q(soldierArmor(0)===2&&soldierArmor(rival)===4&&soldierArmor(NEUTRAL)===0&&soldierArmor(-1)===0,'best Armory must be house-specific and exclude unclaimed land');
+    let roster=[...ours,...S.armies.filter(a=>a.owner===0)].flatMap(a=>regimentsOf(a));
+    q(roster.length>0,'no soldiers to verify');
+    let turn=S.turn,saved=JSON.stringify(roster),before=roster.map(r=>soldierStats(r.type,r.xp,soldierArmor(0)));
+    ours[0].b[4]=3;
+    q(S.turn===turn&&roster.every((r,i)=>{let after=soldierStats(r.type,r.xp,soldierArmor(0));return after[3]===before[i][3]+1&&after.slice(0,3).every((n,k)=>n===before[i][k])}),'same-season upgrade did not raise every soldier Defense by one');
+    q(JSON.stringify(roster)===saved&&soldierArmor(rival)===4,'upgrade changed saved soldiers or rival armor');
+    q(soldierStatText(0,0,soldierArmor(0)).includes('Defense 8 (armor +3, Armory III)'),'card text does not show total Defense and armor source');
+    q(buildingLevelEffect(4,3).includes('+3 Defense'),'Armory upgrade does not explain soldier Defense');
+    // Actual opposing battle units: the defender's own house selects the armor, not the attacker.
+    let target=neighbors(A.loc)[0];B.loc=target;B.attachedTo=null;A.mp=5;
+    hm.fixtureRoster(A,[80,40,0,0,0,0,0]);hm.fixtureRoster(B,[80,40,0,0,0,0,0]);
+    let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:A.id,enemyArmyId:B.id,target,origin:A.loc,enemyHouse:houses[rival],beforeWeight:forceWeight(A),enemyBeforeWeight:forceWeight(B),round:1,terrain:'plains',castle:0,units:[],log:[]};
+    offensiveHero(t,A);battleSetup(t);prepareBattleVeterans(t);
+    let u=t.units.find(v=>v.side===0&&!v.hero&&v.type===0),v=t.units.find(v=>v.side===1&&!v.hero&&v.type===0&&!battleLordInfo(t,v)&&!statCombatValues(t,v));
+    if(!u||!v)return {bad:[...bad,'missing opposing swordsmen']};
+    u.x=v.x-1;u.y=v.y;u.facing=1;v.facing=3;
+    q(battleFactionOwner(t,u)===0&&battleFactionOwner(t,v)===rival,'wrong battle owners');
+    battleSelectionPanel(t,u);let text=document.getElementById('battleSelection').textContent;q(text.includes('armor +3, Armory III'),'player battle card lacks armor');
+    battleSelectionPanel(t,v);text=document.getElementById('battleSelection').textContent;q(text.includes('armor +4, Armory IV'),'rival battle card lacks its own armor');
+    ours[0].b[4]=ours[1].b[4]=0;theirs[0].b[4]=0;
+    const hit=(a,b)=>damage(t,a,b,{uncapped:true}),p0=hit(v,u),r0=hit(u,v);
+    ours[0].b[4]=6;let p6=hit(v,u),unchanged=hit(u,v);
+    q(p6<p0&&unchanged===r0,'player armor did not reduce only damage received: '+p0+' -> '+p6+' enemy '+r0+' -> '+unchanged);
+    theirs[0].b[4]=6;let r6=hit(u,v);
+    q(r6<r0&&hit(v,u)===p6,'rival armor not applied independently: '+r0+' -> '+r6);
+    greatWorks().arsenal={built:true};q(arsenalTactical(u,t)===ARSENAL_DAMAGE&&hit(v,u)<=p6,'Grand Arsenal no longer stacks with Armory');
+    return {bad,roster:roster.length,p0,p6,r0,r6};
+  });
+  await ctx.close();
+  console.log('    soldiers checked: '+res.roster+'; incoming damage player '+res.p0+' → '+res.p6+', rival '+res.r0+' → '+res.r6);
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
 // ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
 check('regiment battles', async () => {
   const { ctx, page, problems } = await openGame();
