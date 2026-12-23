@@ -482,6 +482,50 @@ check('real-time setup', async () => {
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(reload,'preference or flagged battle lost on reload');
 });
 
+// ---------- Backlog #18, ticket 2. Every regiment is one soldier with stats and a level ----------
+check('soldier stats', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    // Base stats per type at level 1, and the level curve.
+    for(let k=0;k<unitNames.length;k++)q(JSON.stringify(soldierStats(k,0))===JSON.stringify(SOLDIER_BASE_STATS[k]),unitNames[k]+' base stats wrong');
+    q([[0,1],[9,1],[10,2],[20,3],[36,5],[45,6],[80,9],[100,10]].every(([xp,l])=>soldierLevel(xp)===l),'experience does not give the expected levels');
+    let s9=soldierStats(0,80);q(s9[0]===13&&s9[3]===13&&s9[1]===4&&s9[2]===5,'swordsman stats did not grow with level: '+s9);
+    q(soldierStats(2,80)[2]===14&&soldierStats(2,80)[1]===12,'archer Skill and Speed did not grow');
+    q(soldierAttackFactor(0,0)===1&&soldierArmorFactor(0,0)===1&&soldierAttackFactor(0,36)>1&&soldierArmorFactor(0,36)<1,'level 1 is not neutral or higher levels do not help');
+    q(regimentLabel({type:0,hp:100,maxHp:100,xp:36}).includes('Level 5'),'campaign label has no level');
+    // A level 5 swordsman hits harder and takes less than a level 1 swordsman in a real battle.
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    if(target===undefined)return {bad:['no unclaimed neighbor']};
+    let r1=regimentAdd(A,0,100,100,0),r5=regimentAdd(A,0,100,100,36);
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);let t=S.tactical;
+    let u1=t.units.find(v=>v.regimentId===r1.id),u5=t.units.find(v=>v.regimentId===r5.id),v=t.units.find(v=>v.side===1&&v.regimentId&&!v.hero);
+    if(!u1||!u5||!v)return {bad:['fixture missing deployed soldiers']};
+    const hp=(a,b)=>battleDamageWeight(t,b,damage(t,a,b,{uncapped:true}));
+    let place=(a,b)=>{a.x=b.x-1;a.y=b.y;a.facing=1;b.facing=3};
+    place(u1,v);let dealt1=hp(u1,v),taken1=hp(v,u1);place(u5,v);let dealt5=hp(u5,v),taken5=hp(v,u5);
+    q(dealt5>dealt1,'level 5 did not deal more damage: '+dealt5+' vs '+dealt1);
+    q(taken5<taken1,'level 5 did not take less damage: '+taken5+' vs '+taken1);
+    // Twenty duels from staggered starting health: the level 5 swordsman should win most.
+    let wins=0;
+    for(let i=0;i<20;i++){
+      let a={...u5,n:u5.max*(.8+.01*i)},b={...u1,n:u1.max,x:u5.x+1,y:u5.y,facing:3},turn=i%2;a.facing=1;
+      for(let step=0;step<200&&a.n>0&&b.n>0;step++){let [att,def]=turn?[b,a]:[a,b];def.n-=Math.max(1,damage(t,att,def,{uncapped:true}));turn^=1}
+      if(a.n>0)wins++;
+    }
+    q(wins>=11,'level 5 won only '+wins+' of 20 duels');
+    // The battle result names soldiers who level up.
+    r1.xp=8;u1.combatVeteranEarned=4;let line=null;let realNote=note;note=m=>{if(/reached level/.test(m))line=m;return realNote(m)};
+    try{finishTactical(true,false)}finally{note=realNote}
+    q(line&&/swordsman reached level [2-9]/.test(line),'no level-up notice: '+line);
+    return {bad,wins};
+  });
+  await ctx.close();
+  console.log('    level 5 against level 1 duels won: '+res.wins+' of 20');
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
 // ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
 check('regiment battles', async () => {
   const { ctx, page, problems } = await openGame();
