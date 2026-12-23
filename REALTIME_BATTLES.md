@@ -444,7 +444,7 @@ TICKET 20 of 30: Terrain you can see and use (large). Needs tickets 8 and 11 mer
 BRANCH: rt-20-terrain.
 DO:
 1. Build w.obstacles and w.zones from the province's terrain and the battle layout: woods (trees and bushes as obstacles inside a forest zone), hills, a river with one or two fords, roads and rocks. Mountain fields have more rocks; forest provinces more woods.
-2. What you see must match what units walk around. Use ticket 20b's painting for everything you add (ground, woods, rocks, water): add layout and rules, no new art of your own.
+2. What you see must match what units walk around. Use ticket 20b's painting for everything you add (ground, woods, rocks, water): add layout and rules, no new art of your own. Ticket 20b already builds the woods, hills, river (shallow water for now) and props from the grid's map as scenery in `w.decor`; make the trees, rocks and buildings that should block into `w.obstacles`, and make deep river tiles blocking except at fords, only together with AI routing that passes the 'real-time AI' check (20b found that solid trees and a blocking river leave soldiers stuck and battles unfinished).
 3. Rules, kept in RT_TUNING: archers on a hill get +20% range and damage; units in a wood take 30% less arrow damage; a ford halves speed.
 4. Check 'real-time terrain': for every province terrain type, a march order across the field arrives (rtRun), and a screenshot per terrain type is saved in tests/out/.
 DONE WHEN:
