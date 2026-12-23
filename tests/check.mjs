@@ -575,6 +575,190 @@ check('soldier armor', async () => {
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
 });
 
+// ---------- Backlog #18, ticket 7. Soldiers on an open field (no drawing yet) ----------
+check('real-time world', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    if(target===undefined)return {bad:['no unclaimed neighbor']};
+    regimentAdd(A,0,100,100,36);regimentAdd(A,2,100,70,0);
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);let t=S.tactical;
+    q(rtBattle(t),'battle is not a real-time battle');
+    let before=JSON.stringify(t.units.map(u=>[u.id,u.n,u.x,u.y]));
+    let w=rtPreview(t),list=t.units.filter(u=>u.n>0&&!u.routed);
+    q(w&&t.rt===w&&w.units.length===list.length,'not one world unit per soldier and lord: '+w?.units.length+' vs '+list.length);
+    q(w.units.every(r=>list.some(u=>u.id===r.id&&u.n===r.hp&&u.max===r.maxHp&&u.side===r.side&&u.type===r.type)),'world units do not match the battle units');
+    q(w.units.every(r=>r.x>=0&&r.x<=w.W&&r.y>=0&&r.y<=w.H),'a unit stands outside the field');
+    q(w.units.some(r=>r.kind==='hero'&&r.hero==='Mark'),'the lord is not his own unit');
+    let sword=w.units.find(r=>r.kind==='soldier'&&r.type===0&&r.xp===36);q(sword&&sword.level===5&&sword.stats[0]===9&&sword.stats[3]===9,'soldier level or stats missing in the world');
+    let mean=side=>w.units.filter(r=>r.side===side).reduce((a,r,_,l)=>a+r.x/l.length,0);
+    q(w.units.filter(r=>r.side===0).every(r=>Math.cos(r.face)*(mean(1)-mean(0))>0),'player units do not face the enemy');
+    q(JSON.stringify(rtWorldFrom(t))===JSON.stringify(rtWorldFrom(t)),'building the world twice gives different worlds');
+    // The engine is repeatable: same world and same moves give the same result.
+    let a=JSON.parse(JSON.stringify(w)),b=JSON.parse(JSON.stringify(w));for(let x of [a,b])x.units.forEach((r,i)=>{r.vx=(i%3)-1;r.vy=((i*7)%5-2)/2;r.cd=1.5});
+    rtRun(a,600);rtRun(b,600);q(JSON.stringify(a)===JSON.stringify(b)&&a.tick===600,'600 ticks are not repeatable');
+    q(a.units.every(r=>r.cd===0&&r.x>=r.r-1e-9&&r.x<=a.W-r.r+1e-9&&r.y>=r.r-1e-9&&r.y<=a.H-r.r+1e-9),'units left the field or cooldowns did not run down');
+    // World and back leaves every soldier as he was.
+    rtSoldiersBack(w,t);q(JSON.stringify(t.units.map(u=>[u.id,u.n,u.x,u.y]))===before,'world and back changed the battle units');
+    w.tick=123;save();
+    return {bad,units:w.units.length};
+  });
+  await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));
+  const reload=await page.evaluate(()=>S.tactical?.rt?.tick===123&&S.tactical.rt.units.length>0);
+  await ctx.close();
+  console.log('    world units: '+res.units);
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(reload,'the world did not survive a reload');
+});
+
+// ---------- Backlog #18, ticket 8. Walking and surrounding ----------
+check('real-time walking', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(()=>{
+    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const mk=(id,side,x,y,type=0)=>({id,side,armyId:null,kind:'soldier',type,hero:null,regimentId:null,level:1,stats:soldierStats(type,0),hp:100,maxHp:100,xp:0,resolve:100,x,y,r:RT_RADIUS[type],face:side?Math.PI:0,vx:0,vy:0,state:'idle',order:null,targetId:null,path:null,spd:0,slot:null,cd:0,job:null,stance:'defensive',waiting:false,anim:null});
+    const overlap=w=>{let m=0;for(let i=0;i<w.units.length;i++)for(let j=i+1;j<w.units.length;j++){let a=w.units[i],b=w.units[j];m=Math.max(m,a.r+b.r-Math.hypot(a.x-b.x,a.y-b.y))}return m};
+    // 20 soldiers (16 on foot, 4 riders) cross a field with a wood of trees and rocks, a bush, mud and a road.
+    const walk=()=>{let w=rtNewWorld(7);w.zones.push({kind:'forest',x:38,y:20,w:22,h:35},{kind:'mud',x:62,y:10,w:8,h:15},{kind:'road',x:0,y:60,w:100,h:4});
+      for(let i=0;i<6;i++)for(let j=0;j<5;j++)if((i*5+j)%2===0)w.obstacles.push({kind:i%3?'tree':'rock',x:40+i*3.5,y:22+j*7+(i%2)*2.5,r:i%3?.6:1.1});
+      w.obstacles.push({kind:'bush',x:30,y:37,r:.9});
+      let k=0;for(let i=0;i<4;i++)for(let j=0;j<5;j++)w.units.push(mk('p'+(k++),0,10+i*2.6,30+j*2.6,j===4?3:0));
+      let moved=rtOrder(w,w.units.map(u=>u.id),{kind:'move',x:82,y:37}),places=new Map(moved.map(u=>[u.id,{x:u.order.x,y:u.order.y}])),over=0,inside=0,bent=moved.filter(u=>u.path.length>1).length;
+      for(let t=0;t<1200;t++){rtStep(w);over=Math.max(over,overlap(w));for(let u of w.units)if(w.obstacles.some(o=>Math.hypot(u.x-o.x,u.y-o.y)<o.r+u.r-.05))inside++}
+      return {w,moved:moved.length,far:Math.max(...w.units.map(u=>Math.hypot(u.x-places.get(u.id).x,u.y-places.get(u.id).y))),over,inside,bent}};
+    let a=walk(),b=walk();
+    q(a.moved===20,'not all 20 soldiers took the order');
+    q(a.far<=2,'a soldier ended '+a.far.toFixed(2)+' m from his place');
+    q(a.over<=.3,'soldiers overlapped by '+a.over.toFixed(2)+' m');
+    q(a.inside===0,'a soldier walked through a tree or rock');
+    q(a.bent>0,'no soldier needed waypoints around the wood');
+    q(JSON.stringify(a.w)===JSON.stringify(b.w),'two runs with the same seed differ');
+    // Shape: the group keeps its formation around the target point.
+    let w0=rtNewWorld(1);w0.units.push(mk('a',0,10,10),mk('b',0,14,10),mk('c',0,10,16));let m0=rtOrder(w0,['a','b','c'],{kind:'move',x:50,y:40});
+    q(Math.abs((m0[1].order.x-m0[0].order.x)-4)<.01&&Math.abs((m0[2].order.y-m0[0].order.y)-6)<.01,'a group move lost its shape');
+    // Zone speeds: forest x0.6, mud x0.7, road x1.15.
+    q(rtSpeedAt(a.w,45,30)===.6&&rtSpeedAt(a.w,65,15)===.7&&rtSpeedAt(a.w,20,62)===1.15&&rtSpeedAt(a.w,20,10)===1,'zone speeds are wrong');
+    // Surround: 6 soldiers sent at one enemy stand around him on at least three sides.
+    let s=rtNewWorld(3),foe=mk('e0',1,50,37);s.units.push(foe,mk('e1',1,52,33),mk('e2',1,53,41));for(let i=0;i<6;i++)s.units.push(mk('s'+i,0,30,32+i*2));
+    rtOrder(s,['e0','e1','e2'],{kind:'hold'});rtOrder(s,s.units.filter(u=>u.side===0).map(u=>u.id),{kind:'attack',targetId:'e0'});rtRun(s,400);
+    let ring=s.units.filter(u=>u.side===0),sides=new Set(ring.map(u=>Math.round(Math.atan2(u.y-foe.y,u.x-foe.x)/(Math.PI/2))&3));
+    q(sides.size>=3,'surrounders stand on only '+sides.size+' sides');
+    q(ring.every(u=>u.state==='fight'&&Math.hypot(u.x-foe.x,u.y-foe.y)<=foe.r+u.r+.5),'surrounders did not reach him: '+ring.map(u=>u.state+' '+Math.hypot(u.x-foe.x,u.y-foe.y).toFixed(2)).join(', '));
+    // Too many for one enemy: the rest take the nearest enemy next to him.
+    let c=rtNewWorld(4);for(let i=0;i<3;i++)c.units.push(mk('e'+i,1,50,31+i*4));for(let i=0;i<10;i++)c.units.push(mk('s'+i,0,30,28+i*2));
+    rtOrder(c,['e0','e1','e2'],{kind:'hold'});rtOrder(c,c.units.filter(u=>u.side===0).map(u=>u.id),{kind:'attack',targetId:'e1'});rtRun(c,500);
+    let tg=new Set(c.units.filter(u=>u.side===0).map(u=>u.targetId));q(tg.size>=2&&c.units.filter(u=>u.side===0&&u.targetId==='e1').length<=rtSlotCount(c.units[1],c.units[3]),'extra soldiers queued on one enemy instead of taking his neighbours');
+    // A river is crossed only at the ford.
+    let r=rtNewWorld(5);r.zones.push({kind:'river',x:48,y:0,w:4,h:75},{kind:'ford',x:47,y:55,w:6,h:6});r.units.push(mk('x',0,20,20));rtOrder(r,['x'],{kind:'move',x:80,y:20});
+    let wet=0,lowest=0;for(let t=0;t<1200;t++){rtStep(r);let u=r.units[0];if(rtWater(r,u.x,u.y))wet++;lowest=Math.max(lowest,u.y)}
+    q(wet===0&&lowest>=54&&Math.hypot(r.units[0].x-80,r.units[0].y-20)<1,'the river was not crossed at the ford');
+    // Hold stops a walker; orders work while paused.
+    let h=rtNewWorld(6);h.units.push(mk('h',0,10,10));rtOrder(h,['h'],{kind:'move',x:60,y:10});rtRun(h,20);h.paused=true;rtOrder(h,['h'],{kind:'hold'});q(h.units[0].order.kind==='hold','an order given while paused was lost');h.paused=false;let x0=h.units[0].x;rtRun(h,30);q(h.units[0].x-x0<1.5&&h.units[0].spd===0,'hold did not stop the soldier');
+    return {bad,far:a.far,over:a.over,sides:sides.size};
+  });
+  await ctx.close();
+  console.log('    furthest from place '+res.far.toFixed(2)+' m, worst overlap '+res.over.toFixed(2)+' m, surround on '+res.sides+' sides');
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
+// ---------- Backlog #18, ticket 9. Fighting with soldier stats ----------
+check('real-time fighting', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const types=[0,1,2,5,3,6,4],roster=(n,offset)=>{let counts=unitNames.map(()=>0);for(let j=0;j<n;j++){let k=types[(j+offset)%types.length];counts[k]+=unitSize[k]}return counts};
+    const battle=(wa,wb,seed,opt={})=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
+      hm.fixtureRoster(a,wa,opt.xpA||[]);hm.fixtureRoster(b,wb,opt.xpB||[]);S.battleSerial=seed;
+      let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:'plains',castle:0,units:[],log:[],seed};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};if(opt.noLords)t.units=t.units.filter(u=>!u.hero);return {t,stronger:armyPower(a,b)>=armyPower(b,a)?0:1}};
+    const live=(f)=>{let t=f.t;t.rtVersion=1;let w=rtPreview(t);rtEngageAll(w);let t0=w.tick,win=rtFight(w,t);return {w,win,secs:(w.tick-t0)*RT_TICK}};
+    const typed=c=>unitNames.map((_,k)=>(c[k]||0)*unitSize[k]);
+    q(RT_TUNING&&RT_TUNING.hitScale>0&&RT_TUNING.rearAngle===120&&RT_TUNING.flankAngle===60&&RT_TUNING.support===6&&RT_TUNING.chargeRun===15,'RT_TUNING is missing a rule');
+    // Twenty seeded pairs: the stronger army wins about as often as on the grid.
+    let grid=0,real=0,rows=[];
+    for(let seed=1;seed<=20;seed++){const weak=4+seed%3,extra=1+Math.floor((seed-1)/5)%4,wa=roster(weak+(seed%2?extra:0),seed%7),wb=roster(weak+(seed%2?0:extra),(seed+2)%7);
+      let f=battle(wa,wb,seed),g=await runBattleSim(f.t,{now:true});if(g&&(g.victory?0:1)===f.stronger)grid++;
+      f=battle(wa,wb,seed);let r=live(f);if(r.win===f.stronger)real++;rows.push(seed+':'+(g?.victory?0:1)+'/'+r.win+' '+r.secs.toFixed(0)+'s');
+      if(seed===1){let again=live(battle(wa,wb,seed));q(JSON.stringify(again.w)===JSON.stringify(r.w),'the same battle played twice differs');
+        q(r.w.units.some(u=>u.state==='dead'&&Number.isFinite(u.x))&&r.w.events.some(e=>e.kind==='death'),'nobody fell, or the fallen left no body');
+        q(r.w.events.some(e=>e.kind==='hit'&&e.how==='shot')||r.w.events.some(e=>e.kind==='miss'),'no arrow or bolt landed')}}
+    q(Math.abs(grid-real)<=3,'stronger army won '+real+' of 20 in real time but '+grid+' on the grid');
+    q(real>=12,'the stronger army won only '+real+' of 20');
+    // Matchups and levels.
+    let spears=0,knights=0,duels=0,ups=0;
+    for(let s=1;s<=5;s++){if(live(battle(typed({1:4}),typed({3:3}),s,{noLords:true})).win===0)spears++;if(live(battle(typed({3:3}),typed({2:4}),s,{noLords:true})).win===0)knights++}
+    for(let s=1;s<=10;s++){let r=live(battle(typed({0:1}),typed({0:1}),s,s%2?{noLords:true,xpA:[36]}:{noLords:true,xpB:[36]}));if(r.win===(s%2?0:1))duels++;if(r.w.events.some(e=>e.kind==='levelUp'))ups++}
+    q(spears>=4,'4 spearmen beat 3 knights only '+spears+' of 5 times');
+    q(knights>=4,'3 knights beat 4 archers only '+knights+' of 5 times');
+    q(duels>=7,'a level 5 swordsman beat a level 1 only '+duels+' of 10 times');
+    // Ten against ten lasts about 45 to 120 seconds.
+    let secs=[];for(let s=1;s<=3;s++){let c=typed({0:3,1:2,2:2,5:1,3:1,6:1}),r=live(battle(c,c,s));secs.push(r.secs);q(r.win!=null,'a 10 against 10 battle did not end')}
+    q(secs.every(x=>x>=45&&x<=120),'10 against 10 lasted '+secs.map(x=>x.toFixed(0)).join(', ')+' seconds');
+    // Flank, rear and charge by angle and distance.
+    let w=rtNewWorld(1),A={id:'a',side:0,kind:'soldier',type:3,x:10,y:10,r:1.3,face:0,ran:20,order:null,hp:100,state:'idle'},B={id:'b',side:1,kind:'soldier',type:0,x:12,y:10,r:.8,face:Math.PI,order:null,hp:100,state:'idle'};w.units.push(A,B);
+    q(rtFlankFactor(w,A,B)===1&&rtChargeFactor(w,A,B)===RT_TUNING.charge,'a head-on charge after a long run is wrong');B.face=0;q(rtFlankFactor(w,A,B)===RT_TUNING.rear,'a hit from behind is not a rear hit');B.face=Math.PI/2;q(rtFlankFactor(w,A,B)===RT_TUNING.flank,'a hit from the side is not a flank hit');A.ran=3;q(rtChargeFactor(w,A,B)===1,'a charge without a run');
+    // Morale: a lone soldier among the fallen breaks and runs for his edge.
+    let m=rtNewWorld(2),mk=(id,side,x,y)=>({id,side,kind:'soldier',type:0,hero:null,level:1,stats:soldierStats(0,0),hp:100,maxHp:100,xp:0,resolve:30,x,y,r:.8,face:side?Math.PI:0,vx:0,vy:0,state:'idle',order:null,targetId:null,path:null,spd:0,slot:null,ran:0,armor:0,cd:0});
+    m.fight=true;m.units.push(mk('p',0,50,37),mk('f',0,51,38),mk('e',1,80,37));m.units[1].hp=1;rtApplyHit(m,m.units[2],m.units[1],5,'melee');rtStep(m);
+    q(m.units[0].state==='flee'&&m.events.some(e=>e.kind==='broken'),'a soldier at low resolve did not break when his friend fell');
+    rtRun(m,400);q(m.units[0].left||m.events.some(e=>e.kind==='rally'&&e.id==='p'),'the broken soldier neither left the field nor rallied');
+    S=JSON.parse(base);
+    return {bad,grid,real,spears,knights,duels,ups,secs,rows};
+  });
+  await ctx.close();
+  console.log('    stronger wins '+res.real+'/20 real time, '+res.grid+'/20 grid; spears '+res.spears+'/5, knights '+res.knights+'/5, level 5 '+res.duels+'/10; 10 v 10: '+res.secs.map(x=>x.toFixed(0)).join(', ')+' s');
+  console.log('    pairs (grid/real time): '+res.rows.join(' | '));
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
+// ---------- Backlog #18, ticket 10. Armies that think ----------
+check('real-time AI', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const types=[0,1,2,5,3,6,4],roster=(n,offset)=>{let counts=unitNames.map(()=>0);for(let j=0;j<n;j++){let k=types[(j+offset)%types.length];counts[k]+=unitSize[k]}return counts};
+    const battle=(seed,wa,wb,terrain='plains')=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
+      hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;
+      let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
+    // Fifty seeded battles with no orders from the player: all end within 240 seconds, nobody stands idle for 30 seconds with an enemy in sight,
+    // and archers and mages never close in for melee.
+    let ended=0,longest=0,worst=0,who='',slotted=0,wins=0;
+    for(let seed=1;seed<=50;seed++){const weak=3+seed%5,extra=Math.floor((seed-1)/5)%4;let t=battle(seed,roster(weak+(seed%2?extra:0),seed%7),roster(weak+(seed%2?0:extra),(seed+3)%7),['plains','forest','mountain','river'][seed%4]),w=rtPreview(t);
+      let still=new Map(),last=new Map(w.units.map(u=>[u.id,[u.x,u.y]]));
+      while(w.tick<2400&&rtOutcome(w)==null){rtStep(w,t);for(let u of w.units){if(!rtFieldOn(u)||u.state==='flee'){still.set(u.id,0);continue}if(rtStat(u.type,'range',u)&&u.slot)slotted++;let [x,y]=last.get(u.id),moved=Math.hypot(u.x-x,u.y-y)>.02,acted=w.tick-(u.lastAct??-1e9)<=Math.ceil(rtStat(u.type,'interval',u)/RT_TICK)+1,seen=rtEnemiesInSight(w,u).length>0,s=!moved&&!acted&&seen?(still.get(u.id)||0)+1:0;still.set(u.id,s);if(s>worst){worst=s;who=seed+' '+u.id+' '+(u.ai?.role||'')}last.set(u.id,[u.x,u.y])}}
+      if(rtOutcome(w)!=null)ended++;if(rtOutcome(w)===0)wins++;longest=Math.max(longest,w.tick*RT_TICK)}
+    q(ended===50,'only '+ended+' of 50 battles ended within 240 seconds');
+    q(worst*RT_TICK<=30,'a unit stood still '+(worst*RT_TICK).toFixed(1)+' s with an enemy in sight ('+who+')');
+    q(slotted===0,'archers or mages walked in to melee');
+    // Roles: the enemy's roles come from tacticalTeamPlan, the player's from his battle plan.
+    let t=battle(7,roster(7,0),roster(7,2)),w=rtPreview(t);rtRun(w,21,t);
+    q(w.units.filter(u=>u.side===1).every(u=>u.ai&&u.ai.role),'enemy units have no role');
+    q(w.units.filter(u=>u.side===0&&u.kind==='soldier').every(u=>u.ai?.role===rtJobRole(w,t,u).role),'player units do not follow their plan jobs');
+    q(w.units.some(u=>u.side===0&&u.kind==='hero'&&u.ai?.role==='command'),'the lord has no command role');
+    // A player's order is kept until done; then the soldier fights whatever is near.
+    t=battle(8,roster(6,0),roster(6,2));w=rtPreview(t);let mine=w.units.find(u=>u.side===0&&u.kind==='soldier'&&!rtStat(u.type,'range',u));rtOrder(w,[mine.id],{kind:'move',x:mine.x,y:mine.y<37?6:69});
+    rtRun(w,40,t);q(mine.order?.kind==='move'||Math.abs(mine.y-(mine.y<37?6:69))<3,'the AI overrode the player\u2019s order');
+    rtRun(w,400,t);q(!mine.byPlayer&&(mine.order?.kind==='attack'||mine.state==='dead'),'after the order the soldier did not go back to fighting');
+    // A guard holding ground does not wander more than its leash.
+    t=battle(9,roster(5,0),roster(6,2));let g=bpPlanUnits(t).find(u=>BP_MELEE.includes(u.type)&&u.type!==3),spot={x:2,y:Math.floor(battleHeight(t)/2)};t.playerPlan.jobs[g.id]={job:'hold',target:spot,round:null,byHand:true};w=rtPreview(t);
+    let gu=w.units.find(u=>u.id===g.id),gp=rtTileToMetres(w,t,spot),far=0,there=false;for(let k=0;k<900&&rtOutcome(w)==null;k++){rtStep(w,t);let d=Math.hypot(gu.x-gp.x,gu.y-gp.y);if(d<=3)there=true;if(rtFieldOn(gu)&&there)far=Math.max(far,d)}
+    q(there,'the guard never reached his ground');
+    q(far<=RT_AI.guardLeash+4,'a guard wandered '+far.toFixed(1)+' m from his ground');
+    // A badly hurt soldier far from his friends does not charge alone.
+    t=battle(10,roster(4,0),roster(4,2));w=rtPreview(t);let hurt=w.units.find(u=>u.side===0&&u.kind==='soldier'&&!rtStat(u.type,'range',u));hurt.hp=hurt.maxHp*.2;hurt.x=50;hurt.y=37;for(let v of w.units)if(v.side===0&&v!==hurt){v.x=8;v.y=37+(w.units.indexOf(v)%5)*2}for(let v of w.units)if(v.side===1){v.x=92}
+    rtRun(w,21,t);q(!(hurt.order?.kind==='attack'),'a hurt soldier alone charged the enemy');
+    S=JSON.parse(base);
+    return {bad,ended,longest,worst:worst*RT_TICK,wins};
+  });
+  await ctx.close();
+  console.log('    50 battles: all ended '+(res.ended===50)+', longest '+res.longest.toFixed(0)+' s, longest idle '+res.worst.toFixed(1)+' s, player won '+res.wins);
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
 // ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
 check('regiment battles', async () => {
   const { ctx, page, problems } = await openGame();
