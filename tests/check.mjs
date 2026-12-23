@@ -810,13 +810,18 @@ check('real-time camera', async () => {
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let t=S.tactical,el=document.getElementById('rtField'),st=rtCamState(t),r=el.getBoundingClientRect(),taps=0,real=rtFieldTap;rtFieldTap=()=>{taps++};
     const ev=(type,id,x,y)=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,clientX:r.left+x,clientY:r.top+y,bubbles:true,isPrimary:id===1,pointerType:'touch'}));
     // Drag pans and never taps.
-    let x0=st.cam.x;ev('pointerdown',1,200,300);for(let k=1;k<=6;k++)ev('pointermove',1,200-k*15,300);ev('pointerup',1,110,300);
+    // The minimap is drawn in the top corner.
+    rtDrawFrame(t,1);let mr=rtMiniRect(t.rt),dpr=el.width/el.clientWidth,px=el.getContext('2d').getImageData(Math.round((mr.x+mr.w/2)*dpr),Math.round((mr.y+mr.h/2)*dpr),1,1).data;q(Math.abs(px[0]-0x6f)<40&&Math.abs(px[1]-0x80)<40&&Math.abs(px[2]-0x50)<40,'the minimap is not drawn (pixel '+[...px].join(',')+' at '+JSON.stringify(mr)+', canvas '+el.width+'x'+el.height+')');
+    // Drag away from the edge the view rests on.
+    let x0=st.cam.x,dir=st.cam.x>t.rt.W/2?1:-1;ev('pointerdown',1,200,300);for(let k=1;k<=6;k++)ev('pointermove',1,200+dir*k*15,300);ev('pointerup',1,200+dir*90,300);
     q(Math.abs(st.cam.x-x0)>1,'a one-finger drag did not pan');q(taps===0,'a drag tapped the field');
     // Pinch zooms, within 0.6x to 3x of the opening view.
     let s0=st.cam.s;ev('pointerdown',1,180,300);ev('pointerdown',2,250,300);for(let k=1;k<=8;k++){ev('pointermove',1,180-k*12,300);ev('pointermove',2,250+k*12,300)}ev('pointerup',1,84,300);ev('pointerup',2,346,300);
     q(st.cam.s>s0*1.2,'pinching out did not zoom in');for(let k=0;k<6;k++)rtZoomAt(t,2,200,300);q(Math.abs(st.cam.s-st.s0*RT_CAM.max)<1e-6,'zoom went past 3x');for(let k=0;k<10;k++)rtZoomAt(t,.5,200,300);q(st.cam.s>=Math.min(st.sFit,st.s0*RT_CAM.min)-1e-6,'zoom went below its limit');
     // The view never leaves the field.
-    rtZoomAt(t,2,200,300);rtPanBy(t,5000,5000);let c=st.cam,left=c.x-c.cx/c.s,top=c.y-c.cy/(c.s*RT_DRAW.depth);q(left>=-1e-6&&top>=-1e-6,'the view left the field');
+    // The view never leaves the field: inside it, or centred on it where the field is smaller than the screen.
+    const inField=()=>{let c=st.cam,{cw,ch}=rtViewSize(),a=rtToScreen(0,0,c),b=rtToScreen(t.rt.W,t.rt.H,c),okX=a.x<=1e-6&&b.x>=cw-1e-6||Math.abs(a.x-(cw-b.x))<1e-6,okY=a.y<=1e-6&&b.y>=ch-1e-6||Math.abs(a.y-(ch-b.y))<1e-6;return okX&&okY};
+    rtZoomAt(t,st.s0*2/st.cam.s,200,300);for(let [dx,dy] of [[5000,5000],[-5000,-5000],[5000,-5000]]){rtPanBy(t,dx,dy);q(inField(),'the view left the field')}rtZoomAt(t,.01,200,300);rtPanBy(t,300,300);q(inField(),'the view left the field when zoomed out');
     // Wheel zooms on a computer.
     let s1=st.cam.s;el.dispatchEvent(new WheelEvent('wheel',{deltaY:-200,clientX:r.left+200,clientY:r.top+300,bubbles:true,cancelable:true}));q(st.cam.s>s1,'the wheel did not zoom');
     // Fit shows every unit; Follow lord keeps the lord in view until a pan.
@@ -825,7 +830,7 @@ check('real-time camera', async () => {
     [...document.querySelectorAll('#rtTools button')].find(b=>b.textContent==='Follow lord').click();let lord=t.rt.units.find(u=>u.side===0&&u.kind==='hero');lord.x=Math.min(t.rt.W-30,lord.x+15);rtDrawFrame(t,1);
     q(st.follow&&Math.abs(st.cam.x-lord.x)<1e-6||Math.abs(st.cam.x-rtClampCamera(t.rt,{...st.cam,x:lord.x}).x)<1e-6,'Follow lord does not keep the lord in view');rtPanBy(t,30,0);q(!st.follow,'a pan did not stop following');
     // The minimap moves the view.
-    let m=rtMiniRect(t.rt);ev('pointerdown',1,m.x+m.w*.1,m.y+m.h*.5);ev('pointerup',1,m.x+m.w*.1,m.y+m.h*.5);q(st.cam.x<t.rt.W*.4,'tapping the minimap did not move the view');
+    rtZoomAt(t,st.s0*2/st.cam.s,200,300);let m=rtMiniRect(t.rt);ev('pointerdown',1,m.x+m.w*.1,m.y+m.h*.5);ev('pointerup',1,m.x+m.w*.1,m.y+m.h*.5);q(st.cam.x<t.rt.W*.4,'tapping the minimap did not move the view');
     rtFieldTap=real;return bad});
   bad.push(...res);
   await saveShot(page,'rt-camera.png',problems);
