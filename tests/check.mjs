@@ -575,6 +575,43 @@ check('soldier armor', async () => {
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
 });
 
+// ---------- Backlog #18, ticket 7. Soldiers on an open field (no drawing yet) ----------
+check('real-time world', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+    if(target===undefined)return {bad:['no unclaimed neighbor']};
+    regimentAdd(A,0,100,100,36);regimentAdd(A,2,100,70,0);
+    A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);let t=S.tactical;
+    q(rtBattle(t),'battle is not a real-time battle');
+    let before=JSON.stringify(t.units.map(u=>[u.id,u.n,u.x,u.y]));
+    let w=rtPreview(t),list=t.units.filter(u=>u.n>0&&!u.routed);
+    q(w&&t.rt===w&&w.units.length===list.length,'not one world unit per soldier and lord: '+w?.units.length+' vs '+list.length);
+    q(w.units.every(r=>list.some(u=>u.id===r.id&&u.n===r.hp&&u.max===r.maxHp&&u.side===r.side&&u.type===r.type)),'world units do not match the battle units');
+    q(w.units.every(r=>r.x>=0&&r.x<=w.W&&r.y>=0&&r.y<=w.H),'a unit stands outside the field');
+    q(w.units.some(r=>r.kind==='hero'&&r.hero==='Mark'),'the lord is not his own unit');
+    let sword=w.units.find(r=>r.kind==='soldier'&&r.type===0&&r.xp===36);q(sword&&sword.level===5&&sword.stats[0]===9&&sword.stats[3]===9,'soldier level or stats missing in the world');
+    let mean=side=>w.units.filter(r=>r.side===side).reduce((a,r,_,l)=>a+r.x/l.length,0);
+    q(w.units.filter(r=>r.side===0).every(r=>Math.cos(r.face)*(mean(1)-mean(0))>0),'player units do not face the enemy');
+    q(JSON.stringify(rtWorldFrom(t))===JSON.stringify(rtWorldFrom(t)),'building the world twice gives different worlds');
+    // The engine is repeatable: same world and same moves give the same result.
+    let a=JSON.parse(JSON.stringify(w)),b=JSON.parse(JSON.stringify(w));for(let x of [a,b])x.units.forEach((r,i)=>{r.vx=(i%3)-1;r.vy=((i*7)%5-2)/2;r.cd=1.5});
+    rtRun(a,600);rtRun(b,600);q(JSON.stringify(a)===JSON.stringify(b)&&a.tick===600,'600 ticks are not repeatable');
+    q(a.units.every(r=>r.cd===0&&r.x>=r.r-1e-9&&r.x<=a.W-r.r+1e-9&&r.y>=r.r-1e-9&&r.y<=a.H-r.r+1e-9),'units left the field or cooldowns did not run down');
+    // World and back leaves every soldier as he was.
+    rtSoldiersBack(w,t);q(JSON.stringify(t.units.map(u=>[u.id,u.n,u.x,u.y]))===before,'world and back changed the battle units');
+    w.tick=123;save();
+    return {bad,units:w.units.length};
+  });
+  await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));
+  const reload=await page.evaluate(()=>S.tactical?.rt?.tick===123&&S.tactical.rt.units.length>0);
+  await ctx.close();
+  console.log('    world units: '+res.units);
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(reload,'the world did not survive a reload');
+});
+
 // ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
 check('regiment battles', async () => {
   const { ctx, page, problems } = await openGame();
