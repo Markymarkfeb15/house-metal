@@ -508,10 +508,12 @@ check('soldier stats', async () => {
     q(dealt5>dealt1,'level 5 did not deal more damage: '+dealt5+' vs '+dealt1);
     q(taken5<taken1,'level 5 did not take less damage: '+taken5+' vs '+taken1);
     // Twenty duels from staggered starting health: the level 5 swordsman should win most.
-    let wins=0;
+    // Both duellists always strike from the same tile at the same tile, so terrain, support and facing are equal.
+    let tA={x:v.x-1,y:v.y},tB={x:v.x,y:v.y},wins=0;
+    const strikeAt=(att,def)=>Math.max(1,damage(t,{...att,x:tA.x,y:tA.y,facing:1},{...def,x:tB.x,y:tB.y,facing:3},{uncapped:true}));
     for(let i=0;i<20;i++){
-      let a={...u5,n:u5.max*(.8+.01*i)},b={...u1,n:u1.max,x:u5.x+1,y:u5.y,facing:3},turn=i%2;a.facing=1;
-      for(let step=0;step<200&&a.n>0&&b.n>0;step++){let [att,def]=turn?[b,a]:[a,b];def.n-=Math.max(1,damage(t,att,def,{uncapped:true}));turn^=1}
+      let a={...u5,n:u5.max*(.8+.01*i)},b={...u1,n:u1.max},turn=i%2;
+      for(let step=0;step<200&&a.n>0&&b.n>0;step++){if(turn)a.n-=strikeAt(b,a);else b.n-=strikeAt(a,b);turn^=1}
       if(a.n>0)wins++;
     }
     q(wins>=11,'level 5 won only '+wins+' of 20 duels');
