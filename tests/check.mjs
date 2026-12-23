@@ -1156,6 +1156,37 @@ check('real-time shots', async () => {
   }finally{await ctx.close()}
 });
 
+// ---------- Backlog #18, ticket 20b (v0.106.25). Battlefield art ----------
+check('real-time battlefield art', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const shots=[];
+    for(const terr of ['plains','forest','river']){
+      const r=await page.evaluate(async(terr)=>{
+        await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(terr+': '+msg)};
+        let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].terrain=terr;A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
+        let t=S.tactical;if(!t)return {bad:[terr+': no battle']};let w=rtPreview(t);w.paused=true;
+        q(JSON.stringify(rtWorldFrom(t).obstacles)===JSON.stringify(w.obstacles),'the layout is not the same when built twice');
+        let trees=w.obstacles.filter(o=>o.kind==='tree'),kinds=new Set(trees.map(o=>o.v));q(w.obstacles.length>=8,'only '+w.obstacles.length+' trees, rocks and props');
+        if(terr==='forest')q(trees.length>=10&&kinds.size>=3,'the woods have '+trees.length+' trees of '+kinds.size+' kinds');
+        if(terr==='river')q(w.zones.some(z=>z.kind==='river')&&w.zones.some(z=>z.kind==='ford'),'the river or its fords are missing');
+        q(w.units.every(u=>w.obstacles.every(o=>Math.hypot(o.x-u.x,o.y-u.y)>o.r+u.r)),'a tree or prop stands on a soldier');
+        if(t.brigand){let camp=w.obstacles.filter(o=>o.kind==='prop');q(camp.some(o=>o.p==='tent'),'the outlaw camp has no tents');q(camp.some(o=>o.p==='stakes'),'the outlaw camp has no palisade')}
+        // A soldier behind a tree shows through it.
+        let tree=trees[0]||w.obstacles[0],u=w.units.find(v=>v.side===0);if(tree&&u){let keep={x:u.x,y:u.y};u.x=tree.x;u.y=tree.y-1.5;q(tree.kind==='rock'||rtHidesUnit(w,tree),'a soldier behind a tree does not show through');Object.assign(u,keep)}
+        renderTactical();await hm.wait(150);let snap=JSON.stringify(w);rtCameraFit();rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing changed the world');
+        // The ground's colour follows the climate.
+        let g0=rtGroundCanvas(w,t),c0=g0.getContext('2d').getImageData(5,Math.floor(g0.height*.6),1,1).data;let w2={...w,art:{...w.art,climate:'tundra'}};let g1=rtGroundCanvas(w2,t),c1=g1.getContext('2d').getImageData(5,Math.floor(g1.height*.6),1,1).data;
+        q(c1[0]+c1[1]+c1[2]>c0[0]+c0[1]+c0[2]+60,'snowy ground is not lighter than '+(w.art?.climate||'?')+' ground');
+        return {bad,brigand:!!t.brigand,climate:w.art?.climate}},terr);
+      await saveShot(page,'rt-art-'+terr+'.png',problems);
+      await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});shots.push(r);
+    }
+    const bad=shots.flatMap(r=>r.bad);expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
+    return shots.map(r=>r.climate+(r.brigand?' camp':'')).join(', ')+': painted ground, woods of mixed trees, river and fords, camp props; screenshots tests/out/rt-art-*.png';
+  }finally{await ctx.close()}
+});
+
 // ---------- Backlog #18, ticket 13. Camera ----------
 check('real-time camera', async () => {
   const {ctx,page,problems}=await openGame();
