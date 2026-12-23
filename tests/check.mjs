@@ -826,6 +826,75 @@ check('real-time drawing', async () => {
   expect(timing.units>=50&&timing.fps>55,'50 units draw at only '+timing.fps.toFixed(0)+' frames a second');
 });
 
+// ---------- Backlog #18, ticket 21. Lord abilities ----------
+check('real-time abilities', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};localStorage.setItem('hm-realtime','1');
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
+    let t=S.tactical,w=rtPreview(t);w.paused=true;t.rtAbilityPreview=true;renderTactical();await hm.wait(100);
+    let lord=rtSideLord(w,0),mine=w.units.filter(u=>u.side===0&&u.kind==='soldier'),foes=w.units.filter(u=>u.side===1&&u.kind==='soldier');
+    q(lord&&mine.length>=2&&foes.length>=1,'the battle has no lord, soldiers or enemies');if(!lord||mine.length<2||!foes.length)return bad;
+    q(!document.getElementById('rtAbilities').hidden&&document.querySelectorAll('#rtAbilities button').length===4,'the four ability buttons are not shown');
+    lord.x=40;lord.y=37;mine.forEach((u,i)=>{u.x=36+i*1.6;u.y=40;u.state='idle'});foes.forEach((u,i)=>{u.x=80+i*2;u.y=37});
+    // Rally brings a fleeing soldier back and lifts everyone near the lord; then it waits out its cooldown.
+    let f=mine[0];f.state='flee';f.order={kind:'flee'};f.resolve=10;let r1=mine[1].resolve=50;
+    q(rtUseAbility('rally'),'Rally did not fire');q(f.state!=='flee'&&f.resolve>=RT_TUNING.rallyAt,'Rally did not bring the fleeing soldier back');q(mine[1].resolve>r1,'Rally did not lift resolve');
+    q(!rtUseAbility('rally'),'Rally fired again at once');let cd=rtAbilityCooldown(t,'rally');q(cd>0&&rtAbilityLeft(t,'rally')===cd,'Rally cooldown not set');
+    let tick0=w.tick;w.tick=tick0+cd-1;q(!rtAbilityReady(t,'rally'),'Rally ready too soon');w.tick=tick0+cd;q(rtAbilityReady(t,'rally'),'Rally not ready after its cooldown');w.tick=tick0;
+    // Charge: the selected soldiers run at the enemy faster and hit harder, until it runs out.
+    rtSelect(t,[mine[0].id,mine[1].id]);let base=rtStat(mine[0].type,'speed',mine[0]);
+    q(rtUseAbility('charge'),'Charge did not fire');q(mine[0].charging&&mine[0].order?.kind==='attack','Charge did not send the soldier at the enemy');
+    q(rtStat(mine[0].type,'speed',mine[0])>base*1.2,'Charge did not speed the soldier up');let foe=foes.find(v=>v.type!==1)||foes[0];if(foe.type!==1)q(rtChargeFactor(w,mine[0],foe)===RT_TUNING.charge,'Charge gives no bonus');
+    for(let k=0;k<Math.round(RT_ABILITY.charge.secs/RT_TICK);k++){w.tick++;rtAbilityTick(w)}q(!mine[0].charging,'Charge did not run out');q(!rtUseAbility('charge'),'Charge fired during its cooldown');
+    // Hold fast: the selected soldiers stand and take less damage for 15 seconds.
+    rtSelect(t,[mine[1].id]);q(rtUseAbility('hold'),'Hold fast did not fire');let h=mine[1];q(h.order?.kind==='hold','Hold fast did not hold');
+    let hp=h.hp=h.maxHp;rtApplyHit(w,foe,h,10,'melee');q(Math.abs(hp-h.hp-10*RT_ABILITY.hold.dmg)<.01,'Hold fast did not cut the damage ('+(hp-h.hp)+')');
+    w.tick+=Math.round(RT_ABILITY.hold.secs/RT_TICK);rtAbilityTick(w);hp=h.hp;rtApplyHit(w,foe,h,10,'melee');q(Math.abs(hp-h.hp-10)<.01,'Hold fast did not run out');
+    // Sound the retreat does what Retreat does.
+    let real=retreatTactical,called=0;retreatTactical=()=>{called++};try{q(rtUseAbility('retreat')&&called===1,'Sound the retreat did not retreat')}finally{retreatTactical=real}
+    // Higher Leadership shortens the cooldowns.
+    let hero=S.heroes[lord.hero],keep=hero.stats[4],at=n=>{hero.stats[4]=keep+(n-heroStats(hero)[4]);return rtAbilityCooldown(t,'rally')};
+    let c1=at(1),c5=at(5);hero.stats[4]=keep;q(bpLordLeadership(t,t.units.find(u=>u.side===0&&u.hero))>0,'no lord Leadership');q(c5<c1,'Leadership 5 cooldown '+c5+' is not shorter than Leadership 1 cooldown '+c1);
+    return bad});
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+});
+
+// ---------- Backlog #18, ticket 18. Siege engines as units ----------
+check('real-time engines', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const soldier=(id,side,x,y,type=0)=>({id,side,kind:'soldier',type,hero:null,level:1,stats:SOLDIER_BASE_STATS[type].slice(),hp:100,maxHp:100,xp:0,resolve:100,x,y,r:RT_RADIUS[type],face:side?Math.PI:0,vx:0,vy:0,state:'idle',order:{kind:'hold'},byPlayer:true,targetId:null,cd:0,path:null,spd:0,slot:null,ran:0,armor:0});
+    const world=(...us)=>{let w=rtNewWorld(7);w.fight=true;w.units.push(...us);return w};
+    // A catapult's stone hits two soldiers standing together.
+    let cat=rtEngineUnit(null,0,'catapult',20,37,0,0),a=soldier('b1',1,48,37),b=soldier('b2',1,49.2,37.6),w=world(cat,a,b),k=0;
+    while(!w.events.some(e=>e.kind==='stone')&&k++<400)rtStep(w);q(w.events.some(e=>e.kind==='stone'),'the catapult never threw');q(a.hp<a.maxHp&&b.hp<b.maxHp,'the stone did not hit both soldiers ('+a.hp+', '+b.hp+')');
+    // It never fires inside 12 m.
+    let cat2=rtEngineUnit(null,0,'catapult',20,37,0,1),c=soldier('c1',1,28,37);w=world(cat2,c);cat2.order={kind:'hold'};cat2.byPlayer=true;rtRun(w,200);q(!w.events.some(e=>e.kind==='throw'),'the catapult fired at a soldier 8 m away');
+    let cat3=rtEngineUnit(null,0,'catapult',20,37,0,2),d=soldier('d1',1,28,37);w=world(cat3,d);rtRun(w,400);let throws=w.events.filter(e=>e.kind==='throw');q(throws.every(e=>Math.hypot(e.x-e.x0,e.y-e.y0)>=RT_ENGINE.catapult.min-1e-6),'a catapult fired inside 12 m');q(throws.length>0,'the catapult did not back away to fire');
+    // A ram ignores soldiers and goes for the gate.
+    let ram=rtEngineUnit(null,0,'ram',20,37,0,3),e1=soldier('e1',1,23,38),gate={id:'gate-1',kind:'gate',side:1,x:40,y:37,r:1.5,hp:200,maxHp:200};w=world(ram,e1);w.structures=[gate];let x0=ram.x;rtRun(w,500);
+    q(!w.events.some(e=>e.kind==='hit'&&e.by===ram.id),'the ram attacked a soldier');q(ram.x>x0+10,'the ram did not move toward the gate');q(gate.hp<200&&w.events.some(e=>e.kind==='batter'),'the ram did not batter the gate');
+    // Arrows hardly hurt a ram; soldiers can wreck an engine.
+    let hp=ram.hp;rtApplyHit(w,e1,ram,20,'shot');q(hp-ram.hp<=20*RT_ENGINE.ram.arrow+1e-6,'an arrow hurt the ram fully');let cat4=rtEngineUnit(null,1,'catapult',30,37,Math.PI,4),f1=soldier('f1',0,28.5,37);f1.order={kind:'attack',targetId:cat4.id};f1.targetId=cat4.id;w=world(cat4,f1);rtRun(w,600);q(cat4.hp<=0,'a swordsman could not wreck a catapult');q(rtOutcome(w)===0,'a lone engine kept the battle going');
+    // A scorpion bolt hits every enemy along a short line.
+    let sc=rtEngineUnit(null,0,'scorpion',20,37,0,5),g1=soldier('g1',1,45,37),g2=soldier('g2',1,47.5,37);w=world(sc,g1,g2);k=0;while(!(g1.hp<100&&g2.hp<100)&&k++<200)rtStep(w);q(g1.hp<100&&g2.hp<100,'the scorpion bolt did not hit both soldiers in line');
+    // Engines take orders like soldiers.
+    let cat5=rtEngineUnit(null,0,'catapult',20,37,0,6);w=world(cat5);rtOrder(w,[cat5.id],{kind:'move',x:30,y:30});rtRun(w,200);q(Math.hypot(cat5.x-30,cat5.y-30)<3,'an ordered catapult did not move');
+    // A siege army's engines enter the field as rams and catapults; field battles bring none.
+    localStorage.setItem('hm-realtime','1');let A=S.armies.find(x=>x.owner===0&&x.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
+    t.engines=3;t.castle=0;q(!rtWorldFrom(t).units.some(u=>u.kind==='engine'),'engines joined a field battle');t.castle=2;let ws=rtWorldFrom(t),en=ws.units.filter(u=>u.kind==='engine');
+    q(en.filter(u=>u.engine==='ram').length===2&&en.filter(u=>u.engine==='catapult').length===1,'3 engines did not enter as 2 rams and 1 catapult');
+    // Drawn among the soldiers.
+    t.castle=0;let pw=rtPreview(t);pw.paused=true;let cx=pw.units.filter(u=>u.side===0).reduce((v,u)=>v+u.x,0)/Math.max(1,pw.units.filter(u=>u.side===0).length);[['ram',0],['catapult',1],['scorpion',2]].forEach(([kind,i])=>pw.units.push(rtEngineUnit(pw,0,kind,cx-6,30+i*5,0,10+i)));pw.units.find(u=>u.engine==='catapult').lastAct=pw.tick;
+    renderTactical();await hm.wait(200);rtCameraFit();rtZoomAt(t,2.2,...(()=>{let c=rtToScreen(cx-6,35,rtCamState(t).cam);return [c.x,c.y]})());rtDrawFrame(t,1);
+    return bad});
+  await saveShot(page,'rt-engines.png',problems);
+  await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+});
+
 // ---------- Backlog #18, ticket 15. A real battle from start to finish ----------
 check('real-time battle flow', async () => {
   const {ctx,page,problems}=await openGame();
@@ -837,7 +906,7 @@ check('real-time battle flow', async () => {
     // The first outlaw camp next to Mark has an objective (relief): it is still fought in real time. A walled castle keeps the grid.
     let target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL),t=await open(target);info.push(S.p[target].name+': '+(t.mission?.kind||'none')+(t.castle?' castle '+t.castle:''));
     let keep=t.castle;t.castle=2;q(!rtFieldBattle(t),'a walled castle would not keep the grid');t.castle=keep;
-    q(rtFieldBattle(t),'the battle next to Mark does not go real-time (objective '+(t.mission?.kind)+')');renderTactical();await hm.wait(100);q(document.getElementById('rtField').hidden,'the battlefield showed during deployment');
+    q(rtFieldBattle(t),'the battle next to Mark does not go real-time (objective '+(t.mission?.kind)+')');renderTactical();await hm.wait(100);q(/Defeat the enemy army/.test(document.getElementById('battleObjectiveBrief')?.textContent||'')&&!/relief|round \d/i.test(document.getElementById('battleObjectiveBrief')?.textContent||''),'the objective line does not say the real-time win (it says '+(document.getElementById('battleObjectiveBrief')?.textContent||'nothing')+')');q(document.getElementById('rtField').hidden,'the battlefield showed during deployment');
     document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);let w=t.rt,el=document.getElementById('rtField');
     q(w&&t.rtLive&&!el.hidden&&getComputedStyle(el).display!=='none','Begin battle did not start the live battle');q(document.querySelector('#tactical .battleEndTurn').hidden,'the grid\u2019s end-turn button still shows');q(!bpWatch.running,'the grid\u2019s battle plan loop runs alongside');
     if(!w)return {bad,info};let tick=w.tick;await hm.wait(600);q(w.tick>tick,'the live battle does not run');
@@ -898,6 +967,59 @@ check('real-time sprites', async () => {
   await saveShot(page,'rt-sprites.png',problems);
   await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+});
+
+// ---------- Backlog #18, ticket 16. Swings, hits, falls and bodies ----------
+check('real-time motion', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const result=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+      A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
+      // Use a genuine live open-field battle, even if this seed's first neighbour offers a special mission.
+      t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();
+      document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);
+      let w=t.rt;if(!w||!t.rtLive||t.deploying)return {bad:['the battle did not start live']};
+      rtSetSpeed(0);w.tick=100;w.events=[];
+      // A close fight with a cavalry runner, an actual melee hit/level-up, a shot hit, a soldier falling and an older body.
+      let mine=w.units.filter(u=>u.side===0&&u.kind==='soldier'),enemy=w.units.find(u=>u.side===1&&u.kind==='soldier')||w.units.find(u=>u.side===1);
+      if(mine.length<2||!enemy)return {bad:['not enough fighters for motion fixture']};
+      let a=mine[0],rider=mine[1],def=enemy;
+      Object.assign(a,{x:47,y:37,face:0,state:'fight',lastAct:w.tick,xp:SOLDIER_LEVEL_XP[1]-1,level:1});
+      Object.assign(rider,{x:44,y:33,face:0,type:3,state:'walk',vx:rtStat(3,'speed',rider),vy:0});
+      Object.assign(def,{x:49,y:37,face:Math.PI,hp:Math.max(def.hp,20),maxHp:Math.max(def.maxHp,20),state:'fight',left:false});
+      let fallen={...def,id:'motion-fallen',x:50,y:39,hp:1,state:'fight'},body={...def,id:'motion-body',x:47.5,y:40,hp:0,state:'dead',deadTick:w.tick-20};
+      w.units.push(fallen,body);w.units.filter(u=>![a,rider,def,fallen,body].includes(u)).forEach((u,i)=>{u.x=43+(i%3)*5;u.y=42+Math.floor(i/3)*2;u.vx=u.vy=0});
+      rtApplyHit(w,a,def,4,'melee');rtApplyHit(w,null,fallen,10,'shot');
+      q(w.events.some(e=>e.kind==='hit'&&e.how==='melee')&&w.events.some(e=>e.kind==='levelUp'),'the fixture did not create real engine events');
+      q(rtSpriteFrame(w,a)==='atk1'&&rtSpriteFrame(w,fallen)==='fall0'&&rtSpriteFrame(w,body)==='dead','strike, fall and body frames are wrong');
+      let motion=rtMotionPlan(w,1),l=motion.lunges.get(a.id),pos=rtMotionPosition({x:a.x,y:a.y,face:a.face},a,motion);
+      q(l&&l.x>0&&Math.abs(l.y)<1e-5&&pos.x>a.x&&a.x===47,'melee lunge is not a drawing-only step toward the victim');
+      q(motion.flashes.get(def.id)>0&&motion.flashes.get(fallen.id)>0,'hit flash missing');
+      q(motion.levels.has(a.id),'level-up flash missing');
+      q(motion.dust.length>=3&&motion.dust.every(d=>d.x<rider.x),'running cavalry dust must trail the rider');
+      q(motion.blood.length>=2,'hit splash missing');
+      let future=rtMotionPlan({...w,tick:w.tick+RT_MOTION.level+1},1);q(!future.lunges.size&&!future.flashes.size&&!future.levels.size&&!future.blood.length,'effects did not expire');
+      renderTactical();await hm.wait(200);
+      let el=document.getElementById('rtField'),st=rtCamState(t);rtZoomAt(t,1.8,el.clientWidth/2,el.clientHeight/2);let c=rtToScreen(47,37.7,st.cam);rtPanBy(t,el.clientWidth/2-c.x,el.clientHeight/2-c.y);
+      let snapshot=JSON.stringify(w),order=[],draw=rtDrawUnit;
+      try{rtDrawUnit=function(g,t,u,cam,pos,m){order.push(u.state==='dead');return draw(g,t,u,cam,pos,m)};rtDrawFrame(t,1)}finally{rtDrawUnit=draw}
+      q(order.length>2&&order.slice(0,2).every(Boolean)&&order.slice(2).every(v=>!v),'dead figures were not drawn below the living');
+      q(snapshot===JSON.stringify(w),'drawing changed the real-time world');
+      let b=document.getElementById('rtBloodToggle'),menu=b?.closest('details');q(!!menu&&!b.hidden,'Blood switch missing from battle View');
+      if(b&&menu){menu.open=true;q(b.getBoundingClientRect().height>=44,'Blood switch must be a 44px tap target');if(!rtBloodOn)b.click();rtDrawFrame(t,1);let withBlood=el.toDataURL();
+        b.click();rtDrawFrame(t,1);q(!rtBloodOn&&b.getAttribute('aria-pressed')==='false'&&localStorage.getItem('hm-rt-blood')==='off','Blood switch did not turn off and persist');
+        q(withBlood!==el.toDataURL(),'Blood off did not change the rendered splashes');b.click();menu.open=false;rtDrawFrame(t,1)}
+      q(snapshot===JSON.stringify(w),'visual option mutated combat state');
+      return {bad};
+    });
+    await saveShot(page,'rt-fight.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!result.bad.length,result.bad.join(' | '));
+    return 'melee lunge, hits, falls and grounded bodies, cavalry dust, optional blood and level-up; render leaves world unchanged';
+  }finally{await ctx.close()}
 });
 
 // ---------- Backlog #18, ticket 13. Camera ----------
