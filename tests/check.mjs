@@ -1096,6 +1096,66 @@ check('real-time animation', async () => {
   }finally{await ctx.close()}
 });
 
+// ---------- Backlog #18, ticket 17. Arrows, bolts and stones in flight ----------
+check('real-time shots', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+      A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
+      t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();
+      document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);
+      let w=t.rt;if(!w||!t.rtLive||t.deploying)return ['battle did not start live'];
+      rtSetSpeed(0);w.tick=100;w.events=[];w.shots=[];w.obstacles=[];w.zones=[];
+      let mine=w.units.filter(u=>u.side===0&&u.kind==='soldier'),them=w.units.filter(u=>u.side===1);
+      if(mine.length<2||!them.length)return ['not enough soldiers for the volley'];
+      let a=mine[0],b=mine[1],c={...a,id:'volley-mage'},def=them[0];
+      Object.assign(def,{x:52,y:37,hp:100,maxHp:100,state:'idle',left:false,targetId:null,order:null,cd:100});
+      for(let [u,type,x,y] of [[a,2,34,33],[b,2,34,39],[c,4,38,36]])Object.assign(u,{type,x,y,targetId:def.id,face:0,state:'idle',left:false,cd:0,stats:soldierStats(type,0,0)});
+      w.units.push(c);w.units.filter(u=>![a,b,c,def].includes(u)).forEach((u,i)=>{u.x=45+i%3*3;u.y=44+Math.floor(i/3)*2;u.targetId=null;u.order=null;u.cd=100;u.vx=u.vy=0});
+      rtCombat(w,null);q(w.shots.filter(s=>s.kind==='arrow').length===2&&w.shots.some(s=>s.kind==='bolt'),'archers and mage did not fire real engine shots');
+      const arrows=w.shots.filter(s=>s.kind==='arrow'),mage=w.shots.find(s=>s.kind==='bolt');if(!arrows.length||!mage)return bad;
+      arrows.forEach(s=>s.hit=0); // deterministic misses; the engine still resolves them and emits miss events.
+      let stone=rtEngineUnit(w,0,'catapult',27,29,0,0),scorpion=rtEngineUnit(w,0,'scorpion',30,45,0,1);
+      w.units.push(stone,scorpion);rtEngines(w,null);
+      q(w.shots.some(s=>s.splash)&&w.shots.some(s=>s.line),'siege engines did not fire');
+      let baseline=JSON.stringify(w);rtShotPlan(w,0);q(baseline===JSON.stringify(w),'tracking mutated the world');
+      let planned=rtShotPlan(w,1);q(planned.air.length===w.shots.length,'not every launched shot is drawn');
+      let pose=kind=>planned.air.find(s=>s.kind===kind),arrow=pose('arrow'),rock=pose('stone'),bolt=pose('scorpion'),magic=pose('mage');
+      q(!!arrow&&!!rock&&!!bolt&&!!magic,'shot kinds not distinguished');
+      if(arrow&&rock&&bolt){
+        q(rtShotPose(arrow,.5).h>rtShotPose(arrow,0).h&&rtShotPose(arrow,1).h===0,'arrow lacks an arc');
+        q(rtShotPose(rock,.5).h>rtShotPose(arrow,.5).h*2,'catapult stone does not arc high');
+        q(rtShotPose(bolt,.1).h===rtShotPose(bolt,.9).h,'scorpion bolt does not fly flat');
+      }
+      // First volley lands, a second volley takes flight while missed arrows remain embedded at their recorded target.
+      let land=Math.max(...arrows.map(s=>s.land),mage.land);while(w.tick<land){w.tick++;rtEngines(w,null);rtCombat(w,null);rtTrackShots(w)}
+      let impact=rtShotPlan(w,1);
+      q(impact.stuck.length===2&&impact.stuck.every(s=>s.x===52&&s.y===37),'missed arrows did not stick at the actual landing point');
+      q(impact.bursts.some(s=>s.kind==='mage'),'mage impact did not burst');
+      a.cd=b.cd=c.cd=0;rtCombat(w,null);rtTrackShots(w);w.tick+=2;
+      renderTactical();await hm.wait(150);let st=rtCamState(t),el=document.getElementById('rtField');st.prev=new Map();
+      rtZoomAt(t,1.8,el.clientWidth/2,el.clientHeight/2);let center=rtToScreen(43,37,st.cam);rtPanBy(t,el.clientWidth/2-center.x,el.clientHeight/2-center.y);
+      let snap=JSON.stringify(w),plan=rtShotPlan(w,1);q(plan.air.filter(s=>s.kind==='arrow').length===2,'second volley is not in flight');
+      rtDrawFrame(t,1);let drawn=el.toDataURL(),ground=rtDrawShotGround,shots=rtDrawShots;
+      try{rtDrawShotGround=()=>{};rtDrawShots=()=>{};rtDrawFrame(t,1);q(drawn!==el.toDataURL(),'projectile visuals produced no pixels on the actual battlefield')}finally{rtDrawShotGround=ground;rtDrawShots=shots;rtDrawFrame(t,1)}
+      q(snap===JSON.stringify(w),'drawing the volley changed battle state');
+      // Exercise the actual landing and expiry paths separately, then restore the screenshot's paused battle.
+      let copy=JSON.parse(JSON.stringify(w));rtTrackShots(copy);let stoneShot=copy.shots.find(s=>s.kind==='stone');
+      if(stoneShot){copy.tick=stoneShot.land;rtEngines(copy,null);let impact=rtShotPlan(copy,1);q(impact.bursts.some(s=>s.kind==='stone'&&s.x===stoneShot.x&&s.y===stoneShot.y),'stone did not burst into dirt at its actual impact')}
+      else q(false,'stone landed before the test could check it');
+      copy.tick+=RT_SHOT_VIEW.stuck+1;copy.shots=[];let old=rtShotPlan(copy,1);q(!old.air.length&&!old.stuck.length&&!old.bursts.length,'projectile effects did not expire');
+      return bad;
+    });
+    await saveShot(page,'rt-volley.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+    return 'live archer volley, missed arrows, mage impact, high stone and dirt, flat scorpion; drawing leaves world unchanged';
+  }finally{await ctx.close()}
+});
+
 // ---------- Backlog #18, ticket 13. Camera ----------
 check('real-time camera', async () => {
   const {ctx,page,problems}=await openGame();
