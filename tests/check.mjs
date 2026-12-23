@@ -794,6 +794,24 @@ check('real-time drawing', async () => {
   expect(timing.units>=50&&timing.fps>55,'50 units draw at only '+timing.fps.toFixed(0)+' frames a second');
 });
 
+check('real-time debug', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    window.__errs=[];window.addEventListener('error',e=>window.__errs.push('err '+e.message));
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);let t=S.tactical,w=rtPreview(t);w.paused=true;renderTactical();await hm.wait(500);
+    let out=[],el=document.getElementById('rtField'),st=rtCamState(t),g=el.getContext('2d');
+    out.push('canvas '+el.width+'x'+el.height+' client '+el.clientWidth+'x'+el.clientHeight+' dpr '+devicePixelRatio+' cam '+JSON.stringify(st.cam));
+    let n;try{n=rtDrawFrame(t,1);out.push('drawn '+n)}catch(e){out.push('THROW '+e.message+' | '+String(e.stack).split('\n').slice(0,4).join(' / '))}
+    for(let u of w.units){let p=rtToScreen(u.x,u.y,st.cam);out.push(u.id+' '+u.kind+' '+u.type+' '+(u.hero||'')+' at '+Math.round(p.x)+','+Math.round(p.y))}
+    for(let u of w.units){try{rtDrawUnit(g,t,u,st.cam,{x:u.x,y:u.y,face:u.face})}catch(e){out.push('unit '+u.id+' THROWS '+e.message)}}
+    try{rtDrawMinimap(g,t,st.cam);out.push('minimap ok '+JSON.stringify(rtMiniRect(w)))}catch(e){out.push('minimap THROWS '+e.message)}
+    let m=rtMiniRect(w),d=el.width/el.clientWidth,px=g.getImageData(Math.round((m.x-1)*d),Math.round((m.y+m.h/2)*d),1,1).data;out.push('border pixel '+[...px]);
+    try{let a=rtAtlas(0,0,0);out.push('atlas '+(a?a.width+'x'+a.height:'none'))}catch(e){out.push('atlas THROWS '+e.message)}
+    out.push('errors '+window.__errs.join(' | '));return out});
+  for(const l of res)console.log('    '+l);
+  await saveShot(page,'rt-debug.png',problems);await ctx.close();expect(!problems.length,problems.join(' | '));
+});
+
 // ---------- Backlog #18, ticket 15. A real battle from start to finish ----------
 check('real-time battle flow', async () => {
   const {ctx,page,problems}=await openGame();

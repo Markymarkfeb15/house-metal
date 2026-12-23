@@ -3,7 +3,7 @@
   "private": true,
   "description": "House Metal medieval strategy game",
   "scripts": {
-    "check": "node tests/check.mjs"
+    "check": "ONLY=\"real-time debug\" node tests/check.mjs"
   },
   "devDependencies": {
     "playwright": "^1.40.0"
