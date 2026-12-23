@@ -1022,6 +1022,45 @@ check('real-time motion', async () => {
   }finally{await ctx.close()}
 });
 
+// ---------- Backlog #18, v0.106.22. Mark's battle feedback: pause, pace, size, gold and level-ups ----------
+check('real-time feedback', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const result=await page.evaluate(async()=>{
+      localStorage.setItem('hm-battle-speed','2');localStorage.removeItem('hm-rt-speed');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+      A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
+      q(rtFieldBattle(t),'the outlaw camp next to Mark is not a real-time battle');renderTactical();await hm.wait(100);
+      document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);let w=t.rt;if(!w||!t.rtLive)return {bad:['the battle did not start live']};
+      // Real-time battles open at 1x even when the grid was set to 2x, and run at a slower pace.
+      q(w.speed===1,'the battle opened at '+w.speed+'x, not 1x');q(RT_FLOW.pace<1,'the battle pace was not slowed');q(RT_DRAW.art>=1.6,'soldiers are not drawn larger');
+      // A big Pause on the battlefield pauses and resumes, and the row's button says Pause or Resume.
+      let big=document.getElementById('rtPauseBig'),row=document.querySelector('#rtTools .rtPauseBtn');
+      q(big&&!big.hidden&&getComputedStyle(big).display!=='none','the big Pause button is not on the battlefield');
+      let r=big?.getBoundingClientRect(),f=document.getElementById('rtField').getBoundingClientRect();q(r&&r.height>=44&&r.width>=44,'the big Pause button is smaller than a 44px tap');q(r&&r.top>=f.top-1&&r.left>=f.left-1&&r.bottom<=f.bottom+1,'the big Pause button is not over the battlefield');
+      q(row&&row.textContent==='Pause','the Pause button in the row does not say Pause');
+      big.click();q(w.paused&&big.textContent==='Resume'&&row.textContent==='Resume','Pause did not pause or did not change to Resume');let tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused');
+      big.click();q(!w.paused&&big.textContent==='Pause','Resume did not resume');rtSetSpeed(0);
+      // Hurting an enemy pays battle gold, shows +N G over him and in the bar; a level-up of yours is counted.
+      let foe=w.units.find(u=>u.side===1&&u.kind==='soldier'&&rtFieldOn(u)),me=w.units.find(u=>u.side===0&&u.kind==='soldier'&&rtFieldOn(u));
+      if(!foe||!me)return {bad:[...bad,'no soldiers to test gold with']};
+      let gold0=S.gold,earned0=battleGoldEarned(t);w.paused=false;rtApplyHit(w,me,foe,Math.max(1,foe.hp-0.5),'melee');me.xp=SOLDIER_LEVEL_XP[1]-1;rtGainXP(w,me,5);
+      let lv=w.events.filter(e=>e.kind==='levelUp'&&e.id===me.id).pop();if(lv)lv.tick=w.tick+1;rtStep(w,t);w.paused=true;
+      q(battleGoldEarned(t)>earned0&&S.gold>gold0,'hurting an enemy paid no battle gold');
+      q((rtCamState(t).goldFx||[]).some(fx=>fx.id===foe.id&&fx.amount>0),'no +G shown over the enemy');
+      q((t.rtLevelUps||0)>=1,'the level-up was not counted');
+      q(/^Gold \+\d+ G · \d+ level ups?$/.test(rtRewardsText(t)),'the battle bar reads "'+rtRewardsText(t)+'"');
+      let before=battleGoldEarned(t);rtBattleRewards(w,t);q(battleGoldEarned(t)===before,'the same wound paid gold twice');
+      rtDrawFrame(t,1);return {bad};
+    });
+    await saveShot(page,'rt-feedback.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!result.bad.length,result.bad.join(' | '));
+    return 'opens at 1x at 70% pace, larger figures, big Pause and Resume, battle gold and level-ups shown';
+  }finally{await ctx.close()}
+});
+
 // ---------- Backlog #18, ticket 13. Camera ----------
 check('real-time camera', async () => {
   const {ctx,page,problems}=await openGame();
@@ -1069,7 +1108,7 @@ check('real-time camera', async () => {
 // ---------- Backlog #18, ticket 14. Select and command ----------
 check('real-time commands', async () => {
   const {ctx,page,problems}=await openGame();
-  await page.evaluate(async()=>{localStorage.setItem('hm-battle-speed','2');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);rtSetSpeed(0);renderTactical();await hm.wait(150);rtCameraFit()});
+  await page.evaluate(async()=>{localStorage.setItem('hm-battle-speed','1');localStorage.setItem('hm-rt-speed','2');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);rtSetSpeed(0);renderTactical();await hm.wait(150);rtCameraFit()});
   const res=await page.evaluate(async()=>{
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let t=S.tactical,w=t.rt,el=document.getElementById('rtField'),r=el.getBoundingClientRect(),st=rtCamState(t);
     const ev=(type,id,x,y,o={})=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,clientX:r.left+x,clientY:r.top+y,bubbles:true,isPrimary:id===1,pointerType:'touch',...o}));
@@ -1099,7 +1138,7 @@ check('real-time commands', async () => {
     // An empty tap with nothing selected does nothing; a tap on empty ground with a selection never selects an enemy.
     rtSelect(t,[foe.id].filter(()=>false));tap(10,10);q(rtSelection(t).size===0,'an empty tap selected something');
     // Pause, 1x, 2x.
-    btn('1x').click();q(!w.paused&&w.speed===1&&localStorage.getItem('hm-battle-speed')==='1','1x did not set the speed');q(!st.marks.some(m=>m.paused),'flags kept waiting after the battle went on');
+    btn('1x').click();q(!w.paused&&w.speed===1&&localStorage.getItem('hm-rt-speed')==='1','1x did not set the speed');q(!st.marks.some(m=>m.paused),'flags kept waiting after the battle went on');
     btn('2x').click();q(w.speed===2,'2x did not set the speed');let tick=w.tick;await hm.wait(400);q(w.tick>tick,'the battle did not run at 2x');
     btn('Pause').click();q(w.paused,'Pause did not pause');tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused');
     // The ordered soldier reaches and fights his target.
