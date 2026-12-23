@@ -4449,7 +4449,7 @@ function rtFieldShow(t){let el=document.getElementById('rtField'),pan=document.g
 // battle restored from a save opens paused. When one side is gone (or you retreat) every soldier's health and experience go back to the
 // battle units and the usual finish runs, so armies, levels, gold, bounties and the recap work as before.
 const RT_FLOW={saveEvery:50,endDelay:1200,keepTicks:300,keepKinds:['death','lordDown','levelUp','broken','rally','left']},rtSeenWorlds=new WeakSet(),rtFinishing=new WeakSet();
-function rtFieldBattle(t){return !!t&&rtBattle(t)&&!t.raid&&!(t.castle>0)&&(!t.mission||t.mission.kind==='standard')}
+function rtFieldBattle(t){return !!t&&rtBattle(t)&&!t.raid&&!(t.castle>=2)&&(!t.mission||t.mission.kind==='standard')}
 function rtLive(t){return !!t?.rt&&t.rtLive===true&&S.tactical===t}
 function rtStartBattle(t){if(!rtFieldBattle(t))return null;if(!t.rt)t.rt=rtWorldFrom(t);t.rtLive=true;t.rt.paused=false;rtSeenWorlds.add(t.rt);t.log.push('The battle begins in real time.');return t.rt}
 function rtEndBattle(t,delay=RT_FLOW.endDelay){let w=t?.rt;if(!w||rtFinishing.has(w))return;w.done=true;w.paused=true;rtFinishing.add(w);let out=rtOutcome(w);t.log.push(out===0?'The field is yours.':out===1?'Your army is beaten.':'The battle ends.');
