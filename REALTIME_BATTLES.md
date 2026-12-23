@@ -163,9 +163,9 @@ DONE WHEN:
 TICKET 2 of 30: Regiments become soldiers with stats and levels (large). The core change.
 BRANCH: rt-02-soldiers.
 DO:
-1. Every saved fighter is one soldier. Recruiting always makes a full soldier (maxHp 100). In old saves, a fighter with maxHp below 100 becomes a full soldier with the same share of health (hp = round(100 x hp / maxHp)), saved as schema 3.
+1. Every saved fighter is one soldier. Recruits keep today's maxHp, including the building, doctrine, culture and governor bonuses that make them tougher, so costs and bonuses don't change and no save conversion is needed. (Done this way in PR 69.)
 2. SOLDIER_BASE_STATS by type, as [Strength, Speed, Skill, Defense]: swordsmen 5,4,5,5; spearmen 4,4,4,6; archers 3,4,6,3; cavalry 6,8,4,5; battle mages 2,4,8,2; axemen 6,4,4,4; macemen 6,3,4,5. Ticket 6 tunes them.
-3. Levels: soldierLevel(xp) on the same kind of experience curve lords use, up to level 10. Each level adds 1 to the two main stats of the type (SOLDIER_GROWTH). soldierStats(r) = base + growth x (level - 1) + armor (armor is 0 until ticket 3). Keep r.xp as today and store r.level.
+3. Levels: soldierLevel(xp) on the same kind of experience curve lords use, up to level 10. Each level adds 1 to the two main stats of the type (SOLDIER_GROWTH). soldierStats(type, xp, armor) = base + growth x (level - 1), plus armor on Defense (soldierArmor(owner) returns 0 until ticket 3). Keep r.xp as today; level and stats are worked out from type and XP, not saved.
 4. Grid battles, runBattleSim and auto-resolve use each soldier's stats through the rules lords already use (statCombatValues and statCombatRules): Strength raises damage, Skill raises accuracy and ranged damage, Speed raises movement and initiative, Defense cuts damage taken. Levels replace the old veterancy bonus, so experience isn't counted twice.
 5. The battle result says when a soldier levels up, for example "A swordsman reached level 3".
 6. Check 'soldier stats': base stats per type; experience gives the right level; stats grow with level; a level 5 swordsman beats a level 1 swordsman in most of 20 seeded grid duels; every old-save fixture loads with as many soldiers as it had regiments; 20 seasons as Metal keep income and upkeep within 2% of before.
@@ -180,7 +180,7 @@ TICKET 3 of 30: The armory raises soldiers' Defense (medium). Needs ticket 2 mer
 BRANCH: rt-03-armory.
 DO:
 1. ARMORY_DEFENSE = [0,1,2,3,4,5,6] by Armory level (building index 4, p.b[4]). The best Armory your house owns sets the armor of all your soldiers, so an upgrade helps everyone at once. Rival houses get the same from their own armories.
-2. soldierStats adds that armor to Defense. The Grand Arsenal keeps its effect.
+2. Fill soldierArmor(owner) (ticket 2 left it returning 0) and use it in battle: veteranArmor(xp, type) is called from damage() for the defender, so pass the defender's house armor through to soldierArmorFactor(type, xp, armor), and show it in soldierStatText. The Grand Arsenal keeps its effect.
 3. The Armory's description says it also raises soldiers' Defense, and the soldier card shows it, for example "Defense 7 (armor +2, Armory II)".
 4. Check 'soldier armor': upgrading an Armory from II to III raises every soldier's Defense by 1 the same season, and a rival house's soldiers use its own armory.
 DONE WHEN:
