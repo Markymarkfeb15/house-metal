@@ -900,6 +900,59 @@ check('real-time sprites', async () => {
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
 });
 
+// ---------- Backlog #18, ticket 16. Swings, hits, falls and bodies ----------
+check('real-time motion', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const result=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+      A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
+      // Use a genuine live open-field battle, even if this seed's first neighbour offers a special mission.
+      t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();
+      document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);
+      let w=t.rt;if(!w||!t.rtLive||t.deploying)return {bad:['the battle did not start live']};
+      rtSetSpeed(0);w.tick=100;w.events=[];
+      // A close fight with a cavalry runner, an actual melee hit/level-up, a shot hit, a soldier falling and an older body.
+      let mine=w.units.filter(u=>u.side===0&&u.kind==='soldier'),enemy=w.units.find(u=>u.side===1&&u.kind==='soldier')||w.units.find(u=>u.side===1);
+      if(mine.length<2||!enemy)return {bad:['not enough fighters for motion fixture']};
+      let a=mine[0],rider=mine[1],def=enemy;
+      Object.assign(a,{x:47,y:37,face:0,state:'fight',lastAct:w.tick,xp:SOLDIER_LEVEL_XP[1]-1,level:1});
+      Object.assign(rider,{x:44,y:33,face:0,type:3,state:'walk',vx:rtStat(3,'speed',rider),vy:0});
+      Object.assign(def,{x:49,y:37,face:Math.PI,hp:Math.max(def.hp,20),maxHp:Math.max(def.maxHp,20),state:'fight',left:false});
+      let fallen={...def,id:'motion-fallen',x:50,y:39,hp:1,state:'fight'},body={...def,id:'motion-body',x:47.5,y:40,hp:0,state:'dead',deadTick:w.tick-20};
+      w.units.push(fallen,body);w.units.filter(u=>![a,rider,def,fallen,body].includes(u)).forEach((u,i)=>{u.x=43+(i%3)*5;u.y=42+Math.floor(i/3)*2;u.vx=u.vy=0});
+      rtApplyHit(w,a,def,4,'melee');rtApplyHit(w,null,fallen,10,'shot');
+      q(w.events.some(e=>e.kind==='hit'&&e.how==='melee')&&w.events.some(e=>e.kind==='levelUp'),'the fixture did not create real engine events');
+      q(rtSpriteFrame(w,a)==='atk1'&&rtSpriteFrame(w,fallen)==='fall0'&&rtSpriteFrame(w,body)==='dead','strike, fall and body frames are wrong');
+      let motion=rtMotionPlan(w,1),l=motion.lunges.get(a.id),pos=rtMotionPosition({x:a.x,y:a.y,face:a.face},a,motion);
+      q(l&&l.x>0&&Math.abs(l.y)<1e-5&&pos.x>a.x&&a.x===47,'melee lunge is not a drawing-only step toward the victim');
+      q(motion.flashes.get(def.id)>0&&motion.flashes.get(fallen.id)>0,'hit flash missing');
+      q(motion.levels.has(a.id),'level-up flash missing');
+      q(motion.dust.length>=3&&motion.dust.every(d=>d.x<rider.x),'running cavalry dust must trail the rider');
+      q(motion.blood.length>=2,'hit splash missing');
+      let future=rtMotionPlan({...w,tick:w.tick+RT_MOTION.level+1},1);q(!future.lunges.size&&!future.flashes.size&&!future.levels.size&&!future.blood.length,'effects did not expire');
+      renderTactical();await hm.wait(200);
+      let el=document.getElementById('rtField'),st=rtCamState(t);rtZoomAt(t,1.8,el.clientWidth/2,el.clientHeight/2);let c=rtToScreen(47,37.7,st.cam);rtPanBy(t,el.clientWidth/2-c.x,el.clientHeight/2-c.y);
+      let snapshot=JSON.stringify(w),order=[],draw=rtDrawUnit;
+      try{rtDrawUnit=function(g,t,u,cam,pos,m){order.push(u.state==='dead');return draw(g,t,u,cam,pos,m)};rtDrawFrame(t,1)}finally{rtDrawUnit=draw}
+      q(order.length>2&&order.slice(0,2).every(Boolean)&&order.slice(2).every(v=>!v),'dead figures were not drawn below the living');
+      q(snapshot===JSON.stringify(w),'drawing changed the real-time world');
+      let b=document.getElementById('rtBloodToggle'),menu=b?.closest('details');q(!!menu&&!b.hidden,'Blood switch missing from battle View');
+      if(b&&menu){menu.open=true;q(b.getBoundingClientRect().height>=44,'Blood switch must be a 44px tap target');if(!rtBloodOn)b.click();rtDrawFrame(t,1);let withBlood=el.toDataURL();
+        b.click();rtDrawFrame(t,1);q(!rtBloodOn&&b.getAttribute('aria-pressed')==='false'&&localStorage.getItem('hm-rt-blood')==='off','Blood switch did not turn off and persist');
+        q(withBlood!==el.toDataURL(),'Blood off did not change the rendered splashes');b.click();menu.open=false;rtDrawFrame(t,1)}
+      q(snapshot===JSON.stringify(w),'visual option mutated combat state');
+      return {bad};
+    });
+    await saveShot(page,'rt-fight.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!result.bad.length,result.bad.join(' | '));
+    return 'melee lunge, hits, falls and grounded bodies, cavalry dust, optional blood and level-up; render leaves world unchanged';
+  }finally{await ctx.close()}
+});
+
 // ---------- Backlog #18, ticket 13. Camera ----------
 check('real-time camera', async () => {
   const {ctx,page,problems}=await openGame();
