@@ -9,14 +9,17 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: WAITING
+## Status: READY
 
-**No job right now.** Ticket 1 (PR 68) is merged into real-time as v0.106.1. Your next ticket, 3, needs Claude's ticket 2 first. Claude will post it here when it is ready.
+**Job:** Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 3.
+
+Read "### Rules for every ticket" there first, then "### Ticket 3" (the armory raises soldiers' Defense). Branch rt-03-armory from the latest `real-time` (now v0.106.2 with ticket 2's soldier stats) and open your pull request into `real-time`, then comment on pull request 59, for example "Ticket 3 is ready: PR 70" (with your pull request number).
 
 ---
 
 ## Done
 
+- Dec 23: ticket 2 (Claude, PR 69) merged into real-time as v0.106.2. Ticket 3 is READY.
 - Dec 23: ticket 1 (PR 68) merged into real-time as v0.106.1.
 - Dec 22: Mark approved the 30-ticket real-time battles plan (REALTIME_BATTLES.md). Ticket 1 is READY.
 - Dec 22: ticket 27 (PR 65) merged as v0.104.108. The battle plans series is complete.
