@@ -776,6 +776,7 @@ check('real-time drawing', async () => {
     w.zones.push({kind:'forest',x:44,y:20,w:16,h:20},{kind:'road',x:0,y:58,w:100,h:4});for(let i=0;i<8;i++)w.obstacles.push({kind:i%4===3?'rock':i%3?'tree':'bush',x:46+(i%4)*4,y:24+Math.floor(i/4)*9,r:i%4===3?1:.6});
     renderTactical();await hm.wait(300);
     q(!field.hidden&&getComputedStyle(field).display!=='none'&&field.clientWidth>200&&field.clientHeight>150,'the battlefield canvas is not shown');
+    let fr=field.getBoundingClientRect();q(fr.left>=-1&&fr.right<=innerWidth+1,'the battlefield is wider than the screen ('+Math.round(fr.width)+' px on a '+innerWidth+' px screen)');
     q(pan.hidden||getComputedStyle(pan).display==='none','the grid still shows');
     let dpr=Math.min(RT_DRAW.maxDpr,window.devicePixelRatio||1);q(field.width===Math.round(field.clientWidth*dpr)&&field.height===Math.round(field.clientHeight*dpr),'the canvas does not match the screen\u2019s pixel ratio');
     let a=rtToScreen(10,10,{x:0,y:0,s:2,cx:0,cy:0}),b=rtToScreen(10,10,{x:0,y:0,s:2,cx:0,cy:0},1.8);q(a.x===20&&Math.abs(a.y-12)<1e-9&&Math.abs(b.y-(12-3.6))<1e-9,'rtToScreen does not squash depth or draw height upward');
@@ -811,7 +812,7 @@ check('real-time camera', async () => {
     const ev=(type,id,x,y)=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,clientX:r.left+x,clientY:r.top+y,bubbles:true,isPrimary:id===1,pointerType:'touch'}));
     // Drag pans and never taps.
     // The minimap is drawn in the top corner.
-    rtDrawFrame(t,1);let mr=rtMiniRect(t.rt),dpr=el.width/el.clientWidth,px=el.getContext('2d').getImageData(Math.round((mr.x+mr.w/2)*dpr),Math.round((mr.y+mr.h/2)*dpr),1,1).data;q(Math.abs(px[0]-0x6f)<40&&Math.abs(px[1]-0x80)<40&&Math.abs(px[2]-0x50)<40,'the minimap is not drawn (pixel '+[...px].join(',')+' at '+JSON.stringify(mr)+', canvas '+el.width+'x'+el.height+')');
+    rtDrawFrame(t,1);let mr=rtMiniRect(t.rt),dpr=el.width/el.clientWidth,px=el.getContext('2d').getImageData(Math.round((mr.x-1)*dpr),Math.round((mr.y+mr.h/2)*dpr),1,1).data,er=el.getBoundingClientRect();q(px[0]<60&&px[1]<60&&px[2]<60&&r.left+mr.x+mr.w<=innerWidth,'the minimap is not drawn on screen (frame pixel '+[...px].join(',')+' at '+JSON.stringify(mr)+', canvas '+Math.round(er.width)+' px wide on a '+innerWidth+' px screen)');
     // Drag away from the edge the view rests on.
     let x0=st.cam.x,dir=st.cam.x>t.rt.W/2?1:-1;ev('pointerdown',1,200,300);for(let k=1;k<=6;k++)ev('pointermove',1,200+dir*k*15,300);ev('pointerup',1,200+dir*90,300);
     q(Math.abs(st.cam.x-x0)>1,'a one-finger drag did not pan');q(taps===0,'a drag tapped the field');
