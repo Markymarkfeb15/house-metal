@@ -606,7 +606,8 @@ check('real-time world', async () => {
     return {bad,units:w.units.length};
   });
   await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));
-  const reload=await page.evaluate(()=>S.tactical?.rt?.tick===123&&S.tactical.rt.units.length>0);
+  // The battlefield's draw loop may already have moved the battle on after the reload.
+  const reload=await page.evaluate(()=>S.tactical?.rt?.tick>=123&&S.tactical.rt.units.length>0);
   await ctx.close();
   console.log('    world units: '+res.units);
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(reload,'the world did not survive a reload');
@@ -757,6 +758,40 @@ check('real-time AI', async () => {
   await ctx.close();
   console.log('    50 battles: all ended '+(res.ended===50)+', longest '+res.longest.toFixed(0)+' s, longest idle '+res.worst.toFixed(1)+' s, player won '+res.wins);
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
+// ---------- Backlog #18, ticket 11. The tilted overhead battlefield ----------
+check('real-time drawing', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    // With the setting off the grid shows as before.
+    localStorage.setItem('hm-realtime','0');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);
+    let field=document.getElementById('rtField'),pan=document.getElementById('battlePan');
+    q(field&&field.hidden&&!pan.hidden&&getComputedStyle(pan).display!=='none'&&document.querySelectorAll('#battleGrid > *').length>0,'with the setting off the grid is not shown as before');
+    S.tactical=null;closeDialog('tactical');
+    // With the setting on and a real-time world, the canvas replaces the grid.
+    localStorage.setItem('hm-realtime','1');A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);let t=S.tactical,w=rtPreview(t);
+    w.zones.push({kind:'forest',x:44,y:20,w:16,h:20},{kind:'road',x:0,y:58,w:100,h:4});for(let i=0;i<8;i++)w.obstacles.push({kind:i%4===3?'rock':i%3?'tree':'bush',x:46+(i%4)*4,y:24+Math.floor(i/4)*9,r:i%4===3?1:.6});
+    renderTactical();await hm.wait(300);
+    q(!field.hidden&&getComputedStyle(field).display!=='none'&&field.clientWidth>200&&field.clientHeight>150,'the battlefield canvas is not shown');
+    q(pan.hidden||getComputedStyle(pan).display==='none','the grid still shows');
+    let dpr=Math.min(RT_DRAW.maxDpr,window.devicePixelRatio||1);q(field.width===Math.round(field.clientWidth*dpr)&&field.height===Math.round(field.clientHeight*dpr),'the canvas does not match the screen\u2019s pixel ratio');
+    let a=rtToScreen(10,10,{x:0,y:0,s:2,cx:0,cy:0}),b=rtToScreen(10,10,{x:0,y:0,s:2,cx:0,cy:0},1.8);q(a.x===20&&Math.abs(a.y-12)<1e-9&&Math.abs(b.y-(12-3.6))<1e-9,'rtToScreen does not squash depth or draw height upward');
+    // The loop moves the battle on.
+    let tick=w.tick;await hm.wait(700);q(w.tick>tick,'the draw loop does not run the battle');
+    return {bad};
+  });
+  await saveShot(page,'rt-field.png',problems);
+  const timing=await page.evaluate(async()=>{
+    let t=S.tactical,w=t.rt,base=w.units.slice(),k=0;while(w.units.length<50){let u=JSON.parse(JSON.stringify(base[k%base.length]));u.id='copy'+k;u.x=Math.min(w.W-2,Math.max(2,u.x+((k*7)%13)-6));u.y=Math.min(w.H-2,Math.max(2,u.y+((k*11)%17)-8));w.units.push(u);k++}
+    w.paused=true;rtDrawFrame(t,1);let t0=performance.now(),n=120;for(let i=0;i<n;i++)rtDrawFrame(t,i/n);let ms=(performance.now()-t0)/n;w.paused=false;return {units:w.units.length,ms,fps:1000/ms}});
+  await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+  await ctx.close();
+  console.log('    '+timing.units+' units drawn at '+timing.fps.toFixed(0)+' frames a second ('+timing.ms.toFixed(1)+' ms a frame)');
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+  expect(timing.units>=50&&timing.fps>55,'50 units draw at only '+timing.fps.toFixed(0)+' frames a second');
 });
 
 // ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
