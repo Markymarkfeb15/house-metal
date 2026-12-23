@@ -4175,7 +4175,9 @@ function rtWorldFrom(t){
 // Backlog #18 (ticket 20b, part 1). The battlefield follows the same map the grid shows: its woods become forest with trees and bushes you walk
 // around, its hills become hills with a few rocks, its river runs where the grid's does as shallow water that slows you (deep water that only
 // fords cross comes with ticket 20, with the AI to match), with fords at the bridges, and open ground gets the odd
-// rock and bush. It uses its own noise, never the battle's dice, so the fighting rolls are unchanged. Ticket 20 adds the terrain rules.
+// rock and bush. It uses its own noise, never the battle's dice, so the fighting rolls are unchanged. Trees, rocks and props are scenery
+// (w.decor) for now: soldiers pass among them and woods and water slow them, and they turn see-through over a soldier. Ticket 20 makes some of
+// them solid obstacles, with the AI routing to match; the AI check showed that solid trees leave soldiers stuck without it.
 const RT_ART={treeKinds:4,clearUnit:1.5,clearProp:.6,clearCentre:2,plainRock:.1,plainBush:.14,
  pal:{temperate:{grass:'#7f9a55',dark:'#66823f',light:'#9cb067',dirt:'#a8946a',floor:'#4f6a3a',hill:'#8f9a62'},
   tundra:{grass:'#c9d4cf',dark:'#a9b8b0',light:'#e8eeea',dirt:'#9c958a',floor:'#7d8f78',hill:'#d6ddd8'},
@@ -4183,10 +4185,10 @@ const RT_ART={treeKinds:4,clearUnit:1.5,clearProp:.6,clearCentre:2,plainRock:.1,
   marsh:{grass:'#6d8550',dark:'#56703f',light:'#86995f',dirt:'#7a6a4c',floor:'#4a613c',hill:'#7f8b5c'}},
  terrainTint:{plains:0,forest:-.08,mountain:.06,river:0}};
 function rtClimate(t){try{let i=t?.target;if(i==null||typeof climateAt!=='function'||!geom?.centers?.[i])return 'temperate';let c=climateAt(i);return c==='tundra'?'tundra':c==='marsh'?'marsh':c==='temperate'?'temperate':'arid'}catch{return 'temperate'}}
-function rtLayoutFromGrid(w,t){if(!t||t.castle>=2||typeof battleTerrain!=='function'||!(battleWidth(t)>0))return 0;let bw=battleWidth(t),bh=battleHeight(t),sx=w.W/bw,sy=w.H/bh,rnd=rtNoise(((w.seed||1)*131+7)>>>0),n=0;
+function rtLayoutFromGrid(w,t){if(!t||t.castle>=2||typeof battleTerrain!=='function'||!(battleWidth(t)>0))return 0;w.decor=w.decor||[];let bw=battleWidth(t),bh=battleHeight(t),sx=w.W/bw,sy=w.H/bh,rnd=rtNoise(((w.seed||1)*131+7)>>>0),n=0;
  const centre=(x,y,r,c=RT_ART.clearCentre)=>{let cx=(Math.floor(x/sx)+.5)*sx,cy=(Math.floor(y/sy)+.5)*sy;return Math.hypot(x-cx,y-cy)>r+c};
- const clear=(x,y,r,c)=>centre(x,y,r,c)&&w.units.every(u=>Math.hypot(u.x-x,u.y-y)>u.r+r+RT_ART.clearUnit)&&w.obstacles.every(o=>Math.hypot(o.x-x,o.y-y)>o.r+r+RT_ART.clearProp);
- const add=(kind,x,y,r)=>{let v=Math.floor(rnd()*RT_ART.treeKinds);if(x<1.5||y<1.5||x>w.W-1.5||y>w.H-1.5||!clear(x,y,r))return false;w.obstacles.push({kind,x:rtR3(x),y:rtR3(y),r:rtR3(r),v});n++;return true};
+ const clear=(x,y,r,c)=>centre(x,y,r,c)&&w.units.every(u=>Math.hypot(u.x-x,u.y-y)>u.r+r+RT_ART.clearUnit)&&w.decor.every(o=>Math.hypot(o.x-x,o.y-y)>o.r+r+RT_ART.clearProp);
+ const add=(kind,x,y,r)=>{let v=Math.floor(rnd()*RT_ART.treeKinds);if(x<1.5||y<1.5||x>w.W-1.5||y>w.H-1.5||!clear(x,y,r))return false;w.decor.push({kind,x:rtR3(x),y:rtR3(y),r:rtR3(r),v});n++;return true};
  const zone=(kind,x,y,ww,hh)=>w.zones.push({kind,x:rtR3(x),y:rtR3(y),w:rtR3(ww),h:rtR3(hh)});
  for(let gy=0;gy<bh;gy++)for(let gx=0;gx<bw;gx++){let tr=battleTerrain(t.terrain,gx,gy),x0=gx*sx,y0=gy*sy,inside=()=>[x0+1+rnd()*(sx-2),y0+1+rnd()*(sy-2)];
   if(tr==='forest'){zone('forest',x0,y0,sx,sy);let k=4+Math.floor(rnd()*2);for(let i=0;i<k;i++){let kind=rnd()<.78?'tree':'bush',r=kind==='tree'?.55+rnd()*.35:.5+rnd()*.3;for(let tries=0;tries<4;tries++){let [x,y]=inside();if(add(kind,x,y,r))break}}}
@@ -4198,7 +4200,7 @@ function rtLayoutFromGrid(w,t){if(!t||t.castle>=2||typeof battleTerrain!=='funct
  // Ticket 20b, part 3: the places the grid marks get their buildings. An outlaw camp's barricades become tents behind a stake palisade with a
  // gap and a campfire; a farm becomes a crop field with a haystack; a hamlet a hut and a well; a ruin broken walls; a cairn a pile of stones.
  let marks=[];try{marks=t.layoutVersion>=6&&typeof provinceBattleProfile==='function'?provinceBattleProfile(t).landmarks||[]:[]}catch{marks=[]}
- const prop=(p,x0,y0,r)=>{let x=x0,y=y0,ok=false;for(let tries=0;tries<8&&!ok;tries++){if(tries){x=x0+(rnd()-.5)*sx*.8;y=y0+(rnd()-.5)*sy*.8}ok=x>=1.5&&y>=1.5&&x<=w.W-1.5&&y<=w.H-1.5&&clear(x,y,r,RT_ART.clearCentre*.5)}if(!ok)return false;w.obstacles.push({kind:'prop',p,x:rtR3(x),y:rtR3(y),r:rtR3(r),v:Math.floor(rnd()*4)});n++;return true};
+ const prop=(p,x0,y0,r)=>{let x=x0,y=y0,ok=false;for(let tries=0;tries<8&&!ok;tries++){if(tries){x=x0+(rnd()-.5)*sx*.8;y=y0+(rnd()-.5)*sy*.8}ok=x>=1.5&&y>=1.5&&x<=w.W-1.5&&y<=w.H-1.5&&clear(x,y,r,RT_ART.clearCentre*.5)}if(!ok)return false;w.decor.push({kind:'prop',p,x:rtR3(x),y:rtR3(y),r:rtR3(r),v:Math.floor(rnd()*4)});n++;return true};
  let fire=false;for(let m of marks){let cx=(m.x+.5)*sx,cy=(m.y+.5)*sy;
   if(m.kind==='barricade'){prop('tent',cx+(rnd()-.5)*2,cy-sy*.12,1.3);for(let i=-1;i<=1;i++)if(i!==0)prop('stakes',cx+i*sx*.3,cy+sy*.3,.55);if(!fire&&prop('fire',cx+sx*.32,cy-sy*.05,.6))fire=true}
   else if(m.kind==='farm'){zone('field',cx-sx*.42,cy-sy*.4,sx*.84,sy*.8);prop('hay',cx+sx*.36,cy+sy*.36,.75)}
@@ -4608,7 +4610,7 @@ function rtDrawFrame(t,alpha=1){let w=t?.rt,el=document.getElementById('rtField'
  if(el.width!==Math.round(cw*dpr)||el.height!==Math.round(ch*dpr)){el.width=Math.round(cw*dpr);el.height=Math.round(ch*dpr);st.cam=null}
  if(!st.cam){st.cam=rtOpeningCamera(w,cw,ch);st.s0=st.cam.s;st.sFit=rtFitCamera(w,cw,ch).s}rtFollowLord(t);let cam=st.cam;g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle='#2b3826';g.fillRect(0,0,cw,ch);
  let ground=rtGroundCanvas(w,t),o=rtToScreen(0,0,cam);g.drawImage(ground,o.x,o.y,w.W*cam.s,w.H*RT_DRAW.depth*cam.s);
- let motion=rtMotionPlan(w,alpha),shots=rtShotPlan(w,alpha),prev=st.prev||new Map(),items=[],bodies=[];rtDrawMotionGround(g,cam,motion);rtDrawShotGround(g,cam,shots);for(let ob of w.obstacles||[])items.push({y:ob.y,x:ob.x,ob});
+ let motion=rtMotionPlan(w,alpha),shots=rtShotPlan(w,alpha),prev=st.prev||new Map(),items=[],bodies=[];rtDrawMotionGround(g,cam,motion);rtDrawShotGround(g,cam,shots);for(let ob of w.obstacles||[])items.push({y:ob.y,x:ob.x,ob});for(let ob of w.decor||[])items.push({y:ob.y,x:ob.x,ob});
  for(let u of w.units){if(u.left)continue;if(u.state==='dead'){bodies.push(u);continue}let p=prev.get(u.id),a=Math.max(0,Math.min(1,alpha)),pos=p?{x:p[0]+(u.x-p[0])*a,y:p[1]+(u.y-p[1])*a,face:u.face}:{x:u.x,y:u.y,face:u.face};items.push({y:pos.y,x:pos.x,u,pos:rtMotionPosition(pos,u,motion)})}
  // Bodies and falling figures stay at their last world position, always beneath living figures.
  bodies.sort((a,b)=>a.y-b.y||a.x-b.x);for(let u of bodies)rtDrawUnit(g,t,u,cam,u,motion);
