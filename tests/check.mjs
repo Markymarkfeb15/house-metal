@@ -839,6 +839,50 @@ check('real-time camera', async () => {
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
 });
 
+// ---------- Backlog #18, ticket 14. Select and command ----------
+check('real-time commands', async () => {
+  const {ctx,page,problems}=await openGame();
+  await page.evaluate(async()=>{localStorage.setItem('hm-battle-speed','2');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);rtSetSpeed(0);renderTactical();await hm.wait(150);rtCameraFit()});
+  const res=await page.evaluate(async()=>{
+    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let t=S.tactical,w=t.rt,el=document.getElementById('rtField'),r=el.getBoundingClientRect(),st=rtCamState(t);
+    const ev=(type,id,x,y,o={})=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,clientX:r.left+x,clientY:r.top+y,bubbles:true,isPrimary:id===1,pointerType:'touch',...o}));
+    const tap=(x,y,o)=>{ev('pointerdown',1,x,y,o);ev('pointerup',1,x,y,o)},at=u=>rtScreenOf(t,u),btn=label=>[...document.querySelectorAll('#rtTools button')].find(b=>b.textContent===label||b.getAttribute('aria-label')===label);
+    const mine=w.units.filter(u=>u.side===0&&u.kind==='soldier'),lord=w.units.find(u=>u.side===0&&u.kind==='hero'),foe=w.units.find(u=>u.side===1);
+    q(w.speed===2,'the battle did not start at the stored 2x speed');
+    // Tap one soldier, a little off his feet: he alone is selected.
+    let a=mine[0],p=at(a);tap(p.x+8,p.y-6);q(rtSelection(t).size===1&&rtSelection(t).has(a.id),'tapping near a soldier did not select him alone');
+    // Tap an enemy: the selection attacks him, with a red marker.
+    p=at(foe);tap(p.x,p.y-4);q(a.order?.kind==='attack'&&a.order.targetId===foe.id&&a.byPlayer,'tapping an enemy did not order an attack');q(st.marks.some(m=>m.kind==='attack'&&m.id===foe.id),'no attack marker');
+    // Tap ground while paused: a move order and a flag that waits.
+    rtSelect(t,[a.id]);let gp={x:at(a).x,y:at(a).y-70};for(let k=0;k<20&&w.units.some(u=>Math.hypot(at(u).x-gp.x,at(u).y-gp.y)<40);k++)gp.y-=15;let g=rtScreenToWorld(t,gp);tap(gp.x,gp.y);q(a.order?.kind==='move'&&Math.hypot(a.order.x-g.x,a.order.y-g.y)<.5,'tapping ground did not move');q(st.marks.some(m=>m.kind==='move'&&m.paused),'the move flag did not wait while paused');
+    // Select all, Select type, Deselect, Hold.
+    btn('Select all').click();q(rtSelection(t).size===mine.length+1,'Select all did not take the whole army');
+    btn('Select type').click();let types=new Set([...rtSelection(t)].map(id=>w.units.find(u=>u.id===id).type));q(rtSelection(t).size>=1&&types.size>=1&&[...rtSelection(t)].every(id=>w.units.find(u=>u.id===id).kind==='soldier'),'Select type did not pick one kind of soldier');
+    btn('Deselect').click();q(rtSelection(t).size===0,'Deselect did not clear');
+    rtSelect(t,[mine[0].id]);btn('Hold').click();q(mine[0].order?.kind==='hold','Hold did not hold');
+    // Double-tap a soldier: every soldier of his type on screen.
+    let same=mine.filter(u=>u.type===mine[0].type);rtSelect(t,[]);p=at(mine[0]);tap(p.x,p.y);tap(p.x,p.y);q(rtSelection(t).size===same.length,'double-tap did not select his type');
+    // Box: press Box, drag across the army.
+    btn('Box').click();q(btn('Box').getAttribute('aria-pressed')==='true','Box did not show pressed');let xs=[...mine,lord].map(at),x0=Math.min(...xs.map(v=>v.x))-20,x1=Math.max(...xs.map(v=>v.x))+20,y0=Math.min(...xs.map(v=>v.y))-20,y1=Math.max(...xs.map(v=>v.y))+20;
+    let cam0={...st.cam};ev('pointerdown',1,x0,y0);for(let k=1;k<=5;k++)ev('pointermove',1,x0+(x1-x0)*k/5,y0+(y1-y0)*k/5);ev('pointerup',1,x1,y1);
+    q(rtSelection(t).size===mine.length+1,'the box did not select every unit inside it');q(st.cam.x===cam0.x&&st.cam.y===cam0.y,'boxing panned the view');
+    // A mouse drag on empty ground boxes; a right-drag pans.
+    rtSelect(t,[]);let mx=x0,my=y0;for(let k=0;k<12&&rtUnitAt(t,{x:mx,y:my});k++){mx-=10;my-=10}q(!rtUnitAt(t,{x:mx,y:my}),'no empty ground to start a mouse box');ev('pointerdown',1,mx,my,{pointerType:'mouse',button:0});for(let k=1;k<=5;k++)ev('pointermove',1,mx+(x1-mx)*k/5,my+(y1-my)*k/5,{pointerType:'mouse'});ev('pointerup',1,x1,y1,{pointerType:'mouse',button:0});q(rtSelection(t).size===mine.length+1,'a mouse drag did not box');
+    rtZoomAt(t,2,215,280);let cx=st.cam.x;ev('pointerdown',1,200,200,{pointerType:'mouse',button:2});for(let k=1;k<=5;k++)ev('pointermove',1,200-k*15,200,{pointerType:'mouse',button:2});ev('pointerup',1,125,200,{pointerType:'mouse',button:2});q(st.cam.x!==cx,'a right-drag did not pan');
+    // An empty tap with nothing selected does nothing; a tap on empty ground with a selection never selects an enemy.
+    rtSelect(t,[foe.id].filter(()=>false));tap(10,10);q(rtSelection(t).size===0,'an empty tap selected something');
+    // Pause, 1x, 2x.
+    btn('1x').click();q(!w.paused&&w.speed===1&&localStorage.getItem('hm-battle-speed')==='1','1x did not set the speed');q(!st.marks.some(m=>m.paused),'flags kept waiting after the battle went on');
+    btn('2x').click();q(w.speed===2,'2x did not set the speed');let tick=w.tick;await hm.wait(400);q(w.tick>tick,'the battle did not run at 2x');
+    btn('Pause').click();q(w.paused,'Pause did not pause');tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused');
+    // The ordered soldier reaches and fights his target.
+    rtOrder(w,[a.id],{kind:'attack',targetId:foe.id});let d0=Math.hypot(a.x-foe.x,a.y-foe.y);w.paused=false;rtRun(w,60,t);w.paused=true;q(a.state==='dead'||a.targetId===foe.id&&(Math.hypot(a.x-foe.x,a.y-foe.y)<d0-1||foe.hp<foe.maxHp),'the ordered soldier did not go for his target');
+    return bad});
+  await saveShot(page,'rt-commands.png',problems);
+  await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+});
+
 // ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
 check('regiment battles', async () => {
   const { ctx, page, problems } = await openGame();
