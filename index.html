@@ -8462,7 +8462,7 @@ function forecastOnce(seed=0){if(forecastBusy||!S||S.tactical||typeof marchAnima
  let out=null,globalsBefore=GAME_GLOBALS.map(readGlobal);forecastBusy=true;
  try{for(const k of quiet)if(typeof globalThis[k]==='function'){kept[k]=globalThis[k];globalThis[k]=()=>{}}
   if(typeof globalThis.drawAiSeed==='function'){kept.drawAiSeed=globalThis.drawAiSeed;globalThis.drawAiSeed=()=>seed}
-  proto.showModal=proto.show=function(){};Storage.prototype.setItem=function(){};let seed=S.turn*9301+49297;Math.random=()=>(seed=(seed*9301+49297)%233280)/233280;
+  proto.showModal=proto.show=function(){};Storage.prototype.setItem=function(){};let lcg=S.turn*9301+49297;Math.random=()=>(lcg=(lcg*9301+49297)%233280)/233280;
   let mine=new Set(copy.p.map((p,i)=>p.owner===0?i:-1).filter(i=>i>=0)),oldSieges=new Set(copy.sieges.map(z=>z.armyId+':'+z.target));
   S=copy;advance();
   if(S.turn!==real.turn+1)throw 0;
