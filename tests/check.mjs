@@ -826,6 +826,40 @@ check('real-time drawing', async () => {
   expect(timing.units>=50&&timing.fps>55,'50 units draw at only '+timing.fps.toFixed(0)+' frames a second');
 });
 
+// ---------- Backlog #18, ticket 21. Lord abilities ----------
+check('real-time abilities', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};localStorage.setItem('hm-realtime','1');
+    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
+    let t=S.tactical,w=rtPreview(t);w.paused=true;t.rtAbilityPreview=true;renderTactical();await hm.wait(100);
+    let lord=rtSideLord(w,0),mine=w.units.filter(u=>u.side===0&&u.kind==='soldier'),foes=w.units.filter(u=>u.side===1&&u.kind==='soldier');
+    q(lord&&mine.length>=2&&foes.length>=1,'the battle has no lord, soldiers or enemies');if(!lord||mine.length<2||!foes.length)return bad;
+    q(!document.getElementById('rtAbilities').hidden&&document.querySelectorAll('#rtAbilities button').length===4,'the four ability buttons are not shown');
+    lord.x=40;lord.y=37;mine.forEach((u,i)=>{u.x=36+i*1.6;u.y=40;u.state='idle'});foes.forEach((u,i)=>{u.x=80+i*2;u.y=37});
+    // Rally brings a fleeing soldier back and lifts everyone near the lord; then it waits out its cooldown.
+    let f=mine[0];f.state='flee';f.order={kind:'flee'};f.resolve=10;let r1=mine[1].resolve=50;
+    q(rtUseAbility('rally'),'Rally did not fire');q(f.state!=='flee'&&f.resolve>=RT_TUNING.rallyAt,'Rally did not bring the fleeing soldier back');q(mine[1].resolve>r1,'Rally did not lift resolve');
+    q(!rtUseAbility('rally'),'Rally fired again at once');let cd=rtAbilityCooldown(t,'rally');q(cd>0&&rtAbilityLeft(t,'rally')===cd,'Rally cooldown not set');
+    let tick0=w.tick;w.tick=tick0+cd-1;q(!rtAbilityReady(t,'rally'),'Rally ready too soon');w.tick=tick0+cd;q(rtAbilityReady(t,'rally'),'Rally not ready after its cooldown');w.tick=tick0;
+    // Charge: the selected soldiers run at the enemy faster and hit harder, until it runs out.
+    rtSelect(t,[mine[0].id,mine[1].id]);let base=rtStat(mine[0].type,'speed',mine[0]);
+    q(rtUseAbility('charge'),'Charge did not fire');q(mine[0].charging&&mine[0].order?.kind==='attack','Charge did not send the soldier at the enemy');
+    q(rtStat(mine[0].type,'speed',mine[0])>base*1.2,'Charge did not speed the soldier up');let foe=foes.find(v=>v.type!==1)||foes[0];if(foe.type!==1)q(rtChargeFactor(w,mine[0],foe)===RT_TUNING.charge,'Charge gives no bonus');
+    for(let k=0;k<Math.round(RT_ABILITY.charge.secs/RT_TICK);k++){w.tick++;rtAbilityTick(w)}q(!mine[0].charging,'Charge did not run out');q(!rtUseAbility('charge'),'Charge fired during its cooldown');
+    // Hold fast: the selected soldiers stand and take less damage for 15 seconds.
+    rtSelect(t,[mine[1].id]);q(rtUseAbility('hold'),'Hold fast did not fire');let h=mine[1];q(h.order?.kind==='hold','Hold fast did not hold');
+    let hp=h.hp=h.maxHp;rtApplyHit(w,foe,h,10,'melee');q(Math.abs(hp-h.hp-10*RT_ABILITY.hold.dmg)<.01,'Hold fast did not cut the damage ('+(hp-h.hp)+')');
+    w.tick+=Math.round(RT_ABILITY.hold.secs/RT_TICK);rtAbilityTick(w);hp=h.hp;rtApplyHit(w,foe,h,10,'melee');q(Math.abs(hp-h.hp-10)<.01,'Hold fast did not run out');
+    // Sound the retreat does what Retreat does.
+    let real=retreatTactical,called=0;retreatTactical=()=>{called++};try{q(rtUseAbility('retreat')&&called===1,'Sound the retreat did not retreat')}finally{retreatTactical=real}
+    // Higher Leadership shortens the cooldowns.
+    let hero=S.heroes[lord.hero],keep=hero.stats[4],at=n=>{hero.stats[4]=keep+(n-heroStats(hero)[4]);return rtAbilityCooldown(t,'rally')};
+    let c1=at(1),c5=at(5);hero.stats[4]=keep;q(bpLordLeadership(t,t.units.find(u=>u.side===0&&u.hero))>0,'no lord Leadership');q(c5<c1,'Leadership 5 cooldown '+c5+' is not shorter than Leadership 1 cooldown '+c1);
+    return bad});
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+});
+
 // ---------- Backlog #18, ticket 15. A real battle from start to finish ----------
 check('real-time battle flow', async () => {
   const {ctx,page,problems}=await openGame();
