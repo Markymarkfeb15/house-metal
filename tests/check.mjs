@@ -795,6 +795,50 @@ check('real-time drawing', async () => {
   expect(timing.units>=50&&timing.fps>55,'50 units draw at only '+timing.fps.toFixed(0)+' frames a second');
 });
 
+// ---------- Backlog #18, ticket 15. A real battle from start to finish ----------
+check('real-time battle flow', async () => {
+  const {ctx,page,problems}=await openGame();
+  const first=await page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');localStorage.setItem('hm-battle-speed','1');
+    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},info=[];let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),home=A.loc;
+    const open=async i=>{A.loc=home;A.mp=9;A.supply=100;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(150);return S.tactical};
+    const close=()=>{S.tactical=null;closeDialog('tactical')};
+    // Look for one open-field battle and one special battle among the neutral neighbours.
+    let field=null,special=null;for(let i of neighbors(home).filter(i=>S.p[i].owner===NEUTRAL)){let t=await open(i);if(!t)continue;info.push(S.p[i].name+': '+(t.mission?.kind||'none')+(t.castle?' castle '+t.castle:''));if(!field&&rtFieldBattle(t))field=i;else if(special==null&&!rtFieldBattle(t))special=i;close();if(field!=null&&special!=null)break}
+    // A special battle keeps the grid.
+    if(special!=null){let t=await open(special);document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);q(!t.rt&&!t.rtLive&&document.getElementById('rtField').hidden,'a special battle did not keep the grid');bpWatch.halt=true;await hm.wait(200);close()}
+    // An open-field battle (made one if no neighbour gives one) starts live on Begin battle.
+    let forced=field==null,t=await open(field??neighbors(home).find(i=>S.p[i].owner===NEUTRAL));if(forced){t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;info.push('no neighbour gave an open-field battle, so one was made')}
+    q(rtFieldBattle(t),'the battle is not an open-field battle');renderTactical();await hm.wait(100);q(document.getElementById('rtField').hidden,'the battlefield showed during deployment');
+    document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);let w=t.rt,el=document.getElementById('rtField');
+    q(w&&t.rtLive&&!el.hidden&&getComputedStyle(el).display!=='none','Begin battle did not start the live battle');q(document.querySelector('#tactical .battleEndTurn').hidden,'the grid\u2019s end-turn button still shows');q(!bpWatch.running,'the grid\u2019s battle plan loop runs alongside');
+    if(!w)return {bad,info};let tick=w.tick;await hm.wait(600);q(w.tick>tick,'the live battle does not run');
+    // One attack order from the player.
+    rtSetSpeed(0);rtCameraFit();let a=w.units.find(u=>u.side===0&&u.kind==='soldier'&&rtFieldOn(u)),foe=w.units.filter(u=>u.side===1&&rtFieldOn(u)).sort((x,y)=>Math.hypot(x.x-a.x,x.y-a.y)-Math.hypot(y.x-a.x,y.y-a.y))[0];
+    rtSelect(t,[a.id]);rtFieldTap(t,rtScreenOf(t,foe));q(a.order?.kind==='attack'&&a.order.targetId===foe.id,'the attack order did not take');
+    w.paused=false;rtRun(w,80,t);w.paused=true;save();return {bad,info,tick:w.tick,target:t.target}});
+  // Reload mid-battle: the same battle, at the same tick, paused.
+  await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));await page.evaluate(HELPERS);
+  const second=await page.evaluate(async want=>{
+    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};await hm.wait(400);let t=S.tactical,w=t?.rt;
+    q(w&&w.tick===want,'the reload did not resume at tick '+want+' (got '+(w?.tick)+')');if(!w)return {bad};
+    if(!document.getElementById('tactical').open)renderTactical();await hm.wait(200);
+    q(w.paused,'the battle did not resume paused');q(!document.getElementById('rtField').hidden,'the battlefield is not shown after the reload');let tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused after the reload');
+    // Play to the end with the AI.
+    rtSetSpeed(2);let guard=0;while(rtOutcome(w)==null&&guard++<80){rtRun(w,100,t);await hm.wait(0)}q(rtOutcome(w)!=null,'the battle never ended');
+    let A=S.armies.find(a=>a.id===t.armyId),won=rtOutcome(w)===0,survivors=w.units.filter(r=>r.side===0&&r.kind==='soldier'&&r.hp>0&&r.state!=='dead'&&!r.left).map(r=>{let u=t.units.find(v=>v.id===r.id);return {id:u?.regimentId,hp:r.hp,xp:r.xp}}),dead=w.units.filter(r=>r.side===0&&r.kind==='soldier'&&(r.hp<=0||r.state==='dead')).map(r=>t.units.find(v=>v.id===r.id)?.regimentId),gold=S.gold;
+    await hm.wait(RT_FLOW.endDelay+600);q(S.tactical==null,'the battle did not finish');
+    for(let sv of survivors){let r=regimentsOf(A).find(r=>r.id===sv.id);q(r&&Math.abs(r.hp-sv.hp)<.01,'soldier '+sv.id+' came back with '+(r?r.hp:'nothing')+' health, not '+sv.hp);q(r&&r.xp>=Math.min(100,Math.round(sv.xp))-1,'soldier '+sv.id+' lost experience ('+(r&&r.xp)+' < '+sv.xp+')')}
+    for(let id of dead)q(!regimentsOf(A).some(r=>r.id===id),'a fallen soldier is still in the army');
+    q(!won||S.gold>=gold,'victory paid nothing');
+    // Retreat during a live battle keeps the wounds taken so far.
+    let home=A.loc,i=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);if(i!=null){A.mp=9;A.supply=100;sel=home;selectedArmy=A.id;startTactical(i);await hm.wait(150);let t2=S.tactical;if(t2){t2.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t2.castle=0;document.querySelector('#tactical .battleEndTurn').click();await hm.wait(200);let w2=t2.rt;if(w2){let r=w2.units.find(u=>u.side===0&&u.kind==='soldier');r.hp=Math.max(1,r.maxHp*.5);let id=t2.units.find(v=>v.id===r.id)?.regimentId;finishTactical(false,true);await hm.wait(300);let back=regimentsOf(A).find(x=>x.id===id);q(S.tactical==null,'retreat did not end the battle');q(back&&Math.abs(back.hp-r.hp)<.01,'retreat did not keep the wounds taken')}else q(false,'the second battle did not start live')}}
+    return {bad,won,survivors:survivors.length,dead:dead.length,ticks:w.tick}},first.tick);
+  await ctx.close();
+  console.log('    '+first.info.join('; ')+' · '+(second.won?'won':'lost')+' in '+Math.round((second.ticks||0)/10)+' s, '+second.survivors+' survivors, '+second.dead+' fallen');
+  expect(!problems.length,problems.join(' | '));expect(!first.bad.length,first.bad.join(' | '));expect(!second.bad.length,second.bad.join(' | '));
+});
+
 // ---------- Backlog #18, ticket 12. Soldier sprites that face and step ----------
 check('real-time sprites', async () => {
   const {ctx,page,problems}=await openGame();
