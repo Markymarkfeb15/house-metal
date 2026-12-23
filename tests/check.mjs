@@ -2469,6 +2469,60 @@ check('troop reserves', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
+// ---------- Real-time ticket 4: rank and Leadership army limits ----------
+check('army limits', async () => {
+  const {ctx,page,problems}=await openGame();
+  let first=await page.evaluate(async()=>{
+    const bad=[];
+    await hm.newCampaign(0);
+    let ruler=playerLeader(),second=secondInCommand(),plain=Object.keys(playerRoster()).find(n=>n!==ruler&&n!==second);
+    let setLead=(n,lead)=>S.heroes[n].stats[4]+=lead-heroStats(S.heroes[n])[4];
+    setLead(plain,4);setLead(second,0);setLead(ruler,40);
+    if(armyLimit(S.heroes[plain])!==5||commandRegimentCap(plain)!==5)bad.push('plain lord with Leadership 4 must lead 5');
+    let five=Array.from({length:5},(_,i)=>({id:'test-'+i,type:0})),six=[...five,{id:'test-5',type:0}];
+    if(!regimentRosterAllowed(plain,[],five)||regimentRosterAllowed(plain,five,six))bad.push('plain lord must accept five but not six');
+    if(armyLimit(S.heroes[second])!==4)bad.push('second with Leadership 0 must lead 4');
+    if(commandRegimentCap(ruler)!==20)bad.push('great lord with Leadership 40 must cap at 20');
+    for(let rank=0;rank<3;rank++)if(armyLimit({officer:true,officerRank:rank})!==rank+1)bad.push('officer rank '+rank);
+    let slots=commandSlots(plain);
+    openRoyalPanel('Heroes');let button=document.getElementById('hero-'+plain).querySelector('button[onclick^="makeSecondInCommand"]');
+    if(!button||button.getBoundingClientRect().height<44)bad.push('missing or too small appointment button');
+    else button.click();
+    if(secondInCommand()!==plain||armyLimit(S.heroes[plain])!==6||armyLimit(S.heroes[second])!==3)bad.push('appointment did not move bonus');
+    if(commandSlots(plain)!==slots)bad.push('appointment changed type slots');
+    if(makeSecondInCommand(ruler)!==false)bad.push('great lord can be second');
+    S.tactical={};if(makeSecondInCommand(second)!==false)bad.push('can change appointment during a battle');S.tactical=null;
+    let rankText=document.getElementById('hero-'+plain).innerText;
+    if(!rankText.includes('Second in command'))bad.push('appointment not reflected on lord page');
+    let rival=rivalLordsOf(1),strong=rival[2];
+    for(let l of rival){l.attack=2;l.speed=2;l.skill=2;l.defense=2;l.leadership=0}strong.attack=30;
+    if(rivalSecondInCommand(1)!==strong||armyLimit(strong)!==4||armyLimit(rival[0])!==5||armyLimit(rival[1])!==3)bad.push('rival strongest non-ruler must be second');
+    // Legacy army beyond the new cap, including wounded and experienced fighters.
+    let a=lordArmy(second),p=S.p[a.loc],type=regimentsOf(a)[0].type;
+    while(regimentCount(a)<commandRegimentCap(second)+2)regimentAdd(a,type,100,61,23);
+    let roster=JSON.stringify(regimentsOf(a)),extra=regimentAdd(p,type,100,75,29);
+    if(regimentCanReceive(a,[extra]))bad.push('oversize army accepts new troops');
+    delete S.armyLimitVersion;save();
+    return {bad,plain,second,army:a.id,roster,extra:extra.id};
+  });
+  await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof armyLimit==='function'&&S.armyLimitVersion===1);
+  let next=await page.evaluate(first=>{
+    let bad=[],a=S.armies.find(a=>a.id===first.army),p=S.p[a.loc],extra=regimentsOf(p).find(r=>r.id===first.extra);
+    if(secondInCommand()!==first.plain)bad.push('appointment lost on reload');
+    if(JSON.stringify(regimentsOf(a))!==first.roster)bad.push('legacy oversize army changed on load');
+    let notices=S.log.filter(t=>t.startsWith('New army limits:')).length;
+    if(notices!==1)bad.push('legacy oversized army notice not shown exactly once');
+    if(!extra||regimentCanReceive(a,[extra]))bad.push('oversize army can accept troops after load');
+    armyLimitsMigration();if(S.log.filter(t=>t.startsWith('New army limits:')).length!==notices)bad.push('same migration repeated notice');
+    for(let r of regimentsOf(a).slice())if(r.type!==extra.type)regimentMove(a,p,r.id);
+    while(regimentCount(a)>=commandRegimentCap(first.second))regimentMove(a,p,regimentsOf(a).at(-1).id);
+    if(!regimentCanReceive(a,[extra]))bad.push('army cannot receive once below new cap');
+    return bad;
+  },first);
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!first.bad.length&&!next.length,[...first.bad,...next].join(' | '));
+  return '3/4/5 base, cap 20, appointment moves bonus, rival strongest, officers 1/2/3, legacy roster and notice';
+});
+
 // ---------- BP-06. Regiment limits and identity-preserving transfers ----------
 check('lord regiment cap and moves', async () => {
   const { ctx, page, problems } = await openGame();
@@ -2476,7 +2530,7 @@ check('lord regiment cap and moves', async () => {
     await hm.newCampaign(0);
     let a = lordArmy('Mark'), p = S.p[a.loc], k = regimentsOf(a)[0].type, bad=[];
     let cap=commandRegimentCap('Mark'),lead=heroStats(S.heroes.Mark)[4];
-    if(cap!==4+Math.floor(lead/2))bad.push('wrong Leadership cap');
+    if(cap!==Math.min(20,5+Math.floor(lead/2)))bad.push('wrong Leadership cap');
     // Keep legacy oversize armies unchanged, then fill a test roster to precisely the limit.
     let old=regimentsOf(a).slice();
     if(!regimentRosterAllowed('Mark',old,old))bad.push('existing army cannot retain its regiments');
