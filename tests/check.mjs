@@ -834,13 +834,10 @@ check('real-time battle flow', async () => {
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},info=[];let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),home=A.loc;
     const open=async i=>{A.loc=home;A.mp=9;A.supply=100;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(150);return S.tactical};
     const close=()=>{S.tactical=null;closeDialog('tactical')};
-    // Look for one open-field battle and one special battle among the neutral neighbours.
-    let field=null,special=null;for(let i of neighbors(home).filter(i=>S.p[i].owner===NEUTRAL)){let t=await open(i);if(!t)continue;info.push(S.p[i].name+': '+(t.mission?.kind||'none')+(t.castle?' castle '+t.castle:''));if(!field&&rtFieldBattle(t))field=i;else if(special==null&&!rtFieldBattle(t))special=i;close();if(field!=null&&special!=null)break}
-    // A special battle keeps the grid.
-    if(special!=null){let t=await open(special);document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);q(!t.rt&&!t.rtLive&&document.getElementById('rtField').hidden,'a special battle did not keep the grid');bpWatch.halt=true;await hm.wait(200);close()}
-    // An open-field battle (made one if no neighbour gives one) starts live on Begin battle.
-    let forced=field==null,t=await open(field??neighbors(home).find(i=>S.p[i].owner===NEUTRAL));if(forced){t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;info.push('no neighbour gave an open-field battle, so one was made')}
-    q(rtFieldBattle(t),'the battle is not an open-field battle');renderTactical();await hm.wait(100);q(document.getElementById('rtField').hidden,'the battlefield showed during deployment');
+    // The first outlaw camp next to Mark has an objective (relief): it is still fought in real time. A walled castle keeps the grid.
+    let target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL),t=await open(target);info.push(S.p[target].name+': '+(t.mission?.kind||'none')+(t.castle?' castle '+t.castle:''));
+    let keep=t.castle;t.castle=2;q(!rtFieldBattle(t),'a walled castle would not keep the grid');t.castle=keep;
+    q(rtFieldBattle(t),'the battle next to Mark does not go real-time (objective '+(t.mission?.kind)+')');renderTactical();await hm.wait(100);q(document.getElementById('rtField').hidden,'the battlefield showed during deployment');
     document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);let w=t.rt,el=document.getElementById('rtField');
     q(w&&t.rtLive&&!el.hidden&&getComputedStyle(el).display!=='none','Begin battle did not start the live battle');q(document.querySelector('#tactical .battleEndTurn').hidden,'the grid\u2019s end-turn button still shows');q(!bpWatch.running,'the grid\u2019s battle plan loop runs alongside');
     if(!w)return {bad,info};let tick=w.tick;await hm.wait(600);q(w.tick>tick,'the live battle does not run');
