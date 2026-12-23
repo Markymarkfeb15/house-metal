@@ -575,6 +575,37 @@ check('soldier armor', async () => {
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
 });
 
+// ---------- Backlog #18, ticket 6. Rival armies, garrisons and the economy at the new sizes ----------
+check('soldier economy', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok&&bad.length<12)bad.push(msg)};
+    // However many come, at most 25 a side take the field.
+    let A=S.armies.find(a=>a.owner===0),b=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost);
+    if(A&&b){let target=neighbors(A.loc)[0];b.loc=target;b.attachedTo=null;hm.fixtureRoster(A,unitNames.map((n,k)=>k===0?unitSize[0]*30:0));hm.fixtureRoster(b,unitNames.map((n,k)=>k===0?unitSize[0]*30:0));
+      let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:A.id,enemyArmyId:b.id,target,origin:A.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(A),enemyBeforeWeight:forceWeight(b),round:1,terrain:'plains',castle:0,units:[],log:[],seed:5};
+      offensiveHero(t,A);battleSetup(t);prepareBattleVeterans(t);t.rtVersion=1;let w=rtWorldFrom(t);q([0,1].every(side=>w.units.filter(u=>u.side===side).length<=25),'more than 25 a side took the field: '+[0,1].map(side=>w.units.filter(u=>u.side===side).length).join(' v '));S.tactical=null}
+    // Levels matter, but one veteran does not beat five recruits.
+    let duel=(xp,many,seed)=>{let a=S.armies.find(a=>a.owner===0),e=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];e.loc=target;e.attachedTo=null;hm.fixtureRoster(a,unitNames.map((n,k)=>k===0?unitSize[0]:0),[xp]);hm.fixtureRoster(e,unitNames.map((n,k)=>k===0?unitSize[0]*many:0));
+      let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:e.id,target,origin:a.loc,enemyHouse:houses[e.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(e),round:1,terrain:'plains',castle:0,units:[],log:[],seed};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.units=t.units.filter(u=>!u.hero);t.rtVersion=1;let w=rtPreview(t);w.units.filter(u=>u.side===0).forEach(u=>{u.x=45;u.y=37});w.units.filter(u=>u.side===1).forEach((u,i)=>{u.x=55;u.y=33+i*2});rtEngageAll(w);let k=0;while(rtOutcome(w)==null&&k++<3000)rtStep(w,t);let won=rtOutcome(w)===0;S.tactical=null;return won};
+    let vsFive=[1,2,3].filter(seed=>duel(100,5,seed)).length,vsOne=[1,2,3].filter(seed=>duel(100,1,seed)).length;
+    q(vsFive===0,'a level 10 swordsman beat five recruits '+vsFive+' of 3 times');q(vsOne===3,'a level 10 swordsman lost to one recruit '+(3-vsOne)+' of 3 times');
+    await hm.newCampaign(0);
+    // A seeded 60-season Hard campaign with the player at peace: rival armies stay within their lords' limits, garrisons and camps stay small.
+    S.difficulty='hard';for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';drawAiSeed=()=>(S.turn*7907+13)%99991+1;render=()=>{};
+    let maxArmy=0,maxGarrison=0,maxSide=0,sides=0,over25=0,errs=[];
+    for(let k=0;k<60;k++){errs.push(...await hm.seasons(1));
+      for(let a of S.armies.filter(a=>a.owner>0)){let n=regimentCount(a);maxArmy=Math.max(maxArmy,n);q(n<=Math.min(20,holderCap(a)),'season '+S.turn+': '+a.name+' has '+n+' soldiers (limit '+holderCap(a)+')')}
+      S.p.forEach((p,i)=>{if(p.owner===0)return;let n=regimentsOf(p).length;maxGarrison=Math.max(maxGarrison,n);q(n<=garrisonCap(p),'season '+S.turn+': '+p.name+' garrison has '+n+' soldiers (limit '+garrisonCap(p)+')');
+        if((p.b?.[0]||0)<2){let side=n+defenders(i).reduce((v,a)=>v+regimentCount(a),0);sides++;if(side>25)over25++;maxSide=Math.max(maxSide,side)}})}
+    q(!errs.length,errs.slice(0,3).join(' | '));q(over25/Math.max(1,sides)<.01,'field-battle defenders went past 25 in '+over25+' of '+sides+' province-seasons');
+    return {bad,maxArmy,maxGarrison,maxSide,over25,sides}});
+  await ctx.close();
+  console.log('    60 seasons: largest rival army '+res.maxArmy+', largest garrison '+res.maxGarrison+', largest field-battle defence '+res.maxSide+' ('+res.over25+' of '+res.sides+' province-seasons over 25)');
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
 // ---------- Backlog #18, ticket 7. Soldiers on an open field (no drawing yet) ----------
 check('real-time world', async () => {
   const {ctx,page,problems}=await openGame();
