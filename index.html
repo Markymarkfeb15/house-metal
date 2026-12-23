@@ -4143,7 +4143,7 @@ function rtWorldFrom(t){
  return w}
 function rtStep(w){if(!w||w.paused)return w;w.tick++;for(let u of w.units){if(u.state==='dead')continue;u.cd=Math.max(0,Math.round((u.cd-RT_TICK)*1000)/1000);if(u.vx||u.vy){u.x=Math.max(u.r,Math.min(w.W-u.r,Math.round((u.x+u.vx*RT_TICK)*1000)/1000));u.y=Math.max(u.r,Math.min(w.H-u.r,Math.round((u.y+u.vy*RT_TICK)*1000)/1000))}}return w}
 function rtRun(w,maxTicks=1){for(let i=0;i<maxTicks&&w&&!w.paused;i++)rtStep(w);return w}
-function rtSoldiersBack(w,t){if(!w||!t)return;for(let r of w.units){let u=t.units.find(v=>v.id===r.id);if(!u)continue;u.n=Math.max(0,Math.min(u.max,Math.round(r.hp*1000)/1000));if(r.state==='dead'||r.hp<=0)u.n=0;if(r.state==='flee'&&r.left)u.routed=true;if(!u.hero&&Number.isFinite(r.xp)&&r.xp>(u.veteranXP||0)){u.combatVeteranEarned=(u.combatVeteranEarned||0)+(r.xp-(u.veteranXP||0));u.veteranXP=r.xp}}}
+function rtSoldiersBack(w,t){if(!w||!t)return;for(let r of w.units){let u=t.units.find(v=>v.id===r.id);if(!u)continue;if(r.hp!==u.n)u.n=Math.max(0,Math.min(Number.isFinite(u.max)?Math.max(u.max,u.n):r.hp,r.hp));if(r.state==='dead'||r.hp<=0)u.n=0;if(r.state==='flee'&&r.left)u.routed=true;if(!u.hero&&Number.isFinite(r.xp)&&r.xp>(u.veteranXP||0)){u.combatVeteranEarned=(u.combatVeteranEarned||0)+(r.xp-(u.veteranXP||0));u.veteranXP=r.xp}}}
 function rtPreview(t){if(!t||!rtBattle(t))return null;t.rt=rtWorldFrom(t);return t.rt}
 function bpPlanBattle(t){return t?.planVersion>=1}
 function bpFighterBattle(t){return t?.fighterVersion>=1}
