@@ -703,13 +703,59 @@ check('real-time fighting', async () => {
     let m=rtNewWorld(2),mk=(id,side,x,y)=>({id,side,kind:'soldier',type:0,hero:null,level:1,stats:soldierStats(0,0),hp:100,maxHp:100,xp:0,resolve:30,x,y,r:.8,face:side?Math.PI:0,vx:0,vy:0,state:'idle',order:null,targetId:null,path:null,spd:0,slot:null,ran:0,armor:0,cd:0});
     m.fight=true;m.units.push(mk('p',0,50,37),mk('f',0,51,38),mk('e',1,80,37));m.units[1].hp=1;rtApplyHit(m,m.units[2],m.units[1],5,'melee');rtStep(m);
     q(m.units[0].state==='flee'&&m.events.some(e=>e.kind==='broken'),'a soldier at low resolve did not break when his friend fell');
-    rtRun(m,400);q(m.units[0].left||m.units[0].state==='idle','the broken soldier neither left the field nor rallied');
+    rtRun(m,400);q(m.units[0].left||m.events.some(e=>e.kind==='rally'&&e.id==='p'),'the broken soldier neither left the field nor rallied');
     S=JSON.parse(base);
     return {bad,grid,real,spears,knights,duels,ups,secs,rows};
   });
   await ctx.close();
   console.log('    stronger wins '+res.real+'/20 real time, '+res.grid+'/20 grid; spears '+res.spears+'/5, knights '+res.knights+'/5, level 5 '+res.duels+'/10; 10 v 10: '+res.secs.map(x=>x.toFixed(0)).join(', ')+' s');
   console.log('    pairs (grid/real time): '+res.rows.join(' | '));
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+});
+
+// ---------- Backlog #18, ticket 10. Armies that think ----------
+check('real-time AI', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);
+    const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const types=[0,1,2,5,3,6,4],roster=(n,offset)=>{let counts=unitNames.map(()=>0);for(let j=0;j<n;j++){let k=types[(j+offset)%types.length];counts[k]+=unitSize[k]}return counts};
+    const battle=(seed,wa,wb,terrain='plains')=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
+      hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;
+      let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
+    // Fifty seeded battles with no orders from the player: all end within 240 seconds, nobody stands idle for 30 seconds with an enemy in sight,
+    // and archers and mages never close in for melee.
+    let ended=0,longest=0,worst=0,who='',slotted=0,wins=0;
+    for(let seed=1;seed<=50;seed++){const weak=3+seed%5,extra=Math.floor((seed-1)/5)%4;let t=battle(seed,roster(weak+(seed%2?extra:0),seed%7),roster(weak+(seed%2?0:extra),(seed+3)%7),['plains','forest','mountain','river'][seed%4]),w=rtPreview(t);
+      let still=new Map(),last=new Map(w.units.map(u=>[u.id,[u.x,u.y]]));
+      while(w.tick<2400&&rtOutcome(w)==null){rtStep(w,t);for(let u of w.units){if(!rtFieldOn(u)||u.state==='flee'){still.set(u.id,0);continue}if(rtStat(u.type,'range',u)&&u.slot)slotted++;let [x,y]=last.get(u.id),moved=Math.hypot(u.x-x,u.y-y)>.02,acted=w.tick-(u.lastAct??-1e9)<=Math.ceil(rtStat(u.type,'interval',u)/RT_TICK)+1,seen=rtEnemiesInSight(w,u).length>0,s=!moved&&!acted&&seen?(still.get(u.id)||0)+1:0;still.set(u.id,s);if(s>worst){worst=s;who=seed+' '+u.id+' '+(u.ai?.role||'')}last.set(u.id,[u.x,u.y])}}
+      if(rtOutcome(w)!=null)ended++;if(rtOutcome(w)===0)wins++;longest=Math.max(longest,w.tick*RT_TICK)}
+    q(ended===50,'only '+ended+' of 50 battles ended within 240 seconds');
+    q(worst*RT_TICK<=30,'a unit stood still '+(worst*RT_TICK).toFixed(1)+' s with an enemy in sight ('+who+')');
+    q(slotted===0,'archers or mages walked in to melee');
+    // Roles: the enemy's roles come from tacticalTeamPlan, the player's from his battle plan.
+    let t=battle(7,roster(7,0),roster(7,2)),w=rtPreview(t);rtRun(w,21,t);
+    q(w.units.filter(u=>u.side===1).every(u=>u.ai&&u.ai.role),'enemy units have no role');
+    q(w.units.filter(u=>u.side===0&&u.kind==='soldier').every(u=>u.ai?.role===rtJobRole(w,t,u).role),'player units do not follow their plan jobs');
+    q(w.units.some(u=>u.side===0&&u.kind==='hero'&&u.ai?.role==='command'),'the lord has no command role');
+    // A player's order is kept until done; then the soldier fights whatever is near.
+    t=battle(8,roster(6,0),roster(6,2));w=rtPreview(t);let mine=w.units.find(u=>u.side===0&&u.kind==='soldier'&&!rtStat(u.type,'range',u));rtOrder(w,[mine.id],{kind:'move',x:mine.x,y:mine.y<37?6:69});
+    rtRun(w,40,t);q(mine.order?.kind==='move'||Math.abs(mine.y-(mine.y<37?6:69))<3,'the AI overrode the player\u2019s order');
+    rtRun(w,400,t);q(!mine.byPlayer&&(mine.order?.kind==='attack'||mine.state==='dead'),'after the order the soldier did not go back to fighting');
+    // A guard holding ground does not wander more than its leash.
+    t=battle(9,roster(5,0),roster(6,2));let g=bpPlanUnits(t).find(u=>BP_MELEE.includes(u.type)&&u.type!==3),spot={x:2,y:Math.floor(battleHeight(t)/2)};t.playerPlan.jobs[g.id]={job:'hold',target:spot,round:null,byHand:true};w=rtPreview(t);
+    let gu=w.units.find(u=>u.id===g.id),gp=rtTileToMetres(w,t,spot),far=0,there=false;for(let k=0;k<900&&rtOutcome(w)==null;k++){rtStep(w,t);let d=Math.hypot(gu.x-gp.x,gu.y-gp.y);if(d<=3)there=true;if(rtFieldOn(gu)&&there)far=Math.max(far,d)}
+    q(there,'the guard never reached his ground');
+    q(far<=RT_AI.guardLeash+4,'a guard wandered '+far.toFixed(1)+' m from his ground');
+    // A badly hurt soldier far from his friends does not charge alone.
+    t=battle(10,roster(4,0),roster(4,2));w=rtPreview(t);let hurt=w.units.find(u=>u.side===0&&u.kind==='soldier'&&!rtStat(u.type,'range',u));hurt.hp=hurt.maxHp*.2;hurt.x=50;hurt.y=37;for(let v of w.units)if(v.side===0&&v!==hurt){v.x=8;v.y=37+(w.units.indexOf(v)%5)*2}for(let v of w.units)if(v.side===1){v.x=92}
+    rtRun(w,21,t);q(!(hurt.order?.kind==='attack'),'a hurt soldier alone charged the enemy');
+    S=JSON.parse(base);
+    return {bad,ended,longest,worst:worst*RT_TICK,wins};
+  });
+  await ctx.close();
+  console.log('    50 battles: all ended '+(res.ended===50)+', longest '+res.longest.toFixed(0)+' s, longest idle '+res.worst.toFixed(1)+' s, player won '+res.wins);
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
 });
 
