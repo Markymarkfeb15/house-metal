@@ -1223,6 +1223,7 @@ check('real-time terrain', async () => {
     let bad=results.flatMap(r=>r.bad);expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
     return 'all four province terrains walked across by foot and cavalry without crossing deep water or solid scenery; hills, woodland and ford bonuses';
   }finally{await ctx.close()}
+});
 
 // ---------- Backlog #18, ticket 26. Auto-resolve on the real-time engine ----------
 check('real-time auto-resolve', async () => {
