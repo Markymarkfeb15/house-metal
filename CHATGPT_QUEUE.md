@@ -11,13 +11,10 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 27 (Master Orrin's lessons for real time).
+Pull request 111 (ticket 27, Master Orrin's lessons, v0.106.34) needs a fix on its own branch `rt-27-lessons`, then a comment on pull request 59 as usual.
 
-- Branch from `real-time` (not main) as `rt-27-lessons`, and open the pull request into `real-time`.
-- Version: v0.106.34 (meta tag, the V0.106.x badge and `const version=`). v0.106.32 is your ticket 24, merged; v0.106.33 is Claude's moving water and shadows, landing first.
-- The lessons cover what's built now: setting up on the battlefield (ticket 25), stances and group formations (ticket 22), lord abilities, terrain (solid woods, fords, hills), and that castles and raids are real-time too.
-- Campaign screens say "troops", never "soldier"; inside a battle "soldier" is fine.
-- When the pull request is ready, comment on pull request 59 as usual.
+- GitHub CI fails one check, `real-time lessons`: "Orrin stopped pointing at Read troop stats: Read these stats, then tap Read troop stats on the troop card. ... after 4 taps". Every other check passed.
+- Keep the version v0.106.34. Push new commits to the same branch (no new pull request).
 
 ---
 
