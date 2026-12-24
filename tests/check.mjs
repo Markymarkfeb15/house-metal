@@ -3508,8 +3508,11 @@ check('regiment recruitment bonuses', async () => {
     // Rival full-batch orders use the same culture/resource/doctrine/specialization ceiling.
     let q=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0);q.b=[6,1,1,3,1,4,3,1];q.resource='horses';q.specialization='Military';q.branch='Sword';
     let offer=recruitRegimentSpec(q,3),holder={...regimentEmpty(),owner:q.owner};
+    let purse=S.rivalTreasury[q.owner];
     rivalRecruitHealth(holder,q,unitNames.map((_,k)=>k===3?recruitHealth(k,weightFromHealth(offer.maxHp,k))*2:0));
-    check(regimentCount(holder)===2&&regimentsOf(holder).every(r=>Math.abs(r.maxHp-offer.maxHp)<=1&&r.hp===r.maxHp),'rival full typed orders did not use the same enlarged max HP');
+    check(regimentCount(holder)===2&&regimentsOf(holder).every(r=>Math.abs(r.maxHp-offer.maxHp*(specialOf(r)?(specialOf(r).rule==='plate'?SPECIAL_RULES.plateHealth:SPECIAL_RULES.health):1))<=1&&r.hp===r.maxHp),'rival full typed orders did not use the same enlarged max HP');
+    // A rival's house special is the only troop with more health than the order, and is paid for on top of it.
+    let elites=specialCount(regimentsOf(holder));check(S.rivalTreasury[q.owner]===purse-elites*unitCosts[3],'a rival special unit was not paid for');
     return {bad};
   });
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
@@ -5066,6 +5069,57 @@ check('campaign walks follow the roads', async () => {
       let bare=null,sea=null;for(let i=0;i<S.p.length&&!(bare&&sea);i++)for(let j of neighbors(i)){if(seaCrossing(i,j))sea=sea||[i,j];else if(!roadHas(i,j))bare=bare||[i,j]}for(let [n,e] of [['roadless',bare],['sea',sea]])if(e){let w=roadJourney(geom.centers[e[0]],geom.centers[e[1]],e);q(w.length>=2&&w.every(p=>Number.isFinite(p.x)&&Number.isFinite(p.y))&&Math.hypot(w[w.length-1].x-geom.centers[e[1]].x,w[w.length-1].y-geom.centers[e[1]].y)<.1,'the '+n+' walk is broken')}
       return {bad,ms:Math.round(pace.ms),points:full.length}});
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));return 'three provinces along '+res.points+' road points in '+(res.ms/1000).toFixed(1)+' s, same cost';
+  }finally{await ctx.close()}
+});
+
+check('house special units', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},R=SPECIAL_RULES;for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';
+      q(HOUSE_SPECIAL.length===NEUTRAL&&new Set(HOUSE_SPECIAL.map(s=>s.key)).size===NEUTRAL&&new Set(HOUSE_SPECIAL.map(s=>s.name)).size===NEUTRAL&&new Set(HOUSE_SPECIAL.map(s=>s.rule)).size===NEUTRAL,'not one special unit with its own rule for every house');
+      q(HOUSE_SPECIAL.every(s=>unitNames[s.type]&&s.text&&s.one),'a special unit has no type or text');
+      // Training one: Barracks II, double price, a season longer, a quarter more health, two for the house and two more for each castle town.
+      sel=playerCapital();let p=S.p[sel],s=houseSpecial(0),cost=unitCosts[s.type]*2;p.b[0]=6;p.b[3]=1;S.gold=10000;render();q(!specialAllowed(p),'it can be trained without Barracks II');
+      p.b[unitReq[s.type]]=Math.max(1,p.b[unitReq[s.type]]);p.b[3]=3;p.b[4]=Math.max(1,p.b[4]);let gold=S.gold,plain=recruitRegimentSpec(p,s.type).maxHp;recruitSpecial();let job=p.training[p.training.length-1];
+      q(gold-S.gold===cost&&specialCost(0)===cost,'the price is not double');q(job?.regiment?.special===0&&job.regiment.maxHp===Math.round(plain*R.health)&&job.left===recruitDuration(p,s.type)+1,'the order is wrong: '+JSON.stringify(job));
+      let caps=S.p.filter((x,i)=>x.owner===0&&isCapital(i)).length;q(specialHouseCap(0)===2+2*caps,'the house limit is wrong');for(let k=0;k<20;k++){p.training.length=Math.min(p.training.length,1);if(specialHouseCount(0)>=specialHouseCap(0))break;regimentAdd(p,s.type,100).special=0;recruitSpecial()}q(!specialAllowed(p)&&specialHouseCount(0)===specialHouseCap(0),'the house limit does not hold');
+      let row=specialRecruitRow(p);q(row.includes(s.name)&&row.includes(cost+' G')&&!/soldier/i.test(row),'the training row is wrong');
+      p.regiments=p.regiments.filter(r=>r.special==null);p.training=[job];job.left=1;bad.push(...await hm.seasons(1));p=S.p[playerCapital()];let made=S.p[playerCapital()].regiments.find(r=>r.special===0);q(made&&made.maxHp===Math.round(plain*R.health),'the trained troop did not keep its unit');if(!made)return {bad};
+      q(regimentPay(made)>regimentPay({...made,special:undefined})*1.49,'its pay is not half as much again');q(regimentLabel(made).startsWith(s.name)&&campaignRegimentCard(made).includes('★ '+s.one),'its name is not shown');
+      q(JSON.parse(JSON.stringify(S)).p[playerCapital()].regiments.some(r=>r.special===0),'a save loses it');
+      // Three for each lord.
+      let four=[0,1,2,3].map(k=>({id:'t'+k,type:s.type,special:0}));q(!regimentRosterAllowed('Mark',four.slice(0,3),four)&&!regimentRosterAllowed('Mark',[],four)&&regimentRosterAllowed('Mark',[],four.slice(0,3)),'a lord can lead more than three');
+      // Rivals train theirs, pay for them and keep to the same limits.
+      let cap=S.p.findIndex((x,i)=>x.owner===1&&isCapital(i)),rp=S.p[cap],hs=houseSpecial(1);rp.b[3]=3;S.rivalTreasury[1]=5000;let n=0;for(let k=0;k<40;k++){let r=regimentAdd(rp,hs.type,100);if(rivalSpecialTraining(rp,rp,r))n++}q(n>0&&specialHouseCount(1)===specialHouseCap(1)&&S.rivalTreasury[1]===5000-n*unitCosts[hs.type],'rivals do not train theirs ('+n+' of '+specialHouseCap(1)+', '+S.rivalTreasury[1]+' G left)');q(rp.regiments.filter(r=>r.special!=null).every(r=>r.special===actualHouseId(1)&&r.type===hs.type),'a rival trained someone else\u2019s unit');
+      // In battle he is the same man with one more in every stat, and brings his unit with him.
+      S.relations[1]='War';let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===1&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;S.p[target].owner=1;S.p[target].castle=0;let z=()=>unitNames.map(()=>0),ra=z(),rb=z();ra[5]=4*unitSize[5];ra[1]=2*unitSize[1];rb[3]=3*unitSize[3];rb[2]=3*unitSize[2];hm.fixtureRoster(a,ra);hm.fixtureRoster(b,rb);let mine=a.regiments.find(r=>r.type===5);mine.special=0;b.regiments.find(r=>r.type===3).special=1;
+      localStorage.setItem('hm-realtime','1');sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(100);let t=S.tactical,w=rtPreview(t);w.paused=true;let g=w.units.find(u=>u.special===0),c=w.units.find(u=>u.special===1),plainAxe=w.units.find(u=>u.side===0&&u.type===5&&u.special==null),spear=w.units.find(u=>u.side===0&&u.type===1),bow=w.units.find(u=>u.side===1&&u.type===2);
+      if(!g||!c||!plainAxe||!spear||!bow)return {bad:[...bad,'the special units are not on the field']};q(g.stats.every((v,k)=>v===plainAxe.stats[k]+1),'his stats are not one higher');q(w.hasSpecial&&rtArmyName(g)==='★ Iron Guard','he is not named on the field');
+      // Every rule, one by one, on copies of two men.
+      const as=(u,key,o={})=>{let i=HOUSE_SPECIAL.findIndex(s=>s.key===key);return {...u,special:i,type:HOUSE_SPECIAL[i].type,...o}},P=plainAxe,E={...bow,x:P.x+5,y:P.y},none=x=>({...x,special:undefined});
+      let guard=as(P,'metal',{x:10,y:10,face:0});q(rtSpecialDamage({...E,x:12,y:10},guard)===R.front&&rtSpecialDamage({...E,x:8,y:10},guard)===1,'Iron Guard: front');
+      let kn=as(E,'crimson',{ran:99});q(rtSpecialDamage(kn,P)===R.charge&&rtSpecialDamage(kn,spear)===1&&rtSpecialDamage({...kn,ran:0},P)===1,'Crimson Knights: charge');
+      q(Math.abs(rtStat(2,'range',as(E,'raven'))/rtStat(2,'range',none(bow))-R.range)<1e-9,'Blackfeather Marksmen: range');
+      let W=(...us)=>({tick:100,units:us,events:[],hasSpecial:true,zones:[]}),at=(u,id,x,side=0)=>({...u,id,x,y:20,side,state:'idle',r:.4,left:false});
+      let f=at(as(P,'frost'),'f',20),near=at(none(P),'n',23),far=at(none(P),'far',40);q(rtSpecialShot(W(f,near,far),near,10)===rtR3(10*R.shield)&&rtSpecialShot(W(f,near,far),far,10)===10,'Frost Shieldguard: shield');
+      q(rtSpecialShot(W(at(as(P,'sun'),'s',20)),as(P,'sun'),10)===5,'Golden Cataphracts: plate');
+      let br=at(as(bow,'thorn'),'b',30,1),hit=at(none(P),'h',20);let ww=W(br,hit);rtSpecialHit(ww,br,hit,5,'shot');let slow=rtStat(5,'speed',hit);ww.tick+=31;rtSpecialUnitsTick(ww);q(Math.abs(slow/rtStat(5,'speed',hit)-R.slow)<1e-9,'Briar Longbows: slow');
+      let em=at(as(bow,'dragon'),'e',30,1),v1=at(none(P),'v1',20),v2=at(none(P),'v2',22),v3=at(none(P),'v3',40),hp=v2.hp;ww=W(em,v1,v2,v3);rtSpecialHit(ww,em,v1,10,'shot');q(v2.hp<hp&&v3.hp===hp,'Ember Archmages: fire');
+      let mo=at(as(P,'moon'),'m',20),hurt=at(none(P),'u',24);hurt.hp=hurt.maxHp*.5;ww=W(mo,hurt);ww.tick=110;rtSpecialUnitsTick(ww);q(hurt.hp>hurt.maxHp*.5,'Moonweavers: mend');for(let k=0;k<200;k++)rtSpecialUnitsTick(ww);q(hurt.hp<=hurt.maxHp*R.mendTo+.01,'Moonweavers heal without end');
+      let wolf=as(P,'wolf');q(rtStat(5,'interval',{...wolf,hp:wolf.maxHp*.2})<rtStat(5,'interval',{...wolf,hp:wolf.maxHp})*.7,'Wolf Berserkers: fury');
+      let st=as(bow,'stone');q(rtStat(2,'interval',{...st,still:4})<rtStat(2,'interval',{...st,still:0}),'Stoneward Archers: rooted');
+      let arm={...P,kind:'soldier',armor:6,stats:P.stats.map((v,k)=>k===3?v+6:v)};q(rtStatEdge(as(P,'char'),arm)>rtStatEdge(none(P),arm)&&rtStatEdge(as(bow,'vein'),arm)>rtStatEdge(none(bow),arm),'Cinder Mauls and Copperhand Crossbows: armor');
+      q(rtSpecialDamage(as(bow,'vein'),P)===R.bolt&&rtStat(2,'interval',as(bow,'vein'))>rtStat(2,'interval',none(bow)),'Copperhand Crossbows: bolt');
+      let sh=at(as(P,'ashborne'),'s',40,1),eye=at(none(P),'y',20);sh.veiled=true;ww=W(sh,eye);q(rtNearestEnemy(ww,eye,60)===null&&rtStanceEnemy(ww,eye)===null&&!rtEnemiesInSight(ww,eye).length&&rtHidden(ww,sh),'Shadowblades: seen from afar');sh.x=26;q(rtNearestEnemy(ww,eye,60)===sh&&!rtHidden(ww,sh)&&rtSpecialDamage(sh,eye)===R.veil,'Shadowblades: not seen close by');rtSpecialHit(ww,sh,eye,5,'melee');q(!sh.veiled&&rtSpecialDamage(sh,eye)===1,'Shadowblades: still veiled after striking');
+      let fist=at(as(P,'shade'),'i',20),foe=at(none(P),'o',21,1);foe.cd=0;ww=W(fist,foe);rtSpecialHit(ww,fist,foe,5,'melee');rtSpecialHit(ww,fist,foe,5,'melee');let two=!!foe.stunUntil;rtSpecialHit(ww,fist,foe,5,'melee');q(!two&&foe.stunUntil>ww.tick&&foe.cd>=R.stun,'Iron Fist Brawlers: stun');
+      // The Royal Blades keep the men around them from running.
+      let army=S.tactical;const nerve=on=>{let W2=JSON.parse(JSON.stringify(w));W2.paused=false;let us=W2.units.filter(u=>u.side===0&&u.kind==='soldier');for(let u of us){u.x=30;u.y=30+us.indexOf(u);u.special=undefined;u.resolve=1;u.state='idle'}us[0].resolve=100;if(on)us[0].special=9;W2.hasSpecial=on;W2.tick=100;rtMorale(W2);return us.filter(u=>u.state!=='flee').length};q(nerve(true)>nerve(false),'Royal Blades: steady ('+nerve(true)+' against '+nerve(false)+')');
+      // A picture with the star over their heads, and a whole battle after which the troop is still what it was.
+      renderTactical();rtDrawFrame(t,1);let stc=rtCamState(t);g.x=50;g.y=37;plainAxe.x=52.5;plainAxe.y=37.5;stc.cam.s=stc.s0*2;stc.cam.x=51;stc.cam.y=36;rtDrawFrame(t,1);return {bad,n}});
+    await saveShot(page,'art-special-units.png',problems);
+    const after=await page.evaluate(()=>{let t=S.tactical,w=rtPreview(t),bad=[];w.paused=false;while(w.tick<3000&&rtOutcome(w)==null)rtStep(w,t);if(rtOutcome(w)==null)bad.push('a battle with special units never ends');S.tactical=null;closeDialog('tactical');return bad});
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length&&!after.length,[...res.bad,...after].join(' | '));return '15 units, one for each house, every rule works; rivals train '+res.n;
   }finally{await ctx.close()}
 });
 
