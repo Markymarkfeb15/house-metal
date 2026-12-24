@@ -1,0 +1,57 @@
+// Runs inside a headless browser: photographs one figure in five directions and packs the pictures into one sheet.
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {battleRig} from './moves.js';
+
+export const PPM=52,DIRS=[0,45,90,135,180],WALK=8,ATTACK=[.18,.34,.5,.62,.78,.92],FALL=[0,.22,.45,.68,.84,1],SS=2.5;
+// The battlefield draws depth at .6 of width, so the camera looks down at asin(.6).
+const TILT=Math.asin(.6);
+let renderer,scene,camera,px;
+// A giant with a raised weapon needs a bigger picture than a dwarf.
+function room(metres){px=Math.ceil(metres*PPM/8)*8;renderer.setSize(px*SS,px*SS,false);let R=px/PPM/2;Object.assign(camera,{left:-R,right:R,top:R,bottom:-R});camera.updateProjectionMatrix();camera.updateMatrixWorld()}
+function setup(){renderer=new THREE.WebGLRenderer({alpha:true,antialias:false,preserveDrawingBuffer:true});renderer.setClearColor(0,0);renderer.setPixelRatio(1);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+ scene=new THREE.Scene();let pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.42;
+ camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,60);camera.position.set(0,20*Math.sin(TILT)+.7,20*Math.cos(TILT));camera.lookAt(0,.7,0);camera.updateMatrixWorld();
+ let sun=new THREE.DirectionalLight(0xffedd2,3.6);sun.position.set(-6,8,4.5);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-3.4,right:3.4,top:3.4,bottom:-3.4,near:1,far:24});sun.shadow.normalBias=.012;sun.shadow.bias=-.0004;
+ let rim=new THREE.DirectionalLight(0xcfe0ff,1.5);rim.position.set(4,5,-7);scene.add(sun,rim,new THREE.HemisphereLight(0xcfdcf0,0x5b4a3a,.85))}
+function lowest(o){let low=Infinity,v=new THREE.Vector3();o.traverse(m=>{if(!m.isMesh||!shown(m))return;if(m.isSkinnedMesh)m.skeleton.update();let n=m.geometry.attributes.position.count,step=Math.max(1,Math.floor(n/260));for(let i=0;i<n;i+=step){m.getVertexPosition(i,v);v.applyMatrix4(m.matrixWorld);if(v.y<low)low=v.y}});return low}
+function shown(m){for(let o=m;o;o=o.parent)if(!o.visible)return false;return true}
+function dispose(o){o.traverse(m=>{m.geometry?.dispose();for(let mat of [].concat(m.material||[])){for(let t of Object.values(mat))if(t?.isTexture)t.dispose();mat.dispose()}})}
+// Matches the painted soldiers: richer colour, firm contrast, but the deepest shadows never close up into a black hole at 50 pixels tall.
+function lift(img){let d=img.data;for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;let c=[d[i],d[i+1],d[i+2]].map(v=>{v/=255;v+=.12*(1-v)**5;return v+.16*(v*v*(3-2*v)-v)}),y=.3*c[0]+.59*c[1]+.11*c[2];for(let k=0;k<3;k++)d[i+k]=Math.max(0,Math.min(255,Math.round(255*(y+(c[k]-y)*1.32))))}return img}
+// A thin dark edge, as the painted soldiers have, keeps him clear of grass, snow and his neighbours.
+function edge(img){let D=img.data,n=px*px,a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=D[i*4+3];for(let i=0;i<n;i++){let x=i%px;if(a[i]>235||x<1||x>px-2||i<px||i>=n-px)continue;let m=Math.max(a[i-1],a[i+1],a[i-px],a[i+px]);m=Math.max(m,.7*Math.max(a[i-px-1],a[i-px+1],a[i+px-1],a[i+px+1]));let o=.8*m,t=a[i]+o*(1-a[i]/255);if(t<8)continue;let k=a[i]/t;D[i*4]=D[i*4]*k+26*(1-k);D[i*4+1]=D[i*4+1]*k+20*(1-k);D[i*4+2]=D[i*4+2]*k+24*(1-k);D[i*4+3]=t}return img}
+// Drops loose specks: a few models have a stray scrap floating away from the body, which would show as dirt on the field.
+function tidy(img){let D=img.data,n=px*px,id=new Int32Array(n),sizes=[0],stack=[];for(let s=0;s<n;s++){if(id[s]||D[s*4+3]<=10)continue;let k=sizes.length,c=0;id[s]=k;stack.push(s);while(stack.length){let i=stack.pop();c++;let x=i%px;for(let j of [x?i-1:-1,x<px-1?i+1:-1,i-px,i+px,x?i-px-1:-1,x<px-1?i-px+1:-1,x?i+px-1:-1,x<px-1?i+px+1:-1])if(j>=0&&j<n&&!id[j]&&D[j*4+3]>10){id[j]=k;stack.push(j)}}sizes.push(c)}
+ let most=Math.max(...sizes);for(let i=0;i<n;i++)if(!id[i]||sizes[id[i]]<most*.02)D[i*4+3]=0;return img}
+export async function bake(fig){if(!renderer)setup();
+ let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);
+ if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});
+ o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
+ let clip=n=>{let c=gltf.animations.find(a=>a.name===n);if(!c)throw Error(fig.id+' has no '+n+' clip');return c},mixer=new THREE.AnimationMixer(o),play=(n,t)=>{mixer.stopAllAction();mixer.clipAction(clip(n)).play();mixer.setTime(t)};
+ let own=fig.style==='own',shots=[],still=()=>play('Idle',.02*clip('Idle').duration);still();o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false}});let headBone=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')headBone=b});let headTop=(headBone?headBone.getWorldPosition(new THREE.Vector3()).y-lowest(o):1.6)+.34;room(headTop>2.35||own?7.2:5.2);let rig=own?null:battleRig(o),hand=()=>{mixer.stopAllAction();rig.rest()};
+ for(let k=0;k<2;k++)shots.push(['idle',()=>play('Idle',clip('Idle').duration*(k?.52:.02))]);
+ for(let k=0;k<WALK;k++)shots.push(['walk',()=>play('Walk',clip('Walk').duration*(k+.01)/WALK)]);
+ for(let t of ATTACK)shots.push(['attack',own?()=>play('Attack',clip('Attack').duration*Math.min(.99,t)):()=>{hand();rig.pose(fig.style==='crossbow'?'shoot':fig.style,t)}]);
+ shots.push(['hit',own?()=>play('Hit',clip('Hit').duration*.4):()=>{hand();rig.pose('hit',.4)}]);
+ for(let t of FALL)shots.push(['fall',own?()=>play('Death',clip('Death').duration*Math.min(.995,.1+t*.9)):()=>{hand();rig.pose('fallBack',t)}]);
+ let cv=document.createElement('canvas');cv.width=cv.height=px;let g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';let cells=[],origin=new THREE.Vector3().project(camera),ox=(origin.x*.5+.5)*px,oy=(.5-origin.y*.5)*px;
+ let mats=[];o.traverse(m=>{if(m.isMesh)mats.push(m)});let snap=()=>{renderer.render(scene,camera);g.clearRect(0,0,px,px);g.drawImage(renderer.domElement,0,0,px,px);return g.getImageData(0,0,px,px)};
+ let white=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),black=new THREE.MeshBasicMaterial({color:0,toneMapped:false}),isHouse=m=>/^House/.test(m?.name||'');
+ for(let [move,set] of shots){turn.position.y=0;turn.rotation.y=0;set();turn.updateMatrixWorld(true);turn.position.y=-lowest(o);
+  for(let d=0;d<DIRS.length;d++){turn.rotation.y=DIRS[d]*Math.PI/180;turn.updateMatrixWorld(true);let img=edge(tidy(lift(snap()))),mask=null;
+   if(fig.mask){let keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(x=>isHouse(x)?white:black):isHouse(m.material)?white:black});let env=scene.environment;mask=snap();mats.forEach((m,i)=>{m.material=keep[i]});scene.environment=env}
+   let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+   if(x1<0)throw Error(fig.id+' draws nothing in '+move);if(!x0||!y0||x1===px-1||y1===px-1)console.log('EDGE '+fig.id+' '+move+' '+DIRS[d]);
+   cells.push({move,d,x0,y0,w:x1-x0+1,h:y1-y0+1,img,mask})}}
+ scene.remove(turn);dispose(o);
+ // Pack by height into rows; frames keep their order in the .json.
+ let order=cells.map((c,i)=>i).sort((a,b)=>cells[b].h-cells[a].h),W=1024,x=0,y=0,row=0;for(let i of order){let c=cells[i];if(x+c.w+1>W){x=0;y+=row+1;row=0}c.x=x;c.y=y;x+=c.w+1;row=Math.max(row,c.h)}let H=y+row;
+ let sheet=(pick)=>{let s=document.createElement('canvas');s.width=W;s.height=H;let q=s.getContext('2d');for(let c of cells){let part=document.createElement('canvas');part.width=c.w;part.height=c.h;part.getContext('2d').putImageData(pick(c),-c.x0,-c.y0);q.drawImage(part,c.x,c.y)}return s};
+ let toB64=(s,q)=>new Promise(r=>s.toBlob(b=>{let f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)},'image/webp',q));
+ let moves={};cells.forEach((c,i)=>{(moves[c.move]??=[i/DIRS.length,0])[1]++});for(let m in moves)moves[m][1]/=DIRS.length;
+ let tall=headTop*Math.cos(TILT)*PPM;
+ return {json:{v:1,ppm:PPM,dirs:DIRS.length,w:W,h:H,tall:Math.round(tall),moves,frames:cells.map(c=>[c.x,c.y,c.w,c.h,Math.round(ox-c.x0),Math.round(oy-c.y0)])},image:await toB64(sheet(c=>c.img),.84),mask:fig.mask?await toB64(sheet(c=>c.mask),.7):null}}
+window.bake=bake;window.bakeReady=true;

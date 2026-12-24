@@ -75,7 +75,7 @@ The names come from the game's own house traditions. A special soldier is an eli
 
 Every character model follows this, so moves, pictures and house colours work without hand fixing.
 
-- **File:** `.glb`, Meshopt compressed like the campaign lords, at most 2 MB and 45,000 triangles, textures at most 1024 px.
+- **File:** `.glb`, Meshopt compressed like the campaign lords, at most 2.5 MB and 90,000 triangles (a horse with rider 4 MB and 140,000), textures at most 1024 px.
 - **Skeleton:** the same bones, names and resting pose as `assets/campaign3d/mark.glb` (Hips, Spine02, Spine01, Spine, neck, Head, LeftShoulder, LeftArm, LeftForeArm, LeftHand, RightShoulder, RightArm, RightForeArm, RightHand, LeftUpLeg, LeftLeg, LeftFoot, LeftToeBase and the right leg). Building on the rig you used for the lords is the easy way.
 - **Moves:** clips named exactly `Idle` and `Walk`, looping. No attack or death clips; `moves.js` adds them. Horses are the exception (ticket 4).
 - **Size and direction:** metres, feet on the ground at y = 0, facing +z. A foot soldier is 1.75 to 1.85 m to the crown.
@@ -186,7 +186,7 @@ Branch `art-14-castles`. One castle per house and three sizes of town, drawn in 
 
 ## Ticket 15 (Claude): campaign figures and speed
 
-Lords on the campaign map use the attack and fall moves when an army attacks or is beaten, armies on the march look alive, and a final speed pass covers map and battle on a phone.
+Figures on the campaign map walk along the painted roads, a little slower than before (Mark's ask, 24 Dec; built early, with the first pull request). Lords on the campaign map use the attack and fall moves when an army attacks or is beaten, armies on the march look alive, and a final speed pass covers map and battle on a phone.
 
 ## Ticket 16 (ChatGPT): brigands, officers and outlaw chiefs in 3D
 
