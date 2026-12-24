@@ -14,7 +14,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 25 (Deployment and the plan without a grid).
 
 - Branch from `real-time` (not main) as the ticket's branch, and open the pull request into `real-time`.
-- Version: v0.106.31 (meta tag, the V0.106.x badge and `const version=`). v0.106.30 is Claude's ticket 23 (sieges in real time), landing first. Ticket 24 waits for ticket 23.
+- Version: v0.106.31 (meta tag, the V0.106.x badge and `const version=`). v0.106.30 is Claude's ticket 23 (sieges in real time), already merged. Ticket 24 comes after ticket 25.
 - Castle sieges are now real-time battles too (ticket 23): deployment must keep attackers outside the castle wall and defenders inside it (`w.siege`, `rtInside`).
 - Keep the 'real-time auto-resolve' check passing: the plan you set before the battle is what both auto-resolve and the live battle play.
 - When the pull request is ready, comment on pull request 59 as usual.
@@ -23,7 +23,7 @@ Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 25 
 
 ## Done
 
-- Dec 23: ticket 22 (PR 100) merged into real-time as v0.106.29. Claude's ticket 23 (sieges, v0.106.30) follows it. Ticket 25 is READY; ticket 24 waits for ticket 23.
+- Dec 23: ticket 22 (PR 100) merged into real-time as v0.106.29. Claude's ticket 23 (PR 101) merged as v0.106.30. Ticket 25 is READY; ticket 24 is next after it.
 - Dec 23: ticket 20 (PR 99) merged into real-time as v0.106.27. Claude's ticket 26 (PR 98) merged as v0.106.28. Ticket 22 is READY.
 - Dec 23: ticket 19 (PR 97) merged into real-time as v0.106.26. Real-time merged into main as v0.106.25 first (PR 96, with Mark's feedback, the animations, ticket 17 and Claude's battlefield art, ticket 20b). Ticket 20 is READY.
 - Dec 23: ticket 17 (PR 93) merged into real-time as v0.106.24, after Claude merged in v0.106.22 (Mark's feedback: big Pause, slower pace, bigger soldiers, gold and level-ups) and v0.106.23 (standing, walking and attack animations). Ticket 19 is READY.
