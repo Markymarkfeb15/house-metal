@@ -13,6 +13,7 @@ import vm from 'node:vm';
 import { BudgetCache } from '../assets/campaign3d/cache-policy.mjs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -157,6 +158,32 @@ check('new campaign for every playable house', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!failed.length, failed.map(r => r.name + ': ' + r.bad.join(', ')).join('; '));
   return res.map(r => `${r.name} ${r.own}`).join(', ');
+});
+
+// ---------- RT ticket 29: fresh-only native starting rosters; old-save converter stays separate ----------
+check('new campaign native troops and cleanup', async()=>{
+  const source=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  for(const name of ['lordArmyLed','officerGroupSurvivors','armyCounts','nextSeasonUnits','importCampaignRegiments'])expect(!new RegExp('\\b'+name+'\\b').test(source),'removed helper still referenced: '+name);
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    let bad=[],rows=[],imports=0,metalOpening='',legacy=importLegacyRegiments,convert=legacyRosterFromWeights;
+    importLegacyRegiments=(...args)=>{imports++;return legacy(...args)};legacyRosterFromWeights=(...args)=>{imports++;return convert(...args)};
+    let q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    try{for(let h of PLAYABLE_HOUSES){await hm.newCampaign(h);let label=canonicalHouseNames[h],mine=S.armies.filter(a=>a.owner===0),rivals=S.armies.filter(a=>a.owner>0&&a.owner<NEUTRAL),prior=imports;
+      q(S.playerHouse===h&&S.turn===0&&S.regimentSchema===2&&!legacyBoot,label+' did not start as native roster');
+      q(mine.length===4,label+' missing player lord armies');q(rivals.length===56,label+' missing rival lord armies: '+rivals.length);
+      let economy={0:[280,104],10:[239,55],11:[94,56],12:[204,107],13:[178,-4],14:[122,94]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
+      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])]);
+      for(let a of mine){let weights=playerRosters()[a.commander],hp=forceTypeWeights(a);q(weights&&hp.every((n,k)=>n===(weights[k]||0)),label+' changed starting HP of '+a.commander);q(regimentCount(a)<=armyLimit(S.heroes[a.commander])&&new Set(a.regiments.map(r=>r.type)).size<=commandSlots(a.commander),a.commander+' exceeds command limits')}
+      for(let a of rivals)q(regimentCount(a)<=aiArmyCap(a),a.commander+' exceeds rival command limit');
+      for(let holder of regimentHolders())for(let r of holder.regiments){let stats=soldierStats(r.type,r.xp,soldierArmor(holder.owner));q(r.xp===0&&soldierLevel(r.xp)===1&&stats.length===4&&stats.every(Number.isFinite),'bad starting level/stats '+r.id)}
+      bad.push(...hm.regimentProblems());q(!prior,label+' invoked an old-save roster converter');
+      q(save(),label+' could not save');let persisted=JSON.parse(localStorage.getItem('metal-v1'));q(persisted.regimentSchema===2&&persisted.armies.every(a=>Array.isArray(a.regiments)),label+' did not persist native troops');
+      rows.push(label+' '+mine.length+'/'+rivals.length)
+    }}finally{importLegacyRegiments=legacy;legacyRosterFromWeights=convert}
+    return {bad,rows,imports,metalOpening};
+  });
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,12).join(' | '));expect(!res.imports,'fresh campaign used old-save converter');expect(createHash('sha256').update(res.metalOpening).digest('hex')==='c2248f5f3434af466b24f201fa6baf1bbc95ab73c3f242b564f0e8c6dd7c2cf3','seeded v0.106.35 Metal opening roster IDs/HP/order changed');return res.rows.join(', ')+'; original economy and seeded roster fingerprint, zero legacy imports and no removed helper references';
 });
 
 // ---------- 4. Seasons run cleanly, AI stays within the rules ----------
