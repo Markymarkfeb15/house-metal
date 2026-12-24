@@ -1316,7 +1316,10 @@ check('real-time speed', async () => {
       return w.units.filter(u=>u.kind!=='engine').length});
     // How fast this test machine is, before slowing it: a fixed piece of work (sorting numbers and filling a small canvas), best of three.
     const bench=await page.evaluate(()=>{let best=1e9;for(let r=0;r<3;r++){let t0=performance.now(),a=[];for(let i=0;i<200000;i++)a.push((i*7919)%100003);a.sort((x,y)=>x-y);let c=document.createElement('canvas');c.width=256;c.height=256;let g=c.getContext('2d');for(let i=0;i<3000;i++){g.fillStyle=i%2?'#345':'#a85';g.beginPath();g.ellipse(i%256,(i*13)%256,6,3,0,0,Math.PI*2);g.fill()}g.getImageData(0,0,1,1);best=Math.min(best,performance.now()-t0)}return best});
-    const cdp=await ctx.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+    // Checking machines differ by about 2x, so the slowdown is set against a reference machine that does the work in 30 ms:
+    // 4x on such a machine, less on a slower one, so every run tests the same phone-like speed.
+    const rate=Math.max(1,Math.min(4,4*30/bench));
+    const cdp=await ctx.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate});
     // Let the armies close, then count frames for four seconds and time each frame's own work (moving the battle on and drawing it).
     const m=await page.evaluate(async()=>{await hm.wait(4000);let w=S.tactical.rt,live=w.units.filter(u=>u.kind!=='engine'&&!u.dead&&u.hp>0).length;
       // Time what the battle loop calls while the frames are counted, so a slow frame names its cause.
@@ -1328,12 +1331,12 @@ check('real-time speed', async () => {
       return {frames,ms,live,where,events:w.events.length,missiles:(w.missiles||[]).length}});
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:1});
     await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
-    console.log('    '+n+' units ('+m.live+' still fighting): '+m.frames.toFixed(1)+' frames a second, '+m.ms.toFixed(1)+' ms of work a frame, with the CPU slowed 4x; machine benchmark '+bench.toFixed(1)+' ms; '+m.where);
+    console.log('    '+n+' units ('+m.live+' still fighting): '+m.frames.toFixed(1)+' frames a second, '+m.ms.toFixed(1)+' ms of work a frame, with the CPU slowed '+rate.toFixed(2)+'x (machine benchmark '+bench.toFixed(1)+' ms, a quarter of the reference speed); '+m.where);
     expect(n>=50,'only '+n+' units on the field');
-    expect(m.frames>=55,'only '+m.frames.toFixed(1)+' frames a second with the CPU slowed 4x ('+m.where+')');
-    expect(m.ms<=1000/55,'each frame takes '+m.ms.toFixed(1)+' ms with the CPU slowed 4x, over the 18 ms that 55 frames a second allow');
+    expect(m.frames>=55,'only '+m.frames.toFixed(1)+' frames a second at a quarter of the reference speed ('+m.where+')');
+    expect(m.ms<=1000/55,'each frame takes '+m.ms.toFixed(1)+' ms at a quarter of the reference speed, over the 18 ms that 55 frames a second allow');
     expect(!problems.length,problems.join(' | '));
-    return n+' units at '+m.frames.toFixed(1)+' fps ('+m.ms.toFixed(1)+' ms a frame), CPU slowed 4x';
+    return n+' units at '+m.frames.toFixed(1)+' fps ('+m.ms.toFixed(1)+' ms a frame), CPU slowed '+rate.toFixed(2)+'x to a quarter of the reference speed';
   }finally{await ctx.close()}
 });
 
@@ -4369,7 +4372,7 @@ check('real-time lessons', async () => {
     if(!prior.taps){await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');await hm.wait(300);[...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='Begin lessons').click();await hm.wait(600)}
     while(taps<150&&!advisorState().complete){
       let p=pointer(),t=S.tactical,now=title();
-      if(now==='Finish and read the battle report'&&t?.rt&&!t.rt.paused){bpSetPauseMode('never');let w=t.rt;for(let n=0;n<3000&&rtOutcome(w)==null;n++)rtStep(w,t);if(rtOutcome(w)==null){bad.push('the tutored real-time battle did not end');break}await hm.wait(1700);continue}
+      if(now==='Finish and read the battle report'&&t?.rt&&!t.rt.paused){bpSetPauseMode('never');let w=t.rt;for(let n=0;n<3000&&rtOutcome(w)==null;n++)rtStep(w,t);if(rtOutcome(w)==null){bad.push('the tutored real-time battle did not end: '+w.units.filter(u=>rtFieldOn(u)).map(u=>u.side+':'+(u.hero||u.type)+' '+u.state+' '+(u.stance||'-')+' '+(u.order?.kind||'-')+' hp'+Math.round(u.hp)+' @'+Math.round(u.x)+','+Math.round(u.y)).join('; '));break}await hm.wait(1700);continue}
       for(let k=0;k<24&&p.hidden&&!advisorState().complete;k++){await hm.wait(300);t=S.tactical;now=title();if(now==='Finish and read the battle report'&&t?.rt&&!t.rt.paused)break}
       if(advisorState().complete)break;if(p.hidden&&now==='Finish and read the battle report'&&t?.rt&&!t.rt.paused)continue;
       if(p.hidden){bad.push('Orrin stopped pointing at '+now+': '+step());break}
