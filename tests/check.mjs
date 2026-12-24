@@ -1317,14 +1317,18 @@ check('real-time speed', async () => {
     const cdp=await ctx.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
     // Let the armies close, then count frames for four seconds and time each frame's own work (moving the battle on and drawing it).
     const m=await page.evaluate(async()=>{await hm.wait(4000);let w=S.tactical.rt,live=w.units.filter(u=>u.kind!=='engine'&&!u.dead&&u.hp>0).length;
+      // Time what the battle loop calls while the frames are counted, so a slow frame names its cause.
+      let cost={},names=['rtStep','rtDrawFrame','rtArmyRefresh','rtSpecialRefresh','rtAbilityRefresh','rtPresentEvents','rtTrackShots','save'],kept={};
+      for(let n of names){let f=window[n];if(typeof f!=='function')continue;kept[n]=f;cost[n]=0;window[n]=function(...a){let t0=performance.now();try{return f.apply(this,a)}finally{cost[n]+=performance.now()-t0}}}
       let frames=await new Promise(done=>{let f=0,t0=performance.now(),tick=()=>{f++;if(performance.now()-t0>=4000)done(f/((performance.now()-t0)/1000));else requestAnimationFrame(tick)};requestAnimationFrame(tick)});
+      for(let n in kept)window[n]=kept[n];let where=Object.entries(cost).sort((a,b)=>b[1]-a[1]).map(([n,v])=>n+' '+(v/4).toFixed(0)+' ms/s').join(', ');
       let t=S.tactical,n=60,t0=performance.now();for(let i=0;i<n;i++){if(i%6===0)rtStep(w,t);rtDrawFrame(t,i/n)}let ms=(performance.now()-t0)/n;
-      return {frames,ms,live,events:w.events.length,missiles:(w.missiles||[]).length}});
+      return {frames,ms,live,where,events:w.events.length,missiles:(w.missiles||[]).length}});
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:1});
     await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
-    console.log('    '+n+' units ('+m.live+' still fighting): '+m.frames.toFixed(1)+' frames a second, '+m.ms.toFixed(1)+' ms of work a frame, with the CPU slowed 4x');
+    console.log('    '+n+' units ('+m.live+' still fighting): '+m.frames.toFixed(1)+' frames a second, '+m.ms.toFixed(1)+' ms of work a frame, with the CPU slowed 4x; '+m.where);
     expect(n>=50,'only '+n+' units on the field');
-    expect(m.frames>=55,'only '+m.frames.toFixed(1)+' frames a second with the CPU slowed 4x');
+    expect(m.frames>=55,'only '+m.frames.toFixed(1)+' frames a second with the CPU slowed 4x ('+m.where+')');
     expect(m.ms<=1000/55,'each frame takes '+m.ms.toFixed(1)+' ms with the CPU slowed 4x, over the 18 ms that 55 frames a second allow');
     expect(!problems.length,problems.join(' | '));
     return n+' units at '+m.frames.toFixed(1)+' fps ('+m.ms.toFixed(1)+' ms a frame), CPU slowed 4x';
