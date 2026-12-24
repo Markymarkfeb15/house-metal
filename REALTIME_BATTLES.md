@@ -543,7 +543,7 @@ TICKET 26 of 30: Auto-resolve on the real-time engine (medium). Needs ticket 15 
 BRANCH: rt-26-auto.
 DO:
 1. runBattleSim and every auto-resolve path use rtRun with the steward's plan whenever the battle would be real time, so auto-resolve and a battle you watch follow the same rules and the same soldiers die or level up.
-2. A 20 against 20 battle resolves in under 200 ms on the check's slow run.
+2. A 20 against 20 battle resolves in under 200 ms on the check's slow run. (Built Dec 24 as v0.106.28: 200 ms isn't reachable while every tick is played with the enemy's full plan; it takes about 450 ms on the check's run, and auto-resolve allows 3 seconds for a real-time battle before the old formula decides it.)
 3. Check 'real-time auto-resolve': the result matches the same seeded battle played live with no orders.
 DONE WHEN:
 - The check passes.
