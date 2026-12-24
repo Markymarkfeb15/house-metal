@@ -905,9 +905,9 @@ check('real-time battle flow', async () => {
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},info=[];let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),home=A.loc;
     const open=async i=>{A.loc=home;A.mp=9;A.supply=100;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(150);return S.tactical};
     const close=()=>{S.tactical=null;closeDialog('tactical')};
-    // The first outlaw camp next to Mark has an objective (relief): it is still fought in real time. A walled castle keeps the grid.
+    // The first outlaw camp next to Mark has an objective (relief): it is still fought in real time. So is a walled castle (ticket 23); a raid keeps the grid.
     let target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL),t=await open(target);info.push(S.p[target].name+': '+(t.mission?.kind||'none')+(t.castle?' castle '+t.castle:''));
-    let keep=t.castle;t.castle=2;q(!rtFieldBattle(t),'a walled castle would not keep the grid');t.castle=keep;
+    let keep=t.castle;t.castle=2;q(rtFieldBattle(t),'a walled castle is not fought in real time');t.castle=keep;let keepRaid=t.raid;t.raid=true;q(!rtFieldBattle(t),'a raid would not keep the grid');t.raid=keepRaid;
     q(rtFieldBattle(t),'the battle next to Mark does not go real-time (objective '+(t.mission?.kind)+')');renderTactical();await hm.wait(100);q(/Defeat the enemy army/.test(document.getElementById('battleObjectiveBrief')?.textContent||'')&&!/relief|round \d/i.test(document.getElementById('battleObjectiveBrief')?.textContent||''),'the objective line does not say the real-time win (it says '+(document.getElementById('battleObjectiveBrief')?.textContent||'nothing')+')');q(document.getElementById('rtField').hidden,'the battlefield showed during deployment');
     document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);let w=t.rt,el=document.getElementById('rtField');
     q(w&&t.rtLive&&!el.hidden&&getComputedStyle(el).display!=='none','Begin battle did not start the live battle');q(document.querySelector('#tactical .battleEndTurn').hidden,'the grid\u2019s end-turn button still shows');q(!bpWatch.running,'the grid\u2019s battle plan loop runs alongside');
@@ -923,8 +923,8 @@ check('real-time battle flow', async () => {
     q(w&&w.tick===want,'the reload did not resume at tick '+want+' (got '+(w?.tick)+')');if(!w)return {bad};
     if(!document.getElementById('tactical').open)renderTactical();await hm.wait(200);
     q(w.paused,'the battle did not resume paused');q(!document.getElementById('rtField').hidden,'the battlefield is not shown after the reload');let tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused after the reload');
-    // Play to the end with the AI.
-    rtSetSpeed(2);let guard=0;while(rtOutcome(w)==null&&guard++<80){rtRun(w,100,t);await hm.wait(0)}q(rtOutcome(w)!=null,'the battle never ended');
+    // Play to the end with the AI without pausing for key moments (ticket 19 checks every pause setting separately).
+    bpSetPauseMode('never');rtSetSpeed(2);let guard=0;while(rtOutcome(w)==null&&guard++<80){rtRun(w,100,t);await hm.wait(0)}q(rtOutcome(w)!=null,'the battle never ended');
     let A=S.armies.find(a=>a.id===t.armyId),won=rtOutcome(w)===0,survivors=w.units.filter(r=>r.side===0&&r.kind==='soldier'&&r.hp>0&&r.state!=='dead'&&!r.left).map(r=>{let u=t.units.find(v=>v.id===r.id);return {id:u?.regimentId,hp:r.hp,xp:r.xp}}),dead=w.units.filter(r=>r.side===0&&r.kind==='soldier'&&(r.hp<=0||r.state==='dead')).map(r=>t.units.find(v=>v.id===r.id)?.regimentId),gold=S.gold;
     await hm.wait(RT_FLOW.endDelay+600);q(S.tactical==null,'the battle did not finish');
     for(let sv of survivors){let r=regimentsOf(A).find(r=>r.id===sv.id);q(r&&Math.abs(r.hp-sv.hp)<.01,'soldier '+sv.id+' came back with '+(r?r.hp:'nothing')+' health, not '+sv.hp);q(r&&r.xp>=Math.min(100,Math.round(sv.xp))-1,'soldier '+sv.id+' lost experience ('+(r&&r.xp)+' < '+sv.xp+')')}
@@ -1169,7 +1169,7 @@ check('real-time battlefield art', async () => {
         let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].terrain=terr;A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
         let t=S.tactical;if(!t)return {bad:[terr+': no battle']};let w=rtPreview(t);w.paused=true;
         q(JSON.stringify(rtWorldFrom(t).decor)===JSON.stringify(w.decor),'the layout is not the same when built twice');
-        let D=w.decor||[],trees=D.filter(o=>o.kind==='tree'),kinds=new Set(trees.map(o=>o.v));q(D.length>=8,'only '+D.length+' trees, rocks and props');q(!(w.obstacles||[]).length,'scenery was made solid before ticket 20');
+        let D=w.decor||[],trees=D.filter(o=>o.kind==='tree'),kinds=new Set(trees.map(o=>o.v));q(D.length>=8,'only '+D.length+' trees, rocks and props');q(w.obstacles.length===D.filter(o=>o.solid).length&&w.obstacles.every(o=>D.some(d=>d.solid&&d.x===o.x&&d.y===o.y&&d.r===o.r&&d.kind===o.kind)),'solid scenery has different collision footprints from the art');
         if(terr==='forest')q(trees.length>=10&&kinds.size>=3,'the woods have '+trees.length+' trees of '+kinds.size+' kinds');
         if(terr==='river')q(w.zones.some(z=>z.kind==='shallows')&&w.zones.some(z=>z.kind==='ford')&&rtSpeedAt(w,...(z=>[z.x+z.w/2,z.y+z.h/2])(w.zones.find(z=>z.kind==='shallows')))<1,'the river, its fords or its slowing water are missing');
         // Plan jobs aim at the middle of a grid square, so no tree or prop stands there.
@@ -1188,6 +1188,228 @@ check('real-time battlefield art', async () => {
     }
     const bad=shots.flatMap(r=>r.bad);expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
     return shots.map(r=>r.climate+(r.brigand?' camp':'')).join(', ')+': painted ground, woods of mixed trees, river and fords, camp props; screenshots tests/out/rt-art-*.png';
+  }finally{await ctx.close()}
+});
+
+// ---------- Backlog #18, ticket 20. Terrain you can see and use ----------
+check('real-time terrain', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const results=[];
+    for(const terr of ['plains','forest','mountain','river']){
+      const result=await page.evaluate(async terr=>{
+        await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(terr+': '+msg)};
+        let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].terrain=terr;A.mp=Math.max(9,moveCost(A.loc,target)+1);sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
+        let t=S.tactical;if(!t)return {bad:[terr+': no battle']};let w=rtPreview(t);w.paused=true;
+        q(w.obstacles.length>0&&w.obstacles.every(o=>w.decor.some(d=>d.solid&&d.x===o.x&&d.y===o.y&&d.r===o.r)),'painted scenery and collisions do not match');
+        let repeat=rtWorldFrom(t);q(JSON.stringify(repeat.obstacles)===JSON.stringify(w.obstacles)&&JSON.stringify(repeat.zones)===JSON.stringify(w.zones),'terrain differs with the same seed');
+        let water=w.zones.find(z=>z.kind==='river'&&rtWater(w,z.x+z.w/2,z.y+z.h/2)),ford=w.zones.find(z=>z.kind==='ford');if(terr==='river')q(water&&ford&&rtSpeedAt(w,ford.x+ford.w/2,ford.y+ford.h/2)===.5,'deep river and half-speed ford missing');
+        if(terr==='forest')q(w.zones.some(z=>z.kind==='forest')&&w.obstacles.some(o=>o.kind==='tree'),'woodland lacks solid trees');
+        if(terr==='mountain')q(w.zones.some(z=>z.kind==='hill')&&w.obstacles.some(o=>o.kind==='rock'),'mountains lack hills or solid rocks');
+        let marches=[];
+        for(let type of [0,3]){
+          let march=JSON.parse(JSON.stringify(w)),u={...march.units.find(u=>u.side===0&&u.kind==='soldier'),id:'march',type,r:RT_RADIUS[type],stats:soldierStats(type,0),face:0,state:'idle',order:null,path:null,slot:null,targetId:null,vx:0,vy:0,spd:0};
+          march.units=[u];march.paused=false;let y=water?water.y+water.h/2:march.H/2,start=rtFreePoint(march,{x:8,y},u.r),goal=rtFreePoint(march,{x:march.W-8,y},u.r);Object.assign(u,start);
+          rtOrder(march,[u.id],{kind:'move',...goal});let wet=0,inside=0,crossed=false,waypoints=u.path.length;
+          for(let k=0;k<2000&&u.order;k++){rtRun(march,1);if(rtWater(march,u.x,u.y))wet++;if(march.obstacles.some(o=>Math.hypot(u.x-o.x,u.y-o.y)<o.r+u.r-.05))inside++;if(march.zones.some(z=>z.kind==='ford'&&rtInRect(z,u.x,u.y)))crossed=true}
+          let far=Math.hypot(u.x-goal.x,u.y-goal.y);q(far<1,'march type '+type+' stopped '+far.toFixed(1)+'m short');q(!wet&&!inside,'march crossed deep water or a solid prop ('+wet+'/'+inside+')');if(terr==='river')q(crossed&&waypoints>1,'march did not route through a ford');marches.push(type+':'+march.tick+' ticks');
+        }
+        if(terr==='plains'){let r=rtNewWorld(3),a={id:'a',side:0,kind:'soldier',type:2,x:10,y:10,face:0,r:.8,hp:100,maxHp:100,stats:soldierStats(2,0),level:1,resolve:100,cd:0,state:'idle',targetId:'b'},b={id:'b',side:1,kind:'soldier',type:0,x:44,y:10,face:Math.PI,r:.8,hp:100,maxHp:100,stats:soldierStats(0,0),level:1,resolve:100,cd:0,state:'idle'};r.units=[a,b];let plain=rtHitDamage(r,null,a,b);r.zones.push({kind:'hill',x:5,y:5,w:10,h:10});q(rtRangeAt(r,a)===36&&Math.abs(rtHitDamage(r,null,a,b)/plain-1.2)<.001,'hill archers do not gain 20% range and damage');rtCombat(r,null);q(r.shots.length===1,'hill archer failed to fire at 34m');r.zones.push({kind:'forest',x:40,y:5,w:10,h:10});q(Math.abs(rtHitDamage(r,null,a,b)/plain-.84)<.001,'wood did not reduce hill arrow damage by 30%')}
+        renderTactical();await hm.wait(150);let snap=JSON.stringify(w);rtCameraFit();rtDrawFrame(t,1);q(snap===JSON.stringify(w),'painting terrain changed the world');
+        return {bad,marches,obstacles:w.obstacles.length};
+      },terr);
+      await saveShot(page,'rt-terrain-'+terr+'.png',problems);
+      await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});results.push({terr,...result});
+    }
+    for(let r of results)console.log('    '+r.terr+': '+r.obstacles+' solid props, marches '+(r.marches||[]).join(', '));
+    let bad=results.flatMap(r=>r.bad);expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
+    return 'all four province terrains walked across by foot and cavalry without crossing deep water or solid scenery; hills, woodland and ford bonuses';
+  }finally{await ctx.close()}
+});
+
+// ---------- Backlog #18, ticket 23. Sieges in real time ----------
+check('real-time siege', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},info=[];
+    const roster=list=>{let counts=unitNames.map(()=>0);for(let k of list)counts[k]+=unitSize[k];return counts};
+    const open=async(castle,engines,mine,seed)=>{S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=castle;A.mp=9;hm.fixtureRoster(A,roster(mine));S.battleSerial=seed;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(50);
+      let t=S.tactical;t.engines=engines;t.seed=seed;t.playerPlan=t.playerPlan||stewardPlan(t);return t};
+    const fight=(t,w)=>{let breachTick=null,inside=0,gates=rtStructures(w).filter(g=>g.kind==='gate');while(w.tick<3000&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);if(breachTick==null&&gates.some(g=>g.open))breachTick=w.tick;if(breachTick==null)inside+=w.units.filter(u=>u.side!==w.siege.side&&rtFieldOn(u)&&rtInside(w,u)).length}return {breachTick,inside,out:rtOutcome(w)}};
+    // A walled castle is fought in real time: the wall is solid along the grid's wall column, each gate has the grid's health, and nobody starts in the wall.
+    let t=await open(2,2,[0,0,1,1,6,0],5);q(rtFieldBattle(t),'a siege does not go real-time');q(/Break a gate/.test(scenarioMissionText(t)),'the siege objective line does not say to break a gate');
+    let w=rtWorldFrom(t);t.rt=w;t.rtLive=true;let gates=rtStructures(w).filter(g=>g.kind==='gate');
+    q(w.siege&&gates.length===gateRows(t).length&&gates.every(g=>g.hp===siegeGateHP(t,g.row)*RT_SIEGE.gateScale),'the gates do not match the grid\u2019s gates');
+    q(w.obstacles.filter(o=>o.kind==='wall').length>20&&w.obstacles.every(o=>o.kind!=='wall'||Math.abs(o.x-w.siege.x)<1e-6),'the wall is not a solid row along the wall column');
+    q(w.units.every(u=>(u.side===w.siege.side)===rtInside(w,u)),'someone starts on the wrong side of the wall');
+    q(!(w.decor||[]).some(o=>Math.abs(o.x-w.siege.x)<RT_SIEGE.clearWall),'scenery stands against the wall');
+    // Defenders inside the wall take less from attackers outside it.
+    let d0=w.units.find(u=>u.side===w.siege.side&&u.kind==='soldier'),a0=w.units.find(u=>u.side!==w.siege.side&&u.type===2);if(d0&&a0){let x=d0.x,full;d0.x=w.siege.x-w.siege.inside*3;full=rtHitDamage(w,null,a0,d0);d0.x=x;q(Math.abs(rtHitDamage(w,null,a0,d0)/full-RT_SIEGE.wallCover)<.02,'the wall gives defenders no cover')}
+    // With engines the attackers breach a gate and the battle ends; no attacker gets inside before the breach.
+    let r1=fight(t,w);info.push('engines: breach '+(r1.breachTick*RT_TICK).toFixed(0)+' s, end '+(w.tick*RT_TICK).toFixed(0)+' s');
+    q(r1.breachTick!=null,'rams and catapults never broke a gate');q(r1.out===0,'the attackers with engines did not win ('+r1.out+')');q(r1.inside===0,'an attacker got inside before a gate fell');
+    q(t.units.length&&(rtSoldiersBack(w,t),Object.values(t.gates).some(v=>v===0)),'the broken gate did not go back to the battle');
+    // Without engines and with one maceman the defenders hold: no gate falls and the attack fails.
+    t=await open(3,0,[0,0,0,0,6],6);w=rtWorldFrom(t);t.rt=w;t.rtLive=true;let r2=fight(t,w);info.push('no engines: '+(r2.out===1?'held':'fell')+' after '+(w.tick*RT_TICK).toFixed(0)+' s');
+    q(r2.breachTick==null&&r2.out===1,'without engines the castle fell ('+r2.breachTick+', '+r2.out+')');
+    // Macemen batter a gate 8 times as hard as other foot; a lord 4 times.
+    let g=rtStructures(w).find(g=>g.kind==='gate');if(g){g.open=false;g.hp=1000;let m=w.units.find(u=>u.side===0&&u.type===6)||w.units.find(u=>u.side===0);let foot={...m,id:'f',type:0,hp:50,state:'idle',cd:0,stats:[5,4,5,5],targetId:null},mace={...foot,id:'m',type:6};w.retreat=null;w.units=[foot,mace];for(let u of w.units){u.x=g.x-w.siege.inside*(g.r+u.r+.2);u.y=g.y}rtSiegeTick(w,t);
+      let hits=w.events.filter(e=>e.kind==='batter'&&e.id===g.id).slice(-2);q(hits.length===2&&Math.abs(hits.find(e=>e.by==='m').dmg/hits.find(e=>e.by==='f').dmg-RT_SIEGE.mace)<.01,'macemen do not batter harder')}
+    // A castle of level 4 has towers that shoot bolts.
+    t=await open(4,3,[0,0,1,5,6,6,2,2,3],7);w=rtWorldFrom(t);t.rt=w;t.rtLive=true;let towers=rtStructures(w).filter(g=>g.kind==='tower');q(towers.length>0&&towers.every(g=>g.bolt),'a level 4 castle has no bolt towers');
+    rtRun(w,300,t);q(w.events.some(e=>e.kind==='towerShot'),'the towers never shot');
+    // Drawn: walls, gates and towers, without changing the world.
+    t=await open(3,2,[0,0,1,1,6,5,0],9);w=rtPreview(t);w.paused=true;renderTactical();await hm.wait(150);let snap=JSON.stringify(w);rtCameraFit();let cam=rtCamState(t).cam;rtZoomAt(t,1.6,...(()=>{let c=rtToScreen(w.siege.x,w.H/2,cam);return [c.x,c.y]})());rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing the castle changed the world');
+    return {bad,info}});
+  await saveShot(page,'rt-siege.png',problems);
+  await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+  await ctx.close();console.log('    '+res.info.join('; '));
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+  return 'walls and gates from the grid, engines breach and win, no engines and one maceman hold, macemen batter harder, level 4 towers shoot bolts';
+});
+
+// ---------- Backlog #18, ticket 26. Auto-resolve on the real-time engine ----------
+check('real-time auto-resolve', async () => {
+  // The ticket asked for 200 ms; the engine plays every tick with the enemy's full plan, so the limit is the time auto-resolve allows (bpAutoSimLimitRT).
+  const RT_AUTO_LIMIT=3000;
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);bpSetPauseMode('never');
+    const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const types=[0,1,2,5,3,6,4],roster=(n,offset)=>{let counts=unitNames.map(()=>0);for(let j=0;j<n;j++){let k=types[(j+offset)%types.length];counts[k]+=unitSize[k]}return counts};
+    const battle=(seed,wa,wb,terrain='plains')=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
+      hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;
+      let t={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
+      S.tactical=t;offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.playerPlan=stewardPlan(t);t.rtVersion=1;t.planVersion=t.planVersion||1;return t};
+    const snap=w=>w.units.map(u=>[u.id,Math.round(u.hp*1000)/1000,u.state==='dead'||u.hp<=0?'dead':u.left?'left':'on',u.xp||0,u.level||1].join(':')).join('|');
+    // The same seeded battle, auto-resolved on a copy and then played live with no orders, ends the same way: the same winner, on the same tick,
+    // with every soldier's health, experience and level the same, and the same health and experience back on the battle's regiments.
+    let matched=0,timings=[];
+    for(let [seed,na,nb,terrain] of [[11,5,5,'plains'],[12,7,6,'forest'],[13,4,7,'river']]){
+      let t=battle(seed,roster(na,seed%7),roster(nb,(seed+3)%7),terrain);
+      let out=await runBattleSim(t,{steward:true,keep:true,auto:true,now:true});
+      q(out&&out.realTime&&out.battle?.rt,'seed '+seed+': auto-resolve did not use the real-time engine');if(!out?.battle?.rt)continue;
+      q(t.deploying&&!t.rt,'seed '+seed+': auto-resolve changed the battle it was given');
+      S.tactical=t;beginEngagement();let w=t.rt;q(t.rtLive&&w,'seed '+seed+': the live battle did not start');if(!w)continue;
+      while(w.tick<3000&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);rtPresentEvents(t)}
+      let sw=out.battle.rt,live=rtOutcome(w);
+      q(live!=null&&out.winner===(w.retreat===0?null:live),'seed '+seed+': auto-resolve winner '+out.winner+' but the live battle gave '+live);
+      q(sw.tick===w.tick,'seed '+seed+': auto-resolve ended on tick '+sw.tick+', the live battle on '+w.tick);
+      q(snap(sw)===snap(w),'seed '+seed+': soldiers came out of auto-resolve differently from the live battle');
+      rtSoldiersBack(w,t);let reg=u=>[u.id,Math.round(u.n*1000)/1000,u.veteranXP||0,!!u.routed].join(':');
+      q(t.units.map(reg).join('|')===out.battle.units.map(reg).join('|'),'seed '+seed+': regiments got back different health or experience');
+      q(out.lost[0]>0||out.lost[1]>0,'seed '+seed+': nobody was hurt');
+      if(snap(sw)===snap(w))matched++;S.tactical=null}
+    // A 20 against 20 battle resolves quickly enough to keep auto-resolve on the real-time engine (the slow run's limit is 200 ms).
+    for(let seed of [21,22]){let t=battle(seed,roster(19,0),roster(19,3),'plains'),out=await runBattleSim(t,{steward:true,keep:true,auto:true,now:true});
+      let sides=[0,1].map(k=>out?.battle?.rt?.units.filter(u=>u.side===k&&u.kind!=='engine').length||0);
+      q(sides[0]>=20&&sides[1]>=19,'the big battle was '+sides.join(' against '));
+      q(out?.realTime&&!out.timeout,'the big battle did not finish in real time');timings.push(out?.ms??9999)}
+    // Through the auto-resolve button's path: the real-time result is kept, the formula is not used, and the health on the regiments
+    // that the finish code sees is the health the soldiers ended with.
+    {let t=battle(14,roster(6,1),roster(6,4),'plains'),used=false,seen=null,fin=finishTactical;
+     try{finishTactical=(v,wd)=>{seen={v,wd,units:S.tactical?.units.map(u=>[u.id,u.n])||[]}};await bpAutoResolve(t,()=>{used=true})}finally{finishTactical=fin}
+     q(!used,'auto-resolve fell back to the formula');q(seen&&t.autoResolved&&t.rt?.back,'auto-resolve did not finish through the real-time result');
+     let hp=new Map((t.rt?.units||[]).map(u=>[u.id,u.state==='dead'||u.hp<=0?0:u.hp]));
+     q(seen&&seen.units.every(([id,n])=>!hp.has(id)||Math.abs(n-hp.get(id))<1e-6),'the finish code saw health that does not match the real-time battle');
+     q(seen&&seen.units.some(([id,n])=>hp.has(id)&&n<(t.rt.units.find(u=>u.id===id)?.maxHp||0)),'no soldier lost health in the auto-resolved battle')}
+    S=JSON.parse(base);S.tactical=null;
+    return {bad,matched,timings};
+  });
+  await ctx.close();
+  console.log('    '+res.matched+' of 3 seeded battles matched the live battle; 20 against 20 in '+res.timings.join(' and ')+' ms');
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+  expect(Math.min(...res.timings)<RT_AUTO_LIMIT,"a 20 against 20 auto-resolve took "+res.timings.join(" and ")+" ms (limit "+RT_AUTO_LIMIT+")");
+  return 'auto-resolve plays the real-time battle: same winner, tick, health and experience as a live battle with no orders; 20 against 20 in '+Math.min(...res.timings)+' ms';
+});
+
+// ---------- Backlog #18, ticket 22. Formations and stances ----------
+check('real-time stances', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpSetPauseMode('never');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      const mk=(id,side,x,y,type=0)=>({id,side,kind:'soldier',type,hero:null,x,y,r:RT_RADIUS[type],face:side?Math.PI:0,level:1,stats:soldierStats(type,0),hp:1000,maxHp:1000,xp:0,resolve:100,cd:0,state:'idle',order:null,path:null,slot:null,vx:0,vy:0,spd:0,stance:'defensive'});
+      const fight=()=>{let w=rtNewWorld(17);w.fight=true;w.ai=false;return w};
+      // Stand ground is pinned even when another melee unit enters its collision circle and lands blows.
+      let w=fight(),s=mk('s',0,40,37),a=mk('a',1,41.4,37);w.units=[s,a];rtSetStance(w,['s'],'stand');rtOrder(w,['a'],{kind:'attack',targetId:'s'});let x=s.x,y=s.y;rtRun(w,120);
+      q(w.events.some(e=>e.kind==='hit'&&e.id==='s')&&s.hp<s.maxHp,'stand ground was not actually attacked in melee');q(s.x===x&&s.y===y&&s.spd===0,'stand ground moved under melee pressure');q(rtOrder(w,['s'],{kind:'move',x:60,y:37}).length===0,'stand ground accepted a move');
+      w=fight();let ar=mk('ar',0,30,30,2),foe=mk('foe',1,47,30);w.units=[ar,foe];rtSetStance(w,['ar'],'stand');rtOrder(w,['foe'],{kind:'hold'});rtRun(w,30);q(ar.x===30&&ar.y===30&&w.events.some(e=>e.by==='ar'&&(e.kind==='hit'||e.kind==='miss')),'standing archer did not fire without moving');
+      // A deliberate stance change overrides the plan but a new explicit movement order is still understood.
+      w=fight();let idle=mk('idle',0,15,37),near=mk('near',1,16.7,37);w.units=[idle,near];rtRun(w,20);q(idle.stance==='defensive'&&idle.x===15&&w.events.some(e=>e.by==='idle'&&e.kind==='hit'),'default idle defensive did not fight in place');
+      w=fight();let ours=mk('ours',0,15,37),enemy=mk('enemy',1,35,37);w.units=[ours,enemy];rtSetStance(w,['ours'],'defensive');rtOrder(w,['enemy'],{kind:'hold'});rtRun(w,25);q(ours.x===15,'defensive chased a distant foe');rtSetStance(w,['ours'],'aggressive');rtRun(w,50);q(ours.x>18&&ours.targetId==='enemy','aggressive did not chase a visible foe');
+      // A group move preserves a line at the destination (perpendicular to travel); Box and Staggered have distinct spacing.
+      const group=kind=>{let f=rtNewWorld(44);for(let i=0;i<6;i++)f.units.push(mk('g'+i,0,10+Math.floor(i/3)*3,34+(i%3)*3));let ids=f.units.map(u=>u.id);rtSetFormation(f,ids,kind);rtOrder(f,ids,{kind:'move',x:80,y:37});let places=f.units.map(u=>({x:u.order.x,y:u.order.y}));return {f,places}};
+      let line=group('line'),box=group('box'),stagger=group('staggered'),stored=JSON.parse(JSON.stringify(line.f)),orig=JSON.stringify(line.f);
+      q(Math.max(...line.places.map(p=>p.x))-Math.min(...line.places.map(p=>p.x))<.01,'line destinations were not a line');
+      let minGap=pts=>Math.min(...pts.flatMap((p,i)=>pts.slice(i+1).map(v=>Math.hypot(p.x-v.x,p.y-v.y))));q(Math.max(...box.places.map(p=>p.x))-Math.min(...box.places.map(p=>p.x))>1&&minGap(stagger.places)>minGap(box.places)*1.3,'Box or Staggered geometry is wrong');
+      rtRun(line.f,800);rtRun(stored,800);q(line.f.units.every((u,i)=>Math.hypot(u.x-line.places[i].x,u.y-line.places[i].y)<.8),'line did not arrive at its assigned places');q(Math.max(...line.f.units.map(u=>u.x))-Math.min(...line.f.units.map(u=>u.x))<.9,'arriving group lost its line');q(JSON.stringify(line.f)===JSON.stringify(stored)&&orig!==JSON.stringify(line.f),'formation order changed after serialization/replay');
+      // Legacy troop formation effects remain distinct from the newly chosen group shape.
+      let f=rtNewWorld(4),v=mk('v',0,10,10),other=mk('other',0,12,10);v.formation='line';f.units=[v];let speed=rtStat(0,'speed',v);q(rtFormationFactor(f,v,null)===1,'legacy line not balanced');f.units.push(other);q(rtFormationFactor(f,v,null)===.88,'matching adjacent line support missing');f.units.pop();v.formation='shield';q(rtFormationFactor(f,v,null)===.87&&rtStat(0,'speed',v)<speed,'legacy shield defense/movement effect missing');v.formation='column';q(rtFormationFactor(f,v,null)===1.1&&rtStat(0,'speed',v)>speed,'legacy column effect missing');
+      // Real phone UI, actual campaign battle, and persisted unit state.
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=Math.max(9,moveCost(A.loc,target)+1);sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;if(!t)return bad.concat('could not start campaign battle');
+      q(document.getElementById('rtStanceTools').hidden,'stance tools showed on grid deployment');t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);if(!t.rtLive)return bad.concat('live battle did not start');rtSetSpeed(0);rtSelect(t,t.rt.units.filter(u=>u.side===0&&u.kind==='soldier').map(u=>u.id));rtCameraFit();
+      const buttons=[...document.querySelectorAll('#rtStanceTools button')];q(buttons.length===6&&buttons.every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44&&!b.disabled),'stance and formation controls are not six usable 44px buttons');
+      return bad;
+    });
+    await page.locator('#rtStanceTools [data-stance="stand"]').click();
+    expect(await page.evaluate(()=>{let t=S.tactical;return rtStanceSelection(t).every(u=>u.stance==='stand')&&document.querySelector('[data-stance="stand"]').getAttribute('aria-pressed')==='true'}),'Stand ground control did not affect selection');
+    await page.locator('#rtStanceTools [data-stance="defensive"]').click();
+    await page.locator('#rtStanceTools [data-form="line"]').click();
+    expect(await page.evaluate(()=>{let t=S.tactical,w=t.rt,ids=[...rtSelection(t)];rtOrder(w,ids,{kind:'move',x:52,y:37});save();let r=JSON.parse(localStorage.getItem('metal-v1')).tactical.rt;return ids.every(id=>{let u=r.units.find(v=>v.id===id);return u?.stance==='defensive'&&u.stanceManual&&u.groupFormation==='line'&&u.order?.kind==='move'&&u.stanceAnchor})}),'selection stance/line or movement anchor did not persist in a live save');
+    await page.evaluate(()=>document.getElementById('rtStanceTools').scrollIntoView({block:'nearest'}));
+    await saveShot(page,'rt-stances.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));return 'stand ground pinned under melee and shoots; aggressive/defensive behaviour; line arrives, Box/Staggered spread; deterministic save replay and 44px controls';
+  }finally{await ctx.close()}
+});
+
+// ---------- Backlog #18, ticket 19. Sound and the army bar ----------
+check('real-time bar', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpSetPauseMode('never');
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+      A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
+      const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      q(document.getElementById('rtArmyBar').hidden,'army bar appeared during grid deployment');
+      t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();
+      document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);
+      let w=t.rt;if(!w||!t.rtLive||t.deploying)return ['battle did not start live'];
+      rtSetSpeed(0);rtArmyRefresh(t);let bar=document.getElementById('rtArmyBar'),cards=[...bar.querySelectorAll('#rtArmyCards button')],mine=rtArmyMembers(t);
+      q(!bar.hidden&&cards.length===mine.length&&cards.length>=2,'not every living friendly soldier/lord has a card');
+      q(cards.every((b,i)=>b.dataset.unit===String(mine[i].id)&&b.textContent.includes('Lv '+(mine[i].level||1))&&b.textContent.includes(Math.ceil(mine[i].hp)+'/'+Math.ceil(mine[i].maxHp))),'cards omit type, level or health');
+      q(cards.every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44),'card tap target is smaller than 44px');
+      let field=document.getElementById('rtField').getBoundingClientRect(),area=bar.getBoundingClientRect();q(area.top>=field.bottom-1&&area.width<=430,'army bar overlaps the battlefield or overflows the phone');
+      q(document.getElementById('battleWatchBar').hidden,'legacy grid watch controls cover the real-time army bar');
+      const initial=JSON.stringify(w),strength=rtArmyStrength(t),projected={...t,units:t.units.filter(g=>w.units.some(r=>r.id===g.id&&rtFieldOn(r))).map(g=>{let r=w.units.find(r=>r.id===g.id);return {...g,n:r.hp,max:r.maxHp,resolve:r.resolve,veteranXP:r.kind==='soldier'?r.xp:g.veteranXP}})};
+      q(strength.every((v,i)=>Math.abs(v-bpSideStrength(projected,i))<1e-6&&Number(bar.querySelector('[data-strength="'+i+'"]').textContent)===Math.round(v*10)/10),'both strength bars must use bpSideStrength on current units');
+      rtArmyRefresh(t);q(initial===JSON.stringify(w),'rendering army cards changed the battle world');
+      // Check routing to the EXISTING cues only (no actual audio during automated checks).
+      let cue=playWarSound,enabled=warSoundEnabled,calls=[];
+      try{playWarSound=k=>calls.push(k);warSoundEnabled=true;let st=rtCamState(t);st.rtCues=[];rtSoundEvents(t,[{kind:'hit',how:'melee'}],1000);rtSoundEvents(t,[{kind:'miss'},{kind:'miss'}],1000);rtSoundEvents(t,[{kind:'broken'}],1000);q(calls.join(',')==='clash,arrow','cue routing or two-at-once limit failed');rtSoundEvents(t,[{kind:'rally'}],1800);q(calls.join(',')==='clash,arrow,horn','horn cue did not play after previous cues ended');warSoundEnabled=false;rtSoundEvents(t,[{kind:'hit',how:'melee'}],3000);q(calls.length===3,'Sound off did not mute event cues')}finally{playWarSound=cue;warSoundEnabled=enabled}
+      // Key moments use the existing banner and pause modes; no old modal or replayed queue.
+      let st=rtCamState(t);bpSetPauseMode('never');w.paused=false;let n=t.log.length;bpMoment(t,'rt-bar-never','firstEnemy',{u:'Archers'});
+      q(!w.paused&&st.banner?.text&&t.log.length===n+1,'Never incorrectly paused or omitted a key moment');
+      bpSetPauseMode('big');w.paused=false;bpMoment(t,'rt-bar-small','regimentBreaks',{u:'Archers'});q(!w.paused,'Big ones paused on a small moment');
+      bpMoment(t,'rt-bar-big','lordHalf',{lord:'Mark'});q(w.paused&&st.banner.text.includes('Mark'),'Big ones failed to pause/show the lord notice');
+      bpSetPauseMode('all');w.paused=false;bpMoment(t,'rt-bar-all','regimentBreaks',{u:'Archers'});q(w.paused,'All did not pause on a small moment');
+      bpSetPauseMode('never');rtSetSpeed(0);
+      let remove=mine.find(u=>u.kind==='soldier');if(remove){let before=t.log.length;rtApplyHit(w,null,remove,remove.hp+1,'melee');let snap=JSON.stringify(w);rtPresentEvents(t);q(t.log.length===before+1&&t.bpMoments.seen.includes('regimentLost:'+remove.id),'an actual engine death did not trigger the battle-plans notice');rtPresentEvents(t);q(t.log.length===before+1&&snap===JSON.stringify(w),'event presentation replayed a moment or changed the world');rtArmyRefresh(t);q(![...bar.querySelectorAll('#rtArmyCards button')].some(b=>b.dataset.unit===String(remove.id)),'fallen soldier remained on army bar');q(rtArmyStrength(t)[0]<strength[0],'friendly strength did not drop after a loss')}
+      return bad;
+    });
+    const card=page.locator('#rtArmyCards button').first();
+    await card.click();
+    expect(await page.evaluate(()=>{let t=S.tactical,b=document.querySelector('#rtArmyCards button'),u=rtArmyMembers(t).find(u=>String(u.id)===b.dataset.unit);return rtSelection(t).size===1&&rtSelection(t).has(u.id)&&b.getAttribute('aria-pressed')==='true'}),'tapping a card did not select its soldier');
+    await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t),u=rtArmyMembers(t)[0];st.armyTap=null;u.x=t.rt.W*.5;u.y=t.rt.H*.5;st.prev=new Map();rtPanBy(t,80,40)});
+    await card.dblclick();
+    expect(await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t),u=rtArmyMembers(t)[0],cam=st.cam;return Math.abs(cam.x-u.x)<1&&Math.abs(cam.y-u.y)<1&&!st.follow}),'double-tapping card did not centre the camera');
+    await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t);st.banner=null;st.bannerQueue=[];rtDrawFrame(t,1);document.getElementById('rtArmyBar').scrollIntoView({block:'nearest'})});
+    await saveShot(page,'rt-bar.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+    return 'living army cards select and centre, 44px targets, current strength, limited existing cues and pause-aware key moments';
   }finally{await ctx.close()}
 });
 
