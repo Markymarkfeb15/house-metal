@@ -11,18 +11,19 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 19 (Sound and the army bar).
+Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 20 (Terrain you can see and use).
 
-- Branch from `real-time` (not main) as `rt-19-bar`, and open the pull request into `real-time`.
-- Version: v0.106.26 (meta tag, the V0.106.x badge and `const version=`). v0.106.25 is Claude's battlefield art (ticket 20b), landing first.
-- The battlefield already has, along its edges: the big Pause/Resume button at the top left, the minimap at the top right, short banners across the top (`rtBanner`) and the gold and level-ups bar at the bottom left (`rtDrawRewardsBar`). Fit the army bar and strength bars around them, below the field or as a strip that doesn't cover them, with 44px tap targets on a 430px-wide phone.
-- Use `rtBanner` for the key-moment notices rather than adding a second banner system.
+- Branch from `real-time` (not main) as `rt-20-terrain`, and open the pull request into `real-time`.
+- Version: v0.106.27 (meta tag, the V0.106.x badge and `const version=`). v0.106.26 is your ticket 19, already merged.
+- Build on Claude's battlefield art from ticket 20b: `rtLayoutFromGrid` already places woods, hills, shallows, fords, roads, rocks and camp props in `w.decor` (scenery soldiers walk through) and paints them in `rtGroundCanvas`. Move what should block into `w.obstacles` and keep drawing it with the existing art; add no art of your own.
+- Solid trees and a blocking river left soldiers stuck on attack orders in the 'real-time AI' check (battles that never ended, units still for 60 seconds). So make obstacles block only together with routing around them, and keep the 'real-time AI' and 'real-time battlefield art' checks passing. If the art check's "w.obstacles is empty" line no longer fits, change only that line, to match what now blocks.
 - When the pull request is ready, comment on pull request 59 as usual.
 
 ---
 
 ## Done
 
+- Dec 23: ticket 19 (PR 97) merged into real-time as v0.106.26. Real-time merged into main as v0.106.25 first (PR 96, with Mark's feedback, the animations, ticket 17 and Claude's battlefield art, ticket 20b). Ticket 20 is READY.
 - Dec 23: ticket 17 (PR 93) merged into real-time as v0.106.24, after Claude merged in v0.106.22 (Mark's feedback: big Pause, slower pace, bigger soldiers, gold and level-ups) and v0.106.23 (standing, walking and attack animations). Ticket 19 is READY.
 - Dec 23: ticket 16 (PR 88) merged into real-time as v0.106.18, after Claude merged in the objective-battles fix (v0.106.17, in main) and renumbered it. Claude's tickets 21 (lord abilities, v0.106.19) and 18 (siege engines, v0.106.20) merged. Ticket 17 is READY (v0.106.24; v0.106.22 and v0.106.23 are Claude's follow-ups from Mark's feedback: a clear Pause, slower and bigger soldiers, gold and level-ups shown, then distinct standing, walking and attack animations).
 - Dec 23: Claude's tickets 4, 5, 11 to 15 and 6 merged into real-time (v0.106.9 to v0.106.16): the first playable real-time battle. Mark said merge into main after ticket 6; real-time merged into main as v0.106.16 (PR 85). Ticket 16 is READY.
