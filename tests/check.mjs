@@ -1269,6 +1269,68 @@ check('real-time siege', async () => {
   return 'walls and gates from the grid, engines breach and win, no engines and one maceman hold, macemen batter harder, level 4 towers shoot bolts';
 });
 
+// ---------- Backlog #18, ticket 28. Battle balance and speed ----------
+check('real-time balance', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const types=[0,1,2,5,3,6,4],roster=(n,offset)=>{let counts=unitNames.map(()=>0);for(let j=0;j<n;j++){let k=types[(j+offset)%types.length];counts[k]+=unitSize[k]}return counts};
+    const battle=(seed,wa,wb,terrain='plains',prep=null)=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
+      hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;if(prep)prep(a,b);
+      let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
+    const play=t=>{let w=rtPreview(t);while(w.tick<3000&&rtOutcome(w)==null)rtStep(w,t);return w};
+    // 100 seeded battles of about 10 against 10: how long they last, and how often the stronger army wins.
+    let secs=[],gap=0,strongerWon=0,byType=unitNames.map(()=>({hits:0,ranged:0,n:0}));
+    for(let seed=1;seed<=100;seed++){let extra=seed%4,t=battle(seed,roster(9+(seed%2?extra:0),seed%7),roster(9+(seed%2?0:extra),(seed+3)%7),['plains','forest','mountain','river'][seed%4]),st=[0,1].map(k=>bpSideStrength(t,k)),w=play(t);
+      secs.push(w.tick*RT_TICK);let out=rtOutcome(w);if(Math.abs(st[0]-st[1])>.1*Math.max(st[0],st[1])){gap++;if(out===(st[0]>st[1]?0:1))strongerWon++}
+      let byId=new Map(w.units.map(u=>[u.id,u]));for(let u of w.units)if(u.kind==='soldier')byType[u.type].n++;for(let e of w.events)if(e.kind==='hit'){let a=byId.get(e.by);if(a?.kind==='soldier'){byType[a.type].hits++;if(e.how==='shot')byType[a.type].ranged++}}}
+    secs.sort((a,b)=>a-b);let median=secs[50],inside=secs.filter(s=>s>=45&&s<=120).length,ended=secs.filter(s=>s<300).length;
+    q(ended===100,'only '+ended+' of 100 battles ended');q(median>=45&&median<=120,'the median battle lasted '+median.toFixed(0)+' s, outside 45 to 120');q(inside>=70,'only '+inside+' of 100 battles lasted 45 to 120 s');
+    q(gap>=20&&strongerWon/gap>=.7,'the stronger army won '+strongerWon+' of '+gap+' uneven battles');
+    // Every troop type has a job: each lands blows, and archers and mages do it from range.
+    byType.forEach((b,k)=>{if(b.n)q(b.hits>0,unitNames[k]+' never hit anyone');if(b.n&&[2,4].includes(k))q(b.ranged>=b.hits*.8,unitNames[k]+' fought hand to hand')});
+    // Levels and armor matter: the same army against itself (the player's side, with Mark leading, usually wins), with the enemy's soldiers
+    // made level 6 veterans, or the enemy house given the best Armory, the enemy wins clearly more of 20 battles.
+    let enemyWins=(seed,how)=>{let t=battle(seed,roster(8,seed%7),roster(8,seed%7),'plains',(a,b)=>{if(how==='armor')for(let p of S.p)if(p.owner===b.owner){p.b[4]=6;break}});if(how==='vets')t.units.filter(u=>u.side===1&&!u.hero).forEach(u=>u.veteranXP=SOLDIER_LEVEL_XP[5]);return rtOutcome(play(t))===1?1:0};
+    let base0=0,vets=0,armored=0;for(let seed=201;seed<=220;seed++){base0+=enemyWins(seed,null);vets+=enemyWins(seed,'vets');armored+=enemyWins(seed,'armor')}
+    q(vets>=base0+6,'level 6 veterans won '+vets+' of 20 for the enemy (without: '+base0+')');q(armored>=base0+4,'the best Armory won '+armored+' of 20 for the enemy (without: '+base0+')');
+    S=JSON.parse(base);S.tactical=null;
+    return {bad,median,inside,strongerWon,gap,base0,vets,armored,types:byType.map((b,k)=>unitNames[k]+' '+b.hits).join(', ')};
+  });
+  await ctx.close();
+  console.log('    100 battles: median '+res.median.toFixed(0)+' s, '+res.inside+' within 45 to 120 s, stronger won '+res.strongerWon+'/'+res.gap+'; enemy mirrors '+res.base0+'/20, with veterans '+res.vets+'/20, with the best Armory '+res.armored+'/20');
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+  return 'median '+res.median.toFixed(0)+' s, stronger wins '+res.strongerWon+'/'+res.gap+'; enemy wins '+res.base0+'/20, with veterans '+res.vets+', with Armory '+res.armored;
+});
+
+check('real-time speed', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const n=await page.evaluate(async()=>{await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);
+      let t=S.tactical,w=rtPreview(t);
+      // 25 a side, every troop type, so swings, arrows, spells, bodies and gold are all on screen.
+      for(let side of [0,1]){let mine=w.units.filter(u=>u.side===side&&u.kind==='soldier'),k=0;if(!mine.length)continue;while(w.units.filter(u=>u.side===side&&u.kind!=='engine').length<25){let u=JSON.parse(JSON.stringify(mine[k%mine.length]));u.id='speed'+side+'_'+k;u.type=[0,1,2,5,3,6,4][k%7];u.x=Math.min(w.W-3,Math.max(3,u.x+((k*7)%15)-7));u.y=Math.min(w.H-3,Math.max(3,u.y+((k*11)%19)-9));w.units.push(u);k++}}
+      w.zones.push({kind:'river',x:44,y:0,w:6,h:30});renderTactical();await hm.wait(200);w.paused=false;rtEngageAll(w);
+      return w.units.filter(u=>u.kind!=='engine').length});
+    const cdp=await ctx.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+    // Let the armies close, then count frames for four seconds and time each frame's own work (moving the battle on and drawing it).
+    const m=await page.evaluate(async()=>{await hm.wait(4000);let w=S.tactical.rt,live=w.units.filter(u=>u.kind!=='engine'&&!u.dead&&u.hp>0).length;
+      let frames=await new Promise(done=>{let f=0,t0=performance.now(),tick=()=>{f++;if(performance.now()-t0>=4000)done(f/((performance.now()-t0)/1000));else requestAnimationFrame(tick)};requestAnimationFrame(tick)});
+      let t=S.tactical,n=60,t0=performance.now();for(let i=0;i<n;i++){if(i%6===0)rtStep(w,t);rtDrawFrame(t,i/n)}let ms=(performance.now()-t0)/n;
+      return {frames,ms,live,events:w.events.length,missiles:(w.missiles||[]).length}});
+    await cdp.send('Emulation.setCPUThrottlingRate',{rate:1});
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    console.log('    '+n+' units ('+m.live+' still fighting): '+m.frames.toFixed(1)+' frames a second, '+m.ms.toFixed(1)+' ms of work a frame, with the CPU slowed 4x');
+    expect(n>=50,'only '+n+' units on the field');
+    expect(m.frames>=55,'only '+m.frames.toFixed(1)+' frames a second with the CPU slowed 4x');
+    expect(m.ms<=1000/55,'each frame takes '+m.ms.toFixed(1)+' ms with the CPU slowed 4x, over the 18 ms that 55 frames a second allow');
+    expect(!problems.length,problems.join(' | '));
+    return n+' units at '+m.frames.toFixed(1)+' fps ('+m.ms.toFixed(1)+' ms a frame), CPU slowed 4x';
+  }finally{await ctx.close()}
+});
+
 // ---------- Backlog #18, ticket 26. Auto-resolve on the real-time engine ----------
 check('real-time auto-resolve', async () => {
   // The ticket asked for 200 ms; the engine plays every tick with the enemy's full plan, so the limit is the time auto-resolve allows (bpAutoSimLimitRT).
