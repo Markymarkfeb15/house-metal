@@ -19,7 +19,7 @@ For a new battle, the steward suggests a plan. Pick another plan if you wish, se
 - several seasons run cleanly as Metal and as Shade, with AI officers inside their limits
 - a battle: deployment, weapon cards, group selection, enemy turn and withdrawing
 - battle plans: new battles have plan and fighter version flags, while an in-progress old battle keeps its plan/manual controls and migrates to fighter health
-- real-time setup: the new map setting defaults off, versions only new battles when enabled, and the world RNG is seeded and repeatable; all battles still use the grid
+- real-time setup: real-time battles are on for new and loaded games with nothing set; the map options' Classic grid battles choice puts new battles back on the grid (kept for one release), a grid battle already in progress finishes on the grid after a reload, and the world RNG is seeded and repeatable. Checks written for the grid open with Classic grid battles chosen.
 - soldier stats: every regiment is one soldier with Strength, Speed, Skill and Defense by type and a level from his experience; levels replace the old veteran bonus in battle damage, a level 5 swordsman out-hits, out-lasts and out-duels a level 1, and the battle result names soldiers who level up
 - soldier armor: the highest completed Armory supplies every soldier of its own house immediately, affects battle damage and appears in the soldier card; Grand Arsenal still stacks.
 - soldier economy: a level 10 swordsman beats one recruit and loses to five; at most 25 a side take the field however many come; over a seeded 60-season Hard campaign every rival army stays within its lord's limit, every garrison and outlaw camp within its limit, and field-battle defenders go past 25 in under 1% of province-seasons
