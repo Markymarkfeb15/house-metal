@@ -1,7 +1,7 @@
 # Detailed, animated campaign lords
 
-This implementation replaces the campaign figurine rendering for Mark, Hannah,
-Reuben, Braxton, Tyler, Vorrak Ironskull, Nyra and Garrick at 350% zoom or higher. The world map, flags, select/drag
+This implementation replaces the campaign figurine rendering of all 60 named
+starting lords across the 15 canonical houses at 350% zoom or higher. The world map, flags, select/drag
 hit regions, fog of war, pathfinding, saves, other lords, and tactical battles
 still belong to the existing game. Fit/overview and unavailable WebGL use the
 original figures; the Map Settings **3D lords off** control restores the old
@@ -25,12 +25,15 @@ References: [Vibe Assets character](https://vibeassets.io/a/9h7odik5fl),
 Elf Mage / Realistic Young Woman references. No source photographs are shipped.
 
 The mobile GLBs retain Meshopt compression, textures and native animations.
-The original four House Metal assets total ~9 MB; Char's four add ~6 MB.
+The original four Metal and four Char assets are unchanged; the other 52
+entries complete the named starting roster.
 The small manifest.js is separate from the lazy WebGL bundle. Add a row only
 with its real verified GLB, keyed canonical house ID + exact full name; new
 assets live under models/<house>/<lord>.glb, and Metal's four paths are unchanged.
 Use height (full rest bounding-box meters, including gear) or the verified
-source-to-mobile scaleFactor. Bump the manifest query version for new rows.
+source-to-mobile scaleFactor. Actual named 3D player and rival lords receive the
+same close-zoom meter-to-map scale; rival hit envelopes grow with their actual
+model, while legacy fallback, flags, labels and officers retain their old scale. Bump the manifest query version for new rows.
 
 A viewport admits at most six unique models. Global LRU bounds are six models
 and 128 MiB of estimated GPU geometry/decoded textures, plus 48 stamped canvases

@@ -21,7 +21,7 @@ const models=new BudgetCache(LIMITS.models,LIMITS.modelBytes,(record,key)=>{
   disposeRecord(record);stats.evictions++;
 });
 const vector=new THREE.Vector3(), origin=new THREE.Vector3();
-const stats={renders:0,loaded:new Set(),failed:new Set(),lastGround:{},lastGroundByKey:{},modelLoads:0,evictions:0,stampEvictions:0,staleDrops:0,peakModels:0,peakModelBytes:0,peakStampBytes:0};
+const stats={renders:0,loaded:new Set(),failed:new Set(),lastGround:{},lastGroundByKey:{},lastMarkerScaleByKey:{},modelLoads:0,evictions:0,stampEvictions:0,staleDrops:0,peakModels:0,peakModelBytes:0,peakStampBytes:0};
 function collectResources(root){
   const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set(),images=new Set();
   root.traverse(o=>{
@@ -232,13 +232,14 @@ export function renderLord(g,house,name,{moving=false,phase=0,yaw=-.48,mode='day
       stats.peakStampBytes=Math.max(stats.peakStampBytes,stamps.bytes);
     }catch{r.group.visible=false;r.group.removeFromParent();failure(modelKey);return false;}
   }
+  const t=g.getTransform();stats.lastMarkerScaleByKey[modelKey]=Math.hypot(t.a,t.b);
   g.drawImage(stamp.cv,-stamp.x,-stamp.y,stamp.size,stamp.size);
   return true;
 }
 export function diagnostics(){
   const names=keys=>[...keys].map(key=>key.slice(key.indexOf(':')+1));
   return {renders:stats.renders,loaded:names(stats.loaded),failed:names(stats.failed),
-    loadedKeys:[...stats.loaded],failedKeys:[...stats.failed],lastGround:{...stats.lastGround},lastGroundByKey:{...stats.lastGroundByKey},
+    loadedKeys:[...stats.loaded],failedKeys:[...stats.failed],lastGround:{...stats.lastGround},lastGroundByKey:{...stats.lastGroundByKey},lastMarkerScaleByKey:{...stats.lastMarkerScaleByKey},
     available:!!renderer&&!failed,modelLoads:stats.modelLoads,evictions:stats.evictions,stampEvictions:stats.stampEvictions,staleDrops:stats.staleDrops,
     residentKeys:[...models.keys()],modelBytes:models.bytes,stampCount:stamps.size,stampBytes:stamps.bytes,
     peakModels:stats.peakModels,peakModelBytes:stats.peakModelBytes,peakStampBytes:stats.peakStampBytes,
