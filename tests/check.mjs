@@ -1172,6 +1172,7 @@ check('real-time battlefield art', async () => {
         let D=w.decor||[],trees=D.filter(o=>o.kind==='tree'),kinds=new Set(trees.map(o=>o.v));q(D.length>=8,'only '+D.length+' trees, rocks and props');q(w.obstacles.length===D.filter(o=>o.solid).length&&w.obstacles.every(o=>D.some(d=>d.solid&&d.x===o.x&&d.y===o.y&&d.r===o.r&&d.kind===o.kind)),'solid scenery has different collision footprints from the art');
         if(terr==='forest')q(trees.length>=10&&kinds.size>=3,'the woods have '+trees.length+' trees of '+kinds.size+' kinds');
         if(terr==='river')q(w.zones.some(z=>z.kind==='shallows')&&w.zones.some(z=>z.kind==='ford')&&rtSpeedAt(w,...(z=>[z.x+z.w/2,z.y+z.h/2])(w.zones.find(z=>z.kind==='shallows')))<1,'the river, its fords or its slowing water are missing');
+        if(terr==='river'){let cv=document.createElement('canvas');cv.width=200;cv.height=150;let cg=cv.getContext('2d'),cam={x:w.W/2,y:w.H/2,s:2,cx:100,cy:75},before=JSON.stringify(w);q(cg&&rtDrawWater(cg,w,cam,0)>0&&rtDrawWater(cg,w,cam,1600)>0,'the river has no moving water');q(JSON.stringify(w)===before,'drawing the water changed the world')}
         // Plan jobs aim at the middle of a grid square, so no tree or prop stands there.
         {let bw=battleWidth(t),bh=battleHeight(t),sx=w.W/bw,sy=w.H/bh;q(D.every(o=>Math.hypot(o.x-(Math.floor(o.x/sx)+.5)*sx,o.y-(Math.floor(o.y/sy)+.5)*sy)>o.r+(o.kind==='prop'?.9:1.9)),'a tree or prop stands where a plan job aims')}
         q(w.units.every(u=>D.every(o=>Math.hypot(o.x-u.x,o.y-u.y)>o.r+u.r)),'a tree or prop stands on a soldier');
