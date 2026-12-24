@@ -3523,7 +3523,7 @@ check('soldier screens', async () => {
     q(card.includes('STR '+st[0])&&card.includes('SPD '+st[1])&&card.includes('SKL '+st[2])&&card.includes('DEF '+st[3])&&card.includes('80 / 100 HP'),'the card lacks stats or health: '+card.slice(0,200));
     let fresh=regimentAdd(a,0,100,100,0),c1=document.querySelector('#panel [data-regiment-id="'+fresh.id+'"]');openPanel('Army');c1=document.querySelector('#panel [data-regiment-id="'+fresh.id+'"]')?.textContent||'';q(/Lv 1/.test(c1)&&c1.includes('STR '+soldierStats(0,0,soldierArmor(0))[0]),'a new soldier does not show level 1 and his stats');
     // The army card counts soldiers against the limit.
-    let head=[...document.querySelectorAll('#panel .lordSectionLabel')].find(x=>x.textContent.startsWith('Soldiers in command'))?.querySelector('span')?.textContent||'';q(head.startsWith(regimentCount(a)+' / '+commandRegimentCap('Mark')+' soldiers'),'army card does not show soldiers against the limit: '+head);
+    let head=[...document.querySelectorAll('#panel .lordSectionLabel')].find(x=>x.textContent.startsWith('Troops in command'))?.querySelector('span')?.textContent||'';q(head.startsWith(regimentCount(a)+' / '+commandRegimentCap('Mark')+' troops'),'army card does not show soldiers against the limit: '+head);
     // No player-facing text says regiment.
     let seen=[];for(let open of [()=>openPanel('Army'),()=>{sel=cap;selectedArmy=null;openPanel('Settlement')},()=>openPanel('CastleLegions'),()=>openExtra('armies'),()=>openRetinue('Mark'),()=>openRoyalPanel('Heroes')]){try{open()}catch(e){bad.push('screen failed: '+e.message)}for(let el of document.querySelectorAll('#panel,#drawerExtra')){let t=el.textContent+' '+[...el.querySelectorAll('[aria-label],[title]')].map(x=>(x.getAttribute('aria-label')||'')+' '+(x.getAttribute('title')||'')).join(' ');let m=t.match(/.{0,30}\bregiments?\b.{0,30}/i);if(m)seen.push(m[0])}}
     q(!seen.length,'regiment wording: '+seen.slice(0,3).join(' | '));
@@ -4167,26 +4167,26 @@ check('campaign screens show soldiers', async () => {
   const validate=async(scope,expected)=>page.evaluate(({scope,expected})=>{
     let el=document.querySelector(scope),text=el?.innerText||'',bad=[];
     if(!el)bad.push('missing '+scope);
-    if(/\bregiments?\b/i.test(text+' '+[...el.querySelectorAll('[aria-label],[title]')].map(x=>(x.getAttribute('aria-label')||'')+' '+(x.getAttribute('title')||'')).join(' ')))bad.push('soldier wording in '+scope);
+    let wording=(text+' '+[...el.querySelectorAll('[aria-label],[title]')].map(x=>(x.getAttribute('aria-label')||'')+' '+(x.getAttribute('title')||'')).join(' ')).match(/.{0,30}\b(?:regiments?|soldiers?)\b.{0,30}/i);if(wording)bad.push('outdated campaign wording in '+scope+': '+wording[0]);
     if(expected&&!expected.every(x=>text.includes(x)))bad.push('missing soldier info in '+scope+': '+text.slice(0,400));
     return bad;
   },{scope,expected});
-  bad.push(...await validate('#panel',['Soldiers in command','HP','Lv']));
+  bad.push(...await validate('#panel',['Troops in command','HP','Lv']));
   let army=await page.evaluate(()=>{let a=currentArmy(),cards=[...document.querySelectorAll('#panel .lordPocketRoster [data-regiment-id]')],rs=regimentsOf(a);return {actual:cards.map(x=>x.dataset.regimentId),expected:rs.map(r=>r.id),bars:cards.every(x=>x.querySelector('[role=progressbar]')&&x.innerText.includes('HP')),wound:cards[0]?.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow')}});
   check(JSON.stringify(army.actual)===JSON.stringify(army.expected)&&army.bars&&Number(army.wound)<100,'army cards must retain each actual ID, wounded HP and health bar');
   await page.locator('#panel .lordPocketRoster').scrollIntoViewIfNeeded();await saveShot(page,'bp12-army.png',problems);
-  await page.evaluate(()=>openExtra('armies'));bad.push(...await validate('#drawerExtra',['soldiers','HP','Lv']));check(await page.locator('#drawerExtra .armyCardRegiment').count()>0,'army list no individual soldier cards');await page.locator('#drawerExtra .armyRosterRow').first().scrollIntoViewIfNeeded();await saveShot(page,'bp12-army-roster.png',problems);
+  await page.evaluate(()=>openExtra('armies'));bad.push(...await validate('#drawerExtra',['troops','HP','Lv']));check(await page.locator('#drawerExtra .armyCardRegiment').count()>0,'army list no individual soldier cards');await page.locator('#drawerExtra .armyRosterRow').first().scrollIntoViewIfNeeded();await saveShot(page,'bp12-army-roster.png',problems);
   await page.evaluate(()=>{closePanel();sel=playerCapital();selectedArmy=null;openPanel('Settlement')});
-  bad.push(...await validate('#panel',['Settlement garrison','Recruit soldiers','HP']));
+  bad.push(...await validate('#panel',['Settlement garrison','Recruit troops','HP']));
   let province=await page.evaluate(()=>{let p=S.p[sel],cards=[...document.querySelectorAll('#panel .campaignRosterList [data-regiment-id]')];return {actual:cards.map(x=>x.dataset.regimentId),expected:regimentsOf(p).map(r=>r.id),offers:[...document.querySelectorAll('.recruitmentRoster button[data-recruit="1"]')].map((b,k)=>({label:b.getAttribute('aria-label'),required:campaignRecruitLabel(p,k),cost:unitCosts[k]}))}});
   check(province.expected.every(id=>province.actual.includes(id)),'missing actual garrison soldier');
   check(province.offers.length===7&&province.offers.every(x=>x.label===x.required+' for '+x.cost+' gold'),'recruit labels do not match real max HP/price');
   await page.locator('#panel .provinceMetrics').first().scrollIntoViewIfNeeded();await saveShot(page,'bp12-province.png',problems);
   await page.locator('.recruitmentRoster').locator('button').first().scrollIntoViewIfNeeded();await saveShot(page,'bp12-recruit.png',problems);
-  await page.evaluate(()=>openPanel('CastleLegions'));bad.push(...await validate('#panel',['Stationed soldiers','HP']));await page.locator('#panel .castleRoster').scrollIntoViewIfNeeded();await saveShot(page,'bp12-garrison.png',problems);
-  await page.evaluate(()=>openRetinue('Mark'));bad.push(...await validate('#panel',['soldiers','HP']));await saveShot(page,'bp12-retinue.png',problems);
+  await page.evaluate(()=>openPanel('CastleLegions'));bad.push(...await validate('#panel',['Stationed troops','HP']));await page.locator('#panel .castleRoster').scrollIntoViewIfNeeded();await saveShot(page,'bp12-garrison.png',problems);
+  await page.evaluate(()=>openRetinue('Mark'));bad.push(...await validate('#panel',['troops','HP']));await saveShot(page,'bp12-retinue.png',problems);
   await page.evaluate(()=>{closePanel();sel=playerCapital();openTroopTransfer(sel)});
-  bad.push(...await validate('#troopTransferDialog',['HP','soldiers']));await saveShot(page,'bp12-transfer.png',problems);
+  bad.push(...await validate('#troopTransferDialog',['HP','troops']));await saveShot(page,'bp12-transfer.png',problems);
   await page.evaluate(()=>{closeDialog('troopTransferDialog');closePanel();openRoyalPanel('Officers')});bad.push(...await validate('#panel',[]));await saveShot(page,'bp12-officers.png',problems);
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));return 'army, province, recruit, castle garrison, retinue, transfer and officer views; 8 screenshots';
 });
@@ -4209,7 +4209,7 @@ check('wizard advisor', async () => {
     if (!/I recommend/.test(document.querySelector('#advisorCard .advisorRec')?.textContent || '')) bad.push('no building recommendation');
     if (!document.querySelector('#advisorCard .advisorStep')) bad.push('no step-by-step instruction');
     let i = buildings.findIndex((_, k) => buildingUpgradeInfo(S.p[sel], k).blockers.length === 0); build(i); await hm.wait(100);
-    if (title() !== 'Train new soldiers') bad.push('build lesson did not complete: ' + title());
+    if (title() !== 'Train new troops') bad.push('build lesson did not complete: ' + title());
     if (S.advisor !== undefined || JSON.stringify(S).includes('Master Orrin')) bad.push('advisor data leaked into the campaign save');
     closePanel(); click('Turn off advisor'); await hm.wait(200);
     if (!document.getElementById('advisorAvatar').hidden || title()) bad.push('advisor still visible when off');
@@ -4220,7 +4220,7 @@ check('wizard advisor', async () => {
     const title = () => eval(card), click = eval(press), bad = [];
     if (advisorState().on || !document.getElementById('advisorAvatar').hidden) bad.push('off setting not kept after reload');
     toggleAdvisor(); await hm.wait(200);
-    if (title() !== 'Train new soldiers') bad.push('progress lost after off/on: ' + title());
+    if (title() !== 'Train new troops') bad.push('progress lost after off/on: ' + title());
     openRealmMenu(); await hm.wait(100);
     if (!document.querySelector('.advisorTile')) bad.push('council advisor tile missing');
     openAdvisorSettings(); click('Skip lessons'); await hm.confirm(); await hm.wait(200);
@@ -4288,6 +4288,57 @@ check('wizard advisor pointing walk-through', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return `${res.taps} taps, ${res.lessons} lessons; actual battle actions ${res.actions.join('/')}`;
+});
+
+// ---------- Backlog #18, ticket 27. Actual Orrin real-time tutorial, using its pointer and controls ----------
+check('real-time lessons', async () => {
+  const {ctx,page,problems}=await openGame();
+  const run=async (stopAtPause,prior={})=>await page.evaluate(async ({stopAtPause,prior})=>{
+    const bad=[],seen=new Set(prior.seen||[]),actions=new Set(prior.actions||[]),q=(ok,msg)=>{if(!ok)bad.push(msg)},card=()=>S.tactical?document.getElementById('advisorBattleCard'):document.getElementById('battleResult')?.open?document.getElementById('advisorRecapCard')||document.getElementById('advisorCard'):document.getElementById('advisorCard'),title=()=>card()?.querySelector('.advisorHead strong')?.textContent||'',step=()=>card()?.querySelector('.advisorStep')?.textContent||'',pointer=()=>document.getElementById('advisorPointer');
+    const screen=(t,p)=>{let el=document.getElementById('rtField'),r=el.getBoundingClientRect(),v=rtToScreen(p.x,p.y,rtCamState(t).cam);return {x:r.left+v.x*r.width/el.clientWidth,y:r.top+v.y*r.height/el.clientHeight}};
+    const gesture=(p,z=p)=>{let el=document.getElementById('rtField');let ev=(type,a)=>el.dispatchEvent(new PointerEvent(type,{pointerId:1,clientX:a.x,clientY:a.y,bubbles:true,isPrimary:true,pointerType:'touch'}));ev('pointerdown',p);if(z!==p)ev('pointermove',z);ev('pointerup',z)};
+    let taps=prior.taps||0;
+    if(!prior.taps){await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');await hm.wait(300);[...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='Begin lessons').click();await hm.wait(600)}
+    while(taps<150&&!advisorState().complete){
+      let p=pointer(),t=S.tactical,now=title();
+      if(now==='Finish and read the battle report'&&t?.rt&&!t.rt.paused){bpSetPauseMode('never');let w=t.rt;for(let n=0;n<3000&&rtOutcome(w)==null;n++)rtStep(w,t);if(rtOutcome(w)==null){bad.push('the tutored real-time battle did not end');break}await hm.wait(1700);continue}
+      for(let k=0;k<24&&p.hidden&&!advisorState().complete;k++){await hm.wait(300);t=S.tactical;now=title();if(now==='Finish and read the battle report'&&t?.rt&&!t.rt.paused)break}
+      if(advisorState().complete)break;if(p.hidden&&now==='Finish and read the battle report'&&t?.rt&&!t.rt.paused)continue;
+      if(p.hidden){bad.push('Orrin stopped pointing at '+now+': '+step());break}
+      seen.add(now);let pos={x:parseFloat(p.style.left),y:parseFloat(p.style.top)},e=document.elementsFromPoint(pos.x,pos.y).find(v=>!v.closest('#advisorPointer'));
+      if(e===c){let double=/Double-tap/.test(step());mapTap(pos.x,pos.y);if(double){await hm.wait(80);mapTap(pos.x,pos.y)}}
+      else if(e?.id==='rtField'){
+        let w=t.rt,el=e,r=el.getBoundingClientRect(),local={x:(pos.x-r.left)*el.clientWidth/r.width,y:(pos.y-r.top)*el.clientHeight/r.height};
+        if(now==='Deploy on the battlefield'){
+          let u=rtUnitAt(t,local,v=>v.side===0&&rtFieldOn(v));q(!!u,'canvas deployment pointer missed actual soldier');if(!u)break;let original=screen(t,u);q(Math.hypot(original.x-pos.x,original.y-pos.y)<3,'pointer does not follow actual canvas soldier position');
+          let b=rtDeployBounds(w,t),dest=null,mini=rtMiniRect(w);for(let x=b.x0+3;x<b.x1-3&&!dest;x+=2)for(let y=b.y0+3;y<b.y1-3&&!dest;y+=2){let v={x:x+.13,y:y+.27},z=screen(t,v),p2=rtToScreen(v.x,v.y,rtCamState(t).cam);if(Math.hypot(pos.x-z.x,pos.y-z.y)>16&&z.x>r.left+5&&z.x<r.right-5&&z.y>r.top+5&&z.y<r.bottom-5&&!(p2.x>=mini.x&&p2.x<=mini.x+mini.w&&p2.y>=mini.y&&p2.y<=mini.y+mini.h)&&rtDeployAllowed(w,t,u,v,w.units.filter(o=>o!==u&&rtFieldOn(o))))dest=z}
+          if(!dest){bad.push('no valid clear spot to drag to');break}gesture(pos,dest);actions.add('deploy')
+        }else if(rtCamState(t).boxMode){let pair=w.units.filter(u=>u.side===0&&u.kind!=='engine'&&rtFieldOn(u)&&u.state!=='flee').slice(0,2),end=screen(t,{x:Math.min(w.W,Math.max(...pair.map(v=>v.x))+2),y:Math.min(w.H,Math.max(...pair.map(v=>v.y))+2)});gesture(pos,end);actions.add('box')
+        }else{let u=rtUnitAt(t,local,v=>v.side===0&&rtFieldOn(v)),enemy=rtUnitAt(t,local,v=>v.side===1),ground=!rtUnitAt(t,local);if(now==='Select one soldier'){q(!!u&&Math.hypot(screen(t,u).x-pos.x,screen(t,u).y-pos.y)<3,'single-soldier pointer not on soldier');actions.add('select')}gesture(pos);if(now==='Command an attack'&&enemy)actions.add('attack');if(now==='Use the terrain'&&ground)actions.add('terrain')}
+      }else if(e){let b=e.closest('button')||e,call=b.getAttribute('onclick')||'';if(b.dataset.advisorStats)actions.add('stats');if(call.startsWith('recruit('))actions.add('recruit');if(call.startsWith('bpSetPlan('))actions.add('plan');if(b.classList.contains('battleEndTurn'))actions.add('begin');if(call==='rtTogglePause()'&&!t?.rt?.paused)actions.add('pause');if(call.startsWith('rtChooseStance('))actions.add('stance');if(call.startsWith('rtChooseFormation('))actions.add('formation');if(call.startsWith('rtUseAbility('))actions.add('ability');if(now==='Sieges and raids'&&b.textContent==='Understood')actions.add('special');if(document.getElementById('battleResult')?.open&&now==='Finish and read the battle report')actions.add('recap');b.click()}
+      else{bad.push('pointer target was absent: '+now);break}
+      taps++;await hm.wait(S.tactical?350:600);
+      // Reproduce the mobile scroll race: after recruiting, a player scrolls the stats
+      // button beneath Orrin's sticky drawer strip. The tutor must reveal the actual
+      // button and resume pointing without a reload or fabricated lesson completion.
+      if(title()==='Read troop stats'&&actions.has('recruit')&&!actions.has('stats-scroll')){
+        let b=document.querySelector('[data-advisor-stats]'),d=document.getElementById('campaignDrawer'),strip=document.getElementById('advisorStrip');
+        if(b&&!strip.hidden){let r=b.getBoundingClientRect(),sr=strip.getBoundingClientRect();d.scrollTop+=r.top+r.height/2-(sr.top+sr.height/2);let p=b.getBoundingClientRect(),hit=document.elementFromPoint(p.left+p.width/2,p.top+p.height/2);q(!!hit?.closest('#advisorStrip'),'stats scroll regression did not put the button below the sticky advisor strip');let recovered=()=>{let p=pointer(),x=parseFloat(p.style.left),y=parseFloat(p.style.top);return !p.hidden&&document.elementFromPoint(x,y)?.closest('[data-advisor-stats]')===b};for(let k=0;k<24&&!recovered();k++)await hm.wait(300);q(recovered(),'Orrin did not reveal and point at the actual stats button after the sticky-strip scroll');if(!recovered())break;actions.add('stats-scroll')}
+      }
+      if(stopAtPause&&advisorState().steps['rt-pause']){
+        q(S.tactical?.rt?.paused,'real pause lesson did not pause the battle');let before=JSON.stringify(advisorState().steps);toggleAdvisor();await hm.wait(150);q(document.getElementById('advisorBattleCard').hidden&&pointer().hidden,'off did not hide real-time tutor');toggleAdvisor();await hm.wait(150);q(JSON.stringify(advisorState().steps)===before,'turning off/on lost lesson progress');save();return {bad,seen:[...seen],actions:[...actions],taps,steps:before,paused:S.tactical.rt.paused}
+      }
+    }
+    q(advisorState().complete,'real-time lessons not completed: '+title()+': '+step()+' after '+taps+' taps');return {bad,seen:[...seen],actions:[...actions],taps,steps:JSON.stringify(advisorState().steps)};
+  },{stopAtPause,prior});
+  const first=await run(true);if(first.bad.length){await ctx.close();expect(false,first.bad.join(' | '));return}
+  await saveShot(page,'rt-lesson-paused.png',problems);await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof advisorState==='function');await page.evaluate(HELPERS);
+  const reload=await page.evaluate(async x=>{await hm.wait(400);return JSON.stringify(advisorState().steps)===x.steps&&S.tactical?.rt?.paused&&advisorState().on},first);
+  const last=await run(false,first);
+  const expected=['recruit','stats-scroll','stats','deploy','select','plan','box','begin','pause','stance','formation','attack','ability','terrain','special','recap'];for(let a of expected)if(!last.actions.includes(a))last.bad.push('lesson lacked actual '+a+' action');
+  for(let key of ['rt-stats','rt-deploy','rt-select','rt-plan','rt-box','rt-begin','rt-pause','rt-stance','rt-formation','rt-attack','rt-ability','rt-terrain','rt-special','rt-recap','battle'])if(!JSON.parse(last.steps||'{}')[key])last.bad.push('missing saved lesson '+key);
+  const leak=await page.evaluate(()=>!S.advisor&&!JSON.stringify(S).includes('Master Orrin'));
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(reload,'paused tutorial progress did not survive reload');expect(leak,'advisor state leaked into campaign save');expect(!last.bad.length,last.bad.join(' | '));return last.taps+' genuine taps and gestures; '+last.seen.length+' lessons; '+last.actions.join('/');
 });
 
 check('wizard counsel and season forecast', async () => {
