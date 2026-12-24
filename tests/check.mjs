@@ -1314,6 +1314,8 @@ check('real-time speed', async () => {
       for(let side of [0,1]){let mine=w.units.filter(u=>u.side===side&&u.kind==='soldier'),k=0;if(!mine.length)continue;while(w.units.filter(u=>u.side===side&&u.kind!=='engine').length<25){let u=JSON.parse(JSON.stringify(mine[k%mine.length]));u.id='speed'+side+'_'+k;u.type=[0,1,2,5,3,6,4][k%7];u.x=Math.min(w.W-3,Math.max(3,u.x+((k*7)%15)-7));u.y=Math.min(w.H-3,Math.max(3,u.y+((k*11)%19)-9));w.units.push(u);k++}}
       w.zones.push({kind:'river',x:44,y:0,w:6,h:30});renderTactical();await hm.wait(200);w.paused=false;rtEngageAll(w);
       return w.units.filter(u=>u.kind!=='engine').length});
+    // How fast this test machine is, before slowing it: a fixed piece of work (sorting numbers and filling a small canvas), best of three.
+    const bench=await page.evaluate(()=>{let best=1e9;for(let r=0;r<3;r++){let t0=performance.now(),a=[];for(let i=0;i<200000;i++)a.push((i*7919)%100003);a.sort((x,y)=>x-y);let c=document.createElement('canvas');c.width=256;c.height=256;let g=c.getContext('2d');for(let i=0;i<3000;i++){g.fillStyle=i%2?'#345':'#a85';g.beginPath();g.ellipse(i%256,(i*13)%256,6,3,0,0,Math.PI*2);g.fill()}g.getImageData(0,0,1,1);best=Math.min(best,performance.now()-t0)}return best});
     const cdp=await ctx.newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
     // Let the armies close, then count frames for four seconds and time each frame's own work (moving the battle on and drawing it).
     const m=await page.evaluate(async()=>{await hm.wait(4000);let w=S.tactical.rt,live=w.units.filter(u=>u.kind!=='engine'&&!u.dead&&u.hp>0).length;
@@ -1326,7 +1328,7 @@ check('real-time speed', async () => {
       return {frames,ms,live,where,events:w.events.length,missiles:(w.missiles||[]).length}});
     await cdp.send('Emulation.setCPUThrottlingRate',{rate:1});
     await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
-    console.log('    '+n+' units ('+m.live+' still fighting): '+m.frames.toFixed(1)+' frames a second, '+m.ms.toFixed(1)+' ms of work a frame, with the CPU slowed 4x; '+m.where);
+    console.log('    '+n+' units ('+m.live+' still fighting): '+m.frames.toFixed(1)+' frames a second, '+m.ms.toFixed(1)+' ms of work a frame, with the CPU slowed 4x; machine benchmark '+bench.toFixed(1)+' ms; '+m.where);
     expect(n>=50,'only '+n+' units on the field');
     expect(m.frames>=55,'only '+m.frames.toFixed(1)+' frames a second with the CPU slowed 4x ('+m.where+')');
     expect(m.ms<=1000/55,'each frame takes '+m.ms.toFixed(1)+' ms with the CPU slowed 4x, over the 18 ms that 55 frames a second allow');
