@@ -50,3 +50,23 @@ Official model checker and actual Three.js load/animation tests passed; dense fo
 ![Blackfeather Marksman and Briar Longbow compared to ordinary archers](previews/ticket-06-raven-thorn.webp)
 
 ![Crimson Knight and ordinary cavalry comparison with native motion](previews/ticket-06-crimson.webp)
+
+## Ticket 8: second five house-specific elite units
+
+| Model | Role / fixed house accent | Bytes | Scene triangles |
+| --- | --- | ---: | ---: |
+| `models/special/sun.glb` | Golden Cataphract: gilded scale armor on horse and rider, sun-disc helm, heavy two-handed lance, #b78825 | 1045564 | 97826 |
+| `models/special/dragon.glb` | Ember Archmage: magenta robe, gilt scale pauldrons, symbolic flame/ember finial (no dragon creature), #a34b79 | 479084 | 37062 |
+| `models/special/moon.glb` | Moonweaver: pale silver-blue robe, crescent headpiece and staff, draped sleeves, #686caa | 414068 | 28592 |
+| `models/special/wolf.glb` | Wolf Berserker: wolf pelt hood, bare painted arms, two axes, #9a603b | 655740 | 60574 |
+| `models/special/crown.glb` | Royal Blade: silver armor, winged helm, white-grey surcoat, ornate sword and kite shield, #68747b | 428048 | 37976 |
+
+Original generic fantasy artwork based on the previously authored ordinary troops (tickets 2/4) and original additions. Fixed colors, no `House*` material or `Tier*` node, no raster textures, all Meshopt. Shared CC0-derived project skeleton and motion attribution remains the same Vibe Assets character/rig above; no old Mark portrait, geometry or real-person likeness, no additional external models or game art. Horse and full native five clip timelines are reused from ticket 4, with only six rider-arm rotation channels adapted for the visual two-handed grip; all other 36 channels per clip, native time arrays, rest transforms and final held pose remain identical. Foot units preserve exact shared joints and grounded native Idle/Walk. New costume and equipment geometry is original and fictional visual art.
+
+All five pass official model checker and actual Three.js load/animation verification. Foot soles near ground with dense 127–258 phase checks; crowns 1.75–1.81m. Sun has 281 sampled clear-ground poses, no shaft/horse intersections in visual tests, matched two-hand contact in normal clips, Attack visible maximum forward at 60%; 42 held final pose matrices identical at 90%/100% Death. Pictures include 37° views and ordinary comparisons near 64px. No gameplay/asset baking/integration changes or physical iPhone test.
+
+![Golden Cataphract beside ordinary cavalry and native motion](previews/ticket-08-sun.webp)
+
+![Ember Archmage and Moonweaver beside ordinary mages](previews/ticket-08-dragon-moon.webp)
+
+![Wolf Berserker and Royal Blade beside ordinary troops](previews/ticket-08-wolf-crown.webp)
