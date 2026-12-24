@@ -31,6 +31,26 @@ Native synchronized clips: `Idle` 1.8667s, `Walk` 0.92s canter (both looping), `
 
 ![Cavalry front, side, rear, 64-pixel proof, tiers, canter, attack and settled death pose](previews/ticket-04-cavalry.webp)
 
+## Ticket 10: final five house-specific elite units
+
+| Model | Role / fixed house accent | Bytes | Scene triangles |
+| --- | --- | ---: | ---: |
+| `models/special/stone.glb` | Stoneward Archer: stone-studded pauldrons, brimmed helm, thick bow and back shield, #416b47 | 376512 | 22858 |
+| `models/special/char.glb` | Cinder Maul: dark mail, red back standard, glowing ember maul and two-hand pose, #611d31 | 445792 | 30776 |
+| `models/special/ashborne.glb` | Shadowblade: charcoal hood, layered wrapped face, orange sash and two short curved blades, #b95a20 | 410680 | 33142 |
+| `models/special/vein.glb` | Copperhand: blue-grey coat, copper plates, collar gem, nonfunctional fantasy crossbow visual, #4a6378 | 408464 | 28026 |
+| `models/special/shade.glb` | Iron Fist Brawler: olive wraps, iron gauntlets, bare shaved-sides head, no held weapon, #6e7034 | 326388 | 23104 |
+
+All original generic fantasy artwork based on the previously authored ordinary troop sculpts and matching original additions. Fixed colors, no `House*` material or `Tier*` node, no raster textures, Meshopt compressed. Same CC0-derived shared project rig and previous Vibe Assets attribution; no old Mark renderable geometry, portrait or real-person likeness, no other game art or external geometry. All decorative props are fictional visual geometry, not physical mechanisms. Stone back shield follows Spine01; hold props on RightHand, second blade on LeftHand. Char and Shade retain exact shared local rest transforms and original locomotion, with authored arm rotations for two-handed carry and forward unarmed guard respectively.
+
+Official model checker and actual WebGL animation verification passed. Dense samples per clip keep soles near the floor; Crown-to-sole heights 1.75–1.85m. Char support hand stays within 0.881mm of its visual grip through 127 sampled phases. Ashborne exact native Idle/Walk, 98 poses with no visual blade/body intersection. Stone and Vein 516 sampled poses each with no conservative prop/torso overlap. Shade has an animated unarmed guard. Three-angle and 64px comparisons; no browser errors. No gameplay/baking/integration changes or physical iPhone testing.
+
+![Stoneward and Copperhand compared to ordinary troops](previews/ticket-10-stone-vein.webp)
+
+![Cinder Maul and Iron Fist compared to ordinary troops](previews/ticket-10-char-shade.webp)
+
+![Ashborne Shadowblade and ordinary swordsman](previews/ticket-10-ashborne.webp)
+
 ## Ticket 6: first five house-specific elite units
 
 | Model | Role / fixed house accent | Bytes | Scene triangles |
@@ -50,3 +70,23 @@ Official model checker and actual Three.js load/animation tests passed; dense fo
 ![Blackfeather Marksman and Briar Longbow compared to ordinary archers](previews/ticket-06-raven-thorn.webp)
 
 ![Crimson Knight and ordinary cavalry comparison with native motion](previews/ticket-06-crimson.webp)
+
+## Ticket 8: second five house-specific elite units
+
+| Model | Role / fixed house accent | Bytes | Scene triangles |
+| --- | --- | ---: | ---: |
+| `models/special/sun.glb` | Golden Cataphract: gilded scale armor on horse and rider, sun-disc helm, heavy two-handed lance, #b78825 | 1045564 | 97826 |
+| `models/special/dragon.glb` | Ember Archmage: magenta robe, gilt scale pauldrons, symbolic flame/ember finial (no dragon creature), #a34b79 | 479084 | 37062 |
+| `models/special/moon.glb` | Moonweaver: pale silver-blue robe, crescent headpiece and staff, draped sleeves, #686caa | 414068 | 28592 |
+| `models/special/wolf.glb` | Wolf Berserker: wolf pelt hood, bare painted arms, two axes, #9a603b | 655740 | 60574 |
+| `models/special/crown.glb` | Royal Blade: silver armor, winged helm, white-grey surcoat, ornate sword and kite shield, #68747b | 428048 | 37976 |
+
+Original generic fantasy artwork based on the previously authored ordinary troops (tickets 2/4) and original additions. Fixed colors, no `House*` material or `Tier*` node, no raster textures, all Meshopt. Shared CC0-derived project skeleton and motion attribution remains the same Vibe Assets character/rig above; no old Mark portrait, geometry or real-person likeness, no additional external models or game art. Horse and full native five clip timelines are reused from ticket 4, with only six rider-arm rotation channels adapted for the visual two-handed grip; all other 36 channels per clip, native time arrays, rest transforms and final held pose remain identical. Foot units preserve exact shared joints and grounded native Idle/Walk. New costume and equipment geometry is original and fictional visual art.
+
+All five pass official model checker and actual Three.js load/animation verification. Foot soles near ground with dense 127–258 phase checks; crowns 1.75–1.81m. Sun has 281 sampled clear-ground poses, no shaft/horse intersections in visual tests, matched two-hand contact in normal clips, Attack visible maximum forward at 60%; 42 held final pose matrices identical at 90%/100% Death. Pictures include 37° views and ordinary comparisons near 64px. No gameplay/asset baking/integration changes or physical iPhone test.
+
+![Golden Cataphract beside ordinary cavalry and native motion](previews/ticket-08-sun.webp)
+
+![Ember Archmage and Moonweaver beside ordinary mages](previews/ticket-08-dragon-moon.webp)
+
+![Wolf Berserker and Royal Blade beside ordinary troops](previews/ticket-08-wolf-crown.webp)
