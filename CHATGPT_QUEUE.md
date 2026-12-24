@@ -11,18 +11,19 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 25 (Deployment and the plan without a grid).
+Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 24 (Raids, missions and special battles).
 
-- Branch from `real-time` (not main) as the ticket's branch, and open the pull request into `real-time`.
-- Version: v0.106.31 (meta tag, the V0.106.x badge and `const version=`). v0.106.30 is Claude's ticket 23 (sieges in real time), already merged. Ticket 24 comes after ticket 25.
-- Castle sieges are now real-time battles too (ticket 23): deployment must keep attackers outside the castle wall and defenders inside it (`w.siege`, `rtInside`).
-- Keep the 'real-time auto-resolve' check passing: the plan you set before the battle is what both auto-resolve and the live battle play.
+- Branch from `real-time` (not main) as the ticket's branch, and open the pull request into `real-time`. Wait until pull request 107 (main's 3D campaign lords brought into real-time) is merged, then branch, so your branch has them.
+- Version: v0.106.32 (meta tag, the V0.106.x badge and `const version=`). v0.106.31 is your ticket 25, already merged.
+- Sieges are real-time battles now (ticket 23: `w.siege`, gates, towers, the four-minute hold). Raids are the last battles still on the grid.
+- Keep the 'real-time auto-resolve', 'real-time siege' and 'real-time deployment' checks passing.
 - When the pull request is ready, comment on pull request 59 as usual.
 
 ---
 
 ## Done
 
+- Dec 23: ticket 25 (PR 104) merged into real-time as v0.106.31, after Claude's small check fix (the army bar now shows while setting up on the battlefield). Real-time v0.106.30 is in main (PR 106). Ticket 24 is READY.
 - Dec 23: ticket 22 (PR 100) merged into real-time as v0.106.29. Claude's ticket 23 (PR 101) merged as v0.106.30. Ticket 25 is READY; ticket 24 is next after it.
 - Dec 23: ticket 20 (PR 99) merged into real-time as v0.106.27. Claude's ticket 26 (PR 98) merged as v0.106.28. Ticket 22 is READY.
 - Dec 23: ticket 19 (PR 97) merged into real-time as v0.106.26. Real-time merged into main as v0.106.25 first (PR 96, with Mark's feedback, the animations, ticket 17 and Claude's battlefield art, ticket 20b). Ticket 20 is READY.
