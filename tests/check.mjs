@@ -4275,6 +4275,47 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
   });
 }
 
+// Campaign-only actual skinned Meshopt GLBs. All state/hit ownership stays in the map.
+check('animated campaign House Metal lords', async () => {
+  const {ctx,page,problems}=await openGame();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const names=['Mark','Hannah','Reuben','Braxton'];
+  try {
+    const supported=await page.evaluate(()=>{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2');if(gl)gl.getExtension('WEBGL_lose_context')?.loseContext();return !!gl});
+    const before=await page.evaluate(()=>JSON.stringify(S));
+    for(const name of names){
+      await page.evaluate(name=>{setZoom(14);jumpLord(name);draw()},name);
+      if(supported){
+        await page.waitForFunction(name=>detailedLordRenderer?.diagnostics().loaded.includes(name)||detailedLordRenderer?.diagnostics().failed.includes(name),name,{timeout:60000});
+        const state=await page.evaluate(()=>{draw();return detailedLordRenderer.diagnostics()});
+        expect(state.loaded.includes(name)&&!state.failed.includes(name),name+' GLB failed');
+        expect(Math.abs(state.lastGround[name]-.006)<.02,name+' boots off ground');
+      }
+    }
+    const result=await page.evaluate(supported=>{
+      jumpLord('Mark');draw();
+      const campaign=JSON.stringify(S),oldHits=armyHits.map(h=>h.id);
+      const a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),p=markerPoint(a,0);
+      const d0=detailedLordRenderer?.diagnostics().renders||0;
+      // Use the real march marker position and two different skeletal phases.
+      marchAnimation={id:a.id,x:p.x,y:p.y,points:[p,{x:p.x+5,y:p.y+6}]};
+      draw();detailedLordMotion.get(marchAnimation)&&(detailedLordMotion.get(marchAnimation).t-=450);
+      marchAnimation.x+=3;marchAnimation.y+=3;draw();
+      const diagnostics=detailedLordRenderer?.diagnostics();
+      marchAnimation=null;draw();
+      const r0=detailedLordRenderer?.diagnostics().renders||0;
+      toggleDetailedLords();draw();
+      const fallback=!detailedLordsEnabled&&(detailedLordRenderer?.diagnostics().renders||0)===r0;
+      const hitSame=oldHits.every(id=>armyHits.some(h=>h.id===id));
+      toggleDetailedLords();draw();
+      return {fallback,hitSame,unchanged:campaign===JSON.stringify(S),diagnostics,animated:!supported||diagnostics.renders>=d0+2};
+    },supported);
+    expect(result.fallback&&result.hitSame&&result.unchanged&&result.animated,'rendering changed state, marker hits, fallback or animation');
+    expect(!problems.length,problems.join(' | '));
+    return supported?'four real GLBs, walk poses, ground contact, hits and fallback':'WebGL unavailable; original-marker fallback works';
+  } finally {await ctx.close()}
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
