@@ -13,7 +13,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 22 (Formations and stances).
 
-- Branch from `real-time` (not main) as `rt-22-formations`, and open the pull request into `real-time`.
+- Branch from `real-time` (not main) as `rt-22-stances`, and open the pull request into `real-time`.
 - Version: v0.106.29 (meta tag, the V0.106.x badge and `const version=`). v0.106.28 is Claude's ticket 26 (auto-resolve on the real-time engine), landing first.
 - Keep the 'real-time auto-resolve' check passing: auto-resolve and a battle played live with no orders must still end the same way, so formations and stances must come from the battle and the plan, never from anything the screen or a timer sets.
 - When the pull request is ready, comment on pull request 59 as usual.
