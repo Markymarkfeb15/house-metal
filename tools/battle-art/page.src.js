@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 import {battleRig} from './moves.js';
 
 export let PPM=52;export const DIRS=[0,45,90,135,180],WALK=8,ATTACK=[.18,.34,.5,.62,.78,.92],FALL=[0,.22,.45,.68,.84,1],SS=2.5;
@@ -65,6 +66,8 @@ function leafy(img,mask,g){let M=mask.data,D=img.data,at=[];for(let i=0;i<px*px;
 // red for the owner's colour (materials named House...), green for leaves (Leaf...).
 export async function bakeStill(set){if(!renderer)setup();PPM=set.ppm;let cells=[];
  for(let fig of set.files){let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);o.updateMatrixWorld(true);renderer.toneMappingExposure=fig.expose||set.expose||1;
+  // Buildings have flat faces. Normals smoothed across a ridge turned half a roof black, and some castles carry roof strips longer than the roof they lie on.
+  if(/^(castle|town)-/.test(set.id))o.traverse(m=>{if(!m.isMesh)return;if(/^S1.RoofShade/.test(m.name)){m.visible=false;return}m.geometry=toCreasedNormals(m.geometry,.7)});
   let b=new THREE.Box3().setFromObject(o),R=Math.max(b.max.x-b.min.x,b.max.z-b.min.z,1)*.75+(b.max.y-b.min.y)*.45+.4,mid=(b.max.y+Math.min(0,b.min.y))*.42;
   px=Math.ceil(R*2*PPM/8)*8;let ss=Math.min(SS,3000/px);renderer.setSize(Math.round(px*ss),Math.round(px*ss),false);camera.position.set(0,90*Math.sin(TILT)+mid,90*Math.cos(TILT));camera.lookAt(0,mid,0);let r=px/PPM/2;Object.assign(camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:220});camera.updateProjectionMatrix();camera.updateMatrixWorld();
   sun.position.set(-54,72,40);Object.assign(sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,near:10,far:190});sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=R*.0035;sun.shadow.camera.updateProjectionMatrix();sun.shadow.map?.dispose();sun.shadow.map=null;
