@@ -4580,6 +4580,111 @@ check('campaign 3D Metal and Char lazy residency on mobile', async () => {
   }finally{await ctx.close()}
 });
 
+// Same-map fixture: move two existing actual armies into an empty friendly
+// province, preserving game rules. Compare the rendered transform of the two
+// physical models with ownership reversed; only actual 3D rival hit grows.
+check('campaign 3D physical scale parity for player and rival', async () => {
+  const {ctx,page,problems}=await openGame();await page.emulateMedia({reducedMotion:'reduce'});
+  try{
+    const supported=await page.evaluate(()=>{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2');if(gl)gl.getExtension('WEBGL_lose_context')?.loseContext();return !!gl});
+    if(!supported)return 'WebGL unavailable, parity requires native renderer';
+    for(const house of [0,11]){
+      if(house!==0)await page.evaluate(h=>hm.newCampaign(h),house);
+      const off=page.getByText('Turn off advisor',{exact:true}).first();
+      if(await off.count())await off.click({timeout:10000}).catch(()=>{});
+      const ids=await page.evaluate(house=>{
+        const ownName=house===0?'Mark':'Vorrak Ironskull',rivalName=house===0?'Vorrak Ironskull':'Mark';
+        const own=S.armies.find(a=>a.owner===0&&a.commander===ownName);
+        const rival=S.armies.find(a=>a.owner!==0&&a.commander===rivalName&&actualHouseId(a.owner)===(house===0?11:0)&&rivalLordFor(a)?.name===rivalName);
+        if(!own||!rival)throw Error('Missing existing starting armies: '+ownName+' or '+rivalName);
+        let places=S.p.flatMap((p,i)=>p.owner===0&&!isCapital(i)&&!S.armies.some(a=>a.loc===i)?[i]:[]);
+        if(!places.length)places=S.p.flatMap((p,i)=>p.owner===0&&!isCapital(i)?[i]:[]);
+        places.sort((i,j)=>(provinceBounds[j].x1-provinceBounds[j].x0)*(provinceBounds[j].y1-provinceBounds[j].y0)-(provinceBounds[i].x1-provinceBounds[i].x0)*(provinceBounds[i].y1-provinceBounds[i].y0));
+        const i=places[0],p=geom.centers[i];
+        // Isolated disposable test fixture, not a game-state update in production.
+        for(const a of [own,rival]){a.loc=i;a.mapPos=null;a.castleStationed=false;}
+        own.mapPos={loc:i,x:p.x-5,y:p.y};rival.mapPos={loc:i,x:p.x+5,y:p.y};
+        selectedArmy=null;selectedMapHero=null;closePanel();setZoom(14);
+        const a=markerPoint(own,0),b=markerPoint(rival,1);scrollMapTo((a.x+b.x)/2,(a.y+b.y)/2);draw();
+        return {own:own.id,rival:rival.id};
+      },house);
+      await page.waitForFunction(()=>{const d=detailedLordRenderer?.diagnostics();return d?.residentKeys.includes('0:Mark')&&d?.residentKeys.includes('11:Vorrak Ironskull')},null,{timeout:90000});
+      const on=await page.evaluate(ids=>{draw();const d=detailedLordRenderer.diagnostics();return {d,own:armyHits.find(a=>a.id===ids.own),rival:armyHits.find(a=>a.id===ids.rival),save:JSON.stringify(S)}},ids);
+      expect(on.own&&on.rival,'missing actual game marker hit for both lords');
+      const m=on.d.lastMarkerScaleByKey['0:Mark'],v=on.d.lastMarkerScaleByKey['11:Vorrak Ironskull'];
+      expect(Number.isFinite(m)&&Number.isFinite(v)&&Math.abs(m-v)<.001,'unequal meters-to-map scale '+house+' '+m+' vs '+v);
+      expect(Math.abs(on.d.lastGroundByKey['0:Mark']-.006)<.02&&Math.abs(on.d.lastGroundByKey['11:Vorrak Ironskull']-.006)<.02,'physical contact mismatch');
+      await saveShot(page,'campaign-3d-scale-parity-'+house+'.png',problems);
+      const legacy=await page.evaluate(ids=>{toggleDetailedLords();draw();return {own:armyHits.find(a=>a.id===ids.own),rival:armyHits.find(a=>a.id===ids.rival),save:JSON.stringify(S)}},ids);
+      expect(legacy.save===on.save,'visual toggle changed fixture campaign');
+      expect(JSON.stringify(legacy.own)===JSON.stringify(on.own),'player legacy hit unexpectedly changed');
+      expect(legacy.rival.x===on.rival.x&&on.rival.y<legacy.rival.y&&on.rival.w>=legacy.rival.w&&on.rival.h>=legacy.rival.h,'rival model hit envelope incorrect');
+      console.log('      house '+house+' · Mark '+m.toFixed(4)+', Vorrak '+v.toFixed(4)+' pixels per logical unit; rival hit width '+legacy.rival.w.toFixed(2)+' → '+on.rival.w.toFixed(2));
+      await page.evaluate(()=>toggleDetailedLords());
+    }
+    expect(!problems.length,problems.join(' | '));
+    return 'same-camera native Mark/Vorrak parity with both ownership directions, grounded, enlarged rival hits only while 3D actually rendered';
+  }finally{await ctx.close()}
+});
+
+// Full-roster identity check and one-at-a-time native asset rendering through
+// the same production renderer module loaded by the actual 430x900 game.
+check('campaign 3D full sixty canonical identities and decoded assets', async () => {
+  const {ctx,page,problems}=await openGame();await page.emulateMedia({reducedMotion:'reduce'});
+  try{
+    const roster=await page.evaluate(()=>{
+      const ids=new Set(Object.values(S.heroes).filter(h=>!h.officer).map(h=>actualHouseId(0)+':'+h.name));
+      for(const l of Object.values(ensureRivalLords()))ids.add(actualHouseId(l.house)+':'+l.name);
+      const assets=Object.keys(detailedLordManifest);
+      return {known:[...ids],assets,missing:[...ids].filter(k=>!assets.includes(k)),extra:assets.filter(k=>!ids.has(k)),tavian:assets.filter(k=>k.endsWith(':Tavian')||k.endsWith(':Tavian Stoneward'))};
+    });
+    expect(roster.known.length===60&&roster.assets.length===60&&!roster.missing.length&&!roster.extra.length,'canonical roster mismatch '+JSON.stringify(roster));
+    expect(roster.tavian.includes('5:Tavian')&&roster.tavian.includes('10:Tavian Stoneward'),'Tavian identity collision');
+    const supported=await page.evaluate(()=>{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2');if(gl)gl.getExtension('WEBGL_lose_context')?.loseContext();return !!gl});
+    if(!supported)return '60 canonical identities matched, WebGL unavailable';
+    const before=await page.evaluate(async()=>{
+      setZoom(1);draw();
+      window.rosterRenderer=await import('./assets/campaign3d/renderer.js?v=3');
+      window.rosterCanvas=document.createElement('canvas');rosterCanvas.width=rosterCanvas.height=256;
+      return JSON.stringify(S);
+    });
+    const keys=roster.assets;
+    async function render(key){
+      const d=await page.evaluate(async key=>{
+        const r=rosterRenderer,g=rosterCanvas.getContext('2d'),colon=key.indexOf(':'),house=+key.slice(0,colon),name=key.slice(colon+1);
+        async function stamp(moving){
+          g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,256,256);g.translate(128,172);
+          let ready;const completion=new Promise(resolve=>ready=resolve);
+          r.beginFrame();const first=r.renderLord(g,house,name,{moving,phase:moving?.55:.3,yaw:.4,zoom:8,onReady:ready});r.endFrame();
+          if(!first){
+            await Promise.race([completion,new Promise(resolve=>setTimeout(resolve,20000))]);
+            r.beginFrame();const ok=r.renderLord(g,house,name,{moving,phase:moving?.55:.3,yaw:.4,zoom:8});r.endFrame();
+            if(!ok)return false;
+          }
+          return g.getImageData(0,0,256,256).data.some((v,i)=>i%4===3&&v>0);
+        }
+        const idle=await stamp(false),walk=idle&&await stamp(true);
+        return {...r.diagnostics(),idle,walk};
+      },key);
+      expect(d.idle&&d.walk&&d.residentKeys.includes(key)&&!d.failedKeys.includes(key),key+' native asset failed');
+      expect(Math.abs(d.lastGroundByKey[key]-.006)<.02,key+' boot contact failed');
+      expect(d.residentKeys.length<=d.limits.models&&d.modelBytes<=d.limits.modelBytes&&d.stampCount<=d.limits.stamps&&d.stampBytes<=d.limits.stampBytes,key+' exceeded cache bound');
+      return d;
+    }
+    let d;
+    for(let i=0;i<keys.length;i++){
+      d=await render(keys[i]);
+      console.log('      '+(i+1)+'/60 '+keys[i]+' · '+(d.modelBytes/1048576).toFixed(1)+' MiB, '+d.evictions+' evictions');
+    }
+    expect(d.loadedKeys.length===60&&d.evictions>=54,'full roster did not exercise actual eviction');
+    const n=d.modelLoads;d=await render(keys[0]);expect(d.modelLoads>n,'evicted asset did not reload');
+    const state=await page.evaluate(()=>{rosterRenderer.setEnabled(false);return {d:rosterRenderer.diagnostics(),save:JSON.stringify(S)}});
+    expect(before===state.save&&!state.d.residentKeys.length&&!state.d.stampCount,'rendering affected save or retained models');
+    expect(!problems.length,problems.join(' | '));
+    return 'all 60 canonical identities; each actual Idle and Walk rendered; peak '+(d.peakModelBytes/1048576).toFixed(1)+' MiB model GPU estimate and '+(d.peakStampBytes/1048576).toFixed(1)+' MiB frames; '+d.evictions+' disposals';
+  }finally{await ctx.close()}
+});
+
 // Campaign-only actual skinned Meshopt GLBs. All state/hit ownership stays in the map.
 check('animated campaign House Metal lords', async () => {
   const {ctx,page,problems}=await openGame();
