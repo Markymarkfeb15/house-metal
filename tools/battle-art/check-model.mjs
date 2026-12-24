@@ -1,0 +1,24 @@
+#!/usr/bin/env node
+// Reads a character model and says in plain words what breaks the model spec in HOUSE_ART.md. Needs nothing installed.
+//   node tools/battle-art/check-model.mjs assets/battle3d/models/troops/archer.glb
+import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
+export const BONES=['Hips','Spine02','Spine01','Spine','neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightUpLeg','RightLeg','RightFoot','RightToeBase'];
+const LIMIT={bytes:2.5*1024*1024,riderBytes:4*1024*1024,triangles:90000,riderTriangles:140000,texture:1024};
+function imageSize(b){if(b.toString('latin1',1,4)==='PNG')return [b.readUInt32BE(16),b.readUInt32BE(20)];
+ if(b.toString('latin1',8,12)==='WEBP'){let k=b.toString('latin1',12,16);if(k==='VP8X')return [1+b.readUIntLE(24,3),1+b.readUIntLE(27,3)];if(k==='VP8 ')return [b.readUInt16LE(26)&16383,b.readUInt16LE(28)&16383];if(k==='VP8L'){let v=b.readUInt32LE(21);return [1+(v&16383),1+(v>>14&16383)]}}
+ if(b[0]===255&&b[1]===216)for(let i=2;i<b.length-9;){if(b[i]!==255){i++;continue}let m=b[i+1];if(m>=192&&m<=207&&![196,200,204].includes(m))return [b.readUInt16BE(i+7),b.readUInt16BE(i+5)];i+=2+b.readUInt16BE(i+2)}return null}
+export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{return ['the file cannot be read']}
+ if(b.length<20||b.toString('latin1',0,4)!=='glTF')return ['this is not a .glb file'];let n=b.readUInt32LE(12),j;try{j=JSON.parse(b.toString('utf8',20,20+n))}catch{return ['the .glb header is damaged']}let bin=b.subarray(20+n+8);
+ let group=path.basename(path.dirname(file)),name=path.basename(file,'.glb');
+ if(group==='scenery'){if(j.skins?.length&&!['catapult','ram','scorpion'].includes(name))bad.push('scenery has a skeleton; it should be plain meshes');if(b.length>LIMIT.bytes)bad.push('the file is '+(b.length/1048576).toFixed(1)+' MB (limit 2.5)');return bad}
+ let clips=(j.animations||[]).map(a=>a.name),joints=new Set((j.skins||[]).flatMap(s=>s.joints).map(i=>j.nodes[i].name)),rider=[...joints].some(x=>/^Horse/.test(x||''));
+ let lack=BONES.filter(x=>!joints.has(x));if(lack.length)bad.push('missing bones: '+lack.join(', '));
+ for(let c of rider?['Idle','Walk','Attack','Hit','Death']:['Idle','Walk'])if(!clips.includes(c))bad.push('missing the clip '+c+' (it has '+(clips.join(', ')||'none')+')');
+ let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
+ let tri=(j.meshes||[]).reduce((a,m,i)=>a+(used.get(i)||0)*m.primitives.reduce((x,p)=>x+(j.accessors[p.indices??p.attributes.POSITION].count)/3,0),0),maxTri=rider?LIMIT.riderTriangles:LIMIT.triangles,maxB=rider?LIMIT.riderBytes:LIMIT.bytes;
+ let tiers=group==='troops'?1.5:1;if(tri>maxTri*tiers)bad.push(Math.round(tri)+' triangles (limit '+maxTri*tiers+(tiers>1?' for all three armor tiers together':'')+')');
+ if(b.length>maxB*tiers)bad.push('the file is '+(b.length/1048576).toFixed(1)+' MB (limit '+(maxB*tiers/1048576).toFixed(1)+')');
+ for(let im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}let v=j.bufferViews[im.bufferView],s=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(s&&Math.max(...s)>LIMIT.texture)bad.push('the texture '+(im.name||'')+' is '+s.join(' by ')+' (limit '+LIMIT.texture+')')}
+ if(group==='troops'){if(!(j.materials||[]).some(m=>/^House/.test(m.name||'')))bad.push('no material name starts with House, so it cannot take house colours');for(let k of [0,1,2])if(!(j.nodes||[]).some(o=>new RegExp('^Tier'+k).test(o.name||'')))bad.push('no node name starts with Tier'+k+', so that armor tier shows nothing')}
+ return bad}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){let files=process.argv.slice(2);if(!files.length){console.error('Which file? node tools/battle-art/check-model.mjs <file.glb>');process.exit(2)}let any=0;for(let f of files){let bad=checkModel(f);any+=bad.length;console.log((bad.length?'FIX   ':'GOOD  ')+f);for(let x of bad)console.log('      '+x)}process.exit(any?1:0)}
