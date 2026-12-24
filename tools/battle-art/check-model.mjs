@@ -11,6 +11,23 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
  if(b.length<20||b.toString('latin1',0,4)!=='glTF')return ['this is not a .glb file'];let n=b.readUInt32LE(12),j;try{j=JSON.parse(b.toString('utf8',20,20+n))}catch{return ['the .glb header is damaged']}let bin=b.subarray(20+n+8);
  let group=path.basename(path.dirname(file)),name=path.basename(file,'.glb');
  if(group==='scenery'){if(j.skins?.length&&!['catapult','ram','scorpion'].includes(name))bad.push('scenery has a skeleton; it should be plain meshes');if(b.length>LIMIT.bytes)bad.push('the file is '+(b.length/1048576).toFixed(1)+' MB (limit 2.5)');return bad}
+ // Ticket 14 architecture is static, not a character: enforce its own limits and required groups.
+ if(group==='castles'){
+  const castle=name.startsWith('castle-'),town=/^town-(battlement|spire|steep|gabled|timber|dome|coast)-[123]$/.test(name);
+  if(!castle&&!town)bad.push('the architecture filename is not a castle or town');
+  if(j.skins?.length||j.animations?.length)bad.push('architecture must be static, with no skeleton or animation');
+  let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
+  const tri=(j.meshes||[]).reduce((a,m,i)=>a+(used.get(i)||0)*m.primitives.reduce((x,p)=>x+j.accessors[p.indices??p.attributes.POSITION].count/3,0),0),maxTri=castle?60000:40000,maxB=castle?1500000:900000;
+  if(!tri||tri>maxTri)bad.push(Math.round(tri)+' triangles (architecture limit '+maxTri+')');
+  if(b.length>maxB)bad.push(b.length+' bytes (architecture limit '+maxB+')');
+  const nodes=j.nodes||[],mats=(j.materials||[]).map(m=>m.name||'');
+  if(castle){for(let k of [1,2,3]){const stages=nodes.filter(o=>o.name==='Stage'+k);if(stages.length!==1||!(stages[0].children?.length||stages[0].mesh!=null))bad.push('castle needs one nonempty Stage'+k+' group')}
+    if(!mats.some(m=>/^House(?:Banner|Flag)/.test(m)))bad.push('castle has no House banner or flag material');
+    if(mats.some(m=>/^House/.test(m)&&!/^House(?:Banner|Flag)/.test(m)))bad.push('only castle banners and flags may use House materials');
+  }else if(town){if(!mats.some(m=>/^HouseRoof/.test(m)))bad.push('town has no HouseRoof material');if(mats.some(m=>/^House/.test(m)&&!/^HouseRoof/.test(m)))bad.push('only town roofs may use House materials')}
+  for(const im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('architecture texture exceeds '+LIMIT.texture+' px')}
+  return bad;
+ }
  let clips=(j.animations||[]).map(a=>a.name),joints=new Set((j.skins||[]).flatMap(s=>s.joints).map(i=>j.nodes[i].name)),rider=[...joints].some(x=>/^Horse/.test(x||''));
  let lack=BONES.filter(x=>!joints.has(x));if(lack.length)bad.push('missing bones: '+lack.join(', '));
  for(let c of rider?['Idle','Walk','Attack','Hit','Death']:['Idle','Walk'])if(!clips.includes(c))bad.push('missing the clip '+c+' (it has '+(clips.join(', ')||'none')+')');

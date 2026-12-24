@@ -1,5 +1,19 @@
 # Battle 3D source models
 
+## Ticket 14: campaign castles and towns
+
+37 original static Meshopt GLBs in `models/castles/`: 16 faction/free castles and seven town styles × three sizes. Combined 6,085,812 bytes and 286,952 scene triangles, no textures, skeletons, animated clips, ground plates or trees. Original procedural architecture and original materials, no external assets. All models ground-centred Y up, entrance toward +Z. Each of 16 castles has cumulative exact `Stage1`, `Stage2`, `Stage3` groups: keep/gate/low wall, then full walls and corner towers, then great towers and capture banners. Fixed architectural palettes matching each house; only `HouseBanner*` neutral materials are tinted by current owner. All within 30 × 26m footprint and <=26m height, maximum 337,072 bytes / 24,072 triangles. Distinct faction silhouettes shown both large and 90px.
+
+Town styles `battlement`, `spire`, `steep`, `gabled`, `timber`, `dome`, `coast` in sizes 1,2,3. Named house groups: 5, 8 plus chapel, 14 plus market square and low wall respectively; all stay inside 14 × 12m, 20 × 17m, 26 × 22m limits. Neutral grey `HouseRoof*` materials can take new owner color; walls are fixed style colors. Max 248,216 bytes and 8,136 triangles. Actual Three.js loads all 37, validation confirms size/ground, progressive castle stages, town counts and tinting. No external geometry. The model checker now validates this static architecture category without mistakenly requiring humanoid animation; it enforces static mesh budgets, stages and tint groups, and negative samples with missing Stage2 or HouseRoof are rejected. Existing character/scenery checks unchanged. No game rendering/logic changes or physical iPhone test.
+
+![First eight castles including expansion stages, large and 90px](previews/ticket-14-castles-first8.webp)
+
+![Remaining eight castles including expansion stages, large and 90px](previews/ticket-14-castles-last8.webp)
+
+![All 21 towns, large](previews/ticket-14-towns.webp)
+
+![All 21 towns at 90px in two owner tints](previews/ticket-14-towns-90px.webp)
+
 House Art ticket 2 provides the six ordinary foot troops. These are source GLBs for the battle-art baker, not a live battlefield renderer. Each uses metres, +Z forward, the existing Mark rig, native looping `Idle` and `Walk`, and neutral `House*` materials. Choose one `Tier0`, `Tier1` or `Tier2` node group at runtime (cloth/leather, mail/helm, plate; mage plain/trim/rune). Keep the inactive alternatives hidden; glTF does not store runtime visibility. All equipment shown is fictional in-game visual artwork.
 
 | Model | Bytes | Scene triangles (all tiers/instances) | Description |
