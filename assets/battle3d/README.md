@@ -22,3 +22,11 @@ Actual Three.js GLTFLoader + MeshoptDecoder in Chromium rendered all six, each w
 ![Front, side, rear and approximate 64-pixel scale](previews/ticket-02-lineup.webp)
 
 ![Three armor tiers and two house tints](previews/ticket-02-tiers.webp)
+
+## Ticket 4: cavalry
+
+`models/troops/cavalry.glb` (827,364 bytes, 82,486 triangles counting all tiers, no raster textures): original stylized bay horse, original tack, fitted seated generic infantry rider, existing foot soldier armor vocabulary and three runtime-selectable tiers. The lance/shield are fictional visual props in the usual hand/forearm slots. HouseCloth, HouseShield and HouseSaddleCloth are neutral tint targets. Horse shoulder height 1.603m; 18 original `Horse*` bones and the existing 24 shared rider joints, with exact rider rest transforms. The only reused external-source component is the already-attributed CC0-derived project skeleton (`assets/campaign3d/mark.glb`, Vibe Assets sources above); no Mark portrait, renderable geometry, textures, game art or old animation clips are used. All equine/rider artwork and all five combined animations are original. The reusable horse/rider source generator is preserved for the special cavalry models in tickets 6/8.
+
+Native synchronized clips: `Idle` 1.8667s, `Walk` 0.92s canter (both looping), `Attack` 0.90s (maximum visible lance extension at 60%), `Hit` 0.40s, `Death` 1.50s (all 42 bones hold the same final pose from 90% through the end). Actual Three.js load/tier/two-colour renders and 73 canter samples verified at least one supporting hoof within 5.71–6.00mm of the ground; every hoof lifts during the gait. Other upright clips support at ~3mm; final fallen horse/rider clear the ground in all armor tiers. Model checker passes. No physical iPhone benchmark, no sheet or gameplay integration changes.
+
+![Cavalry front, side, rear, 64-pixel proof, tiers, canter, attack and settled death pose](previews/ticket-04-cavalry.webp)
