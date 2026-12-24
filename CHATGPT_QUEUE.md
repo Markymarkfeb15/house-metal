@@ -9,14 +9,21 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: WAITING
+## Status: READY
 
-Nothing to do right now. Pull request 111 (ticket 27) is being checked after your fix; Claude merges it when GitHub CI passes. Ticket 29 (cleanup) comes next.
+Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 29 (Cleanup: starting armies and old code).
+
+- Branch from `real-time` (not main) as `rt-29-cleanup`, and open the pull request into `real-time`.
+- Version: v0.106.36 (meta tag, the V0.106.x badge and `const version=`). v0.106.34 is your ticket 27, merged; v0.106.35 is Claude's ticket 28 (battle balance), landing first.
+- Ticket 28 tunes `RT_TUNING` (hitScale .14, new shotScale .7) and adds the checks `real-time balance` and `real-time speed`; leave those numbers as they are.
+- Campaign screens say "troops", never "soldier".
+- When the pull request is ready, comment on pull request 59 as usual.
 
 ---
 
 ## Done
 
+- Dec 24: ticket 27 (PR 111) merged into real-time as v0.106.34. Ticket 29 is READY.
 - Dec 24: ticket 24 (PR 109) merged into real-time as v0.106.32. Ticket 27 is READY. Ticket 29 comes after it; Claude does ticket 28 (balance) meanwhile.
 - Dec 23: ticket 25 (PR 104) merged into real-time as v0.106.31, after Claude's small check fix (the army bar now shows while setting up on the battlefield). Real-time v0.106.30 is in main (PR 106). Ticket 24 is READY.
 - Dec 23: ticket 22 (PR 100) merged into real-time as v0.106.29. Claude's ticket 23 (PR 101) merged as v0.106.30. Ticket 25 is READY; ticket 24 is next after it.
