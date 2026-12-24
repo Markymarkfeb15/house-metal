@@ -28,6 +28,7 @@ function tidy(img,least=.02){let D=img.data,n=px*px,id=new Int32Array(n),sizes=[
  let most=Math.max(...sizes);for(let i=0;i<n;i++)if(!id[i]||sizes[id[i]]<most*least)D[i*4+3]=0;return img}
 export async function bake(fig){if(!renderer)setup();
  let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);
+ if(fig.weapon)o.traverse(n=>{let m=/^Weapon([A-Z][a-z]+)/.exec(n.name||'');if(m)n.visible=m[1].toLowerCase()===fig.weapon});
  // Under a long robe the trousers and knees only poke through the cloth, so they are left out.
  if(fig.robe)o.traverse(m=>{if(m.isMesh&&(/trousers|kneecap|boot_cuff|boot_wrap/i.test(m.name.replace(/ /g,'_'))||/garments/i.test(m.name+(m.parent?.name||''))&&/undershirt/i.test(m.material?.name||'')))m.visible=false});
  if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});

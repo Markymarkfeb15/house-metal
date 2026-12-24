@@ -5009,14 +5009,38 @@ check('battle figure sheets', async () => {
   q(new Set(Object.values(idx.lords)).size===keys.length,'two lords share a battle sheet');
   const onDisk=fs.readdirSync(path.join(dir,'sheets')).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort();q(JSON.stringify(onDisk)===JSON.stringify([...idx.sheets].sort()),'index.js does not list exactly the sheets on disk; run tools/battle-art/bake.mjs');
   const h=createHash('sha1');
-  for(const id of onDisk){const im=fs.readFileSync(path.join(dir,'sheets',id+'.webp')),raw=fs.readFileSync(path.join(dir,'sheets',id+'.json')),j=JSON.parse(raw),mask=path.join(dir,'sheets',id+'-house.webp');if(id.startsWith('troop-')){if(!fs.existsSync(mask)){q(false,id+' has no house colour mask');continue}const mk=fs.readFileSync(mask);h.update(mk);bytes+=mk.length}h.update(im).update(raw);bytes+=im.length;
+  for(const id of onDisk){const im=fs.readFileSync(path.join(dir,'sheets',id+'.webp')),raw=fs.readFileSync(path.join(dir,'sheets',id+'.json')),j=JSON.parse(raw),mask=path.join(dir,'sheets',id+'-house.webp');if(/^(troop|brigand|officer)-/.test(id)){if(!fs.existsSync(mask)){q(false,id+' has no house colour mask');continue}const mk=fs.readFileSync(mask);h.update(mk);bytes+=mk.length}h.update(im).update(raw);bytes+=im.length;
     q(im.length<700*1024,id+' is '+Math.round(im.length/1024)+' KB (limit 700)');q(j.dirs===5&&j.frames.length===115,id+' has '+j.frames.length+' pictures, not 115');
     q(j.moves.walk?.[1]===8&&j.moves.attack?.[1]===6&&j.moves.fall?.[1]===6&&j.moves.idle?.[1]===2&&j.moves.hit?.[1]===1,id+' lacks a move');
     q(j.frames.every(f=>f.length===6&&f[2]>4&&f[3]>4&&f[0]>=0&&f[1]>=0&&f[0]+f[2]<=j.w&&f[1]+f[3]<=j.h),id+' has a picture outside its sheet')}
   q(h.digest('hex').slice(0,8)===idx.v,'index.js has an old version mark; run tools/battle-art/bake.mjs so phones fetch the new pictures');
   const {checkModel}=await import('../tools/battle-art/check-model.mjs'),models=path.join(dir,'models');let seen=0;
-  if(fs.existsSync(models))for(const g of fs.readdirSync(models))if(fs.statSync(path.join(models,g)).isDirectory())for(const f of fs.readdirSync(path.join(models,g)))if(f.endsWith('.glb')){seen++;for(const m of checkModel(path.join(models,g,f)))q(false,g+'/'+f+': '+m)}
+  if(fs.existsSync(models))for(const g of fs.readdirSync(models))if(!['scenery','castles'].includes(g)&&fs.statSync(path.join(models,g)).isDirectory())for(const f of fs.readdirSync(path.join(models,g)))if(f.endsWith('.glb')){seen++;for(const m of checkModel(path.join(models,g,f)))q(false,g+'/'+f+': '+m)}
   expect(!bad.length,bad.join(' | '));return keys.length+' lords, '+onDisk.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB in all, '+seen+' other models checked';
+});
+// House art, tickets 12, 14 and 16: scenery, siege engines, castles, towns, outlaws and officers.
+check('still pictures', async () => {
+  const dir=path.join(root,'assets/battle3d/still'),box={},bad=[],q=(ok,msg)=>{if(!ok&&bad.length<12)bad.push(msg)};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
+  const idx=box.hmStill,ids=fs.readdirSync(dir).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort(),h=createHash('sha1');let bytes=0;q(JSON.stringify(ids)===JSON.stringify(Object.keys(idx.sheets).sort()),'still/index.js does not list exactly the sheets on disk; run tools/battle-art/still.mjs');
+  for(const id of ids){for(const x of ['.webp','-mask.webp','.json']){const f=path.join(dir,id+x);if(!fs.existsSync(f)){q(false,id+x+' is missing');continue}const b=fs.readFileSync(f);h.update(b);bytes+=b.length}for(const [n,f] of Object.entries(idx.sheets[id].pics))q(f.length===6&&f[0]>=0&&f[1]>=0&&f[0]+f[2]<=idx.sheets[id].w&&f[1]+f[3]<=idx.sheets[id].h,id+' '+n+' lies outside its sheet')}
+  q(h.digest('hex').slice(0,8)===idx.v,'still/index.js has an old version mark');expect(!bad.length,bad.join(' | '));
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},ready=async(...ids)=>{for(let k=0;k<200&&!ids.every(i=>stillSheet(i));k++)await hm.wait(40);return ids.every(i=>stillSheet(i))};
+      // Castles and towns: every house has its own castle in three sizes and a town style, and the map draws them.
+      q(await ready(...CASTLE_STILL.map(h=>'castle-'+h),'castle-free',...new Set(TOWN_STILL.map(s=>'town-'+s))),'a castle or town picture does not load');q(new Set(CASTLE_STILL).size===15,'two houses share a castle');
+      let i=playerCapital(),p=S.p[i],cv=document.createElement('canvas');cv.width=190;cv.height=174;let g=cv.getContext('2d',{willReadFrequently:true}),area=lvl=>{p.b[0]=lvl;g.clearRect(0,0,190,174);g.save();g.translate(95,120);reliefVillage(g,p,true,false,true,i);g.restore();let d=g.getImageData(0,0,190,174).data,n=0;for(let k=3;k<d.length;k+=4)if(d[k]>40)n++;return n},keep=p.b[0],a1=area(3),a2=area(5);p.b[0]=keep;q(a1>3000&&a2>a1*1.05,'a castle does not grow with its level ('+a1+', '+a2+')');
+      let roof=o=>{let c=stillPic('castle-metal','3',colors[o]),d=c.cv.getContext('2d').getImageData(0,0,c.w,c.h).data,s=0;for(let k=0;k<d.length;k+=4)s+=d[k]*3+d[k+1]*5+d[k+2]*7;return s};q(roof(0)!==roof(1),'banners ignore the owner\u2019s colour');q(!castleStill(g,{...p,owner:0},i,true)===false,'the castle picture is not used');
+      // Scenery in battle: trees, rocks and camp pieces use the pictures, snow whitens the leaves, and drawing never touches the world.
+      q(await ready('field-trees','field-places','field-siege','engine-catapult','engine-ram','engine-scorpion'),'battle scenery does not load');for(let v of [0,1,2,3])q(rtTreeStill({kind:'tree',v,r:.8}),'no picture for tree '+v);q(rtTreeStill({kind:'rock',r:1})&&rtTreeStill({kind:'bush',r:.5}),'no picture for a rock or a bush');
+      let was=rtTreeClimate,lum=()=>{let s=rtTreeStill({kind:'tree',v:1,r:.8}).pic,d=s.cv.getContext('2d').getImageData(0,0,s.w,s.h).data,t=0,n=0;for(let k=0;k<d.length;k+=4)if(d[k+3]>200){t+=d[k+1];n++}return t/n};rtTreeClimate='temperate';let green=lum();rtTreeClimate='tundra';let white=lum();rtTreeClimate=was;q(white>green+30,'snow does not whiten the trees');
+      for(let e of ['catapult','ram','scorpion'])for(let state of ['idle','dead'])q(rtEnginePic({units:[]},{engine:e,kind:'engine',side:1,state,face:0},{face:0},0)?.pic,'no picture for the '+e);
+      // Outlaws and officers: every troop type and every region's chief, and an officer for each weapon.
+      let t={target:0,units:[]};for(let type=0;type<7;type++)q(/^brigand-/.test(rt3dOutlawId(t,{type,brigandCulture:'Woodland'})||''),'no figure for brigand type '+type);for(let land of Object.keys(BRIGAND_CLOTH))q(rt3dOutlawId(t,{type:0},{brigandLeader:'X',brigandCulture:land})==='chief-'+land.toLowerCase(),'no chief for '+land);for(let k in OFFICER_ARMS)for(let f of [0,2])q(rt3dOfficerId({officerFaceId:f,troopType:+k},0),'no officer with weapon '+k);
+      return {bad}});
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,8).join(' | '));return ids.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB: 16 castles, 21 towns, scenery, engines, outlaws and officers';
+  }finally{await ctx.close()}
 });
 check('battle figures in a battle', async () => {
   const {ctx,page,problems}=await openGame();const asked=[];page.on('request',r=>{const m=/battle3d\/sheets\/(.+)\.webp/.exec(r.url());if(m)asked.push(m[1])});
