@@ -1280,6 +1280,47 @@ check('real-time auto-resolve', async () => {
   return 'auto-resolve plays the real-time battle: same winner, tick, health and experience as a live battle with no orders; 20 against 20 in '+Math.min(...res.timings)+' ms';
 });
 
+// ---------- Backlog #18, ticket 22. Formations and stances ----------
+check('real-time stances', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpSetPauseMode('never');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      const mk=(id,side,x,y,type=0)=>({id,side,kind:'soldier',type,hero:null,x,y,r:RT_RADIUS[type],face:side?Math.PI:0,level:1,stats:soldierStats(type,0),hp:1000,maxHp:1000,xp:0,resolve:100,cd:0,state:'idle',order:null,path:null,slot:null,vx:0,vy:0,spd:0,stance:'defensive'});
+      const fight=()=>{let w=rtNewWorld(17);w.fight=true;w.ai=false;return w};
+      // Stand ground is pinned even when another melee unit enters its collision circle and lands blows.
+      let w=fight(),s=mk('s',0,40,37),a=mk('a',1,41.4,37);w.units=[s,a];rtSetStance(w,['s'],'stand');rtOrder(w,['a'],{kind:'attack',targetId:'s'});let x=s.x,y=s.y;rtRun(w,120);
+      q(w.events.some(e=>e.kind==='hit'&&e.id==='s')&&s.hp<s.maxHp,'stand ground was not actually attacked in melee');q(s.x===x&&s.y===y&&s.spd===0,'stand ground moved under melee pressure');q(rtOrder(w,['s'],{kind:'move',x:60,y:37}).length===0,'stand ground accepted a move');
+      w=fight();let ar=mk('ar',0,30,30,2),foe=mk('foe',1,47,30);w.units=[ar,foe];rtSetStance(w,['ar'],'stand');rtOrder(w,['foe'],{kind:'hold'});rtRun(w,30);q(ar.x===30&&ar.y===30&&w.events.some(e=>e.by==='ar'&&(e.kind==='hit'||e.kind==='miss')),'standing archer did not fire without moving');
+      // A deliberate stance change overrides the plan but a new explicit movement order is still understood.
+      w=fight();let idle=mk('idle',0,15,37),near=mk('near',1,16.7,37);w.units=[idle,near];rtRun(w,20);q(idle.stance==='defensive'&&idle.x===15&&w.events.some(e=>e.by==='idle'&&e.kind==='hit'),'default idle defensive did not fight in place');
+      w=fight();let ours=mk('ours',0,15,37),enemy=mk('enemy',1,35,37);w.units=[ours,enemy];rtSetStance(w,['ours'],'defensive');rtOrder(w,['enemy'],{kind:'hold'});rtRun(w,25);q(ours.x===15,'defensive chased a distant foe');rtSetStance(w,['ours'],'aggressive');rtRun(w,50);q(ours.x>18&&ours.targetId==='enemy','aggressive did not chase a visible foe');
+      // A group move preserves a line at the destination (perpendicular to travel); Box and Staggered have distinct spacing.
+      const group=kind=>{let f=rtNewWorld(44);for(let i=0;i<6;i++)f.units.push(mk('g'+i,0,10+Math.floor(i/3)*3,34+(i%3)*3));let ids=f.units.map(u=>u.id);rtSetFormation(f,ids,kind);rtOrder(f,ids,{kind:'move',x:80,y:37});let places=f.units.map(u=>({x:u.order.x,y:u.order.y}));return {f,places}};
+      let line=group('line'),box=group('box'),stagger=group('staggered'),stored=JSON.parse(JSON.stringify(line.f)),orig=JSON.stringify(line.f);
+      q(Math.max(...line.places.map(p=>p.x))-Math.min(...line.places.map(p=>p.x))<.01,'line destinations were not a line');
+      let minGap=pts=>Math.min(...pts.flatMap((p,i)=>pts.slice(i+1).map(v=>Math.hypot(p.x-v.x,p.y-v.y))));q(Math.max(...box.places.map(p=>p.x))-Math.min(...box.places.map(p=>p.x))>1&&minGap(stagger.places)>minGap(box.places)*1.3,'Box or Staggered geometry is wrong');
+      rtRun(line.f,800);rtRun(stored,800);q(line.f.units.every((u,i)=>Math.hypot(u.x-line.places[i].x,u.y-line.places[i].y)<.8),'line did not arrive at its assigned places');q(Math.max(...line.f.units.map(u=>u.x))-Math.min(...line.f.units.map(u=>u.x))<.9,'arriving group lost its line');q(JSON.stringify(line.f)===JSON.stringify(stored)&&orig!==JSON.stringify(line.f),'formation order changed after serialization/replay');
+      // Legacy troop formation effects remain distinct from the newly chosen group shape.
+      let f=rtNewWorld(4),v=mk('v',0,10,10),other=mk('other',0,12,10);v.formation='line';f.units=[v];let speed=rtStat(0,'speed',v);q(rtFormationFactor(f,v,null)===1,'legacy line not balanced');f.units.push(other);q(rtFormationFactor(f,v,null)===.88,'matching adjacent line support missing');f.units.pop();v.formation='shield';q(rtFormationFactor(f,v,null)===.87&&rtStat(0,'speed',v)<speed,'legacy shield defense/movement effect missing');v.formation='column';q(rtFormationFactor(f,v,null)===1.1&&rtStat(0,'speed',v)>speed,'legacy column effect missing');
+      // Real phone UI, actual campaign battle, and persisted unit state.
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=Math.max(9,moveCost(A.loc,target)+1);sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;if(!t)return bad.concat('could not start campaign battle');
+      q(document.getElementById('rtStanceTools').hidden,'stance tools showed on grid deployment');t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);if(!t.rtLive)return bad.concat('live battle did not start');rtSetSpeed(0);rtSelect(t,t.rt.units.filter(u=>u.side===0&&u.kind==='soldier').map(u=>u.id));rtCameraFit();
+      const buttons=[...document.querySelectorAll('#rtStanceTools button')];q(buttons.length===6&&buttons.every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44&&!b.disabled),'stance and formation controls are not six usable 44px buttons');
+      return bad;
+    });
+    await page.locator('#rtStanceTools [data-stance="stand"]').click();
+    expect(await page.evaluate(()=>{let t=S.tactical;return rtStanceSelection(t).every(u=>u.stance==='stand')&&document.querySelector('[data-stance="stand"]').getAttribute('aria-pressed')==='true'}),'Stand ground control did not affect selection');
+    await page.locator('#rtStanceTools [data-stance="defensive"]').click();
+    await page.locator('#rtStanceTools [data-form="line"]').click();
+    expect(await page.evaluate(()=>{let t=S.tactical,w=t.rt,ids=[...rtSelection(t)];rtOrder(w,ids,{kind:'move',x:52,y:37});save();let r=JSON.parse(localStorage.getItem('metal-v1')).tactical.rt;return ids.every(id=>{let u=r.units.find(v=>v.id===id);return u?.stance==='defensive'&&u.stanceManual&&u.groupFormation==='line'&&u.order?.kind==='move'&&u.stanceAnchor})}),'selection stance/line or movement anchor did not persist in a live save');
+    await page.evaluate(()=>document.getElementById('rtStanceTools').scrollIntoView({block:'nearest'}));
+    await saveShot(page,'rt-stances.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));return 'stand ground pinned under melee and shoots; aggressive/defensive behaviour; line arrives, Box/Staggered spread; deterministic save replay and 44px controls';
+  }finally{await ctx.close()}
+});
+
 // ---------- Backlog #18, ticket 19. Sound and the army bar ----------
 check('real-time bar', async () => {
   const {ctx,page,problems}=await openGame();
