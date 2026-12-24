@@ -12,5 +12,5 @@ export function figures(root){let box={};vm.runInNewContext(fs.readFileSync(path
  for(let [key,a] of Object.entries(box.hmCampaign3dManifest.models)){let style=Object.keys(STYLE).find(s=>STYLE[s].includes(key))||'slash';out.push({id:'lord-'+key.split(':')[0]+'-'+slug(key.split(':')[1]),key,style,file:'assets/campaign3d/'+a.file,height:a.height,scale:a.scaleFactor})}
  let have=f=>fs.existsSync(path.join(root,f));
  for(let [n,style] of Object.entries(TROOPS)){let file='assets/battle3d/models/troops/'+n+'.glb';if(have(file))for(let tier of [0,1,2])out.push({id:'troop-'+n+'-'+tier,style,file,tier,mask:true})}
- for(let [n,style] of Object.entries(SPECIAL)){let file='assets/battle3d/models/special/'+n+'.glb';if(have(file))out.push({id:'special-'+n,style,file})}
+ for(let [n,style] of Object.entries(SPECIAL)){let file='assets/battle3d/models/special/'+n+'.glb';if(have(file))out.push({id:'special-'+n,style,file,mask:true})}
  return out}
