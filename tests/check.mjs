@@ -1022,6 +1022,173 @@ check('real-time motion', async () => {
   }finally{await ctx.close()}
 });
 
+// ---------- Backlog #18, v0.106.22. Mark's battle feedback: pause, pace, size, gold and level-ups ----------
+check('real-time feedback', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const result=await page.evaluate(async()=>{
+      localStorage.setItem('hm-battle-speed','2');localStorage.removeItem('hm-rt-speed');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+      A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
+      q(rtFieldBattle(t),'the outlaw camp next to Mark is not a real-time battle');renderTactical();await hm.wait(100);
+      document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);let w=t.rt;if(!w||!t.rtLive)return {bad:['the battle did not start live']};
+      // Real-time battles open at 1x even when the grid was set to 2x, and run at a slower pace.
+      q(w.speed===1,'the battle opened at '+w.speed+'x, not 1x');q(RT_FLOW.pace<1,'the battle pace was not slowed');q(RT_DRAW.art>=1.6,'soldiers are not drawn larger');
+      // A big Pause on the battlefield pauses and resumes, and the row's button says Pause or Resume.
+      let big=document.getElementById('rtPauseBig'),row=document.querySelector('#rtTools .rtPauseBtn');
+      q(big&&!big.hidden&&getComputedStyle(big).display!=='none','the big Pause button is not on the battlefield');
+      let r=big?.getBoundingClientRect(),f=document.getElementById('rtField').getBoundingClientRect();q(r&&r.height>=44&&r.width>=44,'the big Pause button is smaller than a 44px tap');q(r&&r.top>=f.top-1&&r.left>=f.left-1&&r.bottom<=f.bottom+1,'the big Pause button is not over the battlefield');
+      q(row&&row.textContent==='Pause','the Pause button in the row does not say Pause');
+      big.click();q(w.paused&&big.textContent==='Resume'&&row.textContent==='Resume','Pause did not pause or did not change to Resume');let tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused');
+      big.click();q(!w.paused&&big.textContent==='Pause','Resume did not resume');rtSetSpeed(0);
+      // Hurting an enemy pays battle gold, shows +N G over him and in the bar; a level-up of yours is counted.
+      let foe=w.units.find(u=>u.side===1&&u.kind==='soldier'&&rtFieldOn(u)),me=w.units.find(u=>u.side===0&&u.kind==='soldier'&&rtFieldOn(u));
+      if(!foe||!me)return {bad:[...bad,'no soldiers to test gold with']};
+      let gold0=S.gold,earned0=battleGoldEarned(t);w.paused=false;rtApplyHit(w,me,foe,Math.max(1,foe.hp-0.5),'melee');me.xp=SOLDIER_LEVEL_XP[1]-1;rtGainXP(w,me,5);
+      let lv=w.events.filter(e=>e.kind==='levelUp'&&e.id===me.id).pop();if(lv)lv.tick=w.tick+1;rtStep(w,t);w.paused=true;
+      q(battleGoldEarned(t)>earned0&&S.gold>gold0,'hurting an enemy paid no battle gold');
+      q((rtCamState(t).goldFx||[]).some(fx=>fx.id===foe.id&&fx.amount>0),'no +G shown over the enemy');
+      q((t.rtLevelUps||0)>=1,'the level-up was not counted');
+      q(/^Gold \+\d+ G · \d+ level ups?$/.test(rtRewardsText(t)),'the battle bar reads "'+rtRewardsText(t)+'"');
+      let before=battleGoldEarned(t);rtBattleRewards(w,t);q(battleGoldEarned(t)===before,'the same wound paid gold twice');
+      rtDrawFrame(t,1);return {bad};
+    });
+    await saveShot(page,'rt-feedback.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!result.bad.length,result.bad.join(' | '));
+    return 'opens at 1x at 70% pace, larger figures, big Pause and Resume, battle gold and level-ups shown';
+  }finally{await ctx.close()}
+});
+
+// ---------- Backlog #18, v0.106.23. Standing, walking and attacking look different ----------
+check('real-time animation', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const result=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
+      let t=S.tactical,w=rtPreview(t);w.paused=true;w.tick=100;let me=w.units.find(u=>u.side===0&&u.kind==='soldier'),lord=w.units.find(u=>u.side===0&&u.kind==='hero');if(!me||!lord)return {bad:['no soldier or lord']};
+      const at=(u,c)=>rtAnimPose(w,u,c);
+      // Standing breathes: the same stand frame, its height changing over time.
+      Object.assign(me,{state:'idle',vx:0,vy:0,lastAct:null,cd:0});let sys=[0,3,6,9,12].map(k=>at(me,100+k).sy);
+      q(sys.every((v,i)=>at(me,100+i*3).frame==='stand'),'a standing soldier does not use the stand frame');q(Math.max(...sys)-Math.min(...sys)>.02,'a standing soldier does not breathe');
+      // Walking runs through all four step frames with a bob, faster when faster.
+      Object.assign(me,{state:'walk',vx:2.4,vy:0});let fr=new Set(),bobs=[];for(let k=0;k<40;k++){let p=at(me,100+k*.25);fr.add(p.frame);bobs.push(p.bob)}
+      q(fr.size===4&&[...fr].every(f=>/^walk\d$/.test(f)),'walking does not cycle four step frames ('+[...fr]+')');q(Math.max(...bobs)>.03,'walking has no step bob');
+      let steps=v=>{me.vx=v;let n=0,last=null;for(let k=0;k<40;k++){let f=at(me,100+k*.25).frame;if(f!==last)n++;last=f}return n};q(steps(3.5)>steps(1.2),'a faster walk does not step faster');
+      // Fighting: a guard between blows, a wind-up before the next, then strike and follow-through for half a second.
+      Object.assign(me,{state:'fight',vx:0,vy:0,cd:1.2,lastAct:null});let guard=at(me,100);q(guard.state==='guard'&&guard.frame==='atk0'&&guard.lean>0,'a fighter between blows is not on guard');
+      me.cd=.3;q(at(me,100).frame==='atk0'&&at(me,100).lean<0,'no wind-up before a blow');
+      me.lastAct=100;me.cd=1.2;let seq=[0,1,2,3,4].map(k=>at(me,100+k).frame);q(seq[0]==='atk1'&&seq.slice(2).every(f=>f==='atk2'),'the strike does not show and hold ('+seq+')');q(at(me,100+RT_ANIM.follow+.1).state==='guard','the swing does not end in guard');
+      q(new Set([at({...me,state:'idle',lastAct:null,cd:0},100).frame,at({...me,state:'walk',vx:2.4,lastAct:null},100.5).frame,at(me,101).frame]).size===3,'standing, walking and attacking share a frame');
+      // Lords: breathing, a stride bob and a lean into the blow.
+      Object.assign(lord,{state:'idle',vx:0,vy:0,lastAct:null,cd:0});let ls=[0,4,8].map(k=>at(lord,100+k).sy);q(Math.max(...ls)-Math.min(...ls)>.02,'the lord does not breathe');
+      lord.vx=2;q(Math.max(...[0,1,2,3].map(k=>at(lord,100+k*.5).bob))>.03,'the lord has no stride bob');lord.vx=0;lord.state='fight';lord.lastAct=100;q(at(lord,100.5).lean>.1,'the lord does not lean into his blow');
+      // Drawing every state leaves the world unchanged.
+      renderTactical();await hm.wait(150);let snap=JSON.stringify(w);rtDrawFrame(t,.5);rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing changed the world');
+      return {bad};
+    });
+    await saveShot(page,'rt-animation.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!result.bad.length,result.bad.join(' | '));
+    return 'stand breathes, walk cycles four frames with a bob, fight shows guard, wind-up, strike and follow-through; lords too';
+  }finally{await ctx.close()}
+});
+
+// ---------- Backlog #18, ticket 17. Arrows, bolts and stones in flight ----------
+check('real-time shots', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+      A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
+      t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();
+      document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);
+      let w=t.rt;if(!w||!t.rtLive||t.deploying)return ['battle did not start live'];
+      rtSetSpeed(0);w.tick=100;w.events=[];w.shots=[];w.obstacles=[];w.zones=[];
+      let mine=w.units.filter(u=>u.side===0&&u.kind==='soldier'),them=w.units.filter(u=>u.side===1);
+      if(mine.length<2||!them.length)return ['not enough soldiers for the volley'];
+      let a=mine[0],b=mine[1],c={...a,id:'volley-mage'},def=them[0];
+      Object.assign(def,{x:52,y:37,hp:100,maxHp:100,state:'idle',left:false,targetId:null,order:null,cd:100});
+      for(let [u,type,x,y] of [[a,2,34,33],[b,2,34,39],[c,4,38,36]])Object.assign(u,{type,x,y,targetId:def.id,face:0,state:'idle',left:false,cd:0,stats:soldierStats(type,0,0)});
+      w.units.push(c);w.units.filter(u=>![a,b,c,def].includes(u)).forEach((u,i)=>{u.x=45+i%3*3;u.y=44+Math.floor(i/3)*2;u.targetId=null;u.order=null;u.cd=100;u.vx=u.vy=0});
+      rtCombat(w,null);q(w.shots.filter(s=>s.kind==='arrow').length===2&&w.shots.some(s=>s.kind==='bolt'),'archers and mage did not fire real engine shots');
+      const arrows=w.shots.filter(s=>s.kind==='arrow'),mage=w.shots.find(s=>s.kind==='bolt');if(!arrows.length||!mage)return bad;
+      arrows.forEach(s=>s.hit=0); // deterministic misses; the engine still resolves them and emits miss events.
+      let stone=rtEngineUnit(w,0,'catapult',27,29,0,0),scorpion=rtEngineUnit(w,0,'scorpion',30,45,0,1);
+      w.units.push(stone,scorpion);rtEngines(w,null);
+      q(w.shots.some(s=>s.splash)&&w.shots.some(s=>s.line),'siege engines did not fire');
+      let baseline=JSON.stringify(w);rtShotPlan(w,0);q(baseline===JSON.stringify(w),'tracking mutated the world');
+      let planned=rtShotPlan(w,1);q(planned.air.length===w.shots.length,'not every launched shot is drawn');
+      let pose=kind=>planned.air.find(s=>s.kind===kind),arrow=pose('arrow'),rock=pose('stone'),bolt=pose('scorpion'),magic=pose('mage');
+      q(!!arrow&&!!rock&&!!bolt&&!!magic,'shot kinds not distinguished');
+      if(arrow&&rock&&bolt){
+        q(rtShotPose(arrow,.5).h>rtShotPose(arrow,0).h&&rtShotPose(arrow,1).h===0,'arrow lacks an arc');
+        q(rtShotPose(rock,.5).h>rtShotPose(arrow,.5).h*2,'catapult stone does not arc high');
+        q(rtShotPose(bolt,.1).h===rtShotPose(bolt,.9).h,'scorpion bolt does not fly flat');
+      }
+      // First volley lands, a second volley takes flight while missed arrows remain embedded at their recorded target.
+      let land=Math.max(...arrows.map(s=>s.land),mage.land);while(w.tick<land){w.tick++;rtEngines(w,null);rtCombat(w,null);rtTrackShots(w)}
+      let impact=rtShotPlan(w,1);
+      q(impact.stuck.length===2&&impact.stuck.every(s=>s.x===52&&s.y===37),'missed arrows did not stick at the actual landing point');
+      q(impact.bursts.some(s=>s.kind==='mage'),'mage impact did not burst');
+      a.cd=b.cd=c.cd=0;rtCombat(w,null);rtTrackShots(w);w.tick+=2;
+      renderTactical();await hm.wait(150);let st=rtCamState(t),el=document.getElementById('rtField');st.prev=new Map();
+      rtZoomAt(t,1.8,el.clientWidth/2,el.clientHeight/2);let center=rtToScreen(43,37,st.cam);rtPanBy(t,el.clientWidth/2-center.x,el.clientHeight/2-center.y);
+      let snap=JSON.stringify(w),plan=rtShotPlan(w,1);q(plan.air.filter(s=>s.kind==='arrow').length===2,'second volley is not in flight');
+      rtDrawFrame(t,1);let drawn=el.toDataURL(),ground=rtDrawShotGround,shots=rtDrawShots;
+      try{rtDrawShotGround=()=>{};rtDrawShots=()=>{};rtDrawFrame(t,1);q(drawn!==el.toDataURL(),'projectile visuals produced no pixels on the actual battlefield')}finally{rtDrawShotGround=ground;rtDrawShots=shots;rtDrawFrame(t,1)}
+      q(snap===JSON.stringify(w),'drawing the volley changed battle state');
+      // Exercise the actual landing and expiry paths separately, then restore the screenshot's paused battle.
+      let copy=JSON.parse(JSON.stringify(w));rtTrackShots(copy);let stoneShot=copy.shots.find(s=>s.kind==='stone');
+      if(stoneShot){copy.tick=stoneShot.land;rtEngines(copy,null);let impact=rtShotPlan(copy,1);q(impact.bursts.some(s=>s.kind==='stone'&&s.x===stoneShot.x&&s.y===stoneShot.y),'stone did not burst into dirt at its actual impact')}
+      else q(false,'stone landed before the test could check it');
+      copy.tick+=RT_SHOT_VIEW.stuck+1;copy.shots=[];let old=rtShotPlan(copy,1);q(!old.air.length&&!old.stuck.length&&!old.bursts.length,'projectile effects did not expire');
+      return bad;
+    });
+    await saveShot(page,'rt-volley.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+    return 'live archer volley, missed arrows, mage impact, high stone and dirt, flat scorpion; drawing leaves world unchanged';
+  }finally{await ctx.close()}
+});
+
+// ---------- Backlog #18, ticket 20b (v0.106.25). Battlefield art ----------
+check('real-time battlefield art', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const shots=[];
+    for(const terr of ['plains','forest','river']){
+      const r=await page.evaluate(async(terr)=>{
+        await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(terr+': '+msg)};
+        let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].terrain=terr;A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
+        let t=S.tactical;if(!t)return {bad:[terr+': no battle']};let w=rtPreview(t);w.paused=true;
+        q(JSON.stringify(rtWorldFrom(t).decor)===JSON.stringify(w.decor),'the layout is not the same when built twice');
+        let D=w.decor||[],trees=D.filter(o=>o.kind==='tree'),kinds=new Set(trees.map(o=>o.v));q(D.length>=8,'only '+D.length+' trees, rocks and props');q(!(w.obstacles||[]).length,'scenery was made solid before ticket 20');
+        if(terr==='forest')q(trees.length>=10&&kinds.size>=3,'the woods have '+trees.length+' trees of '+kinds.size+' kinds');
+        if(terr==='river')q(w.zones.some(z=>z.kind==='shallows')&&w.zones.some(z=>z.kind==='ford')&&rtSpeedAt(w,...(z=>[z.x+z.w/2,z.y+z.h/2])(w.zones.find(z=>z.kind==='shallows')))<1,'the river, its fords or its slowing water are missing');
+        // Plan jobs aim at the middle of a grid square, so no tree or prop stands there.
+        {let bw=battleWidth(t),bh=battleHeight(t),sx=w.W/bw,sy=w.H/bh;q(D.every(o=>Math.hypot(o.x-(Math.floor(o.x/sx)+.5)*sx,o.y-(Math.floor(o.y/sy)+.5)*sy)>o.r+(o.kind==='prop'?.9:1.9)),'a tree or prop stands where a plan job aims')}
+        q(w.units.every(u=>D.every(o=>Math.hypot(o.x-u.x,o.y-u.y)>o.r+u.r)),'a tree or prop stands on a soldier');
+        if(t.brigand){let camp=D.filter(o=>o.kind==='prop');q(camp.some(o=>o.p==='tent'),'the outlaw camp has no tents');q(camp.some(o=>o.p==='stakes'),'the outlaw camp has no palisade')}
+        // A soldier behind a tree shows through it.
+        let tree=trees[0]||D[0],u=w.units.find(v=>v.side===0);if(tree&&u){let keep={x:u.x,y:u.y};u.x=tree.x;u.y=tree.y-1.5;q(tree.kind==='rock'||rtHidesUnit(w,tree),'a soldier behind a tree does not show through');Object.assign(u,keep)}
+        renderTactical();await hm.wait(150);let snap=JSON.stringify(w);rtCameraFit();rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing changed the world');
+        // The ground's colour follows the climate.
+        let g0=rtGroundCanvas(w,t),c0=g0.getContext('2d').getImageData(5,Math.floor(g0.height*.6),1,1).data;let w2={...w,art:{...w.art,climate:'tundra'}};let g1=rtGroundCanvas(w2,t),c1=g1.getContext('2d').getImageData(5,Math.floor(g1.height*.6),1,1).data;
+        q(c1[0]+c1[1]+c1[2]>c0[0]+c0[1]+c0[2]+60,'snowy ground is not lighter than '+(w.art?.climate||'?')+' ground');
+        return {bad,brigand:!!t.brigand,climate:w.art?.climate}},terr);
+      await saveShot(page,'rt-art-'+terr+'.png',problems);
+      await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});shots.push(r);
+    }
+    const bad=shots.flatMap(r=>r.bad);expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
+    return shots.map(r=>r.climate+(r.brigand?' camp':'')).join(', ')+': painted ground, woods of mixed trees, river and fords, camp props; screenshots tests/out/rt-art-*.png';
+  }finally{await ctx.close()}
+});
+
 // ---------- Backlog #18, ticket 13. Camera ----------
 check('real-time camera', async () => {
   const {ctx,page,problems}=await openGame();
@@ -1069,7 +1236,7 @@ check('real-time camera', async () => {
 // ---------- Backlog #18, ticket 14. Select and command ----------
 check('real-time commands', async () => {
   const {ctx,page,problems}=await openGame();
-  await page.evaluate(async()=>{localStorage.setItem('hm-battle-speed','2');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);rtSetSpeed(0);renderTactical();await hm.wait(150);rtCameraFit()});
+  await page.evaluate(async()=>{localStorage.setItem('hm-battle-speed','1');localStorage.setItem('hm-rt-speed','2');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);rtSetSpeed(0);renderTactical();await hm.wait(150);rtCameraFit()});
   const res=await page.evaluate(async()=>{
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let t=S.tactical,w=t.rt,el=document.getElementById('rtField'),r=el.getBoundingClientRect(),st=rtCamState(t);
     const ev=(type,id,x,y,o={})=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,clientX:r.left+x,clientY:r.top+y,bubbles:true,isPrimary:id===1,pointerType:'touch',...o}));
@@ -1099,7 +1266,7 @@ check('real-time commands', async () => {
     // An empty tap with nothing selected does nothing; a tap on empty ground with a selection never selects an enemy.
     rtSelect(t,[foe.id].filter(()=>false));tap(10,10);q(rtSelection(t).size===0,'an empty tap selected something');
     // Pause, 1x, 2x.
-    btn('1x').click();q(!w.paused&&w.speed===1&&localStorage.getItem('hm-battle-speed')==='1','1x did not set the speed');q(!st.marks.some(m=>m.paused),'flags kept waiting after the battle went on');
+    btn('1x').click();q(!w.paused&&w.speed===1&&localStorage.getItem('hm-rt-speed')==='1','1x did not set the speed');q(!st.marks.some(m=>m.paused),'flags kept waiting after the battle went on');
     btn('2x').click();q(w.speed===2,'2x did not set the speed');let tick=w.tick;await hm.wait(400);q(w.tick>tick,'the battle did not run at 2x');
     btn('Pause').click();q(w.paused,'Pause did not pause');tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused');
     // The ordered soldier reaches and fights his target.
