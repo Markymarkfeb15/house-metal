@@ -1318,7 +1318,7 @@ check('real-time speed', async () => {
     // Let the armies close, then count frames for four seconds and time each frame's own work (moving the battle on and drawing it).
     const m=await page.evaluate(async()=>{await hm.wait(4000);let w=S.tactical.rt,live=w.units.filter(u=>u.kind!=='engine'&&!u.dead&&u.hp>0).length;
       // Time what the battle loop calls while the frames are counted, so a slow frame names its cause.
-      let cost={},names=['rtStep','rtDrawFrame','rtArmyRefresh','rtSpecialRefresh','rtAbilityRefresh','rtPresentEvents','rtTrackShots','save'],kept={};
+      let cost={},names=['rtStep','rtDrawFrame','rtDrawUnit','rtDrawTree','rtDrawProp','rtDrawShots','rtDrawMinimap','rtDrawWater','rtArmyRefresh','rtSpecialRefresh','rtAbilityRefresh','rtPresentEvents','rtTrackShots','save'],kept={};
       for(let n of names){let f=window[n];if(typeof f!=='function')continue;kept[n]=f;cost[n]=0;window[n]=function(...a){let t0=performance.now();try{return f.apply(this,a)}finally{cost[n]+=performance.now()-t0}}}
       let frames=await new Promise(done=>{let f=0,t0=performance.now(),tick=()=>{f++;if(performance.now()-t0>=4000)done(f/((performance.now()-t0)/1000));else requestAnimationFrame(tick)};requestAnimationFrame(tick)});
       for(let n in kept)window[n]=kept[n];let where=Object.entries(cost).sort((a,b)=>b[1]-a[1]).map(([n,v])=>n+' '+(v/4).toFixed(0)+' ms/s').join(', ');
