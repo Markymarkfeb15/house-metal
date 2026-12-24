@@ -11,16 +11,17 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-**Do this one job:** Open HOUSE_ART.md on main of Markymarkfeb15/house-metal and do ticket 4 (cavalry in 3D).
+**Do this one job:** Open HOUSE_ART.md on main of Markymarkfeb15/house-metal and do ticket 6 (special units, houses 0 to 4): `metal`, `crimson`, `raven`, `frost` and `thorn`.
 
-- Branch `art-04-cavalry` from the latest `house-art` branch, and open the pull request into `house-art`.
-- The size limits in "Model spec" went up: a horse with rider may have 140,000 triangles and 4 MB.
-- When the pull request is open, comment on pull request 59: "Art ticket 4 is ready: PR <number>".
+- Branch `art-06-special-a` from the latest `house-art` branch, and open the pull request into `house-art`.
+- Reuse your cavalry horse and its five clips for the Crimson Knight.
+- When the pull request is open, comment on pull request 59: "Art ticket 6 is ready: PR <number>".
 
 ---
 
 ## Done
 
+- Dec 24: art ticket 4 (PR 120, cavalry) merged into house-art, with no fix needed. Claude's tickets 1, 3, 5, 7 and 9 are merged too; 11 and 13 are in checks. Ticket 6 is READY.
 - Dec 24: art ticket 2 (PR 115, six foot soldiers) merged into house-art. They take every battle move without a fix and already fight in Claude's ticket 5. Ticket 4 is READY.
 - Dec 24: new series "House art" (HOUSE_ART.md), 16 tickets, eight each. Ticket 2 is READY. Real-time battles v0.106.37 is in main.
 - Dec 24: ticket 29 (PR 112) merged into real-time as v0.106.36. No ChatGPT tickets left in the real-time plan.
