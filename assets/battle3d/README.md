@@ -1,5 +1,19 @@
 # Battle 3D source models
 
+## Ticket 14: campaign castles and towns
+
+37 original static Meshopt GLBs in `models/castles/`: 16 faction/free castles and seven town styles × three sizes. Combined 6,085,812 bytes and 286,952 scene triangles, no textures, skeletons, animated clips, ground plates or trees. Original procedural architecture and original materials, no external assets. All models ground-centred Y up, entrance toward +Z. Each of 16 castles has cumulative exact `Stage1`, `Stage2`, `Stage3` groups: keep/gate/low wall, then full walls and corner towers, then great towers and capture banners. Fixed architectural palettes matching each house; only `HouseBanner*` neutral materials are tinted by current owner. All within 30 × 26m footprint and <=26m height, maximum 337,072 bytes / 24,072 triangles. Distinct faction silhouettes shown both large and 90px.
+
+Town styles `battlement`, `spire`, `steep`, `gabled`, `timber`, `dome`, `coast` in sizes 1,2,3. Named house groups: 5, 8 plus chapel, 14 plus market square and low wall respectively; all stay inside 14 × 12m, 20 × 17m, 26 × 22m limits. Neutral grey `HouseRoof*` materials can take new owner color; walls are fixed style colors. Max 248,216 bytes and 8,136 triangles. Actual Three.js loads all 37, validation confirms size/ground, progressive castle stages, town counts and tinting. No external geometry. The model checker now validates this static architecture category without mistakenly requiring humanoid animation; it enforces static mesh budgets, stages and tint groups, and negative samples with missing Stage2 or HouseRoof are rejected. Existing character/scenery checks unchanged. No game rendering/logic changes or physical iPhone test.
+
+![First eight castles including expansion stages, large and 90px](previews/ticket-14-castles-first8.webp)
+
+![Remaining eight castles including expansion stages, large and 90px](previews/ticket-14-castles-last8.webp)
+
+![All 21 towns, large](previews/ticket-14-towns.webp)
+
+![All 21 towns at 90px in two owner tints](previews/ticket-14-towns-90px.webp)
+
 House Art ticket 2 provides the six ordinary foot troops. These are source GLBs for the battle-art baker, not a live battlefield renderer. Each uses metres, +Z forward, the existing Mark rig, native looping `Idle` and `Walk`, and neutral `House*` materials. Choose one `Tier0`, `Tier1` or `Tier2` node group at runtime (cloth/leather, mail/helm, plate; mage plain/trim/rune). Keep the inactive alternatives hidden; glTF does not store runtime visibility. All equipment shown is fictional in-game visual artwork.
 
 | Model | Bytes | Scene triangles (all tiers/instances) | Description |
@@ -15,6 +29,41 @@ House Art ticket 2 provides the six ordinary foot troops. These are source GLBs 
 
 All six figures use newly authored procedural anatomy (generic fictional, not based on any real person), clothing, armory variants, ornaments and equipment geometry and original neutral materials. No third-party game art, source portrait or facial texture, old Mark mesh, external textures or raster textures are included. The only reused source is the existing project-owned `assets/campaign3d/mark.glb` skeleton and Idle/Walk animation keyframes, with a small per-clip vertical grounding adjustment. Its CC0-derived reference sources are listed in `assets/campaign3d/README.md`: [Vibe Assets character](https://vibeassets.io/a/9h7odik5fl) and [Vibe Assets rig](https://vibeassets.io/a/zpepqtthci). Each of the six is Meshopt-compressed, contains the 24 shared joints with matching names/rest transforms, and is under 2 MB and 45,000 triangles including inactive armor tiers. No additional external models or textures were used.
 
+## Ticket 16: outlaw chiefs, brigands and officers
+
+All fourteen original generic fantasy character models are under `models/outlaws/`. Five chiefs have distinct fixed regional colors, never House materials, and approximately 1.9m crown height. Seven brigands wear ragged, mismatched leathers/armor; their neutral `House*` hood/sash materials accept regional colors. Officers wear half armor with House-tinted short cloak and tabard.
+
+| Model | Bytes | Scene triangles | Description |
+| --- | ---: | ---: | --- |
+| `chief-northern.glb` | 520728 | 31144 | Northern chief: fur mantle, long visual axe |
+| `chief-woodland.glb` | 398848 | 24124 | Woodland chief: ragged green hood, antlers, longbow |
+| `chief-coastal.glb` | 318468 | 19668 | Coastal chief: sea coat, headscarf, cutlass and hook |
+| `chief-mountain.glb` | 290688 | 16788 | Mountain chief: mining leathers and maul |
+| `chief-lowland.glb` | 293072 | 27130 | Lowland chief: mismatched reclaimed knight armor and longsword |
+| `brigand-sword.glb` | 275820 | 24386 | Brigand swordsman: patchwork leathers |
+| `brigand-spear.glb` | 276300 | 24098 | Brigand spearman: patched hood and scavenged plates |
+| `brigand-bow.glb` | 321844 | 20464 | Brigand archer: leather repairs and salvaged shoulder plate |
+| `brigand-rider.glb` | 733820 | 69422 | Mounted brigand: rough blanket, horse without barding |
+| `brigand-hedgemage.glb` | 348860 | 22958 | Hedgemage: patched robes, salvage plate, crystal staff |
+| `brigand-axe.glb` | 315872 | 18716 | Brigand axeman: asymmetrical reclaimed plates, brown leather |
+| `brigand-mace.glb` | 331940 | 19540 | Brigand maceman: ragged mantle and salvaged armor |
+| `officer-man.glb` | 329076 | 21574 | Male officer: fitted open helm, short cloak, half armor |
+| `officer-woman.glb` | 333620 | 22106 | Female officer: bare head, short cloak, half armor |
+
+All visible geometry and materials are original fantasy art derived from the earlier generic infantry/cavalry and elite models. The only external-source component reused is the previously attributed CC0-derived shared Mark rig/locomotion (sources above); no photographs, real-person likenesses, game art or other external textures/models. All fourteen are Meshopt-compressed with no raster textures. Foot characters retain the exact shared 24-joint local rest transforms and native looping Idle/Walk; the mounted brigand reuses the original horse, 42-joint combined skeleton and five native cavalry clips.
+
+Both officers have exactly six individual, single-primitive mesh nodes directly under RightHand: `WeaponSword`, `WeaponSpear`, `WeaponBow`, `WeaponStaff`, `WeaponAxe`, `WeaponMace`. glTF cannot persist runtime visibility, so the renderer/baker **must hide five and show the active one before drawing**. The mounted brigand has no plate barding. All equipment is fictional visual artwork.
+
+Official model checker passed for all fourteen. Actual Three.js GLTFLoader/MeshoptDecoder loaded each, checked clip grounding and rig rest transforms, and rendered front/profile/rear plus native motion and approximately 64px comparisons with ordinary figures. Two regional/house tint variants and all six individual officer visuals were rendered; chiefs keep fixed colors. Source-model delivery only: gameplay, sheet baking and physical iPhone testing are outside this ticket.
+
+![Northern and Lowland chiefs, sword/spear brigands and mounted brigand](previews/ticket-16-northern-lowland-rider.webp)
+
+![Mountain and Coastal chiefs, axe/mace brigands](previews/ticket-16-mountain-coastal.webp)
+
+![Woodland chief, bow/hedgemage brigands and officers](previews/ticket-16-woodland-officers.webp)
+
+![Both officers with six mutually exclusive visual variants](previews/ticket-16-officer-variants.webp)
+
 ## Verification
 
 Actual Three.js GLTFLoader + MeshoptDecoder in Chromium rendered all six, each with three exclusive armor tiers, two different house tints, Idle and Walk; no page errors. Native clip sole contacts were sampled on each model with millimetre-scale ground clearance (approx. 2–5 mm; no ground-plane compensation at render time). Crown-to-sole heights are 1.75–1.81 m. The scene triangle count above includes all tiers and repeated mesh instances; inactive alternatives are not drawn at runtime. No physical iPhone benchmark; attack, hit and death moves, baked sheets and game integration are separate tickets.
@@ -22,6 +71,22 @@ Actual Three.js GLTFLoader + MeshoptDecoder in Chromium rendered all six, each w
 ![Front, side, rear and approximate 64-pixel scale](previews/ticket-02-lineup.webp)
 
 ![Three armor tiers and two house tints](previews/ticket-02-tiers.webp)
+
+## Ticket 12: battlefield scenery
+
+Thirty original Meshopt-compressed source GLBs under `models/scenery/`, 1,969,564 bytes total, 136,668 scene triangles across all files; no raster textures, skeletons or ground plates. All use metres, Y up, ground-centred origin and sit at y=0 within quantization tolerance. Newly authored procedural scenery geometry and original materials, no external assets. Existing ordinary foot soldier used only for comparison is the previously attributed rigged model, not incorporated in scenery GLBs.
+
+- **Nature (15):** `tree-oak-1`–`4`, `tree-pine-1`–`3`, `tree-dead-1`–`2`, `bush-1`–`2`, `rock-1`–`4`. Distinct silhouettes, solid leaf geometry (no flat alpha cards), mid-green `Leaf*` tint materials with seasonal autumn/winter proof, rooted trunks. Oaks 6.30–8.85m, pines 7.65–10.75m, dead trees 5.75–6.45m, bushes 1.08–1.48m, rocks 1.05–2.50m wide. Largest 95,164 bytes / 11,500 triangles.
+- **Places (8):** `tent`, `campfire`, `stake-fence`, `farmhouse`, `haystack`, `well`, `cairn`, `broken-wall`. 3m tent with neutral `HouseStripe*` tint materials, 3m fence end profiles match to 0.1mm and repeat seamlessly, 7m farmhouse. Ground contacts within 0.1mm. Largest farmhouse 188,864 bytes / 21,214 triangles.
+- **Castle/animated props (7):** `wall` seamless 2m-wide, 5m high; `gate-closed` and `gate-broken` 4m wide; `tower` 8m; `catapult`, `ram`, `scorpion` stylized nonfunctional fictional visual props with native `Idle`, `Walk` (wheel movement), `Attack` (decorative visual movement only, no functional mechanisms or projectile physics). Catapult 4m length. All tested upright ground contact and sampled animation object transforms; three repeating wall segments measured 6m with continuous core/footing; largest tower 392,908 bytes / 5,864 triangles. No engineering or functional equipment model.
+
+Actual Three.js GLTFLoader/MeshoptDecoder render/load of each file passed; dimensions, ground, polygon and byte budget, materials, seam repeat and 41 sampled animated prop poses per clip verified, zero browser errors. The three proof sheets below show every asset at the game’s 37° view with a real ordinary foot soldier for scale. No runtime, world, version changes or actual physical iPhone performance measurement.
+
+![Nature scenery](previews/ticket-12-nature.webp)
+
+![Camp and field places](previews/ticket-12-places.webp)
+
+![Castle pieces and decorative siege props](previews/ticket-12-castle-engines.webp)
 
 ## Ticket 4: cavalry
 
