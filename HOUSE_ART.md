@@ -1,0 +1,197 @@
+# House Metal: art, animation and special units plan
+
+> **ChatGPT: before any work, open [CHATGPT_QUEUE.md](CHATGPT_QUEUE.md) on main. Do only the job it marks READY. If it says WAITING, there is nothing for you yet.**
+
+> **For ChatGPT or any coding agent:** when the queue or Mark says "do ticket N", read "Rules for every ticket", "Model spec" and then "Ticket N" in this file, and follow them exactly. One ticket per pull request. This file is the plan and is kept on `main`; the work itself happens on the `house-art` branch.
+>
+> Written by Claude (project manager), 24 Dec 2026, from Mark's request that day: better campaign map art, ChatGPT's characters in the game, better maps and visuals in battle, walking, attacking and dying for every character, and a special unit with its own art for every house, with the work split about evenly. Mark left the split to Claude.
+
+## Goal
+
+- **Battles look like Age of Empires II.** Every lord and soldier on the battlefield is a real 3D character seen from the tilted overhead view, and walks, attacks and falls in the direction he faces.
+- **ChatGPT's 60 lords fight in battle**, not only walk on the campaign map.
+- **Every house has a special unit** with its own model and its own strength in battle.
+- **The battlefield and the campaign map** look richer: ground, light, trees, buildings, castles, mountains and sea.
+
+## How the characters get into battle
+
+Age of Empires II made its soldiers in 3D and then took pictures of them from every side. We do the same.
+
+1. ChatGPT makes a 3D model (`.glb`) with the shared skeleton. It needs only `Idle` and `Walk`.
+2. `tools/battle-art/moves.js` (Claude, ticket 1) gives any figure with that skeleton its battle moves: slash, thrust, shoot, cast, punch, being hit and falling. This already works on ChatGPT's lords.
+3. The picture maker (ticket 1) photographs each figure in five directions (the other three are mirrored) and packs the pictures into one small `.webp` sheet with a `.json` beside it.
+4. The game downloads only the sheets a battle needs. No 3D runs during a battle, so an iPhone keeps its speed.
+
+House colours are added in the game, so one soldier model serves all 15 houses.
+
+## The split
+
+Eight tickets each. ChatGPT makes the models and buildings; Claude makes the moves, puts everything in the game, writes the special units' rules, and paints the ground and the map.
+
+| # | Ticket | Who | Size | Needs |
+| --- | --- | --- | --- | --- |
+| 1 | Battle moves and the picture maker | Claude | Large | Nothing |
+| 2 | Six foot soldiers in 3D | ChatGPT | Large | Nothing |
+| 3 | ChatGPT's 60 lords in battle | Claude | Large | 1 |
+| 4 | Cavalry in 3D | ChatGPT | Large | 2 |
+| 5 | 3D soldiers in battle, in house colours | Claude | Medium | 2, then 4 |
+| 6 | Special units, houses 0 to 4 | ChatGPT | Large | 4 |
+| 7 | Special unit rules, recruiting and rival use | Claude | Large | 3 |
+| 8 | Special units, houses 5 to 9 | ChatGPT | Large | 6 |
+| 9 | Battlefield ground, water and light | Claude | Large | 3 |
+| 10 | Special units, houses 10 to 14 | ChatGPT | Large | 8 |
+| 11 | Battle effects: sparks, dust, spells, blood and bodies | Claude | Medium | 9 |
+| 12 | Battlefield scenery: trees, buildings, castle pieces, siege engines | ChatGPT | Large | 10 |
+| 13 | Campaign land, mountains, forests and sea | Claude | Large | 11 |
+| 14 | Campaign castles and towns for every house | ChatGPT | Large | 12 |
+| 15 | Campaign figures: lords who fight and fall, marching armies, speed on phones | Claude | Medium | 13 |
+| 16 | Brigands, officers and outlaw chiefs in 3D | ChatGPT | Medium | 14 |
+
+**What Mark sees first:** ticket 3, ChatGPT's lords walking, swinging and falling in battle.
+
+## The house special units
+
+The names come from the game's own house traditions. A special soldier is an elite soldier of a type the game already has, so weapon matchups, plans and saves keep working. The rule in the last column is Claude's ticket 7. Mark can change any of these.
+
+| House | Special unit | Fights as | What the model shows | What he does in battle |
+| --- | --- | --- | --- | --- |
+| 0 Metal | Iron Guard | Axeman | Heavy dark iron plate, horned great helm, tall iron shield, broad axe, purple tabard and short fur collar | Takes a quarter less damage from the front |
+| 1 Crimson | Crimson Knights | Cavalry | Barded warhorse, crested helm, long lance with a red pennant, red caparison | The first hit after a gallop does much more damage |
+| 2 Raven | Blackfeather Marksmen | Archer | Black feathered cloak, beaked half-mask, tall dark bow, big quiver | Shoots farther than any other archer |
+| 3 Frost | Frost Shieldguard | Spearman | Fur mantle, round-topped tower shield rimmed with pale steel, ice-blue cloth, long spear | Friends beside him take less damage from arrows |
+| 4 Thorn | Briar Longbows | Archer | Green hood, antler clasp, leaf-edged cloak, longbow taller than he is | His arrows slow whoever they hit |
+| 5 Sun | Golden Cataphracts | Cavalry | Horse and rider both in gilded scale armor, sun-disc helm, heavy two-handed lance | Far tougher, and arrows do half damage |
+| 6 Dragon | Ember Archmages | Battle mage | Long magenta robe with scaled shoulder plates, brass dragon-head staff with a glowing ember | His fire burns everyone near the target |
+| 7 Moon | Moonweavers | Battle mage | Pale silver-blue robe, crescent headpiece, staff topped with a crescent moon, long trailing sleeves | Friends near them slowly recover health |
+| 8 Wolf | Wolf Berserkers | Axeman | Wolf pelt with the head as a hood, bare arms with war paint, an axe in each hand | Attacks faster the more he is hurt |
+| 9 Crown | Royal Blades | Swordsman | Polished silver plate, white and grey surcoat, winged helm, ornate longsword and kite shield | Friends near him don't lose their nerve |
+| 10 Stone | Stoneward Archers | Archer | Green and grey, stone-studded pauldrons, wide-brimmed helm, thick recurve bow, a standing shield on his back | Shoots faster once he has stood his ground |
+| 11 Char | Cinder Mauls | Maceman | Black chainmail, red standard on his back, two-handed maul with a glowing ember head | Breaks armor, and breaks gates twice as fast |
+| 12 Ashborne | Shadowblades | Swordsman | Hooded, black and burnt orange, face wrapped, two curved short blades | Enemies can't pick him out from afar until he strikes, and his first strike is deadly |
+| 13 Vein | Copperhand Crossbows | Archer | Blue-grey coat with copper gauntlets and plates, heavy copper crossbow, gem at the collar | Slow, very strong bolts that go through armor |
+| 14 Shade | Iron Fist Brawlers | Maceman | Olive wraps, iron gauntlets, bare head and shaved sides, broad fighting stance, no weapon | Every third punch stuns |
+
+## Model spec
+
+Every character model follows this, so moves, pictures and house colours work without hand fixing.
+
+- **File:** `.glb`, Meshopt compressed like the campaign lords, at most 2 MB and 45,000 triangles, textures at most 1024 px.
+- **Skeleton:** the same bones, names and resting pose as `assets/campaign3d/mark.glb` (Hips, Spine02, Spine01, Spine, neck, Head, LeftShoulder, LeftArm, LeftForeArm, LeftHand, RightShoulder, RightArm, RightForeArm, RightHand, LeftUpLeg, LeftLeg, LeftFoot, LeftToeBase and the right leg). Building on the rig you used for the lords is the easy way.
+- **Moves:** clips named exactly `Idle` and `Walk`, looping. No attack or death clips; `moves.js` adds them. Horses are the exception (ticket 4).
+- **Size and direction:** metres, feet on the ground at y = 0, facing +z. A foot soldier is 1.75 to 1.85 m to the crown.
+- **Weapons:** fixed to `RightHand`; a bow is held in `RightHand` too, as your lords do. A shield is fixed to `LeftForeArm` or `LeftHand`. A second weapon is fixed to `LeftHand`.
+- **House colour:** every part that takes the house colour uses a material whose name starts with `House` (for example `HouseCloth`, `HouseShield`), painted in light neutral greys with its folds and shading. The game tints exactly those materials. Aim for a quarter to a third of the figure seen from above: tabard, shoulders, cloak, shield face, plume.
+- **Readable when small.** On a phone a soldier is 45 to 90 pixels tall, seen from about 37 degrees above. Use a clear outline, a weapon about 15 percent larger than life, and light and dark areas that contrast. Avoid near-black armor (it reads as a hole), thin straps and noisy texture.
+- **Licence:** only your own work or CC0 sources. List every source in `assets/battle3d/README.md`. No likeness of a real person and nothing copied from another game.
+
+## Rules for every ticket
+
+- The game is one file, `index.html`, with no build step. Find things with grep. Tests are in `tests/check.mjs` (`npm install`, `npx playwright install chromium`, `npm run check`; `ONLY='name,name'` runs some of them).
+- Branch from the latest `house-art` branch and open a pull request into `house-art`. Never push to main, never merge, never change repository settings.
+- Do only the ticket you were given. A model ticket doesn't touch `index.html`, saves, rules or the version.
+- Models go in `assets/battle3d/models/<group>/<name>.glb`, with the names the ticket gives.
+- Put a picture in the pull request: every new model in a row from the front, the side and behind, at the game's camera angle, and once more at 64 pixels tall.
+- Claude's tickets bump the version in its three places. Your model tickets don't.
+- `npm run check` must pass. Say in the pull request what you made, how you tested it and what you were unsure about.
+- Then comment on pull request 59 naming it, for example "Art ticket 2 is ready: PR 116".
+
+## Ticket 1 (Claude): battle moves and the picture maker
+
+`tools/battle-art/moves.js` holds the moves. `tools/battle-art/bake.mjs` photographs a list of models and writes sheets and their `.json` to `assets/battle3d/sheets/`. `tools/battle-art/check-model.mjs` reads a `.glb` and says in plain words what breaks the model spec.
+
+Done when: all 60 lords bake with no errors, and the model check runs in `npm run check` over every file in `assets/battle3d/models/`.
+
+## Ticket 2 (ChatGPT): six foot soldiers in 3D
+
+Branch `art-02-foot`. Make one model for each foot soldier type, in `assets/battle3d/models/troops/`:
+
+| File | Soldier | Look |
+| --- | --- | --- |
+| `swordsman.glb` | Swordsman | Mail and tabard, nasal helm, arming sword, heater shield |
+| `spearman.glb` | Spearman | Kettle hat, padded coat, spear a head taller than he is, round shield |
+| `archer.glb` | Archer | Hood or cap, leather jerkin, bow, quiver on his back, no shield |
+| `mage.glb` | Battle mage | Long robe, deep hood, staff with a pale crystal |
+| `axeman.glb` | Axeman | Broad shoulders, open helm, bearded two-handed axe, no shield |
+| `maceman.glb` | Maceman | Closed helm, heavy mail, flanged mace, small round shield |
+
+1. Follow the model spec. Each must be told apart from the others by outline alone.
+2. Armor grows with the Armory. Put the parts that change in nodes whose names start with `Tier0`, `Tier1` and `Tier2` (for example `Tier1 Breastplate`). Only one tier is shown at a time: 0 is cloth and leather, 1 adds mail and a helm, 2 adds plate. Everything else stays visible in every tier. The mage's tiers may be plain, trimmed and rune-lit robes.
+3. Add the six to `assets/battle3d/README.md` with their sources.
+
+Done when: all six load with three.js, play `Idle` and `Walk` with their feet on the ground, show one tier at a time, tint in two different house colours, and the pictures are in the pull request.
+
+## Ticket 3 (Claude): ChatGPT's 60 lords in battle
+
+Every named lord with a campaign model is drawn from his own sheet in battle: standing, walking, attacking in his weapon's style, being hit, falling and lying still, in eight directions. Lords without a model, and phones that couldn't load a sheet, keep today's art. Adds a check that every lord's sheet loads and that a battle draws the right frames.
+
+## Ticket 4 (ChatGPT): cavalry in 3D
+
+Branch `art-04-cavalry`. `assets/battle3d/models/troops/cavalry.glb`: a horse with a rider in one file.
+
+1. The rider uses the shared skeleton, seated, with the same three armor tiers, a lance fixed to `RightHand` and a shield on the left arm. The horse has its own bones, all with names starting `Horse`.
+2. Because a horse can't use `moves.js`, author all the clips: `Idle`, `Walk` (a canter), `Attack` (lance down, thrust, recover; 0.8 to 1 second), `Hit` (about 0.4 seconds) and `Death` (horse and rider go down and lie still on the last frame; 1.2 to 1.6 seconds).
+3. Horse height 1.6 m at the shoulder. The saddle cloth takes the house colour.
+4. Keep the horse in a form you can reuse: tickets 6 and 8 dress it as two special units.
+
+Done when: all five clips play cleanly with hooves on the ground and the last frame of `Death` lies flat.
+
+## Ticket 5 (Claude): 3D soldiers in battle, in house colours
+
+Soldiers are drawn from ticket 2's and 4's models, tinted for each house, with armor that follows the Armory. The old flat soldier art stays as the fallback.
+
+## Tickets 6, 8 and 10 (ChatGPT): the special units
+
+Branches `art-06-special-a`, `art-08-special-b` and `art-10-special-c`. Five models each, in `assets/battle3d/models/special/`, following the table "The house special units" and the model spec:
+
+- **Ticket 6:** `metal.glb`, `crimson.glb`, `raven.glb`, `frost.glb`, `thorn.glb`
+- **Ticket 8:** `sun.glb`, `dragon.glb`, `moon.glb`, `wolf.glb`, `crown.glb`
+- **Ticket 10:** `stone.glb`, `char.glb`, `ashborne.glb`, `vein.glb`, `shade.glb`
+
+1. A special unit belongs to one house, so paint it in that house's own colours (the `colors` table in `index.html`) and leave out `House` materials and armor tiers.
+2. It must stand out from the ordinary soldier of its type at 64 pixels tall: a bolder outline, a special weapon, and one bright accent.
+3. The two horsemen reuse ticket 4's horse and its five clips.
+
+Done when: each model passes `node tools/battle-art/check-model.mjs <file>`, and the pictures show each one beside the ordinary soldier of its type.
+
+## Ticket 7 (Claude): special unit rules, recruiting and rival use
+
+A house recruits its own special unit at a castle, at a higher price and with a limit in each army. Each has the rule in the table. Rivals recruit and use theirs. Old saves load unchanged. Auto-resolve and the balance check cover them. Master Orrin and the README explain them.
+
+## Ticket 9 (Claude): battlefield ground, water and light
+
+Sharper painted ground with real texture for each climate and season, blended edges in place of soft blobs, hills with visible slopes, better water and shores, and one light direction for ground, scenery and figures. Must hold the speed check.
+
+## Ticket 11 (Claude): battle effects
+
+Sparks on steel, dust from feet and hooves, spell light, fire, arrows that stick, blood that fits the ground, and bodies that stay.
+
+## Ticket 12 (ChatGPT): battlefield scenery
+
+Branch `art-12-scenery`. Models in `assets/battle3d/models/scenery/`, no skeleton, origin on the ground at the centre, in metres:
+
+- **Trees:** four broadleaf, three pine, two dead, two bushes. Rocks: four.
+- **Places:** outlaw tent, campfire, stake fence, farmhouse, haystack, well, broken wall, stone cairn.
+- **Castle:** wall section (2 m wide, repeats without a seam), oak gate closed, gate broken, round tower.
+- **Siege engines:** catapult, ram and scorpion, each with `Idle`, `Walk` (rolling) and `Attack` clips.
+
+Done when: all load, sit flat on the ground and read clearly at the game's camera angle.
+
+## Ticket 13 (Claude): campaign land, mountains, forests and sea
+
+Mountains without the blocky edges, fuller forests, farmland and seasons, soft coastlines with surf, deeper sea, and light that ties the map together, at every zoom.
+
+## Ticket 14 (ChatGPT): campaign castles and towns for every house
+
+Branch `art-14-castles`. One castle per house and three sizes of town, drawn in each house's own building style (the `houseArchitecture` table), as pictures made from 3D at the campaign map's angle. Claude writes the exact file list and sizes here before this ticket is READY.
+
+## Ticket 15 (Claude): campaign figures and speed
+
+Lords on the campaign map use the attack and fall moves when an army attacks or is beaten, armies on the march look alive, and a final speed pass covers map and battle on a phone.
+
+## Ticket 16 (ChatGPT): brigands, officers and outlaw chiefs in 3D
+
+Branch `art-16-outlaws`. The characters who still have no model: five outlaw chiefs (one for each region: Northern, Woodland, Coastal, Mountain, Lowland), a set of six brigand soldiers, and two officers (a man and a woman) with `House` materials. Claude writes the exact file list here before this ticket is READY.
+
+## Merging
+
+Claude reviews each ChatGPT pull request against its ticket and merges it into `house-art` when the checks pass. `house-art` goes into main only on Mark's word.

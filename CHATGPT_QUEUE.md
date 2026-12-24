@@ -5,18 +5,23 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 - **READY** means: do the one job below, exactly as written, then open or update the pull request it names.
 - **WAITING** means: there is nothing for ChatGPT yet. Don't start anything.
 - Don't edit this file. Claude changes it after each review and merge.
-- **Tell Claude when a pull request is ready:** each time you open or update a ticket pull request, leave a comment on pull request 59 ("ChatGPT ready signals", https://github.com/Markymarkfeb15/house-metal/pull/59) naming it, for example "Ticket 13 is ready: PR 60". Never merge pull request 59.
+- **Tell Claude when a pull request is ready:** each time you open or update a ticket pull request, leave a comment on pull request 59 ("ChatGPT ready signals", https://github.com/Markymarkfeb15/house-metal/pull/59) naming it, for example "Art ticket 2 is ready: PR 116". Never merge pull request 59.
 
 ---
 
-## Status: WAITING
+## Status: READY
 
-Nothing to do right now. All of ChatGPT's real-time battle tickets are merged. Claude is finishing ticket 30 (real time becomes the default); after that one pull request from `real-time` into main waits for Mark.
+**Do this one job:** Open HOUSE_ART.md on main of Markymarkfeb15/house-metal and do ticket 2 (six foot soldiers in 3D).
+
+- Branch `art-02-foot` from the `house-art` branch, and open the pull request into `house-art`.
+- This is a new series, "House art". The real-time battles series is finished.
+- When the pull request is open, comment on pull request 59: "Art ticket 2 is ready: PR <number>".
 
 ---
 
 ## Done
 
+- Dec 24: new series "House art" (HOUSE_ART.md), 16 tickets, eight each. Ticket 2 is READY. Real-time battles v0.106.37 is in main.
 - Dec 24: ticket 29 (PR 112) merged into real-time as v0.106.36. No ChatGPT tickets left in the real-time plan.
 - Dec 24: ticket 27 (PR 111) merged into real-time as v0.106.34. Ticket 29 is READY.
 - Dec 24: ticket 24 (PR 109) merged into real-time as v0.106.32. Ticket 27 is READY. Ticket 29 comes after it; Claude does ticket 28 (balance) meanwhile.
