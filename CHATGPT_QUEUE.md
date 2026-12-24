@@ -11,17 +11,23 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 16 (Swings, hits, falls and bodies).
+Open REALTIME_BATTLES.md on main of Markymarkfeb15/house-metal and do ticket 25 (Deployment and the plan without a grid).
 
-- Branch from `real-time` (not main) as `rt-16-motion`, and open the pull request into `real-time`.
-- Version: v0.106.17 (meta tag, the V0.106.x badge and `const version=`).
-- The sprite frames from ticket 12 already have attack (atk0 to atk2), falling (fall0 to fall2) and dead frames; `rtSpriteFrame` picks them. Build on those rather than adding new ones.
+- Branch from `real-time` (not main) as the ticket's branch, and open the pull request into `real-time`.
+- Version: v0.106.31 (meta tag, the V0.106.x badge and `const version=`). v0.106.30 is Claude's ticket 23 (sieges in real time), already merged. Ticket 24 comes after ticket 25.
+- Castle sieges are now real-time battles too (ticket 23): deployment must keep attackers outside the castle wall and defenders inside it (`w.siege`, `rtInside`).
+- Keep the 'real-time auto-resolve' check passing: the plan you set before the battle is what both auto-resolve and the live battle play.
 - When the pull request is ready, comment on pull request 59 as usual.
 
 ---
 
 ## Done
 
+- Dec 23: ticket 22 (PR 100) merged into real-time as v0.106.29. Claude's ticket 23 (PR 101) merged as v0.106.30. Ticket 25 is READY; ticket 24 is next after it.
+- Dec 23: ticket 20 (PR 99) merged into real-time as v0.106.27. Claude's ticket 26 (PR 98) merged as v0.106.28. Ticket 22 is READY.
+- Dec 23: ticket 19 (PR 97) merged into real-time as v0.106.26. Real-time merged into main as v0.106.25 first (PR 96, with Mark's feedback, the animations, ticket 17 and Claude's battlefield art, ticket 20b). Ticket 20 is READY.
+- Dec 23: ticket 17 (PR 93) merged into real-time as v0.106.24, after Claude merged in v0.106.22 (Mark's feedback: big Pause, slower pace, bigger soldiers, gold and level-ups) and v0.106.23 (standing, walking and attack animations). Ticket 19 is READY.
+- Dec 23: ticket 16 (PR 88) merged into real-time as v0.106.18, after Claude merged in the objective-battles fix (v0.106.17, in main) and renumbered it. Claude's tickets 21 (lord abilities, v0.106.19) and 18 (siege engines, v0.106.20) merged. Ticket 17 is READY (v0.106.24; v0.106.22 and v0.106.23 are Claude's follow-ups from Mark's feedback: a clear Pause, slower and bigger soldiers, gold and level-ups shown, then distinct standing, walking and attack animations).
 - Dec 23: Claude's tickets 4, 5, 11 to 15 and 6 merged into real-time (v0.106.9 to v0.106.16): the first playable real-time battle. Mark said merge into main after ticket 6; real-time merged into main as v0.106.16 (PR 85). Ticket 16 is READY.
 - Dec 23: Mark said to assign tickets 4, 5 and 11 to 14 and get to work. Claude took all six; ticket 4 (ChatGPT's commit on rt-04-limits) is PR 76. Queue set to WAITING.
 - Dec 23: Claude's tickets 8 (PR 73, walking), 9 (PR 74, fighting) and 10 (PR 75, armies that think) merged into real-time as v0.106.5, v0.106.7 and v0.106.8.

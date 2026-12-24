@@ -9,6 +9,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import vm from 'node:vm';
+import { BudgetCache } from '../assets/campaign3d/cache-policy.mjs';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
@@ -4496,6 +4498,128 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
     return `from v${fx.version}, turn ${res.turn[0]} → ${res.turn[1]}`;
   });
 }
+
+// Verify all registered assets remain genuine, uniquely keyed skinned GLBs.
+check('campaign 3D canonical manifest and bounded cache policy', async () => {
+  const dir=path.join(root,'assets/campaign3d'),sandbox={};
+  vm.runInNewContext(fs.readFileSync(path.join(dir,'manifest.js'),'utf8'),sandbox);
+  const manifest=sandbox.hmCampaign3dManifest;
+  expect(manifest?.schema===1,'missing manifest schema');
+  const files=new Set();
+  for(const [key,a] of Object.entries(manifest.models)){
+    expect(/^(?:0|[1-9]|1[0-4]):[^:]+$/.test(key),'invalid canonical identity '+key);
+    expect(Number.isFinite(a.scaleFactor??a.height)&&(a.scaleFactor??a.height)>0,'invalid scale '+key);
+    expect(/^(?:models\/[a-z-]+\/)?[a-z-]+\.glb$/.test(a.file),'unsafe asset path '+key);
+    expect(!files.has(a.file),'duplicate asset path '+a.file);files.add(a.file);
+    const b=fs.readFileSync(path.join(dir,a.file));
+    expect(b.toString('ascii',0,4)==='glTF','not a GLB '+key);
+    const j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));
+    expect(j.skins?.length&&j.animations?.some(a=>a.name==='Idle')&&j.animations?.some(a=>a.name==='Walk'),'missing skinned animation '+key);
+  }
+  for(const file of fs.readdirSync(dir,{recursive:true}).filter(x=>x.endsWith('.glb')))expect(files.has(file),'unmanifested GLB '+file);
+  const disposed=[],cache=new BudgetCache(6,128,(_v,k)=>disposed.push(k));
+  for(let i=0;i<60;i++)expect(cache.put('lord:'+i,i,22),'60-key insertion '+i);
+  expect(cache.size===5&&cache.bytes===110&&disposed.length===55,'cache bound failure');
+  cache.get('lord:55');
+  expect(cache.put('new',61,22)&&cache.has('lord:55')&&!cache.has('lord:56'),'LRU recency failure');
+  const protect=new Set(cache.keys()),before=disposed.length;
+  expect(!cache.put('overflow',62,40,protect)&&disposed.length===before,'protected viewport thrashed');
+  expect(!cache.put('oversize',63,200),'oversize model accepted');cache.clear();
+  expect(cache.size===0&&cache.bytes===0&&disposed.length===61,'clear failed to dispose');
+  return Object.keys(manifest.models).length+' real uniquely keyed GLBs, simulated 60-key eviction/byte limits';
+});
+
+check('campaign 3D Metal and Char lazy residency on mobile', async () => {
+  const {ctx,page,problems}=await openGame();await page.emulateMedia({reducedMotion:'reduce'});
+  try{
+    const supported=await page.evaluate(()=>{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2');if(gl)gl.getExtension('WEBGL_lose_context')?.loseContext();return !!gl});
+    const threshold=await page.evaluate(()=>{
+      setZoom(3.49);const low=detailedLordEligible(0,'Mark',false);setZoom(3.5);
+      return {low,high:detailedLordEligible(0,'Mark',false),rival:detailedLordEligible(11,null,null,{name:'Tyler',house:11}),wrong:detailedLordEligible(10,'Tyler',false)||detailedLordEligible(11,'Tavian',false),officer:detailedLordEligible(0,'Mark',true)};
+    });
+    expect(!threshold.low&&threshold.high&&threshold.rival&&!threshold.wrong&&!threshold.officer,'identity/350% boundary');
+    if(!supported)return 'WebGL unavailable; identity and fallback only';
+    const bounds=d=>d.residentKeys.length<=d.limits.models&&d.modelBytes<=d.limits.modelBytes&&d.stampCount<=d.limits.stamps&&d.stampBytes<=d.limits.stampBytes;
+    async function visit(house,name){
+      const key=house+':'+name;
+      await page.evaluate(name=>{setZoom(14);jumpLord(name);draw()},name);
+      await page.waitForFunction(key=>detailedLordRenderer?.diagnostics().residentKeys.includes(key)||detailedLordRenderer?.diagnostics().failedKeys.includes(key),key,{timeout:90000});
+      const r=await page.evaluate(({key,name})=>{draw();return {d:detailedLordRenderer.diagnostics(),hit:armyHits.some(h=>S.armies.some(a=>a.id===h.id&&a.owner===0&&a.commander===name))||heroHits.some(h=>h.name===name)}},{key,name});
+      expect(r.d.residentKeys.includes(key)&&!r.d.failedKeys.includes(key),key+' GLB failed');
+      expect(Math.abs(r.d.lastGroundByKey[key]-.006)<.02,key+' off ground');expect(r.hit,key+' lost actual marker hit');
+      expect(bounds(r.d),'resident/frame limit exceeded');
+      console.log('      verified '+key+' · '+(r.d.modelBytes/1048576).toFixed(1)+' MiB, '+r.d.evictions+' evictions');
+    }
+    for(const name of ['Mark','Hannah','Reuben','Braxton'])await visit(0,name);
+    await page.evaluate(()=>hm.newCampaign(11));
+    for(const name of ['Tyler','Vorrak Ironskull','Nyra','Garrick'])await visit(11,name);
+    let before=await page.evaluate(()=>detailedLordRenderer.diagnostics());
+    expect(before.loadedKeys.length>=8&&before.evictions>0,'eight real models did not exercise eviction');
+    await visit(11,'Tyler');
+    const motion=await page.evaluate(()=>{
+      const before=JSON.stringify(S),a=S.armies.find(a=>a.owner===0&&a.commander==='Tyler'),p=markerPoint(a,0);
+      draw();const n=detailedLordRenderer.diagnostics().renders;
+      marchAnimation={id:a.id,x:p.x,y:p.y,points:[p,{x:p.x+5,y:p.y+6}]};draw();
+      detailedLordMotion.get(marchAnimation)&&(detailedLordMotion.get(marchAnimation).t-=450);marchAnimation.x+=3;marchAnimation.y+=3;draw();
+      const d=detailedLordRenderer.diagnostics();marchAnimation=null;draw();
+      return {animated:d.renders>=n+2,unchanged:before===JSON.stringify(S),seen:d.visibleKeys};
+    });
+    expect(motion.animated&&motion.unchanged,'native animation or game state changed');
+    expect(!motion.seen.some(k=>k.startsWith('0:')),'offscreen Metal models queued during Char march');
+    const off=await page.evaluate(()=>{
+      const before=JSON.stringify(S),hits=armyHits.map(h=>h.id);toggleDetailedLords();draw();
+      return {d:detailedLordRenderer.diagnostics(),off:!detailedLordsEnabled,unchanged:before===JSON.stringify(S),hitSame:hits.every(id=>armyHits.some(h=>h.id===id))};
+    });
+    expect(off.off&&off.unchanged&&off.hitSame&&!off.d.residentKeys.length&&!off.d.stampCount&&!off.d.queued.length,'toggle fallback or disposal failed');
+    await page.evaluate(()=>{toggleDetailedLords();draw()});await visit(11,'Tyler');
+    const after=await page.evaluate(()=>detailedLordRenderer.diagnostics());
+    expect(after.modelLoads>before.modelLoads&&bounds(after),'toggle reload failed');
+    await saveShot(page,'campaign-3d-char-mobile.png',problems);
+    expect(!problems.length,problems.join(' | '));
+    return 'eight real GLBs, native motion, hits, state and toggle; '+after.evictions+' evictions, peak '+(after.peakModelBytes/1048576).toFixed(1)+' MiB models, '+(after.peakStampBytes/1048576).toFixed(1)+' MiB stamps';
+  }finally{await ctx.close()}
+});
+
+// Campaign-only actual skinned Meshopt GLBs. All state/hit ownership stays in the map.
+check('animated campaign House Metal lords', async () => {
+  const {ctx,page,problems}=await openGame();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const names=['Mark','Hannah','Reuben','Braxton'];
+  try {
+    const supported=await page.evaluate(()=>{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2');if(gl)gl.getExtension('WEBGL_lose_context')?.loseContext();return !!gl});
+    const before=await page.evaluate(()=>JSON.stringify(S));
+    for(const name of names){
+      await page.evaluate(name=>{setZoom(14);jumpLord(name);draw()},name);
+      if(supported){
+        await page.waitForFunction(name=>detailedLordRenderer?.diagnostics().loaded.includes(name)||detailedLordRenderer?.diagnostics().failed.includes(name),name,{timeout:60000});
+        const state=await page.evaluate(()=>{draw();return detailedLordRenderer.diagnostics()});
+        expect(state.loaded.includes(name)&&!state.failed.includes(name),name+' GLB failed');
+        expect(Math.abs(state.lastGround[name]-.006)<.02,name+' boots off ground');
+      }
+    }
+    const result=await page.evaluate(supported=>{
+      jumpLord('Mark');draw();
+      const campaign=JSON.stringify(S),oldHits=armyHits.map(h=>h.id);
+      const a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),p=markerPoint(a,0);
+      const d0=detailedLordRenderer?.diagnostics().renders||0;
+      // Use the real march marker position and two different skeletal phases.
+      marchAnimation={id:a.id,x:p.x,y:p.y,points:[p,{x:p.x+5,y:p.y+6}]};
+      draw();detailedLordMotion.get(marchAnimation)&&(detailedLordMotion.get(marchAnimation).t-=450);
+      marchAnimation.x+=3;marchAnimation.y+=3;draw();
+      const diagnostics=detailedLordRenderer?.diagnostics();
+      marchAnimation=null;draw();
+      const r0=detailedLordRenderer?.diagnostics().renders||0;
+      toggleDetailedLords();draw();
+      const fallback=!detailedLordsEnabled&&(detailedLordRenderer?.diagnostics().renders||0)===r0;
+      const hitSame=oldHits.every(id=>armyHits.some(h=>h.id===id));
+      toggleDetailedLords();draw();
+      return {fallback,hitSame,unchanged:campaign===JSON.stringify(S),diagnostics,animated:!supported||diagnostics.renders>=d0+2};
+    },supported);
+    expect(result.fallback&&result.hitSame&&result.unchanged&&result.animated,'rendering changed state, marker hits, fallback or animation');
+    expect(!problems.length,problems.join(' | '));
+    return supported?'four real GLBs, walk poses, ground contact, hits and fallback':'WebGL unavailable; original-marker fallback works';
+  } finally {await ctx.close()}
+});
 
 // ---------- run ----------
 let failed = 0;

@@ -4,7 +4,7 @@
 
 > **For ChatGPT or any coding agent:** when the queue or Mark says "do ticket N", read "### Rules for every ticket" and then "### Ticket N" in this file, and follow both exactly. Do one ticket per pull request, in order, and only the ticket you were given. This file is the plan and is kept on `main`; the work itself happens on the `real-time` branch.
 >
-> Written by Claude (project manager) and kept the same as the shared plan document. Last updated 22 Dec 2026: Mark approved this 30-ticket plan. Two lanes: ChatGPT does tickets 1, 3, 4, 5, 11 to 14, 16, 17, 19, 20, 22, 24, 25, 27 and 29; the other tickets are Claude's, so ChatGPT should not start them.
+> Written by Claude (project manager) and kept the same as the shared plan document. Last updated 23 Dec 2026: Mark asked for battlefield art like Age of Empires II, so ticket 20b (Claude's) was added after ticket 20. Mark approved this 30-ticket plan on 22 Dec. Two lanes: ChatGPT does tickets 1, 3, 4, 5, 11 to 14, 16, 17, 19, 20, 22, 24, 25, 27 and 29; the other tickets are Claude's, so ChatGPT should not start them.
 
 ## Goal
 
@@ -444,11 +444,29 @@ TICKET 20 of 30: Terrain you can see and use (large). Needs tickets 8 and 11 mer
 BRANCH: rt-20-terrain.
 DO:
 1. Build w.obstacles and w.zones from the province's terrain and the battle layout: woods (trees and bushes as obstacles inside a forest zone), hills, a river with one or two fords, roads and rocks. Mountain fields have more rocks; forest provinces more woods.
-2. Paint them so what you see matches what units walk around.
+2. What you see must match what units walk around. Use ticket 20b's painting for everything you add (ground, woods, rocks, water): add layout and rules, no new art of your own. Ticket 20b already builds the woods, hills, river (shallow water for now) and props from the grid's map as scenery in `w.decor`; make the trees, rocks and buildings that should block into `w.obstacles`, and make deep river tiles blocking except at fords, only together with AI routing that passes the 'real-time AI' check (20b found that solid trees and a blocking river leave soldiers stuck and battles unfinished).
 3. Rules, kept in RT_TUNING: archers on a hill get +20% range and damage; units in a wood take 30% less arrow damage; a ford halves speed.
 4. Check 'real-time terrain': for every province terrain type, a march order across the field arrives (rtRun), and a screenshot per terrain type is saved in tests/out/.
 DONE WHEN:
 - The check passes.
+```
+
+### Ticket 20b · Battlefield art like Age of Empires II (Claude, large)
+
+Added Dec 23 at Mark's request ("What about what the maps look like ... Battlefields"; "Yes, plan it"). Ticket 20 keeps the layout and the terrain rules; this ticket owns how the battlefield looks.
+
+```text
+TICKET 20b of 30: Battlefield art like Age of Empires II (large). Needs tickets 11, 16 and 18 merged. Claude's.
+BRANCH: rt-20b-art.
+DO (in this order; each part can merge on its own):
+1. Ground: rtGroundCanvas paints the field in layers: a base of grass with darker and lighter patches, worn dirt paths and edges where grass meets dirt or sand. Each province terrain has its own palette: plains (green), steppe (dry gold-green), forest floor (dark green with leaf litter), mountain (rocky grey-brown with scree), snow (white-blue with grass showing through). No grid lines, no tile edges, no repeating stamp visible at the default zoom.
+2. Woods and props: woods are dense clusters of three or four tree kinds (oak, pine, birch, dead tree) at mixed sizes; a tree or bush in front of a soldier turns see-through so he stays visible. Scattered rocks, bushes, flowers and fallen logs. Trees, rocks and logs are obstacles units walk around; flowers and grass tufts are paint only.
+3. Places: the battle's place sets its props. An outlaw camp has tents, a campfire with smoke and a wooden palisade with a gap; farmland has crop fields, fences and haystacks; a village has huts and a well. Props are obstacles where they would block a person.
+4. Depth: soft shadows all falling the same way, shading on hills, a slightly darker far edge, and water with moving ripples and shorelines.
+5. Everything is painted once to offscreen canvases (moving water and smoke are drawn per frame), so 50 units still draw at more than 55 frames a second.
+6. Check 'real-time battlefield art': for each province terrain and for an outlaw camp, farmland and a village, a screenshot is saved to tests/out/rt-art-*.png; the ground colours differ by terrain; an outlaw camp has tents and a palisade; a soldier standing behind a tree is still visible; drawing leaves the world unchanged; the frame-rate check still passes.
+DONE WHEN:
+- The check passes, and the battlefield in the screenshots reads as painted ground with woods and props, not a flat field.
 ```
 
 ### Ticket 21 · Lord abilities (Claude, medium)
@@ -525,7 +543,7 @@ TICKET 26 of 30: Auto-resolve on the real-time engine (medium). Needs ticket 15 
 BRANCH: rt-26-auto.
 DO:
 1. runBattleSim and every auto-resolve path use rtRun with the steward's plan whenever the battle would be real time, so auto-resolve and a battle you watch follow the same rules and the same soldiers die or level up.
-2. A 20 against 20 battle resolves in under 200 ms on the check's slow run.
+2. A 20 against 20 battle resolves in under 200 ms on the check's slow run. (Built Dec 24 as v0.106.28: 200 ms isn't reachable while every tick is played with the enemy's full plan; it takes about 450 ms on the check's run, and auto-resolve allows 3 seconds for a real-time battle before the old formula decides it.)
 3. Check 'real-time auto-resolve': the result matches the same seeded battle played live with no orders.
 DONE WHEN:
 - The check passes.
