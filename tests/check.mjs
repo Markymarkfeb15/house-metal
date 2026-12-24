@@ -4318,6 +4318,13 @@ check('real-time lessons', async () => {
       }else if(e){let b=e.closest('button')||e,call=b.getAttribute('onclick')||'';if(b.dataset.advisorStats)actions.add('stats');if(call.startsWith('recruit('))actions.add('recruit');if(call.startsWith('bpSetPlan('))actions.add('plan');if(b.classList.contains('battleEndTurn'))actions.add('begin');if(call==='rtTogglePause()'&&!t?.rt?.paused)actions.add('pause');if(call.startsWith('rtChooseStance('))actions.add('stance');if(call.startsWith('rtChooseFormation('))actions.add('formation');if(call.startsWith('rtUseAbility('))actions.add('ability');if(now==='Sieges and raids'&&b.textContent==='Understood')actions.add('special');if(document.getElementById('battleResult')?.open&&now==='Finish and read the battle report')actions.add('recap');b.click()}
       else{bad.push('pointer target was absent: '+now);break}
       taps++;await hm.wait(S.tactical?350:600);
+      // Reproduce the mobile scroll race: after recruiting, a player scrolls the stats
+      // button beneath Orrin's sticky drawer strip. The tutor must reveal the actual
+      // button and resume pointing without a reload or fabricated lesson completion.
+      if(title()==='Read troop stats'&&actions.has('recruit')&&!actions.has('stats-scroll')){
+        let b=document.querySelector('[data-advisor-stats]'),d=document.getElementById('campaignDrawer'),strip=document.getElementById('advisorStrip');
+        if(b&&!strip.hidden){let r=b.getBoundingClientRect(),sr=strip.getBoundingClientRect();d.scrollTop+=r.top+r.height/2-(sr.top+sr.height/2);let p=b.getBoundingClientRect(),hit=document.elementFromPoint(p.left+p.width/2,p.top+p.height/2);q(!!hit?.closest('#advisorStrip'),'stats scroll regression did not put the button below the sticky advisor strip');let recovered=()=>{let p=pointer(),x=parseFloat(p.style.left),y=parseFloat(p.style.top);return !p.hidden&&document.elementFromPoint(x,y)?.closest('[data-advisor-stats]')===b};for(let k=0;k<24&&!recovered();k++)await hm.wait(300);q(recovered(),'Orrin did not reveal and point at the actual stats button after the sticky-strip scroll');if(!recovered())break;actions.add('stats-scroll')}
+      }
       if(stopAtPause&&advisorState().steps['rt-pause']){
         q(S.tactical?.rt?.paused,'real pause lesson did not pause the battle');let before=JSON.stringify(advisorState().steps);toggleAdvisor();await hm.wait(150);q(document.getElementById('advisorBattleCard').hidden&&pointer().hidden,'off did not hide real-time tutor');toggleAdvisor();await hm.wait(150);q(JSON.stringify(advisorState().steps)===before,'turning off/on lost lesson progress');save();return {bad,seen:[...seen],actions:[...actions],taps,steps:before,paused:S.tactical.rt.paused}
       }
@@ -4328,7 +4335,7 @@ check('real-time lessons', async () => {
   await saveShot(page,'rt-lesson-paused.png',problems);await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof advisorState==='function');await page.evaluate(HELPERS);
   const reload=await page.evaluate(async x=>{await hm.wait(400);return JSON.stringify(advisorState().steps)===x.steps&&S.tactical?.rt?.paused&&advisorState().on},first);
   const last=await run(false,first);
-  const expected=['recruit','stats','deploy','select','plan','box','begin','pause','stance','formation','attack','ability','terrain','special','recap'];for(let a of expected)if(!last.actions.includes(a))last.bad.push('lesson lacked actual '+a+' action');
+  const expected=['recruit','stats-scroll','stats','deploy','select','plan','box','begin','pause','stance','formation','attack','ability','terrain','special','recap'];for(let a of expected)if(!last.actions.includes(a))last.bad.push('lesson lacked actual '+a+' action');
   for(let key of ['rt-stats','rt-deploy','rt-select','rt-plan','rt-box','rt-begin','rt-pause','rt-stance','rt-formation','rt-attack','rt-ability','rt-terrain','rt-special','rt-recap','battle'])if(!JSON.parse(last.steps||'{}')[key])last.bad.push('missing saved lesson '+key);
   const leak=await page.evaluate(()=>!S.advisor&&!JSON.stringify(S).includes('Master Orrin'));
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(reload,'paused tutorial progress did not survive reload');expect(leak,'advisor state leaked into campaign save');expect(!last.bad.length,last.bad.join(' | '));return last.taps+' genuine taps and gestures; '+last.seen.length+' lessons; '+last.actions.join('/');
