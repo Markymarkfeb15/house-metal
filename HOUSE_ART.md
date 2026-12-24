@@ -154,7 +154,7 @@ Branches `art-06-special-a`, `art-08-special-b` and `art-10-special-c`. Five mod
 
 Done when: each model passes `node tools/battle-art/check-model.mjs <file>`, and the pictures show each one beside the ordinary soldier of its type.
 
-Two notes from the first two model tickets, both merged without a fix. Paint every part that takes the house colour in light neutral grey even here: the game lays the colour on, so rival and player versions match. Keep browns, leather and horse coats quiet, because the picture maker makes colours richer.
+A note from the first two model tickets, both merged without a fix: keep browns, leather and horse coats quiet, because the picture maker makes colours richer.
 
 ## Ticket 7 (Claude): special unit rules, recruiting and rival use
 
