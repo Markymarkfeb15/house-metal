@@ -1418,7 +1418,8 @@ check('real-time bar', async () => {
       let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
       A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
       const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
-      q(document.getElementById('rtArmyBar').hidden,'army bar appeared during grid deployment');
+      // Since ticket 25 a real-time battle is set up on the battlefield itself, where the army bar helps pick soldiers; a grid set-up has no bar.
+      q(document.getElementById('rtArmyBar').hidden===!rtDeploying(t),rtDeploying(t)?'army bar missing while setting up on the battlefield':'army bar appeared during grid deployment');
       t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();
       document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);
       let w=t.rt;if(!w||!t.rtLive||t.deploying)return ['battle did not start live'];
