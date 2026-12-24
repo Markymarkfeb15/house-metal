@@ -23,6 +23,22 @@ Actual Three.js GLTFLoader + MeshoptDecoder in Chromium rendered all six, each w
 
 ![Three armor tiers and two house tints](previews/ticket-02-tiers.webp)
 
+## Ticket 12: battlefield scenery
+
+Thirty original Meshopt-compressed source GLBs under `models/scenery/`, 1,969,564 bytes total, 136,668 scene triangles across all files; no raster textures, skeletons or ground plates. All use metres, Y up, ground-centred origin and sit at y=0 within quantization tolerance. Newly authored procedural scenery geometry and original materials, no external assets. Existing ordinary foot soldier used only for comparison is the previously attributed rigged model, not incorporated in scenery GLBs.
+
+- **Nature (15):** `tree-oak-1`–`4`, `tree-pine-1`–`3`, `tree-dead-1`–`2`, `bush-1`–`2`, `rock-1`–`4`. Distinct silhouettes, solid leaf geometry (no flat alpha cards), mid-green `Leaf*` tint materials with seasonal autumn/winter proof, rooted trunks. Oaks 6.30–8.85m, pines 7.65–10.75m, dead trees 5.75–6.45m, bushes 1.08–1.48m, rocks 1.05–2.50m wide. Largest 95,164 bytes / 11,500 triangles.
+- **Places (8):** `tent`, `campfire`, `stake-fence`, `farmhouse`, `haystack`, `well`, `cairn`, `broken-wall`. 3m tent with neutral `HouseStripe*` tint materials, 3m fence end profiles match to 0.1mm and repeat seamlessly, 7m farmhouse. Ground contacts within 0.1mm. Largest farmhouse 188,864 bytes / 21,214 triangles.
+- **Castle/animated props (7):** `wall` seamless 2m-wide, 5m high; `gate-closed` and `gate-broken` 4m wide; `tower` 8m; `catapult`, `ram`, `scorpion` stylized nonfunctional fictional visual props with native `Idle`, `Walk` (wheel movement), `Attack` (decorative visual movement only, no functional mechanisms or projectile physics). Catapult 4m length. All tested upright ground contact and sampled animation object transforms; three repeating wall segments measured 6m with continuous core/footing; largest tower 392,908 bytes / 5,864 triangles. No engineering or functional equipment model.
+
+Actual Three.js GLTFLoader/MeshoptDecoder render/load of each file passed; dimensions, ground, polygon and byte budget, materials, seam repeat and 41 sampled animated prop poses per clip verified, zero browser errors. The three proof sheets below show every asset at the game’s 37° view with a real ordinary foot soldier for scale. No runtime, world, version changes or actual physical iPhone performance measurement.
+
+![Nature scenery](previews/ticket-12-nature.webp)
+
+![Camp and field places](previews/ticket-12-places.webp)
+
+![Castle pieces and decorative siege props](previews/ticket-12-castle-engines.webp)
+
 ## Ticket 4: cavalry
 
 `models/troops/cavalry.glb` (827,364 bytes, 82,486 triangles counting all tiers, no raster textures): original stylized bay horse, original tack, fitted seated generic infantry rider, existing foot soldier armor vocabulary and three runtime-selectable tiers. The lance/shield are fictional visual props in the usual hand/forearm slots. HouseCloth, HouseShield and HouseSaddleCloth are neutral tint targets. Horse shoulder height 1.603m; 18 original `Horse*` bones and the existing 24 shared rider joints, with exact rider rest transforms. The only reused external-source component is the already-attributed CC0-derived project skeleton (`assets/campaign3d/mark.glb`, Vibe Assets sources above); no Mark portrait, renderable geometry, textures, game art or old animation clips are used. All equine/rider artwork and all five combined animations are original. The reusable horse/rider source generator is preserved for the special cavalry models in tickets 6/8.
