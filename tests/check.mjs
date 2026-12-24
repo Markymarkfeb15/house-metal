@@ -906,7 +906,7 @@ check('real-time battle flow', async () => {
     // The first outlaw camp next to Mark has an objective (relief): it is still fought in real time. So is a walled castle (ticket 23); a raid keeps the grid.
     let target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL),t=await open(target);info.push(S.p[target].name+': '+(t.mission?.kind||'none')+(t.castle?' castle '+t.castle:''));
     let keep=t.castle;t.castle=2;q(rtFieldBattle(t),'a walled castle is not fought in real time');t.castle=keep;let keepRaid=t.raid;t.raid=true;q(!rtFieldBattle(t),'a raid would not keep the grid');t.raid=keepRaid;
-    q(rtFieldBattle(t),'the battle next to Mark does not go real-time (objective '+(t.mission?.kind)+')');renderTactical();await hm.wait(100);q(/Defeat the enemy army/.test(document.getElementById('battleObjectiveBrief')?.textContent||'')&&!/relief|round \d/i.test(document.getElementById('battleObjectiveBrief')?.textContent||''),'the objective line does not say the real-time win (it says '+(document.getElementById('battleObjectiveBrief')?.textContent||'nothing')+')');q(document.getElementById('rtField').hidden,'the battlefield showed during deployment');
+    q(rtFieldBattle(t),'the battle next to Mark does not go real-time (objective '+(t.mission?.kind)+')');renderTactical();await hm.wait(100);q(/Defeat the enemy army/.test(document.getElementById('battleObjectiveBrief')?.textContent||'')&&!/relief|round \d/i.test(document.getElementById('battleObjectiveBrief')?.textContent||''),'the objective line does not say the real-time win (it says '+(document.getElementById('battleObjectiveBrief')?.textContent||'nothing')+')');q(!document.getElementById('rtField').hidden&&t.rtDeployment&&t.rt.tick===0&&t.rt.paused,'the real-time deployment canvas is not shown and stopped');
     document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);let w=t.rt,el=document.getElementById('rtField');
     q(w&&t.rtLive&&!el.hidden&&getComputedStyle(el).display!=='none','Begin battle did not start the live battle');q(document.querySelector('#tactical .battleEndTurn').hidden,'the grid\u2019s end-turn button still shows');q(!bpWatch.running,'the grid\u2019s battle plan loop runs alongside');
     if(!w)return {bad,info};let tick=w.tick;await hm.wait(600);q(w.tick>tick,'the live battle does not run');
@@ -1322,6 +1322,53 @@ check('real-time auto-resolve', async () => {
 });
 
 // ---------- Backlog #18, ticket 22. Formations and stances ----------
+// ---------- Backlog #18, ticket 25. The actual real-time deployment canvas ----------
+check('real-time deployment', async () => {
+  const {ctx,page,problems}=await openGame();
+  await page.setViewportSize({width:430,height:900});
+  const setup=await page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpSetPauseMode('never');let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);a.mp=9;a.supply=100;sel=home;selectedArmy=a.id;startTactical(target);await hm.wait(220);
+    let t=S.tactical,w=t.rt,el=document.getElementById('rtField'),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    q(t.deploying&&rtDeploying(t)&&w.paused&&w.tick===0&&!el.hidden&&document.getElementById('battlePan').hidden,'the new battle does not open in stopped canvas deployment');if(!w)return {bad};
+    rtCameraFit();let b=rtDeployBounds(w,t),cam=rtCamState(t).cam,rect=el.getBoundingClientRect(),mine=w.units.filter(v=>v.side===0&&v.kind==='soldier'&&rtFieldOn(v)),u=mine[0];
+    const ev=(type,id,p)=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,clientX:rect.left+p.x,clientY:rect.top+p.y,bubbles:true,isPrimary:true,pointerType:'touch'})),drag=(p,z)=>{ev('pointerdown',1,p);ev('pointermove',1,z);ev('pointerup',1,z)},tap=p=>{ev('pointerdown',1,p);ev('pointerup',1,p)},screen=p=>rtToScreen(p.x,p.y,cam),at=(v)=>rtScreenOf(t,v),bounds=JSON.stringify(b);
+    let choice=null;for(let x=b.x0+3;x<b.x1-3&&!choice;x+=2)for(let y=b.y0+3;y<b.y1-3&&!choice;y+=2){let p={x:x+.137,y:y+.273};if(Math.hypot(p.x-u.x,p.y-u.y)>7&&rtDeployAllowed(w,t,u,p,w.units.filter(v=>v!==u&&rtFieldOn(v))))choice=p}
+    q(!!choice,'no clear continuous place in deployment');if(!choice)return {bad};
+    const old={x:u.x,y:u.y};drag(at(u),screen(choice));q(Math.hypot(u.x-choice.x,u.y-choice.y)<.002&&Math.hypot(u.x-old.x,u.y-old.y)>6,'drag did not move to exact continuous coordinates');
+    let moved=[u.x,u.y];drag(at(u),screen({x:b.x0===0?Math.min(w.W-3,b.x1+5):b.x0-5,y:b.y0===0?Math.min(w.H-3,b.y1+5):b.y0-5}));q(u.x===moved[0]&&u.y===moved[1],'an out-of-band drag moved a soldier');q(JSON.stringify(rtDeployBounds(w,t))===bounds,'the band changed while dragging');
+    // Select with the actual Box tool and drag the group rigidly from a member.
+    let pair=mine.slice(0,2),ps=pair.map(at),x0=Math.min(...ps.map(p=>p.x))-3,y0=Math.min(...ps.map(p=>p.y))-3,x1=Math.max(...ps.map(p=>p.x))+3,y1=Math.max(...ps.map(p=>p.y))+3;document.querySelector('#rtTools [data-act="box"]').click();drag({x:x0,y:y0},{x:x1,y:y1});let ids=[...rtSelection(t)],group=w.units.filter(v=>ids.includes(v.id));q(group.length>=2,'box did not select multiple soldiers');
+    let delta=null;for(let dx=-8;dx<=8&&!delta;dx+=2)for(let dy=-8;dy<=8&&!delta;dy+=2){if(Math.hypot(dx,dy)<3)continue;let others=w.units.filter(v=>!ids.includes(v.id)&&rtFieldOn(v));if(group.every(v=>rtDeployAllowed(w,t,v,{x:v.x+dx,y:v.y+dy},others)))delta={dx,dy}}
+    q(!!delta,'no clear group translation');if(delta){let before=group.map(v=>[v.x,v.y]);drag(at(group[0]),screen({x:group[0].x+delta.dx,y:group[0].y+delta.dy}));q(group.every((v,i)=>Math.abs(v.x-before[i][0]-delta.dx)<.002&&Math.abs(v.y-before[i][1]-delta.dy)<.002),'group lost its shape or did not deploy')}
+    // Select a soldier, choose a ground job, then a place in actual canvas, using visible plan buttons.
+    rtSelect(t,[u.id]);let chip=label=>[...document.querySelectorAll('#battlePlanPanel button')].find(b=>b.textContent===label);q(!!chip('Hold this ground'),'soldier job buttons missing');let sizes=[chip('Hold this ground'),document.querySelector('#rtTools [data-act="box"]'),document.querySelector('#tactical .battleEndTurn')].map(n=>n?.getBoundingClientRect().height);q(sizes.every(h=>h>=44),'deployment buttons are smaller than 44px: '+sizes.join(', '));chip('Hold this ground')?.click();rtCameraFit();cam=rtCamState(t).cam;let place={x:u.x+.2,y:u.y+.3};tap(screen(place));let job=t.playerPlan.jobs[u.id];q(job.job==='hold'&&job.target?.space==='metres'&&Math.abs(job.target.x-place.x)<.002,'job target is not a real place');
+    q(!/square/i.test(document.querySelector('#battlePlanPanel .planTarget')?.textContent||''),'a job still asks for a grid square');q(!!chip("Steward's plan"),'steward plan is missing');chip("Steward's plan")?.click();q(bpPlanUnits(t).every(v=>t.playerPlan.jobs[v.id]),'steward did not fill all jobs');
+    let melee=mine.find(v=>BP_MELEE.includes(v.type));if(melee){rtSelect(t,[melee.id]);chip('Take this ground')?.click();rtCameraFit();cam=rtCamState(t).cam;let foe=w.units.find(v=>v.side===1&&rtFieldOn(v));tap(at(foe));q(t.playerPlan.jobs[melee.id]?.target?.id===foe.id,'job cannot target an enemy');}
+    q(w.tick===0&&w.units.every(v=>!v.order),'deployment began combat or issued an order');rtCamState(t).cam=null;rtDrawFrame(t,1);let snapshot=w.units.map(v=>[v.id,v.x,v.y]);save();return {bad,snapshot,plan:JSON.stringify(t.playerPlan)};
+  });
+  await saveShot(page,'rt-deployment.png',problems);
+  await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));await page.evaluate(HELPERS);
+  const rest=await page.evaluate(async first=>{
+    let t=S.tactical,w=t?.rt,bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};if(!w)return {bad:['deployment save did not load']};if(!document.getElementById('tactical').open)renderTactical();await hm.wait(150);
+    let sn=()=>JSON.stringify(w.units.map(v=>[v.id,v.x,v.y]));q(rtDeploying(t)&&w.tick===0&&sn()===JSON.stringify(first.snapshot)&&JSON.stringify(t.playerPlan)===first.plan,'deployment did not reload exactly');
+    let saved=sn(),auto=await runBattleSim(t,{steward:true,keep:true,auto:true,now:true});q(sn()===saved&&t.deploying,'auto-resolve mutated deployment');
+    document.querySelector('#tactical .battleEndTurn').click();q(t.rt===w&&w.tick===0&&sn()===saved&&t.rtLive&&!t.deploying,'Begin did not start from exact deployed positions');
+    let snap=w=>JSON.stringify(w.units.map(v=>[v.id,v.hp,v.xp,v.level,v.state==='dead',!!v.left]));while(w.tick<3000&&rtOutcome(w)==null){w.paused=false;rtStep(w,t)}
+    q(auto?.realTime&&auto.battle.rt.tick===w.tick&&snap(auto.battle.rt)===snap(w),'hand-set deployment and enemy job differ between auto-resolve and live');
+    // Exercise both actual campaign entry paths for a siege and attempt to drag through a gate to the other side.
+    S.tactical=null;closeDialog('tactical');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let base=JSON.stringify(S);
+    for(let defensive of [false,true]){S=JSON.parse(base);let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,neighbor=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);a.mp=9;a.supply=100;sel=home;selectedArmy=a.id;
+      if(defensive){let rival=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v));rival.loc=neighbor;S.p[home].b[0]=3;S.defenseQueue=[{target:home,armyId:rival.id}];resolveDefense('fight')}
+      else{S.p[neighbor].b[0]=3;startTactical(neighbor)}await hm.wait(140);
+      let st=S.tactical,ws=st?.rt,el=document.getElementById('rtField');q(rtDeploying(st)&&ws?.siege,'a castle did not open in real-time setup');if(!ws?.siege)continue;rtCameraFit();let cam=rtCamState(st).cam,rect=el.getBoundingClientRect(),u=ws.units.find(v=>v.side===0&&v.kind==='soldier'&&rtFieldOn(v)),b=rtDeployBounds(ws,st);if(!u){bad.push('no soldier to deploy at the castle');continue}
+      q(ws.units.filter(v=>v.side===0).every(v=>rtInside(ws,v)===defensive),'the castle army began on the wrong side');let point=null;for(let x=b.x0+4;x<b.x1-4&&!point;x+=3)for(let y=4;y<ws.H-4&&!point;y+=3){let p={x:x+.31,y:y+.23};if(Math.hypot(p.x-u.x,p.y-u.y)>7&&rtDeployAllowed(ws,st,u,p,ws.units.filter(v=>v!==u&&rtFieldOn(v))))point=p}
+      const ev=(type,p)=>el.dispatchEvent(new PointerEvent(type,{pointerId:1,clientX:rect.left+p.x,clientY:rect.top+p.y,bubbles:true,isPrimary:true,pointerType:'touch'})),screen=p=>rtToScreen(p.x,p.y,cam),drag=(p,z)=>{ev('pointerdown',p);ev('pointermove',z);ev('pointerup',z)};
+      q(!!point,'no clear castle deployment place');if(point){drag(screen(u),screen(point));q(Math.hypot(u.x-point.x,u.y-point.y)<.002&&rtInside(ws,u)===defensive,'valid castle deployment did not move');let old=[u.x,u.y],wrong={x:ws.siege.x+(b.x0===0?8:-8),y:rtStructures(ws).find(v=>v.kind==='gate').y};drag(screen(u),screen(wrong));q(u.x===old[0]&&u.y===old[1]&&rtInside(ws,u)===defensive,'drag crossed castle wall for '+(defensive?'defender':'attacker'))}
+      S.tactical=null;closeDialog('tactical')}
+    return {bad};
+  },setup);
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!setup.bad.length,setup.bad.join(' | '));expect(!rest.bad.length,rest.bad.join(' | '));
+});
 check('real-time stances', async () => {
   const {ctx,page,problems}=await openGame();
   try{
@@ -1346,7 +1393,7 @@ check('real-time stances', async () => {
       let f=rtNewWorld(4),v=mk('v',0,10,10),other=mk('other',0,12,10);v.formation='line';f.units=[v];let speed=rtStat(0,'speed',v);q(rtFormationFactor(f,v,null)===1,'legacy line not balanced');f.units.push(other);q(rtFormationFactor(f,v,null)===.88,'matching adjacent line support missing');f.units.pop();v.formation='shield';q(rtFormationFactor(f,v,null)===.87&&rtStat(0,'speed',v)<speed,'legacy shield defense/movement effect missing');v.formation='column';q(rtFormationFactor(f,v,null)===1.1&&rtStat(0,'speed',v)>speed,'legacy column effect missing');
       // Real phone UI, actual campaign battle, and persisted unit state.
       let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=Math.max(9,moveCost(A.loc,target)+1);sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;if(!t)return bad.concat('could not start campaign battle');
-      q(document.getElementById('rtStanceTools').hidden,'stance tools showed on grid deployment');t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);if(!t.rtLive)return bad.concat('live battle did not start');rtSetSpeed(0);rtSelect(t,t.rt.units.filter(u=>u.side===0&&u.kind==='soldier').map(u=>u.id));rtCameraFit();
+      q(getComputedStyle(document.getElementById('rtStanceTools')).display==='none','combat stance tools showed during deployment');t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);if(!t.rtLive)return bad.concat('live battle did not start');rtSetSpeed(0);rtSelect(t,t.rt.units.filter(u=>u.side===0&&u.kind==='soldier').map(u=>u.id));rtCameraFit();
       const buttons=[...document.querySelectorAll('#rtStanceTools button')];q(buttons.length===6&&buttons.every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44&&!b.disabled),'stance and formation controls are not six usable 44px buttons');
       return bad;
     });
