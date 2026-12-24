@@ -11,16 +11,17 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-**Do this one job:** Open HOUSE_ART.md on main of Markymarkfeb15/house-metal and do ticket 2 (six foot soldiers in 3D).
+**Do this one job:** Open HOUSE_ART.md on main of Markymarkfeb15/house-metal and do ticket 4 (cavalry in 3D).
 
-- Branch `art-02-foot` from the `house-art` branch, and open the pull request into `house-art`.
-- This is a new series, "House art". The real-time battles series is finished.
-- When the pull request is open, comment on pull request 59: "Art ticket 2 is ready: PR <number>".
+- Branch `art-04-cavalry` from the latest `house-art` branch, and open the pull request into `house-art`.
+- The size limits in "Model spec" went up: a horse with rider may have 140,000 triangles and 4 MB.
+- When the pull request is open, comment on pull request 59: "Art ticket 4 is ready: PR <number>".
 
 ---
 
 ## Done
 
+- Dec 24: art ticket 2 (PR 115, six foot soldiers) merged into house-art. They take every battle move without a fix and already fight in Claude's ticket 5. Ticket 4 is READY.
 - Dec 24: new series "House art" (HOUSE_ART.md), 16 tickets, eight each. Ticket 2 is READY. Real-time battles v0.106.37 is in main.
 - Dec 24: ticket 29 (PR 112) merged into real-time as v0.106.36. No ChatGPT tickets left in the real-time plan.
 - Dec 24: ticket 27 (PR 111) merged into real-time as v0.106.34. Ticket 29 is READY.
