@@ -132,6 +132,7 @@ Branch `art-04-cavalry`. `assets/battle3d/models/troops/cavalry.glb`: a horse wi
 2. Because a horse can't use `moves.js`, author all the clips: `Idle`, `Walk` (a canter), `Attack` (lance down, thrust, recover; 0.8 to 1 second), `Hit` (about 0.4 seconds) and `Death` (horse and rider go down and lie still on the last frame; 1.2 to 1.6 seconds).
 3. Horse height 1.6 m at the shoulder. The saddle cloth takes the house colour.
 4. Keep the horse in a form you can reuse: tickets 6 and 8 dress it as two special units.
+5. Match your six foot soldiers (ticket 2, merged): the same proportions, materials and three armors, so he looks like one of them on a horse. Put the clips on one timeline each for horse and rider together. In `Attack` the lance point should be farthest forward about three fifths of the way through, because that is when the game lands the blow.
 
 Done when: all five clips play cleanly with hooves on the ground and the last frame of `Death` lies flat.
 
