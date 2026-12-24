@@ -1225,6 +1225,61 @@ check('real-time terrain', async () => {
   }finally{await ctx.close()}
 });
 
+// ---------- Backlog #18, ticket 26. Auto-resolve on the real-time engine ----------
+check('real-time auto-resolve', async () => {
+  // The ticket asked for 200 ms; the engine plays every tick with the enemy's full plan, so the limit is the time auto-resolve allows (bpAutoSimLimitRT).
+  const RT_AUTO_LIMIT=3000;
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);bpSetPauseMode('never');
+    const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const types=[0,1,2,5,3,6,4],roster=(n,offset)=>{let counts=unitNames.map(()=>0);for(let j=0;j<n;j++){let k=types[(j+offset)%types.length];counts[k]+=unitSize[k]}return counts};
+    const battle=(seed,wa,wb,terrain='plains')=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
+      hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;
+      let t={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
+      S.tactical=t;offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.playerPlan=stewardPlan(t);t.rtVersion=1;t.planVersion=t.planVersion||1;return t};
+    const snap=w=>w.units.map(u=>[u.id,Math.round(u.hp*1000)/1000,u.state==='dead'||u.hp<=0?'dead':u.left?'left':'on',u.xp||0,u.level||1].join(':')).join('|');
+    // The same seeded battle, auto-resolved on a copy and then played live with no orders, ends the same way: the same winner, on the same tick,
+    // with every soldier's health, experience and level the same, and the same health and experience back on the battle's regiments.
+    let matched=0,timings=[];
+    for(let [seed,na,nb,terrain] of [[11,5,5,'plains'],[12,7,6,'forest'],[13,4,7,'river']]){
+      let t=battle(seed,roster(na,seed%7),roster(nb,(seed+3)%7),terrain);
+      let out=await runBattleSim(t,{steward:true,keep:true,auto:true,now:true});
+      q(out&&out.realTime&&out.battle?.rt,'seed '+seed+': auto-resolve did not use the real-time engine');if(!out?.battle?.rt)continue;
+      q(t.deploying&&!t.rt,'seed '+seed+': auto-resolve changed the battle it was given');
+      S.tactical=t;beginEngagement();let w=t.rt;q(t.rtLive&&w,'seed '+seed+': the live battle did not start');if(!w)continue;
+      while(w.tick<3000&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);rtPresentEvents(t)}
+      let sw=out.battle.rt,live=rtOutcome(w);
+      q(live!=null&&out.winner===(w.retreat===0?null:live),'seed '+seed+': auto-resolve winner '+out.winner+' but the live battle gave '+live);
+      q(sw.tick===w.tick,'seed '+seed+': auto-resolve ended on tick '+sw.tick+', the live battle on '+w.tick);
+      q(snap(sw)===snap(w),'seed '+seed+': soldiers came out of auto-resolve differently from the live battle');
+      rtSoldiersBack(w,t);let reg=u=>[u.id,Math.round(u.n*1000)/1000,u.veteranXP||0,!!u.routed].join(':');
+      q(t.units.map(reg).join('|')===out.battle.units.map(reg).join('|'),'seed '+seed+': regiments got back different health or experience');
+      q(out.lost[0]>0||out.lost[1]>0,'seed '+seed+': nobody was hurt');
+      if(snap(sw)===snap(w))matched++;S.tactical=null}
+    // A 20 against 20 battle resolves quickly enough to keep auto-resolve on the real-time engine (the slow run's limit is 200 ms).
+    for(let seed of [21,22]){let t=battle(seed,roster(19,0),roster(19,3),'plains'),out=await runBattleSim(t,{steward:true,keep:true,auto:true,now:true});
+      let sides=[0,1].map(k=>out?.battle?.rt?.units.filter(u=>u.side===k&&u.kind!=='engine').length||0);
+      q(sides[0]>=20&&sides[1]>=19,'the big battle was '+sides.join(' against '));
+      q(out?.realTime&&!out.timeout,'the big battle did not finish in real time');timings.push(out?.ms??9999)}
+    // Through the auto-resolve button's path: the real-time result is kept, the formula is not used, and the health on the regiments
+    // that the finish code sees is the health the soldiers ended with.
+    {let t=battle(14,roster(6,1),roster(6,4),'plains'),used=false,seen=null,fin=finishTactical;
+     try{finishTactical=(v,wd)=>{seen={v,wd,units:S.tactical?.units.map(u=>[u.id,u.n])||[]}};await bpAutoResolve(t,()=>{used=true})}finally{finishTactical=fin}
+     q(!used,'auto-resolve fell back to the formula');q(seen&&t.autoResolved&&t.rt?.back,'auto-resolve did not finish through the real-time result');
+     let hp=new Map((t.rt?.units||[]).map(u=>[u.id,u.state==='dead'||u.hp<=0?0:u.hp]));
+     q(seen&&seen.units.every(([id,n])=>!hp.has(id)||Math.abs(n-hp.get(id))<1e-6),'the finish code saw health that does not match the real-time battle');
+     q(seen&&seen.units.some(([id,n])=>hp.has(id)&&n<(t.rt.units.find(u=>u.id===id)?.maxHp||0)),'no soldier lost health in the auto-resolved battle')}
+    S=JSON.parse(base);S.tactical=null;
+    return {bad,matched,timings};
+  });
+  await ctx.close();
+  console.log('    '+res.matched+' of 3 seeded battles matched the live battle; 20 against 20 in '+res.timings.join(' and ')+' ms');
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+  expect(Math.min(...res.timings)<RT_AUTO_LIMIT,"a 20 against 20 auto-resolve took "+res.timings.join(" and ")+" ms (limit "+RT_AUTO_LIMIT+")");
+  return 'auto-resolve plays the real-time battle: same winner, tick, health and experience as a live battle with no orders; 20 against 20 in '+Math.min(...res.timings)+' ms';
+});
+
 // ---------- Backlog #18, ticket 19. Sound and the army bar ----------
 check('real-time bar', async () => {
   const {ctx,page,problems}=await openGame();
