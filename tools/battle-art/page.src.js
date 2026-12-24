@@ -34,10 +34,10 @@ export async function bake(fig){if(!renderer)setup();
  if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
  let clip=n=>{let c=gltf.animations.find(a=>a.name===n);if(!c)throw Error(fig.id+' has no '+n+' clip');return c},mixer=new THREE.AnimationMixer(o),play=(n,t)=>{mixer.stopAllAction();mixer.clipAction(clip(n)).play();mixer.setTime(t)};
- let own=fig.style==='own',shots=[],still=()=>play('Idle',.02*clip('Idle').duration);still();o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false}});let headBone=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')headBone=b});let headTop=(headBone?headBone.getWorldPosition(new THREE.Vector3()).y-lowest(o):1.6)+.34;room(headTop>2.35||own?7.2:5.2);let rig=own?null:battleRig(o),hand=()=>{mixer.stopAllAction();rig.rest()};
- for(let k=0;k<2;k++)shots.push(['idle',()=>play('Idle',clip('Idle').duration*(k?.52:.02))]);
- for(let k=0;k<WALK;k++)shots.push(['walk',()=>play('Walk',clip('Walk').duration*(k+.01)/WALK)]);
- for(let t of ATTACK)shots.push(['attack',own?()=>play('Attack',clip('Attack').duration*Math.min(.99,t)):()=>{hand();rig.pose(fig.style==='crossbow'?'shoot':fig.style,t)}]);
+ let own=fig.style==='own',shots=[],still=()=>play('Idle',.02*clip('Idle').duration);still();o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false}});let headBone=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')headBone=b});let headTop=(headBone?headBone.getWorldPosition(new THREE.Vector3()).y-lowest(o):1.6)+.34;room(headTop>2.35||own?7.2:5.2);let rig=own?null:battleRig(o,{style:fig.style,two:fig.style==='chop'}),arms=!fig.id.startsWith('lord-'),hand=()=>{mixer.stopAllAction();rig.rest()};
+ for(let k=0;k<2;k++)shots.push(['idle',()=>{play('Idle',clip('Idle').duration*(k?.52:.02));rig?.carry(k*.25,arms)}]);
+ for(let k=0;k<WALK;k++)shots.push(['walk',()=>{play('Walk',clip('Walk').duration*(k+.01)/WALK);rig?.carry(k/WALK,arms)}]);
+ for(let t of ATTACK)shots.push(['attack',own?()=>play('Attack',clip('Attack').duration*Math.min(.99,t)):()=>{hand();rig.pose(fig.style,t)}]);
  shots.push(['hit',own?()=>play('Hit',clip('Hit').duration*.4):()=>{hand();rig.pose('hit',.4)}]);
  for(let t of FALL)shots.push(['fall',own?()=>play('Death',clip('Death').duration*Math.min(.995,.1+t*.9)):()=>{hand();rig.pose('fallBack',t)}]);
  let cv=document.createElement('canvas');cv.width=cv.height=px;let g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';let cells=[],origin=new THREE.Vector3().project(camera),ox=(origin.x*.5+.5)*px,oy=(.5-origin.y*.5)*px;

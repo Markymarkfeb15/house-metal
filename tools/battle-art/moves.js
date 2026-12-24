@@ -5,31 +5,45 @@ import * as THREE from 'three';
 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z).normalize(),deg=Math.PI/180;
 export const TRACKED=['Hips','Spine02','Spine01','Spine','neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','RightUpLeg','RightLeg','RightFoot'];
-export const STYLES=['slash','thrust','shoot','crossbow','cast','punch'];
+export const STYLES=['slash','chop','thrust','shoot','crossbow','cast','punch'];
 
 // torso and hips are [pitch, yaw, roll] in degrees (pitch forward is +, yaw to his left is +). aR/fR/wR are the right upper arm, forearm and weapon,
-// aL/fL the left arm, tR/sR and tL/sL thighs and shins. drop lowers and push moves the hips, in body heights.
+// aL/fL the left arm, bR where an axe's blade looks, nL where a shield's face looks, tR/sR and tL/sL thighs and shins. drop lowers and push moves the hips, in body heights.
 const LUNGE={tL:[.08,-.88,.5],sL:[.02,-1,-.12],tR:[-.12,-.92,-.36],sR:[-.05,-.86,-.5]},STAND={tL:[.14,-1,.14],sL:[.03,-1,-.05],tR:[-.14,-1,-.08],sR:[-.03,-1,-.14]};
 const GUARD_L={aL:[.45,-.75,.35],fL:[-.25,.1,.95]};
 const MOVES={
- slash:[[0,{torso:[4,-12,0],aR:[-.45,-.6,.35],fR:[-.1,.45,.9],wR:[-.1,.95,.25],...GUARD_L,...STAND}],
-  [.34,{torso:[-8,-42,-4],aR:[-.75,.55,-.3],fR:[-.05,.85,-.5],wR:[.35,.35,-.87],...GUARD_L,...STAND,push:-.02}],
-  [.52,{torso:[14,8,2],aR:[-.45,.35,.82],fR:[-.05,.35,.93],wR:[.05,.62,.78],...GUARD_L,...LUNGE,push:.07}],
-  [.62,{torso:[24,30,4],aR:[.0,-.3,.95],fR:[.25,-.4,.88],wR:[.35,-.35,.87],aL:[.6,-.7,-.1],fL:[.2,-.5,.85],...LUNGE,push:.1}],
-  [.78,{torso:[22,44,4],aR:[.3,-.65,.7],fR:[.6,-.55,.58],wR:[.85,-.45,.1],aL:[.6,-.7,-.2],fL:[.3,-.5,.8],...LUNGE,push:.09}],
-  [1,{torso:[6,0,0],aR:[-.4,-.65,.35],fR:[-.1,.3,.95],wR:[-.1,.9,.4],...GUARD_L,...STAND}]],
- thrust:[[0,{torso:[4,-20,0],aR:[-.45,-.75,-.2],fR:[-.05,-.1,1],wR:[.1,.25,.97],aL:[.3,-.6,.6],fL:[-.35,-.05,.94],...STAND}],
-  [.34,{torso:[-2,-44,0],aR:[-.5,-.5,-.75],fR:[-.2,-.05,.98],wR:[.05,.08,1],aL:[.25,-.35,.85],fL:[-.35,.05,.94],...STAND,push:-.04}],
-  [.52,{torso:[14,4,0],aR:[-.25,-.3,.9],fR:[0,-.05,1],wR:[.02,.0,1],aL:[.55,-.75,.1],fL:[.1,-.45,.88],...LUNGE,push:.09}],
-  [.62,{torso:[18,24,0],aR:[-.1,-.1,1],fR:[.05,-.05,1],wR:[.03,-.04,1],aL:[.6,-.75,-.2],fL:[.2,-.5,.85],...LUNGE,push:.13}],
-  [.78,{torso:[14,14,0],aR:[-.2,-.25,.95],fR:[0,-.05,1],wR:[.03,.02,1],aL:[.55,-.75,-.1],fL:[.15,-.4,.88],...LUNGE,push:.09}],
-  [1,{torso:[4,-16,0],aR:[-.45,-.75,-.1],fR:[-.05,-.1,1],wR:[.1,.25,.97],aL:[.3,-.6,.6],fL:[-.35,-.05,.94],...STAND}]],
+ slash:[[0,{bR:[-.3,0,.95],nL:[.55,0,.84],torso:[4,-12,0],aR:[-.45,-.6,.35],fR:[-.1,.45,.9],wR:[-.1,.95,.25],...GUARD_L,...STAND}],
+  [.34,{bR:[-.5,.75,.4],nL:[.45,0,.9],torso:[-8,-42,-4],aR:[-.75,.55,-.3],fR:[-.05,.85,-.5],wR:[.35,.35,-.87],...GUARD_L,...STAND,push:-.02}],
+  [.52,{bR:[.35,-.9,.2],nL:[.4,.05,.92],torso:[14,8,2],aR:[-.45,.35,.82],fR:[-.05,.35,.93],wR:[.05,.62,.78],...GUARD_L,...LUNGE,push:.07}],
+  [.62,{bR:[.8,-.55,.1],nL:[.2,.1,.97],torso:[24,30,4],aR:[.0,-.3,.95],fR:[.25,-.4,.88],wR:[.35,-.35,.87],aL:[.6,-.7,-.1],fL:[.2,-.5,.85],...LUNGE,push:.1}],
+  [.78,{bR:[.75,-.2,-.6],nL:[.1,.1,.98],torso:[22,44,4],aR:[.3,-.65,.7],fR:[.6,-.55,.58],wR:[.85,-.45,.1],aL:[.6,-.7,-.2],fL:[.3,-.5,.8],...LUNGE,push:.09}],
+  [1,{bR:[-.2,0,.95],nL:[.55,0,.84],torso:[6,0,0],aR:[-.4,-.65,.35],fR:[-.1,.3,.95],wR:[-.1,.9,.4],...GUARD_L,...STAND}]],
+ thrust:[[0,{nL:[.5,0,.87],torso:[4,-20,0],aR:[-.45,-.75,-.2],fR:[-.05,-.1,1],wR:[.1,.25,.97],aL:[.3,-.6,.6],fL:[-.35,-.05,.94],...STAND}],
+  [.34,{nL:[.3,0,.95],torso:[-2,-44,0],aR:[-.5,-.5,-.75],fR:[-.2,-.05,.98],wR:[.05,.08,1],aL:[.25,-.35,.85],fL:[-.35,.05,.94],...STAND,push:-.04}],
+  [.52,{nL:[.45,.05,.9],torso:[14,4,0],aR:[-.25,-.3,.9],fR:[0,-.05,1],wR:[.02,.0,1],aL:[.55,-.75,.1],fL:[.1,-.45,.88],...LUNGE,push:.09}],
+  [.62,{nL:[.25,.1,.96],torso:[18,24,0],aR:[-.1,-.1,1],fR:[.05,-.05,1],wR:[.03,-.04,1],aL:[.6,-.75,-.2],fL:[.2,-.5,.85],...LUNGE,push:.13}],
+  [.78,{nL:[.3,.05,.95],torso:[14,14,0],aR:[-.2,-.25,.95],fR:[0,-.05,1],wR:[.03,.02,1],aL:[.55,-.75,-.1],fL:[.15,-.4,.88],...LUNGE,push:.09}],
+  [1,{nL:[.5,0,.87],torso:[4,-16,0],aR:[-.45,-.75,-.1],fR:[-.05,-.1,1],wR:[.1,.25,.97],aL:[.3,-.6,.6],fL:[-.35,-.05,.94],...STAND}]],
  shoot:[[0,{torso:[2,30,0],aR:[-.35,-.6,.7],fR:[-.1,-.1,1],wR:[0,.95,.3],aL:[.3,-.7,.6],fL:[-.6,.1,.8],...STAND}],
   [.34,{torso:[-2,55,0],aR:[-.8,.05,.55],fR:[-.85,.08,.5],wR:[.05,1,.02],aL:[.35,.0,.93],fL:[-.95,.12,.25],...STAND}],
   [.52,{torso:[-3,62,0],aR:[-.9,.08,.4],fR:[-.92,.1,.35],wR:[.05,1,.02],aL:[.92,.18,.3],fL:[-.9,.05,.42],...STAND}],
-  [.62,{torso:[-1,62,0],aR:[-.9,.05,.42],fR:[-.92,.08,.35],wR:[.02,1,.12],aL:[.97,.15,-.1],fL:[.35,.55,-.4],...STAND}],
-  [.78,{torso:[1,55,0],aR:[-.85,-.15,.5],fR:[-.88,-.02,.45],wR:[0,.97,.22],aL:[.85,-.25,-.1],fL:[.1,.2,.6],...STAND}],
+  [.62,{torso:[-1,62,0],aR:[-.9,.05,.42],fR:[-.92,.08,.35],wR:[.02,1,.12],aL:[.97,.05,.05],fL:[-.6,.3,.1],...STAND}],
+  [.78,{torso:[1,55,0],aR:[-.85,-.15,.5],fR:[-.88,-.02,.45],wR:[0,.97,.22],aL:[.8,-.45,.1],fL:[-.35,.15,.7],...STAND}],
   [1,{torso:[2,30,0],aR:[-.35,-.6,.7],fR:[-.1,-.1,1],wR:[0,.95,.3],aL:[.3,-.7,.6],fL:[-.5,.1,.8],...STAND}]],
+ // Two hands on a long haft: over the head and down in front. The left hand finds the haft by itself (see twoHands).
+ chop:[[0,{bR:[-.4,.1,.9],torso:[4,-14,0],aR:[-.4,-.78,.4],fR:[.15,.3,.94],wR:[-.35,.85,.35],aL:[.4,-.75,.45],fL:[-.5,.05,.85],...STAND}],
+  [.34,{bR:[0,.95,.3],torso:[-10,-22,-3],aR:[-.5,.75,.4],fR:[.25,.85,-.3],wR:[-.2,.35,-.9],aL:[.35,.75,.5],fL:[-.5,.8,.1],...STAND,push:-.03}],
+  [.52,{bR:[.1,-.95,.25],torso:[14,0,0],aR:[-.35,.25,.9],fR:[.15,.0,1],wR:[.05,.4,.92],aL:[.3,.1,.95],fL:[-.45,-.1,.9],...LUNGE,push:.07}],
+  [.62,{bR:[.1,-.95,-.3],torso:[26,8,0],aR:[-.25,-.4,.88],fR:[.2,-.35,.92],wR:[.08,-.3,.95],aL:[.3,-.55,.8],fL:[-.45,-.4,.8],...LUNGE,push:.1}],
+  [.78,{bR:[.2,-.9,-.4],torso:[24,14,0],aR:[-.2,-.55,.8],fR:[.25,-.4,.88],wR:[.2,-.42,.88],aL:[.35,-.65,.65],fL:[-.4,-.35,.85],...LUNGE,push:.09}],
+  [1,{bR:[-.4,.1,.9],torso:[5,-8,0],aR:[-.4,-.75,.42],fR:[.15,.25,.95],wR:[-.3,.8,.45],aL:[.4,-.75,.45],fL:[-.5,.05,.85],...STAND}]],
+ // A crossbow points where he looks, level, with the left hand under the stock.
+ crossbow:[[0,{torso:[3,-8,0],aR:[-.45,-.8,.25],fR:[.1,.15,.97],wR:[.08,-.1,1],aL:[.4,-.7,.55],fL:[-.35,.15,.9],...STAND}],
+  [.34,{torso:[2,-14,0],aR:[-.6,-.55,.35],fR:[.2,.5,.85],wR:[.05,.04,1],aL:[.35,-.35,.85],fL:[-.4,.35,.85],...STAND}],
+  [.52,{torso:[1,-14,0],aR:[-.62,-.52,.35],fR:[.2,.52,.83],wR:[.05,.05,1],aL:[.35,-.32,.88],fL:[-.4,.38,.83],...STAND}],
+  [.62,{torso:[-6,-16,0],aR:[-.66,-.5,.2],fR:[.2,.6,.75],wR:[.05,.2,.98],aL:[.35,-.25,.88],fL:[-.4,.45,.8],...STAND,push:-.03}],
+  [.78,{torso:[8,-6,0],aR:[-.45,-.8,.3],fR:[.2,.05,.97],wR:[.1,-.45,.88],aL:[.4,-.75,.45],fL:[-.4,-.05,.9],...STAND}],
+  [1,{torso:[3,-8,0],aR:[-.45,-.8,.25],fR:[.1,.15,.97],wR:[.08,-.1,1],aL:[.4,-.7,.55],fL:[-.35,.15,.9],...STAND}]],
  cast:[[0,{torso:[2,-10,0],aR:[-.4,-.7,.4],fR:[-.1,.2,.97],wR:[-.05,.99,.1],aL:[.4,-.8,.3],fL:[.0,.0,1],...STAND}],
   [.34,{torso:[-10,-24,0],aR:[-.6,.45,.35],fR:[-.2,.95,.15],wR:[-.05,.97,-.25],aL:[.6,-.35,.5],fL:[.2,.75,.6],...STAND}],
   [.52,{torso:[8,4,0],aR:[-.4,.35,.85],fR:[-.05,.4,.9],wR:[0,.72,.7],aL:[.35,.1,.93],fL:[.05,.15,1],...LUNGE,push:.04}],
@@ -42,45 +56,89 @@ const MOVES={
   [.62,{torso:[18,34,0],aR:[-.05,.02,1],fR:[.12,.02,1],aL:[.45,-.75,.1],fL:[-.2,.6,.75],...LUNGE,push:.12}],
   [.78,{torso:[14,22,0],aR:[-.2,-.25,.95],fR:[.1,.2,.97],aL:[.45,-.7,.2],fL:[-.2,.6,.75],...LUNGE,push:.09}],
   [1,{torso:[8,-10,0],aR:[-.45,-.75,.35],fR:[.15,.55,.8],aL:[.45,-.65,.5],fL:[-.2,.55,.8],...STAND}]],
- hit:[[0,{torso:[0,0,0]}],[.4,{torso:[-20,18,8],aR:[-.7,-.5,.1],fR:[-.3,.2,.9],aL:[.75,-.45,.2],fL:[.2,.3,.9],...STAND,push:-.05}],[1,{torso:[-4,4,2],...STAND}]],
+ hit:[[0,{torso:[0,0,0],nL:[.5,0,.87]}],[.4,{nL:[.5,.15,.85],bR:[-.6,0,.8],torso:[-20,18,8],aR:[-.75,-.5,.1],fR:[-.5,.25,.8],wR:[-.55,.75,.35],aL:[.75,-.45,.2],fL:[.2,.3,.9],...STAND,push:-.05}],[1,{nL:[.5,0,.87],torso:[-4,4,2],...STAND}]],
  // Falling: he staggers, his knees give, he goes down on his back or his face and lies still. hips turns the whole body; the feet stop mattering.
- fallBack:[[0,{torso:[-14,16,6],aR:[-.8,-.4,.2],fR:[-.4,.3,.85],aL:[.8,-.4,.2],fL:[.4,.4,.8],...STAND}],
-  [.22,{hips:[-16,8,4],torso:[-14,18,8],aR:[-.85,.1,.4],fR:[-.6,.6,.5],aL:[.85,.1,.4],fL:[.5,.7,.5],tL:[.12,-.85,.5],sL:[0,-.85,-.5],tR:[-.2,-.95,.2],sR:[-.05,-.8,-.6],drop:.05,push:-.05}],
-  [.45,{hips:[-48,10,6],torso:[-6,10,6],aR:[-.8,.45,.45],fR:[-.6,.7,.4],aL:[.85,.4,.35],fL:[.6,.7,.4],tL:[.14,-.6,.8],sL:[0,-.75,-.65],tR:[-.24,-.75,.6],sR:[-.05,-.7,-.7],push:-.18}],
-  [.68,{hips:[-84,12,4],torso:[6,6,4],aR:[-.9,.35,-.1],fR:[-.8,.55,.1],aL:[.95,.25,-.1],fL:[.7,.7,0],tL:[.2,-.75,.6],sL:[.05,-.9,-.4],tR:[-.25,-.95,.15],sR:[-.08,-.98,-.1],push:-.3}],
-  [.84,{hips:[-88,14,2],torso:[2,6,4],aR:[-.95,.1,-.18],fR:[-.9,.42,-.1],aL:[.95,-.1,-.18],fL:[.85,.5,-.1],tL:[.25,-.9,.3],sL:[.05,-.96,-.22],tR:[-.25,-.96,.05],sR:[-.1,-.99,-.03],push:-.32}],
-  [1,{hips:[-90,14,0],torso:[0,6,3],aR:[-.95,-.05,-.2],fR:[-.93,.35,-.12],aL:[.93,-.3,-.2],fL:[.9,.4,-.12],tL:[.28,-.95,.1],sL:[.06,-.98,-.12],tR:[-.24,-.97,.02],sR:[-.12,-.99,-.02],push:-.33}]]
+ fallBack:[[0,{nL:[.6,.1,.8],torso:[-14,16,6],aR:[-.8,-.4,.2],fR:[-.4,.3,.85],aL:[.8,-.4,.2],fL:[.4,.4,.8],...STAND}],
+  [.22,{nL:[.7,.2,.7],hips:[-16,8,4],torso:[-14,18,8],aR:[-.85,.1,.4],fR:[-.6,.6,.5],aL:[.85,.1,.4],fL:[.5,.7,.5],tL:[.12,-.85,.5],sL:[0,-.85,-.5],tR:[-.2,-.95,.2],sR:[-.05,-.8,-.6],drop:.05,push:-.05}],
+  [.45,{nL:[.6,.3,.75],hips:[-48,10,6],torso:[-6,10,6],aR:[-.8,.45,.45],fR:[-.6,.7,.4],aL:[.85,.4,.35],fL:[.6,.7,.4],tL:[.14,-.6,.8],sL:[0,-.75,-.65],tR:[-.24,-.75,.6],sR:[-.05,-.7,-.7],push:-.18}],
+  [.68,{nL:[.35,.1,.95],hips:[-84,12,4],torso:[6,6,4],aR:[-.9,.35,-.1],fR:[-.8,.55,.1],aL:[.95,.25,-.1],fL:[.7,.7,0],tL:[.2,-.75,.6],sL:[.05,-.9,-.4],tR:[-.25,-.95,.15],sR:[-.08,-.98,-.1],push:-.3}],
+  [.84,{nL:[.12,0,1],hips:[-88,14,2],torso:[2,6,4],aR:[-.95,.1,-.18],fR:[-.9,.42,-.1],aL:[.95,-.1,-.18],fL:[.85,.5,-.1],tL:[.25,-.9,.3],sL:[.05,-.96,-.22],tR:[-.25,-.96,.05],sR:[-.1,-.99,-.03],push:-.32}],
+  [1,{nL:[.05,0,1],hips:[-90,14,0],torso:[0,6,3],aR:[-.95,-.05,-.2],fR:[-.93,.35,-.12],aL:[.93,-.3,-.2],fL:[.9,.4,-.12],tL:[.28,-.95,.1],sL:[.06,-.98,-.12],tR:[-.24,-.97,.02],sR:[-.12,-.99,-.02],push:-.33}]]
 };
-const KEYS=['aR','fR','wR','aL','fL','tR','sR','tL','sL'],ease=x=>x*x*(3-2*x);
+const KEYS=['aR','fR','wR','bR','aL','fL','nL','tR','sR','tL','sL'],ease=x=>x*x*(3-2*x);
 function sample(list,t){let i=0;while(i<list.length-2&&t>list[i+1][0])i++;let [t0,a]=list[i],[t1,b]=list[i+1]||list[i],k=t1>t0?ease(Math.max(0,Math.min(1,(t-t0)/(t1-t0)))):0,out={};
  for(let n of ['torso','hips']){let p=a[n]||[0,0,0],q=b[n]||[0,0,0];out[n]=p.map((v,j)=>v+(q[j]-v)*k)}
  for(let n of ['drop','push'])out[n]=(a[n]||0)+((b[n]||0)-(a[n]||0))*k;
  for(let n of KEYS){let p=a[n],q=b[n];if(!p&&!q)continue;out[n]={from:p?V(...p):null,to:q?V(...q):null,k}}
  return out}
 
-// Reads a posed figure once and returns pose(move, t). Call after the figure stands in its Idle pose at its final size.
-export function battleRig(root,{weapon}={}){
+// How he stands and walks: the clips give the legs and the sway, these put the arms, the weapon and the shield where they belong.
+const CARRY={slash:{aR:[-.42,-.84,.3],fR:[-.14,.2,.97],wR:[-.14,.88,.42],bR:[-.3,0,.95]},thrust:{aR:[-.5,-.75,.35],fR:[-.1,.15,.98],wR:[-.05,1,.06]},shoot:{aR:[-.5,-.75,.4],fR:[-.1,.1,1],wR:[0,.96,.24]},
+ cast:{aR:[-.5,-.72,.4],fR:[-.1,.2,.97],wR:[-.04,1,.08]},chop:{aR:[-.4,-.78,.4],fR:[.15,.25,.95],wR:[-.4,.85,.3],bR:[-.4,.1,.9]},crossbow:{aR:[-.45,-.82,.2],fR:[.1,.05,1],wR:[.12,-.3,.94]},punch:{}},
+ GUARD={aL:[.5,-.8,.28],fL:[-.06,.1,1],nL:[.52,0,.85]};
+// Reads a posed figure once and returns pose(move, t) and carry(style, t). Call after the figure stands in its Idle pose at its final size.
+export function battleRig(root,{weapon,style='slash',two=false}={}){
  root.updateMatrixWorld(true);let bones={},order=[];root.traverse(o=>{if(o.isBone&&!bones[o.name]){bones[o.name]=o;order.push(o)}});
  for(let n of TRACKED)if(!bones[n])throw Error('Missing bone '+n);
- let inv=root.getWorldQuaternion(new THREE.Quaternion()).invert(),base=new Map(),at=n=>bones[n].getWorldPosition(new THREE.Vector3());
- for(let b of order)base.set(b,{world:inv.clone().multiply(b.getWorldQuaternion(new THREE.Quaternion())),local:b.quaternion.clone(),parent:inv.clone().multiply(b.parent.getWorldQuaternion(new THREE.Quaternion()))});
+ let Q=()=>new THREE.Quaternion(),P=()=>new THREE.Vector3(),inv=root.getWorldQuaternion(Q()).invert(),base=new Map(),at=n=>bones[n].getWorldPosition(P()),turnOf=o=>root.getWorldQuaternion(Q()).invert().multiply(o.getWorldQuaternion(Q()));
+ for(let b of order)base.set(b,{world:turnOf(b),local:b.quaternion.clone(),parent:turnOf(b.parent)});
  let dir=(a,b)=>at(b).sub(at(a)).applyQuaternion(inv).normalize(),D={aR:dir('RightArm','RightForeArm'),fR:dir('RightForeArm','RightHand'),aL:dir('LeftArm','LeftForeArm'),fL:dir('LeftForeArm','LeftHand'),tR:dir('RightUpLeg','RightLeg'),sR:dir('RightLeg','RightFoot'),tL:dir('LeftUpLeg','LeftLeg'),sL:dir('LeftLeg','LeftFoot')};
- D.wR=(weapon||weaponDirection(root,bones.RightHand)||D.fR.clone()).clone();
- let hips=bones.Hips,hip0=hips.position.clone(),scale=hips.parent.getWorldScale(new THREE.Vector3()).y,height=at('Head').y-Math.min(at('LeftFoot').y,at('RightFoot').y);
- let Q=()=>new THREE.Quaternion(),E=([p,y,r])=>Q().setFromEuler(new THREE.Euler(p*deg,y*deg,r*deg,'YXZ'));
- return {bones,base,D,height,rest(){for(let b of order)b.quaternion.copy(base.get(b).local);hips.position.copy(hip0)},
+ let hips=bones.Hips,hip0=hips.position.clone(),scale=hips.parent.getWorldScale(P()).y,height=at('Head').y-Math.min(at('LeftFoot').y,at('RightFoot').y);
+ let held=heldPoints(root,bones.RightHand);
+ if(style==='crossbow'&&held.length){let c=held.reduce((a,v)=>a.add(v),P()).normalize(),far=held.reduce((a,v)=>{let q=v.clone().addScaledVector(c,-v.dot(c));return q.lengthSq()>a.lengthSq()?q:a},P());D.wR=c;D.bR=far.normalize();if(D.bR.x<0)D.bR.negate()}
+ else D.wR=(weapon||weaponDirection(root,bones.RightHand)||D.fR.clone()).clone();
+ // An axe or a scythe has a side that cuts: the way the outer third of the weapon leans away from its haft.
+ let reach=Math.max(0,...held.map(v=>v.dot(D.wR))),back=Math.max(0,...held.map(v=>-v.dot(D.wR)));
+ if(style!=='crossbow'){let tip=held.filter(v=>v.dot(D.wR)>reach*.6),m=P();for(let v of tip)m.add(v.clone().addScaledVector(D.wR,-v.dot(D.wR)));if(tip.length&&m.divideScalar(tip.length).length()>.03*height)D.bR=m.clone().normalize()}
+ let shield=shieldFrame(root,bones.LeftForeArm,height);
+ let E=([p,y,r])=>Q().setFromEuler(new THREE.Euler(p*deg,y*deg,r*deg,'YXZ')),mix=(v,n)=>{let a=v.from||D[n],b=v.to||D[n],u=a.clone().lerp(b,v.k);if(u.lengthSq()<1e-4)u.copy(b);return u.normalize()},fixed=l=>{let o={};for(let k in l)o[k]={from:V(...l[k]),to:V(...l[k]),k:0};return o};
+ // The turn that points a limb, and for the weapon hand also rolls the blade to where it should look.
+ let aim=(p,n,frame)=>{let v=p[n];if(!v)return null;let u=mix(v,n),q=Q().setFromUnitVectors(D[n],u);if(n==='wR'&&D.bR){let want=style==='crossbow'?P().set(1,0,0):p.bR&&mix(p.bR,'bR');if(want){want.addScaledVector(u,-want.dot(u));let has=D.bR.clone().applyQuaternion(q);has.addScaledVector(u,-has.dot(u));if(want.lengthSq()>.02&&has.lengthSq()>.02){want.normalize();has.normalize();q.premultiply(Q().setFromAxisAngle(u,Math.atan2(P().crossVectors(has,want).dot(u),has.dot(want))))}}}return frame.clone().multiply(q)};
+ let put=(n,a)=>{let b=bones[n];b.parent.updateMatrixWorld(true);b.quaternion.copy(turnOf(b.parent).invert().multiply(a.clone().multiply(base.get(b).world)));b.updateMatrixWorld(true)};
+ let arm=(side,p,T)=>{let a=aim(p,'a'+side,T),f=aim(p,'f'+side,T),full=side==='R'?'Right':'Left';if(a)put(full+'Arm',a);if(f)put(full+'ForeArm',f);if(a||f)put(full+'Hand',side==='R'&&aim(p,'wR',T)||f||a)};
+ // Last touches on a posed body: the left hand takes hold of a long haft, and the shield turns its face out and stays clear of the chest.
+ let finish=(p,T,down)=>{let R=root.getWorldQuaternion(Q());
+  if(two&&!down){let grip=back>.2*height?-Math.min(.3*height,back-.05*height):Math.min(.2*height,reach*.45),w=D.wR.clone().applyQuaternion(turnOf(bones.RightHand).multiply(base.get(bones.RightHand).world.clone().invert())).applyQuaternion(R),S=at('LeftArm'),goal=at('RightHand').addScaledVector(w,grip).sub(S),a=at('LeftForeArm').distanceTo(S),b=at('LeftHand').distanceTo(at('LeftForeArm')),d=Math.max(Math.abs(a-b)+.01,Math.min(a+b-.005,goal.length())),u=goal.normalize(),x=(a*a+d*d-b*b)/(2*d),h=Math.sqrt(Math.max(0,a*a-x*x)),out=P().set(.75,-.65,-.1).applyQuaternion(T).applyQuaternion(R);out.addScaledVector(u,-out.dot(u)).normalize();
+   let elbow=u.clone().multiplyScalar(x).addScaledVector(out,h),Ti=R.clone().multiply(T).invert(),aL=elbow.clone().normalize().applyQuaternion(Ti),fL=u.clone().multiplyScalar(d).sub(elbow).normalize().applyQuaternion(Ti);arm('L',{aL:{from:aL,to:aL,k:0},fL:{from:fL,to:fL,k:0}},T)}
+  if(shield){let n=mix(p.nL||fixed(GUARD).nL,'nL').applyQuaternion(T),up=P().set(0,1,0).applyQuaternion(T);up.addScaledVector(n,-up.dot(n)).normalize();let side=P().crossVectors(up,n),q=R.clone().multiply(Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side,up,n))),elbow=at('LeftForeArm'),hand=at('LeftHand'),N=n.clone().applyQuaternion(R),tip=hand.clone().addScaledVector(hand.clone().sub(elbow).normalize(),.07*height),mid=elbow.clone().lerp(hand,.62);mid.addScaledVector(N,Math.max(...[elbow,hand,tip].map(v=>v.dot(N)))-mid.dot(N)+shield.behind+.03*height).addScaledVector(up.clone().applyQuaternion(R),-.02*height);let f=bones.LeftForeArm;f.updateMatrixWorld(true);shield.group.quaternion.copy(f.getWorldQuaternion(Q()).invert().multiply(q));shield.group.position.copy(f.worldToLocal(mid))}
+  root.updateMatrixWorld(true)};
+ return {bones,base,D,height,shield,rest(){for(let b of order)b.quaternion.copy(base.get(b).local);hips.position.copy(hip0)},
+  // On top of a frame of Idle or Walk. arms false leaves the clip's own right arm, as on the lords.
+  carry(t=0,arms=true){root.updateMatrixWorld(true);let T=turnOf(bones.Spine).multiply(base.get(bones.Spine).world.clone().invert()),p=fixed(CARRY[style]),g=fixed(GUARD),sway=.07*Math.sin(t*Math.PI*2);if(arms||two||style==='crossbow'){for(let k of ['aR','fR'])if(p[k])p[k].to.y+=sway,p[k].k=1;arm('R',p,T)}
+   if(shield){g.fL.to.y-=sway;g.fL.k=1;arm('L',g,T)}else if(style==='crossbow')arm('L',fixed({aL:[.4,-.72,.55],fL:[-.35,.0,.9]}),T);finish(g,T,false)},
   pose(move,t){let p=sample(MOVES[move],t),A=new Map(),H=E(p.hips),third=E(p.torso.map(v=>v/3)),T=H.clone();
-   let aim=(n,frame)=>{let v=p[n];if(!v)return null;let a=v.from||D[n],b=v.to||D[n];let u=a.clone().lerp(b,v.k);if(u.lengthSq()<1e-4)u.copy(b);u.normalize();return frame.clone().multiply(Q().setFromUnitVectors(D[n],u))};
    A.set('Hips',H);for(let n of ['Spine02','Spine01','Spine'])A.set(n,T=T.clone().multiply(third));
    // The head keeps looking ahead: it takes back most of the chest's turn.
    let look=H.clone().multiply(E(p.torso.map((v,i)=>v*[.5,.25,.5][i])));A.set('neck',look);A.set('Head',look);
-   A.set('RightShoulder',T);A.set('LeftShoulder',T);for(let [n,k] of [['RightArm','aR'],['RightForeArm','fR'],['LeftArm','aL'],['LeftForeArm','fL']])A.set(n,aim(k,T)||T);
-   A.set('RightHand',p.wR&&aim('wR',T)||A.get('RightForeArm'));A.set('LeftHand',A.get('LeftForeArm'));
-   for(let [n,k] of [['RightUpLeg','tR'],['RightLeg','sR'],['LeftUpLeg','tL'],['LeftLeg','sL']])A.set(n,aim(k,H)||H);
+   A.set('RightShoulder',T);A.set('LeftShoulder',T);for(let [n,k] of [['RightArm','aR'],['RightForeArm','fR'],['LeftArm','aL'],['LeftForeArm','fL']])A.set(n,aim(p,k,T)||T);
+   A.set('RightHand',p.wR&&aim(p,'wR',T)||A.get('RightForeArm'));A.set('LeftHand',A.get('LeftForeArm'));
+   for(let [n,k] of [['RightUpLeg','tR'],['RightLeg','sR'],['LeftUpLeg','tL'],['LeftLeg','sL']])A.set(n,aim(p,k,H)||H);
    let flat=Math.abs(p.hips[0])>30;A.set('RightFoot',flat?A.get('RightLeg'):Q());A.set('LeftFoot',flat?A.get('LeftLeg'):Q());
    let world=new Map();for(let b of order){let B=base.get(b),pw=world.get(b.parent)||B.parent,a=A.get(b.name);let w=a?a.clone().multiply(B.world):pw.clone().multiply(B.local);world.set(b,w);b.quaternion.copy(pw.clone().invert().multiply(w))}
-   let off=new THREE.Vector3(0,-p.drop*height,p.push*height).applyQuaternion(root.getWorldQuaternion(Q())),pinv=hips.parent.getWorldQuaternion(Q()).invert();hips.position.copy(hip0).add(off.applyQuaternion(pinv).divideScalar(scale||1));
-   root.updateMatrixWorld(true)}}}
+   let off=P().set(0,-p.drop*height,p.push*height).applyQuaternion(root.getWorldQuaternion(Q())),pinv=hips.parent.getWorldQuaternion(Q()).invert();hips.position.copy(hip0).add(off.applyQuaternion(pinv).divideScalar(scale||1));
+   root.updateMatrixWorld(true);finish(p,T,move==='fallBack')}}}
+
+function shownIn(m){for(let o=m;o;o=o.parent)if(!o.visible)return false;return true}
+// Points of whatever he holds in his right hand, measured from the hand in the figure's own space. The hand itself is left out.
+function heldPoints(root,hand){let h=hand.getWorldPosition(new THREE.Vector3()),inv=root.getWorldQuaternion(new THREE.Quaternion()).invert(),out=[],v=new THREE.Vector3();
+ root.traverse(m=>{if(!m.isMesh||!shownIn(m)||/finger|glove|gauntlet|thumb|claw|knuckle|hand guard|cuff|real hands/i.test(m.name+' '+(m.parent?.name||'')))return;let pos=m.geometry.attributes.position,skin=m.isSkinnedMesh,ji=skin&&m.skeleton.bones.indexOf(hand),si=m.geometry.attributes.skinIndex,sw=m.geometry.attributes.skinWeight,under=false;for(let p=m.parent;p;p=p.parent)if(p===hand)under=true;if(!skin&&!under)return;
+  if(skin)m.skeleton.update();let step=Math.max(1,Math.floor(pos.count/200));for(let i=0;i<pos.count;i+=step){if(skin&&!under){let w=0;for(let k=0;k<4;k++)if(si.getComponent(i,k)===ji)w+=sw.getComponent(i,k);if(w<.9)continue}m.getVertexPosition(i,v);out.push(v.clone().applyMatrix4(m.matrixWorld).sub(h).applyQuaternion(inv))}});return out}
+// Finds the shield on the left forearm and gives it a frame of its own (x across, y up, z the way its face looks), so a pose can turn it freely.
+// The models strap it to the inside of the arm, where half of it ends up inside the chest.
+function shieldFrame(root,arm,height){let inv=root.getWorldQuaternion(new THREE.Quaternion()).invert(),parts=[],v=new THREE.Vector3();
+ let some=false;arm.traverse(m=>{if(!m.isMesh)return;let label=m.name+' '+[].concat(m.material).map(x=>x?.name).join(' ');for(let p=m.parent;p&&p!==arm;p=p.parent)label+=' '+p.name;if(/fragment/i.test(label)||!/shield(?!guard|bearer)/i.test(label)&&/sleeve|elbow|vambrace|forearm|chainmail|cuff|bracer|gauntlet|glove|finger|paint|wrap|thumb|plate|lame/i.test(label))return;parts.push(m);if(/shield|round boss/i.test(label))some=true});if(!some)return null;
+ let pts=[],front=new THREE.Vector3(),rear=new THREE.Vector3(),nf=0,nr=0;for(let m of parts){let pos=m.geometry.attributes.position,step=Math.max(1,Math.floor(pos.count/160)),strap=/strap|binding|backing/i.test(m.name),face=/face|enamel|field|boss|artwork/i.test(m.name);for(let i=0;i<pos.count;i+=step){v.fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld);let q=v.clone().applyQuaternion(inv);if(!/strap|binding/i.test(m.name))pts.push(q);if(strap){rear.add(q);nr++}else if(face){front.add(q);nf++}}}
+ let c=new THREE.Vector3();for(let q of pts)c.add(q);c.divideScalar(pts.length);let C=[0,0,0,0,0,0];for(let q of pts){let x=q.x-c.x,y=q.y-c.y,z=q.z-c.z;C[0]+=x*x;C[1]+=x*y;C[2]+=x*z;C[3]+=y*y;C[4]+=y*z;C[5]+=z*z}
+ let mul=(M,q)=>new THREE.Vector3(M[0]*q.x+M[1]*q.y+M[2]*q.z,M[1]*q.x+M[3]*q.y+M[4]*q.z,M[2]*q.x+M[4]*q.y+M[5]*q.z),power=(M,q)=>{for(let i=0;i<200;i++)q=mul(M,q).normalize();return q},tr=C[0]+C[3]+C[5],flip=[tr-C[0],-C[1],-C[2],tr-C[3],-C[4],tr-C[5]];
+ let n=power(flip,new THREE.Vector3(.41,.53,.74)),up=power(C,new THREE.Vector3(.2,1,.1));up.addScaledVector(n,-up.dot(n)).normalize();
+ let size=Math.max(...pts.map(q=>Math.abs(q.clone().sub(c).dot(up))));if(size<.09*height){for(let m of parts)m.visible=false;return null}
+ let out=nf&&nr?front.divideScalar(nf).sub(rear.divideScalar(nr)):nf?front.divideScalar(nf).sub(c):n;if(out.dot(n)<0)n.negate();
+ let side=new THREE.Vector3().crossVectors(up,n),wide=Math.max(...pts.map(q=>Math.abs(q.clone().sub(c).dot(side))));
+ // A round shield has no top; keep the way it hung. A pointed one is widest near the top.
+ if(size/wide<1.08){up.set(0,1,0).addScaledVector(n,-n.y).normalize();if(!up.lengthSq())up.set(0,0,1)}else{let hi=0,lo=0;for(let q of pts){let d=q.clone().sub(c),y=d.dot(up),x=Math.abs(d.dot(side));if(y>size*.45)hi=Math.max(hi,x);else if(y<-size*.45)lo=Math.max(lo,x)}if(Math.abs(hi-lo)>.06*wide?lo>hi:up.y<0)up.negate()}
+ side.crossVectors(up,n);let group=new THREE.Group();group.name='Shield frame';let middle=0;{let hiY=-1e9,loY=1e9;for(let q of pts){let y=q.clone().sub(c).dot(up);hiY=Math.max(hiY,y);loY=Math.min(loY,y)}middle=(hiY+loY)/2}c.addScaledVector(up,middle);
+ let R=inv.clone().invert(),world=c.clone().applyQuaternion(R),q=R.clone().multiply(new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side,up,n)));group.quaternion.copy(arm.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));group.position.copy(arm.worldToLocal(world.clone()));arm.add(group);group.updateMatrixWorld(true);for(let m of parts)group.attach(m);
+ let behind=0;for(let q2 of pts)behind=Math.max(behind,-q2.clone().sub(c).dot(n));return {group,behind,size}}
 
 // The way the weapon points from his right hand: toward the farthest point of whatever moves with that hand, preferring the upper end.
 export function weaponDirection(root,hand){let h=hand.getWorldPosition(new THREE.Vector3()),inv=root.getWorldQuaternion(new THREE.Quaternion()).invert(),best=null,score=.3,v=new THREE.Vector3();

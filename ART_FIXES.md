@@ -81,10 +81,10 @@ Branch `art-fix-06-lords-c`. Pictures: `houses-5-6.jpg`, `houses-6-7.jpg`, `hous
 
 ## Art fix 8 (ChatGPT): outlaws, officers and the Royal Blade
 
-Branch `art-fix-08-outlaws`. Pictures: `outlaws.jpg`, `officers.jpg`, `royal-blade.jpg`. Models in `assets/battle3d/models/outlaws/` and `assets/battle3d/models/special/crown.glb`.
+Branch `art-fix-08-outlaws`. Pictures: `outlaws.jpg`, `officers.jpg`, `royal-blade.jpg`. Models in `assets/battle3d/models/outlaws/` and `crown.glb` and `char.glb` in `assets/battle3d/models/special/`. In the pictures the outlaws' house-coloured cloth shows as black; that was the viewer's mistake, now corrected, so leave their cloth as it is.
 
 1. **Faces.** Both officers, the brigand bowman and the hedge mage have no eyes. Give them the eyes and brows the other outlaws have.
 2. **Shirt through armor.** The layer underneath breaks through in ragged patches on the chest, belly and sleeves of the officers, the coastal, mountain and lowland chiefs and the axe, mace and bow brigands. Trim it where armor covers it.
 3. **Shoulder cups.** The officers' shoulder plates hang open above the arm, with a grey ball inside. Close them onto the shoulder.
-4. **Cut-out black hoods** on the sword, spear and horse brigands: lift the black so folds show.
+4. **Cinder Maul** (`char.glb`): a round shield boss with no shield is left on the left forearm. Remove it.
 5. **Royal Blade:** three small balls float around the sword hand, the crown on the white tabard is cut off, and the picture on the shield is off centre. Remove the balls, and make both emblems whole and centred.

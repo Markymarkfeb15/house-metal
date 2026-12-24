@@ -16,11 +16,11 @@ window.look=async(fig,shots,C,cols,y0,label)=>{let gltf=await new GLTFLoader().s
  if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
  let mixer=new THREE.AnimationMixer(o),clip=n=>gltf.animations.find(a=>a.name===n),play=(n,t)=>{mixer.stopAllAction();mixer.clipAction(clip(n)).play();mixer.setTime(t*clip(n).duration)};
- play('Idle',.02);o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;if(/^House/.test(m.material?.name||''))m.material.color.multiply(new THREE.Color(fig.tint||0xb03030))}});
- let own=fig.style==='own',rig=own?null:battleRig(o),hb=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')hb=b});let H=hb.getWorldPosition(new THREE.Vector3()).y-lowest(o)+.3;
+ play('Idle',.02);o.updateMatrixWorld(true);let house=new Set();o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;for(let q of [].concat(m.material||[]))if(/^House/.test(q.name||''))house.add(q)}});for(let q of house)q.color.multiply(new THREE.Color(fig.tint||0xb03030));
+ let own=fig.style==='own',rig=own?null:battleRig(o,{style:fig.style,two:fig.style==='chop'}),arms=!fig.id.startsWith('lord-'),hb=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')hb=b});let H=hb.getWorldPosition(new THREE.Vector3()).y-lowest(o)+.3;
  let g=document.getElementById('c').getContext('2d');
  for(let k=0;k<shots.length;k++){let [mv,t,yaw,tilt=.6,R=1,ly=.5]=shots[k];turn.position.y=0;turn.rotation.y=0;
-  if(mv==='idle')play('Idle',t);else if(mv==='walk')play('Walk',t);else if(own)play({attack:'Attack',hit:'Hit',fall:'Death'}[mv],t);else{mixer.stopAllAction();rig.rest();rig.pose(mv==='attack'?(fig.style==='crossbow'?'shoot':fig.style):mv==='fall'?'fallBack':mv,t)}
+  if(mv==='idle'||mv==='walk'){play(mv==='idle'?'Idle':'Walk',t);rig?.carry(mv==='idle'?0:t,arms)}else if(own)play({attack:'Attack',hit:'Hit',fall:'Death'}[mv],t);else{mixer.stopAllAction();rig.rest();rig.pose(mv==='attack'?fig.style:mv==='fall'?'fallBack':mv,t)}
   turn.updateMatrixWorld(true);turn.position.y=-lowest(o);turn.rotation.y=yaw*Math.PI/180;turn.updateMatrixWorld(true);
   let s=R*H*(own?.95:.8),el=Math.asin(tilt),y=H*ly;Object.assign(cam,{left:-s,right:s,top:s,bottom:-s});cam.position.set(0,y+20*Math.sin(el),20*Math.cos(el));cam.lookAt(0,y,0);cam.updateProjectionMatrix();r.render(scene,cam);g.drawImage(r.domElement,(k%cols)*C,y0+Math.floor(k/cols)*C)}
  g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=4;g.font='bold 20px sans-serif';g.strokeText(label,6,y0+22);g.fillText(label,6,y0+22);
