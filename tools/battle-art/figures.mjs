@@ -7,10 +7,15 @@ const STYLE={
  crossbow:['13:Ashley Lindsay'],cast:['0:Hannah','11:Nyra'],punch:['14:Glenn Pearce','14:Kai Pearce','14:Ollo Stonejaw','10:Granite']};
 export const TROOPS={swordsman:'slash',spearman:'thrust',archer:'shoot',cavalry:'own',mage:'cast',axeman:'slash',maceman:'slash'};
 export const SPECIAL={metal:'slash',crimson:'own',raven:'shoot',frost:'thrust',thorn:'shoot',sun:'own',dragon:'cast',moon:'cast',wolf:'slash',crown:'slash',stone:'shoot',char:'slash',ashborne:'slash',vein:'crossbow',shade:'punch'};
+export const OUTLAWS={'chief-northern':'slash','chief-woodland':'shoot','chief-coastal':'slash','chief-mountain':'slash','chief-lowland':'slash','brigand-sword':'slash','brigand-spear':'thrust','brigand-bow':'shoot','brigand-rider':'own','brigand-hedgemage':'cast','brigand-axe':'slash','brigand-mace':'slash'};
+// The game's officers fight with these three; the models also carry a bow, a staff and a mace.
+export const OFFICER_WEAPONS={sword:'slash',spear:'thrust',axe:'slash'};
 export function slug(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,'-')}
 export function figures(root){let box={};vm.runInNewContext(fs.readFileSync(path.join(root,'assets/campaign3d/manifest.js'),'utf8'),box);let out=[];
  for(let [key,a] of Object.entries(box.hmCampaign3dManifest.models)){let style=Object.keys(STYLE).find(s=>STYLE[s].includes(key))||'slash';out.push({id:'lord-'+key.split(':')[0]+'-'+slug(key.split(':')[1]),key,style,file:'assets/campaign3d/'+a.file,height:a.height,scale:a.scaleFactor})}
  let have=f=>fs.existsSync(path.join(root,f));
  for(let [n,style] of Object.entries(TROOPS)){let file='assets/battle3d/models/troops/'+n+'.glb';if(have(file))for(let tier of [0,1,2])out.push({id:'troop-'+n+'-'+tier,style,file,tier,mask:true,...(n==='cavalry'?{rich:.95}:{})})}
- for(let [n,style] of Object.entries(SPECIAL)){let file='assets/battle3d/models/special/'+n+'.glb';if(have(file))out.push({id:'special-'+n,style,file})}
+ for(let [n,style] of Object.entries(SPECIAL)){let file='assets/battle3d/models/special/'+n+'.glb';if(have(file))out.push({id:'special-'+n,style,file,robe:style==='cast'})}
+ for(let [n,style] of Object.entries(OUTLAWS)){let file='assets/battle3d/models/outlaws/'+n+'.glb';if(have(file))out.push({id:n,style,file,mask:n.startsWith('brigand-')})}
+ for(let who of ['man','woman'])for(let [weapon,style] of Object.entries(OFFICER_WEAPONS)){let file='assets/battle3d/models/outlaws/officer-'+who+'.glb';if(have(file))out.push({id:'officer-'+who+'-'+weapon,style,file,weapon,mask:true})}
  return out}
