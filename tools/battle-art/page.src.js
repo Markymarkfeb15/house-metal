@@ -39,7 +39,7 @@ export async function bake(fig){if(!renderer)setup();
  for(let t of FALL)shots.push(['fall',own?()=>play('Death',clip('Death').duration*Math.min(.995,.1+t*.9)):()=>{hand();rig.pose('fallBack',t)}]);
  let cv=document.createElement('canvas');cv.width=cv.height=px;let g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';let cells=[],origin=new THREE.Vector3().project(camera),ox=(origin.x*.5+.5)*px,oy=(.5-origin.y*.5)*px;
  let mats=[];o.traverse(m=>{if(m.isMesh)mats.push(m)});let snap=()=>{renderer.render(scene,camera);g.clearRect(0,0,px,px);g.drawImage(renderer.domElement,0,0,px,px);return g.getImageData(0,0,px,px)};
- let white=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),black=new THREE.MeshBasicMaterial({color:0,toneMapped:false}),isHouse=m=>/^House/.test(m?.name||'');
+ let white=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,toneMapped:false}),black=new THREE.MeshBasicMaterial({color:0,side:THREE.DoubleSide,toneMapped:false}),isHouse=m=>/^House/.test(m?.name||'');
  for(let [move,set] of shots){turn.position.y=0;turn.rotation.y=0;set();turn.updateMatrixWorld(true);turn.position.y=-lowest(o);
   for(let d=0;d<DIRS.length;d++){turn.rotation.y=DIRS[d]*Math.PI/180;turn.updateMatrixWorld(true);let img=edge(tidy(lift(snap()))),mask=null;
    if(fig.mask){let keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(x=>isHouse(x)?white:black):isHouse(m.material)?white:black});let env=scene.environment;mask=snap();mats.forEach((m,i)=>{m.material=keep[i]});scene.environment=env}

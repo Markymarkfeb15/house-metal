@@ -10,7 +10,7 @@ For a new battle, the steward suggests a plan. Pick another plan if you wish, se
 
 ## 3D figures in battle
 
-Lords in a real-time battle are ChatGPT's 3D models, photographed ahead of time from five directions into one sheet each (`assets/battle3d/sheets/`), so nothing 3D runs during a battle. `tools/battle-art/moves.js` holds the attack, flinch and fall moves for any model with the shared skeleton. After adding or changing a model, or a move, make the sheets again:
+Lords in a real-time battle are ChatGPT's 3D models, photographed ahead of time from five directions into one sheet each (`assets/battle3d/sheets/`), so nothing 3D runs during a battle. The foot soldiers have one model a type in three armors (cloth, mail, plate), in grey with a mask sheet beside it (`-house.webp`); the game lays the house's colour over the mask. `tools/battle-art/moves.js` holds the attack, flinch and fall moves for any model with the shared skeleton. After adding or changing a model, or a move, make the sheets again:
 
 ```sh
 npm install --no-save three@0.188.0 esbuild playwright
@@ -20,6 +20,8 @@ node tools/battle-art/bake.mjs            # everything, or name ids: node tools/
 `node tools/battle-art/check-model.mjs <file.glb>` tells you whether a new model follows the spec in HOUSE_ART.md.
 
 ## Safety check
+
+GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every check still runs.
 
 `tests/check.mjs` plays the game in a headless browser and checks the things that have broken before:
 
@@ -62,7 +64,7 @@ node tools/battle-art/bake.mjs            # everything, or name ids: node tools/
 - real-time camera: the battle opens on your whole army in portrait and landscape; a one-finger drag pans and never taps; a pinch and the wheel zoom between 0.6x and 3x of the opening view; the view never leaves the field; Fit shows every unit; Follow lord keeps him in view until you pan; tapping the minimap moves the view
 - real-time commands: tapping near a soldier selects him alone; tapping an enemy orders the selection to attack him with a red marker; tapping ground moves them, and while paused the flag waits; Select all, Select type, Deselect and Hold work; a double-tap selects every soldier of that type on screen; Box and a mouse drag on empty ground box-select without panning, and a right-drag pans; Pause, 1x and 2x control the battle and 2x is remembered; an ordered soldier goes for his target
 - battle figure sheets: every one of the 60 lords has a sheet with 115 pictures (standing, walking, attacking, hit, falling, in five directions), each inside its sheet and under 700 KB; the index matches the files; every new 3D model follows the spec
-- battle figures in a battle: lords on both sides use their own figure and only theirs are downloaded; they turn through eight directions, walk in eight steps, strike when the engine strikes, flinch, fall and lie still; drawing never changes the battle, and the old art stands in if a sheet can't load
+- battle figures in a battle: lords on both sides use their own figure and only theirs are downloaded; they turn through eight directions, walk in eight steps, strike when the engine strikes, flinch, fall and lie still; drawing never changes the battle, and the old art stands in if a sheet can't load; every foot soldier has a 3D figure in his house's colour and his armor's model
 - campaign walks follow the roads: a march over three provinces walks along the painted roads at a slower, even pace, costs the same as before, and still finds a way where there is no road or a sea lane
 - army limits: great lord, second in command and other lords lead 5/4/3 plus Leadership up to 20; changing the appointment moves the bonus, rival rank is automatic, and over-limit saved rosters are retained.
 - soldier screens: the recruit row offers 1, 2 or 3 soldiers at today's price and training time each, never more than the free training slots; a soldier's card shows his type, level, experience to the next level, Strength, Speed, Skill and Defense with armor, and health; the army card counts soldiers against the limit; no player-facing text says regiment

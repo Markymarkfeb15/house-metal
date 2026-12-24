@@ -3,7 +3,7 @@
 //   npm install          (once; installs Playwright)
 //   npx playwright install chromium   (once, if you don't set CHROME_PATH)
 //   npm run check        (or: node tests/check.mjs)
-// Options: CHROME_PATH=/path/to/chrome  SEASONS=8  ONLY=name,name
+// Options: CHROME_PATH=/path/to/chrome  SEASONS=8  ONLY=name,name  PART=1/4
 // Exit code 0 = every check passed. Takes a few minutes.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -22,6 +22,8 @@ try { playwright = require(process.env.PLAYWRIGHT_PATH || 'playwright'); }
 catch { console.error('Playwright is missing. Run: npm install   (then npx playwright install chromium)'); process.exit(2); }
 
 const SEASONS = Number(process.env.SEASONS || 8);
+// PART=2/4 runs every fourth check starting at the second, so GitHub can run the whole list as four jobs side by side.
+const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number);
 const ONLY = (process.env.ONLY || '').split(',').map(s => s.trim()).filter(Boolean);
 
 // ---------- static file server for the repo ----------
@@ -5000,10 +5002,11 @@ check('battle figure sheets', async () => {
   vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);vm.runInNewContext(fs.readFileSync(path.join(root,'assets/campaign3d/manifest.js'),'utf8'),box);
   const idx=box.hmBattle3d,keys=Object.keys(box.hmCampaign3dManifest.models);let bytes=0;
   for(const k of keys)q(idx.sheets.includes(idx.lords[k]),'no battle sheet for '+k);
+  for(const n of ['swordsman','spearman','archer','mage','axeman','maceman'])for(const tier of [0,1,2])q(idx.sheets.includes('troop-'+n+'-'+tier),'no battle sheet for the '+n+' in armor '+tier);
   q(new Set(Object.values(idx.lords)).size===keys.length,'two lords share a battle sheet');
   const onDisk=fs.readdirSync(path.join(dir,'sheets')).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort();q(JSON.stringify(onDisk)===JSON.stringify([...idx.sheets].sort()),'index.js does not list exactly the sheets on disk; run tools/battle-art/bake.mjs');
   const h=createHash('sha1');
-  for(const id of onDisk){const im=fs.readFileSync(path.join(dir,'sheets',id+'.webp')),raw=fs.readFileSync(path.join(dir,'sheets',id+'.json')),j=JSON.parse(raw);h.update(im).update(raw);bytes+=im.length;
+  for(const id of onDisk){const im=fs.readFileSync(path.join(dir,'sheets',id+'.webp')),raw=fs.readFileSync(path.join(dir,'sheets',id+'.json')),j=JSON.parse(raw),mask=path.join(dir,'sheets',id+'-house.webp');if(id.startsWith('troop-')){if(!fs.existsSync(mask)){q(false,id+' has no house colour mask');continue}const mk=fs.readFileSync(mask);h.update(mk);bytes+=mk.length}h.update(im).update(raw);bytes+=im.length;
     q(im.length<700*1024,id+' is '+Math.round(im.length/1024)+' KB (limit 700)');q(j.dirs===5&&j.frames.length===115,id+' has '+j.frames.length+' pictures, not 115');
     q(j.moves.walk?.[1]===8&&j.moves.attack?.[1]===6&&j.moves.fall?.[1]===6&&j.moves.idle?.[1]===2&&j.moves.hit?.[1]===1,id+' lacks a move');
     q(j.frames.every(f=>f.length===6&&f[2]>4&&f[3]>4&&f[0]>=0&&f[1]>=0&&f[0]+f[2]<=j.w&&f[1]+f[3]<=j.h),id+' has a picture outside its sheet')}
@@ -5031,6 +5034,9 @@ check('battle figures in a battle', async () => {
       u.lastAct=null;q(P(220,.8)==='hit0','he does not flinch when hit');u.state='dead';u.deadTick=300;q(P(300)==='fall0'&&P(304)==='fall2'&&P(400)==='fall5','he does not fall and lie still');
       // Something is really drawn there, and drawing never changes the battle.
       mine.x=50;mine.y=37;let st=rtCamState(t),el=document.getElementById('rtField'),snap=JSON.stringify(w);st.cam.s=st.s0*2;st.cam.x=50;st.cam.y=36;rtDrawFrame(t,1);let cam=st.cam,g=el.getContext('2d'),dpr=el.width/el.clientWidth,p=rtToScreen(50,37,cam),h=cam.s*3,grab=()=>g.getImageData((p.x-h/2)*dpr,(p.y-h)*dpr,h*dpr,h*dpr).data.slice();let withHim=grab();mine.left=true;rtDrawFrame(t,1);let without=grab(),n=0;for(let i=0;i<without.length;i+=4)if(Math.abs(without[i]-withHim[i])+Math.abs(without[i+1]-withHim[i+1])>50)n++;delete mine.left;q(n>60,'Mark is not drawn on the field ('+n+' pixels)');rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing changed the world');
+      // Every foot soldier is a 3D figure in his house's colour and his armor's model; the same model in two houses differs only in the cloth.
+      let foot=w.units.filter(u=>u.kind==='soldier'&&u.type!==3);q(foot.length&&foot.every(u=>/^(troop|lord)-/.test(rt3dId(t,u)||'')),'a foot soldier has no 3D figure: '+foot.map(u=>rt3dId(t,u)));q(rt3dId(t,plain).endsWith('@'+colors[0]),'he does not wear his house\u2019s colour');q(rt3dTroopId(3,0,'#000000')===null||hmBattle3d.sheets.includes('troop-cavalry-0'),'riders ask for a model that does not exist');
+      let red=rt3dLoad(rt3dTroopId(0,2,'#c03020'),t),blue=rt3dLoad(rt3dTroopId(0,2,'#2040c0'),t);for(let k=0;k<200&&!(red.ready&&blue.ready);k++)await hm.wait(50);if(red.ready&&blue.ready){let px=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data,a=px(red.im),b=px(blue.im),same=0,diff=0;for(let i=0;i<a.length;i+=4)if(a[i+3]>200){if(Math.abs(a[i]-b[i])+Math.abs(a[i+2]-b[i+2])>40)diff++;else same++}q(diff>same*.08&&diff<same,'the house colour covers '+Math.round(100*diff/(diff+same))+'% of a swordsman')}else q(false,'the swordsman never loaded');
       // If a sheet can't load, the old art still stands there.
       let s=rt3dSheets.get('lord-0-mark');s.ready=false;q(rt3dFor(t,mine)===null,'a missing sheet does not fall back');rtDrawFrame(t,1);s.ready=true;
       // A picture for the pull request: both lords close up.
@@ -5066,7 +5072,8 @@ check('campaign walks follow the roads', async () => {
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
-for (const c of checks) {
+for (const [i, c] of checks.entries()) {
+  if (i % PARTS !== PART - 1) continue;
   if (ONLY.length && !ONLY.some(o => c.name.includes(o))) continue;
   const t0 = Date.now();
   try {
