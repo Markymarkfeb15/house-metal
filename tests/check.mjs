@@ -905,9 +905,9 @@ check('real-time battle flow', async () => {
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},info=[];let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),home=A.loc;
     const open=async i=>{A.loc=home;A.mp=9;A.supply=100;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(150);return S.tactical};
     const close=()=>{S.tactical=null;closeDialog('tactical')};
-    // The first outlaw camp next to Mark has an objective (relief): it is still fought in real time. So is a walled castle (ticket 23); a raid keeps the grid.
+    // The first outlaw camp next to Mark has an objective (relief): it is still fought in real time. So is a walled castle (ticket 23); new raids also use real time; a saved raid from an earlier version keeps the grid.
     let target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL),t=await open(target);info.push(S.p[target].name+': '+(t.mission?.kind||'none')+(t.castle?' castle '+t.castle:''));
-    let keep=t.castle;t.castle=2;q(rtFieldBattle(t),'a walled castle is not fought in real time');t.castle=keep;let keepRaid=t.raid;t.raid=true;q(!rtFieldBattle(t),'a raid would not keep the grid');t.raid=keepRaid;
+    let keep=t.castle;t.castle=2;q(rtFieldBattle(t),'a walled castle is not fought in real time');t.castle=keep;let keepRaid=t.raid,tag=t.rtSpecialVersion;t.raid=true;q(rtFieldBattle(t),'new raid did not go real-time');delete t.rtSpecialVersion;q(!rtFieldBattle(t),'an old saved raid did not keep the grid');t.rtSpecialVersion=tag;t.raid=keepRaid;
     q(rtFieldBattle(t),'the battle next to Mark does not go real-time (objective '+(t.mission?.kind)+')');renderTactical();await hm.wait(100);q(/Defeat the enemy army/.test(document.getElementById('battleObjectiveBrief')?.textContent||'')&&!/relief|round \d/i.test(document.getElementById('battleObjectiveBrief')?.textContent||''),'the objective line does not say the real-time win (it says '+(document.getElementById('battleObjectiveBrief')?.textContent||'nothing')+')');q(!document.getElementById('rtField').hidden&&t.rtDeployment&&t.rt.tick===0&&t.rt.paused,'the real-time deployment canvas is not shown and stopped');
     document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);let w=t.rt,el=document.getElementById('rtField');
     q(w&&t.rtLive&&!el.hidden&&getComputedStyle(el).display!=='none','Begin battle did not start the live battle');q(document.querySelector('#tactical .battleEndTurn').hidden,'the grid\u2019s end-turn button still shows');q(!bpWatch.running,'the grid\u2019s battle plan loop runs alongside');
@@ -1325,6 +1325,64 @@ check('real-time auto-resolve', async () => {
 
 // ---------- Backlog #18, ticket 22. Formations and stances ----------
 // ---------- Backlog #18, ticket 25. The actual real-time deployment canvas ----------
+// ---------- Backlog #18, ticket 24. Actual special campaign battles and the original reward settlement ----------
+check('real-time special battles', async () => {
+  const {ctx,page,problems}=await openGame();await page.setViewportSize({width:430,height:900});
+  const result=await page.evaluate(async()=>{
+    await hm.newCampaign(0);const base=JSON.stringify(S),bad=[],results=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const roster=types=>unitNames.map((_,k)=>types.filter(v=>v===k).length*unitSize[k]);
+    const seedFor=(target,origin,want)=>{for(let serial=1;serial<=8;serial++){let seed=(Math.imul(target+1,73856093)^Math.imul(origin+1,19349663)^Math.imul(S.turn+1,83492791)^Math.imul(serial,2654435761))>>>0;if(seed%8===want){S.battleSerial=serial-1;return}}};
+    const close=()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null};
+    const open=(kind,realtime)=>{close();S=JSON.parse(base);localStorage.setItem('hm-realtime',realtime?'1':'0');bpSetPauseMode('never');let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);
+      a.mp=9;a.supply=100;sel=home;selectedArmy=a.id;hm.fixtureRoster(a,roster([0,1,0,2,5,3]));S.p[target].b[0]=0;S.p[target].terrain='plains';
+      if(kind==='bounty'||kind==='challenge'){let b=S.armies.find(v=>v.owner!==0&&v.owner!==NEUTRAL&&!v.aiOfficer&&!v.outlawHost);b.loc=target;b.attachedTo=null;hm.fixtureRoster(b,roster([0,1,2,5]));ensureRivalLords();declareWar(b.owner);if(kind==='bounty')S.bounties=[{id:991,key:'lord:'+b.lordId,kind:'lord',lordId:b.lordId,house:b.owner,name:b.commander,status:'active',expires:S.turn+4,reward:123,xp:14}];
+        seedFor(target,home,kind==='challenge'?3:0);fieldTarget=b.id;resolveField('fight');}
+      else{hm.fixtureRoster(S.p[target],roster([0,1,2,5,0,0]));if(kind==='warlord'){let c=outlawCommander(target);c.rank='Warlord';c.xp=40}seedFor(target,home,kind==='supply'?2:0);startTactical(target,kind==='raid')}
+      let t=S.tactical;if(!t)return null;return {t,a,target,home,beforeGold:S.gold,beforeFood:S.food,reserves:(t.raidPlan?regimentsOf(S.p[target]).filter(r=>!t.raidPlan.ids.includes(r.id)).map(r=>[r.id,r.hp,r.xp]):[]),raidRewards:t.raid?raidReward(t):null}}
+    const outcome=(o)=>{let t=o.t,p=S.p[o.target],a=S.armies.find(v=>v.id===o.a.id),h=S.heroes.Mark;return {gold:S.gold-o.beforeGold,food:S.food-o.beforeFood,owner:p.owner,raidUntil:p.raidUntil||0,prosperity:p.prosperity,location:a?.loc,followup:!!a?.raidFollowup,heroXP:h.xp,heroLevel:h.level,bounty:(t.bountyRewards||[]).map(x=>[x.id,x.gold,x.xp]),bountyStatus:S.bounties.find(b=>b.id===991)?.status||null,combat:t.combatGoldPaid||0}}
+    const dead=(t,v)=>{let hp=v.n;v.n=0;battleEarnGold(t,0,v,hp,hp,null)};
+    const gridWin=(o,kind)=>{let {t}=o;beginEngagement();let u=alive(t).find(v=>v.side===0&&!v.hero);
+      if(kind==='raid'||kind==='supply'){let hero=alive(t).find(v=>v.side===0&&v.hero),point=t.mission.points[0];if(hero){hero.x=point.x;hero.y=point.y;scenarioControl(t);q(!t.mission.claimed.length,'grid hero incorrectly claimed supplies');hero.x=-1;hero.y=-1}
+        u.x=point.x;u.y=point.y;scenarioControl(t);q(!t.mission.claimed.length,'grid claimed without combat');t.supplyCombat=true;
+        for(let p of t.mission.points){u.x=p.x;u.y=p.y;scenarioControl(t)}
+        if(kind==='raid'){for(let v of alive(t).filter(v=>v.side===0&&!v.hero&&v!==u)){v.x=point.x;v.y=point.y}q(!scenarioInstantWin(t),'grid raid ended before return');let [x,y]=t.zones[0][0].split(',').map(Number);u.x=x;u.y=y}
+      }else if(kind==='challenge'){let v=t.units.find(v=>v.id===t.mission.commanderId);dead(t,v)}
+      else for(let v of t.units.filter(v=>v.side===1))dead(t,v);
+      q(checkBattle()&&S.tactical==null,kind+': grid victory did not settle');return outcome(o)}
+    const liveWin=(o,kind)=>{let {t}=o,w=t.rt;q(rtDeploying(t)&&w?.paused&&w.tick===0&&!document.getElementById('rtField').hidden,kind+': real-time setup did not open');if(!w)return null;
+      document.querySelector('#tactical .battleEndTurn').click();q(t.rtLive&&!t.deploying&&t.rt===w,kind+': Begin did not use real time');w.ai=false;w.units.forEach(v=>{v.cd=1e6;v.order=null;v.targetId=null;v.auto=false});
+      let u=w.units.find(rtSpecialSoldier),hero=w.units.find(v=>v.side===0&&v.kind==='hero');const step=()=>{w.paused=false;rtStep(w,t)};
+      if(kind==='raid'||kind==='supply'){let m=w.special;q(m?.kind==='supply'&&m.points.length===t.mission.points.length,kind+': supply objective geometry missing');if(!m)return null;
+        let p=m.points[0];let peers=w.units.filter(v=>v!==u&&v.side===0&&rtFieldOn(v));for(let v of peers){v.x=Math.max(4,p.x-7);v.y=Math.max(4,p.y-7)} // only test soldier occupies the cache
+        for(let v of w.units.filter(v=>v.side===1)){v.x=Math.min(w.W-2,p.x+14);v.y=Math.min(w.H-2,p.y+14)}
+        if(hero){hero.x=p.x;hero.y=p.y;step();q(!m.points.some(v=>v.secured),'hero claimed supplies');hero.x=Math.max(4,p.x-7);hero.y=Math.max(4,p.y-7)}
+        u.x=p.x;u.y=p.y;step();q(!m.points.some(v=>v.secured),'claimed supplies before combat');
+        // Exercise the actual attack-attempt gate using a melee swing, then normalize health/XP to compare identical seeded settlements.
+        let enemy=w.units.find(v=>v.side===1&&rtFieldOn(v)),old=JSON.parse(JSON.stringify(w));u.x=42;u.y=37;enemy.x=42+u.r+enemy.r+.1;enemy.y=37;u.cd=0;u.targetId=enemy.id;rtCombat(w,t);q(m.engaged&&t.supplyCombat,'actual combat did not unlock supplies');
+        w.units=old.units;w.shots=old.shots;w.events=old.events;w.rngState=old.rngState;u=w.units.find(rtSpecialSoldier);hero=w.units.find(v=>v.side===0&&v.kind==='hero');
+        for(let v of w.units.filter(v=>v.side===0&&v!==u)){v.x=p.x;v.y=p.y}
+        for(let point of m.points){for(let v of w.units.filter(v=>v.side===1)){v.x=Math.min(w.W-2,point.x+16);v.y=Math.min(w.H-2,point.y+16)}u.x=point.x;u.y=point.y;step();q(point.secured,kind+': marked cache did not secure')}
+        q(t.mission.claimed.length===t.mission.points.length,kind+': saved claims did not match grid data');
+        if(kind==='raid'){q(rtOutcome(w)==null,'raid ended without a regular soldier returning');let b=m.returnZone;u.x=(b.x0+b.x1)/2;u.y=(b.y0+b.y1)/2;step();q(m.returned,'raid return was not recognized')}
+      }else if(kind==='challenge'){let v=w.units.find(v=>v.id===t.mission.commanderId);q(w.special?.kind==='command'&&v,kind+': captain objective missing');if(v){v.hp=0;v.state='dead';step()}q(w.units.some(v=>v.side===1&&rtFieldOn(v)),'challenge fixture lost every enemy')}
+      else{if(kind==='warlord')q(t.units.some(v=>v.brigandLeader&&v.n>0),'warlord is missing from battlefield');for(let v of w.units.filter(v=>v.side===1)){v.hp=0;v.state='dead'}step()}
+      q(rtOutcome(w)===0,kind+': real-time victory rule did not finish');rtEndBattle(t,0);q(S.tactical==null,kind+': real-time victory did not settle');if(kind==='raid')for(let [id,hp,xp] of o.reserves){let r=regimentsOf(S.p[o.target]).find(v=>v.id===id);q(r&&r.hp===hp&&r.xp===xp,'off-field raid reserve was changed')}
+      return outcome(o)}
+    for(let kind of ['raid','supply','warlord','bounty','challenge']){let g=open(kind,false);if(!g){bad.push(kind+': grid entry failed');continue}let mission=kind==='raid'||kind==='supply'?'supply':kind==='challenge'?'command':'standard';q(g.t.mission.kind===mission,kind+': wrong seeded mission '+g.t.mission.kind);if(g.t.mission.kind!==mission)continue;
+      let grid=gridWin(g,kind),live=open(kind,true);if(!live){bad.push(kind+': real-time entry failed');continue}let result=liveWin(live,kind);q(JSON.stringify(grid)===JSON.stringify(result),kind+': rewards differ: '+JSON.stringify(grid)+' vs '+JSON.stringify(result));if(kind==='bounty')q(result?.bountyStatus==='completed'&&result.bounty.some(b=>b[1]===123&&b[2]===14),'bounty not paid exactly');results.push(kind+' '+result?.gold+' G / '+result?.food+' food')}
+    // A seeded raid with no orders must play the same saved objectives through the simulator and live engine, without the grid.
+    let auto=open('raid',true);if(auto){let t=auto.t,w=t.rt,before=JSON.stringify(w),sim=await runBattleSim(t,{now:true,keep:true,auto:true,steward:true});q(JSON.stringify(w)===before&&t.deploying,'auto-resolve changed the saved deployment');beginEngagement();while(w.tick<3000&&rtOutcome(w)==null){w.paused=false;rtStep(w,t)}q(sim?.realTime&&!sim.timeout&&sim.battle.rt.tick===w.tick&&sim.winner===rtOutcome(w)&&JSON.stringify(sim.battle.rt.special)===JSON.stringify(w.special),'raid auto/live result or objective differs');close()}
+    let preview=open('raid',true);if(preview){await hm.wait(320);let t=preview.t,p=t.rt.special.points[0],button=document.querySelector('#battleObjectiveBrief .supplyLocate');q(button?.getBoundingClientRect().height>=44,'supply target button is undersized');button?.click();let cam=rtCamState(t).cam,screen=rtToScreen(p.x,p.y,cam),size=rtViewSize();q(screen.x>=0&&screen.x<=size.cw&&screen.y>=0&&screen.y<=size.ch,'locating a cache did not bring it into view');rtDrawFrame(t,1)}
+    return {bad,results};
+  });
+  await saveShot(page,'rt-special-raid.png',problems);
+  const saved=await page.evaluate(()=>{let t=S.tactical,w=t.rt;beginEngagement();w.ai=false;w.units.forEach(v=>{v.cd=1e6;v.order=null;v.targetId=null;v.auto=false});let p=w.special.points[0],u=w.units.find(rtSpecialSoldier);for(let v of w.units.filter(v=>v.side===1)){v.x=Math.min(w.W-2,p.x+16);v.y=Math.min(w.H-2,p.y+16)}u.x=p.x;u.y=p.y;rtSpecialCombat(w,t);w.paused=false;rtStep(w,t);w.paused=true;rtSpecialRefresh(t);rtSpecialFocus(0);save();return {special:JSON.stringify(w.special),claimed:JSON.stringify(t.mission.claimed),tick:w.tick}});
+  await saveShot(page,'rt-special-progress.png',problems);
+  await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));await page.evaluate(HELPERS);
+  const restored=await page.evaluate(async old=>{let t=S.tactical,w=t?.rt;if(t&&!document.getElementById('tactical').open)renderTactical();await hm.wait(200);let ok=!!(w&&w.paused&&w.tick===old.tick&&JSON.stringify(w.special)===old.special&&JSON.stringify(t.mission.claimed)===old.claimed&&t.mission.claimed.length===1&&document.querySelector('#battleObjectiveBrief .supplyLocate.collected')&&document.getElementById('battleRound').textContent.includes('TIME')&&!document.getElementById('tacticalStats').textContent.includes('Your turn'));S.tactical=null;closeDialog('tactical');return ok},saved);
+  await ctx.close();console.log('    '+result.results.join('; '));expect(!problems.length,problems.join(' | '));expect(!result.bad.length,result.bad.join(' | '));expect(restored,'claimed cache and live raid progress did not reload paused');
+});
+
 check('real-time deployment', async () => {
   const {ctx,page,problems}=await openGame();
   await page.setViewportSize({width:430,height:900});
