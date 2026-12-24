@@ -20,7 +20,7 @@ function lowest(o){let low=Infinity,v=new THREE.Vector3();o.traverse(m=>{if(!m.i
 function shown(m){for(let o=m;o;o=o.parent)if(!o.visible)return false;return true}
 function dispose(o){o.traverse(m=>{m.geometry?.dispose();for(let mat of [].concat(m.material||[])){for(let t of Object.values(mat))if(t?.isTexture)t.dispose();mat.dispose()}})}
 // Matches the painted soldiers: richer colour, firm contrast, but the deepest shadows never close up into a black hole at 50 pixels tall.
-function lift(img){let d=img.data;for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;let c=[d[i],d[i+1],d[i+2]].map(v=>{v/=255;v+=.12*(1-v)**5;return v+.16*(v*v*(3-2*v)-v)}),y=.3*c[0]+.59*c[1]+.11*c[2];for(let k=0;k<3;k++)d[i+k]=Math.max(0,Math.min(255,Math.round(255*(y+(c[k]-y)*1.32))))}return img}
+function lift(img,rich=1.32){let d=img.data;for(let i=0;i<d.length;i+=4){if(!d[i+3])continue;let c=[d[i],d[i+1],d[i+2]].map(v=>{v/=255;v+=.12*(1-v)**5;return v+.16*(v*v*(3-2*v)-v)}),y=.3*c[0]+.59*c[1]+.11*c[2];for(let k=0;k<3;k++)d[i+k]=Math.max(0,Math.min(255,Math.round(255*(y+(c[k]-y)*rich))))}return img}
 // A thin dark edge, as the painted soldiers have, keeps him clear of grass, snow and his neighbours.
 function edge(img){let D=img.data,n=px*px,a=new Uint8Array(n);for(let i=0;i<n;i++)a[i]=D[i*4+3];for(let i=0;i<n;i++){let x=i%px;if(a[i]>235||x<1||x>px-2||i<px||i>=n-px)continue;let m=Math.max(a[i-1],a[i+1],a[i-px],a[i+px]);m=Math.max(m,.7*Math.max(a[i-px-1],a[i-px+1],a[i+px-1],a[i+px+1]));let o=.8*m,t=a[i]+o*(1-a[i]/255);if(t<8)continue;let k=a[i]/t;D[i*4]=D[i*4]*k+26*(1-k);D[i*4+1]=D[i*4+1]*k+20*(1-k);D[i*4+2]=D[i*4+2]*k+24*(1-k);D[i*4+3]=t}return img}
 // Drops loose specks: a few models have a stray scrap floating away from the body, which would show as dirt on the field.
@@ -41,7 +41,7 @@ export async function bake(fig){if(!renderer)setup();
  let mats=[];o.traverse(m=>{if(m.isMesh)mats.push(m)});let snap=()=>{renderer.render(scene,camera);g.clearRect(0,0,px,px);g.drawImage(renderer.domElement,0,0,px,px);return g.getImageData(0,0,px,px)};
  let white=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,toneMapped:false}),black=new THREE.MeshBasicMaterial({color:0,side:THREE.DoubleSide,toneMapped:false}),isHouse=m=>/^House/.test(m?.name||'');
  for(let [move,set] of shots){turn.position.y=0;turn.rotation.y=0;set();turn.updateMatrixWorld(true);turn.position.y=-lowest(o);
-  for(let d=0;d<DIRS.length;d++){turn.rotation.y=DIRS[d]*Math.PI/180;turn.updateMatrixWorld(true);let img=edge(tidy(lift(snap()))),mask=null;
+  for(let d=0;d<DIRS.length;d++){turn.rotation.y=DIRS[d]*Math.PI/180;turn.updateMatrixWorld(true);let img=edge(tidy(lift(snap(),fig.rich))),mask=null;
    if(fig.mask){let keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(x=>isHouse(x)?white:black):isHouse(m.material)?white:black});let env=scene.environment;mask=snap();mats.forEach((m,i)=>{m.material=keep[i]});scene.environment=env}
    let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
    if(x1<0)throw Error(fig.id+' draws nothing in '+move);if(!x0||!y0||x1===px-1||y1===px-1)console.log('EDGE '+fig.id+' '+move+' '+DIRS[d]);

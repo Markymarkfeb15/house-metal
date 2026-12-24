@@ -4606,8 +4606,8 @@ check('Ashenhold western ridge and haunted groves', async () => {
     let peak=0,offshore=0;
     const reports=[];
     for(const step of [1.5,.9,.62]){
-      const mesh=ashborneRidgeMesh(step);expect(mesh.length>100,'missing ridge mesh at '+step);
-      for(const f of mesh)for(const v of f.v){peak=Math.max(peak,v.z);if(v.z>1&&(!pointInPoly(v.x,v.y,poly)||!pointInPoly(v.x,v.y-v.z*.60,poly)))offshore++}
+      const grid=reliefGrid(ASHBORNE_RIDGE_BOUNDS,step,ashborneRidgeHeight),mesh=[...grid.z].map((z,k)=>({z,x:grid.x0+(grid.x1-grid.x0)*(k%(grid.nx+1))/grid.nx,y:grid.y0+(grid.y1-grid.y0)*Math.floor(k/(grid.nx+1))/grid.ny}));expect(mesh.filter(v=>v.z>.075).length>100,'missing ridge heights at '+step);
+      for(const v of mesh){peak=Math.max(peak,v.z);if(v.z>1&&(!pointInPoly(v.x,v.y,poly)||!pointInPoly(v.x,v.y-v.z*.60,poly)))offshore++}
       reports.push(mesh.length);
     }
     expect(peak>20&&peak<45,'ridge height not distinct from the volcano');
@@ -5005,7 +5005,7 @@ check('battle figure sheets', async () => {
   vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);vm.runInNewContext(fs.readFileSync(path.join(root,'assets/campaign3d/manifest.js'),'utf8'),box);
   const idx=box.hmBattle3d,keys=Object.keys(box.hmCampaign3dManifest.models);let bytes=0;
   for(const k of keys)q(idx.sheets.includes(idx.lords[k]),'no battle sheet for '+k);
-  for(const n of ['swordsman','spearman','archer','mage','axeman','maceman'])for(const tier of [0,1,2])q(idx.sheets.includes('troop-'+n+'-'+tier),'no battle sheet for the '+n+' in armor '+tier);
+  for(const n of ['swordsman','spearman','archer','cavalry','mage','axeman','maceman'])for(const tier of [0,1,2])q(idx.sheets.includes('troop-'+n+'-'+tier),'no battle sheet for the '+n+' in armor '+tier);
   q(new Set(Object.values(idx.lords)).size===keys.length,'two lords share a battle sheet');
   const onDisk=fs.readdirSync(path.join(dir,'sheets')).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort();q(JSON.stringify(onDisk)===JSON.stringify([...idx.sheets].sort()),'index.js does not list exactly the sheets on disk; run tools/battle-art/bake.mjs');
   const h=createHash('sha1');
@@ -5038,7 +5038,7 @@ check('battle figures in a battle', async () => {
       // Something is really drawn there, and drawing never changes the battle.
       mine.x=50;mine.y=37;let st=rtCamState(t),el=document.getElementById('rtField'),snap=JSON.stringify(w);st.cam.s=st.s0*2;st.cam.x=50;st.cam.y=36;rtDrawFrame(t,1);let cam=st.cam,g=el.getContext('2d'),dpr=el.width/el.clientWidth,p=rtToScreen(50,37,cam),h=cam.s*3,grab=()=>g.getImageData((p.x-h/2)*dpr,(p.y-h)*dpr,h*dpr,h*dpr).data.slice();let withHim=grab();mine.left=true;rtDrawFrame(t,1);let without=grab(),n=0;for(let i=0;i<without.length;i+=4)if(Math.abs(without[i]-withHim[i])+Math.abs(without[i+1]-withHim[i+1])>50)n++;delete mine.left;q(n>60,'Mark is not drawn on the field ('+n+' pixels)');rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing changed the world');
       // Every foot soldier is a 3D figure in his house's colour and his armor's model; the same model in two houses differs only in the cloth.
-      let foot=w.units.filter(u=>u.kind==='soldier'&&u.type!==3);q(foot.length&&foot.every(u=>/^(troop|lord)-/.test(rt3dId(t,u)||'')),'a foot soldier has no 3D figure: '+foot.map(u=>rt3dId(t,u)));q(rt3dId(t,plain).endsWith('@'+colors[0]),'he does not wear his house\u2019s colour');q(rt3dTroopId(3,0,'#000000')===null||hmBattle3d.sheets.includes('troop-cavalry-0'),'riders ask for a model that does not exist');
+      let foot=w.units.filter(u=>u.kind==='soldier');q(foot.length&&foot.every(u=>/^(troop|lord)-/.test(rt3dId(t,u)||'')),'a soldier has no 3D figure: '+foot.map(u=>rt3dId(t,u)));q(rt3dId(t,plain).endsWith('@'+colors[0]),'he does not wear his house\u2019s colour');q(rt3dTroopId(3,0,'#000000')==='troop-cavalry-0@#000000','riders have no model');
       let red=rt3dLoad(rt3dTroopId(0,2,'#c03020'),t),blue=rt3dLoad(rt3dTroopId(0,2,'#2040c0'),t);for(let k=0;k<200&&!(red.ready&&blue.ready);k++)await hm.wait(50);if(red.ready&&blue.ready){let px=c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data,a=px(red.im),b=px(blue.im),same=0,diff=0;for(let i=0;i<a.length;i+=4)if(a[i+3]>200){if(Math.abs(a[i]-b[i])+Math.abs(a[i+2]-b[i+2])>40)diff++;else same++}q(diff>same*.08&&diff<same,'the house colour covers '+Math.round(100*diff/(diff+same))+'% of a swordsman')}else q(false,'the swordsman never loaded');
       // If a sheet can't load, the old art still stands there.
       let s=rt3dSheets.get('lord-0-mark');s.ready=false;q(rt3dFor(t,mine)===null,'a missing sheet does not fall back');rtDrawFrame(t,1);s.ready=true;
@@ -5095,7 +5095,7 @@ check('house special units', async () => {
       // In battle he is the same man with one more in every stat, and brings his unit with him.
       S.relations[1]='War';let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===1&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;S.p[target].owner=1;S.p[target].castle=0;let z=()=>unitNames.map(()=>0),ra=z(),rb=z();ra[5]=4*unitSize[5];ra[1]=2*unitSize[1];rb[3]=3*unitSize[3];rb[2]=3*unitSize[2];hm.fixtureRoster(a,ra);hm.fixtureRoster(b,rb);let mine=a.regiments.find(r=>r.type===5);mine.special=0;b.regiments.find(r=>r.type===3).special=1;
       localStorage.setItem('hm-realtime','1');sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(100);let t=S.tactical,w=rtPreview(t);w.paused=true;let g=w.units.find(u=>u.special===0),c=w.units.find(u=>u.special===1),plainAxe=w.units.find(u=>u.side===0&&u.type===5&&u.special==null),spear=w.units.find(u=>u.side===0&&u.type===1),bow=w.units.find(u=>u.side===1&&u.type===2);
-      if(!g||!c||!plainAxe||!spear||!bow)return {bad:[...bad,'the special units are not on the field']};q(g.stats.every((v,k)=>v===plainAxe.stats[k]+1),'his stats are not one higher');q(w.hasSpecial&&rtArmyName(g)==='★ Iron Guard','he is not named on the field');
+      if(!g||!c||!plainAxe||!spear||!bow)return {bad:[...bad,'the special units are not on the field']};q(rt3dId(t,g)==='special-metal'&&rt3dId(t,c)==='special-crimson','a special unit fights in an ordinary man\u2019s clothes: '+rt3dId(t,g)+', '+rt3dId(t,c));for(let h of hmBattle3d.sheets.filter(n=>n.startsWith('special-')))q(HOUSE_SPECIAL.some(x=>'special-'+x.key===h),h+' belongs to no house');q(g.stats.every((v,k)=>v===plainAxe.stats[k]+1),'his stats are not one higher');q(w.hasSpecial&&rtArmyName(g)==='★ Iron Guard','he is not named on the field');
       // Every rule, one by one, on copies of two men.
       const as=(u,key,o={})=>{let i=HOUSE_SPECIAL.findIndex(s=>s.key===key);return {...u,special:i,type:HOUSE_SPECIAL[i].type,...o}},P=plainAxe,E={...bow,x:P.x+5,y:P.y},none=x=>({...x,special:undefined});
       let guard=as(P,'metal',{x:10,y:10,face:0});q(rtSpecialDamage({...E,x:12,y:10},guard)===R.front&&rtSpecialDamage({...E,x:8,y:10},guard)===1,'Iron Guard: front');
@@ -5144,6 +5144,52 @@ check('battle effects', async () => {
       w.events=[{kind:'hit',id:foe.id,by:sw.id,how:'melee',dmg:5,tick:999},{kind:'hit',id:foe.id,by:bow.id,how:'shot',dmg:5,tick:960},{kind:'stone',by:'x',x:47,y:34,tick:960},{kind:'hit',id:sp.id,by:mage.id,how:'fire',dmg:5,tick:998}];rtDrawFrame(t,1);return {bad}});
     await saveShot(page,'art-effects.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));return 'sparks, embers, craters, arrows in men, dust, stars, briars and spreading blood; the battle is unchanged';
+  }finally{await ctx.close()}
+});
+
+check('campaign land', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};await hm.wait(300);
+      // Mountains: painted once and kept, within a set amount of memory, with a soft foot instead of straight mesh edges, and as high as the rules' own heights say.
+      let i=S.p.findIndex((p,i)=>p.terrain==='mountain'&&mountainRelief(i).peaks.length>1),mesh=mountainRelief(i),pic=reliefPicture('test',4,mesh.grid,f=>ridgeColor(f,[140,140,136],false,[120,132,98])),d=pic.cv.getContext('2d').getImageData(0,0,pic.cv.width,pic.cv.height).data,solid=0,soft=0;for(let k=3;k<d.length;k+=4){if(d[k]===255)solid++;else if(d[k]>8)soft++}
+      q(solid>400,'the mountain is not painted ('+solid+')');q(soft>solid*.04,'the mountain has a hard edge ('+soft+' soft of '+solid+')');q(reliefPicture('test',4,mesh.grid,()=>[0,0,0])===pic,'a mountain is painted twice');
+      let tones=new Set();for(let k=0;k<d.length;k+=4)if(d[k+3]===255)tones.add(d[k]>>2);q(tones.size>16,'the rock has only '+tones.size+' tones');
+      for(let z of [1.2,3.2,5,11]){setZoom(z);await hm.wait(150);mapFrameCache=null;draw()}q(RELIEF.bytes<=RELIEF.most+6e6,'the mountain pictures take '+Math.round(RELIEF.bytes/1e6)+' MB');
+      // Every pair of land neighbours has a road or a track that runs from one town to the other over their own land.
+      let net=mergedRoadGeometry(),tracks=0;for(let a=0;a<S.p.length;a++)for(let b of neighbors(a)){if(b<=a||seaCrossing(a,b))continue;let k=passEdgeKey(a,b),pts=net.routes.get(k)||net.tracks.get(k);if(!pts){if(geom.edges.some(e=>e.owners.includes(a)&&e.owners.includes(b)))q(false,'no way from '+a+' to '+b);continue}if(!net.routes.has(k)){tracks++;q(!roadHas(a,b),'a track counts as a road');}
+        q(Math.hypot(pts[0].x-geom.centers[a].x,pts[0].y-geom.centers[a].y)<.1&&Math.hypot(pts[pts.length-1].x-geom.centers[b].x,pts[pts.length-1].y-geom.centers[b].y)<.1,'the way '+a+' to '+b+' does not join the towns')}
+      q(tracks>50,'only '+tracks+' tracks');for(let l of net.trackLines){let off=l.pts.filter(p=>!pointInPoly(p.x,p.y,geom.polys[l.i])).length;q(off<=Math.max(2,l.pts.length*.12),'a track in '+S.p[l.i].name+' leaves its land ('+off+' of '+l.pts.length+')')}
+      // The painted tiles repeat without a seam: the step across the edge is no bigger than any other.
+      let seam=cv=>{let g=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,n=cv.width,step=(x0,x1)=>{let t=0;for(let y=0;y<n;y++)t+=Math.abs(g[(y*n+x0)*4+3]-g[(y*n+x1)*4+3]);return t/n};let inner=0;for(let x=8;x<n-8;x+=16)inner=Math.max(inner,step(x,x+1));return step(n-1,0)<=inner*1.6+1};q(swellTile&&seam(swellTile),'the waves show a seam');q(groundRollTile&&seam(groundRollTile),'the ground shows a seam');
+      // Woods: a forest province carries clearly more trees than a plain one, and none stands on a road.
+      setZoom(5);await hm.wait(200);let count=t=>{let n=0,k=0;for(let [key,v] of woodlandLayoutCache){let a=key.split(':');if(a[1]===t){n+=v.length;k++}}return k?n/k:0};setZoom(1.2);mapFrameCache=null;landOver=null;draw();q(count('forest')>count('plains')*2.2&&count('forest')>14,'the woods are thin ('+count('forest').toFixed(1)+' trees against '+count('plains').toFixed(1)+')');
+      let t0=performance.now();mapFrameCache=null;landUnder=landOver=null;draw();let paint=performance.now()-t0;setZoom(3.2);return {bad,tracks,trees:count('forest').toFixed(0),mb:Math.round(RELIEF.bytes/1e6),paint:Math.round(paint)}});
+    await page.waitForTimeout(300);await saveShot(page,'art-campaign-land.png',problems);
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,[...new Set(res.bad)].slice(0,8).join(' | '));return res.tracks+' tracks, '+res.trees+' trees in a forest province, mountains '+res.mb+' MB, whole map painted in '+res.paint+' ms';
+  }finally{await ctx.close()}
+});
+
+// House art (ticket 15): troops march behind their lord, and a fight on the map is shown and then gone.
+check('campaign figures', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let a=S.armies.find(a=>a.commander==='Mark'),drawn=[],old=drawMapFigure;
+      drawMapFigure=(...v)=>{let ok=old(...v);if(ok)drawn.push({id:v[0],move:v[4],k:v[5]});return ok};
+      let j=neighbors(a.loc).find(j=>roadHas(a.loc,j));S.p[j].owner=0;a.mp=30;selectedArmy=a.id;march=true;sel=a.loc;setZoom(6);centerArmy(a.id);for(let t of formationTypes(a))rt3dLoad(mapTroopId(0,t),null);await hm.wait(1500);
+      // On the march: his troops walk behind him, stepping, and are gone once he arrives.
+      let c=geom.centers[j];q(marchToPoint(j,c.x,c.y),'the march did not start');for(let k=0;k<90&&marchAnimation;k++)await hm.wait(100);let walk=drawn.filter(d=>d.move==='walk');
+      q(walk.length>3&&new Set(walk.map(d=>d.k)).size>3,'no troops walk behind their lord ('+walk.length+')');drawn=[];mapFrameCache=null;draw();q(!drawn.length,'troops stay on the road after the march');
+      // A fight between two armies: blows first, then the beaten side falls, then nothing is left. The campaign itself is untouched.
+      let before=JSON.stringify(S);noteMapClash(0,NEUTRAL,a.loc,true);q(JSON.stringify(S)===before,'showing a fight changes the campaign');q(mapClashes.length===1&&mapClashes[0].a&&mapClashes[0].b&&mapClashes[0].a!==mapClashes[0].b,'the fight has no two figures');
+      let loser=mapClashes[0]?.b,winner=mapClashes[0]?.a;draw();for(let k=0;k<80&&mapClashes.length;k++)await hm.wait(100);q(!mapClashes.length,'the fight never ends');
+      q(drawn.some(d=>d.id===winner&&d.move==='attack')&&drawn.some(d=>d.id===loser&&d.move==='attack'),'nobody strikes');q(drawn.some(d=>d.id===loser&&d.move==='fall'&&d.k===5),'the beaten side does not fall');q(!drawn.some(d=>d.id===winner&&d.move==='fall'),'the winner falls');
+      // Far out, off the screen or with reduced motion nothing is kept, and a season of many fights keeps a short list.
+      setZoom(1.2);noteMapClash(0,NEUTRAL,a.loc,true);mapFrameCache=null;draw();q(!mapClashes.length,'a fight is kept while the whole realm is shown');for(let k=0;k<60;k++)noteMapClash(0,NEUTRAL,k%S.p.length,true);q(mapClashes.length<=24,'fights pile up: '+mapClashes.length);mapClashes=[];
+      drawMapFigure=old;return {bad,walk:walk.length}});
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));return 'troops drawn '+res.walk+' times on the march, a fight ends with the loser down';
   }finally{await ctx.close()}
 });
 

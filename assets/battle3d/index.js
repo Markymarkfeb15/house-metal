@@ -1,6 +1,6 @@
 // Written by tools/battle-art/bake.mjs. Battle picture sheets made from the 3D figures.
 globalThis.hmBattle3d={
- "v": "82063553",
+ "v": "9780348e",
  "lords": {
   "0:Mark": "lord-0-mark",
   "0:Hannah": "lord-0-hannah",
@@ -124,12 +124,20 @@ globalThis.hmBattle3d={
   "lord-9-gideon",
   "lord-9-marcus",
   "lord-9-theon",
+  "special-crimson",
+  "special-frost",
+  "special-metal",
+  "special-raven",
+  "special-thorn",
   "troop-archer-0",
   "troop-archer-1",
   "troop-archer-2",
   "troop-axeman-0",
   "troop-axeman-1",
   "troop-axeman-2",
+  "troop-cavalry-0",
+  "troop-cavalry-1",
+  "troop-cavalry-2",
   "troop-maceman-0",
   "troop-maceman-1",
   "troop-maceman-2",
