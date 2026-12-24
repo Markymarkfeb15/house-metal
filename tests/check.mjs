@@ -903,9 +903,9 @@ check('real-time battle flow', async () => {
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},info=[];let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),home=A.loc;
     const open=async i=>{A.loc=home;A.mp=9;A.supply=100;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(150);return S.tactical};
     const close=()=>{S.tactical=null;closeDialog('tactical')};
-    // The first outlaw camp next to Mark has an objective (relief): it is still fought in real time. A walled castle keeps the grid.
+    // The first outlaw camp next to Mark has an objective (relief): it is still fought in real time. So is a walled castle (ticket 23); a raid keeps the grid.
     let target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL),t=await open(target);info.push(S.p[target].name+': '+(t.mission?.kind||'none')+(t.castle?' castle '+t.castle:''));
-    let keep=t.castle;t.castle=2;q(!rtFieldBattle(t),'a walled castle would not keep the grid');t.castle=keep;
+    let keep=t.castle;t.castle=2;q(rtFieldBattle(t),'a walled castle is not fought in real time');t.castle=keep;let keepRaid=t.raid;t.raid=true;q(!rtFieldBattle(t),'a raid would not keep the grid');t.raid=keepRaid;
     q(rtFieldBattle(t),'the battle next to Mark does not go real-time (objective '+(t.mission?.kind)+')');renderTactical();await hm.wait(100);q(/Defeat the enemy army/.test(document.getElementById('battleObjectiveBrief')?.textContent||'')&&!/relief|round \d/i.test(document.getElementById('battleObjectiveBrief')?.textContent||''),'the objective line does not say the real-time win (it says '+(document.getElementById('battleObjectiveBrief')?.textContent||'nothing')+')');q(document.getElementById('rtField').hidden,'the battlefield showed during deployment');
     document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);let w=t.rt,el=document.getElementById('rtField');
     q(w&&t.rtLive&&!el.hidden&&getComputedStyle(el).display!=='none','Begin battle did not start the live battle');q(document.querySelector('#tactical .battleEndTurn').hidden,'the grid\u2019s end-turn button still shows');q(!bpWatch.running,'the grid\u2019s battle plan loop runs alongside');
@@ -1223,6 +1223,47 @@ check('real-time terrain', async () => {
     let bad=results.flatMap(r=>r.bad);expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
     return 'all four province terrains walked across by foot and cavalry without crossing deep water or solid scenery; hills, woodland and ford bonuses';
   }finally{await ctx.close()}
+});
+
+// ---------- Backlog #18, ticket 23. Sieges in real time ----------
+check('real-time siege', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},info=[];
+    const roster=list=>{let counts=unitNames.map(()=>0);for(let k of list)counts[k]+=unitSize[k];return counts};
+    const open=async(castle,engines,mine,seed)=>{S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=castle;A.mp=9;hm.fixtureRoster(A,roster(mine));S.battleSerial=seed;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(50);
+      let t=S.tactical;t.engines=engines;t.seed=seed;t.playerPlan=t.playerPlan||stewardPlan(t);return t};
+    const fight=(t,w)=>{let breachTick=null,inside=0,gates=rtStructures(w).filter(g=>g.kind==='gate');while(w.tick<3000&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);if(breachTick==null&&gates.some(g=>g.open))breachTick=w.tick;if(breachTick==null)inside+=w.units.filter(u=>u.side!==w.siege.side&&rtFieldOn(u)&&rtInside(w,u)).length}return {breachTick,inside,out:rtOutcome(w)}};
+    // A walled castle is fought in real time: the wall is solid along the grid's wall column, each gate has the grid's health, and nobody starts in the wall.
+    let t=await open(2,2,[0,0,1,1,6,0],5);q(rtFieldBattle(t),'a siege does not go real-time');q(/Break a gate/.test(scenarioMissionText(t)),'the siege objective line does not say to break a gate');
+    let w=rtWorldFrom(t);t.rt=w;t.rtLive=true;let gates=rtStructures(w).filter(g=>g.kind==='gate');
+    q(w.siege&&gates.length===gateRows(t).length&&gates.every(g=>g.hp===siegeGateHP(t,g.row)*RT_SIEGE.gateScale),'the gates do not match the grid\u2019s gates');
+    q(w.obstacles.filter(o=>o.kind==='wall').length>20&&w.obstacles.every(o=>o.kind!=='wall'||Math.abs(o.x-w.siege.x)<1e-6),'the wall is not a solid row along the wall column');
+    q(w.units.every(u=>(u.side===w.siege.side)===rtInside(w,u)),'someone starts on the wrong side of the wall');
+    q(!(w.decor||[]).some(o=>Math.abs(o.x-w.siege.x)<RT_SIEGE.clearWall),'scenery stands against the wall');
+    // Defenders inside the wall take less from attackers outside it.
+    let d0=w.units.find(u=>u.side===w.siege.side&&u.kind==='soldier'),a0=w.units.find(u=>u.side!==w.siege.side&&u.type===2);if(d0&&a0){let x=d0.x,full;d0.x=w.siege.x-w.siege.inside*3;full=rtHitDamage(w,null,a0,d0);d0.x=x;q(Math.abs(rtHitDamage(w,null,a0,d0)/full-RT_SIEGE.wallCover)<.02,'the wall gives defenders no cover')}
+    // With engines the attackers breach a gate and the battle ends; no attacker gets inside before the breach.
+    let r1=fight(t,w);info.push('engines: breach '+(r1.breachTick*RT_TICK).toFixed(0)+' s, end '+(w.tick*RT_TICK).toFixed(0)+' s');
+    q(r1.breachTick!=null,'rams and catapults never broke a gate');q(r1.out===0,'the attackers with engines did not win ('+r1.out+')');q(r1.inside===0,'an attacker got inside before a gate fell');
+    q(t.units.length&&(rtSoldiersBack(w,t),Object.values(t.gates).some(v=>v===0)),'the broken gate did not go back to the battle');
+    // Without engines and with one maceman the defenders hold: no gate falls and the attack fails.
+    t=await open(3,0,[0,0,0,0,6],6);w=rtWorldFrom(t);t.rt=w;t.rtLive=true;let r2=fight(t,w);info.push('no engines: '+(r2.out===1?'held':'fell')+' after '+(w.tick*RT_TICK).toFixed(0)+' s');
+    q(r2.breachTick==null&&r2.out===1,'without engines the castle fell ('+r2.breachTick+', '+r2.out+')');
+    // Macemen batter a gate 8 times as hard as other foot; a lord 4 times.
+    let g=rtStructures(w).find(g=>g.kind==='gate');if(g){g.open=false;g.hp=1000;let m=w.units.find(u=>u.side===0&&u.type===6)||w.units.find(u=>u.side===0);let foot={...m,id:'f',type:0,hp:50,state:'idle',cd:0,stats:[5,4,5,5],targetId:null},mace={...foot,id:'m',type:6};w.retreat=null;w.units=[foot,mace];for(let u of w.units){u.x=g.x-w.siege.inside*(g.r+u.r+.2);u.y=g.y}rtSiegeTick(w,t);
+      let hits=w.events.filter(e=>e.kind==='batter'&&e.id===g.id).slice(-2);q(hits.length===2&&Math.abs(hits.find(e=>e.by==='m').dmg/hits.find(e=>e.by==='f').dmg-RT_SIEGE.mace)<.01,'macemen do not batter harder')}
+    // A castle of level 4 has towers that shoot bolts.
+    t=await open(4,3,[0,0,1,5,6,6,2,2,3],7);w=rtWorldFrom(t);t.rt=w;t.rtLive=true;let towers=rtStructures(w).filter(g=>g.kind==='tower');q(towers.length>0&&towers.every(g=>g.bolt),'a level 4 castle has no bolt towers');
+    rtRun(w,300,t);q(w.events.some(e=>e.kind==='towerShot'),'the towers never shot');
+    // Drawn: walls, gates and towers, without changing the world.
+    t=await open(3,2,[0,0,1,1,6,5,0],9);w=rtPreview(t);w.paused=true;renderTactical();await hm.wait(150);let snap=JSON.stringify(w);rtCameraFit();let cam=rtCamState(t).cam;rtZoomAt(t,1.6,...(()=>{let c=rtToScreen(w.siege.x,w.H/2,cam);return [c.x,c.y]})());rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing the castle changed the world');
+    return {bad,info}});
+  await saveShot(page,'rt-siege.png',problems);
+  await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+  await ctx.close();console.log('    '+res.info.join('; '));
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+  return 'walls and gates from the grid, engines breach and win, no engines and one maceman hold, macemen batter harder, level 4 towers shoot bolts';
 });
 
 // ---------- Backlog #18, ticket 26. Auto-resolve on the real-time engine ----------
