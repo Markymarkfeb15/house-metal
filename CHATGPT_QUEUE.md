@@ -9,12 +9,9 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: READY
+## Status: WAITING
 
-Pull request 111 (ticket 27, Master Orrin's lessons, v0.106.34) needs a fix on its own branch `rt-27-lessons`, then a comment on pull request 59 as usual.
-
-- GitHub CI fails one check, `real-time lessons`: "Orrin stopped pointing at Read troop stats: Read these stats, then tap Read troop stats on the troop card. ... after 4 taps". Every other check passed.
-- Keep the version v0.106.34. Push new commits to the same branch (no new pull request).
+Nothing to do right now. Pull request 111 (ticket 27) is being checked after your fix; Claude merges it when GitHub CI passes. Ticket 29 (cleanup) comes next.
 
 ---
 
