@@ -170,14 +170,25 @@ Sparks on steel, dust from feet and hooves, spell light, fire, arrows that stick
 
 ## Ticket 12 (ChatGPT): battlefield scenery
 
-Branch `art-12-scenery`. Models in `assets/battle3d/models/scenery/`, no skeleton, origin on the ground at the centre, in metres:
+Branch `art-12-scenery`. Models in `assets/battle3d/models/scenery/`, no skeleton, origin on the ground at the centre, y up, in metres. The model checker is for people, so skip it here.
 
-- **Trees:** four broadleaf, three pine, two dead, two bushes. Rocks: four.
-- **Places:** outlaw tent, campfire, stake fence, farmhouse, haystack, well, broken wall, stone cairn.
-- **Castle:** wall section (2 m wide, repeats without a seam), oak gate closed, gate broken, round tower.
-- **Siege engines:** catapult, ram and scorpion, each with `Idle`, `Walk` (rolling) and `Attack` clips.
+| Files | What | Size |
+| --- | --- | --- |
+| `tree-oak-1` to `tree-oak-4` | broadleaf trees, each a different outline | 6 to 9 m tall |
+| `tree-pine-1` to `tree-pine-3` | pines | 7 to 11 m tall |
+| `tree-dead-1`, `tree-dead-2` | bare trees | 5 to 7 m tall |
+| `bush-1`, `bush-2` | bushes | 1 to 1.6 m tall |
+| `rock-1` to `rock-4` | grey boulders, one flat, one tall, two groups | 0.8 to 2.5 m wide |
+| `tent`, `campfire`, `stake-fence` | outlaw camp; the fence is 3 m long and repeats | tent 3 m wide |
+| `farmhouse`, `haystack`, `well`, `cairn`, `broken-wall` | places on the field | farmhouse 7 m wide |
+| `wall`, `gate-closed`, `gate-broken`, `tower` | castle wall 2 m wide that repeats without a seam, 5 m tall; gates 4 m wide; round tower 8 m tall | as said |
+| `catapult`, `ram`, `scorpion` | siege engines with the clips `Idle`, `Walk` (wheels turning) and `Attack` | catapult 4 m long |
 
-Done when: all load, sit flat on the ground and read clearly at the game's camera angle.
+- Leaves of trees and bushes use a material whose name starts with `Leaf`, in a middle green. The game turns it to autumn or snow colours. Flags and tent stripes use `House` materials.
+- At most 12,000 triangles and 400 KB each; farmhouse, castle parts and engines 30,000 and 900 KB.
+- Leaves as solid clumps, not flat cards with see-through edges.
+
+Done when: all load, sit flat on the ground at y = 0, and one picture at 37 degrees shows them beside one of your foot soldiers.
 
 ## Ticket 13 (Claude): campaign land, mountains, forests and sea
 
@@ -185,7 +196,38 @@ Mountains without the blocky edges, fuller forests, farmland and seasons, soft c
 
 ## Ticket 14 (ChatGPT): campaign castles and towns for every house
 
-Branch `art-14-castles`. One castle per house and three sizes of town, drawn in each house's own building style (the `houseArchitecture` table), as pictures made from 3D at the campaign map's angle. Claude writes the exact file list and sizes here before this ticket is READY.
+Branch `art-14-castles`. Models in `assets/battle3d/models/castles/`, no skeleton, origin on the ground at the centre, y up, gate toward +z, in metres. Claude photographs them once at the campaign map's angle and puts them in.
+
+**Castles, one per house, 16 files.** Each stands in a square of 30 by 26 m, at most 26 m tall.
+
+| File | House | Building style |
+| --- | --- | --- |
+| `castle-metal` | Metal | iron citadel, square towers with battlements, blue-grey stone |
+| `castle-crimson` | Crimson | tall red spires, warm sandstone |
+| `castle-raven` | Raven | narrow black keeps with steep roofs, a rookery on top |
+| `castle-frost` | Frost | long gabled halls in pale stone, blue slate roofs |
+| `castle-thorn` | Thorn | timber hold on a stone foot, green shingles, growing ivy |
+| `castle-sun` | Sun | golden domes, honey-coloured walls |
+| `castle-dragon` | Dragon | ember towers with brass caps, a brazier on the highest |
+| `castle-moon` | Moon | white sanctuary with silver domes and arches |
+| `castle-wolf` | Wolf | timber longhouses inside a palisade, carved gable ends |
+| `castle-crown` | Crown | royal palace, pale ashlar, corner turrets, a great gatehouse |
+| `castle-stone` | Stone | ivory coastal bastion, low thick round towers, green roofs |
+| `castle-char` | Char | black basalt with dark red pointed roofs |
+| `castle-ashborne` | Ashborne | charcoal shadow keep, burnt-orange roofs |
+| `castle-vein` | Vein | slate hall with copper roofs and a mine wheel |
+| `castle-shade` | Shade | olive stone keep with a bronze gate |
+| `castle-free` | no house | plain wooden motte and palisade |
+
+- Every castle grows. Put its parts in three groups named `Stage1`, `Stage2` and `Stage3`. `Stage1` is a keep, a gate and a low wall. `Stage2` adds full walls and corner towers. `Stage3` adds the great towers and banners. Claude shows 1, then 1 and 2, then all three.
+- Paint each in its own house's colours. Only banners and flags use a `House` material, because a captured castle flies its new owner's flag.
+
+**Towns, 21 files:** `town-<style>-<size>`, with the styles `battlement`, `spire`, `steep`, `gabled`, `timber`, `dome` and `coast`, and the sizes `1` (4 to 5 houses), `2` (8 to 10 houses and a chapel or market) and `3` (14 to 16 houses, a market square and a low wall). Size 1 fits in 14 by 12 m, 2 in 20 by 17 m, 3 in 26 by 22 m. Roofs use a material that starts with `House`, in light neutral grey, so the owner's colour shows from far away.
+
+- At most 60,000 triangles and 1.5 MB for a castle, 40,000 and 900 KB for a town.
+- On a phone a castle is about 60 to 120 pixels wide. Big plain shapes, thick battlements, roofs that contrast with the walls. No ground plate and no trees; the map has its own.
+
+Done when: all load, sit flat at y = 0, and pictures at 37 degrees show all 16 castles at stage 3, one castle at each stage, and the 21 towns, once large and once at 90 pixels.
 
 ## Ticket 15 (Claude): campaign figures and speed
 
@@ -193,7 +235,13 @@ Figures on the campaign map walk along the painted roads, a little slower than b
 
 ## Ticket 16 (ChatGPT): brigands, officers and outlaw chiefs in 3D
 
-Branch `art-16-outlaws`. The characters who still have no model: five outlaw chiefs (one for each region: Northern, Woodland, Coastal, Mountain, Lowland), a set of six brigand soldiers, and two officers (a man and a woman) with `House` materials. Claude writes the exact file list here before this ticket is READY.
+Branch `art-16-outlaws`. The people who still have no model, in `assets/battle3d/models/outlaws/`, to the model spec above, with your existing rig.
+
+- **Five outlaw chiefs**, bigger than their men (1.9 m), each with his own weapon, painted in fixed colours with no `House` materials: `chief-northern` (bear fur, two-handed axe), `chief-woodland` (green rags, antlers, longbow), `chief-coastal` (sea coat, headscarf, cutlass and hook), `chief-mountain` (mining leathers, iron maul), `chief-lowland` (stolen knight's armor that doesn't match, longsword).
+- **Seven brigands**, patched leather, hoods and odd pieces of armor, no two alike: `brigand-sword`, `brigand-spear`, `brigand-bow`, `brigand-rider` (your cavalry horse and its five clips, a rough blanket, no barding), `brigand-hedgemage`, `brigand-axe`, `brigand-mace`. Hoods and sashes use a `House` material, because each region's outlaws wear their own colour.
+- **Two officers** who serve any house: `officer-man` and `officer-woman`, half armor, short cloak, open helmet or bare head, with `House` materials on the cloak and tabard. Each carries six weapons, one mesh for each, named `WeaponSword`, `WeaponSpear`, `WeaponBow`, `WeaponStaff`, `WeaponAxe` and `WeaponMace`, all fixed to `RightHand`. Claude shows one at a time. No likeness of a real person.
+
+Done when: each passes `node tools/battle-art/check-model.mjs <file>`, and pictures show each beside one of your ordinary soldiers.
 
 ## Merging
 
