@@ -1,7 +1,7 @@
-# Detailed, animated campaign lords (House Metal)
+# Detailed, animated campaign lords
 
 This implementation replaces the campaign figurine rendering for Mark, Hannah,
-Reuben and Braxton at 350% zoom or higher. The world map, flags, select/drag
+Reuben, Braxton, Tyler, Vorrak Ironskull, Nyra and Garrick at 350% zoom or higher. The world map, flags, select/drag
 hit regions, fog of war, pathfinding, saves, other lords, and tactical battles
 still belong to the existing game. Fit/overview and unavailable WebGL use the
 original figures; the Map Settings **3D lords off** control restores the old
@@ -12,7 +12,7 @@ materials and House Metal details. The existing map march and free-lord travel
 positions drive real skeletal animation, with foot-ground correction. A single
 lazy WebGL renderer provides local map lighting and cast shadows, then composites
 at the existing ground anchor. It caches small renders and loads visible
-figures sequentially. Idle animation is throttled at close zoom and stops under
+figures sequentially. Canonical house ID and full lord name identify each asset. Idle animation is throttled at close zoom and stops under
 load, in battles, in a hidden tab, or with reduced motion enabled. The existing
 canvas remains the interaction surface; no second canvas captures taps.
 
@@ -24,10 +24,21 @@ References: [Vibe Assets character](https://vibeassets.io/a/9h7odik5fl),
 [Vibe Assets rig](https://vibeassets.io/a/zpepqtthci), and CC0 mint.gg
 Elf Mage / Realistic Young Woman references. No source photographs are shipped.
 
-The mobile GLBs are Meshopt-compressed, simplified on a bounded geometric error
-budget and retain their textures/bone animations. All four combined total
-approximately 9 MB instead of 45 MB unoptimized. Each figure loads only when
-seen at detailed zoom. Three.js (MIT) and meshoptimizer (MIT) are bundled locally
+The mobile GLBs retain Meshopt compression, textures and native animations.
+The original four House Metal assets total ~9 MB; Char's four add ~6 MB.
+The small manifest.js is separate from the lazy WebGL bundle. Add a row only
+with its real verified GLB, keyed canonical house ID + exact full name; new
+assets live under models/<house>/<lord>.glb, and Metal's four paths are unchanged.
+Use height (full rest bounding-box meters, including gear) or the verified
+source-to-mobile scaleFactor. Bump the manifest query version for new rows.
+
+A viewport admits at most six unique models. Global LRU bounds are six models
+and 128 MiB of estimated GPU geometry/decoded textures, plus 48 stamped canvases
+and 8 MiB of pixels. Only one additional load may be in flight. Pans replace the
+queue, obsolete completed loads are disposed, and crowded views keep legacy
+markers instead of thrashing. Eviction disposes geometry, material, texture,
+skeleton, ImageBitmap and frame resources; 3D-off releases residents and queued
+loads. Estimates are not process RSS or a physical iPhone benchmark. Three.js (MIT) and meshoptimizer (MIT) are bundled locally
 with their licenses; no CDN, paid service, or runtime build dependency.
 
 To rebuild the renderer from its source (in a temporary build directory or
@@ -37,7 +48,7 @@ npm install --no-save three@0.188.0 esbuild@0.28.2
 npx esbuild assets/campaign3d/renderer.source.js --bundle --format=esm --minify --legal-comments=inline --outfile=assets/campaign3d/renderer.js
 ```
 
-Safety check: `ONLY='animated campaign House Metal lords' npm run check`.
+Safety checks: `ONLY='campaign 3D canonical manifest,campaign 3D Metal and Char lazy residency,animated campaign House Metal lords' npm run check`.
 The check uses the actual game entry point and verifies loading, grounded
 animation, all four appearances, retained hit markers, and the fallback switch
 without mutating the campaign state. Physical iPhone performance remains a
