@@ -4606,8 +4606,8 @@ check('Ashenhold western ridge and haunted groves', async () => {
     let peak=0,offshore=0;
     const reports=[];
     for(const step of [1.5,.9,.62]){
-      const mesh=ashborneRidgeMesh(step);expect(mesh.length>100,'missing ridge mesh at '+step);
-      for(const f of mesh)for(const v of f.v){peak=Math.max(peak,v.z);if(v.z>1&&(!pointInPoly(v.x,v.y,poly)||!pointInPoly(v.x,v.y-v.z*.60,poly)))offshore++}
+      const grid=reliefGrid(ASHBORNE_RIDGE_BOUNDS,step,ashborneRidgeHeight),mesh=[...grid.z].map((z,k)=>({z,x:grid.x0+(grid.x1-grid.x0)*(k%(grid.nx+1))/grid.nx,y:grid.y0+(grid.y1-grid.y0)*Math.floor(k/(grid.nx+1))/grid.ny}));expect(mesh.filter(v=>v.z>.075).length>100,'missing ridge heights at '+step);
+      for(const v of mesh){peak=Math.max(peak,v.z);if(v.z>1&&(!pointInPoly(v.x,v.y,poly)||!pointInPoly(v.x,v.y-v.z*.60,poly)))offshore++}
       reports.push(mesh.length);
     }
     expect(peak>20&&peak<45,'ridge height not distinct from the volcano');
@@ -5144,6 +5144,30 @@ check('battle effects', async () => {
       w.events=[{kind:'hit',id:foe.id,by:sw.id,how:'melee',dmg:5,tick:999},{kind:'hit',id:foe.id,by:bow.id,how:'shot',dmg:5,tick:960},{kind:'stone',by:'x',x:47,y:34,tick:960},{kind:'hit',id:sp.id,by:mage.id,how:'fire',dmg:5,tick:998}];rtDrawFrame(t,1);return {bad}});
     await saveShot(page,'art-effects.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));return 'sparks, embers, craters, arrows in men, dust, stars, briars and spreading blood; the battle is unchanged';
+  }finally{await ctx.close()}
+});
+
+check('campaign land', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};await hm.wait(300);
+      // Mountains: painted once and kept, within a set amount of memory, with a soft foot instead of straight mesh edges, and as high as the rules' own heights say.
+      let i=S.p.findIndex((p,i)=>p.terrain==='mountain'&&mountainRelief(i).peaks.length>1),mesh=mountainRelief(i),pic=reliefPicture('test',4,mesh.grid,f=>ridgeColor(f,[140,140,136],false,[120,132,98])),d=pic.cv.getContext('2d').getImageData(0,0,pic.cv.width,pic.cv.height).data,solid=0,soft=0;for(let k=3;k<d.length;k+=4){if(d[k]===255)solid++;else if(d[k]>8)soft++}
+      q(solid>400,'the mountain is not painted ('+solid+')');q(soft>solid*.04,'the mountain has a hard edge ('+soft+' soft of '+solid+')');q(reliefPicture('test',4,mesh.grid,()=>[0,0,0])===pic,'a mountain is painted twice');
+      let tones=new Set();for(let k=0;k<d.length;k+=4)if(d[k+3]===255)tones.add(d[k]>>2);q(tones.size>16,'the rock has only '+tones.size+' tones');
+      for(let z of [1.2,3.2,5,11]){setZoom(z);await hm.wait(150);mapFrameCache=null;draw()}q(RELIEF.bytes<=RELIEF.most+6e6,'the mountain pictures take '+Math.round(RELIEF.bytes/1e6)+' MB');
+      // Every pair of land neighbours has a road or a track that runs from one town to the other over their own land.
+      let net=mergedRoadGeometry(),tracks=0;for(let a=0;a<S.p.length;a++)for(let b of neighbors(a)){if(b<=a||seaCrossing(a,b))continue;let k=passEdgeKey(a,b),pts=net.routes.get(k)||net.tracks.get(k);if(!pts){if(geom.edges.some(e=>e.owners.includes(a)&&e.owners.includes(b)))q(false,'no way from '+a+' to '+b);continue}if(!net.routes.has(k)){tracks++;q(!roadHas(a,b),'a track counts as a road');}
+        q(Math.hypot(pts[0].x-geom.centers[a].x,pts[0].y-geom.centers[a].y)<.1&&Math.hypot(pts[pts.length-1].x-geom.centers[b].x,pts[pts.length-1].y-geom.centers[b].y)<.1,'the way '+a+' to '+b+' does not join the towns')}
+      q(tracks>50,'only '+tracks+' tracks');for(let l of net.trackLines){let off=l.pts.filter(p=>!pointInPoly(p.x,p.y,geom.polys[l.i])).length;q(off<=Math.max(2,l.pts.length*.12),'a track in '+S.p[l.i].name+' leaves its land ('+off+' of '+l.pts.length+')')}
+      // The painted tiles repeat without a seam: the step across the edge is no bigger than any other.
+      let seam=cv=>{let g=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,n=cv.width,step=(x0,x1)=>{let t=0;for(let y=0;y<n;y++)t+=Math.abs(g[(y*n+x0)*4+3]-g[(y*n+x1)*4+3]);return t/n};let inner=0;for(let x=8;x<n-8;x+=16)inner=Math.max(inner,step(x,x+1));return step(n-1,0)<=inner*1.6+1};q(swellTile&&seam(swellTile),'the waves show a seam');q(groundRollTile&&seam(groundRollTile),'the ground shows a seam');
+      // Woods: a forest province carries clearly more trees than a plain one, and none stands on a road.
+      setZoom(5);await hm.wait(200);let count=t=>{let n=0,k=0;for(let [key,v] of woodlandLayoutCache){let a=key.split(':');if(a[1]===t){n+=v.length;k++}}return k?n/k:0};setZoom(1.2);mapFrameCache=null;landOver=null;draw();q(count('forest')>count('plains')*2.2&&count('forest')>14,'the woods are thin ('+count('forest').toFixed(1)+' trees against '+count('plains').toFixed(1)+')');
+      let t0=performance.now();mapFrameCache=null;landUnder=landOver=null;draw();let paint=performance.now()-t0;setZoom(3.2);return {bad,tracks,trees:count('forest').toFixed(0),mb:Math.round(RELIEF.bytes/1e6),paint:Math.round(paint)}});
+    await page.waitForTimeout(300);await saveShot(page,'art-campaign-land.png',problems);
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,[...new Set(res.bad)].slice(0,8).join(' | '));return res.tracks+' tracks, '+res.trees+' trees in a forest province, mountains '+res.mb+' MB, whole map painted in '+res.paint+' ms';
   }finally{await ctx.close()}
 });
 
