@@ -9,25 +9,26 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: WAITING
+## Status: READY
 
-All eight of ChatGPT's House art tickets are delivered. There is nothing to do right now. Don't start anything.
+**The job:** open ART_FIXES.md on main of Markymarkfeb15/house-metal and do art fix 2. When its pull request is open, go straight on to the next one in this order, without waiting for a review.
 
---- | --- | --- | --- |
-| 1 | 8 | `art-08-special-b` | special units `sun`, `dragon`, `moon`, `wolf`, `crown` |
-| 2 | 10 | `art-10-special-c` | special units `stone`, `char`, `ashborne`, `vein`, `shade` |
-| 3 | 12 | `art-12-scenery` | battlefield trees, rocks, camp, castle parts and siege engines |
-| 4 | 14 | `art-14-castles` | 16 castles and 21 towns for the campaign map |
-| 5 | 16 | `art-16-outlaws` | outlaw chiefs, brigands and officers |
+| Order | Art fix | Branch | What |
+| --- | --- | --- | --- |
+| 1 | 2 | `art-fix-02-lords-a` | lords of houses 0 to 4 and the men in black plate |
+| 2 | 4 | `art-fix-04-lords-b` | the twelve women lords |
+| 3 | 6 | `art-fix-06-lords-c` | men lords of houses 5 to 14 |
+| 4 | 8 | `art-fix-08-outlaws` | outlaws, officers and the Royal Blade |
 
-- Start each branch from the latest `house-art` and open one pull request for each ticket into `house-art`.
-- Reuse your cavalry horse and its five clips for the Golden Cataphract (8) and the brigand rider (16).
-- When a pull request is open, comment on pull request 59, for example "Art ticket 8 is ready: PR <number>". Then start the next one.
+- Start each branch from the latest `art-fixes` and open one pull request for each into `art-fixes`.
+- Pictures of every fault are on that branch, in `tools/battle-art/faults/`. Look at your own figures with `tools/battle-art/look.mjs` before you open the pull request.
+- When a pull request is open, comment on pull request 59, for example "Art fix 2 is ready: PR <number>". Then start the next one.
 
 ---
 
 ## Done
 
+- Dec 24: new series "Art fixes" (ART_FIXES.md), from Mark's request to find every mistake in the art. Art fixes 2, 4, 6 and 8 are READY. House art v0.111.0 is in main.
 - Dec 24: art tickets 8 (PR 126), 10 (PR 128), 12 (PR 131), 14 (PR 132) and 16 (PR 133) reviewed; every model passed with no fix needed. Special units are merged into house-art and the rest merges with Claude's PR that puts them into the game. The House art series is complete on ChatGPT's side.
 - Dec 24: art ticket 6 (PR 123, first five special units) reviewed: every model is good and already fights in battle, with no fix needed; it merges when its checks finish. Tickets 8, 10, 12, 14 and 16 are READY, in that order.
 - Dec 24: art ticket 4 (PR 120, cavalry) merged into house-art, with no fix needed. Claude's tickets 1, 3, 5, 7 and 9 are merged too; 11 and 13 are in checks. Ticket 6 is READY.
