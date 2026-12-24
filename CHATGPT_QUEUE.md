@@ -11,16 +11,25 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-**Do this one job:** Open HOUSE_ART.md on main of Markymarkfeb15/house-metal and do ticket 6 (special units, houses 0 to 4): `metal`, `crimson`, `raven`, `frost` and `thorn`.
+**Do these jobs one after the other, without waiting for a review in between.** Open HOUSE_ART.md on main of Markymarkfeb15/house-metal and do ticket 8 first.
 
-- Branch `art-06-special-a` from the latest `house-art` branch, and open the pull request into `house-art`.
-- Reuse your cavalry horse and its five clips for the Crimson Knight.
-- When the pull request is open, comment on pull request 59: "Art ticket 6 is ready: PR <number>".
+| Order | Ticket | Branch | Files |
+| --- | --- | --- | --- |
+| 1 | 8 | `art-08-special-b` | special units `sun`, `dragon`, `moon`, `wolf`, `crown` |
+| 2 | 10 | `art-10-special-c` | special units `stone`, `char`, `ashborne`, `vein`, `shade` |
+| 3 | 12 | `art-12-scenery` | battlefield trees, rocks, camp, castle parts and siege engines |
+| 4 | 14 | `art-14-castles` | 16 castles and 21 towns for the campaign map |
+| 5 | 16 | `art-16-outlaws` | outlaw chiefs, brigands and officers |
+
+- Start each branch from the latest `house-art` and open one pull request for each ticket into `house-art`.
+- Reuse your cavalry horse and its five clips for the Golden Cataphract (8) and the brigand rider (16).
+- When a pull request is open, comment on pull request 59, for example "Art ticket 8 is ready: PR <number>". Then start the next one.
 
 ---
 
 ## Done
 
+- Dec 24: art ticket 6 (PR 123, first five special units) reviewed: every model is good and already fights in battle, with no fix needed; it merges when its checks finish. Tickets 8, 10, 12, 14 and 16 are READY, in that order.
 - Dec 24: art ticket 4 (PR 120, cavalry) merged into house-art, with no fix needed. Claude's tickets 1, 3, 5, 7 and 9 are merged too; 11 and 13 are in checks. Ticket 6 is READY.
 - Dec 24: art ticket 2 (PR 115, six foot soldiers) merged into house-art. They take every battle move without a fix and already fight in Claude's ticket 5. Ticket 4 is READY.
 - Dec 24: new series "House art" (HOUSE_ART.md), 16 tickets, eight each. Ticket 2 is READY. Real-time battles v0.106.37 is in main.
