@@ -31,6 +31,26 @@ Native synchronized clips: `Idle` 1.8667s, `Walk` 0.92s canter (both looping), `
 
 ![Cavalry front, side, rear, 64-pixel proof, tiers, canter, attack and settled death pose](previews/ticket-04-cavalry.webp)
 
+## Ticket 10: final five house-specific elite units
+
+| Model | Role / fixed house accent | Bytes | Scene triangles |
+| --- | --- | ---: | ---: |
+| `models/special/stone.glb` | Stoneward Archer: stone-studded pauldrons, brimmed helm, thick bow and back shield, #416b47 | 376512 | 22858 |
+| `models/special/char.glb` | Cinder Maul: dark mail, red back standard, glowing ember maul and two-hand pose, #611d31 | 445792 | 30776 |
+| `models/special/ashborne.glb` | Shadowblade: charcoal hood, layered wrapped face, orange sash and two short curved blades, #b95a20 | 410680 | 33142 |
+| `models/special/vein.glb` | Copperhand: blue-grey coat, copper plates, collar gem, nonfunctional fantasy crossbow visual, #4a6378 | 408464 | 28026 |
+| `models/special/shade.glb` | Iron Fist Brawler: olive wraps, iron gauntlets, bare shaved-sides head, no held weapon, #6e7034 | 326388 | 23104 |
+
+All original generic fantasy artwork based on the previously authored ordinary troop sculpts and matching original additions. Fixed colors, no `House*` material or `Tier*` node, no raster textures, Meshopt compressed. Same CC0-derived shared project rig and previous Vibe Assets attribution; no old Mark renderable geometry, portrait or real-person likeness, no other game art or external geometry. All decorative props are fictional visual geometry, not physical mechanisms. Stone back shield follows Spine01; hold props on RightHand, second blade on LeftHand. Char and Shade retain exact shared local rest transforms and original locomotion, with authored arm rotations for two-handed carry and forward unarmed guard respectively.
+
+Official model checker and actual WebGL animation verification passed. Dense samples per clip keep soles near the floor; Crown-to-sole heights 1.75–1.85m. Char support hand stays within 0.881mm of its visual grip through 127 sampled phases. Ashborne exact native Idle/Walk, 98 poses with no visual blade/body intersection. Stone and Vein 516 sampled poses each with no conservative prop/torso overlap. Shade has an animated unarmed guard. Three-angle and 64px comparisons; no browser errors. No gameplay/baking/integration changes or physical iPhone testing.
+
+![Stoneward and Copperhand compared to ordinary troops](previews/ticket-10-stone-vein.webp)
+
+![Cinder Maul and Iron Fist compared to ordinary troops](previews/ticket-10-char-shade.webp)
+
+![Ashborne Shadowblade and ordinary swordsman](previews/ticket-10-ashborne.webp)
+
 ## Ticket 6: first five house-specific elite units
 
 | Model | Role / fixed house accent | Bytes | Scene triangles |
