@@ -56,6 +56,10 @@ export async function bake(fig){if(!renderer)setup();
  let moves={};cells.forEach((c,i)=>{(moves[c.move]??=[i/DIRS.length,0])[1]++});for(let m in moves)moves[m][1]/=DIRS.length;
  let tall=headTop*Math.cos(TILT)*PPM;
  return {json:{v:1,ppm:PPM,dirs:DIRS.length,w:W,h:H,tall:Math.round(tall),moves,frames:cells.map(c=>[c.x,c.y,c.w,c.h,Math.round(ox-c.x0),Math.round(oy-c.y0)])},image:await toB64(sheet(c=>c.img),.84),mask:fig.mask?await toB64(sheet(c=>c.mask),.7):null}}
+// The models' leaves are smooth clumps. Many small dabs in the clump's own light and shade make them read as leaves, like the painted ground.
+function leafy(img,mask,g){let M=mask.data,D=img.data,at=[];for(let i=0;i<px*px;i++)if(M[i*4+1]>128&&D[i*4+3]>128)at.push(i);if(!at.length)return [img,mask];let seed=7,rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647},R=PPM*.13,dabs=[];
+ for(let k=0;k<at.length/(R*1.1);k++){let i=at[Math.floor(rnd()*at.length)],q=.74+rnd()*.5;dabs.push([i%px+(rnd()-.5)*R,Math.floor(i/px)+(rnd()-.5)*R,R*(.7+rnd()*.7),rnd()*3.1,[0,1,2].map(c=>Math.min(255,Math.round(D[i*4+c]*q)))])}
+ let paint=(d,c)=>{g.putImageData(d,0,0);for(let [x,y,r,a,col] of dabs){g.fillStyle=c||'rgb('+col.join(',')+')';g.beginPath();g.ellipse(x,y,r,r*.55,a,0,6.3);g.fill()}return g.getImageData(0,0,px,px)};return [paint(img),paint(mask,'#0f0')]}
 // Buildings, trees and engines stand still: one picture for each view, all views of a set on one sheet. The mask says what the game may recolour:
 // red for the owner's colour (materials named House...), green for leaves (Leaf...).
 export async function bakeStill(set){if(!renderer)setup();PPM=set.ppm;let cells=[];
@@ -67,7 +71,7 @@ export async function bakeStill(set){if(!renderer)setup();PPM=set.ppm;let cells=
   let snap=()=>{renderer.render(scene,camera);g.clearRect(0,0,px,px);g.drawImage(renderer.domElement,0,0,px,px);return g.getImageData(0,0,px,px)},flat=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,toneMapped:false}),red=flat(0xff0000),green=flat(0x00ff00),black=flat(0),paint=m=>/^House/.test(m?.name||'')?red:/^Leaf/.test(m?.name||'')?green:black,mixer=new THREE.AnimationMixer(o);
   for(let v of fig.views){turn.rotation.y=(v.turn||0)*Math.PI/180;if(v.stage)o.traverse(n=>{let m=/^Stage(\d)/.exec(n.name||'');if(m)n.visible=+m[1]<=v.stage});
    if(v.clip){let c=gltf.animations.find(a=>a.name===v.clip);if(!c)throw Error(fig.id+' has no '+v.clip+' clip');mixer.stopAllAction();mixer.clipAction(c).play();mixer.setTime(c.duration*Math.min(.995,v.at))}
-   turn.updateMatrixWorld(true);let img=edge(tidy(lift(snap(),set.rich||1.15),.0008)),keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(paint):paint(m.material)});let mask=snap();mats.forEach((m,i)=>{m.material=keep[i]});
+   turn.updateMatrixWorld(true);let img=tidy(lift(snap(),set.rich||1.15),.0008),keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(paint):paint(m.material)});let mask=snap();mats.forEach((m,i)=>{m.material=keep[i]});[img,mask]=leafy(img,mask,g);edge(img);
    let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
    if(x1<0)throw Error(fig.id+' draws nothing');if(!x0||!y0||x1===px-1||y1===px-1)console.log('EDGE '+fig.id+' '+v.name);cells.push({name:v.name,x0,y0,w:x1-x0+1,h:y1-y0+1,img,mask,ox,oy})}
   scene.remove(turn);dispose(o)}

@@ -4,7 +4,7 @@ const DIR='assets/battle3d/models/',HOUSES=['metal','crimson','raven','frost','t
 export const TOWN_STYLES=['battlement','spire','steep','gabled','timber','dome','coast'];
 const FIELD={trees:/^(tree|bush|rock)-/,places:/^(tent|campfire|stake-fence|farmhouse|haystack|well|cairn|broken-wall)$/,siege:/^(wall|gate-closed|gate-broken|tower)$/};
 export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f)),sets=[],field=have('scenery')?fs.readdirSync(path.join(root,DIR+'scenery')).filter(f=>f.endsWith('.glb')).map(f=>f.slice(0,-4)).sort():[],one=n=>({id:n,file:DIR+'scenery/'+n+'.glb'});
- for(let [k,test] of Object.entries(FIELD)){let files=field.filter(n=>test.test(n)).map(n=>({...one(n),views:[{name:n}]}));if(files.length)sets.push({id:'field-'+k,ppm:k==='trees'?34:30,files})}
+ for(let [k,test] of Object.entries(FIELD)){let files=field.filter(n=>test.test(n)).map(n=>({...one(n),views:k==='siege'?[{name:n},{name:n+'-side',turn:90}]:[{name:n}]}));if(files.length)sets.push({id:'field-'+k,ppm:k==='trees'?34:30,files})}
  // Engines roll in five directions like a man, with one picture at rest, four of turning wheels and four of the shot.
  for(let n of ['catapult','ram','scorpion'])if(field.includes(n)){let views=[];for(let d=0;d<5;d++){let turn=d*45;views.push({name:'idle-0-'+d,turn,clip:'Idle',at:0});for(let k=0;k<4;k++)views.push({name:'walk-'+k+'-'+d,turn,clip:'Walk',at:(k+.01)/4});for(let k=0;k<4;k++)views.push({name:'attack-'+k+'-'+d,turn,clip:'Attack',at:[.05,.35,.6,.9][k]})}sets.push({id:'engine-'+n,ppm:34,files:[{...one(n),views}]})}
  for(let h of HOUSES){let f='castles/castle-'+h+'.glb';if(have(f))sets.push({id:'castle-'+h,ppm:11,files:[{id:'castle-'+h,file:DIR+f,views:[1,2,3].map(stage=>({name:String(stage),stage}))}]})}
