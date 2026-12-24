@@ -15,6 +15,41 @@ House Art ticket 2 provides the six ordinary foot troops. These are source GLBs 
 
 All six figures use newly authored procedural anatomy (generic fictional, not based on any real person), clothing, armory variants, ornaments and equipment geometry and original neutral materials. No third-party game art, source portrait or facial texture, old Mark mesh, external textures or raster textures are included. The only reused source is the existing project-owned `assets/campaign3d/mark.glb` skeleton and Idle/Walk animation keyframes, with a small per-clip vertical grounding adjustment. Its CC0-derived reference sources are listed in `assets/campaign3d/README.md`: [Vibe Assets character](https://vibeassets.io/a/9h7odik5fl) and [Vibe Assets rig](https://vibeassets.io/a/zpepqtthci). Each of the six is Meshopt-compressed, contains the 24 shared joints with matching names/rest transforms, and is under 2 MB and 45,000 triangles including inactive armor tiers. No additional external models or textures were used.
 
+## Ticket 16: outlaw chiefs, brigands and officers
+
+All fourteen original generic fantasy character models are under `models/outlaws/`. Five chiefs have distinct fixed regional colors, never House materials, and approximately 1.9m crown height. Seven brigands wear ragged, mismatched leathers/armor; their neutral `House*` hood/sash materials accept regional colors. Officers wear half armor with House-tinted short cloak and tabard.
+
+| Model | Bytes | Scene triangles | Description |
+| --- | ---: | ---: | --- |
+| `chief-northern.glb` | 520728 | 31144 | Northern chief: fur mantle, long visual axe |
+| `chief-woodland.glb` | 398848 | 24124 | Woodland chief: ragged green hood, antlers, longbow |
+| `chief-coastal.glb` | 318468 | 19668 | Coastal chief: sea coat, headscarf, cutlass and hook |
+| `chief-mountain.glb` | 290688 | 16788 | Mountain chief: mining leathers and maul |
+| `chief-lowland.glb` | 293072 | 27130 | Lowland chief: mismatched reclaimed knight armor and longsword |
+| `brigand-sword.glb` | 275820 | 24386 | Brigand swordsman: patchwork leathers |
+| `brigand-spear.glb` | 276300 | 24098 | Brigand spearman: patched hood and scavenged plates |
+| `brigand-bow.glb` | 321844 | 20464 | Brigand archer: leather repairs and salvaged shoulder plate |
+| `brigand-rider.glb` | 733820 | 69422 | Mounted brigand: rough blanket, horse without barding |
+| `brigand-hedgemage.glb` | 348860 | 22958 | Hedgemage: patched robes, salvage plate, crystal staff |
+| `brigand-axe.glb` | 315872 | 18716 | Brigand axeman: asymmetrical reclaimed plates, brown leather |
+| `brigand-mace.glb` | 331940 | 19540 | Brigand maceman: ragged mantle and salvaged armor |
+| `officer-man.glb` | 329076 | 21574 | Male officer: fitted open helm, short cloak, half armor |
+| `officer-woman.glb` | 333620 | 22106 | Female officer: bare head, short cloak, half armor |
+
+All visible geometry and materials are original fantasy art derived from the earlier generic infantry/cavalry and elite models. The only external-source component reused is the previously attributed CC0-derived shared Mark rig/locomotion (sources above); no photographs, real-person likenesses, game art or other external textures/models. All fourteen are Meshopt-compressed with no raster textures. Foot characters retain the exact shared 24-joint local rest transforms and native looping Idle/Walk; the mounted brigand reuses the original horse, 42-joint combined skeleton and five native cavalry clips.
+
+Both officers have exactly six individual, single-primitive mesh nodes directly under RightHand: `WeaponSword`, `WeaponSpear`, `WeaponBow`, `WeaponStaff`, `WeaponAxe`, `WeaponMace`. glTF cannot persist runtime visibility, so the renderer/baker **must hide five and show the active one before drawing**. The mounted brigand has no plate barding. All equipment is fictional visual artwork.
+
+Official model checker passed for all fourteen. Actual Three.js GLTFLoader/MeshoptDecoder loaded each, checked clip grounding and rig rest transforms, and rendered front/profile/rear plus native motion and approximately 64px comparisons with ordinary figures. Two regional/house tint variants and all six individual officer visuals were rendered; chiefs keep fixed colors. Source-model delivery only: gameplay, sheet baking and physical iPhone testing are outside this ticket.
+
+![Northern and Lowland chiefs, sword/spear brigands and mounted brigand](previews/ticket-16-northern-lowland-rider.webp)
+
+![Mountain and Coastal chiefs, axe/mace brigands](previews/ticket-16-mountain-coastal.webp)
+
+![Woodland chief, bow/hedgemage brigands and officers](previews/ticket-16-woodland-officers.webp)
+
+![Both officers with six mutually exclusive visual variants](previews/ticket-16-officer-variants.webp)
+
 ## Verification
 
 Actual Three.js GLTFLoader + MeshoptDecoder in Chromium rendered all six, each with three exclusive armor tiers, two different house tints, Idle and Walk; no page errors. Native clip sole contacts were sampled on each model with millimetre-scale ground clearance (approx. 2–5 mm; no ground-plane compensation at render time). Crown-to-sole heights are 1.75–1.81 m. The scene triangle count above includes all tiers and repeated mesh instances; inactive alternatives are not drawn at runtime. No physical iPhone benchmark; attack, hit and death moves, baked sheets and game integration are separate tickets.
