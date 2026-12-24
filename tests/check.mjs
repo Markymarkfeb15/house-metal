@@ -1167,7 +1167,7 @@ check('real-time battlefield art', async () => {
         let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].terrain=terr;A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
         let t=S.tactical;if(!t)return {bad:[terr+': no battle']};let w=rtPreview(t);w.paused=true;
         q(JSON.stringify(rtWorldFrom(t).decor)===JSON.stringify(w.decor),'the layout is not the same when built twice');
-        let D=w.decor||[],trees=D.filter(o=>o.kind==='tree'),kinds=new Set(trees.map(o=>o.v));q(D.length>=8,'only '+D.length+' trees, rocks and props');q(!(w.obstacles||[]).length,'scenery was made solid before ticket 20');
+        let D=w.decor||[],trees=D.filter(o=>o.kind==='tree'),kinds=new Set(trees.map(o=>o.v));q(D.length>=8,'only '+D.length+' trees, rocks and props');q(w.obstacles.length===D.filter(o=>o.solid).length&&w.obstacles.every(o=>D.some(d=>d.solid&&d.x===o.x&&d.y===o.y&&d.r===o.r&&d.kind===o.kind)),'solid scenery has different collision footprints from the art');
         if(terr==='forest')q(trees.length>=10&&kinds.size>=3,'the woods have '+trees.length+' trees of '+kinds.size+' kinds');
         if(terr==='river')q(w.zones.some(z=>z.kind==='shallows')&&w.zones.some(z=>z.kind==='ford')&&rtSpeedAt(w,...(z=>[z.x+z.w/2,z.y+z.h/2])(w.zones.find(z=>z.kind==='shallows')))<1,'the river, its fords or its slowing water are missing');
         // Plan jobs aim at the middle of a grid square, so no tree or prop stands there.
@@ -1186,6 +1186,42 @@ check('real-time battlefield art', async () => {
     }
     const bad=shots.flatMap(r=>r.bad);expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
     return shots.map(r=>r.climate+(r.brigand?' camp':'')).join(', ')+': painted ground, woods of mixed trees, river and fords, camp props; screenshots tests/out/rt-art-*.png';
+  }finally{await ctx.close()}
+});
+
+// ---------- Backlog #18, ticket 20. Terrain you can see and use ----------
+check('real-time terrain', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const results=[];
+    for(const terr of ['plains','forest','mountain','river']){
+      const result=await page.evaluate(async terr=>{
+        await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(terr+': '+msg)};
+        let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].terrain=terr;A.mp=Math.max(9,moveCost(A.loc,target)+1);sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
+        let t=S.tactical;if(!t)return {bad:[terr+': no battle']};let w=rtPreview(t);w.paused=true;
+        q(w.obstacles.length>0&&w.obstacles.every(o=>w.decor.some(d=>d.solid&&d.x===o.x&&d.y===o.y&&d.r===o.r)),'painted scenery and collisions do not match');
+        let repeat=rtWorldFrom(t);q(JSON.stringify(repeat.obstacles)===JSON.stringify(w.obstacles)&&JSON.stringify(repeat.zones)===JSON.stringify(w.zones),'terrain differs with the same seed');
+        let water=w.zones.find(z=>z.kind==='river'&&rtWater(w,z.x+z.w/2,z.y+z.h/2)),ford=w.zones.find(z=>z.kind==='ford');if(terr==='river')q(water&&ford&&rtSpeedAt(w,ford.x+ford.w/2,ford.y+ford.h/2)===.5,'deep river and half-speed ford missing');
+        if(terr==='forest')q(w.zones.some(z=>z.kind==='forest')&&w.obstacles.some(o=>o.kind==='tree'),'woodland lacks solid trees');
+        if(terr==='mountain')q(w.zones.some(z=>z.kind==='hill')&&w.obstacles.some(o=>o.kind==='rock'),'mountains lack hills or solid rocks');
+        let marches=[];
+        for(let type of [0,3]){
+          let march=JSON.parse(JSON.stringify(w)),u={...march.units.find(u=>u.side===0&&u.kind==='soldier'),id:'march',type,r:RT_RADIUS[type],stats:soldierStats(type,0),face:0,state:'idle',order:null,path:null,slot:null,targetId:null,vx:0,vy:0,spd:0};
+          march.units=[u];march.paused=false;let y=water?water.y+water.h/2:march.H/2,start=rtFreePoint(march,{x:8,y},u.r),goal=rtFreePoint(march,{x:march.W-8,y},u.r);Object.assign(u,start);
+          rtOrder(march,[u.id],{kind:'move',...goal});let wet=0,inside=0,crossed=false,waypoints=u.path.length;
+          for(let k=0;k<2000&&u.order;k++){rtRun(march,1);if(rtWater(march,u.x,u.y))wet++;if(march.obstacles.some(o=>Math.hypot(u.x-o.x,u.y-o.y)<o.r+u.r-.05))inside++;if(march.zones.some(z=>z.kind==='ford'&&rtInRect(z,u.x,u.y)))crossed=true}
+          let far=Math.hypot(u.x-goal.x,u.y-goal.y);q(far<1,'march type '+type+' stopped '+far.toFixed(1)+'m short');q(!wet&&!inside,'march crossed deep water or a solid prop ('+wet+'/'+inside+')');if(terr==='river')q(crossed&&waypoints>1,'march did not route through a ford');marches.push(type+':'+march.tick+' ticks');
+        }
+        if(terr==='plains'){let r=rtNewWorld(3),a={id:'a',side:0,kind:'soldier',type:2,x:10,y:10,face:0,r:.8,hp:100,maxHp:100,stats:soldierStats(2,0),level:1,resolve:100,cd:0,state:'idle',targetId:'b'},b={id:'b',side:1,kind:'soldier',type:0,x:44,y:10,face:Math.PI,r:.8,hp:100,maxHp:100,stats:soldierStats(0,0),level:1,resolve:100,cd:0,state:'idle'};r.units=[a,b];let plain=rtHitDamage(r,null,a,b);r.zones.push({kind:'hill',x:5,y:5,w:10,h:10});q(rtRangeAt(r,a)===36&&Math.abs(rtHitDamage(r,null,a,b)/plain-1.2)<.001,'hill archers do not gain 20% range and damage');rtCombat(r,null);q(r.shots.length===1,'hill archer failed to fire at 34m');r.zones.push({kind:'forest',x:40,y:5,w:10,h:10});q(Math.abs(rtHitDamage(r,null,a,b)/plain-.84)<.001,'wood did not reduce hill arrow damage by 30%')}
+        renderTactical();await hm.wait(150);let snap=JSON.stringify(w);rtCameraFit();rtDrawFrame(t,1);q(snap===JSON.stringify(w),'painting terrain changed the world');
+        return {bad,marches,obstacles:w.obstacles.length};
+      },terr);
+      await saveShot(page,'rt-terrain-'+terr+'.png',problems);
+      await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});results.push({terr,...result});
+    }
+    for(let r of results)console.log('    '+r.terr+': '+r.obstacles+' solid props, marches '+(r.marches||[]).join(', '));
+    let bad=results.flatMap(r=>r.bad);expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
+    return 'all four province terrains walked across by foot and cavalry without crossing deep water or solid scenery; hills, woodland and ford bonuses';
   }finally{await ctx.close()}
 });
 
