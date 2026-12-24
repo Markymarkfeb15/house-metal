@@ -1165,7 +1165,7 @@ check('real-time shots', async () => {
       let pose=kind=>planned.air.find(s=>s.kind===kind),arrow=pose('arrow'),rock=pose('stone'),bolt=pose('scorpion'),magic=pose('mage');
       q(!!arrow&&!!rock&&!!bolt&&!!magic,'shot kinds not distinguished');
       if(arrow&&rock&&bolt){
-        q(rtShotPose(arrow,.5).h>rtShotPose(arrow,0).h&&rtShotPose(arrow,1).h===0,'arrow lacks an arc');
+        q(rtShotPose(arrow,.5).h>rtShotPose(arrow,0).h&&rtShotPose({...arrow,top:0},1).h===0,'arrow lacks an arc or does not end in the ground on a miss');q(rtShotPose({...arrow,top:1.6},1).h===1.6&&[0,1.6].includes(arrow.top),'arrow does not come down on the man it hits');
         q(rtShotPose(rock,.5).h>rtShotPose(arrow,.5).h*2,'catapult stone does not arc high');
         q(rtShotPose(bolt,.1).h===rtShotPose(bolt,.9).h,'scorpion bolt does not fly flat');
       }
@@ -5120,6 +5120,30 @@ check('house special units', async () => {
     await saveShot(page,'art-special-units.png',problems);
     const after=await page.evaluate(()=>{let t=S.tactical,w=rtPreview(t),bad=[];w.paused=false;while(w.tick<3000&&rtOutcome(w)==null)rtStep(w,t);if(rtOutcome(w)==null)bad.push('a battle with special units never ends');S.tactical=null;closeDialog('tactical');return bad});
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length&&!after.length,[...res.bad,...after].join(' | '));return '15 units, one for each house, every rule works; rivals train '+res.n;
+  }finally{await ctx.close()}
+});
+
+check('battle effects', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;S.p[target].owner=b.owner;S.p[target].castle=0;hm.fixtureRoster(a,[2,2,2,2,1,1,1].map((n,i)=>n*unitSize[i]));sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(100);
+      let t=S.tactical,w=rtPreview(t);w.paused=true;renderTactical();rtDrawFrame(t,1);let st=rtCamState(t),el=document.getElementById('rtField'),g=el.getContext('2d'),dpr=el.width/el.clientWidth;
+      let by=k=>w.units.find(u=>u.side===0&&u.kind==='soldier'&&u.type===k),[sw,sp,bow,mage,axe]=[0,1,2,4,5].map(by),foe=w.units.find(u=>u.side===1&&u.kind==='soldier');if(!sw||!sp||!bow||!mage||!axe||!foe)return {bad:['the test army is not complete']};
+      for(let u of w.units)if(![sw,foe,sp,axe].includes(u)){u.x=4;u.y=4}Object.assign(sw,{x:50,y:37,state:'fight'});Object.assign(foe,{x:51.4,y:37,state:'fight'});Object.assign(sp,{x:46,y:40,state:'walk',vx:3,vy:0});Object.assign(axe,{x:55,y:40});
+      st.cam.s=st.s0*2;st.cam.x=50;st.cam.y=37;w.tick=1000;w.events=[];let plan=()=>rtFxPlan(w,rtMotionPlan(w,1)),look=()=>{rtDrawFrame(t,1);return g.getImageData(0,0,el.width,el.height).data.slice()},changed=(p,r)=>{let n=0;for(let i=0;i<p.length;i+=4)if(Math.abs(p[i]-r[i])+Math.abs(p[i+1]-r[i+1])+Math.abs(p[i+2]-r[i+2])>30)n++;return n};
+      let still=look(),show=(events,name,least=25)=>{w.events=events;let n=changed(still,look());w.events=[];q(n>=least*dpr*dpr,name+' does not show ('+n+' pixels)')};
+      w.events=[{kind:'hit',id:foe.id,by:sw.id,how:'melee',dmg:5,tick:999}];q(plan().sparks.length===1&&plan().sparks[0].n===7,'no sparks where swords meet');
+      show([{kind:'hit',id:foe.id,by:sw.id,how:'melee',dmg:5,tick:999}],'a blow');show([{kind:'hit',id:foe.id,by:mage.id,how:'fire',dmg:5,tick:998}],'an ember');show([{kind:'stone',by:'x',x:47,y:35,tick:960}],'a crater');show([{kind:'hit',id:foe.id,by:bow.id,how:'shot',dmg:5,tick:950}],'an arrow in the man it hit',8);
+      w.events=[{kind:'hit',id:foe.id,by:mage.id,how:'shot',dmg:5,tick:990}];q(!plan().arrows.size,'a spell leaves an arrow');w.events=Array.from({length:9},(_,k)=>({kind:'hit',id:foe.id,by:bow.id,how:'shot',dmg:1,tick:990+k}));q(plan().arrows.get(foe.id)?.length===3,'more than three arrows stand in a man');w.events=[];
+      q(plan().puffs.some(p=>Math.hypot(p.x-sp.x,p.y-sp.y)<3),'running feet raise no dust');foe.stunUntil=1010;q(plan().stars.includes(foe),'a stunned man has no stars');delete foe.stunUntil;foe.slowed=true;q(plan().briars.includes(foe),'a slowed man has no briars');delete foe.slowed;
+      // The fallen lie in blood that spreads, only with Blood on.
+      Object.assign(axe,{state:'dead',deadTick:996,hp:0});let early=plan().pools[0]?.r;axe.deadTick=900;let late=plan().pools[0]?.r;q(late>early&&late>axe.r,'blood does not spread');rtBloodOn=true;let withBlood=look();rtBloodOn=false;let without=look();rtBloodOn=true;q(changed(withBlood,without)>30,'Blood off changes nothing');
+      let snap=JSON.stringify(w);rtDrawFrame(t,.5);q(snap===JSON.stringify(w),'the effects changed the battle');
+      w.events=[{kind:'hit',id:foe.id,by:sw.id,how:'melee',dmg:5,tick:999},{kind:'hit',id:foe.id,by:bow.id,how:'shot',dmg:5,tick:960},{kind:'stone',by:'x',x:47,y:34,tick:960},{kind:'hit',id:sp.id,by:mage.id,how:'fire',dmg:5,tick:998}];rtDrawFrame(t,1);return {bad}});
+    await saveShot(page,'art-effects.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));return 'sparks, embers, craters, arrows in men, dust, stars, briars and spreading blood; the battle is unchanged';
   }finally{await ctx.close()}
 });
 
