@@ -49,9 +49,12 @@ async function saveShot(page, name, problems) {
     if (process.env.GITHUB_ACTIONS) console.log('SCREENSHOT ' + name.replace(/\.png$/, '.jpg') + ' ' + (await page.screenshot({ type: 'jpeg', quality: 70 })).toString('base64'));
   } catch (e) { problems.push('screenshot ' + name + ': ' + e.message) }
 }
-async function openGame(seed) {
+// Real-time battles are the default since ticket 30. Checks written for the grid open the game with the map options'
+// Classic grid battles choice already made (real-time checks turn it off themselves); { classic: false } opens it as a new player sees it.
+async function openGame(seed, { classic = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 430, height: 900 } });
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
+  if (classic) await ctx.addInitScript(() => { try { if (localStorage.getItem('hm-realtime') === null) localStorage.setItem('hm-realtime', '0') } catch {} });
   const page = await ctx.newPage();
   const problems = [];
   page.on('pageerror', e => problems.push('Page error: ' + e.message));
@@ -474,29 +477,34 @@ check('battle plans', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
-// ---------- Backlog #18, ticket 1. Real-time setup, no gameplay change ----------
+// ---------- Backlog #18, tickets 1 and 30. Real-time battles are the default; Classic grid battles stays a choice ----------
 check('real-time setup', async () => {
-  const { ctx, page, problems } = await openGame();
+  const { ctx, page, problems } = await openGame(null, { classic: false });
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);
     let bad = [];
     const expect = (ok,msg) => {if(!ok)bad.push(msg)};
     const start = () => {let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);if(target===undefined)return null;a.mp=5;sel=a.loc;selectedArmy=a.id;startTactical(target);return S.tactical};
-    expect(!rtEnabled() && localStorage.getItem('hm-realtime')===null,'setting not off by default');
+    // A new player has real-time battles with nothing set.
+    expect(rtEnabled() && localStorage.getItem('hm-realtime')===null,'real-time battles are not on by default');
     document.getElementById('mapOptionsToggle').click();
     const button=document.getElementById('realtimeToggle');
-    expect(button.textContent.includes('Off')&&button.getAttribute('aria-pressed')==='false'&&button.getBoundingClientRect().height>=44,'off setting label or hit target');
-    let old=start();
-    if(!old)return {bad:['no off-setting battle']};
-    expect(!('rtVersion' in old)&&!rtBattle(old),'off-setting battle unexpectedly versioned');
-    await hm.newCampaign(0);
-    // Enable from the map options button after the first battle.
-    button.click();
-    expect(rtEnabled()&&localStorage.getItem('hm-realtime')==='1'&&button.getAttribute('aria-pressed')==='true','setting did not persist in localStorage');
-    battleSetup(old);
-    expect(!('rtVersion' in old)&&!rtBattle(old),'an in-progress unversioned battle was changed');
+    expect(/^Classic grid battles: Off$/.test(button.textContent)&&button.getAttribute('aria-pressed')==='false'&&button.getBoundingClientRect().height>=44,'Classic grid battles choice label or hit target');
     let t=start();
-    expect(t?.rtVersion===1&&rtBattle(t)&&t.scenarioReady&&t.units.every(u=>Number.isFinite(u.x)&&Number.isFinite(u.y)),'on-setting battle not flagged or grid setup broke');
+    expect(t?.rtVersion===1&&rtBattle(t)&&t.scenarioReady&&t.units.every(u=>Number.isFinite(u.x)&&Number.isFinite(u.y)),'a default battle is not real-time or its setup broke');
+    S.tactical=null;closeDialog('tactical');await hm.newCampaign(0);
+    // Classic grid battles: new battles play on the grid.
+    button.click();
+    expect(!rtEnabled()&&localStorage.getItem('hm-realtime')==='0'&&button.textContent==='Classic grid battles: On'&&button.getAttribute('aria-pressed')==='true','the classic choice did not persist');
+    let old=start();
+    if(!old)return {bad:['no classic battle']};
+    expect(!('rtVersion' in old)&&!rtBattle(old),'a classic battle was made real-time');
+    // A grid battle already in progress stays on the grid when real time is turned back on.
+    S.tactical=null;closeDialog('tactical');button.click();
+    expect(rtEnabled()&&localStorage.getItem('hm-realtime')==='1'&&button.textContent==='Classic grid battles: Off','turning classic off did not persist');
+    battleSetup(old);
+    expect(!('rtVersion' in old)&&!rtBattle(old),'an in-progress grid battle was changed');
+    S.tactical=old;save();
     const w=rtNewWorld(42);
     expect(JSON.stringify(w)===JSON.stringify({v:1,tick:0,seed:42,rngState:42,W:100,H:75,paused:false,speed:1,units:[],shots:[],events:[],obstacles:[],zones:[]}),'world default fields are wrong');
     const seq=seed=>{let world=rtNewWorld(seed);return Array.from({length:20},()=>rtRand(world))};
@@ -504,11 +512,11 @@ check('real-time setup', async () => {
     expect(a.every((x,i)=>x===b[i]&&x>=0&&x<1)&&a.some((x,i)=>x!==c[i]),'seeded random sequence is not repeatable or different seeds collide');
     return {bad};
   });
-  // The preference and newly marked grid battle survive a reload.
+  // After a reload the saved grid battle still finishes on the grid, and the next battle is real-time.
   await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));
-  const reload=await page.evaluate(()=>rtEnabled()&&S.tactical?.rtVersion===1&&rtBattle(S.tactical));
+  const reload=await page.evaluate(()=>{let t=S.tactical,grid=!!t&&!rtBattle(t)&&!('rtVersion' in t);return grid&&rtEnabled()});
   await ctx.close();
-  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(reload,'preference or flagged battle lost on reload');
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(reload,'the in-progress grid battle or the setting changed after a reload');
 });
 
 // ---------- Backlog #18, ticket 2. Every regiment is one soldier with stats and a level ----------
