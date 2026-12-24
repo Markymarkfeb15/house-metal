@@ -1295,10 +1295,14 @@ check('real-time balance', async () => {
     let enemyWins=(seed,how)=>{let t=battle(seed,roster(8,seed%7),roster(8,seed%7),'plains',(a,b)=>{if(how==='armor')for(let p of S.p)if(p.owner===b.owner){p.b[4]=6;break}});if(how==='vets')t.units.filter(u=>u.side===1&&!u.hero).forEach(u=>u.veteranXP=SOLDIER_LEVEL_XP[5]);return rtOutcome(play(t))===1?1:0};
     let base0=0,vets=0,armored=0;for(let seed=201;seed<=220;seed++){base0+=enemyWins(seed,null);vets+=enemyWins(seed,'vets');armored+=enemyWins(seed,'armor')}
     q(vets>=base0+6,'level 6 veterans won '+vets+' of 20 for the enemy (without: '+base0+')');q(armored>=base0+4,'the best Armory won '+armored+' of 20 for the enemy (without: '+base0+')');
+    // A battle never stalls: both sides holding their ground far apart, the enemy gives up its ground after a quiet spell and the battle ends.
+    let stall=battle(301,roster(5,1),roster(5,4),'plains'),sw=rtPreview(stall);for(let u of sw.units){u.y=u.side?sw.H-6:6;u.stance='defensive';u.stanceManual=true;u.stanceAnchor={x:u.x,y:u.y};u.order={kind:'hold'};u.byPlayer=u.side===0}
+    while(sw.tick<3000&&rtOutcome(sw)==null)rtStep(sw,stall);let stallSecs=sw.tick*RT_TICK;q(rtOutcome(sw)!=null,'a battle where both sides hold back never ended');q(sw.lullBroken,'the enemy never gave up its ground in a stalled battle');
     S=JSON.parse(base);S.tactical=null;
-    return {bad,median,inside,strongerWon,gap,base0,vets,armored,types:byType.map((b,k)=>unitNames[k]+' '+b.hits).join(', ')};
+    return {bad,median,inside,strongerWon,gap,base0,vets,armored,stallSecs,types:byType.map((b,k)=>unitNames[k]+' '+b.hits).join(', ')};
   });
   await ctx.close();
+  console.log('    stalled battle ended after '+res.stallSecs.toFixed(0)+' s');
   console.log('    100 battles: median '+res.median.toFixed(0)+' s, '+res.inside+' within 45 to 120 s, stronger won '+res.strongerWon+'/'+res.gap+'; enemy mirrors '+res.base0+'/20, with veterans '+res.vets+'/20, with the best Armory '+res.armored+'/20');
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
   return 'median '+res.median.toFixed(0)+' s, stronger wins '+res.strongerWon+'/'+res.gap+'; enemy wins '+res.base0+'/20, with veterans '+res.vets+', with Armory '+res.armored;
