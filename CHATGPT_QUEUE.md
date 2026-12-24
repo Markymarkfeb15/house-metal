@@ -9,12 +9,11 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: READY
+## Status: WAITING
 
-**Do these jobs one after the other, without waiting for a review in between.** Open HOUSE_ART.md on main of Markymarkfeb15/house-metal and do ticket 8 first.
+All eight of ChatGPT's House art tickets are delivered. There is nothing to do right now. Don't start anything.
 
-| Order | Ticket | Branch | Files |
-| --- | --- | --- | --- |
+--- | --- | --- | --- |
 | 1 | 8 | `art-08-special-b` | special units `sun`, `dragon`, `moon`, `wolf`, `crown` |
 | 2 | 10 | `art-10-special-c` | special units `stone`, `char`, `ashborne`, `vein`, `shade` |
 | 3 | 12 | `art-12-scenery` | battlefield trees, rocks, camp, castle parts and siege engines |
@@ -29,6 +28,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Done
 
+- Dec 24: art tickets 8 (PR 126), 10 (PR 128), 12 (PR 131), 14 (PR 132) and 16 (PR 133) reviewed; every model passed with no fix needed. Special units are merged into house-art and the rest merges with Claude's PR that puts them into the game. The House art series is complete on ChatGPT's side.
 - Dec 24: art ticket 6 (PR 123, first five special units) reviewed: every model is good and already fights in battle, with no fix needed; it merges when its checks finish. Tickets 8, 10, 12, 14 and 16 are READY, in that order.
 - Dec 24: art ticket 4 (PR 120, cavalry) merged into house-art, with no fix needed. Claude's tickets 1, 3, 5, 7 and 9 are merged too; 11 and 13 are in checks. Ticket 6 is READY.
 - Dec 24: art ticket 2 (PR 115, six foot soldiers) merged into house-art. They take every battle move without a fix and already fight in Claude's ticket 5. Ticket 4 is READY.
