@@ -921,8 +921,8 @@ check('real-time battle flow', async () => {
     q(w&&w.tick===want,'the reload did not resume at tick '+want+' (got '+(w?.tick)+')');if(!w)return {bad};
     if(!document.getElementById('tactical').open)renderTactical();await hm.wait(200);
     q(w.paused,'the battle did not resume paused');q(!document.getElementById('rtField').hidden,'the battlefield is not shown after the reload');let tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused after the reload');
-    // Play to the end with the AI.
-    rtSetSpeed(2);let guard=0;while(rtOutcome(w)==null&&guard++<80){rtRun(w,100,t);await hm.wait(0)}q(rtOutcome(w)!=null,'the battle never ended');
+    // Play to the end with the AI without pausing for key moments (ticket 19 checks every pause setting separately).
+    bpSetPauseMode('never');rtSetSpeed(2);let guard=0;while(rtOutcome(w)==null&&guard++<80){rtRun(w,100,t);await hm.wait(0)}q(rtOutcome(w)!=null,'the battle never ended');
     let A=S.armies.find(a=>a.id===t.armyId),won=rtOutcome(w)===0,survivors=w.units.filter(r=>r.side===0&&r.kind==='soldier'&&r.hp>0&&r.state!=='dead'&&!r.left).map(r=>{let u=t.units.find(v=>v.id===r.id);return {id:u?.regimentId,hp:r.hp,xp:r.xp}}),dead=w.units.filter(r=>r.side===0&&r.kind==='soldier'&&(r.hp<=0||r.state==='dead')).map(r=>t.units.find(v=>v.id===r.id)?.regimentId),gold=S.gold;
     await hm.wait(RT_FLOW.endDelay+600);q(S.tactical==null,'the battle did not finish');
     for(let sv of survivors){let r=regimentsOf(A).find(r=>r.id===sv.id);q(r&&Math.abs(r.hp-sv.hp)<.01,'soldier '+sv.id+' came back with '+(r?r.hp:'nothing')+' health, not '+sv.hp);q(r&&r.xp>=Math.min(100,Math.round(sv.xp))-1,'soldier '+sv.id+' lost experience ('+(r&&r.xp)+' < '+sv.xp+')')}
@@ -1186,6 +1186,55 @@ check('real-time battlefield art', async () => {
     }
     const bad=shots.flatMap(r=>r.bad);expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
     return shots.map(r=>r.climate+(r.brigand?' camp':'')).join(', ')+': painted ground, woods of mixed trees, river and fords, camp props; screenshots tests/out/rt-art-*.png';
+  }finally{await ctx.close()}
+});
+
+// ---------- Backlog #18, ticket 19. Sound and the army bar ----------
+check('real-time bar', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpSetPauseMode('never');
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
+      A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
+      const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      q(document.getElementById('rtArmyBar').hidden,'army bar appeared during grid deployment');
+      t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();
+      document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);
+      let w=t.rt;if(!w||!t.rtLive||t.deploying)return ['battle did not start live'];
+      rtSetSpeed(0);rtArmyRefresh(t);let bar=document.getElementById('rtArmyBar'),cards=[...bar.querySelectorAll('#rtArmyCards button')],mine=rtArmyMembers(t);
+      q(!bar.hidden&&cards.length===mine.length&&cards.length>=2,'not every living friendly soldier/lord has a card');
+      q(cards.every((b,i)=>b.dataset.unit===String(mine[i].id)&&b.textContent.includes('Lv '+(mine[i].level||1))&&b.textContent.includes(Math.ceil(mine[i].hp)+'/'+Math.ceil(mine[i].maxHp))),'cards omit type, level or health');
+      q(cards.every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44),'card tap target is smaller than 44px');
+      let field=document.getElementById('rtField').getBoundingClientRect(),area=bar.getBoundingClientRect();q(area.top>=field.bottom-1&&area.width<=430,'army bar overlaps the battlefield or overflows the phone');
+      q(document.getElementById('battleWatchBar').hidden,'legacy grid watch controls cover the real-time army bar');
+      const initial=JSON.stringify(w),strength=rtArmyStrength(t),projected={...t,units:t.units.filter(g=>w.units.some(r=>r.id===g.id&&rtFieldOn(r))).map(g=>{let r=w.units.find(r=>r.id===g.id);return {...g,n:r.hp,max:r.maxHp,resolve:r.resolve,veteranXP:r.kind==='soldier'?r.xp:g.veteranXP}})};
+      q(strength.every((v,i)=>Math.abs(v-bpSideStrength(projected,i))<1e-6&&Number(bar.querySelector('[data-strength="'+i+'"]').textContent)===Math.round(v*10)/10),'both strength bars must use bpSideStrength on current units');
+      rtArmyRefresh(t);q(initial===JSON.stringify(w),'rendering army cards changed the battle world');
+      // Check routing to the EXISTING cues only (no actual audio during automated checks).
+      let cue=playWarSound,enabled=warSoundEnabled,calls=[];
+      try{playWarSound=k=>calls.push(k);warSoundEnabled=true;let st=rtCamState(t);st.rtCues=[];rtSoundEvents(t,[{kind:'hit',how:'melee'}],1000);rtSoundEvents(t,[{kind:'miss'},{kind:'miss'}],1000);rtSoundEvents(t,[{kind:'broken'}],1000);q(calls.join(',')==='clash,arrow','cue routing or two-at-once limit failed');rtSoundEvents(t,[{kind:'rally'}],1800);q(calls.join(',')==='clash,arrow,horn','horn cue did not play after previous cues ended');warSoundEnabled=false;rtSoundEvents(t,[{kind:'hit',how:'melee'}],3000);q(calls.length===3,'Sound off did not mute event cues')}finally{playWarSound=cue;warSoundEnabled=enabled}
+      // Key moments use the existing banner and pause modes; no old modal or replayed queue.
+      let st=rtCamState(t);bpSetPauseMode('never');w.paused=false;let n=t.log.length;bpMoment(t,'rt-bar-never','firstEnemy',{u:'Archers'});
+      q(!w.paused&&st.banner?.text&&t.log.length===n+1,'Never incorrectly paused or omitted a key moment');
+      bpSetPauseMode('big');w.paused=false;bpMoment(t,'rt-bar-small','regimentBreaks',{u:'Archers'});q(!w.paused,'Big ones paused on a small moment');
+      bpMoment(t,'rt-bar-big','lordHalf',{lord:'Mark'});q(w.paused&&st.banner.text.includes('Mark'),'Big ones failed to pause/show the lord notice');
+      bpSetPauseMode('all');w.paused=false;bpMoment(t,'rt-bar-all','regimentBreaks',{u:'Archers'});q(w.paused,'All did not pause on a small moment');
+      bpSetPauseMode('never');rtSetSpeed(0);
+      let remove=mine.find(u=>u.kind==='soldier');if(remove){let before=t.log.length;rtApplyHit(w,null,remove,remove.hp+1,'melee');let snap=JSON.stringify(w);rtPresentEvents(t);q(t.log.length===before+1&&t.bpMoments.seen.includes('regimentLost:'+remove.id),'an actual engine death did not trigger the battle-plans notice');rtPresentEvents(t);q(t.log.length===before+1&&snap===JSON.stringify(w),'event presentation replayed a moment or changed the world');rtArmyRefresh(t);q(![...bar.querySelectorAll('#rtArmyCards button')].some(b=>b.dataset.unit===String(remove.id)),'fallen soldier remained on army bar');q(rtArmyStrength(t)[0]<strength[0],'friendly strength did not drop after a loss')}
+      return bad;
+    });
+    const card=page.locator('#rtArmyCards button').first();
+    await card.click();
+    expect(await page.evaluate(()=>{let t=S.tactical,b=document.querySelector('#rtArmyCards button'),u=rtArmyMembers(t).find(u=>String(u.id)===b.dataset.unit);return rtSelection(t).size===1&&rtSelection(t).has(u.id)&&b.getAttribute('aria-pressed')==='true'}),'tapping a card did not select its soldier');
+    await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t),u=rtArmyMembers(t)[0];st.armyTap=null;u.x=t.rt.W*.5;u.y=t.rt.H*.5;st.prev=new Map();rtPanBy(t,80,40)});
+    await card.dblclick();
+    expect(await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t),u=rtArmyMembers(t)[0],cam=st.cam;return Math.abs(cam.x-u.x)<1&&Math.abs(cam.y-u.y)<1&&!st.follow}),'double-tapping card did not centre the camera');
+    await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t);st.banner=null;st.bannerQueue=[];rtDrawFrame(t,1);document.getElementById('rtArmyBar').scrollIntoView({block:'nearest'})});
+    await saveShot(page,'rt-bar.png',problems);
+    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
+    expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+    return 'living army cards select and centre, 44px targets, current strength, limited existing cues and pause-aware key moments';
   }finally{await ctx.close()}
 });
 
