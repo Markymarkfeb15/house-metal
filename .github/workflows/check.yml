@@ -5,6 +5,10 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -14,10 +18,12 @@ jobs:
       - run: npm install
       - run: npx playwright install --with-deps chromium
       - run: npm run check
+        env:
+          PART: ${{ matrix.part }}/4
       - name: Keep the screenshots the checks take
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.part }}
           path: tests/out/
           if-no-files-found: ignore
