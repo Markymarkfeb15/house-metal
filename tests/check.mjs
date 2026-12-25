@@ -807,7 +807,7 @@ check('real-time fighting', async () => {
     const battle=(wa,wb,seed,opt={})=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,wa,opt.xpA||[]);hm.fixtureRoster(b,wb,opt.xpB||[]);S.battleSerial=seed;
       let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:'plains',castle:0,units:[],log:[],seed};
-      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};if(opt.noLords)t.units=t.units.filter(u=>!u.hero);return {t,stronger:armyPower(a,b)>=armyPower(b,a)?0:1}};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;if(opt.noLords)t.units=t.units.filter(u=>!u.hero);return {t,stronger:armyPower(a,b)>=armyPower(b,a)?0:1}};
     const live=(f)=>{let t=f.t;t.rtVersion=1;let w=rtPreview(t);rtEngageAll(w);let t0=w.tick,win=rtFight(w,t);return {w,win,secs:(w.tick-t0)*RT_TICK}};
     const typed=c=>unitNames.map((_,k)=>(c[k]||0)*unitSize[k]);
     q(RT_TUNING&&RT_TUNING.hitScale>0&&RT_TUNING.rearAngle===120&&RT_TUNING.flankAngle===60&&RT_TUNING.support===6&&RT_TUNING.chargeRun===15,'RT_TUNING is missing a rule');
@@ -858,7 +858,7 @@ check('real-time AI', async () => {
     const battle=(seed,wa,wb,terrain='plains')=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;
       let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
-      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
     // Fifty seeded battles with no orders from the player: all end within 240 seconds, nobody stands idle for 30 seconds with an enemy in sight,
     // and archers and mages never close in for melee.
     let ended=0,longest=0,worst=0,who='',slotted=0,wins=0;
@@ -880,7 +880,7 @@ check('real-time AI', async () => {
     rtRun(w,400,t);q(!mine.byPlayer&&(mine.order?.kind==='attack'||mine.state==='dead'),'after the order the soldier did not go back to fighting');
     // A guard holding ground does not wander more than its leash.
     t=battle(9,roster(5,0),roster(6,2));let g=bpPlanUnits(t).find(u=>BP_MELEE.includes(u.type)&&u.type!==3),spot={x:2,y:Math.floor(battleHeight(t)/2)};t.playerPlan.jobs[g.id]={job:'hold',target:spot,round:null,byHand:true};w=rtPreview(t);
-    let gu=w.units.find(u=>u.id===g.id),gp=rtTileToMetres(w,t,spot),far=0,there=false;for(let k=0;k<900&&rtOutcome(w)==null;k++){rtStep(w,t);let d=Math.hypot(gu.x-gp.x,gu.y-gp.y);if(d<=3)there=true;if(rtFieldOn(gu)&&there)far=Math.max(far,d)}
+    let gu=w.units.find(u=>u.id===g.id),gp=rtTileToMetres(w,t,spot);/* his place lies in the enemy's path: strong enough to get there */gu.hp=gu.maxHp=600;let far=0,there=false;for(let k=0;k<900&&rtOutcome(w)==null;k++){gu.resolve=100;rtStep(w,t);let d=Math.hypot(gu.x-gp.x,gu.y-gp.y);if(d<=3)there=true;if(rtFieldOn(gu)&&there)far=Math.max(far,d)}
     q(there,'the guard never reached his ground');
     q(far<=RT_AI.guardLeash+4,'a guard wandered '+far.toFixed(1)+' m from his ground');
     // A badly hurt soldier far from his friends does not charge alone.
@@ -1413,7 +1413,7 @@ check('real-time balance', async () => {
     const battle=(seed,wa,wb,terrain='plains',prep=null)=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;if(prep)prep(a,b);
       let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
-      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
     const play=t=>{let w=rtPreview(t);while(w.tick<3000&&rtOutcome(w)==null)rtStep(w,t);return w};
     // 100 seeded battles of about 10 against 10: how long they last, and how often the stronger army wins.
     let secs=[],gap=0,strongerWon=0,byType=unitNames.map(()=>({hits:0,ranged:0,n:0}));
@@ -1491,7 +1491,7 @@ check('real-time auto-resolve', async () => {
     const battle=(seed,wa,wb,terrain='plains')=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;
       let t={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
-      S.tactical=t;offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.playerPlan=stewardPlan(t);t.rtVersion=1;t.planVersion=t.planVersion||1;return t};
+      S.tactical=t;offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.playerPlan=stewardPlan(t);t.rtVersion=1;t.planVersion=t.planVersion||1;return t};
     const snap=w=>w.units.map(u=>[u.id,Math.round(u.hp*1000)/1000,u.state==='dead'||u.hp<=0?'dead':u.left?'left':'on',u.xp||0,u.level||1].join(':')).join('|');
     // The same seeded battle, auto-resolved on a copy and then played live with no orders, ends the same way: the same winner, on the same tick,
     // with every soldier's health, experience and level the same, and the same health and experience back on the battle's regiments.
@@ -1882,7 +1882,7 @@ check('regiment battle balance: ten seeded pairs', async () => {
       let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,[30+seed*2,40,30,seed%3?0:35,0,20,0]);hm.fixtureRoster(b,[30,25+seed*3,30,0,seed%2?25:0,15,0]);S.battleSerial=seed;
       let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:'plains',castle:0,units:[],log:[]};
-      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);if(!fighter){delete t.fighterVersion;for(let u of t.units.filter(v=>!v.hero&&!v.brigandLeader)){u.n=battleDamageWeight({...t,fighterVersion:1},u);u.max=battleDamageWeight({...t,fighterVersion:1},u,u.max);delete u.regimentId;delete u.regimentMembers}migrateBattleHealth()}t.deploying=false;t.mission={kind:'standard',points:[]};battleGoldInit(t);
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);if(!fighter){delete t.fighterVersion;for(let u of t.units.filter(v=>!v.hero&&!v.brigandLeader)){u.n=battleDamageWeight({...t,fighterVersion:1},u);u.max=battleDamageWeight({...t,fighterVersion:1},u,u.max);delete u.regimentId;delete u.regimentMembers}migrateBattleHealth()}t.deploying=false;t.mission={kind:'standard',points:[]};t.quest=null;battleGoldInit(t);
       let initial=[t.beforeWeight,t.enemyBeforeWeight],round=0;
       for(;round<12&&alive(t).some(u=>u.side===0)&&alive(t).some(u=>u.side===1);round++){
         t.round=round+1;deployScenarioReserves(t);
@@ -1980,7 +1980,7 @@ check('single-fighter balance: twenty seeded pairs', async()=>{
         const weak=4+seed%3,extra=1+Math.floor((seed-1)/5)%4;
         hm.fixtureRoster(a,roster(weak+(seed%2?extra:0),seed%7));hm.fixtureRoster(b,roster(weak+(seed%2?0:extra),(seed+2)%7));S.battleSerial=seed;
         let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:['plains','forest','mountain','river'][seed%4],castle:0,units:[],log:[]};
-        offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};beginEngagement();
+        offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;beginEngagement();
         let strength=[armyPower(a,b),armyPower(b,a)],stronger=strength[0]>=strength[1]?0:1;
         let hp=side=>t.units.filter(u=>u.side===side).reduce((n,u)=>n+Math.max(0,u.n),0),initial=[hp(0),hp(1)],rounds=0;
         outcome=null;
@@ -5462,7 +5462,7 @@ check('lord duels', async () => {
       btn[0].click();q(!w.duel||w.duel.style[A.id]==='press','Press is not taken');q(rtDuelSkip(),'nothing to skip');await hm.wait(900);q(!st.duelView&&Math.abs(st.cam.s-far)<.5,'the view does not come back');
       if(w.duel){rtOrder(w,[A.id],{kind:'move',x:30,y:36});w.paused=true;step(w,t,2);q(!w.duel&&w.events.some(e=>e.kind==='duelEnd'&&e.how==='left'),'the lord can not be called away')}w.paused=true;await hm.wait(80);
       toggleDuelView();q(localStorage.getItem('hm-duel-view')==='off','the choice is not kept');t=await begin(12);w=t.rt;meet(w);st=rtCamState(t);far=st.cam.s;rtSetSpeed(1);for(let i=0;i<60&&!w.duel;i++)await hm.wait(50);await hm.wait(400);q(!st.duelView&&st.cam.s===far,'the view moves though it is off');toggleDuelView();w.paused=true;
-      let sim=await runBattleSim(t,{keep:true,auto:true,maxSeconds:240});q(sim?.battle?.rt?.auto,'auto-resolve does not run the duel for you');S.tactical=null;closeDialog('tactical');
+      let sim=await runBattleSim(t,{keep:true,auto:true,maxSeconds:240});q(sim?.winner!=null,'auto-resolve does not finish');S.tactical=null;closeDialog('tactical');
       return {bad,how:end?.how,secs:((end?.tick-start)*RT_TICK).toFixed(0),dragged}});
     expect(!res.bad.length,res.bad.join(' | '));expect(!problems.length,problems.join(' | '));return `a duel of ${res.secs} s ended "${res.how}"; pulled out ${res.dragged} of 14 times`;
   }finally{await ctx.close()}

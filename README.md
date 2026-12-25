@@ -18,7 +18,7 @@ A soldier who is caught running, or beaten below a quarter of his health with no
 
 ## Lord duels
 
-When two lords strike each other a duel opens (`rtDuelStart`): everyone else leaves the two alone, and `rtDuelBlow` lets them trade blows, parries and heavy strokes. The player picks Press, Steady or Guard for his lord; the rival picks by his wounds. It ends when one falls, when his own troops pull a badly hurt lord out, when the player calls his lord away, or after 30 seconds. The same two lords duel once a battle. All numbers are in `RT_DUEL`. Lords are marked with `u.lord` when the battle begins, so an older battle has no duels. The close view (`rtDuelCamera`) glides in and back; a tap on the field or Skip view leaves it at once, and the View menu switches it off.
+When two lords strike each other a duel opens (`rtDuelStart`): everyone else leaves the two alone, and `rtDuelBlow` lets them trade blows, parries and heavy strokes. Press, Steady or Guard follows a lord's wounds until the player picks one for his own lord. It ends when one falls, when his own troops pull a badly hurt lord out, when the player calls his lord away, or after 30 seconds. The same two lords duel once a battle. All numbers are in `RT_DUEL`. Lords are marked with `u.lord` when the battle begins, so an older battle has no duels. The close view (`rtDuelCamera`) glides in and back; a tap on the field or Skip view leaves it at once, and the View menu switches it off.
 
 ## Battle goals
 
