@@ -203,7 +203,31 @@ Check: 'battle goals'.
 
 ## Ticket 9 (ChatGPT): battle goals, signs and words
 
-Branch `nf-09-goal-signs`. **Starts when the queue says ticket 8 is merged.** The full text is filled in then. In short: a banner on the field for each goal, with a ring that fills as you hold it; an arrow at the edge of the screen when the goal is out of view; one plain line on the card before the battle and at the top of the field; a lesson from Master Orrin for prisoners, weather and goals; and the goal's result in the battle report.
+Branch `nf-09-goal-signs`. Ticket 8 is on `new-features`: some battles now have a goal. This ticket makes the goals, and the other new things in battle, easy to see and to learn. It changes no rule.
+
+**What is there already** (search `index.html` for these names)
+- `t.rt.quest` is the goal of the battle, or missing. `{kind:'bridge', x, y, rx, ry, held:[you, enemy], by}`, `{kind:'rescue', x, y, freed, who}` and `{kind:'out', zone:{x,y,w,h}, need, out, lordOut}`, in metres on the field. The seconds and distances are in `RT_QUEST`.
+- `rtDrawQuest(g, t, cam)` draws a plain dashed ring or strip, `questText(t)` writes the objective line, `questWords(t, e)` the banners, `t.questText` the line in the battle report, `rtQuestFocus()` moves the view to the goal. `rtToScreen(x, y, cam, height)` turns metres into screen points.
+- `w.duel` is a lord duel, with its panel `#rtDuel`; `u.yielded` is a soldier who gave himself up; `battleSky` and `RT_SKY_TEXT` are the weather.
+
+**Build**
+1. **Signs on the field**, in `rtDrawQuest`, all standing upright over the spot like the "+3 G" signs, 26 px high whatever the zoom:
+   - bridge: a pole with a banner in the colour of whoever holds it now (`by`), plain cloth when nobody or both do, and round its foot the ring that is there, filled once for you and once for the enemy (two half rings, yours left);
+   - rescue: a small key over the camp, and the ring that fills while your troops free the captives;
+   - break out: three arrows along the strip that point off the field, brighter one after another; with reduced motion all are lit;
+   - each sign fades to half when a figure stands behind it.
+2. **Arrow at the edge.** When the goal is out of view, a small arrow with the same sign at the edge of the field points to it. A tap on it does what `rtQuestFocus` does. Tap target 44 px. Never under the minimap, the Pause button, the duel panel or the gold line.
+3. **The objective line.** The text at the top is too long on a phone. Give it a heading of two or three words ("Hold the bridge"), a small meter for each side in the bridge goal, "2 of 4 through" for breaking out, and "or beat their whole army" in small print once. The "Show me where" button stays, smaller, on the same line. At 430 px wide the whole block takes at most 84 px.
+4. **Before the battle.** During the setup phase the same block is there, and the sign is on the field.
+5. **The battle report.** A small sign in front of the goal's line and in front of the prisoners' line.
+6. **Lessons from Master Orrin** (the `lessons` list, and `lessonsFor` or whatever chooses them): four short ones, each shown once, the first time the thing happens: prisoners ("They kneel, they are yours if you hold the field"), weather and night, a duel (what Press, Steady and Guard do) and a battle goal. Two sentences each at most. They wait until the battle is paused or over, and never cover the field during a fight. An old save gets them too.
+7. Battle words say "troops", never "men". Change the words I left in this series that say otherwise.
+
+**Rules:** don't change `RT_QUEST`, `RT_DUEL`, `RT_SKY`, `PRISON` or how anything is decided. Drawing the signs adds at most 0.3 ms a frame in the 'real-time speed' check.
+
+**Check 'goal signs':** for each goal the sign is drawn where the goal is, at three zooms, at the same height; the bridge banner's colour follows `by`; the arrow shows only when the goal is out of view and a tap brings it into view; the block is at most 84 px high at 430 and at 390 px wide; each lesson comes once and never while the fight runs; an old save gets them.
+
+**Pictures:** each goal at 430 by 900, the arrow at the edge, the report, and the four lessons.
 
 ## Ticket 10 (ChatGPT): models for the ladder and the siege tower
 
