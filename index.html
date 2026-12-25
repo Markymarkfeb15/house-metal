@@ -3865,7 +3865,7 @@ function soldierTitle(k){let s=soldierSingular(k);return s[0].toUpperCase()+s.sl
 function captureCommander(a,i){let l=rivalLordFor(a);if(a?.owner>0&&l)captureLord(0,l,i)}
 // A prisoner goes home. A lord returns with a retinue of one, as after a wound; troops walk back to their capital if it has room.
 function freePrisoner(q){S.prisoners=S.prisoners.filter(v=>v!==q);
- if(q.kind==='lord'){let l=q.hero?S.heroes?.[q.hero]:ensureRivalLords()[q.lordId];if(l){l.recoverUntil=0;delete l.capturedBy;delete l.injury;if(!q.hero)l.capturedUntil=0;l.recoveryContingentPending=true;let home=S.p.findIndex((p,i)=>p.owner===q.house&&isCapital(i));if(home<0)home=S.p.findIndex(p=>p.owner===q.house);if(home>=0)l.home=home}return}
+ if(q.kind==='lord'){let l=q.hero?S.heroes?.[q.hero]:ensureRivalLords()[q.lordId];if(l){l.recoverUntil=0;delete l.capturedBy;delete l.injury;if(!q.hero)l.capturedUntil=0;l.recoveryContingentPending=true;let home=S.p[l.home]?.owner===q.house?l.home:S.p.findIndex((p,i)=>p.owner===q.house&&isCapital(i));if(home<0)home=S.p.findIndex(p=>p.owner===q.house);if(home>=0)l.home=home}return}
  let i=S.p.findIndex((p,i)=>p.owner===q.house&&isCapital(i));if(i<0)i=S.p.findIndex(p=>p.owner===q.house);if(i<0||q.house===NEUTRAL||regimentCount(S.p[i])>=holderCap(S.p[i]))return;prisonerJoins(q,i,q.xp)}
 function prisonerJoins(q,i,xp){let r=regimentAdd(S.p[i],q.type,q.maxHp,Math.max(1,Math.min(q.maxHp,q.hp)),xp);if(r&&q.special!=null&&HOUSE_SPECIAL[q.special]&&actualHouseId(S.p[i].owner)===q.special)r.special=q.special;return r}
 // Peace after a lord is given back: the same truce the treasury can buy.
@@ -5217,9 +5217,9 @@ const RT_GLOOM={small:6,pad:48,every:65,rain:'#a9b5c4',night:'#4b5a8e',nightRain
 function rtPool(g,glow,x,y,r,cam,cw,ch){let p=rtToScreen(x,y,cam),rx=r*cam.s,ry=rx*RT_DRAW.depth;let P=RT_GLOOM.pad;if(p.x+rx<-P||p.x-rx>cw+P||p.y+ry<-P||p.y-ry>ch+P)return;g.drawImage(glow,p.x-rx,p.y-ry,rx*2,ry*2)}
 function rtDrawGloom(g,w,cam,items,cw,ch,st){if(!w.weather&&!w.light)return;let tm=rtAirMoves()?performance.now()/1000:0,men=items.filter(i=>i.u&&!i.u.yielded&&i.u.kind!=='engine');g.save();g.imageSmoothingEnabled=true;
  if(w.weather==='mist')rtSkySheet(g,st,'mist',w.light||'day',cam,cw,ch,m=>{m.fillStyle='rgba(203,212,212,.6)';m.fillRect(-60,-60,cw+130,ch+130);
+  let puff=rtGlow('puff',[[0,'rgba(236,240,240,.42)'],[.5,'rgba(230,236,236,.22)'],[1,'rgba(230,236,236,0)']]);for(let k=0;k<RT_GLOOM.puffs;k++){let a=rtDrop(k*7.3,2.1),b=rtDrop(k*3.9,8.7),span=w.W+50,x=((a*span+tm*(.8+b*.9))%span)-25;rtPool(m,puff,x,b*w.H,11+a*9,cam,cw,ch)}
   // Around your own men the air is clear as far as they can see.
-  m.globalCompositeOperation='destination-out';let hole=rtGlow('hole',[[0,'rgba(0,0,0,.8)'],[.55,'rgba(0,0,0,.55)'],[1,'rgba(0,0,0,0)']]);for(let i of men)if(i.u.side===0)rtPool(m,hole,i.pos.x,i.pos.y,RT_SKY.sight.mist*1.1,cam,cw,ch);m.globalCompositeOperation='source-over';
-  let puff=rtGlow('puff',[[0,'rgba(236,240,240,.42)'],[.5,'rgba(230,236,236,.22)'],[1,'rgba(230,236,236,0)']]);for(let k=0;k<RT_GLOOM.puffs;k++){let a=rtDrop(k*7.3,2.1),b=rtDrop(k*3.9,8.7),span=w.W+50,x=((a*span+tm*(.8+b*.9))%span)-25;rtPool(m,puff,x,b*w.H,11+a*9,cam,cw,ch)}})
+  m.globalCompositeOperation='destination-out';let hole=rtGlow('hole',[[0,'rgba(0,0,0,.8)'],[.55,'rgba(0,0,0,.55)'],[1,'rgba(0,0,0,0)']]);for(let i of men)if(i.u.side===0)rtPool(m,hole,i.pos.x,i.pos.y,RT_SKY.sight.mist*1.1,cam,cw,ch);m.globalCompositeOperation='source-over';})
  if(w.light==='night'){g.globalCompositeOperation='multiply';rtSkySheet(g,st,'dark',w.weather||'clear',cam,cw,ch,n=>{n.fillStyle=w.weather==='rain'?RT_GLOOM.nightRain:RT_GLOOM.night;n.fillRect(-60,-60,cw+130,ch+130);
   let eyes=rtGlow('eyes',[[0,'rgba(128,150,205,.3)'],[1,'rgba(128,150,205,0)']]),warm=rtGlow('warm',[[0,'rgba(255,236,196,1)'],[.35,'rgba(255,214,150,.85)'],[.7,'rgba(230,150,92,.35)'],[1,'rgba(180,110,90,0)']]);
   for(let i of men)if(i.u.side===0)rtPool(n,eyes,i.pos.x,i.pos.y,RT_GLOOM.eyes,cam,cw,ch);

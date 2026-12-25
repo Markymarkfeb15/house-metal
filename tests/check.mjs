@@ -636,7 +636,7 @@ check('soldier economy', async () => {
     let maxArmy=0,maxGarrison=0,maxSide=0,sides=0,over25=0,errs=[];
     for(let k=0;k<60;k++){errs.push(...await hm.seasons(1));
       for(let a of S.armies.filter(a=>a.owner>0)){let n=regimentCount(a);maxArmy=Math.max(maxArmy,n);q(n<=Math.min(20,holderCap(a)),'season '+S.turn+': '+a.name+' has '+n+' soldiers (limit '+holderCap(a)+')')}
-      S.p.forEach((p,i)=>{if(p.owner===0)return;let n=regimentsOf(p).length;maxGarrison=Math.max(maxGarrison,n);q(n<=garrisonCap(p),'season '+S.turn+': '+p.name+' garrison has '+n+' soldiers (limit '+garrisonCap(p)+')');
+      S.p.forEach((p,i)=>{if(p.owner===0)return;let n=regimentsOf(p).length;maxGarrison=Math.max(maxGarrison,n);let called=regimentsOf(p).filter(r=>p.reserveReturn?.ids?.includes(r.id)).length;/* reserves called in for a siege go back to the reserve after it */q(n-called<=garrisonCap(p),'season '+S.turn+': '+p.name+' garrison has '+(n-called)+' soldiers (limit '+garrisonCap(p)+')');
         if((p.b?.[0]||0)<2){let side=n+defenders(i).reduce((v,a)=>v+regimentCount(a),0);sides++;if(side>25)over25++;maxSide=Math.max(maxSide,side)}})}
     q(!errs.length,errs.slice(0,3).join(' | '));q(over25/Math.max(1,sides)<.01,'field-battle defenders went past 25 in '+over25+' of '+sides+' province-seasons');
     return {bad,maxArmy,maxGarrison,maxSide,over25,sides}});
@@ -5047,9 +5047,9 @@ check('battle figure sheets', async () => {
   q(new Set(Object.values(idx.lords)).size===keys.length,'two lords share a battle sheet');
   const onDisk=fs.readdirSync(path.join(dir,'sheets')).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort();q(JSON.stringify(onDisk)===JSON.stringify([...idx.sheets].sort()),'index.js does not list exactly the sheets on disk; run tools/battle-art/bake.mjs');
   const h=createHash('sha1');
-  for(const id of onDisk){const im=fs.readFileSync(path.join(dir,'sheets',id+'.webp')),raw=fs.readFileSync(path.join(dir,'sheets',id+'.json')),j=JSON.parse(raw),mask=path.join(dir,'sheets',id+'-house.webp');if(/^(troop|brigand|officer)-/.test(id)){if(!fs.existsSync(mask)){q(false,id+' has no house colour mask');continue}const mk=fs.readFileSync(mask);h.update(mk);bytes+=mk.length}h.update(im).update(raw);bytes+=im.length;
-    q(im.length<700*1024,id+' is '+Math.round(im.length/1024)+' KB (limit 700)');q(j.dirs===5&&j.frames.length===115,id+' has '+j.frames.length+' pictures, not 115');
-    q(j.moves.walk?.[1]===8&&j.moves.attack?.[1]===6&&j.moves.fall?.[1]===6&&j.moves.idle?.[1]===2&&j.moves.hit?.[1]===1,id+' lacks a move');
+  for(const id of onDisk){const im=fs.readFileSync(path.join(dir,'sheets',id+'.webp')),raw=fs.readFileSync(path.join(dir,'sheets',id+'.json')),j=JSON.parse(raw),mask=path.join(dir,'sheets',id+'-house.webp');if(/^(troop|brigand|officer)-|^captive/.test(id)){if(!fs.existsSync(mask)){q(false,id+' has no house colour mask');continue}const mk=fs.readFileSync(mask);h.update(mk);bytes+=mk.length}h.update(im).update(raw);bytes+=im.length;
+    q(im.length<700*1024,id+' is '+Math.round(im.length/1024)+' KB (limit 700)');const held=id.startsWith('captive');q(j.dirs===5&&j.frames.length===(held?65:115),id+' has '+j.frames.length+' pictures, not '+(held?65:115));
+    q(held?j.moves.idle?.[1]===2&&j.moves.walk?.[1]===8&&j.moves.fall?.[1]===3:j.moves.walk?.[1]===8&&j.moves.attack?.[1]===6&&j.moves.fall?.[1]===6&&j.moves.idle?.[1]===2&&j.moves.hit?.[1]===1,id+' lacks a move');
     q(j.frames.every(f=>f.length===6&&f[2]>4&&f[3]>4&&f[0]>=0&&f[1]>=0&&f[0]+f[2]<=j.w&&f[1]+f[3]<=j.h),id+' has a picture outside its sheet')}
   q(h.digest('hex').slice(0,8)===idx.v,'index.js has an old version mark; run tools/battle-art/bake.mjs so phones fetch the new pictures');
   // The close-up sheets show the same pictures as the ordinary ones, only larger.
