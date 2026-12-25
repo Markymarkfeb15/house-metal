@@ -5370,6 +5370,37 @@ check('weather and night', async () => {
   }finally{await ctx.close()}
 });
 
+// Feature ticket 6: two lords who meet fight a duel that the others leave alone, with a close view the player can leave at once.
+check('lord duels', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok&&bad.length<14)bad.push(m)};localStorage.setItem('hm-realtime','1');localStorage.removeItem('hm-duel-view');bpWatch.pauseMode='never';
+      const begin=async seed=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null;await hm.newCampaign(0);let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;hm.fixtureRoster(a,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));hm.fixtureRoster(b,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));sel=a.loc;selectedArmy=a.id;S.p[target].owner=4;S.p[target].terrain='plains';S.p[target].b[0]=0;startTactical(target);let t=S.tactical;t.seed=seed;t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();let w=t.rt;w.paused=true;return t};
+      const lords=w=>[0,1].map(s=>w.units.find(u=>u.lord&&u.side===s)),meet=w=>{let [A,B]=lords(w);A.x=48.6;A.y=36;B.x=51.4;B.y=36;A.face=0;B.face=Math.PI;rtOrder(w,[A.id],{kind:'attack',targetId:B.id});rtOrder(w,[B.id],{kind:'attack',targetId:A.id},{ai:true});return [A,B]},step=(w,t,n=1)=>{for(let i=0;i<n;i++){w.paused=false;rtStep(w,t)}w.paused=true};
+      let t=await begin(5),w=t.rt,ls=lords(w);q(ls[0]?.hero==='Mark'&&ls[1]&&ls[1].id===t.rivalCommandId,'the two lords are not marked');
+      let [A,B]=meet(w),n=0;while(!w.duel&&n++<60)step(w,t);q(w.duel&&A.duel===B.id&&B.duel===A.id,'no duel when the lords meet');q(w.events.some(e=>e.kind==='duel'),'the start is not told');
+      let others=0,aim=0,ticks=0,start=w.tick;while(w.duel&&ticks++<400){let from=w.tick;step(w,t);for(let e of w.events)if(e.tick===w.tick&&e.kind==='hit'&&w.duel&&(e.id===A.id||e.id===B.id)&&![A.id,B.id].includes(e.by)&&e.how!=='fire')others++;if(w.duel&&w.units.some(u=>u!==A&&u!==B&&rtFieldOn(u)&&!u.byPlayer&&u.order?.kind==='attack'&&(u.order.targetId===A.id||u.order.targetId===B.id)))aim++}
+      let end=w.events.find(e=>e.kind==='duelEnd');q(!others,others+' blows from outside landed in the duel');q(aim<4,'others went for a lord in his duel in '+aim+' steps');q(end&&['fell','dragged','parted'].includes(end.how),'the duel had no end');q((w.tick-start)*RT_TICK<=RT_DUEL.longest+1,'the duel went on too long');q(!A.duel||A.duel==='safe','the lord stays locked in after it');
+      if(rtFieldOn(A)&&rtFieldOn(B)){A.hp=A.maxHp;B.hp=B.maxHp;meet(w);A.duel=B.duel=null;step(w,t,20);q(!w.duel,'the same two fight a second duel')}
+      // Press gives and takes more than Guard. Both sides fight by the same rules.
+      const bout=(style,seed)=>{let v=rtNewWorld(seed),mk=(id,side)=>({id,side,kind:'hero',type:0,lord:true,hp:1e6,maxHp:1e6,x:side?52:50,y:30,r:1,state:'fight',cd:0,resolve:100,stats:[6,5,6,6],xp:0,level:1,face:0});v.units=[mk('a',0),mk('b',1)];let [a,b]=v.units;b.face=Math.PI;rtDuelStart(v,a,b);v.duel.style.a=style;let given=0,took=0;for(let i=0;i<400;i++){let h=b.hp;rtDuelBlow(v,null,a,b);given+=(h-b.hp)/(style==='guard'?RT_DUEL.guard.pace:1);h=a.hp;rtDuelBlow(v,null,b,a);took+=h-a.hp;v.events=[]}return [given,took]};
+      let P=bout('press',3),T=bout('steady',3),G=bout('guard',3);q(P[0]>T[0]&&T[0]>G[0],'Press should hit hardest: '+[P,T,G].map(v=>Math.round(v[0])));q(P[1]>T[1]&&T[1]>G[1],'Guard should be hurt least: '+[P,T,G].map(v=>Math.round(v[1])));q(Math.abs(T[0]-T[1])/T[0]<.15,'two equal lords do unequal harm: '+T.map(Math.round));
+      // His own troops can pull a beaten lord out, and he is left alone for a moment.
+      let dragged=0,struck=0;for(let seed=1;seed<=14;seed++){let v=rtNewWorld(seed*77),mk=(id,side,x,y,kind='soldier')=>({id,side,kind,type:0,hp:100,maxHp:100,x,y,r:.8,state:'idle',cd:9,resolve:100,stats:[5,4,5,5],xp:0,level:1,face:0,order:null,targetId:null,lord:kind==='hero'});v.units=[mk('a',0,48,30,'hero'),mk('b',1,50,30,'hero'),mk('c',0,45,28),mk('d',0,45,32),mk('e',1,53,30)];let [a,b]=v.units;v.fight=true;v.ai=false;rtDuelStart(v,a,b);a.hp=20;rtDuelTick(v);if(a.duel==='safe'){dragged++;let h=a.hp;for(let i=0;i<30;i++)rtStep(v,null);if(a.hp<h)struck++}}q(dragged>2&&dragged<13,'dragged off '+dragged+' of 14 times');q(!struck,'a lord who was pulled out is struck at once');
+      // An older battle has no marked lords and no duels.
+      t=await begin(9);w=t.rt;meet(w);for(let u of w.units)delete u.lord;step(w,t,60);q(!w.duel&&!w.dueled,'a duel in an older battle');
+      // The view glides in, a tap gives it back, and the player can call his lord away.
+      t=await begin(11);w=t.rt;[A,B]=meet(w);let st=rtCamState(t),far=st.cam.s;rtSetSpeed(1);for(let i=0;i<60&&!w.duel;i++)await hm.wait(50);await hm.wait(1300);q(st.duelView&&st.cam.s>far*1.8,'the view does not come close: '+far.toFixed(1)+' to '+st.cam.s.toFixed(1));
+      let el=document.getElementById('rtDuel'),btn=[...(el?.querySelectorAll('button')||[])];q(el&&!el.hidden&&/Mark/.test(el.textContent),'no duel panel');q(btn.length===4&&btn.every(b=>b.getBoundingClientRect().height>=43),'a duel button is too small');let fr=document.getElementById('rtField').getBoundingClientRect(),pr=el.getBoundingClientRect();q(pr.bottom<=fr.bottom+1&&pr.top>fr.top+fr.height*.5,'the panel lies outside the field or over the lords');for(let u of [A,B]){let p=rtScreenOf(t,u);q(p.y>60&&p.y<pr.top-fr.top&&p.x>20&&p.x<fr.width-20,'a lord is out of sight in the close view: '+Math.round(p.x)+','+Math.round(p.y))}
+      btn[0].click();q(!w.duel||w.duel.style[A.id]==='press','Press is not taken');q(rtDuelSkip(),'nothing to skip');await hm.wait(900);q(!st.duelView&&Math.abs(st.cam.s-far)<.5,'the view does not come back');
+      if(w.duel){rtOrder(w,[A.id],{kind:'move',x:30,y:36});w.paused=true;step(w,t,2);q(!w.duel&&w.events.some(e=>e.kind==='duelEnd'&&e.how==='left'),'the lord can not be called away')}w.paused=true;await hm.wait(80);
+      toggleDuelView();q(localStorage.getItem('hm-duel-view')==='off','the choice is not kept');t=await begin(12);w=t.rt;meet(w);st=rtCamState(t);far=st.cam.s;rtSetSpeed(1);for(let i=0;i<60&&!w.duel;i++)await hm.wait(50);await hm.wait(400);q(!st.duelView&&st.cam.s===far,'the view moves though it is off');toggleDuelView();w.paused=true;
+      let sim=await runBattleSim(t,{keep:true,auto:true,maxSeconds:240});q(sim?.battle?.rt?.auto,'auto-resolve does not run the duel for you');S.tactical=null;closeDialog('tactical');
+      return {bad,how:end?.how,secs:((end?.tick-start)*RT_TICK).toFixed(0),dragged}});
+    expect(!res.bad.length,res.bad.join(' | '));expect(!problems.length,problems.join(' | '));return `a duel of ${res.secs} s ended "${res.how}"; pulled out ${res.dragged} of 14 times`;
+  }finally{await ctx.close()}
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
