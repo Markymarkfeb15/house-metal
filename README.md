@@ -20,6 +20,10 @@ A soldier who is caught running, or beaten below a quarter of his health with no
 
 When two lords strike each other a duel opens (`rtDuelStart`): everyone else leaves the two alone, and `rtDuelBlow` lets them trade blows, parries and heavy strokes. The player picks Press, Steady or Guard for his lord; the rival picks by his wounds. It ends when one falls, when his own troops pull a badly hurt lord out, when the player calls his lord away, or after 30 seconds. The same two lords duel once a battle. All numbers are in `RT_DUEL`. Lords are marked with `u.lord` when the battle begins, so an older battle has no duels. The close view (`rtDuelCamera`) glides in and back; a tap on the field or Skip view leaves it at once, and the View menu switches it off.
 
+## Battle goals
+
+Some battles without a castle have a goal besides beating the enemy army (`battleQuest`, kept as `t.quest`, in the world as `w.quest`, numbers in `RT_QUEST`). **Bridge:** on a river, whoever stands on the bridge alone for 40 seconds in all wins. **Rescue:** if the enemy holds your lord or troops they are kept in his camp on the field, otherwise now and then a local fighter; reach the camp when no guard is near and they fight beside you. **Break out:** outnumbered in a field battle, you start ringed in, and your lord and half your troops off the far edge win. `rtQuestOrder` tells both sides' idle troops what to do about it. `w.dir` is the edge your army came from: runners make for their own edge.
+
 ## Campaign land
 
 New campaigns (layout 8) place House Frost at snowbound Redwater and House Raven at golden Thornwall; their territories swap owners without moving land, changing the starting troop budget, or altering existing saves.
@@ -90,6 +94,7 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - prisoners on the campaign: castle room, ransom, exchange, enlisting, work, truce, freed when the castle falls, rivals settling among themselves, six seasons at most, and the captured commanders of old saves
 - weather and night: how often each comes, every rule in the table on one archer and his target, the choice to attack at night on the card, torches for both sides, auto-resolve in the same night, the same seed gives the same battle, and light and dark where they belong on screen
 - lord duels: how a duel begins and ends, nobody else joins in, Press against Guard, lords pulled out by their own troops, calling your lord away, the close view in and out, and older battles without them
+- battle goals: how often each is chosen, holding the bridge for both sides, a rescue with your own captured lord, breaking out, the report, and runners making for the edge they came from
 - battle figure sheets: every one of the 60 lords has a sheet with 115 pictures (standing, walking, attacking, hit, falling, in five directions), each inside its sheet and under 700 KB; the index matches the files; every new 3D model follows the spec
 - battle figures in a battle: lords on both sides use their own figure and only theirs are downloaded; they turn through eight directions, walk in eight steps, strike when the engine strikes, flinch, fall and lie still; drawing never changes the battle, and the old art stands in if a sheet can't load; every soldier, riders included, has a 3D figure in his house's colour and his armor's model
 - campaign walks follow the roads: a march over three provinces walks along the painted roads at a slower, even pace, costs the same as before, and still finds a way where there is no road or a sea lane
