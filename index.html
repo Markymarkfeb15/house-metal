@@ -5209,21 +5209,22 @@ let rtUnitBatch=null;
 let rtGlows={};const rtDrop=(k,n)=>{let v=Math.sin(k*127.1+n*311.7)*43758.5453;return v-Math.floor(v)};
 function rtGlow(key,stops){let c=rtGlows[key];if(!c){c=rtGlows[key]=document.createElement('canvas');c.width=c.height=128;let g=c.getContext('2d'),r=g.createRadialGradient(64,64,0,64,64,64);for(let [k,v] of stops)r.addColorStop(k,v);g.fillStyle=r;g.fillRect(0,0,128,128)}return c}
 let rtStillAir=null;function rtAirMoves(){if(!rtStillAir)rtStillAir=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):{matches:false};return !rtStillAir.matches}
-function rtSkyCanvas(st,key,cw,ch){let c=st[key]||(st[key]=document.createElement('canvas')),W=Math.ceil(cw/RT_GLOOM.small),H=Math.ceil(ch/RT_GLOOM.small);if(c.width!==W||c.height!==H){c.width=W;c.height=H}let g=c.getContext('2d');g.setTransform(1/RT_GLOOM.small,0,0,1/RT_GLOOM.small,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;return g}
-const RT_GLOOM={small:4,rain:'#a9b5c4',night:'#4b5a8e',nightRain:'#3e4b78',torch:8.5,fire:13,eyes:11,puffs:14};
-function rtPool(g,glow,x,y,r,cam,cw,ch){let p=rtToScreen(x,y,cam),rx=r*cam.s,ry=rx*RT_DRAW.depth;if(p.x+rx<0||p.x-rx>cw||p.y+ry<0||p.y-ry>ch)return;g.drawImage(glow,p.x-rx,p.y-ry,rx*2,ry*2)}
+// The small picture is painted about fifteen times a second and slides with the view in between; it reaches a little past the screen.
+function rtSkySheet(g,st,key,mode,cam,cw,ch,paint){let c=st[key]||(st[key]={cv:document.createElement('canvas')}),q=RT_GLOOM.small,P=RT_GLOOM.pad,W=Math.ceil((cw+P*2)/q),H=Math.ceil((ch+P*2)/q),now=performance.now(),dx=(c.x-cam.x)*cam.s,dy=(c.y-cam.y)*RT_DRAW.depth*cam.s;
+ if(!(now-c.at<RT_GLOOM.every)||c.mode!==mode||c.s!==cam.s||c.cv.width!==W||c.cv.height!==H||Math.abs(dx)>P||Math.abs(dy)>P){if(c.cv.width!==W)c.cv.width=W;if(c.cv.height!==H)c.cv.height=H;let x=c.cv.getContext('2d');x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.clearRect(0,0,W,H);x.setTransform(1/q,0,0,1/q,P/q,P/q);paint(x);Object.assign(c,{at:now,mode,s:cam.s,x:cam.x,y:cam.y});dx=dy=0}
+ g.drawImage(c.cv,dx-P,dy-P,W*q,H*q)}
+const RT_GLOOM={small:6,pad:48,every:65,rain:'#a9b5c4',night:'#4b5a8e',nightRain:'#3e4b78',torch:8.5,fire:13,eyes:11,puffs:14};
+function rtPool(g,glow,x,y,r,cam,cw,ch){let p=rtToScreen(x,y,cam),rx=r*cam.s,ry=rx*RT_DRAW.depth;let P=RT_GLOOM.pad;if(p.x+rx<-P||p.x-rx>cw+P||p.y+ry<-P||p.y-ry>ch+P)return;g.drawImage(glow,p.x-rx,p.y-ry,rx*2,ry*2)}
 function rtDrawGloom(g,w,cam,items,cw,ch,st){if(!w.weather&&!w.light)return;let tm=rtAirMoves()?performance.now()/1000:0,men=items.filter(i=>i.u&&!i.u.yielded&&i.u.kind!=='engine');g.save();g.imageSmoothingEnabled=true;
- if(w.weather==='mist'){let m=rtSkyCanvas(st,'mist',cw,ch);m.clearRect(0,0,cw,ch);m.fillStyle='rgba(203,212,212,.6)';m.fillRect(0,0,cw,ch);
+ if(w.weather==='mist')rtSkySheet(g,st,'mist',w.light||'day',cam,cw,ch,m=>{m.fillStyle='rgba(203,212,212,.6)';m.fillRect(-60,-60,cw+130,ch+130);
   // Around your own men the air is clear as far as they can see.
   m.globalCompositeOperation='destination-out';let hole=rtGlow('hole',[[0,'rgba(0,0,0,.8)'],[.55,'rgba(0,0,0,.55)'],[1,'rgba(0,0,0,0)']]);for(let i of men)if(i.u.side===0)rtPool(m,hole,i.pos.x,i.pos.y,RT_SKY.sight.mist*1.1,cam,cw,ch);m.globalCompositeOperation='source-over';
-  let puff=rtGlow('puff',[[0,'rgba(236,240,240,.42)'],[.5,'rgba(230,236,236,.22)'],[1,'rgba(230,236,236,0)']]);for(let k=0;k<RT_GLOOM.puffs;k++){let a=rtDrop(k*7.3,2.1),b=rtDrop(k*3.9,8.7),span=w.W+50,x=((a*span+tm*(.8+b*.9))%span)-25;rtPool(m,puff,x,b*w.H,11+a*9,cam,cw,ch)}
-  g.drawImage(st.mist,0,0,cw,ch)}
- if(w.light==='night'){let n=rtSkyCanvas(st,'dark',cw,ch);n.fillStyle=w.weather==='rain'?RT_GLOOM.nightRain:RT_GLOOM.night;n.fillRect(0,0,cw,ch);
+  let puff=rtGlow('puff',[[0,'rgba(236,240,240,.42)'],[.5,'rgba(230,236,236,.22)'],[1,'rgba(230,236,236,0)']]);for(let k=0;k<RT_GLOOM.puffs;k++){let a=rtDrop(k*7.3,2.1),b=rtDrop(k*3.9,8.7),span=w.W+50,x=((a*span+tm*(.8+b*.9))%span)-25;rtPool(m,puff,x,b*w.H,11+a*9,cam,cw,ch)}})
+ if(w.light==='night'){g.globalCompositeOperation='multiply';rtSkySheet(g,st,'dark',w.weather||'clear',cam,cw,ch,n=>{n.fillStyle=w.weather==='rain'?RT_GLOOM.nightRain:RT_GLOOM.night;n.fillRect(-60,-60,cw+130,ch+130);
   let eyes=rtGlow('eyes',[[0,'rgba(128,150,205,.3)'],[1,'rgba(128,150,205,0)']]),warm=rtGlow('warm',[[0,'rgba(255,236,196,1)'],[.35,'rgba(255,214,150,.85)'],[.7,'rgba(230,150,92,.35)'],[1,'rgba(180,110,90,0)']]);
   for(let i of men)if(i.u.side===0)rtPool(n,eyes,i.pos.x,i.pos.y,RT_GLOOM.eyes,cam,cw,ch);
   for(let l of w.lights||[])rtPool(n,warm,l.x,l.y,RT_GLOOM.fire*(1+.03*Math.sin(tm*8+l.y)),cam,cw,ch);
-  for(let i of men)if(i.u.torch)rtPool(n,warm,i.pos.x,i.pos.y,RT_GLOOM.torch*(1+.04*Math.sin(tm*9+i.u.r*7+i.u.y)),cam,cw,ch);
-  g.globalCompositeOperation='multiply';g.drawImage(st.dark,0,0,cw,ch);g.globalCompositeOperation='source-over';
+  for(let i of men)if(i.u.torch)rtPool(n,warm,i.pos.x,i.pos.y,RT_GLOOM.torch*(1+.04*Math.sin(tm*9+i.u.r*7+i.u.y)),cam,cw,ch)});g.globalCompositeOperation='source-over';
   for(let i of men)if(i.u.torch)rtDrawTorch(g,i.pos,i.u,cam,tm)}
  else if(w.light==='dusk'){let d=g.createLinearGradient(0,0,cw,ch);d.addColorStop(0,'#ffe0b6');d.addColorStop(.55,'#f0b899');d.addColorStop(1,'#b898b6');g.globalCompositeOperation='multiply';g.fillStyle=d;g.fillRect(0,0,cw,ch)}
  if(w.weather==='rain'&&w.light!=='night'){g.globalCompositeOperation='multiply';g.fillStyle=RT_GLOOM.rain;g.fillRect(0,0,cw,ch)}
