@@ -20,6 +20,24 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   else if(!(j.materials||[]).some(m=>m.name==='Flame'&&m.emissiveFactor?.some(v=>v>0)))bad.push('the flame needs an emissive material named Flame');
   return bad;
  }
+ if(group==='scenery'&&['ladder','ladder-carried','siege-tower','siege-tower-broken','wall-walk','wall-walk-stair'].includes(name)){
+  const ladder=name.startsWith('ladder'),tower=name.startsWith('siege-tower'),animated=name==='siege-tower';
+  if(j.skins?.length)bad.push('siege scenery must have no skeleton');
+  if(!animated&&j.animations?.length)bad.push('this siege scenery must be static');
+  let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
+  let tri=(j.meshes||[]).reduce((a,m,i)=>a+(used.get(i)||0)*m.primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0),0),maxTri=ladder?6000:tower?40000:15000,maxB=ladder?300000:tower?1200000:700000;
+  if(!tri||tri>maxTri)bad.push('siege scenery triangles: '+tri+' (limit '+maxTri+')');if(b.length>maxB)bad.push('siege scenery bytes: '+b.length+' (limit '+maxB+')');
+  if(animated){
+   let clips=j.animations||[],names=clips.map(a=>a.name);if(names.length!==3||!['Idle','Walk','Attack'].every(c=>names.includes(c)))bad.push('the siege tower needs exactly Idle, Walk and Attack');
+   const walk=clips.find(a=>a.name==='Walk'),attack=clips.find(a=>a.name==='Attack'),wheelChannels=walk?.channels?.filter(c=>c.target.path==='rotation'&&/^DecorativeWheel/.test(j.nodes[c.target.node]?.name||''))||[];
+   if(new Set(wheelChannels.map(c=>c.target.node)).size!==4)bad.push('Walk must animate all four visual wheels');
+   const bridge=attack?.channels?.find(c=>c.target.path==='rotation'&&j.nodes[c.target.node]?.name==='DrawbridgeVisual');
+   if(!bridge||Math.abs((j.accessors[attack.samplers[bridge.sampler].input].max?.[0]||0)-1)>.001)bad.push('Attack must animate the visual bridge for one second');
+   if(!(j.materials||[]).some(m=>m.name==='HouseCloth'))bad.push('the siege tower banner needs HouseCloth');
+  }
+  for(const im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('siege scenery texture exceeds '+LIMIT.texture+' px')}
+  return bad;
+ }
  if(group==='scenery'){if(j.skins?.length&&!['catapult','ram','scorpion'].includes(name))bad.push('scenery has a skeleton; it should be plain meshes');if(b.length>LIMIT.bytes)bad.push('the file is '+(b.length/1048576).toFixed(1)+' MB (limit 2.5)');return bad}
  // Ticket 14 architecture is static, not a character: enforce its own limits and required groups.
  if(group==='castles'){
