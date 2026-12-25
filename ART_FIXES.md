@@ -78,6 +78,7 @@ Branch `art-fix-06-lords-c`. Pictures: `houses-5-6.jpg`, `houses-6-7.jpg`, `hous
 6. **Shields on the back** cut into the cape (Cassian, Lucan, Darian, Tavian, Emmerich, Alaric, Leofric, Aster, Silvan, Ragnar, Ulf, Hakon, Aurelian, Theon, Marcus, Gideon). Hang them clear of the cloth, on a strap.
 7. **Hakon's hat** is a tall tube. Make it a wrapped fur hood that shows his face.
 8. **Floating brooch** on Kyle, Fenrik, Dorian, Austin, Gerald, Mordren and Jeff: lay it on the cloth.
+9. **House colour on faces.** Some of these men have patches of their house colour on the skin and beard. Garrick's picture (`models/char/garrick.glb`) has the same layout and clean skin: copy the head part from it. Keep every helmet a pointed medieval one, never a round dome.
 
 ## Art fix 8 (ChatGPT): outlaws, officers and the Royal Blade
 
