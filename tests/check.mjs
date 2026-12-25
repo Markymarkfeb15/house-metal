@@ -1404,6 +1404,45 @@ check('real-time siege', async () => {
   return 'walls and gates from the grid, engines breach and win, no engines and one maceman hold, macemen batter harder, level 4 towers shoot bolts';
 });
 
+// ---------- Backlog #20, feature ticket 11. Ladders and siege towers ----------
+check('climbing the walls', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');battleSky=()=>({weather:'clear',light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c};
+    const open=async(o,seed=1)=>{S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=o.castle??2;A.mp=9;hm.fixtureRoster(A,roster(o.mine||[0,0,0,1,1,5,5,2,2]));hm.fixtureRoster(S.p[target],roster(o.theirs||[0,0,1,1,2,2]));S.battleSerial=seed;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);
+      let t=S.tactical;t.ladders=o.ladders||0;t.siegeTowers=o.towers||0;t.engines=0;t.seed=seed*77;t.playerPlan=stewardPlan(t);let w=t.rt=rtWorldFrom(t);t.rtLive=true;return {t,w}};
+    const run=(t,w,max,each)=>{while(w.tick<max&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);if(each&&each()===false)break}};
+    const foot=w=>w.units.filter(u=>u.side===w.climb.side&&u.kind==='soldier'&&!rtStat(u.type,'range',u)&&u.type!==3);
+    // Only what was brought, within the limits, at places clear of the gates.
+    let {t,w}=await open({});q(!w.climb&&!w.units.some(u=>u.engine==='siegetower'),'ladders in a battle that brought none');
+    ({t,w}=await open({ladders:9,towers:9}));let gates=rtStructures(w).filter(g=>g.kind==='gate');q(rtWorks(w).filter(k=>k.kind==='ladder').length===RT_CLIMB.ladders&&rtWorks(w).filter(k=>k.kind==='tower').length===RT_CLIMB.towers,'the limits do not hold: '+rtWorks(w).length);
+    q(rtWorks(w).every(k=>gates.every(g=>k.y<g.y0||k.y>g.y1)&&!rtBlocked(w,rtClimbLand(w,k).x,k.y,.8)),'a ladder is sent to a gate or a blocked place');
+    // Troops get over a shut wall, only by climbing, and open a gate from the inside.
+    let over=0,unbar=0,jumped=0,both=0;for(let seed=1;seed<=5;seed++){({t,w}=await open({ladders:3},seed));let was=new Map();run(t,w,2400,()=>{let shut=rtGatesClosed(w);for(let u of w.units){if(u.side!==w.climb.side||u.kind==='engine')continue;let inn=rtInside(w,u);if(inn&&shut&&!u.climb&&was.get(u.id)==='out')jumped++;was.set(u.id,u.climb?'climb':inn?'in':'out')}for(let k of rtWorks(w))if(w.units.filter(u=>u.climb?.on===k.id).length>2)both++;for(let e of w.events)if(e.tick===w.tick){if(e.kind==='over')over++;if(e.kind==='unbar')unbar++}})}
+    info.push(over+' over the wall and '+unbar+' gates opened from the inside in 5 sieges');q(over>=10,'only '+over+' got over');q(unbar>0,'no gate was opened from the inside');q(!jumped,jumped+' passed through the wall');q(!both,'more than two on one ladder');
+    // A battle saved in the middle of the climb goes on just the same.
+    ({t,w}=await open({ladders:3},2));run(t,w,2400,()=>!w.units.some(u=>u.climb));let copy=JSON.parse(JSON.stringify(w));q(copy.units.some(u=>u.climb),'nobody climbed');run(t,w,w.tick+200);t.rt=copy;run(t,copy,w.tick);q(JSON.stringify(copy.units.map(u=>[u.id,u.x,u.y,u.hp]))===JSON.stringify(w.units.map(u=>[u.id,u.x,u.y,u.hp])),'a saved climb went on differently');
+    // Defenders at the top push a ladder down; the climber falls, and the third time it breaks.
+    ({t,w}=await open({ladders:1}));let k=rtWorks(w)[0],land=rtClimbLand(w,k),at=rtClimbFoot(w,k),guards=w.units.filter(u=>u.side!==w.climb.side&&u.kind==='soldier').slice(0,2),man=foot(w)[0];w.ai=false;w.units=[...guards,man];
+    for(let n=1;n<=RT_CLIMB.breaks;n++){guards.forEach((u,i)=>{Object.assign(u,{x:land.x+w.siege.inside*.9,y:land.y+(i?1.7:-1.7),order:null,targetId:null,state:'idle'})});Object.assign(man,{x:at.x,y:at.y,climb:{on:k.id,p:.1,lane:1},hp:man.maxHp,state:'climb',stunUntil:w.tick+500});Object.assign(k,{state:'up',push:0,who:null});let from=w.tick;for(let i=0;i<200&&k.state==='up';i++){w.tick++;rtClimbTick(w)}q(k.state===(n<RT_CLIMB.breaks?'lies':'broken'),'push '+n+' left the ladder '+k.state);q(!man.climb&&!rtInside(w,man)&&man.hp===man.maxHp-RT_CLIMB.fall,'the climber did not fall ('+man.hp+')');if(n===1)info.push('two push a ladder down in '+((w.tick-from)*RT_TICK).toFixed(1)+' s')}
+    // A tower is not pushed over and lets two over at a time; when it is wrecked they fall.
+    ({t,w}=await open({towers:1}));k=rtWorks(w)[0];let most=0;run(t,w,1500,()=>{most=Math.max(most,w.units.filter(u=>u.climb?.on===k.id).length)});q(k.n>0,'nobody used the siege tower');q(most===2,'the tower took '+most+' at a time');
+    ({t,w}=await open({towers:1}));k=rtWorks(w)[0];run(t,w,1500,()=>!w.units.some(u=>u.climb));let e=w.units.find(u=>u.id===k.unit),up=w.units.find(u=>u.climb);e.hp=0;e.state='dead';rtClimbTick(w);q(k.state==='broken'&&up&&!up.climb&&!rtInside(w,up),'a wrecked tower still holds its men');
+    // A fallen carrier's ladder is picked up by another.
+    ({t,w}=await open({ladders:1}));k=rtWorks(w)[0];run(t,w,600,()=>k.state!=='borne');let first=w.units.find(u=>u.id===k.who);first.hp=0;first.state='dead';run(t,w,w.tick+80,()=>!(k.who!=null&&k.who!==first.id));q(k.who!=null&&k.who!==first.id,'nobody picked the ladder up');
+    // Told to go inside, your own man goes over and then to where you sent him.
+    ({t,w}=await open({ladders:2,theirs:[2]}));run(t,w,900,()=>!rtWorks(w).some(k=>k.state==='up'));let go=foot(w).find(u=>!u.climb&&!rtWorks(w).some(k=>k.who===u.id)),dest={x:w.siege.x+w.siege.inside*9,y:rtWorks(w)[0].y};for(let u of w.units)if(u.side!==w.climb.side){u.x=w.siege.x+w.siege.inside*25;u.y=5;u.hp=u.maxHp=5000}go.hp=go.maxHp=5000;rtOrder(w,[go.id],{kind:'move',...dest});q(!!go.wish,'the order inside was not taken as a climb');let came=false;run(t,w,w.tick+450,()=>{if(!go.climb&&rtInside(w,go)&&Math.hypot(go.x-dest.x,go.y-dest.y)<3)came=true;return !came});q(came,'your man did not reach the place inside ('+[go.x,go.y,go.hp,go.wall]+')');
+    // The enemy climbs your wall too, and your troops run to meet them.
+    S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),R=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v)),home=A.loc;R.loc=neighbors(home)[0];S.p[home].b[0]=2;hm.fixtureRoster(A,roster([0,1,2]));hm.fixtureRoster(R,roster([0,0,0,1,1,5,5,2,2]));S.defenseQueue=[{target:home,armyId:R.id}];resolveDefense('fight');t=S.tactical;t.ladders=3;t.siegeTowers=1;w=t.rt=rtWorldFrom(t);t.rtLive=true;let met=false,theirs=0;run(t,w,2400,()=>{if(w.units.some(u=>u.side===0&&u.wall!=null))met=true;for(let e of w.events)if(e.tick===w.tick&&e.kind==='over')theirs++});q(w.climb?.side===1&&theirs>0,'the enemy never came over your wall');q(met,'your troops did not run to the ladders');
+    // Drawn without changing the world, at every stage.
+    ({t,w}=await open({ladders:3,towers:1},3));S.tactical=t;renderTactical();let ms=[];for(let stop of [60,200,320,420,520]){run(t,w,stop);w.paused=true;let snap=JSON.stringify(w),t0=performance.now();rtDrawFrame(t,1);ms.push(performance.now()-t0);q(snap===JSON.stringify(w),'drawing changed the world at '+stop)}
+    return {bad,info}});
+  await saveShot(page,'climbing.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});await ctx.close();console.log('    '+res.info.join('; '));
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+  return 'ladders carried, climbed and pushed down, towers with two at a time, gates opened from the inside, for you and against you';
+});
+
 // ---------- Backlog #18, ticket 28. Battle balance and speed ----------
 check('real-time balance', async () => {
   const {ctx,page,problems}=await openGame();
