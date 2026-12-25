@@ -3092,7 +3092,7 @@ check('battle plans: lord trait moments', async () => {
     r = start(({ L }) => { L.feuds['hero:Mark'] = { name: 'Mark', wins: 3, losses: 0 } });
     if (!r) bad.push('no rival upper hand set-up'); else {
       let { t, L } = r; await play(t);
-      let line = 'Your men remember losing to ' + L.name + '. The line wavers.';
+      let line = 'Your troops remember losing to ' + L.name + '. The line wavers.';
       if (count(t, line) !== 1) bad.push('the rival upper hand showed ' + count(t, line) + ' times');
     }
     // 5. Sworn comrades: a second lord on the field, and the planner keeps them close.
