@@ -155,3 +155,6 @@ All five pass official model checker and actual Three.js load/animation verifica
 ![Ember Archmage and Moonweaver beside ordinary mages](previews/ticket-08-dragon-moon.webp)
 
 ![Wolf Berserker and Royal Blade beside ordinary troops](previews/ticket-08-wolf-crown.webp)
+
+### Feature ticket 4 — captives and watch fire props
+Original procedural fantasy game art, no third-party mesh or texture apart from the established CC0-derived shared skeleton (the same original infantry rig and sources listed under Art ticket 2). `models/troops/captive.glb` and `captive-woman.glb` use original generic faces/cloth, longer female hair, a skinned torn `HouseCloth` padded coat, a ripped sleeve, an empty scabbard, two independently hand-attached decorative wrist loops, and slower bowed-head native Idle/Walk. No weapon, shield or armor tiers. `models/scenery/torch.glb` (1.6 m), `torch-hand.glb` (0.7 m, grip-centered), `brazier.glb` (1.3 m) and `dropped-arms.glb` (1.4 m wide) use original nonfunctional decorative art, solid emissive `Flame` and neutral `HouseShield` as appropriate; no skeleton, textures or simulation. Native models only; baking and drawing remain in Feature ticket 14.

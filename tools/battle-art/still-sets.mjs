@@ -2,7 +2,7 @@
 import fs from 'node:fs';import path from 'node:path';
 const DIR='assets/battle3d/models/',HOUSES=['metal','crimson','raven','frost','thorn','sun','dragon','moon','wolf','crown','stone','char','ashborne','vein','shade','free'];
 export const TOWN_STYLES=['battlement','spire','steep','gabled','timber','dome','coast'];
-const FIELD={trees:/^(tree|bush|rock)-/,places:/^(tent|campfire|stake-fence|farmhouse|haystack|well|cairn|broken-wall)$/,siege:/^(wall|gate-closed|gate-broken|tower)$/};
+const FIELD={trees:/^(tree|bush|rock)-/,places:/^(tent|campfire|stake-fence|farmhouse|haystack|well|cairn|broken-wall)$/,siege:/^(wall|gate-closed|gate-broken|tower)$/,camp:/^(torch|brazier|dropped-arms)$/};
 export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f)),sets=[],field=have('scenery')?fs.readdirSync(path.join(root,DIR+'scenery')).filter(f=>f.endsWith('.glb')).map(f=>f.slice(0,-4)).sort():[],one=n=>({id:n,file:DIR+'scenery/'+n+'.glb',...(/^(rock-|cairn|broken-wall|wall|tower|gate-|haystack)/.test(n)?{expose:.6}:/^(tent|well|farmhouse)$/.test(n)?{expose:.8}:{})});
  for(let [k,test] of Object.entries(FIELD)){let files=field.filter(n=>test.test(n)).map(n=>({...one(n),views:k==='siege'?[{name:n},{name:n+'-side',turn:90}]:[{name:n}]}));if(files.length)sets.push({id:'field-'+k,ppm:54,files})}
  // The rocks again, large and turned, for the crags of a mountain battle.
