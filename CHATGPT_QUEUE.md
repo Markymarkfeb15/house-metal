@@ -11,13 +11,13 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: WAITING
 
-All seven of ChatGPT's feature tickets are merged into `new-features`. There is nothing to start until Mark picks the next ideas. This file will say READY with the exact job then.
+All seven of ChatGPT's feature tickets are in main as v0.117.0. There is nothing to start until Mark picks the next ideas. This file will say READY with the exact job then.
 
 ---
 
 ## Done
 
-- Dec 25: feature ticket 9 (PR 151, goal signs and lessons) and the farm art (PR 150, barns, cattle and sheep) merged into `new-features`. Claude changed two small things: farms keep off the small roads, and one check now expects "Your troops remember losing". Everything is together as v0.117.0 (PR 152 into main, which waits for Mark's word).
+- Dec 25: feature ticket 9 (PR 151, goal signs and lessons) and the farm art (PR 150, barns, cattle and sheep) merged into `new-features`. Claude changed two small things: farms keep off the small roads, and one check now expects "Your troops remember losing". Everything is in main as v0.117.0 (PR 152, merged on Mark's word).
 - Dec 25: feature tickets 7 (PR 147, trade wagons), 10 (PR 148, ladder and siege tower models) and 12 (PR 149, building them during a siege) merged into `new-features` with no change needed. The siege tower is baked and rolls to the wall in battle; ladders are drawn by the game so that they can be carried, raised and pushed over. v0.116.2.
 - Dec 25: feature ticket 5 (PR 146, weather on the campaign screens) merged into `new-features` with no change needed. Ticket 11 (ladders and siege towers in battle) is built and uses `t.ladders` and `t.siegeTowers` from ticket 12.
 - Dec 25: feature tickets 2 (PR 143, Frost and Raven) and 4 (PR 144, captives, torches, watch fire) merged into `new-features` with no change needed. Both captives, the torch light, the brazier at castle gates and the dropped arms are already in battle. Claude's tickets 6 (lord duels) and 8 (battle goals) are there too, so feature ticket 9 has its full text and is READY, last in the order.
