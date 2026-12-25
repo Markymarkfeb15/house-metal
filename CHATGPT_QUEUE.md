@@ -17,18 +17,20 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 | --- | --- | --- | --- |
 | 1 | 2 | `nf-02-frost-south` | House Frost and House Raven swap places in new campaigns |
 | 2 | 4 | `nf-04-prisoner-model` | models: the prisoner, torches and a watch fire |
-| 3 | 7 | `nf-07-wagons` | trade wagons |
-| 4 | 10 | `nf-10-siege-models` | models: ladder and siege tower |
-| 5 | 12 | `nf-12-siege-works` | building ladders and towers during a siege |
+| 3 | 5 | `nf-05-weather-screens` | weather and time of day on the campaign screens |
+| 4 | 7 | `nf-07-wagons` | trade wagons |
+| 5 | 10 | `nf-10-siege-models` | models: ladder and siege tower |
+| 6 | 12 | `nf-12-siege-works` | building ladders and towers during a siege |
 
 - Start each branch from the latest `new-features` and open one pull request for each into `new-features`.
-- Don't start tickets 5 and 9 yet. They wait for Claude's work, and this file will say when.
+- Don't start ticket 9 yet. It waits for Claude's work, and this file will say when.
 - When a pull request is open, comment on pull request 59, for example "Feature ticket 2 is ready: PR <number>". Then start the next one.
 
 ---
 
 ## Done
 
+- Dec 25: Claude's feature tickets 1 (prisoners, v0.115.0) and 3 (weather and night, v0.115.1) are on `new-features`. Feature ticket 5 now has its full text and is READY, after 2 and 4.
 - Dec 25: new series "Prisoners and six new features" (NEW_FEATURES.md), from Mark's picks that day. 14 tickets, seven each. Feature tickets 2, 4, 7, 10 and 12 are READY, in that order.
 - Dec 25: art fix 8 (PR 141, outlaws, officers, Royal Blade, two hands) merged into art-fixes with no change needed. Claude put the same new eyes on the archers, the mages, the woodland chief and the Thorn, Dragon, Moon, Stone and Vein units, which had the same empty faces. The Art fixes series is complete on ChatGPT's side. Set to WAITING.
 - Dec 25: art fix 6 (PR 140, 23 men lords) merged into art-fixes with no change needed. Faces, necks, chest armor, shields, capes, axes and Hakon's hood are right. Art fix 8 is READY; it takes Isolde's and Selene's right hands along.
