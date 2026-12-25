@@ -181,3 +181,5 @@ npm run check
 ```
 
 The full suite takes several minutes and ends with "All checks passed" or a list of what failed. It also runs automatically on GitHub after every push (see the Actions tab). Options: `SEASONS=20 npm run check` for longer runs, `ONLY=battle npm run check` to run matching checks only, `CHROME_PATH=/path/to/chrome` to use an installed Chrome.
+
+- Trade wagons: markets dispatch gold-bearing wagons along friendly roads to the capital; guard, locate or raid them from the campaign map and track arrivals in the treasury.

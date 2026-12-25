@@ -5600,6 +5600,102 @@ check('weather on the campaign', async () => {
   }finally{await ctx.close()}
 });
 
+// Feature ticket 7: real road routes, persisted dispatch/arrivals and normal field engagements.
+check('trade wagons', async () => {
+  const {ctx,page,problems}=await openGame();
+  try {
+    const prep=await page.evaluate(async()=>{
+      await hm.newCampaign(0);let cap=wagonCapital(0),town=S.p.findIndex((p,i)=>p.owner===0&&i!==cap&&wagonPath(0,i,cap)?.length>1);
+      if(town<0)throw Error('no friendly market route in fresh campaign');
+      for(let p of S.p)if(p.owner===0)p.b[2]=0;S.p[cap].b[2]=1;S.p[town].b[2]=1;
+      S.wagons=[];S.wagonDepartures={};S.nextWagon=1;
+      return {cap,town,path:wagonPath(0,town,cap),gold:wagonGold(town,wagonPath(0,town,cap).length-1)};
+    });
+    let dispatched=await page.evaluate(async()=>{let errors=[];for(let n=0;n<3&&!S.wagons.some(w=>w.owner===0);n++)errors.push(...await hm.seasons(1));return {errors,turn:S.turn,w:S.wagons.find(w=>w.owner===0)}});
+    expect(!dispatched.errors.length,dispatched.errors.join(' | '));expect(dispatched.w&&dispatched.turn<=3,'no first dispatch by season 3');expect(dispatched.w.gold===prep.gold&&dispatched.w.at===0,'wrong initial cargo or position');
+    await page.evaluate(()=>{for(let d of document.querySelectorAll('dialog[open]'))d.close()});
+    await page.getByText('I know the realm',{exact:true}).click({timeout:3000}).catch(()=>{});
+    await page.evaluate(id=>{for(let d of document.querySelectorAll('dialog[open]'))d.close();locateWagon(id);setZoom(8);locateWagon(id);draw()},dispatched.w.id);
+    await page.waitForTimeout(350);
+    let map=await page.evaluate(id=>{let w=wagonById(id),q=wagonMapPoint(w,false),pts=wagonEdge(w.path[w.at],w.path[w.at+1]),hit=wagonHits.find(h=>h.id===id),r=c.getBoundingClientRect(),dist=(q,a,b)=>{let dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/(dx*dx+dy*dy)));return Math.hypot(q.x-a.x-t*dx,q.y-a.y-t*dy)};return {distance:Math.min(...pts.slice(1).map((b,k)=>dist(q,pts[k],b))),click:hit&&{x:r.left+hit.x/MAPW*r.width,y:r.top+hit.y/MAPH*r.height}}},dispatched.w.id);
+    expect(map.distance<1e-5,'wagon is off its drawn road');expect(map.click,'wagon not drawn at zoom 8');
+    await saveShot(page,'nf07-wagon-map.png',problems);
+    await page.mouse.click(map.click.x,map.click.y);
+    expect(await page.locator('#wagonDialog').evaluate(d=>d.open),'actual map tap did not open wagon card');
+    await saveShot(page,'nf07-wagon-card.png',problems);
+    await page.evaluate(()=>{closeDialog('wagonDialog');openExtra('info')});expect(await page.locator('[data-ledger="wagons"]').count(),'missing Treasury row');
+    expect(await page.locator('.wagonTap').filter({hasText:'Locate'}).first().evaluate(e=>e.getBoundingClientRect().height>=44),'Locate is under 44px');
+    await saveShot(page,'nf07-wagon-treasury.png',problems);
+    let result=await page.evaluate(({id,eta})=>{
+      let bad=[],q=(v,m)=>{if(!v)bad.push(m)};closePanel();
+      let w=wagonById(id),g=S.gold,turn=S.turn,oldGold=w.gold;for(let p of S.p)if(p.owner===0)p.b[2]=0;
+      for(let n=0;n<eta;n++){S.turn++;wagonSeason();if(n<eta-1)q(!!wagonById(id),'arrived early')}
+      q(!wagonById(id)&&S.gold===g+oldGold,'arrival amount or timing');wagonSeason();q(S.gold===g+oldGold,'arrival paid twice');
+      const a=S.armies.find(a=>a.owner===0&&forceWeight(a)>0&&!battleOfficer(a)),b=S.armies.find(a=>a.owner>0&&forceWeight(a)>0&&!battleOfficer(a)),h=b.owner;
+      let pair=S.p.map((p,i)=>[i,neighbors(i).find(j=>wagonEdge(i,j))]).find(([i,j])=>j!=null&&S.p[i].owner===h);
+      let [i,j]=pair;S.p[j].owner=h;
+      const add=(owner=h)=>{let w={id:S.nextWagon++,owner,path:[i,j],from:i,at:0,gold:53,born:S.turn};S.wagons.push(w);return w};
+      S.armies.filter(v=>v.owner===h&&v.loc===i).forEach(v=>v.loc=j);a.loc=i;a.mp=3;a.camp=false;sel=i;selectedArmy=a.id;S.tactical=null;
+      let r=add(),before=S.gold;S.relations[h]='Peace';q(!raidWagon(r.id)&&a.mp===3&&S.gold===before,'peace allowed raid');openWagon(r.id);q(document.querySelector('#wagonCard button')?.textContent==='Diplomacy','peace card missing diplomacy');closeDialog('wagonDialog');S.relations[h]='Alliance';q(!raidWagon(r.id),'alliance allowed raid');S.relations[h]='War';S.pacts[h]=S.turn+3;q(!raidWagon(r.id),'pact allowed raid');S.pacts[h]=0;q(raidWagon(r.id)&&a.mp===2&&S.gold===before+53&&!wagonById(r.id),'unguarded raid payment or movement');q(!raidWagon(r.id)&&S.gold===before+53,'raid replay paid twice');q(S.relations[h]==='War','raid changed diplomacy');
+      b.loc=i;r=add();before=S.gold;q(raidWagon(r.id),'guarded raid could not open');q(document.getElementById('fieldPrompt').open,'guarded raid did not open normal field prompt');resolveField('cancel');q(a.mp===2&&S.gold===before&&wagonById(r.id),'cancel charged');raidWagon(r.id);resolveField('manual');q(S.tactical?.field&&S.tactical.wagonRaidId===r.id&&a.mp===1&&S.gold===before,'guarded raid did not launch normal battle at 1 MP');
+      if(S.tactical){let stored=JSON.parse(JSON.stringify(S.tactical));q(stored.wagonRaidId===r.id&&stored.wagonRaidOwner===h,'battle cargo not saved');finishTactical(true,false);q(!wagonById(r.id),'win did not claim wagon');let won=S.gold;finishTactical(true,false);q(S.gold===won,'finished battle could pay twice')}
+      for(let d of document.querySelectorAll('dialog[open]'))d.close();
+      // Force a deterministic rival chance with a real rival army, and a same-province escort.
+      let ai=S.armies.find(v=>v.owner===h&&forceWeight(v)>0);if(!ai)throw Error('no rival army after field settlement');ai.loc=i;ai.mp=maxMP(h);a.loc=i;S.relations[h]='War';r=add(0);for(let k=0;k<2000&&kingdomRoll(ai.id,r.id+1731)>=(kingdomProfiles[h].raid||0)*.5;k++)S.aiSeed=(S.aiSeed||0)+1;
+      q(!wagonRivalRaid(ai)&&wagonById(r.id),'rival raided guarded load');
+      S.armies.filter(v=>v.owner===0&&v.loc===i).forEach(v=>v.loc=j);let cash=S.rivalTreasury[h]||0;q(wagonRivalRaid(ai)&&!wagonById(r.id)&&S.rivalTreasury[h]===cash+53,'rival unguarded raid failed');q(!wagonRivalRaid(ai)&&S.rivalTreasury[h]===cash+53,'rival replay');
+      // A broken own path without alternate friendly roads must wait.
+      S.wagons=[];S.p[i].owner=0;S.p[j].owner=h;let cap=wagonCapital(0);for(let n of neighbors(i))if(n!==i)S.p[n].owner=h;if(cap===i){S.p[i].owner=h}r=add(0);S.turn++;wagonSeason();q(wagonById(r.id)?.at===0,'lost road failed to wait');
+      q((S.wagonReport?.lines||[]).length<=3,'too many seasonal report lines');
+      // Simulate a neutral road camp adjacent to the wagon in an otherwise existing route.
+      S.wagons=[];let camp=neighbors(i).find(k=>wagonEdge(i,k));S.p[camp].owner=NEUTRAL;S.p[camp].outlaw={tier:1};r=add(0);for(let k=0;k<2000&&kingdomRoll(camp,r.id+1747)>=.2;k++)S.aiSeed=(S.aiSeed||0)+1;S.armies.filter(v=>v.owner===0&&v.loc===i).forEach(v=>v.loc=j);wagonOutlawRaids();q(!wagonById(r.id),'outlaw setup did not raid unguarded wagon');
+      // Capital-only market and two-season cadence, 3 simultaneous loads, and longstanding town priority.
+      for(let p of S.p)if(p.owner===0)p.b[2]=0;let c0=wagonCapital(0);S.p[c0].b[2]=1;S.wagons=[];S.wagonDepartures={};S.turn++;wagonSeason();q(!S.wagons.some(w=>w.owner===0),'capital-only market dispatched');
+      let towns=S.p.map((p,n)=>n!==c0&&p.owner===0&&wagonPath(0,n,c0)?.length>1?n:-1).filter(n=>n>=0);if(towns.length){let t=towns[0];S.p[t].b[2]=1;S.turn++;wagonSeason();q(S.wagonDepartures[0].last===S.turn,'market dispatch missing');let last=S.wagonDepartures[0].last;S.turn++;wagonSeason();q(S.wagonDepartures[0].last===last,'dispatch cadence under two seasons');}
+
+      // Find a real alternative land route, and verify captured middle province changes route and ETA.
+      let owners=S.p.map(p=>p.owner);S.p.forEach(p=>p.owner=0);let home=playerCapital(),alternate=null;
+      for(let n=0;n<S.p.length&&!alternate;n++){let path=wagonPath(0,n,home);if(!path||path.length<4)continue;for(let cut of path.slice(1,-1)){S.p[cut].owner=h;let detour=wagonPath(0,n,home);S.p[cut].owner=0;if(detour&&detour.length>=3){alternate={path,cut,detour};break}}}
+      q(!!alternate,'no actual alternate route fixture');if(alternate){let {path,cut,detour}=alternate,w={id:S.nextWagon++,owner:0,from:path[0],path,at:0,gold:73,born:S.turn};S.wagons=[w];S.p[cut].owner=h;q(JSON.stringify(wagonRemaining(w))===JSON.stringify(detour)&&wagonSeasons(w)===Math.ceil((detour.length-1)/2),'reroute or recalculated ETA disagrees');q(detour.slice(1).every((n,k)=>!seaCrossing(detour[k],n)&&wagonEdge(detour[k],n)),'reroute used sea or undrawn road');}
+      // Oldest market wins when reachable; a blocked oldest town is skipped, and 3 waiting loads cap dispatch.
+      S.p.forEach(p=>{p.owner=0;p.b[2]=0});
+      let eligible=S.p.map((p,n)=>n!==home&&wagonPath(0,n,home)?.length>=3?n:-1).filter(n=>n>=0),blocked=eligible[0];
+      for(let n of neighbors(blocked))if(n!==home)S.p[n].owner=h;
+      let ready=eligible.find(n=>n!==blocked&&S.p[n].owner===0&&wagonPath(0,n,home)?.length>=2);
+      q(ready!=null&&!wagonPath(0,blocked,home),'cannot form blocked-town fixture');
+      if(ready!=null){S.p[blocked].b[2]=S.p[ready].b[2]=1;S.wagons=[];S.wagonDepartures={0:{last:S.turn-2,towns:{[blocked]:S.turn-20,[ready]:S.turn-3}}};S.turn++;wagonSeason();q(S.wagons.some(w=>w.owner===0&&w.from===ready)&&!S.wagons.some(w=>w.owner===0&&w.from===blocked),'blocked oldest market not skipped');
+        S.wagons=[];for(let k=0;k<3;k++)S.wagons.push({id:S.nextWagon++,owner:0,from:blocked,path:[blocked,home],at:0,gold:55,born:S.turn-3});S.wagonDepartures[0].last=S.turn-3;S.turn++;wagonSeason();q(S.wagons.filter(w=>w.owner===0).length===3&&!S.wagons.some(w=>w.from===ready),'three-load cap exceeded');
+      }
+      S.p.forEach((p,n)=>p.owner=owners[n]);
+      q(S.p.every((p,n)=>neighbors(n).filter(j=>seaCrossing(n,j)).every(j=>!wagonEdge(n,j))),'sea crossing available to wagons');
+      return {bad,turn:turn+eta,actual:S.turn};
+    },{id:dispatched.w.id,eta:Math.ceil((dispatched.w.path.length-1)/2)});
+    expect(!result.bad.length,result.bad.join(' | '));expect(!problems.length,problems.join(' | '));
+  } finally {await ctx.close()}
+  // Reload a genuine saved guarded field battle, then settle victory and loss in separate copies.
+  const field=await openGame();
+  let rawBattle,guardId;
+  try {
+    let seed=await field.page.evaluate(async()=>{
+      await hm.newCampaign(0);let a=S.armies.find(v=>v.owner===0&&!battleOfficer(v)),b=S.armies.find(v=>v.owner!==0&&v.owner<NEUTRAL&&!battleOfficer(v)&&neighbors(v.loc).some(j=>wagonEdge(v.loc,j)));let i=b.loc,j=neighbors(i).find(j=>wagonEdge(i,j));a.loc=i;a.mp=2;sel=i;selectedArmy=a.id;S.relations[b.owner]='War';S.pacts[b.owner]=0;
+      let w={id:S.nextWagon++,owner:b.owner,from:i,path:[i,j],at:0,gold:97,born:S.turn};S.wagons.push(w);raidWagon(w.id);resolveField('manual');if(!S.tactical?.field||S.tactical.wagonRaidId!==w.id)throw Error('cannot save guarded field');save();return {raw:localStorage.getItem(campaignSlot(0)),id:w.id};
+    });rawBattle=seed.raw;guardId=seed.id;expect(!field.problems.length,field.problems.join(' | '));
+  }finally{await field.ctx.close()}
+  for(let outcome of ['win','loss','withdraw']){
+    let loaded=await openGame({'metal-v1-house-0':rawBattle,'metal-v1':rawBattle});
+    try{
+      let settled=await loaded.page.evaluate(({id,outcome})=>{let cargo=wagonById(id),record=S.tactical?.wagonRaidId,credits=[];const original=wagonCredit;wagonCredit=(...x)=>{credits.push(x);return original(...x)};try{finishTactical(outcome==='win',outcome==='withdraw');let after=S.gold;finishTactical(outcome==='win');return {record,exists:!!wagonById(id),credits,after,again:S.gold,amount:cargo?.gold}}finally{wagonCredit=original}}, {id:guardId,outcome});
+      expect(settled.record===guardId&&settled.amount===97,outcome+' lost persisted cargo');expect(settled.after===settled.again,outcome+' double settlement');expect(outcome==='win'?!settled.exists&&JSON.stringify(settled.credits)==='[[0,97]]':settled.exists&&settled.credits.length===0,outcome+' wrong cargo settlement '+JSON.stringify(settled));
+      expect(!loaded.problems.length,loaded.problems.join(' | '));
+      if(outcome==='win')await saveShot(loaded.page,'nf07-wagon-guarded-result.png',loaded.problems);
+    }finally{await loaded.ctx.close()}
+  }
+  const fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'tests/fixtures/save-0.104.29-house0.json.gz')))),raw=JSON.stringify(fx.save);
+  const old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw});
+  try {let res=await old.page.evaluate(async()=>({initial:S.wagons.length,errors:await hm.seasons(5),regiments:hm.regimentProblems()}));expect(res.initial===0&&!res.errors.length&&!res.regiments.length,JSON.stringify(res));expect(!old.problems.length,old.problems.join(' | '))}finally{await old.ctx.close()}
+  return 'dispatch and arrival exactly once, real road tap and ledger, 1 MP raid, war and escort guards, normal field victory, deterministic rival raid, blocked road, five old-save seasons';
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
