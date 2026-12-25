@@ -140,7 +140,27 @@ Branch `nf-04-prisoner-model`. Models only: don't touch `index.html`, the pictur
 
 ## Ticket 5 (ChatGPT): weather and time of day on the campaign screens
 
-Branch `nf-05-weather-screens`. **Starts when the queue says ticket 3 is merged.** The full text is filled in then, because it uses the names ticket 3 sets. In short: the attack, field battle and defense cards say what the weather and the light will be and what that does, in one short line with a small painted sign; the season report warns when snow or rain falls on a province you hold an army next to; rain and snow drift over the campaign map where it falls, and stop with the Detail switch off or with reduced motion.
+Branch `nf-05-weather-screens`. Ticket 3 is merged into `new-features`: battles now have weather and a time of day. This ticket shows them on the campaign screens. It changes no rule.
+
+**What is there already** (search `index.html` for these names)
+- `battleSky({target, terrain, field?, defensive?})` gives `{weather:'clear'|'rain'|'snow'|'mist', light:'day'|'dusk'|'night'}` for a battle in that province this season. It is worked out from the season and the land, so the same province gives the same answer all season. Never change how it is worked out.
+- `skyCard(id, t)` writes the plain line on the attack card (`#invasion`), the field battle card (`#fieldPrompt`) and the defense card (`#defensePrompt`), with the button to attack at night. The words come from `RT_SKY_TEXT`.
+
+**Build**
+1. **Signs.** Seven small painted signs, drawn by code or as one picture sheet of at most 60 KB: sun, rain, snow, mist, evening sun, moon with a torch, and a sign for "no effect". Put the right one or two in front of the line in `skyCard`, 28 px high, in the style of the other small signs on the campaign screens. The words stay, so nobody has to know the signs. The night button gets the moon.
+2. **Province card.** The card of a province next to one of your armies shows the same signs with one short line, for example "Rain this season". Use `battleSky`. Nothing is shown for clear weather by day.
+3. **Season report.** One line at most a season, only when it matters: rain, snow or mist in a province that you or an enemy you are at war with could attack from where the armies stand now. Say where and what it does, for example "Snow at Greycliff: everyone there is slower." Take the most threatened of your own provinces first.
+4. **On the map.** Slow rain, snow or mist over the provinces that have it, from zoom 1.8 on, drawn over the land and under castles, armies, lords, names and routes. Soft edges, no hard province outline. At most 12 provinces in view at once, those nearest the middle of the screen. It moves only while the map is standing still and in view, at most 12 frames a second, and stops during a battle. It is off with the Detail switch (`toggleMapDetail`), and with reduced motion it stands still.
+5. Campaign screens say "troops", never "soldiers".
+
+**Rules**
+- Don't change `RT_SKY`, `battleSky`, `fieldWeather` or anything whose name starts with `rt`.
+- No save data. Everything is worked out when it is shown.
+- The map speed checks must still pass unchanged.
+
+**Check 'weather on the campaign':** the signs match `battleSky` for 40 provinces over 4 seasons on all three cards; the province card shows a line only when there is weather, evening or night; the report has at most one such line a season and never one for a province out of reach; with the Detail switch off nothing is drawn; with reduced motion two pictures a second apart are the same; drawing it adds at most 4 ms to a map frame; no figure, castle or name is covered.
+
+**Pictures:** the attack card in rain, the defense card at night, and the map at zoom 2 and 4 with rain, snow and mist, all at 430 by 900.
 
 ## Ticket 6 (Claude): lord duels up close
 
