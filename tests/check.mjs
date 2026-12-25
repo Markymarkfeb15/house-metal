@@ -5611,6 +5611,33 @@ check('ladder and siege tower models', async () => {
   return 'six decorative scene models; ladder orientations, static budgets, four animated wheels, one-second bridge plate clip, HouseCloth banner, broken tower and continuous wall walk';
 });
 
+check('campaign barn and livestock farms', async () => {
+  const root3=path.join(root,'assets/battle3d/models/scenery'),{checkModel}=await import('../tools/battle-art/check-model.mjs');
+  for(const season of ['green','autumn','snow']){let f=path.join(root3,'farmstead-'+season+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);expect(!bad.length,bad.join(' | '));
+    let names=j.nodes.map(n=>n.name||'');expect(!j.skins?.length&&!j.animations?.length&&b.length<400000,season+' farm must be a small static model');expect(names.some(n=>/Weathered medieval timber barn/.test(n))&&names.filter(n=>/^Recognizable cattle silhouette/.test(n)).length===3&&names.filter(n=>/^Recognizable sheep silhouette/.test(n)).length===3&&names.some(n=>/^Low split rail fence/.test(n)),season+' missing barn, fence or livestock');}
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);let intro=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='I know the realm'&&b.getBoundingClientRect().width);if(intro)intro.click();closePanel();const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};setZoom(4.1);
+      for(let k=0;k<150&&!stillSheet('campaign-farms');k++)await hm.wait(40);
+      q(farmArtReady(),'farm still atlas did not load');let cases=['green-0','green-1','autumn-0','autumn-1','snow-0','snow-1'];q(cases.every(k=>stillPic('campaign-farms',k)),'farm season or upright view missing');
+      let colors=[];for(let c of ['green-0','autumn-0','snow-0']){let p=stillPic('campaign-farms',c);if(!p)continue;let d=p.cv.getContext('2d').getImageData(0,0,p.w,p.h).data,n=0,total=0;for(let k=0;k<d.length;k+=4)if(d[k+3]>200){n++;total+=d[k]+d[k+1]+d[k+2]}colors.push(total/n)}q(colors.length===3&&colors[2]>colors[0]+30&&Math.abs(colors[0]-colors[1])>5,'seasonal picture palettes do not differ');
+      let all=[],provinceSlots=[],regionSlots=[];for(let i=0;i<S.p.length;i++){for(let [n,a] of geographicFieldSites(i).entries())all.push({i,a,seed:i*37+n*19,z:a.z,geo:true});for(let a of provinceScenery(i))if(a.type==='farm'){let z=farmSiteScale(i,a,provinceSceneryScale(i,a)*2.6);if(z>0)provinceSlots.push({i,a,seed:i*37,z})}for(let a of regionalSites(i))if(a.kind==='field'||a.kind==='pasture'){let z=farmSiteScale(i,a,sceneRegionScale(i,a)*2.05);if(z>0)regionSlots.push({i,a,seed:i*79+Math.floor(a.x*7),z})}}
+      q(all.length>25&&provinceSlots.length>5&&regionSlots.length>0,'farm slots missing '+[all.length,provinceSlots.length,regionSlots.length]);let slots=all.concat(provinceSlots,regionSlots);
+      for(let {i,a,z,seed,geo} of slots){let pic=farmPicture(i,seed),f=farmFootprint(pic,z),v=drySettlementSite(i),p=geom.polys[i];q(f.r<=8.4*z+.0001,'farm footprint exceeds reserved radius');q(provinceClearance(a,p)>=f.r+.12,'farm clipped off land '+i);q(sceneWaterDistance(i,a)>=f.r+.35,'farm in water '+i);q((geo?artRoadDistance(i,a):farmRoadDistance(i,a))>=f.r+.55,'farm on road '+i);q(Math.hypot(a.x-v.x,a.y-v.y)>=f.r+2,'farm touches settlement '+i);}
+      const mark=all.reduce((a,b)=>b.z>a.z?b:a),s=mark.a;sel=mark.i;selectedArmy=null;closePanel();setZoom(6);scrollMapTo(s.x,s.y);await hm.wait(350);const original=JSON.stringify(S);
+      let events=[],oldFarm=drawFarmstead,oldMarkers=drawArmyMarkers,oldHeroes=drawMapHeroes,oldRoads=drawRoads;drawFarmstead=(...v)=>{let result=oldFarm(...v);if(result)events.push(['farm',v[1]]);return result};drawRoads=()=>{events.push(['road']);return oldRoads()};drawMapHeroes=()=>{events.push(['hero']);return oldHeroes()};drawArmyMarkers=()=>{events.push(['army']);return oldMarkers()};
+      try{mapFrameCache=null;landUnder=landOver=null;liveReliefCache=null;draw()}finally{drawFarmstead=oldFarm;drawRoads=oldRoads;drawMapHeroes=oldHeroes;drawArmyMarkers=oldMarkers}
+      let farmEvents=events.filter(e=>e[0]==='farm').length,lastFarm=events.map(e=>e[0]).lastIndexOf('farm'),marker=events.findIndex(e=>e[0]==='army'),hero=events.findIndex(e=>e[0]==='hero');q(farmEvents>0&&marker>lastFarm&&hero>lastFarm,'farms are not actually drawn below map markers');q(JSON.stringify(S)===original,'drawing farm art mutated the campaign');
+      // Reusing the same six decoded tiles: no new live 3D, no per-farm cache growth.
+      let pic=farmPicture(mark.i,mark.seed),again=farmPicture(mark.i,mark.seed);q(pic===again,'the farm picture is decoded twice');
+      let cv=document.createElement('canvas');cv.width=430;cv.height=900;let g=cv.getContext('2d'),batch=slots.slice(0,12),t=performance.now();for(let k=0;k<30;k++)for(let a of batch)drawFarmstead(g,a.i,25+(a.i%10)*30,35+(a.i%16)*24,a.z*4,a.seed);let ms=(performance.now()-t)/30;q(ms<4,'farm stamps take '+ms.toFixed(2)+'ms per 12-site batch');
+      return {bad,geo:all.length,regional:regionSlots.length,province:provinceSlots.length,farmEvents,ms}
+    });
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,[...new Set(res.bad)].slice(0,10).join(' | '));return res.geo+' geographic, '+res.province+' province and '+res.regional+' regional farm slots; '+res.farmEvents+' actual baked pictures below markers; '+res.ms.toFixed(2)+' ms per 12-site batch';
+  }finally{await ctx.close()}
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
