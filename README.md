@@ -8,7 +8,36 @@ Every regiment is a persistent fighter with its own type, current/max health and
 
 For a new battle, the steward suggests a plan. Pick another plan if you wish, select individual regiments to assign their jobs, targets and fallback rules, and begin. Your army fights the plan automatically; watch at 1×, 2× or 4×, pause on key moments, or give a limited number of lord orders. Skip to end plays the same simulation faster; Take direct command is still available. The recap shows the turning point, every regiment’s result, health lost and dealt, and orders used. Master Orrin teaches this flow through six battle lessons.
 
+## Prisoners
+
+A soldier who is caught running, or beaten below a quarter of his health with no friend near and two enemies on him, yields (`rtYield`): he kneels, out of the fight, and whoever wins the field keeps him. A lord who falls is taken when his side loses, unless his army retreats. `S.prisoners` holds everyone, for every house; the numbers are in `PRISON`. The captor can ransom, exchange or free a lord (freeing brings a truce) and ransom, enlist, work or free troops. If the castle they are kept in falls, they go free. Outlaws keep nobody. The kneeling figure is the sheet `captive` (move `kneel` in `tools/battle-art/moves.js`).
+
+## Weather and night
+
+`battleSky` gives every battle its weather (from the season and the land, `fieldWeather`) and its light: about 15% of battles are fought at night and 25% in the evening; rivals come at night a little more often. The attack and field battle cards name both (`skyCard`) and let the player attack at night instead. The rules are one table, `RT_SKY`, for both sides and for auto-resolve: rain shortens and spoils bows and slows horses, snow slows everyone, mist ends sight and shooting at 18 m, night at 16 m except at whoever stands near a torch or a fire. Every lord and every fourth soldier carries a torch. A world without `w.weather` and `w.light` (an older battle) is a clear day. It is drawn by `rtDrawGloom` (mist and darkness, painted small and stretched), `rtDrawTorch` and `rtDrawFalling` (rain and snow, still with reduced motion).
+
+## Lord duels
+
+When two lords strike each other a duel opens (`rtDuelStart`): everyone else leaves the two alone, and `rtDuelBlow` lets them trade blows, parries and heavy strokes. Press, Steady or Guard follows a lord's wounds until the player picks one for his own lord. It ends when one falls, when his own troops pull a badly hurt lord out, when the player calls his lord away, or after 30 seconds. The same two lords duel once a battle. All numbers are in `RT_DUEL`. Lords are marked with `u.lord` when the battle begins, so an older battle has no duels. The close view (`rtDuelCamera`) glides in and back; a tap on the field or Skip view leaves it at once, and the View menu switches it off.
+
+## Battle goals
+
+Some battles without a castle have a goal besides beating the enemy army (`battleQuest`, kept as `t.quest`, in the world as `w.quest`, numbers in `RT_QUEST`). **Bridge:** on a river, whoever stands on the bridge alone for 40 seconds in all wins. **Rescue:** if the enemy holds your lord or troops they are kept in his camp on the field, otherwise now and then a local fighter; reach the camp when no guard is near and they fight beside you. **Break out:** outnumbered in a field battle, you start ringed in, and your lord and half your troops off the far edge win. `rtQuestOrder` tells both sides' idle troops what to do about it. `w.dir` is the edge your army came from: runners make for their own edge.
+
+## Ladders and siege towers
+
+An army that brings ladders (up to 4) or siege towers (up to 2) to a walled castle can go over the wall while the gates are shut (`RT_CLIMB` holds every number).
+
+- A foot soldier carries each ladder to a place beside the gates and sets it up in 2.5 seconds. If he falls, another picks it up. Two climb at a time, one behind the other, 3 seconds each.
+- A siege tower rolls to the wall and lowers its bridge. Two go over at a time, arrows do half the damage to them, and it can't be pushed over. If it is wrecked, whoever is inside falls.
+- Defenders on foot run to the spot. While none of the attackers is at the top or inside there, they push the ladder: 6 seconds for one of them, slower with someone on it, faster with more hands. The climbers fall, and the third time the ladder breaks.
+- Whoever gets in fights, or lifts the bar of a gate in 5 seconds when no defender is near.
+- Tap a place or an enemy inside and your foot go over by themselves, then carry out the order. Riders can't climb, and archers only carry a ladder when nobody else is left.
+- The same rules hold for the enemy at your wall and for auto-resolve.
+
 ## Campaign land
+
+New campaigns (layout 8) place House Frost at snowbound Redwater and House Raven at golden Thornwall; their territories swap owners without moving land, changing the starting troop budget, or altering existing saves.
 
 Mountains, the western ridge and the volcano are painted point by point by `reliefPicture` from the game's own heights, with ribs, light from the upper left and soft shadows, then kept (`RELIEF`, at most about 72 MB). `drawGroundRoll` lays gentle hills over the land, `drawSwell` and `drawSurf` paint the sea, and woods carry three times the trees. Land neighbours without a road are joined by a small dashed track (`tracks` in `mergedRoadGeometry`), which marching figures follow. Tracks are looks only: `roadHas` is still false and nothing in the rules changes.
 
@@ -72,7 +101,18 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - real-time auto-resolve: a seeded battle auto-resolved on a copy and the same battle played live with no orders end on the same tick with the same winner, health, experience and levels; the auto-resolve button keeps the real-time result; two 20 against 20 battles resolve within auto-resolve's time limit.
 - real-time camera: the battle opens on your whole army in portrait and landscape; a one-finger drag pans and never taps; a pinch and the wheel zoom between 0.6x and 3x of the opening view; the view never leaves the field; Fit shows every unit; Follow lord keeps him in view until you pan; tapping the minimap moves the view
 - real-time commands: tapping near a soldier selects him alone; tapping an enemy orders the selection to attack him with a red marker; tapping ground moves them, and while paused the flag waits; Select all, Select type, Deselect and Hold work; a double-tap selects every soldier of that type on screen; Box and a mouse drag on empty ground box-select without panning, and a right-drag pans; Pause, 1x and 2x control the battle and 2x is remembered; an ordered soldier goes for his target
+- prisoners in battle: a runner who is caught yields, and so does one beaten and alone; never a lord, and never to outlaws; after whole battles the winner holds exactly those who knelt, a fallen lord on the losing side is taken, and a retreat carries him off
+- prisoners on the campaign: castle room, ransom, exchange, enlisting, work, truce, freed when the castle falls, rivals settling among themselves, six seasons at most, and the captured commanders of old saves
+- weather and night: how often each comes, every rule in the table on one archer and his target, the choice to attack at night on the card, torches for both sides, auto-resolve in the same night, the same seed gives the same battle, and light and dark where they belong on screen
+- weather on the campaign: painted signs on attack, field, defense and nearby province cards; one reachable weather warning per season and a bounded, soft, motion-aware overlay beneath routes and map figures.
+- lord duels: how a duel begins and ends, nobody else joins in, Press against Guard, lords pulled out by their own troops, calling your lord away, the close view in and out, and older battles without them
+- battle goals: how often each is chosen, holding the bridge for both sides, a rescue with your own captured lord, breaking out, the report, and runners making for the edge they came from
+- climbing the walls: ladders and siege towers for both sides, pushing them down, opening a gate from the inside, orders to go inside, and a battle saved in the middle of a climb;
+- siege works: campaign ladder and siege tower orders, abstract gold prices, forest discount, seasonal completion, queue limits, siege casualties and rival defense forecasts; old sieges load with empty works.
 - battle figure sheets: every one of the 60 lords has a sheet with 115 pictures (standing, walking, attacking, hit, falling, in five directions), each inside its sheet and under 700 KB; the index matches the files; every new 3D model follows the spec
+- ladder and siege tower models: six original decorative 3D scene props validate the two ladder poses, animated tower and wreck, repeatable wall walks with and without an interior stair, and their own size/triangle limits
+- campaign barn and livestock farms: original seasonal barn, fenced cattle and sheep stills replace crop-only farm squares; land/road/settlement clearance, mobile map layering and cached 12-site drawing budget are checked
+- prisoner and watch fire models: two unarmed captives share the usual rig with skinned torn coats, separately attached wrist ornaments and a slow march; the ground torch, hand torch, brazier and dropped arms obey their own model budgets, glowing or tinting as specified
 - battle figures in a battle: lords on both sides use their own figure and only theirs are downloaded; they turn through eight directions, walk in eight steps, strike when the engine strikes, flinch, fall and lie still; drawing never changes the battle, and the old art stands in if a sheet can't load; every soldier, riders included, has a 3D figure in his house's colour and his armor's model
 - campaign walks follow the roads: a march over three provinces walks along the painted roads at a slower, even pace, costs the same as before, and still finds a way where there is no road or a sea lane
 - house special units: one for each house, price, limits, pay, training and saves, rivals, and every battle rule one by one
@@ -144,3 +184,7 @@ npm run check
 ```
 
 The full suite takes several minutes and ends with "All checks passed" or a list of what failed. It also runs automatically on GitHub after every push (see the Actions tab). Options: `SEASONS=20 npm run check` for longer runs, `ONLY=battle npm run check` to run matching checks only, `CHROME_PATH=/path/to/chrome` to use an installed Chrome.
+
+- Trade wagons: markets dispatch gold-bearing wagons along friendly roads to the capital; guard, locate or raid them from the campaign map and track arrivals in the treasury.
+
+- Battle goals: upright zoom-independent signs, compact objective meters, edge navigation and one-time Orrin lessons make new battle mechanics readable on phones.

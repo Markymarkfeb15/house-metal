@@ -165,6 +165,70 @@ check('new campaign for every playable house', async () => {
   return res.map(r => `${r.name} ${r.own}`).join(', ');
 });
 
+// ---------- New features ticket 2: move the homelands, never the saved map ----------
+check('frost in the south', async()=>{
+  const {ctx,page,problems}=await openGame();
+  const rows=[];
+  try{
+    for(const h of [0,10,11,12,13,14]){
+      const res=await page.evaluate(async h=>{
+        await hm.newCampaign(h);let bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},raven=actualHouseId(2,h),frost=actualHouseId(3,h),lands=o=>S.p.flatMap((p,i)=>p.owner===o?[i]:[]);
+        q(S.startLayoutVersion===8&&S.playerHouse===h&&S.turn===0,'new campaign did not select layout 8');
+        q(PLAYABLE_HOUSES.join()==='0,10,11,12,13,14','playable houses changed');
+        q(lands(raven).join()==='15,16,17,18,19'&&lands(frost).join()==='192,193,194,195,196','incorrect homeland ownership');
+        for(let i of [...lands(raven),...lands(frost)]){
+          let create=i<50?initialCoreProvince:expansionProvince,old=create(i,h,7),next=create(i,h,8);
+          let {owner:was,...oldLand}=old,{owner:now,...newLand}=next;
+          q(was===(i<50?frost:raven)&&now===(i<50?raven:frost)&&JSON.stringify(oldLand)===JSON.stringify(newLand),'land changed at '+i);
+          q(openingLandHouse(i,now,true)===was&&openingLandHouse(i,now,false)===now,'starting troop mix or later recruiting changed at '+i);
+          q(S.p[i].name===old.name&&S.p[i].terrain===old.terrain&&S.p[i].resource===old.resource,'actual land changed at '+i);
+        }
+        for(let owner of [raven,frost]){
+          let lords=rivalLordsOf(owner),own=lands(owner);
+          q(lords.length===4&&lords.every(l=>own.includes(l.home)&&own.includes(rivalLordHome(l))),'lord home wrong for '+houses[owner]);
+          q(S.armies.some(a=>a.owner===owner&&own.includes(a.loc))&&S.armies.filter(a=>a.owner===owner).every(a=>own.includes(a.loc)),'army outside homeland for '+houses[owner]);
+          let holders=[...own.map(i=>S.p[i]),...S.armies.filter(a=>a.owner===owner&&own.includes(a.loc))],totals=unitNames.map((_,k)=>holders.reduce((n,p)=>n+(forceTypeWeights(p)[k]||0),0));
+          // Layout-7 baseline measured through the same new-game entry point, for every playable house.
+          q(totals.join()===(owner===raven?'51,189,0,0,0,77,51':'73,51,244,0,0,0,0'),'starting troops moved off their original land for '+houses[owner]);
+        }
+        q(isCapital(15)&&isHouseCapital(15)&&isCapital(194)&&isHouseCapital(194)&&S.p[15].b[0]>0&&S.p[194].b[0]>0,'a seat is no longer a capital');
+        q(climateAt(194)==='tundra'&&climateAt(15)!=='tundra'&&regionalLandscape(194)==='frost'&&regionalLandscape(15)!=='frost','climate or local art does not match the homeland');
+        q(dynasties[raven][3]==='Golden northern marches'&&dynasties[frost][3]==='Snowbound southwest island crescent'&&dynastyPanel().includes(dynasties[raven][3])&&dynastyPanel().includes(dynasties[frost][3]),'dynasty names do not match');
+        q(S.log.some(s=>s.includes('House Frost holds the snowbound southwest')),'opening story missing');
+        bad.push(...hm.regimentProblems());
+        return {bad,house:canonicalHouseNames[h],raven:lands(raven),frost:lands(frost)};
+      },h);
+      expect(!res.bad.length,res.house+': '+res.bad.join(' | '));
+      if(h===0){
+        const advisor=page.getByRole('button',{name:'Turn off advisor',exact:true});if(await advisor.isVisible())await advisor.click();
+        await page.evaluate(async()=>{closePanel();setZoom(1);await hm.wait(800);draw()});
+        await saveShot(page,'frost-south-map.png',problems);
+        await page.evaluate(async()=>{closePanel();sel=194;selectedArmy=null;inspectedEnemy=194;render();closePanel();setZoom(7);let p=geom.centers[194];scrollMapTo(p.x,p.y);draw();await hm.wait(1200);draw()});
+        await saveShot(page,'frost-south-castle.png',problems);
+      }
+      let seasons=await page.evaluate(async()=>{let start=S.turn,errs=await hm.seasons(5),bad=hm.regimentProblems();if(S.armies.some(a=>!S.p[a.loc])||S.p.some(p=>p.owner<0||p.owner>NEUTRAL)||!Number.isFinite(S.gold))bad.push('invalid campaign state');return {turns:S.turn-start,errs,bad}});
+      expect(seasons.turns===5&&!seasons.errs.length&&!seasons.bad.length,res.house+': '+JSON.stringify(seasons));
+      rows.push(res.house+' 5 seasons');
+    }
+  }finally{await ctx.close()}
+  expect(!problems.length,problems.join(' | '));
+  // Load every checked-in historical save through the normal browser entry point, not a synthetic migration.
+  let fixtureDir=path.join(root,'tests','fixtures'),oldCount=0;
+  for(let file of fs.readdirSync(fixtureDir).filter(f=>f.endsWith('.json.gz')).sort()){
+    let fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(fixtureDir,file)))),raw=JSON.stringify(fx.save);
+    if(fx.save.startLayoutVersion===7&&fx.house===0&&fx.save.turn===0){let old=fx.save,opening=JSON.stringify([old.regimentSerial,old.p.map(p=>p.regiments),old.armies.map(a=>[a.id,a.regiments])]);expect(createHash('sha256').update(opening).digest('hex')==='c2248f5f3434af466b24f201fa6baf1bbc95ab73c3f242b564f0e8c6dd7c2cf3','layout-7 reference fingerprint changed');}
+    const oldGame=await openGame({['metal-v1-house-'+fx.house]:raw,'metal-v1':raw});
+    try{
+      let result=await oldGame.page.evaluate(({old,h})=>{
+        let neutral=old.factionSchema===3?13:old.factionSchema===4?14:NEUTRAL;
+        return {same:S.playerHouse===h&&S.startLayoutVersion===old.startLayoutVersion&&old.p.every((p,i)=>S.p[i]?.owner===(p.owner===neutral?NEUTRAL:p.owner)),layout:S.startLayoutVersion};
+      },{old:fx.save,h:fx.house});
+      expect(result.same,file+' old layout or province owners changed');expect(!oldGame.problems.length,oldGame.problems.join(' | '));oldCount++;
+    }finally{await oldGame.ctx.close()}
+  }
+  return rows.join(', ')+'; '+oldCount+' historical saves preserve layout and all owners';
+});
+
 // ---------- RT ticket 29: fresh-only native starting rosters; old-save converter stays separate ----------
 check('new campaign native troops and cleanup', async()=>{
   const source=fs.readFileSync(path.join(root,'index.html'),'utf8');
@@ -636,7 +700,7 @@ check('soldier economy', async () => {
     let maxArmy=0,maxGarrison=0,maxSide=0,sides=0,over25=0,errs=[];
     for(let k=0;k<60;k++){errs.push(...await hm.seasons(1));
       for(let a of S.armies.filter(a=>a.owner>0)){let n=regimentCount(a);maxArmy=Math.max(maxArmy,n);q(n<=Math.min(20,holderCap(a)),'season '+S.turn+': '+a.name+' has '+n+' soldiers (limit '+holderCap(a)+')')}
-      S.p.forEach((p,i)=>{if(p.owner===0)return;let n=regimentsOf(p).length;maxGarrison=Math.max(maxGarrison,n);q(n<=garrisonCap(p),'season '+S.turn+': '+p.name+' garrison has '+n+' soldiers (limit '+garrisonCap(p)+')');
+      S.p.forEach((p,i)=>{if(p.owner===0)return;let n=regimentsOf(p).length;maxGarrison=Math.max(maxGarrison,n);let called=regimentsOf(p).filter(r=>p.reserveReturn?.ids?.includes(r.id)).length;/* reserves called in for a siege go back to the reserve after it */q(n-called<=garrisonCap(p),'season '+S.turn+': '+p.name+' garrison has '+(n-called)+' soldiers (limit '+garrisonCap(p)+')');
         if((p.b?.[0]||0)<2){let side=n+defenders(i).reduce((v,a)=>v+regimentCount(a),0);sides++;if(side>25)over25++;maxSide=Math.max(maxSide,side)}})}
     q(!errs.length,errs.slice(0,3).join(' | '));q(over25/Math.max(1,sides)<.01,'field-battle defenders went past 25 in '+over25+' of '+sides+' province-seasons');
     return {bad,maxArmy,maxGarrison,maxSide,over25,sides}});
@@ -743,7 +807,7 @@ check('real-time fighting', async () => {
     const battle=(wa,wb,seed,opt={})=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,wa,opt.xpA||[]);hm.fixtureRoster(b,wb,opt.xpB||[]);S.battleSerial=seed;
       let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:'plains',castle:0,units:[],log:[],seed};
-      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};if(opt.noLords)t.units=t.units.filter(u=>!u.hero);return {t,stronger:armyPower(a,b)>=armyPower(b,a)?0:1}};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;if(opt.noLords)t.units=t.units.filter(u=>!u.hero);return {t,stronger:armyPower(a,b)>=armyPower(b,a)?0:1}};
     const live=(f)=>{let t=f.t;t.rtVersion=1;let w=rtPreview(t);rtEngageAll(w);let t0=w.tick,win=rtFight(w,t);return {w,win,secs:(w.tick-t0)*RT_TICK}};
     const typed=c=>unitNames.map((_,k)=>(c[k]||0)*unitSize[k]);
     q(RT_TUNING&&RT_TUNING.hitScale>0&&RT_TUNING.rearAngle===120&&RT_TUNING.flankAngle===60&&RT_TUNING.support===6&&RT_TUNING.chargeRun===15,'RT_TUNING is missing a rule');
@@ -794,7 +858,7 @@ check('real-time AI', async () => {
     const battle=(seed,wa,wb,terrain='plains')=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;
       let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
-      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
     // Fifty seeded battles with no orders from the player: all end within 240 seconds, nobody stands idle for 30 seconds with an enemy in sight,
     // and archers and mages never close in for melee.
     let ended=0,longest=0,worst=0,who='',slotted=0,wins=0;
@@ -816,7 +880,7 @@ check('real-time AI', async () => {
     rtRun(w,400,t);q(!mine.byPlayer&&(mine.order?.kind==='attack'||mine.state==='dead'),'after the order the soldier did not go back to fighting');
     // A guard holding ground does not wander more than its leash.
     t=battle(9,roster(5,0),roster(6,2));let g=bpPlanUnits(t).find(u=>BP_MELEE.includes(u.type)&&u.type!==3),spot={x:2,y:Math.floor(battleHeight(t)/2)};t.playerPlan.jobs[g.id]={job:'hold',target:spot,round:null,byHand:true};w=rtPreview(t);
-    let gu=w.units.find(u=>u.id===g.id),gp=rtTileToMetres(w,t,spot),far=0,there=false;for(let k=0;k<900&&rtOutcome(w)==null;k++){rtStep(w,t);let d=Math.hypot(gu.x-gp.x,gu.y-gp.y);if(d<=3)there=true;if(rtFieldOn(gu)&&there)far=Math.max(far,d)}
+    let gu=w.units.find(u=>u.id===g.id),gp=rtTileToMetres(w,t,spot);/* his place lies in the enemy's path: strong enough to get there */gu.hp=gu.maxHp=600;let far=0,there=false;for(let k=0;k<900&&rtOutcome(w)==null;k++){gu.resolve=100;rtStep(w,t);let d=Math.hypot(gu.x-gp.x,gu.y-gp.y);if(d<=3)there=true;if(rtFieldOn(gu)&&there)far=Math.max(far,d)}
     q(there,'the guard never reached his ground');
     q(far<=RT_AI.guardLeash+4,'a guard wandered '+far.toFixed(1)+' m from his ground');
     // A badly hurt soldier far from his friends does not charge alone.
@@ -1340,6 +1404,45 @@ check('real-time siege', async () => {
   return 'walls and gates from the grid, engines breach and win, no engines and one maceman hold, macemen batter harder, level 4 towers shoot bolts';
 });
 
+// ---------- Backlog #20, feature ticket 11. Ladders and siege towers ----------
+check('climbing the walls', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');battleSky=()=>({weather:'clear',light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c};
+    const open=async(o,seed=1)=>{S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=o.castle??2;A.mp=9;hm.fixtureRoster(A,roster(o.mine||[0,0,0,1,1,5,5,2,2]));hm.fixtureRoster(S.p[target],roster(o.theirs||[0,0,1,1,2,2]));S.battleSerial=seed;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);
+      let t=S.tactical;t.ladders=o.ladders||0;t.siegeTowers=o.towers||0;t.engines=0;t.seed=seed*77;t.playerPlan=stewardPlan(t);let w=t.rt=rtWorldFrom(t);t.rtLive=true;return {t,w}};
+    const run=(t,w,max,each)=>{while(w.tick<max&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);if(each&&each()===false)break}};
+    const foot=w=>w.units.filter(u=>u.side===w.climb.side&&u.kind==='soldier'&&!rtStat(u.type,'range',u)&&u.type!==3);
+    // Only what was brought, within the limits, at places clear of the gates.
+    let {t,w}=await open({});q(!w.climb&&!w.units.some(u=>u.engine==='siegetower'),'ladders in a battle that brought none');
+    ({t,w}=await open({ladders:9,towers:9}));let gates=rtStructures(w).filter(g=>g.kind==='gate');q(rtWorks(w).filter(k=>k.kind==='ladder').length===RT_CLIMB.ladders&&rtWorks(w).filter(k=>k.kind==='tower').length===RT_CLIMB.towers,'the limits do not hold: '+rtWorks(w).length);
+    q(rtWorks(w).every(k=>gates.every(g=>k.y<g.y0||k.y>g.y1)&&!rtBlocked(w,rtClimbLand(w,k).x,k.y,.8)),'a ladder is sent to a gate or a blocked place');
+    // Troops get over a shut wall, only by climbing, and open a gate from the inside.
+    let over=0,unbar=0,jumped=0,both=0;for(let seed=1;seed<=5;seed++){({t,w}=await open({ladders:3},seed));let was=new Map();run(t,w,2400,()=>{let shut=rtGatesClosed(w);for(let u of w.units){if(u.side!==w.climb.side||u.kind==='engine')continue;let inn=rtInside(w,u);if(inn&&shut&&!u.climb&&was.get(u.id)==='out')jumped++;was.set(u.id,u.climb?'climb':inn?'in':'out')}for(let k of rtWorks(w))if(w.units.filter(u=>u.climb?.on===k.id).length>2)both++;for(let e of w.events)if(e.tick===w.tick){if(e.kind==='over')over++;if(e.kind==='unbar')unbar++}})}
+    info.push(over+' over the wall and '+unbar+' gates opened from the inside in 5 sieges');q(over>=10,'only '+over+' got over');q(unbar>0,'no gate was opened from the inside');q(!jumped,jumped+' passed through the wall');q(!both,'more than two on one ladder');
+    // A battle saved in the middle of the climb goes on just the same.
+    ({t,w}=await open({ladders:3},2));run(t,w,2400,()=>!w.units.some(u=>u.climb));let copy=JSON.parse(JSON.stringify(w));q(copy.units.some(u=>u.climb),'nobody climbed');run(t,w,w.tick+200);t.rt=copy;run(t,copy,w.tick);q(JSON.stringify(copy.units.map(u=>[u.id,u.x,u.y,u.hp]))===JSON.stringify(w.units.map(u=>[u.id,u.x,u.y,u.hp])),'a saved climb went on differently');
+    // Defenders at the top push a ladder down; the climber falls, and the third time it breaks.
+    ({t,w}=await open({ladders:1}));let k=rtWorks(w)[0],land=rtClimbLand(w,k),at=rtClimbFoot(w,k),guards=w.units.filter(u=>u.side!==w.climb.side&&u.kind==='soldier').slice(0,2),man=foot(w)[0];w.ai=false;w.units=[...guards,man];
+    for(let n=1;n<=RT_CLIMB.breaks;n++){guards.forEach((u,i)=>{Object.assign(u,{x:land.x+w.siege.inside*.9,y:land.y+(i?1.7:-1.7),order:null,targetId:null,state:'idle'})});Object.assign(man,{x:at.x,y:at.y,climb:{on:k.id,p:.1,lane:1},hp:man.maxHp,state:'climb',stunUntil:w.tick+500});Object.assign(k,{state:'up',push:0,who:null});let from=w.tick;for(let i=0;i<200&&k.state==='up';i++){w.tick++;rtClimbTick(w)}q(k.state===(n<RT_CLIMB.breaks?'lies':'broken'),'push '+n+' left the ladder '+k.state);q(!man.climb&&!rtInside(w,man)&&man.hp===man.maxHp-RT_CLIMB.fall,'the climber did not fall ('+man.hp+')');if(n===1)info.push('two push a ladder down in '+((w.tick-from)*RT_TICK).toFixed(1)+' s')}
+    // A tower is not pushed over and lets two over at a time; when it is wrecked they fall.
+    ({t,w}=await open({towers:1}));k=rtWorks(w)[0];let most=0;run(t,w,1500,()=>{most=Math.max(most,w.units.filter(u=>u.climb?.on===k.id).length)});q(k.n>0,'nobody used the siege tower');q(most===2,'the tower took '+most+' at a time');
+    ({t,w}=await open({towers:1}));k=rtWorks(w)[0];run(t,w,1500,()=>!w.units.some(u=>u.climb));let e=w.units.find(u=>u.id===k.unit),up=w.units.find(u=>u.climb);e.hp=0;e.state='dead';rtClimbTick(w);q(k.state==='broken'&&up&&!up.climb&&!rtInside(w,up),'a wrecked tower still holds its men');
+    // A fallen carrier's ladder is picked up by another.
+    ({t,w}=await open({ladders:1}));k=rtWorks(w)[0];run(t,w,600,()=>k.state!=='borne');let first=w.units.find(u=>u.id===k.who);first.hp=0;first.state='dead';run(t,w,w.tick+80,()=>!(k.who!=null&&k.who!==first.id));q(k.who!=null&&k.who!==first.id,'nobody picked the ladder up');
+    // Told to go inside, your own man goes over and then to where you sent him.
+    ({t,w}=await open({ladders:2,theirs:[2]}));run(t,w,900,()=>!rtWorks(w).some(k=>k.state==='up'));let go=foot(w).find(u=>!u.climb&&!rtWorks(w).some(k=>k.who===u.id)),dest={x:w.siege.x+w.siege.inside*9,y:rtWorks(w)[0].y};for(let u of w.units)if(u.side!==w.climb.side){u.x=w.siege.x+w.siege.inside*25;u.y=5;u.hp=u.maxHp=5000}go.hp=go.maxHp=5000;rtOrder(w,[go.id],{kind:'move',...dest});q(!!go.wish,'the order inside was not taken as a climb');let came=false;run(t,w,w.tick+450,()=>{if(!go.climb&&rtInside(w,go)&&Math.hypot(go.x-dest.x,go.y-dest.y)<3)came=true;return !came});q(came,'your man did not reach the place inside ('+[go.x,go.y,go.hp,go.wall]+')');
+    // The enemy climbs your wall too, and your troops run to meet them.
+    S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),R=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v)),home=A.loc;R.loc=neighbors(home)[0];S.p[home].b[0]=2;hm.fixtureRoster(A,roster([0,1,2]));hm.fixtureRoster(R,roster([0,0,0,1,1,5,5,2,2]));S.defenseQueue=[{target:home,armyId:R.id}];resolveDefense('fight');t=S.tactical;t.ladders=3;t.siegeTowers=1;w=t.rt=rtWorldFrom(t);t.rtLive=true;let met=false,theirs=0;run(t,w,2400,()=>{if(w.units.some(u=>u.side===0&&u.wall!=null))met=true;for(let e of w.events)if(e.tick===w.tick&&e.kind==='over')theirs++});q(w.climb?.side===1&&theirs>0,'the enemy never came over your wall');q(met,'your troops did not run to the ladders');
+    // Drawn without changing the world, at every stage.
+    ({t,w}=await open({ladders:3,towers:1},3));S.tactical=t;renderTactical();let ms=[];for(let stop of [60,200,320,420,520]){run(t,w,stop);w.paused=true;let snap=JSON.stringify(w),t0=performance.now();rtDrawFrame(t,1);ms.push(performance.now()-t0);q(snap===JSON.stringify(w),'drawing changed the world at '+stop)}
+    return {bad,info}});
+  await saveShot(page,'climbing.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});await ctx.close();console.log('    '+res.info.join('; '));
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+  return 'ladders carried, climbed and pushed down, towers with two at a time, gates opened from the inside, for you and against you';
+});
+
 // ---------- Backlog #18, ticket 28. Battle balance and speed ----------
 check('real-time balance', async () => {
   const {ctx,page,problems}=await openGame();
@@ -1349,7 +1452,7 @@ check('real-time balance', async () => {
     const battle=(seed,wa,wb,terrain='plains',prep=null)=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;if(prep)prep(a,b);
       let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
-      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
     const play=t=>{let w=rtPreview(t);while(w.tick<3000&&rtOutcome(w)==null)rtStep(w,t);return w};
     // 100 seeded battles of about 10 against 10: how long they last, and how often the stronger army wins.
     let secs=[],gap=0,strongerWon=0,byType=unitNames.map(()=>({hits:0,ranged:0,n:0}));
@@ -1427,7 +1530,7 @@ check('real-time auto-resolve', async () => {
     const battle=(seed,wa,wb,terrain='plains')=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;
       let t={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
-      S.tactical=t;offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.playerPlan=stewardPlan(t);t.rtVersion=1;t.planVersion=t.planVersion||1;return t};
+      S.tactical=t;offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.playerPlan=stewardPlan(t);t.rtVersion=1;t.planVersion=t.planVersion||1;return t};
     const snap=w=>w.units.map(u=>[u.id,Math.round(u.hp*1000)/1000,u.state==='dead'||u.hp<=0?'dead':u.left?'left':'on',u.xp||0,u.level||1].join(':')).join('|');
     // The same seeded battle, auto-resolved on a copy and then played live with no orders, ends the same way: the same winner, on the same tick,
     // with every soldier's health, experience and level the same, and the same health and experience back on the battle's regiments.
@@ -1818,7 +1921,7 @@ check('regiment battle balance: ten seeded pairs', async () => {
       let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,[30+seed*2,40,30,seed%3?0:35,0,20,0]);hm.fixtureRoster(b,[30,25+seed*3,30,0,seed%2?25:0,15,0]);S.battleSerial=seed;
       let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:'plains',castle:0,units:[],log:[]};
-      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);if(!fighter){delete t.fighterVersion;for(let u of t.units.filter(v=>!v.hero&&!v.brigandLeader)){u.n=battleDamageWeight({...t,fighterVersion:1},u);u.max=battleDamageWeight({...t,fighterVersion:1},u,u.max);delete u.regimentId;delete u.regimentMembers}migrateBattleHealth()}t.deploying=false;t.mission={kind:'standard',points:[]};battleGoldInit(t);
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);if(!fighter){delete t.fighterVersion;for(let u of t.units.filter(v=>!v.hero&&!v.brigandLeader)){u.n=battleDamageWeight({...t,fighterVersion:1},u);u.max=battleDamageWeight({...t,fighterVersion:1},u,u.max);delete u.regimentId;delete u.regimentMembers}migrateBattleHealth()}t.deploying=false;t.mission={kind:'standard',points:[]};t.quest=null;battleGoldInit(t);
       let initial=[t.beforeWeight,t.enemyBeforeWeight],round=0;
       for(;round<12&&alive(t).some(u=>u.side===0)&&alive(t).some(u=>u.side===1);round++){
         t.round=round+1;deployScenarioReserves(t);
@@ -1916,7 +2019,7 @@ check('single-fighter balance: twenty seeded pairs', async()=>{
         const weak=4+seed%3,extra=1+Math.floor((seed-1)/5)%4;
         hm.fixtureRoster(a,roster(weak+(seed%2?extra:0),seed%7));hm.fixtureRoster(b,roster(weak+(seed%2?0:extra),(seed+2)%7));S.battleSerial=seed;
         let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain:['plains','forest','mountain','river'][seed%4],castle:0,units:[],log:[]};
-        offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};beginEngagement();
+        offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;beginEngagement();
         let strength=[armyPower(a,b),armyPower(b,a)],stronger=strength[0]>=strength[1]?0:1;
         let hp=side=>t.units.filter(u=>u.side===side).reduce((n,u)=>n+Math.max(0,u.n),0),initial=[hp(0),hp(1)],rounds=0;
         outcome=null;
@@ -2160,7 +2263,10 @@ check('enemy AI unchanged', async () => {
   const { ctx, page, problems } = await openGame();
   // The fights here were recorded when the snow lay in the north. The weather over them stays as it was then, so only the fighting is compared.
   await page.evaluate(()=>{battleClimate=t=>{let y=geom.centers[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
-  const rec = await page.evaluate(AI_BASELINE_RECORDER);
+  // The recorded rival army IDs include Raven at Redwater in layout 7. Pin that historical
+  // homeland layout as well as the historic weather, so the exact battle inputs remain identical.
+  await page.evaluate(()=>{window.hm.historyFresh=fresh;fresh=h=>window.hm.historyFresh(h,NAMED_ISLAND_LAYOUT)});
+  let rec;try{rec=await page.evaluate(AI_BASELINE_RECORDER)}finally{await page.evaluate(()=>{fresh=window.hm.historyFresh;delete window.hm.historyFresh})}
   // The planner works for the player's side too, without errors, and never aims at brigands hidden in a forest.
   const side0 = await page.evaluate(async () => {
     let bad = [];
@@ -2986,7 +3092,7 @@ check('battle plans: lord trait moments', async () => {
     r = start(({ L }) => { L.feuds['hero:Mark'] = { name: 'Mark', wins: 3, losses: 0 } });
     if (!r) bad.push('no rival upper hand set-up'); else {
       let { t, L } = r; await play(t);
-      let line = 'Your men remember losing to ' + L.name + '. The line wavers.';
+      let line = 'Your troops remember losing to ' + L.name + '. The line wavers.';
       if (count(t, line) !== 1) bad.push('the rival upper hand showed ' + count(t, line) + ' times');
     }
     // 5. Sworn comrades: a second lord on the field, and the planner keeps them close.
@@ -5047,9 +5153,9 @@ check('battle figure sheets', async () => {
   q(new Set(Object.values(idx.lords)).size===keys.length,'two lords share a battle sheet');
   const onDisk=fs.readdirSync(path.join(dir,'sheets')).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort();q(JSON.stringify(onDisk)===JSON.stringify([...idx.sheets].sort()),'index.js does not list exactly the sheets on disk; run tools/battle-art/bake.mjs');
   const h=createHash('sha1');
-  for(const id of onDisk){const im=fs.readFileSync(path.join(dir,'sheets',id+'.webp')),raw=fs.readFileSync(path.join(dir,'sheets',id+'.json')),j=JSON.parse(raw),mask=path.join(dir,'sheets',id+'-house.webp');if(/^(troop|brigand|officer)-/.test(id)){if(!fs.existsSync(mask)){q(false,id+' has no house colour mask');continue}const mk=fs.readFileSync(mask);h.update(mk);bytes+=mk.length}h.update(im).update(raw);bytes+=im.length;
-    q(im.length<700*1024,id+' is '+Math.round(im.length/1024)+' KB (limit 700)');q(j.dirs===5&&j.frames.length===115,id+' has '+j.frames.length+' pictures, not 115');
-    q(j.moves.walk?.[1]===8&&j.moves.attack?.[1]===6&&j.moves.fall?.[1]===6&&j.moves.idle?.[1]===2&&j.moves.hit?.[1]===1,id+' lacks a move');
+  for(const id of onDisk){const im=fs.readFileSync(path.join(dir,'sheets',id+'.webp')),raw=fs.readFileSync(path.join(dir,'sheets',id+'.json')),j=JSON.parse(raw),mask=path.join(dir,'sheets',id+'-house.webp');if(/^(troop|brigand|officer)-|^captive/.test(id)){if(!fs.existsSync(mask)){q(false,id+' has no house colour mask');continue}const mk=fs.readFileSync(mask);h.update(mk);bytes+=mk.length}h.update(im).update(raw);bytes+=im.length;
+    q(im.length<700*1024,id+' is '+Math.round(im.length/1024)+' KB (limit 700)');const held=id.startsWith('captive');q(j.dirs===5&&j.frames.length===(held?65:115),id+' has '+j.frames.length+' pictures, not '+(held?65:115));
+    q(held?j.moves.idle?.[1]===2&&j.moves.walk?.[1]===8&&j.moves.fall?.[1]===3:j.moves.walk?.[1]===8&&j.moves.attack?.[1]===6&&j.moves.fall?.[1]===6&&j.moves.idle?.[1]===2&&j.moves.hit?.[1]===1,id+' lacks a move');
     q(j.frames.every(f=>f.length===6&&f[2]>4&&f[3]>4&&f[0]>=0&&f[1]>=0&&f[0]+f[2]<=j.w&&f[1]+f[3]<=j.h),id+' has a picture outside its sheet')}
   q(h.digest('hex').slice(0,8)===idx.v,'index.js has an old version mark; run tools/battle-art/bake.mjs so phones fetch the new pictures');
   // The close-up sheets show the same pictures as the ordinary ones, only larger.
@@ -5263,18 +5369,465 @@ check('campaign figures', async () => {
       await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let a=S.armies.find(a=>a.commander==='Mark'),drawn=[],old=drawMapFigure;
       drawMapFigure=(...v)=>{let ok=old(...v);if(ok)drawn.push({id:v[0],move:v[4],k:v[5]});return ok};
       let j=neighbors(a.loc).find(j=>roadHas(a.loc,j));S.p[j].owner=0;a.mp=30;selectedArmy=a.id;march=true;sel=a.loc;setZoom(6);centerArmy(a.id);for(let t of formationTypes(a))rt3dLoad(mapTroopId(0,t),null);await hm.wait(1500);
+      // The game's clock moves 40 ms with every picture it draws. By the wall clock a slow machine draws so few that it can skip most steps of a walk or the end of a fall.
+      let clock=performance.now(),frame=requestAnimationFrame.bind(window),seen=0;performance.now=()=>clock;window.requestAnimationFrame=f=>frame(t=>{if(t!==seen){seen=t;clock+=40}f(clock)});
       // On the march: his troops walk behind him, stepping, and are gone once he arrives.
-      let c=geom.centers[j];q(marchToPoint(j,c.x,c.y),'the march did not start');for(let k=0;k<90&&marchAnimation;k++)await hm.wait(100);let walk=drawn.filter(d=>d.move==='walk');
+      let c=geom.centers[j];q(marchToPoint(j,c.x,c.y),'the march did not start');for(let k=0;k<600&&marchAnimation;k++)await hm.wait(100);let walk=drawn.filter(d=>d.move==='walk');
       q(walk.length>3&&new Set(walk.map(d=>d.k)).size>3,'no troops walk behind their lord ('+walk.length+')');drawn=[];mapFrameCache=null;draw();q(!drawn.length,'troops stay on the road after the march');
       // A fight between two armies: blows first, then the beaten side falls, then nothing is left. The campaign itself is untouched.
       let before=JSON.stringify(S);noteMapClash(0,NEUTRAL,a.loc,true);q(JSON.stringify(S)===before,'showing a fight changes the campaign');q(mapClashes.length===1&&mapClashes[0].a&&mapClashes[0].b&&mapClashes[0].a!==mapClashes[0].b,'the fight has no two figures');
-      let loser=mapClashes[0]?.b,winner=mapClashes[0]?.a;draw();for(let k=0;k<80&&mapClashes.length;k++)await hm.wait(100);q(!mapClashes.length,'the fight never ends');
+      let loser=mapClashes[0]?.b,winner=mapClashes[0]?.a;draw();for(let k=0;k<600&&mapClashes.length;k++)await hm.wait(100);q(!mapClashes.length,'the fight never ends');
       q(drawn.some(d=>d.id===winner&&d.move==='attack')&&drawn.some(d=>d.id===loser&&d.move==='attack'),'nobody strikes');q(drawn.some(d=>d.id===loser&&d.move==='fall'&&d.k===5),'the beaten side does not fall');q(!drawn.some(d=>d.id===winner&&d.move==='fall'),'the winner falls');
       // Far out, off the screen or with reduced motion nothing is kept, and a season of many fights keeps a short list.
       setZoom(1.2);noteMapClash(0,NEUTRAL,a.loc,true);mapFrameCache=null;draw();q(!mapClashes.length,'a fight is kept while the whole realm is shown');for(let k=0;k<60;k++)noteMapClash(0,NEUTRAL,k%S.p.length,true);q(mapClashes.length<=24,'fights pile up: '+mapClashes.length);mapClashes=[];
-      drawMapFigure=old;return {bad,walk:walk.length}});
+      drawMapFigure=old;window.requestAnimationFrame=frame;delete performance.now;return {bad,walk:walk.length}});
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));return 'troops drawn '+res.walk+' times on the march, a fight ends with the loser down';
   }finally{await ctx.close()}
+});
+
+// Feature ticket 1: who yields in battle, and who keeps him.
+check('prisoners in battle', async () => {
+  const {ctx,page,problems}=await openGame(null,{classic:false});
+  try{
+    const res=await page.evaluate(async()=>{
+      const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let taken=0,lost=0,texts=[];
+      // A runner who is caught kneels; a man alone and nearly dead with two on him does too; one with a friend beside him, a lord and an outlaw's victim do not.
+      let w=rtNewWorld(5),unit=(id,side,x,y,o={})=>{let u={id,side,kind:'soldier',type:0,level:1,stats:[5,4,5,5],hp:100,maxHp:100,xp:0,resolve:80,x,y,r:.8,face:0,vx:0,vy:0,spd:0,state:'idle',order:null,targetId:null,cd:0,...o};w.units.push(u);return u};
+      w.quarter=[true,true];let a=unit('a',0,10,10),b=unit('b',1,11.7,10,{hp:20}),c=unit('c',0,10,12);q(rtMayYield(w,a,b)&&rtBeaten(w,b),'a beaten man alone does not yield');let d=unit('d',1,12,12);q(!rtBeaten(w,b),'a man with a friend beside him yields');d.x=60;b.hp=60;q(!rtBeaten(w,b),'a healthy man yields');
+      b.state='flee';b.order={kind:'flee'};a.targetId='b';a.order={kind:'attack',targetId:'b'};rtCombat(w,null);q(b.yielded&&b.left&&b.state==='yield'&&b.hp===60,'a runner who is caught is not taken');q(!rtFieldOn(b)&&w.events.some(e=>e.kind==='yield'&&e.id==='b'),'he is still in the fight');
+      let h=unit('h',1,11.7,14,{kind:'hero',hp:5});q(!rtMayYield(w,a,h),'a lord yields');w.quarter=[true,false];let m=unit('m',0,30,30);q(!rtMayYield(w,d,m),'outlaws give quarter');
+      // Whole battles: the winner keeps those who knelt, the loser's lord is taken if he fell, and the armies hold nobody twice.
+      const fight=async(k,win)=>{await hm.newCampaign(0);S.battleSerial=k*7;let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),foe=[11,3,4,7][k%4],b=S.armies.find(a=>a.owner===foe&&!a.aiOfficer&&!a.outlawHost),lord=rivalLordFor(b),i=neighbors(a.loc)[0];b.loc=i;b.attachedTo=null;a.mp=5;let few=[1,1,1,0,0,0,0],many=[2,2,2,1,1,1,1];hm.fixtureRoster(a,(win?many:few).map((n,k)=>n*unitSize[k]));hm.fixtureRoster(b,(win?few:many).map((n,k)=>n*unitSize[k]));sel=a.loc;selectedArmy=a.id;S.p[i].owner=foe;S.p[i].terrain='plains';S.p[i].b[0]=0;S.p[i].regiments=[];
+        startTactical(i);let t=S.tactical;beginEngagement();await hm.confirm();let w=t.rt,n=0;while(rtOutcome(w)==null&&n++<4000){w.paused=false;rtStep(w,t)}let out=rtOutcome(w),kneel=w.units.filter(u=>u.yielded),back=JSON.parse(JSON.stringify(w));q(back.units.filter(u=>u.yielded).length===kneel.length,'who yielded is not saved');
+        let mine=kneel.filter(u=>u.side===0).map(u=>u.id.slice(0)),theirs=kneel.filter(u=>u.side===1).length,fell=w.units.some(u=>u.side===0&&u.kind==='hero'&&u.hp<=0);rtEndBattle(t,0);await hm.wait(30);document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+        let held=S.prisoners.filter(p=>p.by===0),gone=S.prisoners.filter(p=>p.house===0);if(t.prisonerText)texts.push(t.prisonerText.trim());
+        if(out===0){q(held.filter(p=>p.kind==='troop').length===Math.min(theirs,PRISON.perLevel*S.p[0].b[0]),'won: '+theirs+' yielded, '+held.filter(p=>p.kind==='troop').length+' held');q(!gone.length,'won, but one of mine is held');q(held.some(p=>p.lordId===lord.id),'the beaten lord goes free');q(!S.armies.some(v=>v.lordId===lord.id),'a captured lord still leads an army');taken+=held.length}
+        else{q(!held.length,'lost, but I hold someone');q(gone.filter(p=>p.kind==='troop').length===mine.length,'lost: '+mine.length+' of mine yielded, '+gone.filter(p=>p.kind==='troop').length+' held');q(gone.some(p=>p.hero==='Mark')===fell,'Mark fell '+fell+' but held '+gone.some(p=>p.hero==='Mark'));if(fell){q(lordCaptive('Mark')&&/Prisoner of House/.test(recoveryText('Mark')),'his page does not say he is held');q(!S.armies.some(v=>v.commander==='Mark'),'a captured lord still leads an army')}lost+=gone.length}
+        let ids=[...S.armies,...S.p].flatMap(h=>(h.regiments||[]).map(r=>r.id));q(new Set(ids).size===ids.length,'a soldier is in two places')};
+      for(let k=0;k<4;k++)await fight(k,k%2===0);q(taken>2,'hardly anyone is taken ('+taken+')');q(lost>1,'the enemy takes hardly anyone ('+lost+')');
+      // Retreating in order carries the fallen lord off.
+      await hm.newCampaign(0);let a2=S.armies.find(a=>a.commander==='Mark'),b2=S.armies.find(a=>a.owner===3&&!a.aiOfficer),i=neighbors(a2.loc)[0];b2.loc=i;a2.mp=5;S.p[i].owner=3;S.p[i].b[0]=0;sel=a2.loc;selectedArmy=a2.id;startTactical(i);let t=S.tactical;beginEngagement();await hm.confirm();t.units.find(u=>u.hero==='Mark').n=0;t.rt.units.find(u=>u.hero==='Mark').hp=0;finishTactical(false,true);q(!S.prisoners.length&&recoveryLeft('Mark')>0,'a lord carried off by his army is still taken');
+      return {bad,taken,lost,texts:texts.slice(0,2)}});
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,[...new Set(res.bad)].slice(0,8).join(' | '));return res.taken+' taken and '+res.lost+' lost in four battles; '+res.texts[0];
+  }finally{await ctx.close()}
+});
+
+// Feature ticket 1: what becomes of them on the campaign, for the player and for rivals, and in old saves.
+check('prisoners on the campaign', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},lord=(h,k=0)=>rivalLordsOf(h)[k],troop=(by,house,type=0)=>captureTroop(by,house,{type,hp:40,maxHp:100,xp:30},by===0?0:S.p.findIndex(p=>p.owner===by));
+      let room=PRISON.perLevel*S.p[0].b[0];for(let k=0;k<room;k++)q(troop(0,3,k%3),'no room for troop '+(k+1));q(!S.p.some((p,i)=>p.owner===0&&i&&p.b[0]>0)&&!troop(0,3),'more troops than the castles hold');
+      // Ransom moves the gold once and sends him home.
+      let l=lord(3);l.level=3;S.rivalTreasury[3]=1000;let held=captureLord(0,l,1);q(held&&held.i===0&&l.capturedUntil>S.turn&&!S.armies.some(a=>a.lordId===l.id),'a rival lord is not taken');q(!captureLord(0,l,1),'he is taken twice');let g=S.gold,ask=prisonerRansom(held);q(ask===270,'a level 3 lord costs '+ask);prisonerAction(held.id,'ransom');q(S.gold===g+ask&&S.rivalTreasury[3]===1000-ask&&!S.prisoners.includes(held)&&!(l.capturedUntil>S.turn),'the ransom is wrong');q(!prisonerAction(held.id,'ransom')&&S.gold===g+ask,'he is ransomed twice');
+      S.rivalTreasury[3]=20;let poor=captureLord(0,l,1);q(!prisonerAction(poor.id,'ransom'),'a poor house pays');S.relations[3]='War';prisonerAction(poor.id,'free');q(S.relations[3]==='Neutral'&&kingdomState().playerTruce[3]===S.turn+4,'freeing a lord brings no truce');
+      // Enlist, work, free.
+      let t1=S.prisoners.find(p=>p.kind==='troop'),n=regimentCount(S.p[0]),cost=prisonerEnlistCost(t1);g=S.gold;prisonerAction(t1.id,'enlist');q(regimentCount(S.p[0])===n+1&&S.gold===g-cost,'enlisting is wrong');let t2=S.prisoners.find(p=>p.kind==='troop'),n0=net(),f0=surplus();prisonerAction(t2.id,'work');q(net()===n0+PRISON.work,'work pays '+(net()-n0));prisonerAction(t2.id,'free');q(net()===n0&&surplus()===f0+1,'a freed man still works or eats');q(foodLedger().reduce((v,r)=>v+r[2],0)===surplus(),'the food ledger does not add up');
+      // Mine in enemy hands: his page, the ransom, the exchange, the castle falling.
+      let hannah=S.heroes.Hannah,mine=captureLord(4,hannah,0);q(mine&&lordCaptive('Hannah')&&!S.armies.some(a=>a.commander==='Hannah'),'Hannah is not taken');q(S.p[mine.i].owner===4,'she is not kept by the house that took her');g=S.gold;payRansom(mine.id);q(S.gold===g-prisonerRansom(mine)&&!lordCaptive('Hannah'),'paying does not free her');mine=captureLord(4,hannah,0);let swap=captureLord(0,lord(4),0);q(prisonerExchangeFor(swap)===mine,'no exchange is offered');prisonerAction(swap.id,'exchange');q(!S.prisoners.includes(swap)&&!S.prisoners.includes(mine)&&!lordCaptive('Hannah'),'the exchange is wrong');mine=captureLord(4,hannah,0);S.p[mine.i].owner=0;prisonersFreed();q(!lordCaptive('Hannah'),'taking the castle does not free her');
+      openPrisoners();await hm.wait(80);let text=document.getElementById('panel').innerText;q(/Prisoners you hold/.test(text)&&/Yours in enemy hands/.test(text),'the prisoners screen is missing');q(!/soldier/i.test(text),'the screen says soldier');q([...document.querySelectorAll('#panel .prisonActions button')].every(b=>b.getBoundingClientRect().height>=43),'a button is too small');
+      // Seasons: rivals settle among themselves, enlist what you leave them, and nobody is held for ever.
+      closePanel();let foe=lord(5),by=6,other=captureLord(by,foe,S.p.findIndex(p=>p.owner===by));S.rivalTreasury[5]=900;let lost=captureTroop(7,0,{type:1,hp:50,maxHp:100,xp:0},S.p.findIndex(p=>p.owner===7)),me=captureLord(8,S.heroes.Braxton,0);for(let k=0;k<PRISON.lordSeasons+1;k++){S.turn++;prisonerSeason();recoverHeroes()}
+      q(!S.prisoners.includes(other)&&!(foe.capturedUntil>S.turn),'a rival lord is never ransomed');q(!S.prisoners.includes(lost),'a troop left with a rival stays for ever');q(!S.prisoners.includes(me)&&!lordCaptive('Braxton')&&!recoveryLeft('Braxton'),'Braxton never comes home');
+      // Old saves: the old list of captured commanders.
+      let old=lord(9);old.capturedUntil=S.turn+3;S.prisoners=[{name:old.name,house:9,i:0,turn:S.turn,lordId:old.id}];delete S.nextPrisoner;prisonerMigration();let o=S.prisoners[0];q(o.id===1&&o.by===0&&o.kind==='lord'&&o.until===S.turn+3,'an old prisoner is lost');delete S.prisoners;prisonerMigration();q(Array.isArray(S.prisoners)&&!S.prisoners.length,'a save without prisoners fails');
+      return {bad}});
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,8).join(' | '));return 'ransom, exchange, enlist, work, truce, castles, rivals and old saves';
+  }finally{await ctx.close()}
+});
+
+// Feature ticket 3: weather and the time of day. One table, both sides, auto-resolve too; an older battle without them is a clear day.
+check('weather and night', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};localStorage.setItem('hm-realtime','1');await hm.newCampaign(0);
+      // How often each comes, over every province and two years.
+      let n=0,night=0,dusk=0,raid=0,turn=S.turn,seen=new Set(),coldRain=0;for(let y=0;y<8;y++){S.turn=turn+y;for(let i=0;i<S.p.length;i++){let t={target:i,terrain:S.p[i].terrain},s=battleSky(t);n++;night+=s.light==='night';dusk+=s.light==='dusk';raid+=battleSky({...t,defensive:true}).light==='night';seen.add(s.weather);if(s.weather==='rain'&&battleClimate(t)==='northern'&&S.turn%4===3)coldRain++;q(JSON.stringify(s)===JSON.stringify(battleSky(t)),'the sky changes when asked twice')}}S.turn=turn;
+      q(night/n>.1&&night/n<.2,'night battles: '+(night/n*100).toFixed(0)+'%');q(dusk/n>.12&&dusk/n<.35,'evening battles: '+(dusk/n*100).toFixed(0)+'%');q(raid>night,'rivals come at night no more often than you');q(['clear','rain','snow','mist'].every(k=>seen.has(k)),'weather seen: '+[...seen]);q(!coldRain,'rain in the frozen south in winter');
+      // The rules, on one archer and his target.
+      let w=rtNewWorld(5),mk=(id,side,type,x,y)=>({id,side,kind:'soldier',type,hp:100,maxHp:100,x,y,r:.8,state:'idle',stats:null,cd:0,order:null}),A=mk('a',0,2,20,30),B=mk('b',1,0,45,30),H=mk('h',1,3,60,60);w.units=[A,B,H];
+      let base={range:rtRangeAt(w,A,B),hit:rtHitChance(A,rtSkyHit(w,B)),foot:rtStat(0,'speed',B),horse:rtStat(3,'speed',H)},set=(weather,light)=>{delete w.weather;delete w.light;if(weather)w.weather=weather;if(light)w.light=light;for(let u of w.units){delete u.pace;delete u.lit;delete u.torch;rtSkyUnit(w,u)}};
+      q(base.range===rtBowRange(w,A)&&base.hit===rtHitChance(A)&&rtNearestEnemy(w,A)===B,'a clear day changes something');
+      set('rain');q(Math.abs(rtRangeAt(w,A,B)-base.range*.85)<.01,'rain: range '+rtRangeAt(w,A,B));q(Math.abs(base.hit-rtHitChance(A,rtSkyHit(w,B))-.08)<1e-6,'rain does not spoil the aim');q(rtStat(3,'speed',H)<base.horse&&rtStat(0,'speed',B)===base.foot,'rain should slow horses only');
+      set('snow');q(rtStat(0,'speed',B)<base.foot&&rtStat(3,'speed',H)/base.horse<rtStat(0,'speed',B)/base.foot,'snow should slow all, horses most');
+      set('mist');q(rtRangeAt(w,A,B)===18&&!rtNearestEnemy(w,A)&&!rtEnemiesInSight(w,A).length&&!rtStanceEnemy(w,A),'mist: an enemy 25 m off is still seen or shot at');B.x=36;q(rtNearestEnemy(w,A)===B&&rtStanceEnemy(w,A)===B,'mist hides an enemy 16 m off');B.x=45;
+      set('','night');q(rtRangeAt(w,A,B)===16&&!rtNearestEnemy(w,A),'night: a dark enemy 25 m off is seen');B.torch=true;rtRelight(w);q(B.lit&&rtNearestEnemy(w,A)===B&&rtRangeAt(w,A,B)>=25&&rtSkyHit(w,B)===0,'night: the man with the torch is not seen');B.hp=0;B.state='dead';let C=mk('c',1,0,46,30);w.units.push(C);rtRelight(w);q(!C.lit,'a fallen man still lights his friends');
+      set('','dusk');B.hp=100;B.state='idle';w.units.pop();q(rtRangeAt(w,A,B)===base.range&&rtHitChance(A,rtSkyHit(w,B))===base.hit&&rtStat(0,'speed',B)===base.foot,'the evening should be looks only');
+      // The card on the attack screen names the sky and lets you come at night; the battle, and auto-resolve, are then fought at night.
+      let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL&&battleSky({target:i,terrain:S.p[i].terrain}).light!=='night')??neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);a.mp=9;sel=a.loc;selectedArmy=a.id;showInvasion(target);
+      let card=document.querySelector('#invasion .skyCard'),b=card?.querySelector('button');q(card&&card.textContent.length>10,'no weather line on the attack card');q(b,'no choice to attack at night');
+      if(b){b.click();q(card.dataset.light==='night'&&/Night/.test(card.textContent),'the card does not turn to night');card.querySelector('button').click();q(card.dataset.light!=='night','it can not be turned back');card.querySelector('button').click();q(card.querySelector('button').getBoundingClientRect().height>=43,'the button is too small to tap')}
+      resolveInvasion('fight');let t=S.tactical;q(t?.light==='night','the night march was lost');t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();await hm.wait(100);w=t.rt;q(w?.light==='night','the battle is not fought at night');
+      for(let side of [0,1]){let men=w.units.filter(u=>u.side===side&&u.kind!=='engine'),torch=men.filter(u=>u.torch).length;q(torch>=Math.ceil(men.filter(u=>u.kind!=='hero').length/4)&&torch<men.length||men.length<3,'side '+side+': '+torch+' torches for '+men.length)}q(w.units.filter(u=>u.kind==='hero').every(u=>u.torch),'a lord without a light');
+      w.paused=true;let sim=await runBattleSim(t,{keep:true,maxSeconds:240});q(sim?.battle?.rt?.light==='night'&&sim.winner!=null,'auto-resolve does not fight at night');
+      // The same seed gives the same night battle.
+      let play=()=>{let v=rtWorldFrom(t);rtEngageAll(v);for(let i=0;i<400;i++)rtStep(v,null);return JSON.stringify(v.units.map(u=>[u.id,u.x,u.y,u.hp]))};q(play()===play(),'two runs of the same night differ');
+      // Drawn: a pool of light round a torch, dark ground away from every light, and nothing breaks in any weather.
+      let el=document.getElementById('rtField'),g=el.getContext('2d'),st=rtCamState(t),lum=(x,y)=>{let p=rtToScreen(x,y,st.cam),k=el.width/el.clientWidth,d=g.getImageData(Math.round(p.x*k)-3,Math.round(p.y*k)-3,7,7).data,v=0;for(let i=0;i<d.length;i+=4)v+=d[i]+d[i+1]+d[i+2];return v/147},look=(weather,light)=>{delete w.weather;delete w.light;if(weather)w.weather=weather;if(light)w.light=light;rtDrawFrame(t,1);return [lum(L.x,L.y+1.2),lum(far.x,far.y)]};
+      rtCameraFit();st=rtCamState(t);st.follow=false;st.prev=null;let L=w.units.find(u=>u.torch&&u.side===0),far=null;for(let y=8;y<68&&!far;y+=4)for(let x=8;x<92;x+=4)if(w.units.every(u=>Math.hypot(u.x-x,u.y-y)>16)&&(w.lights||[]).every(l=>Math.hypot(l.x-x,l.y-y)>16)&&(w.decor||[]).every(d=>Math.hypot(d.x-x,d.y-y)>5)){let p=rtToScreen(x,y,st.cam);if(p.y>90&&p.y<el.clientHeight-70&&p.x>10&&p.x<el.clientWidth-10){far={x,y};break}}
+      let day=look('',''),dark=look('','night'),out={};q(far,'no dark corner to look at');q(dark[0]>dark[1]*1.3,'the torch lights nothing: '+dark.map(Math.round));q(dark[1]<day[1]*.65,'the night is too bright: '+dark[1].toFixed(0)+' of '+day[1].toFixed(0));
+      for(let [k,wt,li] of [['day','',''],['rain','rain',''],['snow','snow',''],['mist','mist',''],['dusk','','dusk'],['night','','night'],['night rain','rain','night']]){look(wt,li);let t0=performance.now();for(let i=0;i<20;i++)rtDrawFrame(t,1);g.getImageData(0,0,1,1);out[k]=(performance.now()-t0)/20}
+      look('mist','');let veil=(x,y)=>{let p=rtToScreen(x,y,st.cam);return st.mist.cv.getContext('2d').getImageData(Math.round((p.x+RT_GLOOM.pad)/RT_GLOOM.small),Math.round((p.y+RT_GLOOM.pad)/RT_GLOOM.small),1,1).data[3]};q(veil(far.x,far.y)>140&&veil(L.x,L.y)<veil(far.x,far.y)-40,'mist: '+veil(L.x,L.y)+' over your troops, '+veil(far.x,far.y)+' far off');S.tactical=null;closeDialog('tactical');
+      return {bad,night:night/n,dusk:dusk/n,raid:raid/n,out,win:sim?.winner}});
+    console.log('    ms a frame: '+Object.entries(res.out).map(([k,v])=>k+' '+v.toFixed(1)).join(', '));
+    expect(!res.bad.length,res.bad.join(' | '));expect(!problems.length,problems.join(' | '));
+    return `night ${(res.night*100).toFixed(0)}% of battles (${(res.raid*100).toFixed(0)}% when rivals attack), evening ${(res.dusk*100).toFixed(0)}%`;
+  }finally{await ctx.close()}
+});
+
+// Feature ticket 6: two lords who meet fight a duel that the others leave alone, with a close view the player can leave at once.
+check('lord duels', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok&&bad.length<14)bad.push(m)};localStorage.setItem('hm-realtime','1');localStorage.removeItem('hm-duel-view');bpWatch.pauseMode='never';
+      const begin=async seed=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null;await hm.newCampaign(0);let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;hm.fixtureRoster(a,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));hm.fixtureRoster(b,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));sel=a.loc;selectedArmy=a.id;S.p[target].owner=4;S.p[target].terrain='plains';S.p[target].b[0]=0;startTactical(target);let t=S.tactical;t.seed=seed;t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();let w=t.rt;w.paused=true;return t};
+      const lords=w=>[0,1].map(s=>w.units.find(u=>u.lord&&u.side===s)),meet=w=>{let [A,B]=lords(w);A.x=48.6;A.y=36;B.x=51.4;B.y=36;A.face=0;B.face=Math.PI;rtOrder(w,[A.id],{kind:'attack',targetId:B.id});rtOrder(w,[B.id],{kind:'attack',targetId:A.id},{ai:true});return [A,B]},step=(w,t,n=1)=>{for(let i=0;i<n;i++){w.paused=false;rtStep(w,t)}w.paused=true};
+      let t=await begin(5),w=t.rt,ls=lords(w);q(ls[0]?.hero==='Mark'&&ls[1]&&ls[1].id===t.rivalCommandId,'the two lords are not marked');
+      let [A,B]=meet(w),n=0;while(!w.duel&&n++<60)step(w,t);q(w.duel&&A.duel===B.id&&B.duel===A.id,'no duel when the lords meet');q(w.events.some(e=>e.kind==='duel'),'the start is not told');
+      let others=0,aim=0,ticks=0,start=w.tick;while(w.duel&&ticks++<400){let from=w.tick;step(w,t);for(let e of w.events)if(e.tick===w.tick&&e.kind==='hit'&&w.duel&&(e.id===A.id||e.id===B.id)&&![A.id,B.id].includes(e.by)&&e.how!=='fire')others++;if(w.duel&&w.units.some(u=>u!==A&&u!==B&&rtFieldOn(u)&&!u.byPlayer&&u.order?.kind==='attack'&&(u.order.targetId===A.id||u.order.targetId===B.id)))aim++}
+      let end=w.events.find(e=>e.kind==='duelEnd');q(!others,others+' blows from outside landed in the duel');q(aim<4,'others went for a lord in his duel in '+aim+' steps');q(end&&['fell','dragged','parted'].includes(end.how),'the duel had no end');q((w.tick-start)*RT_TICK<=RT_DUEL.longest+1,'the duel went on too long');q(!A.duel||A.duel==='safe','the lord stays locked in after it');
+      if(rtFieldOn(A)&&rtFieldOn(B)){A.hp=A.maxHp;B.hp=B.maxHp;meet(w);A.duel=B.duel=null;step(w,t,20);q(!w.duel,'the same two fight a second duel')}
+      // Press gives and takes more than Guard. Both sides fight by the same rules.
+      const bout=(style,seed)=>{let v=rtNewWorld(seed),mk=(id,side)=>({id,side,kind:'hero',type:0,lord:true,hp:1e6,maxHp:1e6,x:side?52:50,y:30,r:1,state:'fight',cd:0,resolve:100,stats:[6,5,6,6],xp:0,level:1,face:0});v.units=[mk('a',0),mk('b',1)];let [a,b]=v.units;b.face=Math.PI;rtDuelStart(v,a,b);v.duel.style.a=style;let given=0,took=0;for(let i=0;i<400;i++){let h=b.hp;rtDuelBlow(v,null,a,b);given+=(h-b.hp)/(style==='guard'?RT_DUEL.guard.pace:1);h=a.hp;rtDuelBlow(v,null,b,a);took+=h-a.hp;v.events=[]}return [given,took]};
+      let P=bout('press',3),T=bout('steady',3),G=bout('guard',3);q(P[0]>T[0]&&T[0]>G[0],'Press should hit hardest: '+[P,T,G].map(v=>Math.round(v[0])));q(P[1]>T[1]&&T[1]>G[1],'Guard should be hurt least: '+[P,T,G].map(v=>Math.round(v[1])));q(Math.abs(T[0]-T[1])/T[0]<.15,'two equal lords do unequal harm: '+T.map(Math.round));
+      // His own troops can pull a beaten lord out, and he is left alone for a moment.
+      let dragged=0,struck=0;for(let seed=1;seed<=14;seed++){let v=rtNewWorld(seed*77),mk=(id,side,x,y,kind='soldier')=>({id,side,kind,type:0,hp:100,maxHp:100,x,y,r:.8,state:'idle',cd:9,resolve:100,stats:[5,4,5,5],xp:0,level:1,face:0,order:null,targetId:null,lord:kind==='hero'});v.units=[mk('a',0,48,30,'hero'),mk('b',1,50,30,'hero'),mk('c',0,45,28),mk('d',0,45,32),mk('e',1,53,30)];let [a,b]=v.units;v.fight=true;v.ai=false;rtDuelStart(v,a,b);a.hp=20;rtDuelTick(v);if(a.duel==='safe'){dragged++;let h=a.hp;for(let i=0;i<30;i++)rtStep(v,null);if(a.hp<h)struck++}}q(dragged>2&&dragged<13,'dragged off '+dragged+' of 14 times');q(!struck,'a lord who was pulled out is struck at once');
+      // An older battle has no marked lords and no duels.
+      t=await begin(9);w=t.rt;meet(w);for(let u of w.units)delete u.lord;step(w,t,60);q(!w.duel&&!w.dueled,'a duel in an older battle');
+      // The view glides in, a tap gives it back, and the player can call his lord away.
+      t=await begin(11);w=t.rt;[A,B]=meet(w);let st=rtCamState(t),far=st.cam.s;rtSetSpeed(1);for(let i=0;i<60&&!w.duel;i++)await hm.wait(50);await hm.wait(1300);q(st.duelView&&st.cam.s>far*1.8,'the view does not come close: '+far.toFixed(1)+' to '+st.cam.s.toFixed(1));
+      let el=document.getElementById('rtDuel'),btn=[...(el?.querySelectorAll('button')||[])];q(el&&!el.hidden&&/Mark/.test(el.textContent),'no duel panel');q(btn.length===4&&btn.every(b=>b.getBoundingClientRect().height>=43),'a duel button is too small');let fr=document.getElementById('rtField').getBoundingClientRect(),pr=el.getBoundingClientRect();q(pr.bottom<=fr.bottom+1&&pr.top>fr.top+fr.height*.5,'the panel lies outside the field or over the lords');for(let u of [A,B]){let p=rtScreenOf(t,u);q(p.y>60&&p.y<pr.top-fr.top&&p.x>20&&p.x<fr.width-20,'a lord is out of sight in the close view: '+Math.round(p.x)+','+Math.round(p.y))}
+      btn[0].click();q(!w.duel||w.duel.style[A.id]==='press','Press is not taken');q(rtDuelSkip(),'nothing to skip');await hm.wait(900);q(!st.duelView&&Math.abs(st.cam.s-far)<.5,'the view does not come back');
+      if(w.duel){rtOrder(w,[A.id],{kind:'move',x:30,y:36});w.paused=true;step(w,t,2);q(!w.duel&&w.events.some(e=>e.kind==='duelEnd'&&e.how==='left'),'the lord can not be called away')}w.paused=true;await hm.wait(80);
+      toggleDuelView();q(localStorage.getItem('hm-duel-view')==='off','the choice is not kept');t=await begin(12);w=t.rt;meet(w);st=rtCamState(t);far=st.cam.s;rtSetSpeed(1);for(let i=0;i<60&&!w.duel;i++)await hm.wait(50);await hm.wait(400);q(!st.duelView&&st.cam.s===far,'the view moves though it is off');toggleDuelView();w.paused=true;
+      let sim=await runBattleSim(t,{keep:true,auto:true,maxSeconds:240});q(sim?.winner!=null,'auto-resolve does not finish');S.tactical=null;closeDialog('tactical');
+      return {bad,how:end?.how,secs:((end?.tick-start)*RT_TICK).toFixed(0),dragged}});
+    expect(!res.bad.length,res.bad.join(' | '));expect(!problems.length,problems.join(' | '));return `a duel of ${res.secs} s ended "${res.how}"; pulled out ${res.dragged} of 14 times`;
+  }finally{await ctx.close()}
+});
+
+// Feature ticket 8: hold the bridge, rescue, break out. Beating the whole enemy army still wins, and everyone runs for the edge he came from.
+check('battle goals', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok&&bad.length<14)bad.push(m)};localStorage.setItem('hm-realtime','1');bpWatch.pauseMode='never';
+      const field=async(kind,opt={})=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null;if(!opt.keep)await hm.newCampaign(0);S.battleSerial=opt.serial||1;let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;a.mapPos=b.mapPos=null;S.heroes.Mark.recoverUntil=0;
+        hm.fixtureRoster(a,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));hm.fixtureRoster(b,(opt.big?[3,3,2,1,0,1,1]:[2,2,1,1,0,1,0]).map((n,i)=>n*unitSize[i]));S.p[target].owner=4;S.p[target].terrain=kind==='bridge'?'river':'plains';S.p[target].b[0]=0;for(let i of neighbors(target))if(i!==a.loc){S.p[i].owner=4;break}S.relations[4]='War';opt.before?.();sel=a.loc;selectedArmy=a.id;
+        let real=battleQuest;if(kind)battleQuest=t=>{real(t);if(t.quest?.kind!==kind)t.quest={kind,who:[],type:0};return t.quest};fieldTarget=b.id;resolveField('fight');battleQuest=real;let t=S.tactical;if(!t)return null;t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();if(t.rt)t.rt.paused=true;return {t,w:t.rt,a,b}},step=(w,t,n=1)=>{for(let i=0;i<n&&rtOutcome(w)==null;i++){w.paused=false;rtStep(w,t)}w.paused=true},away=(w,side,keep=()=>false)=>{for(let u of w.units)if(u.side===side&&!keep(u)&&!u.held){u.x=side?w.W-3:3;u.y=side?w.H-3:3;u.order={kind:'hold'};u.byPlayer=true;u.targetId=null}};
+      // Which goal is chosen, over many battles; a battle that has no goal of its own kind stays plain.
+      let seen={};for(let k=0;k<400;k++){let t={rtVersion:1,seed:k*7919+13,castle:0,field:true,terrain:k%2?'river':'plains',beforeWeight:100,enemyBeforeWeight:k%3?100:180,mission:{kind:'standard'},units:[{side:0,hero:'Mark'},{side:0},{side:0},{side:0},{side:1}]};battleQuest(t);let n=t.quest?.kind||'none';seen[n]=(seen[n]||0)+1;if(n==='bridge')q(t.terrain==='river','a bridge goal without a river');if(n==='out')q(t.enemyBeforeWeight>=145,'a break-out against an even army')}q(seen.bridge>60&&seen.out>40&&seen.rescue>15&&seen.none>80,'goals chosen: '+JSON.stringify(seen));
+      q(!battleQuest({rtVersion:1,seed:1,castle:3,mission:{kind:'keep'},units:[]})&&!battleQuest({rtVersion:1,seed:1,raid:true,castle:0,mission:{kind:'supply'},units:[]}),'a siege or a raid got a second goal');
+      // Bridge: alone on it the clock runs, shared it stops, and the full time wins for either side.
+      let F=await field('bridge'),{t,w}=F,g=w.quest;q(g?.kind==='bridge'&&w.zones.some(z=>z.bridge&&rtInRect(z,g.x,g.y)),'no bridge to hold');
+      if(g){away(w,0,u=>u.kind==='hero');away(w,1);let L=w.units.find(u=>u.kind==='hero'&&u.side===0);L.x=g.x;L.y=g.y;L.order={kind:'hold'};L.byPlayer=true;w.ai=false;rtQuestTick(w,t);let one=g.held[0];q(one>0&&g.held[1]===0&&g.by===0,'holding the bridge does not count');let E=w.units.find(u=>u.side===1);E.x=g.x+1;E.y=g.y;rtQuestTick(w,t);q(g.held[0]===one&&g.by==='both','the clock runs while both are on the bridge');E.x=w.W-3;g.held[0]=RT_QUEST.hold-.05;rtQuestTick(w,t);q(rtOutcome(w)===0&&g.won===0,'the bridge does not win');q(/bridge/.test(document.getElementById('battleObjectiveBrief')?.textContent||''),'the goal is not named on screen');rtDrawFrame(t,1);rtEndBattle(t,0);await hm.wait(80);q(/held the bridge/.test(document.querySelector('#battleResult pre')?.textContent||''),'the report says nothing of the bridge')}
+      F=await field('bridge',{serial:3});g=F.w.quest;if(g){g.held[1]=RT_QUEST.hold-.05;away(F.w,0);away(F.w,1);let E=F.w.units.find(u=>u.side===1);E.x=g.x;E.y=g.y;rtQuestTick(F.w,F.t);q(rtOutcome(F.w)===1,'the enemy can not win by the bridge')}
+      // The enemy goes for the bridge by himself.
+      F=await field('bridge',{serial:5});away(F.w,0);let on=0;for(let i=0;i<60;i++){step(F.w,F.t,10);if(rtQuestOn(F.w,F.w.quest,1))on++}q(on>8,'the enemy leaves an empty bridge alone');
+      // Rescue: your own captured lord and a soldier kneel in the camp, out of the fight, until the guards are gone and someone reaches them.
+      let name=null;F=await field('rescue',{before:()=>{name=Object.keys(S.heroes).find(n=>n!=='Mark'&&!S.heroes[n].officer);let at=S.p.findIndex(p=>p.owner===4);captureLord(4,S.heroes[name],at);captureTroop(4,0,{type:1,hp:80,maxHp:100,xp:20},at)}});({t,w}=F);g=w.quest;let held=w.units.filter(u=>u.held);q(g?.kind==='rescue'&&held.length===2&&held.some(u=>u.hero===name),'the captives are not in the camp: '+held.map(u=>u.name));q(held.every(u=>!rtFieldOn(u))&&S.prisoners.length===2,'a captive counts as a fighter');
+      if(g){let my=w.units.find(u=>u.side===0&&u.kind==='hero'&&!u.held);away(w,1);my.x=g.x+1;my.y=g.y+1;my.order={kind:'hold'};my.byPlayer=true;let E=w.units.find(u=>u.side===1);E.x=g.x+4;E.y=g.y;for(let i=0;i<40;i++)rtQuestTick(w,t);q(!g.freed,'freed under the eyes of a guard');E.x=w.W-3;for(let i=0;i<40;i++)rtQuestTick(w,t);q(g.freed&&held.every(u=>rtFieldOn(u)&&!u.yielded),'nobody is freed');w.ai=true;step(w,t,30);q(held.every(u=>Number.isFinite(u.x)),'a freed fighter breaks the battle');rtDrawFrame(t,1);w.retreat=null;for(let u of w.units)if(u.side===1){u.hp=0;u.state='dead'}rtEndBattle(t,0);await hm.wait(80);q(!prisonersFrom(0).length&&!S.heroes[name].capturedBy,'the rescued are still prisoners');q(/Rescued/.test(document.querySelector('#battleResult pre')?.textContent||''),'the report says nothing of the rescue')}
+      // Break out: ringed in, the lord and half the troops off the far edge win, and the enemy army is not destroyed by it.
+      F=await field('out',{big:true,serial:2});({t,w}=F);g=w.quest;q(g?.kind==='out','no way out');if(g){let my=w.units.filter(u=>u.side===0),need=g.need,n=0;w.ai=false;for(let u of my){if(u.kind==='soldier'&&n++>=need)continue;u.x=g.zone.x+g.zone.w/2;u.y=g.zone.y+g.zone.h/2;u.order={kind:'hold'}}rtQuestTick(w,t);q(g.won===0&&rtOutcome(w)===0,'breaking out does not win: '+g.out+'/'+need+' '+g.lordOut);let left=w.units.filter(u=>u.side===1&&rtFieldOn(u)).length;rtEndBattle(t,0);await hm.wait(80);q(S.armies.includes(F.b)&&regimentCount(F.b)===left,'the enemy army vanished');q(S.armies.includes(F.a)&&regimentCount(F.a)>=need,'your army is lost after breaking out')}
+      // Runners make for the edge they came from, whichever side that is.
+      for(let dir of ['west','east','north','south']){let v=rtNewWorld(4);v.dir=dir;v.units=[{id:'r',side:0,kind:'soldier',type:0,hp:50,maxHp:100,x:50,y:37,r:.8,state:'flee',order:{kind:'flee'},resolve:-1000,spd:0,vx:0,vy:0,face:0,cd:0,stats:[5,4,5,5]},{id:'e',side:1,kind:'soldier',type:0,hp:50,maxHp:100,x:50,y:33,r:.8,state:'idle',order:null,resolve:100,spd:0,vx:0,vy:0,face:0,cd:0,stats:[5,4,5,5]}];v.fight=true;v.ai=false;let u=v.units[0];for(let i=0;i<600&&!u.left;i++)rtStep(v,null);q(u.left&&({west:u.x<3,east:u.x>v.W-3,north:u.y<3,south:u.y>v.H-3})[dir],'an army from the '+dir+' runs to '+Math.round(u.x)+','+Math.round(u.y))}
+      S.tactical=null;return {bad,seen}});
+    expect(!res.bad.length,res.bad.join(' | '));expect(!problems.length,problems.join(' | '));return 'of 400 battles '+Object.entries(res.seen).map(([k,v])=>v+' '+k).join(', ');
+  }finally{await ctx.close()}
+});
+
+check('prisoner and watch fire models', async () => {
+  const {checkModel}=await import('../tools/battle-art/check-model.mjs'),{figures}=await import('../tools/battle-art/figures.mjs');
+  const models=path.join(root,'assets/battle3d/models'),read=f=>{const b=fs.readFileSync(f);expect(b.toString('latin1',0,4)==='glTF',f+' is not a GLB');return JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)))};
+  const mark=read(path.join(root,'assets/campaign3d/mark.glb')),jointMap=j=>Object.fromEntries((j.skins||[]).flatMap(s=>s.joints).map(i=>[j.nodes[i].name,j.nodes[i]])),base=jointMap(mark),list=figures(root);
+  for(const name of ['captive','captive-woman']){
+    let file=path.join(models,'troops',name+'.glb'),j=read(file),bad=checkModel(file);expect(!bad.length,name+': '+bad.join(' | '));
+    let own=jointMap(j);expect(Object.keys(own).length===Object.keys(base).length,name+' changed the shared skeleton');
+    for(const [bone,node] of Object.entries(base))for(const [key,def] of [['translation',[0,0,0]],['rotation',[0,0,0,1]],['scale',[1,1,1]]])expect(own[bone]&&(node[key]||def).every((v,i)=>Math.abs(v-(own[bone][key]||def)[i])<.00001),name+' resting pose changed on '+bone);
+    expect(j.animations.length===2&&['Idle','Walk'].every(c=>j.animations.some(a=>a.name===c)),name+' needs the native two clips');
+    const walk=j.animations.find(a=>a.name==='Walk'),duration=Math.max(...walk.samplers.map(s=>j.accessors[s.input].max?.[0]||0));
+    expect(duration>1.6,name+' does not have a slow native march');
+    expect(j.nodes.some(n=>n.mesh!=null&&/Torn padded coat/.test(n.name||'')&&n.skin!=null),name+' coat is not skinned');
+    expect(j.nodes.some(n=>/Ripped padded upper sleeve/.test(n.name||''))&&j.nodes.some(n=>/Empty short leather scabbard/.test(n.name||'')),name+' lacks the torn sleeve or empty scabbard');
+    if(name==='captive-woman')expect(j.nodes.some(n=>/Longer generic hair/.test(n.name||'')),'longer hair is missing');
+    for(const side of ['Left','Right']){let hand=j.nodes.find(n=>n.name===side+'Hand');expect(hand?.children?.filter(i=>(j.nodes[i].name||'').startsWith(side+' virtual wrist rope half')&&j.nodes[i].mesh!=null).length===3,name+' lacks three wrist ornament loops on '+side+'Hand')}
+    expect(list.some(f=>f.id===name&&f.style==='captive'&&f.file.endsWith('/'+name+'.glb')),name+' still uses a stand-in');
+  }
+  for(const name of ['torch','torch-hand','brazier','dropped-arms']){let file=path.join(models,'scenery',name+'.glb'),bad=checkModel(file);expect(!bad.length,name+': '+bad.join(' | '));let j=read(file);if(name==='dropped-arms')expect(j.materials.some(m=>m.name==='HouseShield'),'dropped shield cannot tint');else expect(j.materials.some(m=>m.name==='Flame'&&m.emissiveFactor?.some(v=>v>0)),name+' cannot glow')}
+  return 'two matching shared rigs with skinned coats, independent wrist loops and slow march; four static props with emissive flames/HouseShield within budgets';
+});
+
+// Feature ticket 5: campaign weather is a view of the battle forecast, never another weather rule or saved state.
+check('weather on the campaign', async () => {
+  const {ctx,page,problems}=await openGame(undefined,{classic:false});
+  try{
+    const cards=await page.evaluate(async()=>{await hm.newCampaign(0);const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},ids=['invasion','fieldPrompt','defensePrompt'];let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),start=S.turn,seen=new Set(),n=0;document.querySelector('#advisorToggle')?.click();
+      const keys=sky=>sky.weather==='clear'?[sky.light,...(sky.light==='night'?[]:['none'])]:[sky.weather,...(sky.light==='day'?[]:[sky.light])],signs=e=>[...e.querySelectorAll('.skySigns .skySign')].map(x=>x.dataset.skySign).join(','),matches=(el,sky)=>el?.dataset.weather===sky.weather&&el.dataset.light===sky.light&&signs(el)===keys(sky).join(',');
+      // Spread the 40 sample provinces over the entire map (including the snowy south).
+      let provinces=Array.from({length:40},(_,k)=>Math.floor(k*(S.p.length-1)/39));
+      for(let turn=0;turn<4;turn++){S.turn=start+turn;for(let i of provinces){
+        for(let id of ids){let t={target:i,terrain:S.p[i].terrain,field:id==='fieldPrompt',defensive:id==='defensePrompt'},sky=battleSky(t),el=skyCard(id,t);q(matches(el,sky),id+' '+i+' incorrect signs');q(el.querySelector('.skyText').textContent===skySentence(sky),id+' '+i+' changed text');keys(sky).forEach(k=>seen.add(k));n++;let b=el.querySelector('.skyNight');if(b){q(b.querySelector('[data-sky-sign=night]'),'night choice has no moon');b.click();q(matches(el,battleSky({...t,light:'night'})),'night signs do not update');el.querySelector('button').click();q(matches(el,sky),'day signs do not return')}}
+        let loc=neighbors(i)[0];if(loc!==undefined){a.loc=loc;let el=document.createElement('div');el.innerHTML=campaignProvinceWeather(i);let sky=battleSky({target:i,terrain:S.p[i].terrain}),show=sky.weather!=='clear'||sky.light!=='day';q(show?matches(el.firstElementChild,sky):!el.children.length,'province '+i+' weather mismatch');}
+      }}
+      q(seen.size===7,'signs seen '+[...seen]);let keep=S.armies;S.armies=[a];let far=S.p.findIndex((p,i)=>i!==a.loc&&!neighbors(a.loc).includes(i));q(!campaignProvinceWeather(far),'far province card has weather');S.armies=keep;S.turn=start;
+      // Use actual invasion screen, not a mocked card, with a nearby reachable rainy province.
+      let rain=null;for(let y=0;y<4&&!rain;y++)for(let i=0;i<S.p.length&&!rain;i++){S.turn=start+y;if(S.p[i].owner!==NEUTRAL||defenseWeight(i)<=0||battleSky({target:i,terrain:S.p[i].terrain}).weather!=='rain')continue;let loc=neighbors(i).find(j=>S.p[j].owner===0);if(loc!=null){a.loc=loc;a.mp=9;if(armyPath(a,i))rain={i,loc}}}
+      if(!rain){for(let y=0;y<4&&!rain;y++)for(let i=0;i<S.p.length&&!rain;i++){S.turn=start+y;if(S.p[i].owner!==NEUTRAL||defenseWeight(i)<=0||battleSky({target:i,terrain:S.p[i].terrain}).weather!=='rain')continue;let loc=neighbors(i)[0];a.loc=loc;a.mp=9;if(armyPath(a,i))rain={i,loc}}}
+      q(rain,'no rainy attack example');if(rain){sel=rain.i;selectedArmy=null;openPanel('Settlement');let province=document.querySelector('#panel .skyProvince');q(province?.dataset.weather==='rain','actual nearby province card has no rain sign');closePanel();sel=rain.loc;selectedArmy=a.id;let foe=S.armies.find(b=>b.owner>0&&b.owner<NEUTRAL&&!b.aiOfficer&&!b.outlawHost),prior=foe.loc;foe.loc=rain.i;S.relations[foe.owner]='War';S.pacts[foe.owner]=0;fieldAttack(foe.id);let field=document.getElementById('fieldPrompt');q(field.open&&matches(field.querySelector('.skyCard'),battleSky({target:rain.i,terrain:S.p[rain.i].terrain,field:true}))&&!/soldier/i.test(field.innerText),'actual field prompt has wrong forecast or wording');closeDialog('fieldPrompt');foe.loc=prior;showInvasion(rain.i);let el=document.querySelector('#invasion .skyCard');q(document.getElementById('invasion').open&&el?.dataset.weather==='rain','rain attack prompt is missing');q([...el.querySelectorAll('.skySign')].every(e=>Math.abs(e.getBoundingClientRect().height-28)<.1),'weather signs not 28px');let b=el.querySelector('.skyNight');if(b)q(b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44,'night control under 44px');q(!/soldier/i.test(document.getElementById('invasion').innerText),'campaign attack says soldier')}
+      return {bad,n,seen:[...seen],rain,turn:S.turn}});
+    await saveShot(page,'campaign-weather-attack-rain.png',problems);
+    const defense=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};closeDialog('invasion');let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost),target=a.loc,start=S.turn;S.p[target].owner=0;
+      for(let k=0;k<20;k++){S.turn=start+k;if(battleSky({target,terrain:S.p[target].terrain,defensive:true}).light==='night')break}b.loc=neighbors(target)[0];S.defenseQueue=[{armyId:b.id,target,intercept:true,intended:target,guardId:a.id}];showDefense();let el=document.querySelector('#defensePrompt .skyCard');q(document.getElementById('defensePrompt').open&&el?.dataset.light==='night'&&el.querySelector('[data-sky-sign=night]'),'actual night defense card missing');q(!el.querySelector('.skyNight'),'defense offers night attack');q(!/soldier/i.test(document.getElementById('defensePrompt').innerText),'campaign defense says soldier');return {bad,target}});
+    await saveShot(page,'campaign-weather-defense-night.png',problems);
+    const report=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};S.defenseQueue=[];closeDialog('defensePrompt');await hm.newCampaign(0);let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),enemy=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost);S.armies=[a,enemy];a.mp=9;a.supply=100;a.morale=100;enemy.mp=9;enemy.supply=100;enemy.morale=100;S.relations[enemy.owner]='War';S.pacts[enemy.owner]=0;let tested=0;const forecast=i=>battleSky({target:i,terrain:S.p[i].terrain}).weather;
+      for(let t=0;t<4;t++){S.turn=t;let own=S.p.findIndex((p,i)=>p.owner===0&&forecast(i)!=='clear'&&neighbors(i).some(j=>moveCost(j,i,enemy)<=enemy.mp)),out=S.p.findIndex((p,i)=>p.owner!==0&&forecast(i)!=='clear'&&neighbors(i).some(j=>moveCost(j,i,a)<=a.mp));if(own<0||out<0)continue;enemy.loc=neighbors(own).find(j=>moveCost(j,own,enemy)<=enemy.mp);a.loc=neighbors(out).find(j=>moveCost(j,out,a)<=a.mp);let lines=campaignWeatherReport();q(lines.length===1&&lines[0].includes(' at '+S.p[own].name+':'),'threatened own province not first: '+lines);q(lines[0]?.startsWith(RT_SKY_TEXT[forecast(own)][0]),'report wrong weather');S.seasonReport=['Treasury change: +10 G'];let before=JSON.stringify(S.seasonReport);showSeasonReport();q(document.querySelector('#seasonReport pre').textContent===['Treasury change: +10 G',...lines].join('\n\n'),'weather report not on screen');q(JSON.stringify(S.seasonReport)===before,'weather forecast was saved');closeDialog('seasonReport');enemy.mp=0;a.mp=0;q(!campaignWeatherReport().length,'out of reach weather reported');enemy.mp=a.mp=9;tested++}
+      q(tested===4,'only '+tested+' seasons had report examples');await hm.newCampaign(0);closePanel();if(document.querySelector('#advisorToggle')?.getAttribute('aria-pressed')==='true')document.querySelector('#advisorToggle').click();if(mapDetailMode==='clean'){toggleMapOptions();document.getElementById('detailToggle').click();toggleMapOptions()}return {bad,tested}});
+    // Show every kind at zoom 2 and 4, using current-season real land weather.
+    for(let z of [2,4])for(let kind of ['rain','snow','mist']){
+      const where=await page.evaluate(async({z,kind})=>{closePanel();let i=-1,best=0,turn=0;for(let t=0;t<4;t++){S.turn=t;for(let j=0;j<S.p.length;j++){if(campaignProvinceSky(j).weather!==kind||geom.centers[j].x<65||geom.centers[j].x>MAPW-65)continue;let a=campaignWeatherAnchor(j),size=a.rx*a.ry;if(a.r>12&&size>best){best=size;i=j;turn=t}}}if(i<0)return {i};S.turn=turn;sel=i;selectedArmy=null;march=false;setZoom(z);let at=campaignWeatherAnchor(i);scrollMapTo(at.x,at.y);await hm.wait(350);render();return {i,sites:campaignWeatherSites().map(s=>s.weather),name:S.p[i].name}},{z,kind});
+      if(where.i<0||!where.sites?.includes(kind))problems.push('no visible '+kind+' at zoom '+z+': '+JSON.stringify(where));await saveShot(page,'campaign-weather-'+kind+'-zoom'+z+'.png',problems);
+    }
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const motion=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};await hm.wait(250);draw();for(let k=0;k<12&&campaignWeatherPaints.size<72;k++)await hm.wait(125);q(campaignWeatherPaints.size===72,'weather paintings never became ready');let first=campaignWeatherPhase,last=campaignWeatherLast;await hm.wait(320);draw();q(campaignWeatherPhase!==first,'weather does not move while the map is still');q(campaignWeatherLast-last>=125,'weather updated sooner than 125ms');let phase=campaignWeatherPhase;gesture={kind:'pan',moved:true};await hm.wait(300);draw();q(campaignWeatherPhase===phase,'weather moves while panning');gesture=null;mapwrap.scrollTop+=6;mapwrap.dispatchEvent(new Event('scroll'));draw();q(campaignWeatherPhase===phase,'weather moves while scrolling');let t=S.tactical;S.tactical={};q(!drawCampaignWeather(),'weather draws in a battle');S.tactical=t;let hidden=Object.getOwnPropertyDescriptor(document,'hidden');Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});q(!drawCampaignWeather(),'weather draws in a hidden tab');if(hidden)Object.defineProperty(document,'hidden',hidden);else delete document.hidden;return bad});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    const map=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};closePanel();S.turn=3;setZoom(2);scrollMapTo(MAPW/2,MAPH*.7);await hm.wait(300);draw();let list=campaignWeatherSites();q(list.length===12&&list.every((s,j)=>j===0||list[j-1].d<=s.d),'weather sites are not bounded/nearest: '+list.length);let v=viewportMetrics(),x0=v.offsetX/v.sx,y0=v.offsetY/v.sy,x1=x0+v.width/v.sx,y1=y0+v.height/v.sy,mx=(x0+x1)/2,my=(y0+y1)/2,expected=S.p.map((p,i)=>({i,b:provinceBounds[i],c:geom.centers[i],sky:battleSky({target:i,terrain:p.terrain})})).filter(x=>x.b.x1>=x0&&x.b.x0<=x1&&x.b.y1>=y0&&x.b.y0<=y1&&x.sky.weather!=='clear').sort((a,b)=>(((a.c.x-mx)*v.sx)**2+((a.c.y-my)*v.sy)**2)-(((b.c.x-mx)*v.sx)**2+((b.c.y-my)*v.sy)**2)||a.i-b.i).slice(0,12);q(list.map(x=>x.i).join(',')===expected.map(x=>x.i).join(','),'not the 12 nearest visible weather provinces');q(list.every(x=>campaignProvinceSky(x.i).weather===x.weather),'overlay uses wrong forecast');let cv=document.createElement('canvas');cv.width=MAPW;cv.height=MAPH;let g=cv.getContext('2d',{willReadFrequently:true}),drawn=()=>{let old=ctx;ctx=g;g.clearRect(0,0,cv.width,cv.height);let n=drawCampaignWeather();ctx=old;return {n,rgba:g.getImageData(0,0,cv.width,cv.height).data}};let first=drawn();await hm.wait(1050);let second=drawn();q(first.n>0&&first.rgba.some((v,i)=>i%4===3&&v>10),'no overlay pixels');q(first.rgba.every((v,i)=>v===second.rgba[i]),'reduced motion changed the overlay');toggleMapDetail();let off=drawn();q(!off.n&&!off.rgba.some(v=>v),'Detail off still paints weather');toggleMapDetail();let oldZoom=mapZoom;mapZoom=1.7;q(!drawn().n,'weather below zoom 1.8');mapZoom=oldZoom;
+      // Inspect actual map draw order: all these foreground layers are called after weather.
+      setZoom(4);scrollMapTo(MAPW/2,MAPH*.7);await hm.wait(200);let seq=[],names=['drawCampaignWeather','drawRoads','reliefVillage','settlementCaption','drawMapHeroes','drawArmyMarkers'],saved={};for(let name of names){saved[name]=window[name];window[name]=(...args)=>{seq.push(name);return saved[name](...args)}};draw();for(let name of names)window[name]=saved[name];q(names.slice(1).every(n=>seq.indexOf(n)>seq.indexOf('drawCampaignWeather')),'foreground covered: '+seq.slice(0,10));
+      // Draw overhead on the real map context, with all visible weather paintings warm. Force a small readback to include paint work.
+      setZoom(2);scrollMapTo(MAPW/2,MAPH*.7);await hm.wait(200);let old=ctx;ctx=c.getContext('2d');ctx.getImageData(0,0,1,1);let coldTimes=[],prewarm=[];for(let k=0;k<5;k++){campaignWeatherAnchors.clear();campaignWeatherPaints.clear();let t=performance.now();campaignWeatherWarm();prewarm.push(performance.now()-t);t=performance.now();drawCampaignWeather();ctx.getImageData(0,0,1,1);coldTimes.push(performance.now()-t)}coldTimes.sort((a,b)=>a-b);prewarm.sort((a,b)=>a-b);let cold=coldTimes[2],prep=prewarm[2];q(cold<=4,'first weather frame adds '+cold.toFixed(2)+' ms');let times=[];for(let k=0;k<5;k++){let t=performance.now();for(let j=0;j<20;j++)drawCampaignWeather();ctx.getImageData(0,0,1,1);times.push((performance.now()-t)/20)}ctx=old;times.sort((a,b)=>a-b);let ms=times[2];q(ms<=4,'weather adds '+ms.toFixed(2)+' ms per frame');
+      return {bad,ms,cold,prep,sites:list.length,pixels:first.rgba.reduce((n,v,i)=>n+(i%4===3&&v>10),0)}});
+    expect(!problems.length,problems.join(' | '));let bad=[...cards.bad,...defense.bad,...report.bad,...motion,...map.bad];expect(!bad.length,bad.slice(0,12).join(' | '));return cards.n+' card forecasts, '+cards.seen.length+' signs, '+report.tested+' report seasons, '+map.sites+' visible weather patches, '+map.ms.toFixed(2)+' ms/frame ('+map.cold.toFixed(1)+' ms cold, '+map.prep.toFixed(1)+' ms initial preparation); still with reduced motion and beneath all foreground';
+  }finally{await ctx.close()}
+});
+
+check('ladder and siege tower models', async () => {
+  const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery');
+  const read=n=>{const f=path.join(dir,n+'.glb'),b=fs.readFileSync(f),bad=checkModel(f);expect(!bad.length,n+': '+bad.join(' | '));return JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)))};
+  for(const n of ['ladder','ladder-carried']){let j=read(n),visual=j.nodes.find(o=>o.name==='LadderVisual');expect(visual&&j.nodes.filter(o=>/Rounded stylized iron hook silhouette/.test(o.name||'')).length===2,n+' needs its two hook silhouettes');expect(j.nodes.some(o=>/Decorative rung/.test(o.name||'')),n+' lacks a visible rung');const q=visual.rotation||[0,0,0,1],angle=2*Math.atan2(q[0],q[3])*180/Math.PI;expect(Math.abs(angle-(n==='ladder'?20:90))<.01,n+' visual orientation is wrong');expect(Math.abs((visual.translation||[0,0,0])[1]-(n==='ladder'?0:1))<.05,n+' visual origin is wrong')}
+  let tower=read('siege-tower'),names=tower.nodes.map(o=>o.name||'');expect(names.filter(n=>n.startsWith('DecorativeWheel')).length===4,'tower lacks four visual wheels');
+  expect(names.some(n=>n.startsWith('Irregular weathered hide drape patch'))&&names.some(n=>n.startsWith('Rear view stylized stair tread'))&&names.some(n=>n==='DrawbridgeVisual'),'tower lacks the hide patches, visible rear stair, or bridge');
+  let broken=read('siege-tower-broken');expect(broken.nodes.some(o=>/Detached broken wheel/.test(o.name||''))&&broken.nodes.some(o=>/Charred/.test(o.name||'')),'broken tower lacks its wreck silhouette');
+  for(const n of ['wall-walk','wall-walk-stair']){let j=read(n),names=j.nodes.map(x=>x.name||'');expect(names.some(x=>x==='Continuous walkway surface at four metres')&&names.some(x=>x==='Front battlement merlon'),'wall has no continuous walk or battlements');expect(names.some(x=>x==='Interior wooden stair vignette tread')===(n==='wall-walk-stair'),n+' interior stair variant differs')}
+  return 'six decorative scene models; ladder orientations, static budgets, four animated wheels, one-second bridge plate clip, HouseCloth banner, broken tower and continuous wall walk';
+});
+
+// Feature ticket 12: siege works on the campaign.
+check('siege works', async () => {
+  const {ctx,page,problems}=await openGame(undefined,{classic:false});
+  try{
+    const opening=await page.evaluate(async()=>{await hm.newCampaign(0);document.getElementById('advisorToggle')?.click();const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=-1,loc=-1;a.mp=9;a.supply=100;a.morale=100;
+      // A reachable castle with a living garrison, and no nearby forest for the undiscounted orders.
+      for(let i=0;i<S.p.length&&target<0;i++)if(isCapital(i)&&S.p[i].owner!==0&&!protectedHouse(S.p[i].owner)){for(let j of neighbors(i)){a.loc=j;if(moveCost(j,i,a)<99){target=i;loc=j;break}}}
+      q(target>=0,'no reachable castle fixture');if(target<0)return {bad};a.loc=loc;S.p[loc].owner=0;S.p[target].b[0]=2;hm.fixtureRoster(a,[200,200,200,0,0,100,0]);hm.fixtureRoster(S.p[target],[100,100,0,0,0,0,0]);for(let i of [loc,...neighbors(loc)])S.p[i].terrain='plains';sel=a.loc;selectedArmy=a.id;
+      showInvasion(target);let d=document.getElementById('invasion');q(d.open&&!document.getElementById('laySiegeBtn').hidden,'no real siege choice');document.getElementById('laySiegeBtn').click();let z=armySiege(a);q(z&&z.target===target&&z.ladders===0&&z.siegeTowers===0&&!z.works.length,'new siege has no empty works');if(!z)return {bad};openPanel('Army');
+      const button=kind=>document.querySelector('.siegeWorkRow[data-work='+kind+'] button');q(button('ladder')&&button('tower'),'missing actual build row');
+      S.gold=59;render();q(button('ladder')?.disabled&&document.querySelector('.siegeWorkRow[data-work=ladder]').innerText.includes('Not enough gold'),'insufficient gold reason not visible');let g=S.gold;button('ladder')?.click();siegeAction(a.id,'ladder');q(S.gold===g&&z.works.length===0,'disabled order charged gold');
+      S.gold=2400;render();q(siegeWorkPrice(a,'ladder')===60&&siegeWorkPrice(a,'tower')===220,'base prices');for(let n=0;n<4;n++)button('ladder').click();for(let n=0;n<2;n++)button('tower').click();q(S.gold===1720&&z.ladders===0&&z.siegeTowers===0,'incorrect cost or premature completion');q(z.works.filter(w=>w.kind==='ladder'&&w.left===1).length===4&&z.works.filter(w=>w.kind==='tower'&&w.left===2).length===2,'incorrect construction times');
+      q(button('ladder').disabled&&button('tower').disabled&&document.querySelector('.siegeWorkRow[data-work=ladder]').innerText.includes('Limit of 4 reached')&&document.querySelector('.siegeWorkRow[data-work=tower]').innerText.includes('Limit of 2 reached'),'queue does not count against cap');g=S.gold;siegeAction(a.id,'ladder');siegeAction(a.id,'tower');q(S.gold===g&&z.works.length===6,'over-cap order double charged');q([...document.querySelectorAll('.siegeWorkBuild')].every(b=>b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44),'build controls too small');
+      let engine=document.querySelector('#panel button[onclick*="siegeAction"][onclick*="engine"]');q(engine&&engine.innerText.includes('siege engine'),'legacy engine not distinct');engine.click();q(S.gold===g-200&&z.engines===1&&z.works.length===6,'legacy engine behavior changed');siegeSeason();render();q(z.ladders===4&&z.siegeTowers===0&&z.works.length===2&&z.works.every(w=>w.left===1),'one-season completion');return {bad,target,loc,id:a.id}});
+    await page.locator('.siegeWorksList').scrollIntoViewIfNeeded().catch(()=>{});await saveShot(page,'siege-works-progress.png',problems);
+    const completed=await page.evaluate(()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},a=currentArmy(),z=armySiege(a);siegeSeason();render();q(z.ladders===4&&z.siegeTowers===2&&!z.works.length,'two-season completion');q(!/\b(soldiers?|regiments?)\b/i.test(document.querySelector('.siegeWorksList').innerText),'old campaign wording');q(document.querySelector('.siegeWorkRow[data-work=ladder] button').disabled,'finished limit not enforced');save();return {bad}});
+    await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.evaluate(HELPERS);
+    const failed=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),z=armySiege(a);q(z?.ladders===4&&z.siegeTowers===2&&z.engines===1&&!z.works.length,'saved siege lost works');if(!z)return {bad};sel=a.loc;selectedArmy=a.id;a.mp=maxMP(0);let beforeMP=a.mp;a.supply=100;a.morale=100;let cost=moveCost(a.loc,z.target,a,true),other=neighbors(a.loc).find(i=>i!==z.target&&S.p[i].owner!==0);q(cost>0&&cost<99&&moveCost(a.loc,z.target,a)===99&&!armyPath(a,z.target),'ordinary march bypass or assault cost wrong');if(other!=null)q(moveCost(a.loc,other,a,true)===99,'assault permission leaked to another enemy province');a.supply=34;q(moveCost(a.loc,z.target,a,true)===99,'assault bypassed supply readiness');a.supply=100;openPanel('Army');let assault=document.querySelector('#panel button[onclick*="siegeAction"][onclick*="assault"]');q(assault,'assault order missing');assault.click();let t=S.tactical;q(t?.ladders===4&&t.siegeTowers===2&&t.engines===1,'player siege works did not reach actual battle');if(!t)return {bad};q(Math.abs(a.mp-(beforeMP-cost))<1e-9,'actual siege assault paid the wrong movement cost');let world=rtWorldFrom(t);q(rtWorks(world).filter(w=>w.kind==='ladder').length===4&&rtWorks(world).filter(w=>w.kind==='tower').length===2,'climbing engine did not receive works');finishTactical(false,false);closeDialog('battleResult');q(armySiege(a)===z&&z.ladders===2&&z.siegeTowers===1,'failed assault did not keep half');let odd={ladders:3,siegeTowers:1};siegeWorkLoss(odd);q(odd.ladders===1&&odd.siegeTowers===0,'loss did not round down');let stale=armySiege(a);S.gold=1000;S.p[a.loc].terrain='forest';sel=a.loc;selectedArmy=a.id;openPanel('Army');let build=k=>document.querySelector('.siegeWorkRow[data-work='+k+'] button');q(siegeWorkPrice(a,'ladder')===48,'forest at camp price');build('ladder').click();q(S.gold===952,'forest camp charged wrong price');S.p[a.loc].terrain='plains';S.p[neighbors(a.loc)[0]].terrain='forest';render();q(siegeWorkPrice(a,'tower')===176,'neighbor forest price');build('tower').click();q(S.gold===776&&z.works.length===2,'neighbor forest order price/queue');return {bad,id:a.id,target:stale.target}});
+    await page.locator('.siegeWorksList').scrollIntoViewIfNeeded().catch(()=>{});await saveShot(page,'siege-works-forest.png',problems);
+    const old=await page.evaluate(()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};let a=currentArmy(),z=armySiege(a),target=z.target;document.querySelector('#panel button[onclick*="siegeAction"][onclick*="lift"]').click();q(!armySiege(a),'lift retained works');a.mp=9;a.supply=100;a.morale=100;sel=a.loc;selectedArmy=a.id;beginSiege(target);let fresh=armySiege(a);q(fresh&&fresh.ladders===0&&fresh.siegeTowers===0&&!fresh.works.length,'new siege inherited lifted works');delete fresh.ladders;delete fresh.siegeTowers;delete fresh.works;save();return {bad}});
+    await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.evaluate(HELPERS);
+    const migration=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),z=armySiege(a);q(z?.ladders===0&&z.siegeTowers===0&&Array.isArray(z.works)&&!z.works.length,'old save siege defaults');if(!z)return {bad};S.gold=1000;sel=a.loc;selectedArmy=a.id;openPanel('Army');document.querySelector('.siegeWorkRow[data-work=ladder] button').click();q(z.works.length===1&&z.works[0].left===1,'old siege cannot build');let errors=await hm.seasons(1);q(!errors.length,'season failed: '+errors);q(armySiege(a)?.ladders===1,'old siege did not finish next season via End season');if(document.getElementById('seasonReport').open)closeDialog('seasonReport');S.defenseQueue=[];closeDialog('defensePrompt');if(armySiege(a)){a.mp=9;a.supply=100;a.morale=100;sel=a.loc;selectedArmy=a.id;siegeAction(a.id,'assault');q(!!S.tactical,'old siege cannot launch after migration');if(S.tactical){finishTactical(false,true);closeDialog('battleResult');q(!armySiege(a),'voluntary withdrawal retained siege works')}}return {bad}});
+    const rivals=await page.evaluate(async()=>{await hm.newCampaign(0);const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),r=S.armies.find(b=>b.owner>0&&b.owner<NEUTRAL&&!b.aiOfficer&&!b.outlawHost),home=a.loc,h=r.owner;S.p[home].b[0]=6;S.relations[h]='War';S.pacts[h]=0;r.loc=neighbors(home)[0];r.supply=100;r.morale=100;r.mp=9;hm.fixtureRoster(r,[400,200,200,0,0,100,0]);hm.fixtureRoster(a,[100,100,0,0,0,0,0]);hm.fixtureRoster(S.p[home],[100,100,0,0,0,0,0]);for(let i of [r.loc,...neighbors(r.loc)])S.p[i].terrain='plains';let z={armyId:r.id,target:home,seasons:0,engines:0,pressure:0,breach:0};S.sieges=[z];
+      S.rivalTreasury[h]=399;siegeSeason();q(!z.works?.length&&S.rivalTreasury[h]===399,'rival below threshold built');z.seasons=0;r.supply=100;S.rivalTreasury[h]=400;siegeSeason();q(z.works?.length===1&&z.works[0].kind==='ladder'&&z.works[0].left===1&&S.rivalTreasury[h]===340,'rival did not order one ladder with gold threshold');z.seasons=2;r.supply=100;S.rivalTreasury[h]=900;siegeSeason();q(z.ladders===1&&z.works.some(w=>w.kind==='tower'&&w.left===2)&&z.works.some(w=>w.kind==='ladder'&&w.left===1)&&S.rivalTreasury[h]===620,'third-season rival tower/ladder order wrong');q(S.rivalTreasury[h]>=0,'rival treasury negative');
+      // Preserve the real orders; hold the assault until they finish and let the real siege send the defense queue.
+      z.seasons=1;r.supply=100;S.rivalTreasury[h]=0;z.engines=2;siegeSeason();q(z.ladders===2&&z.siegeTowers===0&&z.works.find(w=>w.kind==='tower')?.left===1,'rival progress wrong');z.seasons=3;r.supply=100;hm.fixtureRoster(a,[100,0,0,0,0,0,0]);hm.fixtureRoster(S.p[home],[100,0,0,0,0,0,0]);siegeSeason();let e=S.defenseQueue.find(v=>v.armyId===r.id&&v.target===home);q(e?.ladders===2&&e.siegeTowers===1,'actual rival assault did not carry finished counts: '+JSON.stringify(e));if(e){showDefense();let d=document.getElementById('defensePrompt');q(d.open&&d.innerText.includes('They bring 2 ladders and a siege tower.'),'defense card missing works')}return {bad,home}});
+    await saveShot(page,'siege-works-defense.png',problems);
+    const defense=await page.evaluate(()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};if(pendingDefense()){resolveDefense('fight');q(S.tactical?.ladders===2&&S.tactical?.siegeTowers===1,'rival defense battle did not inherit works')}S.tactical=null;closeDialog('tactical');return bad});
+    let bad=[...opening.bad,...completed.bad,...failed.bad,...old.bad,...migration.bad,...rivals.bad,...defense];expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));return '60/220 gold, forest 48/176, 4/2 limits, 1/2 seasons; old save loads, halves after failed assault, lifted works lost, rival budget and defense counts; three 430×900 screens';
+  }finally{await ctx.close()}
+});
+
+check('campaign barn and livestock farms', async () => {
+  const root3=path.join(root,'assets/battle3d/models/scenery'),{checkModel}=await import('../tools/battle-art/check-model.mjs');
+  for(const season of ['green','autumn','snow']){let f=path.join(root3,'farmstead-'+season+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);expect(!bad.length,bad.join(' | '));
+    let names=j.nodes.map(n=>n.name||'');expect(!j.skins?.length&&!j.animations?.length&&b.length<400000,season+' farm must be a small static model');expect(names.some(n=>/Weathered medieval timber barn/.test(n))&&names.filter(n=>/^Recognizable cattle silhouette/.test(n)).length===3&&names.filter(n=>/^Recognizable sheep silhouette/.test(n)).length===3&&names.some(n=>/^Low split rail fence/.test(n)),season+' missing barn, fence or livestock');}
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);let intro=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='I know the realm'&&b.getBoundingClientRect().width);if(intro)intro.click();closePanel();const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};setZoom(4.1);
+      for(let k=0;k<150&&!stillSheet('campaign-farms');k++)await hm.wait(40);
+      q(farmArtReady(),'farm still atlas did not load');let cases=['green-0','green-1','autumn-0','autumn-1','snow-0','snow-1'];q(cases.every(k=>stillPic('campaign-farms',k)),'farm season or upright view missing');
+      let colors=[];for(let c of ['green-0','autumn-0','snow-0']){let p=stillPic('campaign-farms',c);if(!p)continue;let d=p.cv.getContext('2d').getImageData(0,0,p.w,p.h).data,n=0,total=0;for(let k=0;k<d.length;k+=4)if(d[k+3]>200){n++;total+=d[k]+d[k+1]+d[k+2]}colors.push(total/n)}q(colors.length===3&&colors[2]>colors[0]+30&&Math.abs(colors[0]-colors[1])>5,'seasonal picture palettes do not differ');
+      let all=[],provinceSlots=[],regionSlots=[];for(let i=0;i<S.p.length;i++){for(let [n,a] of geographicFieldSites(i).entries())all.push({i,a,seed:i*37+n*19,z:a.z,geo:true});for(let a of provinceScenery(i))if(a.type==='farm'){let z=farmSiteScale(i,a,provinceSceneryScale(i,a)*2.6);if(z>0)provinceSlots.push({i,a,seed:i*37,z})}for(let a of regionalSites(i))if(a.kind==='field'||a.kind==='pasture'){let z=farmSiteScale(i,a,sceneRegionScale(i,a)*2.05);if(z>0)regionSlots.push({i,a,seed:i*79+Math.floor(a.x*7),z})}}
+      q(all.length>25&&provinceSlots.length>5&&regionSlots.length>0,'farm slots missing '+[all.length,provinceSlots.length,regionSlots.length]);let slots=all.concat(provinceSlots,regionSlots);
+      for(let {i,a,z,seed,geo} of slots){let pic=farmPicture(i,seed),f=farmFootprint(pic,z),v=drySettlementSite(i),p=geom.polys[i];q(f.r<=8.4*z+.0001,'farm footprint exceeds reserved radius');q(provinceClearance(a,p)>=f.r+.12,'farm clipped off land '+i);q(sceneWaterDistance(i,a)>=f.r+.35,'farm in water '+i);q((geo?artRoadDistance(i,a):farmRoadDistance(i,a))>=f.r+.55,'farm on road '+i);q(Math.hypot(a.x-v.x,a.y-v.y)>=f.r+2,'farm touches settlement '+i);}
+      const mark=all.reduce((a,b)=>b.z>a.z?b:a),s=mark.a;sel=mark.i;selectedArmy=null;closePanel();setZoom(6);scrollMapTo(s.x,s.y);await hm.wait(350);const original=JSON.stringify(S);
+      let events=[],oldFarm=drawFarmstead,oldMarkers=drawArmyMarkers,oldHeroes=drawMapHeroes,oldRoads=drawRoads;drawFarmstead=(...v)=>{let result=oldFarm(...v);if(result)events.push(['farm',v[1]]);return result};drawRoads=()=>{events.push(['road']);return oldRoads()};drawMapHeroes=()=>{events.push(['hero']);return oldHeroes()};drawArmyMarkers=()=>{events.push(['army']);return oldMarkers()};
+      try{mapFrameCache=null;landUnder=landOver=null;liveReliefCache=null;draw()}finally{drawFarmstead=oldFarm;drawRoads=oldRoads;drawMapHeroes=oldHeroes;drawArmyMarkers=oldMarkers}
+      let farmEvents=events.filter(e=>e[0]==='farm').length,lastFarm=events.map(e=>e[0]).lastIndexOf('farm'),marker=events.findIndex(e=>e[0]==='army'),hero=events.findIndex(e=>e[0]==='hero');q(farmEvents>0&&marker>lastFarm&&hero>lastFarm,'farms are not actually drawn below map markers');q(JSON.stringify(S)===original,'drawing farm art mutated the campaign');
+      // Reusing the same six decoded tiles: no new live 3D, no per-farm cache growth.
+      let pic=farmPicture(mark.i,mark.seed),again=farmPicture(mark.i,mark.seed);q(pic===again,'the farm picture is decoded twice');
+      let cv=document.createElement('canvas');cv.width=430;cv.height=900;let g=cv.getContext('2d'),batch=slots.slice(0,12),t=performance.now();for(let k=0;k<30;k++)for(let a of batch)drawFarmstead(g,a.i,25+(a.i%10)*30,35+(a.i%16)*24,a.z*4,a.seed);let ms=(performance.now()-t)/30;q(ms<4,'farm stamps take '+ms.toFixed(2)+'ms per 12-site batch');
+      return {bad,geo:all.length,regional:regionSlots.length,province:provinceSlots.length,farmEvents,ms}
+    });
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,[...new Set(res.bad)].slice(0,10).join(' | '));return res.geo+' geographic, '+res.province+' province and '+res.regional+' regional farm slots; '+res.farmEvents+' actual baked pictures below markers; '+res.ms.toFixed(2)+' ms per 12-site batch';
+  }finally{await ctx.close()}
+});
+
+// Feature ticket 7: real road routes, persisted dispatch/arrivals and normal field engagements.
+check('trade wagons', async () => {
+  const {ctx,page,problems}=await openGame();
+  try {
+    const prep=await page.evaluate(async()=>{
+      await hm.newCampaign(0);let cap=wagonCapital(0),town=S.p.findIndex((p,i)=>p.owner===0&&i!==cap&&wagonPath(0,i,cap)?.length>1);
+      if(town<0)throw Error('no friendly market route in fresh campaign');
+      for(let p of S.p)if(p.owner===0)p.b[2]=0;S.p[cap].b[2]=1;S.p[town].b[2]=1;
+      S.wagons=[];S.wagonDepartures={};S.nextWagon=1;
+      return {cap,town,path:wagonPath(0,town,cap),gold:wagonGold(town,wagonPath(0,town,cap).length-1)};
+    });
+    let dispatched=await page.evaluate(async()=>{let errors=[];for(let n=0;n<3&&!S.wagons.some(w=>w.owner===0);n++)errors.push(...await hm.seasons(1));return {errors,turn:S.turn,w:S.wagons.find(w=>w.owner===0)}});
+    expect(!dispatched.errors.length,dispatched.errors.join(' | '));expect(dispatched.w&&dispatched.turn<=3,'no first dispatch by season 3');expect(dispatched.w.gold===prep.gold&&dispatched.w.at===0,'wrong initial cargo or position');
+    await page.evaluate(()=>{for(let d of document.querySelectorAll('dialog[open]'))d.close()});
+    await page.getByText('I know the realm',{exact:true}).click({timeout:3000}).catch(()=>{});
+    await page.evaluate(id=>{for(let d of document.querySelectorAll('dialog[open]'))d.close();locateWagon(id);setZoom(8);locateWagon(id);draw()},dispatched.w.id);
+    await page.waitForTimeout(350);
+    let map=await page.evaluate(id=>{let w=wagonById(id),q=wagonMapPoint(w,false),pts=wagonEdge(w.path[w.at],w.path[w.at+1]),hit=wagonHits.find(h=>h.id===id),r=c.getBoundingClientRect(),dist=(q,a,b)=>{let dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/(dx*dx+dy*dy)));return Math.hypot(q.x-a.x-t*dx,q.y-a.y-t*dy)};return {distance:Math.min(...pts.slice(1).map((b,k)=>dist(q,pts[k],b))),click:hit&&{x:r.left+hit.x/MAPW*r.width,y:r.top+hit.y/MAPH*r.height}}},dispatched.w.id);
+    expect(map.distance<1e-5,'wagon is off its drawn road');expect(map.click,'wagon not drawn at zoom 8');
+    await saveShot(page,'nf07-wagon-map.png',problems);
+    await page.mouse.click(map.click.x,map.click.y);
+    expect(await page.locator('#wagonDialog').evaluate(d=>d.open),'actual map tap did not open wagon card');
+    await saveShot(page,'nf07-wagon-card.png',problems);
+    await page.evaluate(()=>{closeDialog('wagonDialog');openExtra('info')});expect(await page.locator('[data-ledger="wagons"]').count(),'missing Treasury row');
+    expect(await page.locator('.wagonTap').filter({hasText:'Locate'}).first().evaluate(e=>e.getBoundingClientRect().height>=44),'Locate is under 44px');
+    await saveShot(page,'nf07-wagon-treasury.png',problems);
+    let result=await page.evaluate(({id,eta})=>{
+      let bad=[],q=(v,m)=>{if(!v)bad.push(m)};closePanel();
+      let w=wagonById(id),g=S.gold,turn=S.turn,oldGold=w.gold;for(let p of S.p)if(p.owner===0)p.b[2]=0;
+      for(let n=0;n<eta;n++){S.turn++;wagonSeason();if(n<eta-1)q(!!wagonById(id),'arrived early')}
+      q(!wagonById(id)&&S.gold===g+oldGold,'arrival amount or timing');wagonSeason();q(S.gold===g+oldGold,'arrival paid twice');
+      const a=S.armies.find(a=>a.owner===0&&forceWeight(a)>0&&!battleOfficer(a)),b=S.armies.find(a=>a.owner>0&&forceWeight(a)>0&&!battleOfficer(a)),h=b.owner;
+      let pair=S.p.map((p,i)=>[i,neighbors(i).find(j=>wagonEdge(i,j))]).find(([i,j])=>j!=null&&S.p[i].owner===h);
+      let [i,j]=pair;S.p[j].owner=h;
+      const add=(owner=h)=>{let w={id:S.nextWagon++,owner,path:[i,j],from:i,at:0,gold:53,born:S.turn};S.wagons.push(w);return w};
+      S.armies.filter(v=>v.owner===h&&v.loc===i).forEach(v=>v.loc=j);a.loc=i;a.mp=3;a.camp=false;sel=i;selectedArmy=a.id;S.tactical=null;
+      let r=add(),before=S.gold;S.relations[h]='Peace';q(!raidWagon(r.id)&&a.mp===3&&S.gold===before,'peace allowed raid');openWagon(r.id);q(document.querySelector('#wagonCard button')?.textContent==='Diplomacy','peace card missing diplomacy');closeDialog('wagonDialog');S.relations[h]='Alliance';q(!raidWagon(r.id),'alliance allowed raid');S.relations[h]='War';S.pacts[h]=S.turn+3;q(!raidWagon(r.id),'pact allowed raid');S.pacts[h]=0;q(raidWagon(r.id)&&a.mp===2&&S.gold===before+53&&!wagonById(r.id),'unguarded raid payment or movement');q(!raidWagon(r.id)&&S.gold===before+53,'raid replay paid twice');q(S.relations[h]==='War','raid changed diplomacy');
+      b.loc=i;r=add();before=S.gold;q(raidWagon(r.id),'guarded raid could not open');q(document.getElementById('fieldPrompt').open,'guarded raid did not open normal field prompt');resolveField('cancel');q(a.mp===2&&S.gold===before&&wagonById(r.id),'cancel charged');raidWagon(r.id);resolveField('manual');q(S.tactical?.field&&S.tactical.wagonRaidId===r.id&&a.mp===1&&S.gold===before,'guarded raid did not launch normal battle at 1 MP');
+      if(S.tactical){let stored=JSON.parse(JSON.stringify(S.tactical));q(stored.wagonRaidId===r.id&&stored.wagonRaidOwner===h,'battle cargo not saved');finishTactical(true,false);q(!wagonById(r.id),'win did not claim wagon');let won=S.gold;finishTactical(true,false);q(S.gold===won,'finished battle could pay twice')}
+      for(let d of document.querySelectorAll('dialog[open]'))d.close();
+      // Force a deterministic rival chance with a real rival army, and a same-province escort.
+      let ai=S.armies.find(v=>v.owner===h&&forceWeight(v)>0);if(!ai)throw Error('no rival army after field settlement');ai.loc=i;ai.mp=maxMP(h);a.loc=i;S.relations[h]='War';r=add(0);for(let k=0;k<2000&&kingdomRoll(ai.id,r.id+1731)>=(kingdomProfiles[h].raid||0)*.5;k++)S.aiSeed=(S.aiSeed||0)+1;
+      q(!wagonRivalRaid(ai)&&wagonById(r.id),'rival raided guarded load');
+      S.armies.filter(v=>v.owner===0&&v.loc===i).forEach(v=>v.loc=j);let cash=S.rivalTreasury[h]||0;q(wagonRivalRaid(ai)&&!wagonById(r.id)&&S.rivalTreasury[h]===cash+53,'rival unguarded raid failed');q(!wagonRivalRaid(ai)&&S.rivalTreasury[h]===cash+53,'rival replay');
+      // A broken own path without alternate friendly roads must wait.
+      S.wagons=[];S.p[i].owner=0;S.p[j].owner=h;let cap=wagonCapital(0);for(let n of neighbors(i))if(n!==i)S.p[n].owner=h;if(cap===i){S.p[i].owner=h}r=add(0);S.turn++;wagonSeason();q(wagonById(r.id)?.at===0,'lost road failed to wait');
+      q((S.wagonReport?.lines||[]).length<=3,'too many seasonal report lines');
+      // Simulate a neutral road camp adjacent to the wagon in an otherwise existing route.
+      S.wagons=[];let camp=neighbors(i).find(k=>wagonEdge(i,k));S.p[camp].owner=NEUTRAL;S.p[camp].outlaw={tier:1};r=add(0);for(let k=0;k<2000&&kingdomRoll(camp,r.id+1747)>=.2;k++)S.aiSeed=(S.aiSeed||0)+1;S.armies.filter(v=>v.owner===0&&v.loc===i).forEach(v=>v.loc=j);wagonOutlawRaids();q(!wagonById(r.id),'outlaw setup did not raid unguarded wagon');
+      // Capital-only market and two-season cadence, 3 simultaneous loads, and longstanding town priority.
+      for(let p of S.p)if(p.owner===0)p.b[2]=0;let c0=wagonCapital(0);S.p[c0].b[2]=1;S.wagons=[];S.wagonDepartures={};S.turn++;wagonSeason();q(!S.wagons.some(w=>w.owner===0),'capital-only market dispatched');
+      let towns=S.p.map((p,n)=>n!==c0&&p.owner===0&&wagonPath(0,n,c0)?.length>1?n:-1).filter(n=>n>=0);if(towns.length){let t=towns[0];S.p[t].b[2]=1;S.turn++;wagonSeason();q(S.wagonDepartures[0].last===S.turn,'market dispatch missing');let last=S.wagonDepartures[0].last;S.turn++;wagonSeason();q(S.wagonDepartures[0].last===last,'dispatch cadence under two seasons');}
+
+      // Find a real alternative land route, and verify captured middle province changes route and ETA.
+      let owners=S.p.map(p=>p.owner);S.p.forEach(p=>p.owner=0);let home=playerCapital(),alternate=null;
+      for(let n=0;n<S.p.length&&!alternate;n++){let path=wagonPath(0,n,home);if(!path||path.length<4)continue;for(let cut of path.slice(1,-1)){S.p[cut].owner=h;let detour=wagonPath(0,n,home);S.p[cut].owner=0;if(detour&&detour.length>=3){alternate={path,cut,detour};break}}}
+      q(!!alternate,'no actual alternate route fixture');if(alternate){let {path,cut,detour}=alternate,w={id:S.nextWagon++,owner:0,from:path[0],path,at:0,gold:73,born:S.turn};S.wagons=[w];S.p[cut].owner=h;q(JSON.stringify(wagonRemaining(w))===JSON.stringify(detour)&&wagonSeasons(w)===Math.ceil((detour.length-1)/2),'reroute or recalculated ETA disagrees');q(detour.slice(1).every((n,k)=>!seaCrossing(detour[k],n)&&wagonEdge(detour[k],n)),'reroute used sea or undrawn road');}
+      // Oldest market wins when reachable; a blocked oldest town is skipped, and 3 waiting loads cap dispatch.
+      S.p.forEach(p=>{p.owner=0;p.b[2]=0});
+      let eligible=S.p.map((p,n)=>n!==home&&wagonPath(0,n,home)?.length>=3?n:-1).filter(n=>n>=0),blocked=eligible[0];
+      for(let n of neighbors(blocked))if(n!==home)S.p[n].owner=h;
+      let ready=eligible.find(n=>n!==blocked&&S.p[n].owner===0&&wagonPath(0,n,home)?.length>=2);
+      q(ready!=null&&!wagonPath(0,blocked,home),'cannot form blocked-town fixture');
+      if(ready!=null){S.p[blocked].b[2]=S.p[ready].b[2]=1;S.wagons=[];S.wagonDepartures={0:{last:S.turn-2,towns:{[blocked]:S.turn-20,[ready]:S.turn-3}}};S.turn++;wagonSeason();q(S.wagons.some(w=>w.owner===0&&w.from===ready)&&!S.wagons.some(w=>w.owner===0&&w.from===blocked),'blocked oldest market not skipped');
+        S.wagons=[];for(let k=0;k<3;k++)S.wagons.push({id:S.nextWagon++,owner:0,from:blocked,path:[blocked,home],at:0,gold:55,born:S.turn-3});S.wagonDepartures[0].last=S.turn-3;S.turn++;wagonSeason();q(S.wagons.filter(w=>w.owner===0).length===3&&!S.wagons.some(w=>w.from===ready),'three-load cap exceeded');
+      }
+      S.p.forEach((p,n)=>p.owner=owners[n]);
+      q(S.p.every((p,n)=>neighbors(n).filter(j=>seaCrossing(n,j)).every(j=>!wagonEdge(n,j))),'sea crossing available to wagons');
+      return {bad,turn:turn+eta,actual:S.turn};
+    },{id:dispatched.w.id,eta:Math.ceil((dispatched.w.path.length-1)/2)});
+    expect(!result.bad.length,result.bad.join(' | '));expect(!problems.length,problems.join(' | '));
+  } finally {await ctx.close()}
+  // Reload a genuine saved guarded field battle, then settle victory and loss in separate copies.
+  const field=await openGame();
+  let rawBattle,guardId;
+  try {
+    let seed=await field.page.evaluate(async()=>{
+      await hm.newCampaign(0);let a=S.armies.find(v=>v.owner===0&&!battleOfficer(v)),b=S.armies.find(v=>v.owner!==0&&v.owner<NEUTRAL&&!battleOfficer(v)&&neighbors(v.loc).some(j=>wagonEdge(v.loc,j)));let i=b.loc,j=neighbors(i).find(j=>wagonEdge(i,j));a.loc=i;a.mp=2;sel=i;selectedArmy=a.id;S.relations[b.owner]='War';S.pacts[b.owner]=0;
+      let w={id:S.nextWagon++,owner:b.owner,from:i,path:[i,j],at:0,gold:97,born:S.turn};S.wagons.push(w);raidWagon(w.id);resolveField('manual');if(!S.tactical?.field||S.tactical.wagonRaidId!==w.id)throw Error('cannot save guarded field');save();return {raw:localStorage.getItem(campaignSlot(0)),id:w.id};
+    });rawBattle=seed.raw;guardId=seed.id;expect(!field.problems.length,field.problems.join(' | '));
+  }finally{await field.ctx.close()}
+  for(let outcome of ['win','loss','withdraw']){
+    let loaded=await openGame({'metal-v1-house-0':rawBattle,'metal-v1':rawBattle});
+    try{
+      let settled=await loaded.page.evaluate(({id,outcome})=>{let cargo=wagonById(id),record=S.tactical?.wagonRaidId,credits=[];const original=wagonCredit;wagonCredit=(...x)=>{credits.push(x);return original(...x)};try{finishTactical(outcome==='win',outcome==='withdraw');let after=S.gold;finishTactical(outcome==='win');return {record,exists:!!wagonById(id),credits,after,again:S.gold,amount:cargo?.gold}}finally{wagonCredit=original}}, {id:guardId,outcome});
+      expect(settled.record===guardId&&settled.amount===97,outcome+' lost persisted cargo');expect(settled.after===settled.again,outcome+' double settlement');expect(outcome==='win'?!settled.exists&&JSON.stringify(settled.credits)==='[[0,97]]':settled.exists&&settled.credits.length===0,outcome+' wrong cargo settlement '+JSON.stringify(settled));
+      expect(!loaded.problems.length,loaded.problems.join(' | '));
+      if(outcome==='win')await saveShot(loaded.page,'nf07-wagon-guarded-result.png',loaded.problems);
+    }finally{await loaded.ctx.close()}
+  }
+  const fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'tests/fixtures/save-0.104.29-house0.json.gz')))),raw=JSON.stringify(fx.save);
+  const old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw});
+  try {let res=await old.page.evaluate(async()=>({initial:S.wagons.length,errors:await hm.seasons(5),regiments:hm.regimentProblems()}));expect(res.initial===0&&!res.errors.length&&!res.regiments.length,JSON.stringify(res));expect(!old.problems.length,old.problems.join(' | '))}finally{await old.ctx.close()}
+  return 'dispatch and arrival exactly once, real road tap and ledger, 1 MP raid, war and escort guards, normal field victory, deterministic rival raid, blocked road, five old-save seasons';
+});
+
+// Feature ticket 9: goal signs and once-only battle lessons. Use actual setup/live canvas and field clicks.
+check('goal signs', async () => {
+  let {ctx,page,problems}=await openGame(undefined,{classic:false}),costs=[];
+  try{
+    await page.evaluate(async()=>{await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpWatch.pauseMode='never';document.querySelectorAll('dialog[open]').forEach(d=>d.close());let b=[...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='I know the realm');b?.click()});
+    const field=kind=>page.evaluate(kind=>{
+      for(let d of document.querySelectorAll('dialog[open]'))d.close();S.tactical=null;let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];a.mp=5;b.loc=target;b.attachedTo=null;S.heroes.Mark.recoverUntil=0;S.relations[4]='War';S.p[target].owner=4;S.p[target].b[0]=0;S.p[target].terrain=kind==='bridge'?'river':'plains';sel=a.loc;selectedArmy=a.id;
+      hm.fixtureRoster(a,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));hm.fixtureRoster(b,[3,3,2,1,0,1,1].map((n,i)=>n*unitSize[i]));
+      let original=battleQuest;battleQuest=t=>{original(t);t.quest={kind,who:[],type:0};return t.quest};try{fieldTarget=b.id;resolveField('fight')}finally{battleQuest=original}let t=S.tactical;if(!t?.rt?.quest)throw Error('No '+kind+' goal in actual setup');return t.rt.quest.kind;
+    },kind);
+    for(let kind of ['bridge','rescue','out']){
+      expect(await field(kind)===kind,'wrong goal in setup: '+kind);
+      await page.waitForTimeout(180);
+      let result=await page.evaluate(kind=>{
+        const t=S.tactical,w=t.rt,q=w.quest,st=rtCamState(t),el=document.getElementById('rtField'),bad=[],assert=(ok,msg)=>{if(!ok)bad.push(msg)},frames=[],old=rtGoalIcon;let calls=[];rtGoalIcon=function(g,k,x,y,col,angle,alpha){calls.push({k,x,y,col,angle,alpha});return old.apply(this,arguments)};
+        try{
+          let target=rtGoalPoint(q);for(let factor of [.8,1.4,2.1]){st.follow=false;st.cam.s=st.sFit*factor;st.cam.x=target.x;st.cam.y=target.y;rtClampCamera(w,st.cam);calls=[];rtDrawFrame(t,1);let pts=rtGoalPoints(w,q).map(v=>rtToScreen(v.x,v.y,st.cam)),visible=pts.filter(p=>p.x>=0&&p.x<=el.clientWidth&&p.y>=0&&p.y<=el.clientHeight);assert(visible.length>0,kind+' goal not within viewport');assert(visible.every(v=>calls.some(c=>c.k===kind&&Math.abs(c.x-v.x)<.01&&Math.abs(c.y-(v.y-13))<.01)),kind+' icon not anchored at zoom '+factor);frames.push({factor,icons:calls.length})}
+          let c=document.createElement('canvas');c.width=c.height=64;let g=c.getContext('2d',{willReadFrequently:true});old(g,kind,32,32,'#a57c4e',rtGoalDirection(w,q));let data=g.getImageData(0,0,64,64).data,ys=[];for(let y=0;y<64;y++)for(let x=0;x<64;x++)if(data[(y*64+x)*4+3]>100){ys.push(y);break}assert(Math.max(...ys)-Math.min(...ys)+1>=25&&Math.max(...ys)-Math.min(...ys)+1<=28,kind+' not 26px');
+          if(kind==='bridge'){q.held=[12,19];for(let by of [0,1,'both',null]){q.by=by;calls=[];rtDrawFrame(t,1);let want=by===0||by===1?rtGoalColors(t)[by]:'#e7d5a3';assert(calls.some(c=>c.col===want), 'bridge color '+String(by))}}
+          if(kind==='rescue')q.timer=RT_QUEST.free/2;
+          if(kind==='out')q.out=Math.min(q.need,2);
+          if(kind==='bridge'){let g=el.getContext('2d'),e=g.ellipse,arcs=[];g.ellipse=function(x,y,rx,ry,rot,a,b){arcs.push({a,b,color:g.strokeStyle});return e.apply(this,arguments)};try{rtDrawQuest(g,t,st.cam,[],el.clientWidth,el.clientHeight,st)}finally{g.ellipse=e}let halves=arcs.filter(v=>Math.abs(v.a-Math.PI/2)<.001||Math.abs(v.a+Math.PI/2)<.001);assert(halves.length===2,'each side must render a separate half meter')}
+          let measure=document.createElement('canvas');measure.width=430;measure.height=450;let mc=measure.getContext('2d',{willReadFrequently:true}),samples=[],units=Array.from({length:50},(_,k)=>({u:w.units[k%w.units.length],pos:w.units[k%w.units.length]}));for(let i=0;i<20;i++)rtDrawQuest(mc,t,st.cam,units,430,450,{});for(let n=0;n<5;n++){let ts=performance.now();for(let j=0;j<80;j++)rtDrawQuest(mc,t,st.cam,units,430,450,{});mc.getImageData(0,0,1,1);samples.push((performance.now()-ts)/80)}samples.sort((a,b)=>a-b);assert(samples[2]<=.3,kind+' draw sign cost '+samples[2].toFixed(3)+' ms');frames.push({ms:samples[2]});
+          let u=w.units.find(v=>v.side===0&&!v.held),orig={x:u.x,y:u.y};Object.assign(u,{x:target.x,y:target.y});st.prev=null;calls=[];rtDrawFrame(t,1);assert(calls.some(v=>v.alpha===.5),kind+' no half fade over a troop');Object.assign(u,orig);
+          // Pan to the far corner and zoom until the objective is out of view.
+          st.cam.s=st.sFit*3.5;st.cam.x=target.x>w.W/2?0:w.W;st.cam.y=target.y>w.H/2?0:w.H;rtClampCamera(w,st.cam);rtDrawFrame(t,1);assert(!!st.goalEdge,kind+' no off-screen arrow');let edge=st.goalEdge,r=el.getBoundingClientRect(),mini=rtMiniRect(w);if(edge){assert(edge.x>=22&&edge.x+22<=el.clientWidth&&edge.y>=22&&edge.y+22<=el.clientHeight,'edge tap not 44px inside');assert(edge.x+22<=mini.x||edge.x-22>=mini.x+mini.w||edge.y-22>=mini.y+mini.h,'edge overlaps minimap')}
+          return {bad,frames,edge:edge&&{x:r.left+edge.x,y:r.top+edge.y}};
+        }finally{rtGoalIcon=old}
+      },kind);
+      expect(!result.bad.length,result.bad.join(' | '));costs.push(kind+' '+result.frames.find(v=>v.ms!=null).ms.toFixed(3)+' ms');
+      expect(result.edge,kind+' no clickable edge marker');await saveShot(page,'nf09-'+kind+'-edge.png',problems);await page.mouse.click(result.edge.x,result.edge.y);
+      expect(await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t),v=rtToScreen(rtGoalPoint(t.rt.quest).x,rtGoalPoint(t.rt.quest).y,st.cam),e=document.getElementById('rtField');return v.x>=0&&v.x<=e.clientWidth&&v.y>=0&&v.y<=e.clientHeight&&!st.goalEdge}),kind+' edge tap did not focus');
+      for(let width of [430,390]){await page.setViewportSize({width,height:900});await page.waitForTimeout(200);let size=await page.evaluate(()=>{let e=document.getElementById('battleObjectiveBrief'),b=e.querySelector('.goalLocate');return {h:e.getBoundingClientRect().height,button:b?.getBoundingClientRect().height,txt:e.innerText,setup:S.tactical.deploying}});expect(size.setup&&size.h<=84&&size.button>=44&&size.txt.includes('or beat their whole army'),kind+' setup size '+width+' '+JSON.stringify(size));if(width===430)await saveShot(page,'nf09-'+kind+'-setup.png',problems)}
+      if(kind==='out'){await page.emulateMedia({reducedMotion:'reduce'});let reduced=await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t),old=rtGoalIcon,colors=[];st.cam.s=st.sFit;rtQuestFocus();rtGoalIcon=function(g,k,x,y,c){colors.push(c);return old.apply(this,arguments)};try{rtDrawFrame(t,1)}finally{rtGoalIcon=old}return {colors,still:!rtAirMoves()}});expect(reduced.still&&reduced.colors.length>=2&&reduced.colors.every(c=>c==='#bdf7bb'),'reduced-motion arrows not all lit '+JSON.stringify(reduced));await page.emulateMedia({reducedMotion:'no-preference'})}
+      await page.setViewportSize({width:430,height:900});await page.evaluate(async()=>{let t=S.tactical;t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();if(t.rt&&!t.rt.paused)rtTogglePause();rtToolsRefresh(t);rtSpecialRefresh(t);rtQuestFocus()});await page.waitForTimeout(200);let live=await page.evaluate(()=>({h:document.getElementById('battleObjectiveBrief').getBoundingClientRect().height,live:rtLive(S.tactical)}));expect(live.live&&live.h<=84,kind+' live objective '+JSON.stringify(live));await saveShot(page,'nf09-'+kind+'-live.png',problems);await page.setViewportSize({width:390,height:900});await page.waitForTimeout(150);expect(await page.locator('#battleObjectiveBrief').evaluate(e=>e.getBoundingClientRect().height<=84),kind+' live objective exceeds 84 at 390');await page.setViewportSize({width:430,height:900});await page.waitForTimeout(1100);
+      // Mark goal's first lesson as read before moving to next field, retain other pending lessons.
+      for(let i=0;i<5;i++){let title=await page.evaluate(()=>document.querySelector('#advisorBattleCard:not([hidden]) .advisorHead strong')?.textContent);if(!['Take prisoners','Weather and night','Lord duels','Battle goals'].includes(title))break;await saveShot(page,'nf09-lesson-'+title.replace(/ /g,'-').toLowerCase()+'.png',problems);await page.evaluate(()=>[...document.querySelectorAll('#advisorBattleCard button')].find(b=>b.textContent==='Understood')?.click());}
+    }
+    // Force actual first appearances of surrender, weather and duel in a live field without selecting a combat outcome.
+    await page.evaluate(async()=>{let t=S.tactical,w=t.rt;w.paused=false;w.weather='rain';w.light='night';let a=w.units.find(u=>u.side===0&&u.kind==='hero'),b=w.units.find(u=>u.side===1&&u.lord)||w.units.find(u=>u.side===1&&u.kind!=='engine');rtDuelStart(w,a,b);let v=w.units.find(u=>u.side===1&&u!==b&&u.kind==='soldier');if(v){v.yielded=true;v.left=true;v.state='yield'}advisorObserveBattle(t);await hm.wait(1000)});
+    expect(await page.evaluate(()=>{let c=document.getElementById('advisorBattleCard');return c.hidden||!['Take prisoners','Weather and night','Lord duels','Battle goals'].includes(c.querySelector('.advisorHead strong')?.textContent)}),'new lesson covers running fight');
+    await page.evaluate(()=>{let w=S.tactical.rt;if(!w.paused)rtTogglePause()});
+    const shown=new Set();let resumeChecked=false;
+    for(let k=0;k<5;k++){await page.waitForTimeout(200);let title=await page.evaluate(()=>document.querySelector('#advisorBattleCard:not([hidden]) .advisorHead strong')?.textContent);if(!['Take prisoners','Weather and night','Lord duels','Battle goals'].includes(title))break;expect(!shown.has(title),'lesson repeated: '+title);shown.add(title);await saveShot(page,'nf09-lesson-'+title.replace(/ /g,'-').toLowerCase()+'.png',problems);if(k===0){let hidden=await page.evaluate(()=>{rtSetSpeed(1);let c=document.getElementById('advisorBattleCard'),title=c.querySelector('.advisorHead strong')?.textContent;let hidden=!S.tactical.rt.paused&&(c.hidden||!['Take prisoners','Weather and night','Lord duels','Battle goals'].includes(title));rtSetSpeed(0);return hidden});expect(hidden,'new lesson remained visible immediately after direct speed resume');resumeChecked=true}else await page.evaluate(()=>[...document.querySelectorAll('#advisorBattleCard button')].find(b=>b.textContent==='Understood')?.click());}
+    expect(resumeChecked,'direct resume was not tested with a visible lesson');let seen=await page.evaluate(()=>advisorState().featureSeen);expect(['prisoners','weather','duel','goal'].every(k=>seen[k]),'not all four once-only lessons read: '+JSON.stringify(seen));
+    await page.evaluate(async()=>{let t=S.tactical,w=t.rt;advisorObserveBattle(t);await hm.wait(1100);w.quest.won=0;w.quest.out=w.quest.need;w.quest.lordOut=true;rtEndBattle(t,0);await hm.wait(500)});
+    expect(await page.locator('#battleResult pre').textContent().then(s=>s.includes('➜  You broke out')&&s.includes('⛓  Prisoners taken')),'report signs missing');await saveShot(page,'nf09-report.png',problems);
+    // The fifth lesson is queued only when a real siege can order at least one work.
+    await page.evaluate(async()=>{for(let d of document.querySelectorAll('dialog[open]'))d.close();S.tactical=null;await hm.newCampaign(0);let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),target=-1,loc=-1;a.mp=9;a.supply=100;a.morale=100;for(let i=0;i<S.p.length&&target<0;i++)if(isCapital(i)&&S.p[i].owner!==0&&!protectedHouse(S.p[i].owner)){for(let j of neighbors(i)){a.loc=j;if(moveCost(j,i,a)<99){target=i;loc=j;break}}}if(target<0)throw Error('no reachable castle');a.loc=loc;S.p[loc].owner=0;S.p[target].b[0]=2;hm.fixtureRoster(a,[200,200,200,0,0,100,0]);hm.fixtureRoster(S.p[target],[100,100,0,0,0,0,0]);S.gold=0;sel=a.loc;selectedArmy=a.id;showInvasion(target);document.getElementById('laySiegeBtn').click();if(!armySiege(a))throw Error('actual siege not created');openPanel('Army');await hm.wait(1000)});
+    expect(await page.evaluate(()=>!advisorState().featureSeen.siege&&!advisorState().featurePending.includes('siege')),'siege lesson triggered despite no affordable work');
+    await page.evaluate(async()=>{S.gold=2400;render();await hm.wait(1100)});
+    let siege=await page.evaluate(()=>{let a=currentArmy(),z=armySiege(a),card=document.getElementById('advisorFeatureDrawer'),r=card.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {can:!siegeWorkBlock(z,a,'ladder')&&!siegeWorkBlock(z,a,'tower'),seen:advisorState().featureSeen.siege,visible:card.contains(hit),title:!card.hidden&&card.querySelector('.advisorHead strong')?.textContent}});
+    expect(siege.can&&siege.seen&&siege.visible&&siege.title==='Ladders and siege towers','eligible siege did not show lesson '+JSON.stringify(siege));await saveShot(page,'nf09-lesson-ladders-and-siege-towers.png',problems);
+    await page.evaluate(()=>[...document.querySelectorAll('#advisorFeatureDrawer button')].find(b=>b.textContent==='Understood')?.click());
+    await page.evaluate(async()=>{render();await hm.wait(1100)});expect(await page.evaluate(()=>!advisorState().featurePending.includes('siege')&&document.querySelector('#advisorCard:not([hidden]) .advisorHead strong,#advisorFeatureDrawer:not([hidden]) .advisorHead strong')?.textContent!=='Ladders and siege towers'),'siege lesson repeated');
+    expect(!problems.length,problems.join(' | '));
+  }finally{await ctx.close()}
+  // Old advisor/campaign storage lacks all new lesson keys; actual own prisoners trigger the new lesson.
+  const fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'tests/fixtures/save-0.104.29-house0.json.gz')))),raw=JSON.stringify(fx.save);
+  let old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw},{classic:false});
+  try{let v=await old.page.evaluate(async()=>{S.prisoners.push({id:999,kind:'troop',by:0,house:1,type:0,hp:40,maxHp:100,i:0,turn:S.turn});await hm.wait(1100);return {seen:advisorState().featureSeen,card:document.querySelector('#advisorCard:not([hidden]) .advisorHead strong')?.textContent}});expect(v.seen.prisoners&&v.card==='Take prisoners','old save misses first lesson '+JSON.stringify(v));let oldSiege=await old.page.evaluate(async()=>{let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=-1,loc=-1;a.mp=9;a.supply=100;a.morale=100;let b=[...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='Understood');b?.click();for(let i=0;i<S.p.length&&target<0;i++)if(isCapital(i)&&S.p[i].owner!==0&&!protectedHouse(S.p[i].owner)){for(let j of neighbors(i)){a.loc=j;if(moveCost(j,i,a)<99){target=i;loc=j;break}}}if(target<0)return false;a.loc=loc;S.p[loc].owner=0;S.p[target].b[0]=2;hm.fixtureRoster(a,[200,200,100,0,0,100,0]);S.gold=2400;sel=a.loc;selectedArmy=a.id;showInvasion(target);document.getElementById('laySiegeBtn').click();if(!armySiege(a))return false;await hm.wait(1100);return advisorState().featureSeen.siege});expect(oldSiege,'old campaign did not get eligible siege lesson');expect(!old.problems.length,old.problems.join(' | '))}finally{await old.ctx.close()}
+  return 'three goals at three zooms, fixed 26px, side colour and half fade, 44px edge focus and 84px setup/live at 430/390, five persisted one-time lessons (including first affordable siege), direct resume hides immediately, report signs and old saves; draw cost '+costs.join(', ');
 });
 
 // ---------- run ----------

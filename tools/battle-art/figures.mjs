@@ -15,6 +15,8 @@ export function figures(root){let box={};vm.runInNewContext(fs.readFileSync(path
  for(let [key,a] of Object.entries(box.hmCampaign3dManifest.models)){let style=Object.keys(STYLE).find(s=>STYLE[s].includes(key))||'slash';out.push({id:'lord-'+key.split(':')[0]+'-'+slug(key.split(':')[1]),key,style,file:'assets/campaign3d/'+a.file,height:a.height,scale:a.scaleFactor})}
  let have=f=>fs.existsSync(path.join(root,f));
  for(let [n,style] of Object.entries(TROOPS)){let file='assets/battle3d/models/troops/'+n+'.glb';if(have(file))for(let tier of [0,1,2])out.push({id:'troop-'+n+'-'+tier,style,file,tier,mask:true,...(n==='cavalry'?{rich:.95}:{})})}
+ // Those who yielded: one man and one woman for every house, kneeling and led away. Until their own models are here the spearman without his arms stands in.
+ for(let [id,own] of [['captive','captive'],['captive-woman','captive-woman']]){let file='assets/battle3d/models/troops/'+own+'.glb',stand='assets/battle3d/models/troops/spearman.glb';if(have(file))out.push({id,style:'captive',file,mask:true});else if(id==='captive'&&have(stand))out.push({id,style:'captive',file:stand,tier:0,mask:true})}
  for(let [n,style] of Object.entries(SPECIAL)){let file='assets/battle3d/models/special/'+n+'.glb';if(have(file))out.push({id:'special-'+n,style,file,robe:style==='cast'})}
  for(let [n,style] of Object.entries(OUTLAWS)){let file='assets/battle3d/models/outlaws/'+n+'.glb';if(have(file))out.push({id:n,style,file,mask:n.startsWith('brigand-')})}
  for(let who of ['man','woman'])for(let [weapon,style] of Object.entries(OFFICER_WEAPONS)){let file='assets/battle3d/models/outlaws/officer-'+who+'.glb';if(have(file))out.push({id:'officer-'+who+'-'+weapon,style,file,weapon,mask:true})}
