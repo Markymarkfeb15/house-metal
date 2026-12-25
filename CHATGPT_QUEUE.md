@@ -11,22 +11,28 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-**The job:** open ART_FIXES.md on main of Markymarkfeb15/house-metal and do art fix 4. When its pull request is open, go straight on to the next one in this order, without waiting for a review.
+**The job:** open NEW_FEATURES.md on main of Markymarkfeb15/house-metal and do feature ticket 2. When its pull request is open, go straight on to the next one in this order, without waiting for a review.
 
-| Order | Art fix | Branch | What |
+| Order | Feature ticket | Branch | What |
 | --- | --- | --- | --- |
-| 1 | 4 | `art-fix-04-lords-b` | the twelve women lords |
-| 2 | 6 | `art-fix-06-lords-c` | men lords of houses 5 to 14 |
-| 3 | 8 | `art-fix-08-outlaws` | outlaws, officers and the Royal Blade |
+| 1 | 2 | `nf-02-frost-south` | House Frost and House Raven swap places in new campaigns |
+| 2 | 4 | `nf-04-prisoner-model` | models: the prisoner, torches and a watch fire |
+| 3 | 7 | `nf-07-wagons` | trade wagons |
+| 4 | 10 | `nf-10-siege-models` | models: ladder and siege tower |
+| 5 | 12 | `nf-12-siege-works` | building ladders and towers during a siege |
 
-- Start each branch from the latest `art-fixes` and open one pull request for each into `art-fixes`.
-- Pictures of every fault are on that branch, in `tools/battle-art/faults/`. Look at your own figures with `tools/battle-art/look.mjs` before you open the pull request.
-- When a pull request is open, comment on pull request 59, for example "Art fix 2 is ready: PR <number>". Then start the next one.
+- Start each branch from the latest `new-features` and open one pull request for each into `new-features`.
+- Don't start tickets 5 and 9 yet. They wait for Claude's work, and this file will say when.
+- When a pull request is open, comment on pull request 59, for example "Feature ticket 2 is ready: PR <number>". Then start the next one.
 
 ---
 
 ## Done
 
+- Dec 25: new series "Prisoners and six new features" (NEW_FEATURES.md), from Mark's picks that day. 14 tickets, seven each. Feature tickets 2, 4, 7, 10 and 12 are READY, in that order.
+- Dec 25: art fix 8 (PR 141, outlaws, officers, Royal Blade, two hands) merged into art-fixes with no change needed. Claude put the same new eyes on the archers, the mages, the woodland chief and the Thorn, Dragon, Moon, Stone and Vein units, which had the same empty faces. The Art fixes series is complete on ChatGPT's side. Set to WAITING.
+- Dec 25: art fix 6 (PR 140, 23 men lords) merged into art-fixes with no change needed. Faces, necks, chest armor, shields, capes, axes and Hakon's hood are right. Art fix 8 is READY; it takes Isolde's and Selene's right hands along.
+- Dec 25: art fix 4 (PR 138, the twelve women lords) merged into art-fixes with no change needed: legs, capes, house colours, axes and hands are right. Two hands are left, Isolde's and Selene's (the fingers around the grip still end in spikes); they go into art fix 6. Figures are now also photographed at nearly twice the size for close-ups, so small faults show more: check hands, faces and hems with `look.mjs head`. Claude makes those pictures. Art fix 6 is READY.
 - Dec 24: art fix 2 (PR 137, 21 lords) merged into art-fixes. Claude then finished four things on the same models: helmets drawn up to a point (the round ones read as modern army helmets), the plates behind the thighs pulled in to the leg, the dark shield under the emblem on the waist cloth put back, and the house colour taken off the faces and beards. Keep to that in art fix 6. Art fix 4 is READY.
 - Dec 24: new series "Art fixes" (ART_FIXES.md), from Mark's request to find every mistake in the art. Art fixes 2, 4, 6 and 8 are READY. House art v0.111.0 is in main.
 - Dec 24: art tickets 8 (PR 126), 10 (PR 128), 12 (PR 131), 14 (PR 132) and 16 (PR 133) reviewed; every model passed with no fix needed. Special units are merged into house-art and the rest merges with Claude's PR that puts them into the game. The House art series is complete on ChatGPT's side.
