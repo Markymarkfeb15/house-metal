@@ -180,7 +180,7 @@ globalThis.hmBattle3d={
   "troop-swordsman-2"
  ],
  "close": {
-  "v": "f9977d7f",
+  "v": "644feee7",
   "sheets": [
    "lord-0-braxton",
    "lord-0-hannah",
@@ -193,8 +193,10 @@ globalThis.hmBattle3d={
    "lord-10-alicia",
    "lord-10-granite",
    "lord-10-jeff",
+   "lord-10-tavian-stoneward",
    "lord-11-garrick",
    "lord-11-nyra",
+   "lord-11-tyler",
    "lord-11-vorrak-ironskull",
    "lord-12-dorian-blackknife",
    "lord-12-fenrik-nightveil",
@@ -204,6 +206,9 @@ globalThis.hmBattle3d={
    "lord-13-austin-lindsay",
    "lord-13-gerald-whitlock",
    "lord-13-mordren-hollow",
+   "lord-14-dale-pearce",
+   "lord-14-glenn-pearce",
+   "lord-14-kai-pearce",
    "lord-14-ollo-stonejaw",
    "lord-2-corvin",
    "lord-2-elara",
