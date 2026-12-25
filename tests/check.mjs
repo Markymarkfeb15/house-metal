@@ -5263,16 +5263,18 @@ check('campaign figures', async () => {
       await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let a=S.armies.find(a=>a.commander==='Mark'),drawn=[],old=drawMapFigure;
       drawMapFigure=(...v)=>{let ok=old(...v);if(ok)drawn.push({id:v[0],move:v[4],k:v[5]});return ok};
       let j=neighbors(a.loc).find(j=>roadHas(a.loc,j));S.p[j].owner=0;a.mp=30;selectedArmy=a.id;march=true;sel=a.loc;setZoom(6);centerArmy(a.id);for(let t of formationTypes(a))rt3dLoad(mapTroopId(0,t),null);await hm.wait(1500);
+      // The game's clock moves 40 ms with every picture it draws. By the wall clock a slow machine draws so few that it can skip most steps of a walk or the end of a fall.
+      let clock=performance.now(),frame=requestAnimationFrame.bind(window),seen=0;performance.now=()=>clock;window.requestAnimationFrame=f=>frame(t=>{if(t!==seen){seen=t;clock+=40}f(clock)});
       // On the march: his troops walk behind him, stepping, and are gone once he arrives.
-      let c=geom.centers[j];q(marchToPoint(j,c.x,c.y),'the march did not start');for(let k=0;k<90&&marchAnimation;k++)await hm.wait(100);let walk=drawn.filter(d=>d.move==='walk');
+      let c=geom.centers[j];q(marchToPoint(j,c.x,c.y),'the march did not start');for(let k=0;k<600&&marchAnimation;k++)await hm.wait(100);let walk=drawn.filter(d=>d.move==='walk');
       q(walk.length>3&&new Set(walk.map(d=>d.k)).size>3,'no troops walk behind their lord ('+walk.length+')');drawn=[];mapFrameCache=null;draw();q(!drawn.length,'troops stay on the road after the march');
       // A fight between two armies: blows first, then the beaten side falls, then nothing is left. The campaign itself is untouched.
       let before=JSON.stringify(S);noteMapClash(0,NEUTRAL,a.loc,true);q(JSON.stringify(S)===before,'showing a fight changes the campaign');q(mapClashes.length===1&&mapClashes[0].a&&mapClashes[0].b&&mapClashes[0].a!==mapClashes[0].b,'the fight has no two figures');
-      let loser=mapClashes[0]?.b,winner=mapClashes[0]?.a;draw();for(let k=0;k<80&&mapClashes.length;k++)await hm.wait(100);q(!mapClashes.length,'the fight never ends');
+      let loser=mapClashes[0]?.b,winner=mapClashes[0]?.a;draw();for(let k=0;k<600&&mapClashes.length;k++)await hm.wait(100);q(!mapClashes.length,'the fight never ends');
       q(drawn.some(d=>d.id===winner&&d.move==='attack')&&drawn.some(d=>d.id===loser&&d.move==='attack'),'nobody strikes');q(drawn.some(d=>d.id===loser&&d.move==='fall'&&d.k===5),'the beaten side does not fall');q(!drawn.some(d=>d.id===winner&&d.move==='fall'),'the winner falls');
       // Far out, off the screen or with reduced motion nothing is kept, and a season of many fights keeps a short list.
       setZoom(1.2);noteMapClash(0,NEUTRAL,a.loc,true);mapFrameCache=null;draw();q(!mapClashes.length,'a fight is kept while the whole realm is shown');for(let k=0;k<60;k++)noteMapClash(0,NEUTRAL,k%S.p.length,true);q(mapClashes.length<=24,'fights pile up: '+mapClashes.length);mapClashes=[];
-      drawMapFigure=old;return {bad,walk:walk.length}});
+      drawMapFigure=old;window.requestAnimationFrame=frame;delete performance.now;return {bad,walk:walk.length}});
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));return 'troops drawn '+res.walk+' times on the march, a fight ends with the loser down';
   }finally{await ctx.close()}
 });
