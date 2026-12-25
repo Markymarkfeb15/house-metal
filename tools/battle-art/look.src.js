@@ -20,7 +20,7 @@ window.look=async(fig,shots,C,cols,y0,label)=>{let gltf=await new GLTFLoader().s
  let own=fig.style==='own',rig=own?null:battleRig(o,{style:fig.style,two:fig.style==='chop'}),arms=!fig.id.startsWith('lord-'),hb=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')hb=b});let H=hb.getWorldPosition(new THREE.Vector3()).y-lowest(o)+.3;
  let g=document.getElementById('c').getContext('2d');
  for(let k=0;k<shots.length;k++){let [mv,t,yaw,tilt=.6,R=1,ly=.5]=shots[k];turn.position.y=0;turn.rotation.y=0;
-  if(mv==='idle'||mv==='walk'){play(mv==='idle'?'Idle':'Walk',t);rig?.carry(mv==='idle'?0:t,arms)}else if(own)play({attack:'Attack',hit:'Hit',fall:'Death'}[mv],t);else{mixer.stopAllAction();rig.rest();rig.pose(mv==='attack'?fig.style:mv==='fall'?'fallBack':mv,t)}
+  if(mv==='idle'||mv==='walk'){play(mv==='idle'?'Idle':'Walk',t);rig?.carry(mv==='idle'?0:t,arms)}else if(own)play({attack:'Attack',hit:'Hit',fall:'Death'}[mv],t);else{mixer.stopAllAction();rig.rest();rig.pose(mv==='attack'?(fig.style==='captive'?'kneel':fig.style):mv==='fall'?'fallBack':mv,t)}
   turn.updateMatrixWorld(true);turn.position.y=-lowest(o);turn.rotation.y=yaw*Math.PI/180;turn.updateMatrixWorld(true);
   let s=R*H*(own?.95:.8),el=Math.asin(tilt),y=H*ly;Object.assign(cam,{left:-s,right:s,top:s,bottom:-s});cam.position.set(0,y+20*Math.sin(el),20*Math.cos(el));cam.lookAt(0,y,0);cam.updateProjectionMatrix();r.render(scene,cam);g.drawImage(r.domElement,(k%cols)*C,y0+Math.floor(k/cols)*C)}
  g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=4;g.font='bold 20px sans-serif';g.strokeText(label,6,y0+22);g.fillText(label,6,y0+22);

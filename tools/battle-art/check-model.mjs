@@ -10,6 +10,16 @@ function imageSize(b){if(b.toString('latin1',1,4)==='PNG')return [b.readUInt32BE
 export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{return ['the file cannot be read']}
  if(b.length<20||b.toString('latin1',0,4)!=='glTF')return ['this is not a .glb file'];let n=b.readUInt32LE(12),j;try{j=JSON.parse(b.toString('utf8',20,20+n))}catch{return ['the .glb header is damaged']}let bin=b.subarray(20+n+8);
  let group=path.basename(path.dirname(file)),name=path.basename(file,'.glb');
+ if(group==='scenery'&&['torch','torch-hand','brazier','dropped-arms'].includes(name)){
+  if(j.skins?.length||j.animations?.length)bad.push('this prop must be static, with no skeleton or animation');
+  let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
+  let tri=(j.meshes||[]).reduce((a,m,i)=>a+(used.get(i)||0)*m.primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0),0);
+  if(!tri||tri>8000)bad.push('prop triangles: '+tri+' (limit 8000)');
+  if(b.length>300000)bad.push('prop bytes: '+b.length+' (limit 300000)');
+  if(name==='dropped-arms'){if(!(j.materials||[]).some(m=>m.name==='HouseShield'))bad.push('dropped shield needs HouseShield')}
+  else if(!(j.materials||[]).some(m=>m.name==='Flame'&&m.emissiveFactor?.some(v=>v>0)))bad.push('the flame needs an emissive material named Flame');
+  return bad;
+ }
  if(group==='scenery'){if(j.skins?.length&&!['catapult','ram','scorpion'].includes(name))bad.push('scenery has a skeleton; it should be plain meshes');if(b.length>LIMIT.bytes)bad.push('the file is '+(b.length/1048576).toFixed(1)+' MB (limit 2.5)');return bad}
  // Ticket 14 architecture is static, not a character: enforce its own limits and required groups.
  if(group==='castles'){
@@ -33,9 +43,15 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
  for(let c of rider?['Idle','Walk','Attack','Hit','Death']:['Idle','Walk'])if(!clips.includes(c))bad.push('missing the clip '+c+' (it has '+(clips.join(', ')||'none')+')');
  let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
  let tri=(j.meshes||[]).reduce((a,m,i)=>a+(used.get(i)||0)*m.primitives.reduce((x,p)=>x+(j.accessors[p.indices??p.attributes.POSITION].count)/3,0),0),maxTri=rider?LIMIT.riderTriangles:LIMIT.triangles,maxB=rider?LIMIT.riderBytes:LIMIT.bytes;
- let tiers=group==='troops'?1.5:1;if(tri>maxTri*tiers)bad.push(Math.round(tri)+' triangles (limit '+maxTri*tiers+(tiers>1?' for all three armor tiers together':'')+')');
+ let captive=group==='troops'&&['captive','captive-woman'].includes(name),tiers=group==='troops'&&!captive?1.5:1;if(tri>maxTri*tiers)bad.push(Math.round(tri)+' triangles (limit '+maxTri*tiers+(tiers>1?' for all three armor tiers together':'')+')');
  if(b.length>maxB*tiers)bad.push('the file is '+(b.length/1048576).toFixed(1)+' MB (limit '+(maxB*tiers/1048576).toFixed(1)+')');
  for(let im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}let v=j.bufferViews[im.bufferView],s=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(s&&Math.max(...s)>LIMIT.texture)bad.push('the texture '+(im.name||'')+' is '+s.join(' by ')+' (limit '+LIMIT.texture+')')}
- if(group==='troops'){if(!(j.materials||[]).some(m=>/^House/.test(m.name||'')))bad.push('no material name starts with House, so it cannot take house colours');for(let k of [0,1,2])if(!(j.nodes||[]).some(o=>new RegExp('^Tier'+k).test(o.name||'')))bad.push('no node name starts with Tier'+k+', so that armor tier shows nothing')}
+ if(group==='troops'){if(!(j.materials||[]).some(m=>/^House/.test(m.name||'')))bad.push('no material name starts with House, so it cannot take house colours');if(!captive)for(let k of [0,1,2])if(!(j.nodes||[]).some(o=>new RegExp('^Tier'+k).test(o.name||'')))bad.push('no node name starts with Tier'+k+', so that armor tier shows nothing')}
+ if(captive){
+  if(!(j.materials||[]).some(m=>/^HouseCloth/.test(m.name||'')))bad.push('the coat needs HouseCloth');
+  if((j.nodes||[]).some(n=>/^Tier|weapon|shield/i.test(n.name||'')&&n.mesh!=null))bad.push('a captive must not have armor tiers, a weapon or shield');
+  if(!(j.nodes||[]).some(n=>/empty.*scabbard/i.test(n.name||'')&&n.mesh!=null))bad.push('a captive needs an empty scabbard');
+  for(let side of ['Left','Right']){let hand=(j.nodes||[]).find(n=>n.name===side+'Hand');if(!hand?.children?.some(i=>j.nodes[i].mesh!=null&&(j.nodes[i].name||'').startsWith(side+' virtual wrist rope half')))bad.push('the '+side+' wrist rope must follow its own hand')}
+ }
  return bad}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){let files=process.argv.slice(2);if(!files.length){console.error('Which file? node tools/battle-art/check-model.mjs <file.glb>');process.exit(2)}let any=0;for(let f of files){let bad=checkModel(f);any+=bad.length;console.log((bad.length?'FIX   ':'GOOD  ')+f);for(let x of bad)console.log('      '+x)}process.exit(any?1:0)}

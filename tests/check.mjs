@@ -5370,6 +5370,27 @@ check('weather and night', async () => {
   }finally{await ctx.close()}
 });
 
+check('prisoner and watch fire models', async () => {
+  const {checkModel}=await import('../tools/battle-art/check-model.mjs'),{figures}=await import('../tools/battle-art/figures.mjs');
+  const models=path.join(root,'assets/battle3d/models'),read=f=>{const b=fs.readFileSync(f);expect(b.toString('latin1',0,4)==='glTF',f+' is not a GLB');return JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)))};
+  const mark=read(path.join(root,'assets/campaign3d/mark.glb')),jointMap=j=>Object.fromEntries((j.skins||[]).flatMap(s=>s.joints).map(i=>[j.nodes[i].name,j.nodes[i]])),base=jointMap(mark),list=figures(root);
+  for(const name of ['captive','captive-woman']){
+    let file=path.join(models,'troops',name+'.glb'),j=read(file),bad=checkModel(file);expect(!bad.length,name+': '+bad.join(' | '));
+    let own=jointMap(j);expect(Object.keys(own).length===Object.keys(base).length,name+' changed the shared skeleton');
+    for(const [bone,node] of Object.entries(base))for(const [key,def] of [['translation',[0,0,0]],['rotation',[0,0,0,1]],['scale',[1,1,1]]])expect(own[bone]&&(node[key]||def).every((v,i)=>Math.abs(v-(own[bone][key]||def)[i])<.00001),name+' resting pose changed on '+bone);
+    expect(j.animations.length===2&&['Idle','Walk'].every(c=>j.animations.some(a=>a.name===c)),name+' needs the native two clips');
+    const walk=j.animations.find(a=>a.name==='Walk'),duration=Math.max(...walk.samplers.map(s=>j.accessors[s.input].max?.[0]||0));
+    expect(duration>1.6,name+' does not have a slow native march');
+    expect(j.nodes.some(n=>n.mesh!=null&&/Torn padded coat/.test(n.name||'')&&n.skin!=null),name+' coat is not skinned');
+    expect(j.nodes.some(n=>/Ripped padded upper sleeve/.test(n.name||''))&&j.nodes.some(n=>/Empty short leather scabbard/.test(n.name||'')),name+' lacks the torn sleeve or empty scabbard');
+    if(name==='captive-woman')expect(j.nodes.some(n=>/Longer generic hair/.test(n.name||'')),'longer hair is missing');
+    for(const side of ['Left','Right']){let hand=j.nodes.find(n=>n.name===side+'Hand');expect(hand?.children?.filter(i=>(j.nodes[i].name||'').startsWith(side+' virtual wrist rope half')&&j.nodes[i].mesh!=null).length===3,name+' lacks three wrist ornament loops on '+side+'Hand')}
+    expect(list.some(f=>f.id===name&&f.style==='captive'&&f.file.endsWith('/'+name+'.glb')),name+' still uses a stand-in');
+  }
+  for(const name of ['torch','torch-hand','brazier','dropped-arms']){let file=path.join(models,'scenery',name+'.glb'),bad=checkModel(file);expect(!bad.length,name+': '+bad.join(' | '));let j=read(file);if(name==='dropped-arms')expect(j.materials.some(m=>m.name==='HouseShield'),'dropped shield cannot tint');else expect(j.materials.some(m=>m.name==='Flame'&&m.emissiveFactor?.some(v=>v>0)),name+' cannot glow')}
+  return 'two matching shared rigs with skinned coats, independent wrist loops and slow march; four static props with emissive flames/HouseShield within budgets';
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
