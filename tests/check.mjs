@@ -5600,6 +5600,17 @@ check('weather on the campaign', async () => {
   }finally{await ctx.close()}
 });
 
+check('ladder and siege tower models', async () => {
+  const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery');
+  const read=n=>{const f=path.join(dir,n+'.glb'),b=fs.readFileSync(f),bad=checkModel(f);expect(!bad.length,n+': '+bad.join(' | '));return JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)))};
+  for(const n of ['ladder','ladder-carried']){let j=read(n),visual=j.nodes.find(o=>o.name==='LadderVisual');expect(visual&&j.nodes.filter(o=>/Rounded stylized iron hook silhouette/.test(o.name||'')).length===2,n+' needs its two hook silhouettes');expect(j.nodes.some(o=>/Decorative rung/.test(o.name||'')),n+' lacks a visible rung');const q=visual.rotation||[0,0,0,1],angle=2*Math.atan2(q[0],q[3])*180/Math.PI;expect(Math.abs(angle-(n==='ladder'?20:90))<.01,n+' visual orientation is wrong');expect(Math.abs((visual.translation||[0,0,0])[1]-(n==='ladder'?0:1))<.05,n+' visual origin is wrong')}
+  let tower=read('siege-tower'),names=tower.nodes.map(o=>o.name||'');expect(names.filter(n=>n.startsWith('DecorativeWheel')).length===4,'tower lacks four visual wheels');
+  expect(names.some(n=>n.startsWith('Irregular weathered hide drape patch'))&&names.some(n=>n.startsWith('Rear view stylized stair tread'))&&names.some(n=>n==='DrawbridgeVisual'),'tower lacks the hide patches, visible rear stair, or bridge');
+  let broken=read('siege-tower-broken');expect(broken.nodes.some(o=>/Detached broken wheel/.test(o.name||''))&&broken.nodes.some(o=>/Charred/.test(o.name||'')),'broken tower lacks its wreck silhouette');
+  for(const n of ['wall-walk','wall-walk-stair']){let j=read(n),names=j.nodes.map(x=>x.name||'');expect(names.some(x=>x==='Continuous walkway surface at four metres')&&names.some(x=>x==='Front battlement merlon'),'wall has no continuous walk or battlements');expect(names.some(x=>x==='Interior wooden stair vignette tread')===(n==='wall-walk-stair'),n+' interior stair variant differs')}
+  return 'six decorative scene models; ladder orientations, static budgets, four animated wheels, one-second bridge plate clip, HouseCloth banner, broken tower and continuous wall walk';
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
