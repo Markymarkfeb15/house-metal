@@ -26,7 +26,7 @@ function edge(img){let D=img.data,n=px*px,a=new Uint8Array(n);for(let i=0;i<n;i+
 // Drops loose specks: a few models have a stray scrap floating away from the body, which would show as dirt on the field.
 function tidy(img,least=.02){let D=img.data,n=px*px,id=new Int32Array(n),sizes=[0],stack=[];for(let s=0;s<n;s++){if(id[s]||D[s*4+3]<=10)continue;let k=sizes.length,c=0;id[s]=k;stack.push(s);while(stack.length){let i=stack.pop();c++;let x=i%px;for(let j of [x?i-1:-1,x<px-1?i+1:-1,i-px,i+px,x?i-px-1:-1,x<px-1?i-px+1:-1,x?i+px-1:-1,x<px-1?i+px+1:-1])if(j>=0&&j<n&&!id[j]&&D[j*4+3]>10){id[j]=k;stack.push(j)}}sizes.push(c)}
  let most=Math.max(...sizes);for(let i=0;i<n;i++)if(!id[i]||sizes[id[i]]<most*least)D[i*4+3]=0;return img}
-export async function bake(fig){if(!renderer)setup();
+export async function bake(fig){if(!renderer)setup();renderer.toneMappingExposure=1;
  let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);
  if(fig.weapon)o.traverse(n=>{let m=/^Weapon([A-Z][a-z]+)/.exec(n.name||'');if(m)n.visible=m[1].toLowerCase()===fig.weapon});
  // Under a long robe the trousers and knees only poke through the cloth, so they are left out.
@@ -34,10 +34,10 @@ export async function bake(fig){if(!renderer)setup();
  if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
  let clip=n=>{let c=gltf.animations.find(a=>a.name===n);if(!c)throw Error(fig.id+' has no '+n+' clip');return c},mixer=new THREE.AnimationMixer(o),play=(n,t)=>{mixer.stopAllAction();mixer.clipAction(clip(n)).play();mixer.setTime(t)};
- let own=fig.style==='own',shots=[],still=()=>play('Idle',.02*clip('Idle').duration);still();o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false}});let headBone=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')headBone=b});let headTop=(headBone?headBone.getWorldPosition(new THREE.Vector3()).y-lowest(o):1.6)+.34;room(headTop>2.35||own?7.2:5.2);let rig=own?null:battleRig(o),hand=()=>{mixer.stopAllAction();rig.rest()};
- for(let k=0;k<2;k++)shots.push(['idle',()=>play('Idle',clip('Idle').duration*(k?.52:.02))]);
- for(let k=0;k<WALK;k++)shots.push(['walk',()=>play('Walk',clip('Walk').duration*(k+.01)/WALK)]);
- for(let t of ATTACK)shots.push(['attack',own?()=>play('Attack',clip('Attack').duration*Math.min(.99,t)):()=>{hand();rig.pose(fig.style==='crossbow'?'shoot':fig.style,t)}]);
+ let own=fig.style==='own',shots=[],still=()=>play('Idle',.02*clip('Idle').duration);still();o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false}});let headBone=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')headBone=b});let headTop=(headBone?headBone.getWorldPosition(new THREE.Vector3()).y-lowest(o):1.6)+.34;room(headTop>2.35||own?7.2:5.2);let rig=own?null:battleRig(o,{style:fig.style,two:fig.style==='chop'}),arms=!fig.id.startsWith('lord-'),hand=()=>{mixer.stopAllAction();rig.rest()};
+ for(let k=0;k<2;k++)shots.push(['idle',()=>{play('Idle',clip('Idle').duration*(k?.52:.02));rig?.carry(k*.25,arms)}]);
+ for(let k=0;k<WALK;k++)shots.push(['walk',()=>{play('Walk',clip('Walk').duration*(k+.01)/WALK);rig?.carry(k/WALK,arms)}]);
+ for(let t of ATTACK)shots.push(['attack',own?()=>play('Attack',clip('Attack').duration*Math.min(.99,t)):()=>{hand();rig.pose(fig.style,t)}]);
  shots.push(['hit',own?()=>play('Hit',clip('Hit').duration*.4):()=>{hand();rig.pose('hit',.4)}]);
  for(let t of FALL)shots.push(['fall',own?()=>play('Death',clip('Death').duration*Math.min(.995,.1+t*.9)):()=>{hand();rig.pose('fallBack',t)}]);
  let cv=document.createElement('canvas');cv.width=cv.height=px;let g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';let cells=[],origin=new THREE.Vector3().project(camera),ox=(origin.x*.5+.5)*px,oy=(.5-origin.y*.5)*px;
@@ -64,7 +64,7 @@ function leafy(img,mask,g){let M=mask.data,D=img.data,at=[];for(let i=0;i<px*px;
 // Buildings, trees and engines stand still: one picture for each view, all views of a set on one sheet. The mask says what the game may recolour:
 // red for the owner's colour (materials named House...), green for leaves (Leaf...).
 export async function bakeStill(set){if(!renderer)setup();PPM=set.ppm;let cells=[];
- for(let fig of set.files){let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);o.updateMatrixWorld(true);
+ for(let fig of set.files){let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);o.updateMatrixWorld(true);renderer.toneMappingExposure=fig.expose||set.expose||1;
   let b=new THREE.Box3().setFromObject(o),R=Math.max(b.max.x-b.min.x,b.max.z-b.min.z,1)*.75+(b.max.y-b.min.y)*.45+.4,mid=(b.max.y+Math.min(0,b.min.y))*.42;
   px=Math.ceil(R*2*PPM/8)*8;let ss=Math.min(SS,3000/px);renderer.setSize(Math.round(px*ss),Math.round(px*ss),false);camera.position.set(0,90*Math.sin(TILT)+mid,90*Math.cos(TILT));camera.lookAt(0,mid,0);let r=px/PPM/2;Object.assign(camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:220});camera.updateProjectionMatrix();camera.updateMatrixWorld();
   sun.position.set(-54,72,40);Object.assign(sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,near:10,far:190});sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=R*.0035;sun.shadow.camera.updateProjectionMatrix();sun.shadow.map?.dispose();sun.shadow.map=null;

@@ -5195,6 +5195,24 @@ check('campaign land', async () => {
   }finally{await ctx.close()}
 });
 
+// Art fixes, 24 Dec: the lines on the campaign map match up. Sea lanes keep to the water, roads and rivers to the land, castles stand on it, and lords beside them.
+check('campaign map lines', async () => {
+  const {ctx, page, problems} = await openGame();
+  try {
+    const res = await page.evaluate(async () => {
+      await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},onLand=p=>geom.polys.some(poly=>pointInPoly(p.x,p.y,poly));await hm.wait(200);
+      for(const [i,j] of seaLinks){let lane=seaLane(i,j),wet=[];for(let k=1;k<lane.length;k++)for(let t=0;t<1;t+=.25)wet.push({x:lane[k-1].x+(lane[k].x-lane[k-1].x)*t,y:lane[k-1].y+(lane[k].y-lane[k-1].y)*t});let A=lane[0],B=lane.at(-1),dry=wet.filter(p=>Math.hypot(p.x-A.x,p.y-A.y)>4&&Math.hypot(p.x-B.x,p.y-B.y)>4&&onLand(p)).length;
+        q(lane.length>2,'no sea lane from '+S.p[i].name+' to '+S.p[j].name);q(dry<=wet.length*.04,'the sea lane from '+S.p[i].name+' to '+S.p[j].name+' crosses land ('+dry+' of '+wet.length+')');
+        let leg=roadLeg(j,i),c=geom.centers[j],d=geom.centers[i];q(Math.hypot(leg[0].x-c.x,leg[0].y-c.y)<.1&&Math.hypot(leg.at(-1).x-d.x,leg.at(-1).y-d.y)<.1,'an army crossing to '+S.p[i].name+' does not go from town to town')}
+      let net=mergedRoadGeometry(),stray=0,all=0;for(const pts of net.routes.values())for(const p of pts){all++;if(!onLand(p))stray++}q(stray<=all*.01,stray+' of '+all+' road points lie in the water');
+      let wetRun=0,run=0;for(const r of terrainLandscape().rivers){let shape=riverShape(r);for(const p of shape){run++;if(!onLand(p))wetRun++}if(r.source)q(shape[0].w<=(r.width||2)*.2,'a river starts at full width')}q(wetRun<=run*.05,wetRun+' of '+run+' river points lie in the sea');
+      setZoom(6);await hm.wait(100);let homes=S.p.map((p,i)=>i).filter(i=>isCapital(i)&&S.p[i].terrain!=='mountain'),worst=0;for(const i of homes){let o=castleOverSea(drySettlementSite(i));worst=Math.max(worst,o);q(o<.45,S.p[i].name+' stands in the sea ('+o.toFixed(2)+')')}
+      let over=0,lords=0;for(const i of homes){let list=armiesAt(i).filter(armyVisibleOnMap),castle=castlePicture(i);for(const [k,a] of list.entries()){let m=markerPoint(a,k),z=armyMarkerScale()*lordCloseScale();lords++;if(pictureOverlap(lordPicture(m,z),castle)>.6)over++}}q(over<=lords*.25,over+' of '+lords+' lords stand on a castle');
+      return {bad,lanes:seaLinks.length,lords,over}});
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,[...new Set(res.bad)].slice(0,6).join(' | '));return res.lanes+' sea lanes on the water, '+res.over+' of '+res.lords+' lords over a castle';
+  }finally{await ctx.close()}
+});
+
 // House art (ticket 15): troops march behind their lord, and a fight on the map is shown and then gone.
 check('campaign figures', async () => {
   const {ctx,page,problems}=await openGame();
