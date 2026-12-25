@@ -18,6 +18,8 @@ A soldier who is caught running, or beaten below a quarter of his health with no
 
 ## Campaign land
 
+New campaigns (layout 8) place House Frost at snowbound Redwater and House Raven at golden Thornwall; their territories swap owners without moving land, changing the starting troop budget, or altering existing saves.
+
 Mountains, the western ridge and the volcano are painted point by point by `reliefPicture` from the game's own heights, with ribs, light from the upper left and soft shadows, then kept (`RELIEF`, at most about 72 MB). `drawGroundRoll` lays gentle hills over the land, `drawSwell` and `drawSurf` paint the sea, and woods carry three times the trees. Land neighbours without a road are joined by a small dashed track (`tracks` in `mergedRoadGeometry`), which marching figures follow. Tracks are looks only: `roadHas` is still false and nothing in the rules changes.
 
 ## House special units
