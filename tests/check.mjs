@@ -5331,6 +5331,45 @@ check('prisoners on the campaign', async () => {
   }finally{await ctx.close()}
 });
 
+// Feature ticket 3: weather and the time of day. One table, both sides, auto-resolve too; an older battle without them is a clear day.
+check('weather and night', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};localStorage.setItem('hm-realtime','1');await hm.newCampaign(0);
+      // How often each comes, over every province and two years.
+      let n=0,night=0,dusk=0,raid=0,turn=S.turn,seen=new Set(),coldRain=0;for(let y=0;y<8;y++){S.turn=turn+y;for(let i=0;i<S.p.length;i++){let t={target:i,terrain:S.p[i].terrain},s=battleSky(t);n++;night+=s.light==='night';dusk+=s.light==='dusk';raid+=battleSky({...t,defensive:true}).light==='night';seen.add(s.weather);if(s.weather==='rain'&&battleClimate(t)==='northern'&&S.turn%4===3)coldRain++;q(JSON.stringify(s)===JSON.stringify(battleSky(t)),'the sky changes when asked twice')}}S.turn=turn;
+      q(night/n>.1&&night/n<.2,'night battles: '+(night/n*100).toFixed(0)+'%');q(dusk/n>.12&&dusk/n<.35,'evening battles: '+(dusk/n*100).toFixed(0)+'%');q(raid>night,'rivals come at night no more often than you');q(['clear','rain','snow','mist'].every(k=>seen.has(k)),'weather seen: '+[...seen]);q(!coldRain,'rain in the frozen south in winter');
+      // The rules, on one archer and his target.
+      let w=rtNewWorld(5),mk=(id,side,type,x,y)=>({id,side,kind:'soldier',type,hp:100,maxHp:100,x,y,r:.8,state:'idle',stats:null,cd:0,order:null}),A=mk('a',0,2,20,30),B=mk('b',1,0,45,30),H=mk('h',1,3,60,60);w.units=[A,B,H];
+      let base={range:rtRangeAt(w,A,B),hit:rtHitChance(A,rtSkyHit(w,B)),foot:rtStat(0,'speed',B),horse:rtStat(3,'speed',H)},set=(weather,light)=>{delete w.weather;delete w.light;if(weather)w.weather=weather;if(light)w.light=light;for(let u of w.units){delete u.pace;delete u.lit;delete u.torch;rtSkyUnit(w,u)}};
+      q(base.range===rtBowRange(w,A)&&base.hit===rtHitChance(A)&&rtNearestEnemy(w,A)===B,'a clear day changes something');
+      set('rain');q(Math.abs(rtRangeAt(w,A,B)-base.range*.85)<.01,'rain: range '+rtRangeAt(w,A,B));q(Math.abs(base.hit-rtHitChance(A,rtSkyHit(w,B))-.08)<1e-6,'rain does not spoil the aim');q(rtStat(3,'speed',H)<base.horse&&rtStat(0,'speed',B)===base.foot,'rain should slow horses only');
+      set('snow');q(rtStat(0,'speed',B)<base.foot&&rtStat(3,'speed',H)/base.horse<rtStat(0,'speed',B)/base.foot,'snow should slow all, horses most');
+      set('mist');q(rtRangeAt(w,A,B)===18&&!rtNearestEnemy(w,A)&&!rtEnemiesInSight(w,A).length&&!rtStanceEnemy(w,A),'mist: an enemy 25 m off is still seen or shot at');B.x=36;q(rtNearestEnemy(w,A)===B&&rtStanceEnemy(w,A)===B,'mist hides an enemy 16 m off');B.x=45;
+      set('','night');q(rtRangeAt(w,A,B)===16&&!rtNearestEnemy(w,A),'night: a dark enemy 25 m off is seen');B.torch=true;rtRelight(w);q(B.lit&&rtNearestEnemy(w,A)===B&&rtRangeAt(w,A,B)>=25&&rtSkyHit(w,B)===0,'night: the man with the torch is not seen');B.hp=0;B.state='dead';let C=mk('c',1,0,46,30);w.units.push(C);rtRelight(w);q(!C.lit,'a fallen man still lights his friends');
+      set('','dusk');B.hp=100;B.state='idle';w.units.pop();q(rtRangeAt(w,A,B)===base.range&&rtHitChance(A,rtSkyHit(w,B))===base.hit&&rtStat(0,'speed',B)===base.foot,'the evening should be looks only');
+      // The card on the attack screen names the sky and lets you come at night; the battle, and auto-resolve, are then fought at night.
+      let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL&&battleSky({target:i,terrain:S.p[i].terrain}).light!=='night')??neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);a.mp=9;sel=a.loc;selectedArmy=a.id;showInvasion(target);
+      let card=document.querySelector('#invasion .skyCard'),b=card?.querySelector('button');q(card&&card.textContent.length>10,'no weather line on the attack card');q(b,'no choice to attack at night');
+      if(b){b.click();q(card.dataset.light==='night'&&/Night/.test(card.textContent),'the card does not turn to night');card.querySelector('button').click();q(card.dataset.light!=='night','it can not be turned back');card.querySelector('button').click();q(card.querySelector('button').getBoundingClientRect().height>=43,'the button is too small to tap')}
+      resolveInvasion('fight');let t=S.tactical;q(t?.light==='night','the night march was lost');t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();await hm.wait(100);w=t.rt;q(w?.light==='night','the battle is not fought at night');
+      for(let side of [0,1]){let men=w.units.filter(u=>u.side===side&&u.kind!=='engine'),torch=men.filter(u=>u.torch).length;q(torch>=Math.ceil(men.filter(u=>u.kind!=='hero').length/4)&&torch<men.length||men.length<3,'side '+side+': '+torch+' torches for '+men.length)}q(w.units.filter(u=>u.kind==='hero').every(u=>u.torch),'a lord without a light');
+      w.paused=true;let sim=await runBattleSim(t,{keep:true,maxSeconds:240});q(sim?.battle?.rt?.light==='night'&&sim.winner!=null,'auto-resolve does not fight at night');
+      // The same seed gives the same night battle.
+      let play=()=>{let v=rtWorldFrom(t);rtEngageAll(v);for(let i=0;i<400;i++)rtStep(v,null);return JSON.stringify(v.units.map(u=>[u.id,u.x,u.y,u.hp]))};q(play()===play(),'two runs of the same night differ');
+      // Drawn: a pool of light round a torch, dark ground away from every light, and nothing breaks in any weather.
+      let el=document.getElementById('rtField'),g=el.getContext('2d'),st=rtCamState(t),lum=(x,y)=>{let p=rtToScreen(x,y,st.cam),k=el.width/el.clientWidth,d=g.getImageData(Math.round(p.x*k)-3,Math.round(p.y*k)-3,7,7).data,v=0;for(let i=0;i<d.length;i+=4)v+=d[i]+d[i+1]+d[i+2];return v/147},look=(weather,light)=>{delete w.weather;delete w.light;if(weather)w.weather=weather;if(light)w.light=light;rtDrawFrame(t,1);return [lum(L.x,L.y+1.2),lum(far.x,far.y)]};
+      rtCameraFit();st=rtCamState(t);st.follow=false;st.prev=null;let L=w.units.find(u=>u.torch&&u.side===0),far=null;for(let y=8;y<68&&!far;y+=4)for(let x=8;x<92;x+=4)if(w.units.every(u=>Math.hypot(u.x-x,u.y-y)>16)&&(w.lights||[]).every(l=>Math.hypot(l.x-x,l.y-y)>16)&&(w.decor||[]).every(d=>Math.hypot(d.x-x,d.y-y)>5)){let p=rtToScreen(x,y,st.cam);if(p.y>90&&p.y<el.clientHeight-70&&p.x>10&&p.x<el.clientWidth-10){far={x,y};break}}
+      let day=look('',''),dark=look('','night'),out={};q(far,'no dark corner to look at');q(dark[0]>dark[1]*1.3,'the torch lights nothing: '+dark.map(Math.round));q(dark[1]<day[1]*.65,'the night is too bright: '+dark[1].toFixed(0)+' of '+day[1].toFixed(0));
+      for(let [k,wt,li] of [['day','',''],['rain','rain',''],['snow','snow',''],['mist','mist',''],['dusk','','dusk'],['night','','night'],['night rain','rain','night']]){look(wt,li);let t0=performance.now();for(let i=0;i<20;i++)rtDrawFrame(t,1);g.getImageData(0,0,1,1);out[k]=(performance.now()-t0)/20}
+      look('mist','');let veil=(x,y)=>{let p=rtToScreen(x,y,st.cam);return st.mist.getContext('2d').getImageData(Math.round(p.x/4),Math.round(p.y/4),1,1).data[3]};q(veil(far.x,far.y)>140&&veil(L.x,L.y)<veil(far.x,far.y)-40,'mist: '+veil(L.x,L.y)+' over your troops, '+veil(far.x,far.y)+' far off');S.tactical=null;closeDialog('tactical');
+      return {bad,night:night/n,dusk:dusk/n,raid:raid/n,out,win:sim?.winner}});
+    console.log('    ms a frame: '+Object.entries(res.out).map(([k,v])=>k+' '+v.toFixed(1)).join(', '));
+    expect(!res.bad.length,res.bad.join(' | '));expect(!problems.length,problems.join(' | '));
+    return `night ${(res.night*100).toFixed(0)}% of battles (${(res.raid*100).toFixed(0)}% when rivals attack), evening ${(res.dusk*100).toFixed(0)}%`;
+  }finally{await ctx.close()}
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
