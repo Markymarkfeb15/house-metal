@@ -1195,6 +1195,40 @@ check('real-time shots', async () => {
   }finally{await ctx.close()}
 });
 
+// ---------- The five map ideas (v0.113.0) ----------
+check('map ideas: snow in the south, winding rivers, courtyards, mountains, close-ups', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      // Idea 1. The land is cold in the south, golden in the north and burnt on the Ashborne islands.
+      let kinds={};for(let i=0;i<S.p.length;i++){let k=climateAt(i),y=geom.centers[i].y;(kinds[k]??=[]).push(y)}
+      q(kinds.tundra?.length>10&&Math.min(...kinds.tundra)>600,'snow lies outside the south');q(kinds.drylands?.length>3&&Math.max(...kinds.drylands)<400,'golden plains lie outside the north');q(kinds.ashland?.length===LAND_ZONE.ash.length,'the Ashborne islands are not ash');
+      let south=geom.centers.findIndex(c=>c.y>LAND_ZONE.snow+20),north=geom.centers.findIndex(c=>c.y<150);q(battleClimate({target:south})==='northern'&&battleClimate({target:north})!=='northern','the battle weather does not follow the snow');
+      const start=async(o={})=>{S.tactical=null;try{closeDialog('tactical')}catch{}await hm.newCampaign(0);const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c};let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL)??neighbors(A.loc)[0];if(o.river)S.p[target].terrain='river';if(o.castle)S.p[target].b[0]=o.castle;A.mp=9;hm.fixtureRoster(A,roster([0,0,1,1,6,5,2]));sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(50);let t=S.tactical;if(!t)return null;if(o.terrain)t.terrain=o.terrain;if(o.seed)t.seed=o.seed;t.engines=o.castle?3:0;t.playerPlan=t.playerPlan||stewardPlan(t);t.rt=null;let w=rtPreview(t);w.paused=true;renderTactical();return t};
+      // Idea 3. The river bends, every way across is a stone bridge, and nobody can stand in deep water on the way over it.
+      let bends=[];for(let seed of [5,11,23]){let t=await start({river:true,seed}),w=t?.rt;if(!w?.river){bad.push('no river for seed '+seed);continue}let xs=w.river.x;bends.push(Math.max(...xs)-Math.min(...xs));let b=rtBridges(w);q(b.length>=1,'no bridge for seed '+seed);
+        for(let z of b){let mid=z.y+z.h/2;for(let x=z.x-1;x<=z.x+z.w+1;x+=.5)q(!rtWater(w,x,mid),'deep water on the bridge at '+x.toFixed(1)+' for seed '+seed)}
+        q(JSON.stringify(rtWorldFrom(t).river)===JSON.stringify(w.river),'the river changes when built twice');q(w.units.every(u=>!rtWater(w,u.x,u.y)),'a troop starts in deep water');
+        let rows=0;for(let y=2;y<w.H-2;y+=3){let wet=false;for(let x=0;x<w.W;x+=.5)if(rtWater(w,x,y)||rtWet(w,x,y))wet=true;if(wet)rows++}q(rows>=Math.floor((w.H-4)/3)-1,'the river has a dry gap for seed '+seed)}
+      q(Math.max(...bends)>5,'the rivers run straight: '+bends.map(v=>v.toFixed(1)));
+      // Idea 2. A castle has a hall, houses and a well behind its wall, all inside and off the gates.
+      for(let level of [2,4]){let t=await start({castle:level}),w=t?.rt;if(!w?.siege){bad.push('no siege at level '+level);continue}let props=w.decor.filter(o=>o.kind==='prop'&&(o.x-w.siege.x)*w.siege.inside>0),keep=props.find(o=>o.p==='keep');q(keep,'no hall at level '+level);q(props.length>=4,'an empty courtyard at level '+level);
+        if(keep){q(keep.x-keep.r>-1&&keep.x+keep.r<w.W+1&&keep.y>keep.r-1&&keep.y<w.H-keep.r+1,'the hall stands outside the field');q(!keep.house||hmStill.sheets['keep-'+keep.house],'no picture of the hall '+keep.house);q(w.units.every(u=>Math.hypot(u.x-keep.x,u.y-keep.y)>keep.r),'a troop starts inside the hall')}
+        for(let g of rtStructures(w).filter(g=>g.kind==='gate'))q(!props.some(o=>Math.abs(o.y-(g.y0+g.y1)/2)<o.r+1&&Math.abs(o.x-g.x)<9),'something blocks a gate at level '+level)}
+      // Idea 4. Mountains have boulders and pines and no crops.
+      {let t=await start({terrain:'mountain',seed:7}),w=t?.rt;q(w&&w.art.terrain==='mountain','no mountain field');if(w){let rocks=w.decor.filter(o=>o.kind==='rock');q(rocks.length>=8&&rocks.some(o=>o.r>=1.5),'the mountains have '+rocks.length+' rocks');q(!w.zones.some(z=>z.kind==='field'),'crops grow on bare rock');rtDrawFrame(t,1)}}
+      // Idea 5. Zoomed right in, the ground is painted again in sharp patches, and a figure with a close-up sheet uses it. From afar nothing extra is fetched.
+      {let t=await start({}),w=t.rt,st=rtCamState(t);rtDrawFrame(t,1);let far=[...performance.getEntriesByType('resource')].filter(e=>/battle3d\/close\//.test(e.name)).length;q(!far,'close-up sheets are fetched before anyone zooms in');
+        let world=JSON.stringify(w),u=w.units.find(u=>u.side===0&&u.kind==='hero')||w.units[0];st.cam.s=rtZoomLimits(st).hi;st.cam.x=u.x;st.cam.y=u.y;let id=rt3dId(t,u),has=hmBattle3d.close?.sheets.includes(String(id).split('@')[0]);
+        // The sharp ground needs a screen of two dots per point, like a phone's.
+        for(let k=0;k<400&&(has&&![...rt3dNear.values()].some(s=>s.ready)||devicePixelRatio>=1&&!(st.nearDone>0));k++){rtDrawFrame(t,1);await hm.wait(20)}
+        q(st.nearDone>0,'the ground never sharpens');q(!has||[...rt3dNear.values()].some(s=>s.ready&&s.j.ppm>80),'the lord never sharpens at '+st.cam.s.toFixed(1));q(st.near.size<=RT_GROUND.nearKeep,'too many sharp patches are kept');q(JSON.stringify(w)===world,'looking closely changed the battle')}
+      return {bad:[...new Set(bad)],bends}});
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,8).join(' | '));return 'rivers bend '+res.bends.map(v=>v.toFixed(0)).join(', ')+' metres';
+  }finally{await ctx.close()}
+});
+
 // ---------- Backlog #18, ticket 20b (v0.106.25). Battlefield art ----------
 check('real-time battlefield art', async () => {
   const {ctx,page,problems}=await openGame();
@@ -1218,8 +1252,8 @@ check('real-time battlefield art', async () => {
         let tree=trees[0]||D[0],u=w.units.find(v=>v.side===0);if(tree&&u){let keep={x:u.x,y:u.y};u.x=tree.x;u.y=tree.y-1.5;q(tree.kind==='rock'||rtHidesUnit(w,tree),'a soldier behind a tree does not show through');Object.assign(u,keep)}
         renderTactical();await hm.wait(150);let snap=JSON.stringify(w);rtCameraFit();rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing changed the world');
         // The ground's colour follows the climate.
-        let g0=rtGroundCanvas(w,t),c0=g0.getContext('2d').getImageData(5,Math.floor(g0.height*.6),1,1).data;let w2={...w,art:{...w.art,climate:'tundra'}};let g1=rtGroundCanvas(w2,t),c1=g1.getContext('2d').getImageData(5,Math.floor(g1.height*.6),1,1).data;
-        q(c1[0]+c1[1]+c1[2]>c0[0]+c0[1]+c0[2]+60,'snowy ground is not lighter than '+(w.art?.climate||'?')+' ground');
+        let g0=rtGroundCanvas({...w,art:{...w.art,climate:'temperate'}},t),c0=g0.getContext('2d').getImageData(5,Math.floor(g0.height*.6),1,1).data;let w2={...w,art:{...w.art,climate:'tundra'}};let g1=rtGroundCanvas(w2,t),c1=g1.getContext('2d').getImageData(5,Math.floor(g1.height*.6),1,1).data;
+        q(c1[0]+c1[1]+c1[2]>c0[0]+c0[1]+c0[2]+60,'snowy ground is not lighter than green ground');
         return {bad,brigand:!!t.brigand,climate:w.art?.climate}},terr);
       await saveShot(page,'rt-art-'+terr+'.png',problems);
       await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});shots.push(r);
@@ -1859,6 +1893,8 @@ check('single-fighter combat rules', async () => {
 
 check('single-fighter balance: twenty seeded pairs', async()=>{
   const {ctx,page,problems}=await openGame();
+  // The fights here were recorded when the snow lay in the north. The weather over them stays as it was then, so only the fighting is compared.
+  await page.evaluate(()=>{battleClimate=t=>{let y=geom.centers[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
   const res=await page.evaluate(async()=>{
     await hm.newCampaign(0);
     const baseline=JSON.stringify(S),realAttack=fighterAttackSize,originalRandom=Math.random;
@@ -2122,6 +2158,8 @@ const AI_BASELINE_RECORDER = `(async () => {
 const AI_BASELINE_FILE = path.join(root, 'tests', 'fixtures', 'battle-ai-baseline.json');
 check('enemy AI unchanged', async () => {
   const { ctx, page, problems } = await openGame();
+  // The fights here were recorded when the snow lay in the north. The weather over them stays as it was then, so only the fighting is compared.
+  await page.evaluate(()=>{battleClimate=t=>{let y=geom.centers[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
   const rec = await page.evaluate(AI_BASELINE_RECORDER);
   // The planner works for the player's side too, without errors, and never aims at brigands hidden in a forest.
   const side0 = await page.evaluate(async () => {
@@ -5014,6 +5052,10 @@ check('battle figure sheets', async () => {
     q(j.moves.walk?.[1]===8&&j.moves.attack?.[1]===6&&j.moves.fall?.[1]===6&&j.moves.idle?.[1]===2&&j.moves.hit?.[1]===1,id+' lacks a move');
     q(j.frames.every(f=>f.length===6&&f[2]>4&&f[3]>4&&f[0]>=0&&f[1]>=0&&f[0]+f[2]<=j.w&&f[1]+f[3]<=j.h),id+' has a picture outside its sheet')}
   q(h.digest('hex').slice(0,8)===idx.v,'index.js has an old version mark; run tools/battle-art/bake.mjs so phones fetch the new pictures');
+  // The close-up sheets show the same pictures as the ordinary ones, only larger.
+  {const near=path.join(dir,'close'),ids=fs.existsSync(near)?fs.readdirSync(near).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort():[],hc=createHash('sha1');q(JSON.stringify(ids)===JSON.stringify(idx.close?.sheets||[]),'index.js does not list exactly the close-up sheets on disk; run tools/battle-art/bake.mjs');
+   for(const id of ids){const mask=path.join(near,id+'-house.webp'),im=fs.readFileSync(path.join(near,id+'.webp')),raw=fs.readFileSync(path.join(near,id+'.json')),j=JSON.parse(raw);if(fs.existsSync(mask))hc.update(fs.readFileSync(mask));else q(!/^(troop|brigand|officer)-/.test(id),id+' has no close-up house colour mask');hc.update(im).update(raw);q(onDisk.includes(id),id+' has only a close-up sheet');q(im.length<1300*1024,id+' close up is '+Math.round(im.length/1024)+' KB (limit 1300)');const base=JSON.parse(fs.readFileSync(path.join(dir,'sheets',id+'.json')));q(j.ppm>base.ppm&&j.frames.length===base.frames.length&&JSON.stringify(j.moves)===JSON.stringify(base.moves),id+' close up does not match its ordinary sheet')}
+   if(ids.length)q(hc.digest('hex').slice(0,8)===idx.close.v,'the close-up sheets have an old version mark; run tools/battle-art/bake.mjs')}
   const {checkModel}=await import('../tools/battle-art/check-model.mjs'),models=path.join(dir,'models');let seen=0;
   if(fs.existsSync(models))for(const g of fs.readdirSync(models))if(!['scenery','castles'].includes(g)&&fs.statSync(path.join(models,g)).isDirectory())for(const f of fs.readdirSync(path.join(models,g)))if(f.endsWith('.glb')){seen++;for(const m of checkModel(path.join(models,g,f)))q(false,g+'/'+f+': '+m)}
   expect(!bad.length,bad.join(' | '));return keys.length+' lords, '+onDisk.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB in all, '+seen+' other models checked';

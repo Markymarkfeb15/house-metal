@@ -23,6 +23,7 @@ Lords in a real-time battle are ChatGPT's 3D models, photographed ahead of time 
 ```sh
 npm install --no-save three@0.188.0 esbuild playwright
 node tools/battle-art/bake.mjs            # everything, or name ids: node tools/battle-art/bake.mjs lord-0-mark
+CLOSE=1 node tools/battle-art/bake.mjs    # the same, nearly twice as sharp, for zooming in (assets/battle3d/close/); fetched only when a player zooms in
 ```
 
 `node tools/battle-art/check-model.mjs <file.glb>` tells you whether a new model follows the spec in HOUSE_ART.md.

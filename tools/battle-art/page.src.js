@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 import {battleRig} from './moves.js';
 
 export let PPM=52;export const DIRS=[0,45,90,135,180],WALK=8,ATTACK=[.18,.34,.5,.62,.78,.92],FALL=[0,.22,.45,.68,.84,1],SS=2.5;
@@ -26,7 +27,9 @@ function edge(img){let D=img.data,n=px*px,a=new Uint8Array(n);for(let i=0;i<n;i+
 // Drops loose specks: a few models have a stray scrap floating away from the body, which would show as dirt on the field.
 function tidy(img,least=.02){let D=img.data,n=px*px,id=new Int32Array(n),sizes=[0],stack=[];for(let s=0;s<n;s++){if(id[s]||D[s*4+3]<=10)continue;let k=sizes.length,c=0;id[s]=k;stack.push(s);while(stack.length){let i=stack.pop();c++;let x=i%px;for(let j of [x?i-1:-1,x<px-1?i+1:-1,i-px,i+px,x?i-px-1:-1,x<px-1?i-px+1:-1,x?i+px-1:-1,x<px-1?i+px+1:-1])if(j>=0&&j<n&&!id[j]&&D[j*4+3]>10){id[j]=k;stack.push(j)}}sizes.push(c)}
  let most=Math.max(...sizes);for(let i=0;i<n;i++)if(!id[i]||sizes[id[i]]<most*least)D[i*4+3]=0;return img}
-export async function bake(fig){if(!renderer)setup();renderer.toneMappingExposure=1;
+// The game stretches the house colour mask over the sheet, so the close-up sheets keep theirs at half size.
+function half(s){let h=document.createElement('canvas');h.width=s.width/2;h.height=Math.ceil(s.height/2);h.getContext('2d').drawImage(s,0,0,h.width,h.height);return h}
+export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;renderer.toneMappingExposure=1;
  let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);
  if(fig.weapon)o.traverse(n=>{let m=/^Weapon([A-Z][a-z]+)/.exec(n.name||'');if(m)n.visible=m[1].toLowerCase()===fig.weapon});
  // Under a long robe the trousers and knees only poke through the cloth, so they are left out.
@@ -51,12 +54,15 @@ export async function bake(fig){if(!renderer)setup();renderer.toneMappingExposur
    cells.push({move,d,x0,y0,w:x1-x0+1,h:y1-y0+1,img,mask})}}
  scene.remove(turn);dispose(o);
  // Pack by height into rows; frames keep their order in the .json.
- let order=cells.map((c,i)=>i).sort((a,b)=>cells[b].h-cells[a].h),W=1024,x=0,y=0,row=0;for(let i of order){let c=cells[i];if(x+c.w+1>W){x=0;y+=row+1;row=0}c.x=x;c.y=y;x+=c.w+1;row=Math.max(row,c.h)}let H=y+row;
+ let order=cells.map((c,i)=>i).sort((a,b)=>cells[b].h-cells[a].h),W=1024*Math.ceil(PPM/52),x=0,y=0,row=0;for(let i of order){let c=cells[i];if(x+c.w+1>W){x=0;y+=row+1;row=0}c.x=x;c.y=y;x+=c.w+1;row=Math.max(row,c.h)}let H=y+row;
  let sheet=(pick)=>{let s=document.createElement('canvas');s.width=W;s.height=H;let q=s.getContext('2d');for(let c of cells){let part=document.createElement('canvas');part.width=c.w;part.height=c.h;part.getContext('2d').putImageData(pick(c),-c.x0,-c.y0);q.drawImage(part,c.x,c.y)}return s};
  let toB64=(s,q)=>new Promise(r=>s.toBlob(b=>{let f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)},'image/webp',q));
  let moves={};cells.forEach((c,i)=>{(moves[c.move]??=[i/DIRS.length,0])[1]++});for(let m in moves)moves[m][1]/=DIRS.length;
  let tall=headTop*Math.cos(TILT)*PPM;
- return {json:{v:1,ppm:PPM,dirs:DIRS.length,w:W,h:H,tall:Math.round(tall),moves,frames:cells.map(c=>[c.x,c.y,c.w,c.h,Math.round(ox-c.x0),Math.round(oy-c.y0)])},image:await toB64(sheet(c=>c.img),.84),mask:fig.mask?await toB64(sheet(c=>c.mask),.7):null}}
+ return {json:{v:1,ppm:PPM,dirs:DIRS.length,w:W,h:H,tall:Math.round(tall),moves,frames:cells.map(c=>[c.x,c.y,c.w,c.h,Math.round(ox-c.x0),Math.round(oy-c.y0)])},image:await toB64(sheet(c=>c.img),fig.quality||.84),mask:fig.mask?await toB64(fig.halfMask?half(sheet(c=>c.mask)):sheet(c=>c.mask),.7):null}}
+// The models' rocks are smooth and pale. Weathered blotches, grit and a few hairline cracks make them read as stone.
+function stony(img){let D=img.data,R=(i,j)=>{let v=Math.sin(i*127.1+j*311.7)*43758.5;return v-Math.floor(v)},N=(x,y)=>{let i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);return (R(i,j)*(1-a)+R(i+1,j)*a)*(1-b)+(R(i,j+1)*(1-a)+R(i+1,j+1)*a)*b};
+ for(let y=0;y<px;y++)for(let x=0;x<px;x++){let i=(y*px+x)*4;if(!D[i+3])continue;let u=x/PPM,v=y/PPM,big=N(u*3.1+9,v*3.7),mid=N(u*9,v*11+4),fine=N(u*31,v*31+7),k=.74+big*.2+mid*.16+fine*.16,c=Math.abs(N(u*4.3+30+mid*.35,v*5.1+2)-.5);if(c<.015&&big>.46)k*=.7+c*18;let lit=(D[i]+D[i+1]+D[i+2])/3,moss=Math.max(0,Math.min(1,(big+mid*.5-.86)*4))*(lit>120?.38:.2);let q=[D[i]*k,D[i+1]*k*.985,D[i+2]*k*.95],m=[96*k,106*k,62*k];for(let j=0;j<3;j++)D[i+j]=Math.max(0,Math.min(255,q[j]+(m[j]-q[j])*moss))}}
 // The models' leaves are smooth clumps. Many small dabs in the clump's own light and shade make them read as leaves, like the painted ground.
 function leafy(img,mask,g){let M=mask.data,D=img.data,at=[];for(let i=0;i<px*px;i++)if(M[i*4+1]>128&&D[i*4+3]>128)at.push(i);if(!at.length)return [img,mask];let seed=7,rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647},R=PPM*.13,dabs=[];
  for(let k=0;k<at.length/(R*1.1);k++){let i=at[Math.floor(rnd()*at.length)],q=.74+rnd()*.5;dabs.push([i%px+(rnd()-.5)*R,Math.floor(i/px)+(rnd()-.5)*R,R*(.7+rnd()*.7),rnd()*3.1,[0,1,2].map(c=>Math.min(255,Math.round(D[i*4+c]*q)))])}
@@ -65,6 +71,13 @@ function leafy(img,mask,g){let M=mask.data,D=img.data,at=[];for(let i=0;i<px*px;
 // red for the owner's colour (materials named House...), green for leaves (Leaf...).
 export async function bakeStill(set){if(!renderer)setup();PPM=set.ppm;let cells=[];
  for(let fig of set.files){let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);o.updateMatrixWorld(true);renderer.toneMappingExposure=fig.expose||set.expose||1;
+  // Buildings have flat faces. Normals smoothed across a ridge turned half a roof black, and some castles carry roof strips longer than the roof they lie on.
+  if(/^(castle|town|keep)-/.test(set.id))o.traverse(m=>{if(!m.isMesh)return;if(/^S1.RoofShade/.test(m.name)){m.visible=false;return}m.geometry=toCreasedNormals(m.geometry,.7)});
+  // The strip along the ridge is as long as the eaves too: cut it to the ridge of a hipped roof.
+  if(/^(castle|keep)-/.test(set.id)){let roof,trim;o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh&&/^S1.Roof(?!Shade)/.test(m.name))roof=m;if(m.isMesh&&/^S1.Trim/.test(m.name))trim=m});
+   if(roof&&trim){const at=(m,f)=>{const p=m.geometry.attributes.position,v=new THREE.Vector3();for(let i=0;i<p.count;i++)f(v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld),i,p)};
+    let top=-1e9,lo=1e9,hi=-1e9;at(roof,v=>top=Math.max(top,v.y));at(roof,v=>{if(v.y>top-.02){lo=Math.min(lo,v.x);hi=Math.max(hi,v.x)}});
+    if(hi-lo>.5){const g=trim.geometry=trim.geometry.clone(),q=g.attributes.position,F=new THREE.BufferAttribute(new Float32Array(q.count*3),3),back=trim.matrixWorld.clone().invert();at(trim,(v,i)=>{if(v.y>top-.12)v.x=Math.min(hi+.1,Math.max(lo-.1,v.x));v.applyMatrix4(back);F.setXYZ(i,v.x,v.y,v.z)});g.setAttribute('position',F)}}}
   let b=new THREE.Box3().setFromObject(o),R=Math.max(b.max.x-b.min.x,b.max.z-b.min.z,1)*.75+(b.max.y-b.min.y)*.45+.4,mid=(b.max.y+Math.min(0,b.min.y))*.42;
   px=Math.ceil(R*2*PPM/8)*8;let ss=Math.min(SS,3000/px);renderer.setSize(Math.round(px*ss),Math.round(px*ss),false);camera.position.set(0,90*Math.sin(TILT)+mid,90*Math.cos(TILT));camera.lookAt(0,mid,0);let r=px/PPM/2;Object.assign(camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:220});camera.updateProjectionMatrix();camera.updateMatrixWorld();
   sun.position.set(-54,72,40);Object.assign(sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,near:10,far:190});sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=R*.0035;sun.shadow.camera.updateProjectionMatrix();sun.shadow.map?.dispose();sun.shadow.map=null;
@@ -72,7 +85,7 @@ export async function bakeStill(set){if(!renderer)setup();PPM=set.ppm;let cells=
   let snap=()=>{renderer.render(scene,camera);g.clearRect(0,0,px,px);g.drawImage(renderer.domElement,0,0,px,px);return g.getImageData(0,0,px,px)},flat=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,toneMapped:false}),red=flat(0xff0000),green=flat(0x00ff00),black=flat(0),paint=m=>/^House/.test(m?.name||'')?red:/^Leaf/.test(m?.name||'')?green:black,mixer=new THREE.AnimationMixer(o);
   for(let v of fig.views){turn.rotation.y=(v.turn||0)*Math.PI/180;if(v.stage)o.traverse(n=>{let m=/^Stage(\d)/.exec(n.name||'');if(m)n.visible=+m[1]<=v.stage});
    if(v.clip){let c=gltf.animations.find(a=>a.name===v.clip);if(!c)throw Error(fig.id+' has no '+v.clip+' clip');mixer.stopAllAction();mixer.clipAction(c).play();mixer.setTime(c.duration*Math.min(.995,v.at))}
-   turn.updateMatrixWorld(true);let img=tidy(lift(snap(),set.rich||1.15),.0008),keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(paint):paint(m.material)});let mask=snap();mats.forEach((m,i)=>{m.material=keep[i]});[img,mask]=leafy(img,mask,g);edge(img);
+   turn.updateMatrixWorld(true);let img=tidy(lift(snap(),set.rich||1.15),.0008),keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(paint):paint(m.material)});let mask=snap();mats.forEach((m,i)=>{m.material=keep[i]});[img,mask]=leafy(img,mask,g);if(/^rock-/.test(fig.id))stony(img);edge(img);
    let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
    if(x1<0)throw Error(fig.id+' draws nothing');if(!x0||!y0||x1===px-1||y1===px-1)console.log('EDGE '+fig.id+' '+v.name);cells.push({name:v.name,x0,y0,w:x1-x0+1,h:y1-y0+1,img,mask,ox,oy})}
   scene.remove(turn);dispose(o)}
