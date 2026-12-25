@@ -5279,6 +5279,58 @@ check('campaign figures', async () => {
   }finally{await ctx.close()}
 });
 
+// Feature ticket 1: who yields in battle, and who keeps him.
+check('prisoners in battle', async () => {
+  const {ctx,page,problems}=await openGame(null,{classic:false});
+  try{
+    const res=await page.evaluate(async()=>{
+      const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let taken=0,lost=0,texts=[];
+      // A runner who is caught kneels; a man alone and nearly dead with two on him does too; one with a friend beside him, a lord and an outlaw's victim do not.
+      let w=rtNewWorld(5),unit=(id,side,x,y,o={})=>{let u={id,side,kind:'soldier',type:0,level:1,stats:[5,4,5,5],hp:100,maxHp:100,xp:0,resolve:80,x,y,r:.8,face:0,vx:0,vy:0,spd:0,state:'idle',order:null,targetId:null,cd:0,...o};w.units.push(u);return u};
+      w.quarter=[true,true];let a=unit('a',0,10,10),b=unit('b',1,11.7,10,{hp:20}),c=unit('c',0,10,12);q(rtMayYield(w,a,b)&&rtBeaten(w,b),'a beaten man alone does not yield');let d=unit('d',1,12,12);q(!rtBeaten(w,b),'a man with a friend beside him yields');d.x=60;b.hp=60;q(!rtBeaten(w,b),'a healthy man yields');
+      b.state='flee';b.order={kind:'flee'};a.targetId='b';a.order={kind:'attack',targetId:'b'};rtCombat(w,null);q(b.yielded&&b.left&&b.state==='yield'&&b.hp===60,'a runner who is caught is not taken');q(!rtFieldOn(b)&&w.events.some(e=>e.kind==='yield'&&e.id==='b'),'he is still in the fight');
+      let h=unit('h',1,11.7,14,{kind:'hero',hp:5});q(!rtMayYield(w,a,h),'a lord yields');w.quarter=[true,false];let m=unit('m',0,30,30);q(!rtMayYield(w,d,m),'outlaws give quarter');
+      // Whole battles: the winner keeps those who knelt, the loser's lord is taken if he fell, and the armies hold nobody twice.
+      const fight=async(k,win)=>{await hm.newCampaign(0);S.battleSerial=k*7;let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),foe=[11,3,4,7][k%4],b=S.armies.find(a=>a.owner===foe&&!a.aiOfficer&&!a.outlawHost),lord=rivalLordFor(b),i=neighbors(a.loc)[0];b.loc=i;b.attachedTo=null;a.mp=5;let few=[1,1,1,0,0,0,0],many=[2,2,2,1,1,1,1];hm.fixtureRoster(a,(win?many:few).map((n,k)=>n*unitSize[k]));hm.fixtureRoster(b,(win?few:many).map((n,k)=>n*unitSize[k]));sel=a.loc;selectedArmy=a.id;S.p[i].owner=foe;S.p[i].terrain='plains';S.p[i].b[0]=0;S.p[i].regiments=[];
+        startTactical(i);let t=S.tactical;beginEngagement();await hm.confirm();let w=t.rt,n=0;while(rtOutcome(w)==null&&n++<4000){w.paused=false;rtStep(w,t)}let out=rtOutcome(w),kneel=w.units.filter(u=>u.yielded),back=JSON.parse(JSON.stringify(w));q(back.units.filter(u=>u.yielded).length===kneel.length,'who yielded is not saved');
+        let mine=kneel.filter(u=>u.side===0).map(u=>u.id.slice(0)),theirs=kneel.filter(u=>u.side===1).length,fell=w.units.some(u=>u.side===0&&u.kind==='hero'&&u.hp<=0);rtEndBattle(t,0);await hm.wait(30);document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+        let held=S.prisoners.filter(p=>p.by===0),gone=S.prisoners.filter(p=>p.house===0);if(t.prisonerText)texts.push(t.prisonerText.trim());
+        if(out===0){q(held.filter(p=>p.kind==='troop').length===Math.min(theirs,PRISON.perLevel*S.p[0].b[0]),'won: '+theirs+' yielded, '+held.filter(p=>p.kind==='troop').length+' held');q(!gone.length,'won, but one of mine is held');q(held.some(p=>p.lordId===lord.id),'the beaten lord goes free');q(!S.armies.some(v=>v.lordId===lord.id),'a captured lord still leads an army');taken+=held.length}
+        else{q(!held.length,'lost, but I hold someone');q(gone.filter(p=>p.kind==='troop').length===mine.length,'lost: '+mine.length+' of mine yielded, '+gone.filter(p=>p.kind==='troop').length+' held');q(gone.some(p=>p.hero==='Mark')===fell,'Mark fell '+fell+' but held '+gone.some(p=>p.hero==='Mark'));if(fell){q(lordCaptive('Mark')&&/Prisoner of House/.test(recoveryText('Mark')),'his page does not say he is held');q(!S.armies.some(v=>v.commander==='Mark'),'a captured lord still leads an army')}lost+=gone.length}
+        let ids=[...S.armies,...S.p].flatMap(h=>(h.regiments||[]).map(r=>r.id));q(new Set(ids).size===ids.length,'a soldier is in two places')};
+      for(let k=0;k<4;k++)await fight(k,k%2===0);q(taken>2,'hardly anyone is taken ('+taken+')');q(lost>1,'the enemy takes hardly anyone ('+lost+')');
+      // Retreating in order carries the fallen lord off.
+      await hm.newCampaign(0);let a2=S.armies.find(a=>a.commander==='Mark'),b2=S.armies.find(a=>a.owner===3&&!a.aiOfficer),i=neighbors(a2.loc)[0];b2.loc=i;a2.mp=5;S.p[i].owner=3;S.p[i].b[0]=0;sel=a2.loc;selectedArmy=a2.id;startTactical(i);let t=S.tactical;beginEngagement();await hm.confirm();t.units.find(u=>u.hero==='Mark').n=0;t.rt.units.find(u=>u.hero==='Mark').hp=0;finishTactical(false,true);q(!S.prisoners.length&&recoveryLeft('Mark')>0,'a lord carried off by his army is still taken');
+      return {bad,taken,lost,texts:texts.slice(0,2)}});
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,[...new Set(res.bad)].slice(0,8).join(' | '));return res.taken+' taken and '+res.lost+' lost in four battles; '+res.texts[0];
+  }finally{await ctx.close()}
+});
+
+// Feature ticket 1: what becomes of them on the campaign, for the player and for rivals, and in old saves.
+check('prisoners on the campaign', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const res=await page.evaluate(async()=>{
+      await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},lord=(h,k=0)=>rivalLordsOf(h)[k],troop=(by,house,type=0)=>captureTroop(by,house,{type,hp:40,maxHp:100,xp:30},by===0?0:S.p.findIndex(p=>p.owner===by));
+      let room=PRISON.perLevel*S.p[0].b[0];for(let k=0;k<room;k++)q(troop(0,3,k%3),'no room for troop '+(k+1));q(!S.p.some((p,i)=>p.owner===0&&i&&p.b[0]>0)&&!troop(0,3),'more troops than the castles hold');
+      // Ransom moves the gold once and sends him home.
+      let l=lord(3);l.level=3;S.rivalTreasury[3]=1000;let held=captureLord(0,l,1);q(held&&held.i===0&&l.capturedUntil>S.turn&&!S.armies.some(a=>a.lordId===l.id),'a rival lord is not taken');q(!captureLord(0,l,1),'he is taken twice');let g=S.gold,ask=prisonerRansom(held);q(ask===270,'a level 3 lord costs '+ask);prisonerAction(held.id,'ransom');q(S.gold===g+ask&&S.rivalTreasury[3]===1000-ask&&!S.prisoners.includes(held)&&!(l.capturedUntil>S.turn),'the ransom is wrong');q(!prisonerAction(held.id,'ransom')&&S.gold===g+ask,'he is ransomed twice');
+      S.rivalTreasury[3]=20;let poor=captureLord(0,l,1);q(!prisonerAction(poor.id,'ransom'),'a poor house pays');S.relations[3]='War';prisonerAction(poor.id,'free');q(S.relations[3]==='Neutral'&&kingdomState().playerTruce[3]===S.turn+4,'freeing a lord brings no truce');
+      // Enlist, work, free.
+      let t1=S.prisoners.find(p=>p.kind==='troop'),n=regimentCount(S.p[0]),cost=prisonerEnlistCost(t1);g=S.gold;prisonerAction(t1.id,'enlist');q(regimentCount(S.p[0])===n+1&&S.gold===g-cost,'enlisting is wrong');let t2=S.prisoners.find(p=>p.kind==='troop'),n0=net(),f0=surplus();prisonerAction(t2.id,'work');q(net()===n0+PRISON.work,'work pays '+(net()-n0));prisonerAction(t2.id,'free');q(net()===n0&&surplus()===f0+1,'a freed man still works or eats');q(foodLedger().reduce((v,r)=>v+r[2],0)===surplus(),'the food ledger does not add up');
+      // Mine in enemy hands: his page, the ransom, the exchange, the castle falling.
+      let hannah=S.heroes.Hannah,mine=captureLord(4,hannah,0);q(mine&&lordCaptive('Hannah')&&!S.armies.some(a=>a.commander==='Hannah'),'Hannah is not taken');q(S.p[mine.i].owner===4,'she is not kept by the house that took her');g=S.gold;payRansom(mine.id);q(S.gold===g-prisonerRansom(mine)&&!lordCaptive('Hannah'),'paying does not free her');mine=captureLord(4,hannah,0);let swap=captureLord(0,lord(4),0);q(prisonerExchangeFor(swap)===mine,'no exchange is offered');prisonerAction(swap.id,'exchange');q(!S.prisoners.includes(swap)&&!S.prisoners.includes(mine)&&!lordCaptive('Hannah'),'the exchange is wrong');mine=captureLord(4,hannah,0);S.p[mine.i].owner=0;prisonersFreed();q(!lordCaptive('Hannah'),'taking the castle does not free her');
+      openPrisoners();await hm.wait(80);let text=document.getElementById('panel').innerText;q(/Prisoners you hold/.test(text)&&/Yours in enemy hands/.test(text),'the prisoners screen is missing');q(!/soldier/i.test(text),'the screen says soldier');q([...document.querySelectorAll('#panel .prisonActions button')].every(b=>b.getBoundingClientRect().height>=43),'a button is too small');
+      // Seasons: rivals settle among themselves, enlist what you leave them, and nobody is held for ever.
+      closePanel();let foe=lord(5),by=6,other=captureLord(by,foe,S.p.findIndex(p=>p.owner===by));S.rivalTreasury[5]=900;let lost=captureTroop(7,0,{type:1,hp:50,maxHp:100,xp:0},S.p.findIndex(p=>p.owner===7)),me=captureLord(8,S.heroes.Braxton,0);for(let k=0;k<PRISON.lordSeasons+1;k++){S.turn++;prisonerSeason();recoverHeroes()}
+      q(!S.prisoners.includes(other)&&!(foe.capturedUntil>S.turn),'a rival lord is never ransomed');q(!S.prisoners.includes(lost),'a troop left with a rival stays for ever');q(!S.prisoners.includes(me)&&!lordCaptive('Braxton')&&!recoveryLeft('Braxton'),'Braxton never comes home');
+      // Old saves: the old list of captured commanders.
+      let old=lord(9);old.capturedUntil=S.turn+3;S.prisoners=[{name:old.name,house:9,i:0,turn:S.turn,lordId:old.id}];delete S.nextPrisoner;prisonerMigration();let o=S.prisoners[0];q(o.id===1&&o.by===0&&o.kind==='lord'&&o.until===S.turn+3,'an old prisoner is lost');delete S.prisoners;prisonerMigration();q(Array.isArray(S.prisoners)&&!S.prisoners.length,'a save without prisoners fails');
+      return {bad}});
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,8).join(' | '));return 'ransom, exchange, enlist, work, truce, castles, rivals and old saves';
+  }finally{await ctx.close()}
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();

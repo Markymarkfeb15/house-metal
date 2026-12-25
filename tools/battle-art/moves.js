@@ -56,6 +56,10 @@ const MOVES={
   [.62,{torso:[18,34,0],aR:[-.05,.02,1],fR:[.12,.02,1],aL:[.45,-.75,.1],fL:[-.2,.6,.75],...LUNGE,push:.12}],
   [.78,{torso:[14,22,0],aR:[-.2,-.25,.95],fR:[.1,.2,.97],aL:[.45,-.7,.2],fL:[-.2,.6,.75],...LUNGE,push:.09}],
   [1,{torso:[8,-10,0],aR:[-.45,-.75,.35],fR:[.15,.55,.8],aL:[.45,-.65,.5],fL:[-.2,.55,.8],...STAND}]],
+ // Yielding: he lets go, sinks to his knees and holds his hands together in front of him with his head down.
+ kneel:[[0,{torso:[6,8,0],aR:[-.6,-.6,.45],fR:[-.2,.4,.85],aL:[.6,-.6,.45],fL:[.2,.4,.85],...STAND}],
+  [.5,{torso:[14,4,0],aR:[-.4,-.85,.3],fR:[.25,-.05,.95],aL:[.4,-.85,.3],fL:[-.25,-.05,.95],tL:[.16,-.8,.6],sL:[0,-.85,-.6],tR:[-.12,-.95,.1],sR:[0,-.5,-.9]}],
+  [1,{torso:[20,0,0],hips:[4,0,0],aR:[-.3,-.92,.28],fR:[.42,-.3,.86],aL:[.3,-.92,.28],fL:[-.42,-.3,.86],tL:[.2,-.97,.2],sL:[.04,-.1,-1],tR:[-.2,-.97,.2],sR:[-.04,-.1,-1]}]],
  hit:[[0,{torso:[0,0,0],nL:[.5,0,.87]}],[.4,{nL:[.5,.15,.85],bR:[-.6,0,.8],torso:[-20,18,8],aR:[-.75,-.5,.1],fR:[-.5,.25,.8],wR:[-.55,.75,.35],aL:[.75,-.45,.2],fL:[.2,.3,.9],...STAND,push:-.05}],[1,{nL:[.5,0,.87],torso:[-4,4,2],...STAND}]],
  // Falling: he staggers, his knees give, he goes down on his back or his face and lies still. hips turns the whole body; the feet stop mattering.
  fallBack:[[0,{nL:[.6,.1,.8],torso:[-14,16,6],aR:[-.8,-.4,.2],fR:[-.4,.3,.85],aL:[.8,-.4,.2],fL:[.4,.4,.8],...STAND}],
@@ -74,7 +78,7 @@ function sample(list,t){let i=0;while(i<list.length-2&&t>list[i+1][0])i++;let [t
 
 // How he stands and walks: the clips give the legs and the sway, these put the arms, the weapon and the shield where they belong.
 const CARRY={slash:{aR:[-.42,-.84,.3],fR:[-.14,.2,.97],wR:[-.14,.88,.42],bR:[-.3,0,.95]},thrust:{aR:[-.5,-.75,.35],fR:[-.1,.15,.98],wR:[-.05,1,.06]},shoot:{aR:[-.5,-.75,.4],fR:[-.1,.1,1],wR:[0,.96,.24]},
- cast:{aR:[-.5,-.72,.4],fR:[-.1,.2,.97],wR:[-.04,1,.08]},chop:{aR:[-.4,-.78,.4],fR:[.15,.25,.95],wR:[-.4,.85,.3],bR:[-.4,.1,.9]},crossbow:{aR:[-.45,-.82,.2],fR:[.1,.05,1],wR:[.12,-.3,.94]},punch:{}},
+ cast:{aR:[-.5,-.72,.4],fR:[-.1,.2,.97],wR:[-.04,1,.08]},chop:{aR:[-.4,-.78,.4],fR:[.15,.25,.95],wR:[-.4,.85,.3],bR:[-.4,.1,.9]},crossbow:{aR:[-.45,-.82,.2],fR:[.1,.05,1],wR:[.12,-.3,.94]},punch:{},captive:{aR:[-.3,-.92,.28],fR:[.42,-.2,.88]}},
  GUARD={aL:[.5,-.8,.28],fL:[-.06,.1,1],nL:[.52,0,.85]};
 // Reads a posed figure once and returns pose(move, t) and carry(style, t). Call after the figure stands in its Idle pose at its final size.
 export function battleRig(root,{weapon,style='slash',two=false}={}){
@@ -105,7 +109,7 @@ export function battleRig(root,{weapon,style='slash',two=false}={}){
  return {bones,base,D,height,shield,rest(){for(let b of order)b.quaternion.copy(base.get(b).local);hips.position.copy(hip0)},
   // On top of a frame of Idle or Walk. arms false leaves the clip's own right arm, as on the lords.
   carry(t=0,arms=true){root.updateMatrixWorld(true);let T=turnOf(bones.Spine).multiply(base.get(bones.Spine).world.clone().invert()),p=fixed(CARRY[style]),g=fixed(GUARD),sway=.07*Math.sin(t*Math.PI*2);if(arms||two||style==='crossbow'){for(let k of ['aR','fR'])if(p[k])p[k].to.y+=sway,p[k].k=1;arm('R',p,T)}
-   if(shield){g.fL.to.y-=sway;g.fL.k=1;arm('L',g,T)}else if(style==='crossbow')arm('L',fixed({aL:[.4,-.72,.55],fL:[-.35,.0,.9]}),T);finish(g,T,false)},
+   if(shield){g.fL.to.y-=sway;g.fL.k=1;arm('L',g,T)}else if(style==='captive')arm('L',fixed({aL:[.3,-.92,.28],fL:[-.42,-.2,.88]}),T);else if(style==='crossbow')arm('L',fixed({aL:[.4,-.72,.55],fL:[-.35,.0,.9]}),T);finish(g,T,false)},
   pose(move,t){let p=sample(MOVES[move],t),A=new Map(),H=E(p.hips),third=E(p.torso.map(v=>v/3)),T=H.clone();
    A.set('Hips',H);for(let n of ['Spine02','Spine01','Spine'])A.set(n,T=T.clone().multiply(third));
    // The head keeps looking ahead: it takes back most of the chest's turn.
