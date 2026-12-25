@@ -24,6 +24,17 @@ When two lords strike each other a duel opens (`rtDuelStart`): everyone else lea
 
 Some battles without a castle have a goal besides beating the enemy army (`battleQuest`, kept as `t.quest`, in the world as `w.quest`, numbers in `RT_QUEST`). **Bridge:** on a river, whoever stands on the bridge alone for 40 seconds in all wins. **Rescue:** if the enemy holds your lord or troops they are kept in his camp on the field, otherwise now and then a local fighter; reach the camp when no guard is near and they fight beside you. **Break out:** outnumbered in a field battle, you start ringed in, and your lord and half your troops off the far edge win. `rtQuestOrder` tells both sides' idle troops what to do about it. `w.dir` is the edge your army came from: runners make for their own edge.
 
+## Ladders and siege towers
+
+An army that brings ladders (up to 4) or siege towers (up to 2) to a walled castle can go over the wall while the gates are shut (`RT_CLIMB` holds every number).
+
+- A foot soldier carries each ladder to a place beside the gates and sets it up in 2.5 seconds. If he falls, another picks it up. Two climb at a time, one behind the other, 3 seconds each.
+- A siege tower rolls to the wall and lowers its bridge. Two go over at a time, arrows do half the damage to them, and it can't be pushed over. If it is wrecked, whoever is inside falls.
+- Defenders on foot run to the spot. While none of the attackers is at the top or inside there, they push the ladder: 6 seconds for one of them, slower with someone on it, faster with more hands. The climbers fall, and the third time the ladder breaks.
+- Whoever gets in fights, or lifts the bar of a gate in 5 seconds when no defender is near.
+- Tap a place or an enemy inside and your foot go over by themselves, then carry out the order. Riders can't climb, and archers only carry a ladder when nobody else is left.
+- The same rules hold for the enemy at your wall and for auto-resolve.
+
 ## Campaign land
 
 New campaigns (layout 8) place House Frost at snowbound Redwater and House Raven at golden Thornwall; their territories swap owners without moving land, changing the starting troop budget, or altering existing saves.
@@ -96,6 +107,7 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - weather on the campaign: painted signs on attack, field, defense and nearby province cards; one reachable weather warning per season and a bounded, soft, motion-aware overlay beneath routes and map figures.
 - lord duels: how a duel begins and ends, nobody else joins in, Press against Guard, lords pulled out by their own troops, calling your lord away, the close view in and out, and older battles without them
 - battle goals: how often each is chosen, holding the bridge for both sides, a rescue with your own captured lord, breaking out, the report, and runners making for the edge they came from
+- climbing the walls: ladders and siege towers for both sides, pushing them down, opening a gate from the inside, orders to go inside, and a battle saved in the middle of a climb;
 - battle figure sheets: every one of the 60 lords has a sheet with 115 pictures (standing, walking, attacking, hit, falling, in five directions), each inside its sheet and under 700 KB; the index matches the files; every new 3D model follows the spec
 - prisoner and watch fire models: two unarmed captives share the usual rig with skinned torn coats, separately attached wrist ornaments and a slow march; the ground torch, hand torch, brazier and dropped arms obey their own model budgets, glowing or tinting as specified
 - battle figures in a battle: lords on both sides use their own figure and only theirs are downloaded; they turn through eight directions, walk in eight steps, strike when the engine strikes, flinch, fall and lie still; drawing never changes the battle, and the old art stands in if a sheet can't load; every soldier, riders included, has a 3D figure in his house's colour and his armor's model
