@@ -1,6 +1,6 @@
 // Written by tools/battle-art/bake.mjs. Battle picture sheets made from the 3D figures.
 globalThis.hmBattle3d={
- "v": "80bb70aa",
+ "v": "9a3c95f9",
  "lords": {
   "0:Mark": "lord-0-mark",
   "0:Hannah": "lord-0-hannah",
@@ -180,8 +180,20 @@ globalThis.hmBattle3d={
   "troop-swordsman-2"
  ],
  "close": {
-  "v": "644feee7",
+  "v": "6add1de1",
   "sheets": [
+   "brigand-axe",
+   "brigand-bow",
+   "brigand-hedgemage",
+   "brigand-mace",
+   "brigand-rider",
+   "brigand-spear",
+   "brigand-sword",
+   "chief-coastal",
+   "chief-lowland",
+   "chief-mountain",
+   "chief-northern",
+   "chief-woodland",
    "lord-0-braxton",
    "lord-0-hannah",
    "lord-0-mark",
@@ -242,6 +254,12 @@ globalThis.hmBattle3d={
    "lord-9-gideon",
    "lord-9-marcus",
    "lord-9-theon",
+   "officer-man-axe",
+   "officer-man-spear",
+   "officer-man-sword",
+   "officer-woman-axe",
+   "officer-woman-spear",
+   "officer-woman-sword",
    "special-ashborne",
    "special-char",
    "special-crimson",
