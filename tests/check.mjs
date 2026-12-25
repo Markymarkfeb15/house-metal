@@ -165,6 +165,70 @@ check('new campaign for every playable house', async () => {
   return res.map(r => `${r.name} ${r.own}`).join(', ');
 });
 
+// ---------- New features ticket 2: move the homelands, never the saved map ----------
+check('frost in the south', async()=>{
+  const {ctx,page,problems}=await openGame();
+  const rows=[];
+  try{
+    for(const h of [0,10,11,12,13,14]){
+      const res=await page.evaluate(async h=>{
+        await hm.newCampaign(h);let bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},raven=actualHouseId(2,h),frost=actualHouseId(3,h),lands=o=>S.p.flatMap((p,i)=>p.owner===o?[i]:[]);
+        q(S.startLayoutVersion===8&&S.playerHouse===h&&S.turn===0,'new campaign did not select layout 8');
+        q(PLAYABLE_HOUSES.join()==='0,10,11,12,13,14','playable houses changed');
+        q(lands(raven).join()==='15,16,17,18,19'&&lands(frost).join()==='192,193,194,195,196','incorrect homeland ownership');
+        for(let i of [...lands(raven),...lands(frost)]){
+          let create=i<50?initialCoreProvince:expansionProvince,old=create(i,h,7),next=create(i,h,8);
+          let {owner:was,...oldLand}=old,{owner:now,...newLand}=next;
+          q(was===(i<50?frost:raven)&&now===(i<50?raven:frost)&&JSON.stringify(oldLand)===JSON.stringify(newLand),'land changed at '+i);
+          q(openingLandHouse(i,now,true)===was&&openingLandHouse(i,now,false)===now,'starting troop mix or later recruiting changed at '+i);
+          q(S.p[i].name===old.name&&S.p[i].terrain===old.terrain&&S.p[i].resource===old.resource,'actual land changed at '+i);
+        }
+        for(let owner of [raven,frost]){
+          let lords=rivalLordsOf(owner),own=lands(owner);
+          q(lords.length===4&&lords.every(l=>own.includes(l.home)&&own.includes(rivalLordHome(l))),'lord home wrong for '+houses[owner]);
+          q(S.armies.some(a=>a.owner===owner&&own.includes(a.loc))&&S.armies.filter(a=>a.owner===owner).every(a=>own.includes(a.loc)),'army outside homeland for '+houses[owner]);
+          let holders=[...own.map(i=>S.p[i]),...S.armies.filter(a=>a.owner===owner&&own.includes(a.loc))],totals=unitNames.map((_,k)=>holders.reduce((n,p)=>n+(forceTypeWeights(p)[k]||0),0));
+          // Layout-7 baseline measured through the same new-game entry point, for every playable house.
+          q(totals.join()===(owner===raven?'51,189,0,0,0,77,51':'73,51,244,0,0,0,0'),'starting troops moved off their original land for '+houses[owner]);
+        }
+        q(isCapital(15)&&isHouseCapital(15)&&isCapital(194)&&isHouseCapital(194)&&S.p[15].b[0]>0&&S.p[194].b[0]>0,'a seat is no longer a capital');
+        q(climateAt(194)==='tundra'&&climateAt(15)!=='tundra'&&regionalLandscape(194)==='frost'&&regionalLandscape(15)!=='frost','climate or local art does not match the homeland');
+        q(dynasties[raven][3]==='Golden northern marches'&&dynasties[frost][3]==='Snowbound southwest island crescent'&&dynastyPanel().includes(dynasties[raven][3])&&dynastyPanel().includes(dynasties[frost][3]),'dynasty names do not match');
+        q(S.log.some(s=>s.includes('House Frost holds the snowbound southwest')),'opening story missing');
+        bad.push(...hm.regimentProblems());
+        return {bad,house:canonicalHouseNames[h],raven:lands(raven),frost:lands(frost)};
+      },h);
+      expect(!res.bad.length,res.house+': '+res.bad.join(' | '));
+      if(h===0){
+        const advisor=page.getByRole('button',{name:'Turn off advisor',exact:true});if(await advisor.isVisible())await advisor.click();
+        await page.evaluate(async()=>{closePanel();setZoom(1);await hm.wait(800);draw()});
+        await saveShot(page,'frost-south-map.png',problems);
+        await page.evaluate(async()=>{closePanel();sel=194;selectedArmy=null;inspectedEnemy=194;render();closePanel();setZoom(7);let p=geom.centers[194];scrollMapTo(p.x,p.y);draw();await hm.wait(1200);draw()});
+        await saveShot(page,'frost-south-castle.png',problems);
+      }
+      let seasons=await page.evaluate(async()=>{let start=S.turn,errs=await hm.seasons(5),bad=hm.regimentProblems();if(S.armies.some(a=>!S.p[a.loc])||S.p.some(p=>p.owner<0||p.owner>NEUTRAL)||!Number.isFinite(S.gold))bad.push('invalid campaign state');return {turns:S.turn-start,errs,bad}});
+      expect(seasons.turns===5&&!seasons.errs.length&&!seasons.bad.length,res.house+': '+JSON.stringify(seasons));
+      rows.push(res.house+' 5 seasons');
+    }
+  }finally{await ctx.close()}
+  expect(!problems.length,problems.join(' | '));
+  // Load every checked-in historical save through the normal browser entry point, not a synthetic migration.
+  let fixtureDir=path.join(root,'tests','fixtures'),oldCount=0;
+  for(let file of fs.readdirSync(fixtureDir).filter(f=>f.endsWith('.json.gz')).sort()){
+    let fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(fixtureDir,file)))),raw=JSON.stringify(fx.save);
+    if(fx.save.startLayoutVersion===7&&fx.house===0&&fx.save.turn===0){let old=fx.save,opening=JSON.stringify([old.regimentSerial,old.p.map(p=>p.regiments),old.armies.map(a=>[a.id,a.regiments])]);expect(createHash('sha256').update(opening).digest('hex')==='c2248f5f3434af466b24f201fa6baf1bbc95ab73c3f242b564f0e8c6dd7c2cf3','layout-7 reference fingerprint changed');}
+    const oldGame=await openGame({['metal-v1-house-'+fx.house]:raw,'metal-v1':raw});
+    try{
+      let result=await oldGame.page.evaluate(({old,h})=>{
+        let neutral=old.factionSchema===3?13:old.factionSchema===4?14:NEUTRAL;
+        return {same:S.playerHouse===h&&S.startLayoutVersion===old.startLayoutVersion&&old.p.every((p,i)=>S.p[i]?.owner===(p.owner===neutral?NEUTRAL:p.owner)),layout:S.startLayoutVersion};
+      },{old:fx.save,h:fx.house});
+      expect(result.same,file+' old layout or province owners changed');expect(!oldGame.problems.length,oldGame.problems.join(' | '));oldCount++;
+    }finally{await oldGame.ctx.close()}
+  }
+  return rows.join(', ')+'; '+oldCount+' historical saves preserve layout and all owners';
+});
+
 // ---------- RT ticket 29: fresh-only native starting rosters; old-save converter stays separate ----------
 check('new campaign native troops and cleanup', async()=>{
   const source=fs.readFileSync(path.join(root,'index.html'),'utf8');
@@ -2160,7 +2224,10 @@ check('enemy AI unchanged', async () => {
   const { ctx, page, problems } = await openGame();
   // The fights here were recorded when the snow lay in the north. The weather over them stays as it was then, so only the fighting is compared.
   await page.evaluate(()=>{battleClimate=t=>{let y=geom.centers[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
-  const rec = await page.evaluate(AI_BASELINE_RECORDER);
+  // The recorded rival army IDs include Raven at Redwater in layout 7. Pin that historical
+  // homeland layout as well as the historic weather, so the exact battle inputs remain identical.
+  await page.evaluate(()=>{window.hm.historyFresh=fresh;fresh=h=>window.hm.historyFresh(h,NAMED_ISLAND_LAYOUT)});
+  let rec;try{rec=await page.evaluate(AI_BASELINE_RECORDER)}finally{await page.evaluate(()=>{fresh=window.hm.historyFresh;delete window.hm.historyFresh})}
   // The planner works for the player's side too, without errors, and never aims at brigands hidden in a forest.
   const side0 = await page.evaluate(async () => {
     let bad = [];
