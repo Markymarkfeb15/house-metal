@@ -11,12 +11,11 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-**The job:** open ART_FIXES.md on main of Markymarkfeb15/house-metal and do art fix 6. When its pull request is open, go straight on to the next one in this order, without waiting for a review.
+**The job:** open ART_FIXES.md on main of Markymarkfeb15/house-metal and do art fix 8. It is the last one in this series.
 
 | Order | Art fix | Branch | What |
 | --- | --- | --- | --- |
-| 1 | 6 | `art-fix-06-lords-c` | men lords of houses 5 to 14, and the right hands of Isolde and Selene, closed like Liora's |
-| 2 | 8 | `art-fix-08-outlaws` | outlaws, officers and the Royal Blade |
+| 1 | 8 | `art-fix-08-outlaws` | outlaws, officers and the Royal Blade, and the right hands of Isolde and Selene, closed like Liora's |
 
 - Start each branch from the latest `art-fixes` and open one pull request for each into `art-fixes`.
 - Pictures of every fault are on that branch, in `tools/battle-art/faults/`. Look at your own figures with `tools/battle-art/look.mjs` before you open the pull request.
@@ -26,6 +25,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Done
 
+- Dec 25: art fix 6 (PR 140, 23 men lords) merged into art-fixes with no change needed. Faces, necks, chest armor, shields, capes, axes and Hakon's hood are right. Art fix 8 is READY; it takes Isolde's and Selene's right hands along.
 - Dec 25: art fix 4 (PR 138, the twelve women lords) merged into art-fixes with no change needed: legs, capes, house colours, axes and hands are right. Two hands are left, Isolde's and Selene's (the fingers around the grip still end in spikes); they go into art fix 6. Figures are now also photographed at nearly twice the size for close-ups, so small faults show more: check hands, faces and hems with `look.mjs head`. Claude makes those pictures. Art fix 6 is READY.
 - Dec 24: art fix 2 (PR 137, 21 lords) merged into art-fixes. Claude then finished four things on the same models: helmets drawn up to a point (the round ones read as modern army helmets), the plates behind the thighs pulled in to the leg, the dark shield under the emblem on the waist cloth put back, and the house colour taken off the faces and beards. Keep to that in art fix 6. Art fix 4 is READY.
 - Dec 24: new series "Art fixes" (ART_FIXES.md), from Mark's request to find every mistake in the art. Art fixes 2, 4, 6 and 8 are READY. House art v0.111.0 is in main.
