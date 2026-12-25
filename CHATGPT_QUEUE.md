@@ -11,15 +11,13 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-**The job:** open NEW_FEATURES.md on main of Markymarkfeb15/house-metal and do feature ticket 5. When its pull request is open, go straight on to the next one in this order, without waiting for a review. If you have already started another one of these, finish that first.
+**The job:** open NEW_FEATURES.md on main of Markymarkfeb15/house-metal and do feature ticket 9. It is the last one of this series.
 
 | Order | Feature ticket | Branch | What |
 | --- | --- | --- | --- |
-| 1 | 5 | `nf-05-weather-screens` | weather and time of day on the campaign screens |
-| 2 | 7 | `nf-07-wagons` | trade wagons |
-| 3 | 10 | `nf-10-siege-models` | models: ladder and siege tower |
-| 4 | 12 | `nf-12-siege-works` | building ladders and towers during a siege |
-| 5 | 9 | `nf-09-goal-signs` | signs, words and lessons for the battle goals |
+| 1 | 9 | `nf-09-goal-signs` | signs, words and lessons for the battle goals |
+
+One addition to ticket 9: a fifth short lesson for ladders and siege towers (order them during a siege, and tap a place inside to send troops over), shown the first time a siege can build them.
 
 - Start each branch from the latest `new-features` and open one pull request for each into `new-features`.
 - When a pull request is open, comment on pull request 59, for example "Feature ticket 2 is ready: PR <number>". Then start the next one.
@@ -28,6 +26,8 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Done
 
+- Dec 25: feature tickets 7 (PR 147, trade wagons), 10 (PR 148, ladder and siege tower models) and 12 (PR 149, building them during a siege) merged into `new-features` with no change needed. The siege tower is baked and rolls to the wall in battle; ladders are drawn by the game so that they can be carried, raised and pushed over. v0.116.2.
+- Dec 25: feature ticket 5 (PR 146, weather on the campaign screens) merged into `new-features` with no change needed. Ticket 11 (ladders and siege towers in battle) is built and uses `t.ladders` and `t.siegeTowers` from ticket 12.
 - Dec 25: feature tickets 2 (PR 143, Frost and Raven) and 4 (PR 144, captives, torches, watch fire) merged into `new-features` with no change needed. Both captives, the torch light, the brazier at castle gates and the dropped arms are already in battle. Claude's tickets 6 (lord duels) and 8 (battle goals) are there too, so feature ticket 9 has its full text and is READY, last in the order.
 - Dec 25: Claude's feature tickets 1 (prisoners, v0.115.0) and 3 (weather and night, v0.115.1) are on `new-features`. Feature ticket 5 now has its full text and is READY, after 2 and 4.
 - Dec 25: new series "Prisoners and six new features" (NEW_FEATURES.md), from Mark's picks that day. 14 tickets, seven each. Feature tickets 2, 4, 7, 10 and 12 are READY, in that order.
