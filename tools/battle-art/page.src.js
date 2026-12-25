@@ -67,9 +67,9 @@ function leafy(img,mask,g){let M=mask.data,D=img.data,at=[];for(let i=0;i<px*px;
 export async function bakeStill(set){if(!renderer)setup();PPM=set.ppm;let cells=[];
  for(let fig of set.files){let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);o.updateMatrixWorld(true);renderer.toneMappingExposure=fig.expose||set.expose||1;
   // Buildings have flat faces. Normals smoothed across a ridge turned half a roof black, and some castles carry roof strips longer than the roof they lie on.
-  if(/^(castle|town)-/.test(set.id))o.traverse(m=>{if(!m.isMesh)return;if(/^S1.RoofShade/.test(m.name)){m.visible=false;return}m.geometry=toCreasedNormals(m.geometry,.7)});
+  if(/^(castle|town|keep)-/.test(set.id))o.traverse(m=>{if(!m.isMesh)return;if(/^S1.RoofShade/.test(m.name)){m.visible=false;return}m.geometry=toCreasedNormals(m.geometry,.7)});
   // The strip along the ridge is as long as the eaves too: cut it to the ridge of a hipped roof.
-  if(/^castle-/.test(set.id)){let roof,trim;o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh&&/^S1.Roof(?!Shade)/.test(m.name))roof=m;if(m.isMesh&&/^S1.Trim/.test(m.name))trim=m});
+  if(/^(castle|keep)-/.test(set.id)){let roof,trim;o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh&&/^S1.Roof(?!Shade)/.test(m.name))roof=m;if(m.isMesh&&/^S1.Trim/.test(m.name))trim=m});
    if(roof&&trim){const at=(m,f)=>{const p=m.geometry.attributes.position,v=new THREE.Vector3();for(let i=0;i<p.count;i++)f(v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld),i,p)};
     let top=-1e9,lo=1e9,hi=-1e9;at(roof,v=>top=Math.max(top,v.y));at(roof,v=>{if(v.y>top-.02){lo=Math.min(lo,v.x);hi=Math.max(hi,v.x)}});
     if(hi-lo>.5){const g=trim.geometry=trim.geometry.clone(),q=g.attributes.position,F=new THREE.BufferAttribute(new Float32Array(q.count*3),3),back=trim.matrixWorld.clone().invert();at(trim,(v,i)=>{if(v.y>top-.12)v.x=Math.min(hi+.1,Math.max(lo-.1,v.x));v.applyMatrix4(back);F.setXYZ(i,v.x,v.y,v.z)});g.setAttribute('position',F)}}}
