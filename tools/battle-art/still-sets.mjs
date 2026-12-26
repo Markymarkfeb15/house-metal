@@ -19,4 +19,6 @@ export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f))
  for(let s of TOWN_STYLES){let files=[1,2,3].filter(k=>have('castles/town-'+s+'-'+k+'.glb')).map(k=>({id:'town-'+s+'-'+k,file:DIR+'castles/town-'+s+'-'+k+'.glb',views:[{name:String(k),turn:-24}]}));if(files.length)sets.push({id:'town-'+s,ppm:13,rich:1.28,expose:.9,files})}
  // Campaign farmsteads: one compact baked atlas, three seasonal original models and two upright views. No live 3D on the map.
  {let files=['green','autumn','snow'].filter(c=>have('scenery/farmstead-'+c+'.glb')).map(c=>({id:'farmstead-'+c,file:DIR+'scenery/farmstead-'+c+'.glb',views:[{name:c+'-0',turn:-24},{name:c+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-farms',ppm:27,rich:1.06,expose:.92,files})}
+ // Five province specialties, two upright facings and a small owner-colour mask.
+ {let files=['iron','farmland','horses','trade','mountain'].filter(k=>have('scenery/province-'+k+'.glb')).map(k=>({id:'province-'+k,file:DIR+'scenery/province-'+k+'.glb',views:[{name:k+'-0',turn:-24},{name:k+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-specialties',ppm:40,rich:1.06,expose:.92,files})}
  return sets}

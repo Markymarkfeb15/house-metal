@@ -5234,6 +5234,19 @@ check('still pictures', async () => {
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,8).join(' | '));return ids.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB: 16 castles, 21 towns, scenery, engines, outlaws and officers';
   }finally{await ctx.close()}
 });
+check('province specialty landmark models and stills', async () => {
+  const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery'),still=path.join(root,'assets/battle3d/still'),names=['iron','farmland','horses','trade','mountain'];
+  const hints=[['Mine entrance','Headframe timber'],['Long tithe barn','Windmill sail','Stacked golden sheaf','Hay cart'],['Round horse pen','Stable','Original horse silhouette'],['Merchant guild store','Striped cloth canopy'],['Rocky stronghold escarpment','Highland keep tower']];
+  for(let k=0;k<names.length;k++){let f=path.join(dir,'province-'+names[k]+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);expect(!bad.length,bad.join(' | '));expect(hints[k].every(v=>j.nodes.some(n=>(n.name||'').includes(v))),names[k]+' missing recognizable landmark parts')}
+  const file='campaign-specialties',meta=JSON.parse(fs.readFileSync(path.join(still,file+'.json'))),expected=names.flatMap(n=>[n+'-0',n+'-1']).sort(),bytes=fs.statSync(path.join(still,file+'.webp')).size+fs.statSync(path.join(still,file+'-mask.webp')).size;
+  expect(JSON.stringify(Object.keys(meta.pics).sort())===JSON.stringify(expected),'specialty sheet must have all ten facings');expect(bytes<=200000,'specialty still sheet and mask exceed 200 KB');
+  const {ctx,page,problems}=await openGame();try{const res=await page.evaluate(async({file,expected})=>{
+    await hm.newCampaign(0);for(let k=0;k<200&&!stillSheet(file);k++)await hm.wait(40);
+    const bad=[];if(!stillSheet(file))return ['specialty still sheet did not load'];for(let key of expected){let a=stillPic(file,key,colors[0]),b=stillPic(file,key,colors[1]);if(!a||!b){bad.push(key+' missing');continue}
+      let u=a.cv.getContext('2d').getImageData(0,0,a.w,a.h).data,v=b.cv.getContext('2d').getImageData(0,0,b.w,b.h).data,n=0,solid=0;for(let i=0;i<u.length;i+=4){if(u[i+3]>100){solid++;if(Math.abs(u[i]-v[i])+Math.abs(u[i+1]-v[i+1])+Math.abs(u[i+2]-v[i+2])>8)n++}}
+      if(n<20||n>solid*.30)bad.push(key+' owner tint must change a visible limited area: '+n+'/'+solid);
+    }return bad}, {file,expected});expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));return 'five original static Meshopt landmarks, recognizable model parts, ten facings and owner tints; '+Math.round(bytes/1024)+' KB sheet and mask';}finally{await ctx.close()}
+});
 check('battle figures in a battle', async () => {
   const {ctx,page,problems}=await openGame();const asked=[];page.on('request',r=>{const m=/battle3d\/sheets\/(.+)\.webp/.exec(r.url());if(m)asked.push(m[1])});
   try{
