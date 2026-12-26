@@ -85,12 +85,12 @@ Branch `vet-04-screens` from the latest `veterans`. The rules are there; use the
 
 ## Ticket 6 (ChatGPT): the alarm on screen
 
-Branch `vet-06-alarm` from the latest `veterans`, when the queue says so. Use:
+Branch `vet-06-alarm` from the latest `veterans`. Use:
 
 - `beaconAlarms(0)` gives `[{i, by, army, kind}]` for your lands: province number, the house that crossed (or `NEUTRAL` for outlaws), the army's number or `null`, and `siege`, `attack` or `raid`.
 - `beaconWords(alarm)` gives one sentence, for example "House Crimson lays siege to Crowfield."
 - `showBeacon(i)` moves the map there and plays the chain of fires.
-- `openBeacon(i)` is called when a beacon is tapped; Claude leaves a plain card there for you to finish.
+- `openBeacon(i)` is called when a beacon is tapped; the plain card there is yours to finish.
 
 1. **A strip on the campaign map** when at least one of your fires burns: a small flame, `beaconWords` of the newest, "and 2 more" if there are more, and a button "Show me" that calls `showBeacon`. It closes with a tap, stays closed for the same alarms, and comes back when a new one lights. It never covers the buttons at the top or the bottom.
 2. **The beacon's card:** whose it is, burning or not and why, and one line on what a beacon does.
