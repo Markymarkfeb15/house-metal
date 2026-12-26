@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Generate original farm variants using game-owned base farmstead GLBs and native still baker.
+Requires Pillow/numpy/scipy and Node Three/esbuild/Playwright; TOOLS_PATH and CHROME_PATH may point to local tooling.
+"""
+import copy,hashlib,json,math,os,random,shutil,struct,subprocess,tempfile
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from scipy.ndimage import label,binary_dilation
+ROOT=Path(__file__).resolve().parents[2]
+TYPES=['fallow','corn','wheat','garden','cattle','goats'];SEASONS=['green','autumn','snow'];PPM=23
+def quat_y(a):return [0,math.sin(a/2),0,math.cos(a/2)]
+def mul(q,p):
+ x,y,z,w=q;a,b,c,d=p
+ return [w*a+x*d+y*c-z*b,w*b-x*c+y*d+z*a,w*c+x*b-y*a+z*d,w*d-x*a-y*b-z*c]
+def bend(n,a,cy,cz):
+ x,y,z=n['translation'];c,s=math.cos(a),math.sin(a);dy,dz=y-cy,z-cz;n['translation']=[x,cy+dy*c-dz*s,cz+dy*s+dz*c];n['rotation']=mul([math.sin(a/2),0,0,math.cos(a/2)],n.get('rotation',[0,0,0,1]))
+def rgb(h):
+ a=[int(h[i:i+2],16)/255 for i in [0,2,4]];return [x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in a]+[1]
+class Model:
+ def __init__(self,season,var):
+  self.season=season;self.var=var
+  raw=(ROOT/f'assets/battle3d/models/scenery/farmstead-{season}.glb').read_bytes();n=struct.unpack_from('<I',raw,12)[0];self.j=json.loads(raw[20:20+n]);self.B=bytearray(raw[28+n:]);self.N=self.j['nodes'];self.root=self.N[0]
+  self.cows=[i for i,n in enumerate(self.N) if n['name']=='Recognizable cattle silhouette'];self.sheep=[i for i,n in enumerate(self.N) if n['name']=='Recognizable sheep silhouette']
+  self.root['children']=[i for i in self.root['children'] if i not in self.sheep and (var=='cattle' or i not in self.cows)]
+  self.matcache={};self.meshcache={};self.geom={}
+  if var in ('corn','wheat','garden','fallow'):
+   self.root['children']=[i for i in self.root['children'] if 'Trough' not in self.N[i]['name'] and 'watering trough' not in self.N[i]['name']]
+   for i in self.root['children']:
+    n=self.N[i]
+    if n['name']=='Low split rail fence' and n['translation'][1]>.5:n['translation'][1]=.43
+  barn=next(n for n in self.N if n['name']=='Weathered medieval timber barn')
+  barn['scale']={'fallow':[.81,.80,.91],'corn':[.93,1.,.91],'wheat':[.96,.91,1.],'garden':[.78,.83,.79],'cattle':[1.,.94,1.],'goats':[.80,.72,.88]}[var]
+  if var in ('fallow','wheat'):self.root['children']=[i for i in self.root['children'] if not(self.N[i]['name']=='Low split rail fence' and self.N[i]['translation'][2]>3)]
+  if var=='garden':self.root['children']=[i for i in self.root['children'] if not(self.N[i]['name']=='Low split rail fence' and self.N[i]['translation'][0]<0)]
+  pal={'fallow':['80674d','65543d','95795a'],'corn':['765245','5d3d32','936a55'],'wheat':['8b7555','6c593f','ab9168'],'garden':['5f6e62','4b554c','7c8876'],'cattle':['6a5750','51423b','826c5f'],'goats':['78776b','595b52','8b8a7f']}[var]
+  for m in self.j['materials']:
+   if m['name'] in ('roof0','roof1','roof2'):m['pbrMetallicRoughness']['baseColorFactor']=rgb(pal[int(m['name'][-1])])
+  self.sphere=self.N[next(i for i,n in enumerate(self.N) if n['name']=='Cow barrel torso')]['mesh'];self.rng=random.Random(876246+TYPES.index(var)*37)
+ def mat(self,name,col):
+  k=(name,col)
+  if k not in self.matcache:
+   self.j['materials'].append({'name':name,'doubleSided':True,'pbrMetallicRoughness':{'baseColorFactor':rgb(col),'roughnessFactor':.94,'metallicFactor':0}});self.matcache[k]=len(self.j['materials'])-1
+  return self.matcache[k]
+ def node(self,name,parent=0,**kw):
+  self.N.append({'name':name,**kw});i=len(self.N)-1;self.N[parent].setdefault('children',[]).append(i);return i
+ def ell(self,name,c,r,color,parent=0,rotation=None):
+  m=self.mat(name.split(' ')[0],color);k=(self.sphere,m)
+  if k not in self.meshcache:
+   mesh=copy.deepcopy(self.j['meshes'][self.sphere]);mesh['name']=name
+   for p in mesh['primitives']:p['material']=m
+   self.j['meshes'].append(mesh);self.meshcache[k]=len(self.j['meshes'])-1
+  kw={'mesh':self.meshcache[k],'translation':list(c),'scale':list(r)}
+  if rotation:kw['rotation']=rotation
+  return self.node(name,parent,**kw)
+ def tri(self,mat,a,b,c):self.geom.setdefault(mat,[]).append((a,b,c))
+ def box(self,mat,x,z,w,l,h=.06,y=.025):
+  a=[x-w/2,y,z-l/2];b=[x+w/2,y,z-l/2];c=[x+w/2,y,z+l/2];d=[x-w/2,y,z+l/2];e=[x-w/2,y+h,z-l/2];f=[x+w/2,y+h,z-l/2];g=[x+w/2,y+h,z+l/2];t=[x-w/2,y+h,z+l/2]
+  for q in [(e,t,g,f),(a,b,f,e),(b,c,g,f),(c,d,t,g),(d,a,e,t)]:self.tri(mat,q[0],q[1],q[2]);self.tri(mat,q[0],q[2],q[3])
+ def crop(self):
+  var=self.var;snow=self.season=='snow';aut=self.season=='autumn';rng=self.rng
+  soil=self.mat('Worked brown soil','716052' if snow else '4c3020' if var=='fallow' else '69503a');ridge=self.mat('Sunlit ploughed furrow','9b8b78' if snow else '765137' if var=='fallow' else '846241');dark=self.mat('Shadowed furrow','574b43' if snow else '3b261c' if var=='fallow' else '513923')
+  greens=(['46672b','607f34','88a143'] if var=='corn' else ['627936','7b8d40','9da64c']) if not aut else ['a28b40','c49b50','d4b36c']
+  if snow:greens=['9c8e69','b2a17a','c0b094']
+  leaf=[self.mat('Crop foliage',p) for p in greens];stalk=self.mat('Stem',greens[1]);ear=self.mat('Golden corn ear','d9b44d' if not snow else 'c5b88d')
+  self.box(soil,2.90,-.18,5.65,6.27,.035)
+  for row in range(7 if var=='fallow' else 6):
+   x=.48+row*(.79 if var=='fallow' else .93);self.box(dark,x+.22,-.18,.15,6.04,.042);self.box(ridge,x,-.18,.40 if var=='fallow' else .50,6.08,.075)
+   if var=='fallow':continue
+   for n in range(10 if var=='corn' else 13 if var=='wheat' else 8):
+    z=-2.87+n*(.60 if var=='corn' else .46 if var=='wheat' else .79);X=x+rng.uniform(-.06,.06);Z=z+rng.uniform(-.08,.08)
+    if var=='corn':
+     h=(1.48+rng.uniform(-.12,.15)) if not snow else .15+rng.uniform(0,.1);self.box(stalk,X,Z,.075,.075,h,.085)
+     if snow:continue
+     for y,sg in [(h*.36,-1),(h*.56,1),(h*.75,-1)]:
+      a=[X,.085+y,Z];b=[X+sg*.23,.085+y+.15,Z+.13];c=[X+sg*.49,.085+y-.03,Z];d=[X+sg*.23,.085+y+.11,Z-.13];self.tri(leaf[0],a,b,c);self.tri(leaf[1],a,c,d)
+     self.ell('Corn golden ear',(X+.08,h*.72,Z),(.067,.18,.065),'d2ab44' if not aut else 'e0bf65');self.box(ear,X,Z,.105,.11,.14,h+.075)
+    elif var=='wheat':
+     for k in [-1,0,1]:
+      xx=X+k*.13;h=(.58+rng.random()*.22) if not snow else .12+rng.random()*.12;self.box(stalk,xx,Z,.035,.035,h,.10)
+      if not snow:self.box(ear,xx,Z,.095,.095,.16,h+.08)
+    else:
+     if snow:continue
+     for k in range(3):
+      angle=k*math.tau/3;dx=.11*math.cos(angle);dz=.11*math.sin(angle);self.ell('Cabbage layered leaves',(X+dx,.19,Z+dz),(.18,.12,.16),greens[(row+n+k)%3])
+     self.ell('Cabbage heart',(X,.28,Z),(.14,.11,.14),'708b47' if not aut else '98734b')
+  if snow:
+   snowmat=self.mat('Field frost dusting','dce2dc')
+   for row in range(6):self.box(snowmat,.72+row*.95,-.18,.12,5.8,.015,.13)
+ def goats(self):
+  self.goat_heads=[]
+  for i,(x,z,a,col) in enumerate([(1.35,-1.9,.45,'e1d5bb'),(4.35,-1.6,-1.6,'9b7857'),(2.6,.25,1.1,'ddd4bf'),(1.25,2.08,2.0,'8f806d'),(4.6,1.15,-.6,'d8cfb6')]):
+   g=self.node('Recognizable horned domestic goat',translation=[x,0,z],rotation=quat_y(a));self.ell('Goat slim barrel',(0,.72,0),(.31,.27,.57),col,g);self.ell('Goat shoulder',(0,.72,.37),(.26,.28,.26),col,g);self.ell('Goat hindquarter',(0,.70,-.38),(.27,.27,.27),col,g)
+   for side in [-1,1]:
+    for zz in [-.34,.35]:
+     self.ell('Goat slender leg',(side*.20,.33,zz),(.065,.29,.065),col,g);self.ell('Goat dark hoof',(side*.20,.062,zz),(.073,.065,.075),'50483f',g)
+   self.ell('Goat upward tail',(0,.89,-.56),(.075,.18,.08),col,g,rotation=[.35,0,0,.93675])
+   h=self.node('Goat grazing head and neck',g,translation=[0,0,0]);self.goat_heads.append(h)
+   self.ell('Goat raised narrow neck',(0,.88,.45),(.16,.33,.19),col,h,rotation=[.16,0,0,.9871]);self.ell('Goat distinct tapered head',(0,1.04,.65),(.16,.21,.25),col,h);self.ell('Goat muzzle',(0,.95,.84),(.135,.105,.13),'b5a48f',h);self.ell('Goat small beard',(0,.79,.71),(.065,.15,.075),'8b755e',h)
+   for si in [-1,1]:
+    self.ell('Goat long swept back horn',(si*.105,1.25,.56),(.055,.24,.063),'b29b74',h,rotation=[-.29,0,si*.12,.949]);self.ell('Goat outstretched ear',(si*.19,1.10,.65),(.13,.065,.08),col,h);self.ell('Goat dark eye',(si*.139,1.07,.77),(.026,.031,.026),'433e35',h)
+ def flush(self):
+  for m,tris in self.geom.items():
+   v=np.asarray(tris,dtype='<f4').reshape(-1,3);n=np.cross(v[1::3]-v[::3],v[2::3]-v[::3]);n/=np.maximum(np.linalg.norm(n,axis=1)[:,None],1e-9);n=np.repeat(n,3,axis=0).astype('<f4')
+   def acc(arr):
+    off=len(self.B);self.B.extend(arr.tobytes());self.B.extend(b'\0'*((-len(self.B))%4));self.j['bufferViews'].append({'buffer':0,'byteOffset':off,'byteLength':arr.nbytes,'target':34962});self.j['accessors'].append({'bufferView':len(self.j['bufferViews'])-1,'componentType':5126,'count':len(arr),'type':'VEC3','min':arr.min(0).tolist(),'max':arr.max(0).tolist()});return len(self.j['accessors'])-1
+   self.j['meshes'].append({'name':'Original sculpted cultivated rows','primitives':[{'attributes':{'POSITION':acc(v),'NORMAL':acc(n)},'material':m,'mode':4}]});self.node('Cultivated field mesh',mesh=len(self.j['meshes'])-1)
+ def save(self,p,phase=0):
+  j=copy.deepcopy(self.j)
+  if phase and self.var=='cattle':
+   for i in j['nodes'][self.cows[0]]['children']:
+    v=j['nodes'][i]
+    if any(t in v.get('name','').lower() for t in ['neck','head','muzzle','ear','horn','eye']):bend(v,.82*phase,.99,.52)
+  if phase and self.var=='goats':
+   for idx in j['nodes'][self.goat_heads[2]]['children']:bend(j['nodes'][idx],1.05*phase,.72,.35)
+  j['buffers'][0]['byteLength']=len(self.B);d=json.dumps(j,separators=(',',':')).encode();d+=b' '*((-len(d))%4);B=self.B;L=12+8+len(d)+8+len(B);p.write_bytes(struct.pack('<4sII',b'glTF',2,L)+struct.pack('<I4s',len(d),b'JSON')+d+struct.pack('<I4s',len(B),b'BIN\0')+B)
+def gen(work):
+ files=[];motion=[]
+ for season in SEASONS:
+  for var in TYPES:
+   model=Model(season,var)
+   if var=='goats':model.goats()
+   elif var!='cattle':model.crop()
+   model.flush();id=f'{season}-{var}';model.save(work/(id+'.glb'));files.append({'id':id,'file':id+'.glb','views':[{'name':f'{id}-{v}','turn':t} for v,t in enumerate([-24,24])]})
+   if var in ('cattle','goats'):
+    for phase,val in enumerate([.50,1.],1):
+     s=id+f'-phase{phase}';model.save(work/(s+'.glb'),val);motion.append({'id':s,'file':s+'.glb','views':[{'name':f'{id}-{v}-phase{phase}','turn':t} for v,t in enumerate([-24,24])]})
+ return files,motion
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def bake(work):
+ files,motion=gen(work);scene=work/'tools/battle-art';scene.mkdir(parents=True)
+ for n in ['still.mjs','page.src.js','moves.js']:shutil.copy2(ROOT/'tools/battle-art'/n,scene/n)
+ sets=[{'id':'campaign-farm-diversity','ppm':PPM,'width':1024,'rich':1.06,'expose':.92,'files':files},{'id':'campaign-farm-motion','ppm':PPM,'width':1024,'rich':1.06,'expose':.92,'files':motion}];(scene/'still-sets.mjs').write_text('export function stillSets(root){return '+json.dumps(sets)+'}')
+ env=os.environ.copy();env.setdefault('TOOLS_PATH',str(ROOT/'node_modules'));env['TOOLS_PATH']=str(Path(env['TOOLS_PATH']).resolve());env.setdefault('LANES','1');subprocess.run(['node',str(scene/'still.mjs'),'campaign-farm-'],cwd=work,env=env,check=True)
+ d=work/'assets/battle3d/still';out=ROOT/'assets/battle3d/still';life=ROOT/'assets/campaign-life';base=d/'campaign-farm-diversity';mov=d/'campaign-farm-motion';meta=json.loads(base.with_suffix('.json').read_text());mmeta=json.loads(mov.with_suffix('.json').read_text());bimg=Image.open(base.with_suffix('.webp')).convert('RGBA');mimg=Image.open(mov.with_suffix('.webp')).convert('RGBA');patches=[];variants={}
+ for name,rect in meta['pics'].items():
+  if not ('-cattle-' in name or '-goats-' in name):continue
+  x,y,w,h,ox,oy=rect;a=np.array(bimg.crop((x,y,x+w,y+h)));frames=[]
+  for phase in [1,2]:
+   X,Y,W,H,OX,OY=mmeta['pics'][f'{name}-phase{phase}'];p=Image.new('RGBA',(w,h));p.paste(mimg.crop((X,Y,X+W,Y+H)),(ox-OX,oy-OY));z=np.array(p);color=np.max(np.abs(a[:,:,:3].astype(int)-z[:,:,:3].astype(int)),axis=2);yy,xx=np.where((color>45)&(a[:,:,3]==255)&(z[:,:,3]==255))
+   if len(xx)<20:raise ValueError(name+' no actual moving animal')
+   candidate=(color>26)&(a[:,:,3]==255)&(z[:,:,3]==255);lbl,count=label(binary_dilation(candidate,iterations=2));sizes=np.bincount(lbl.ravel());sizes[0]=0;idx=sizes.argmax();Yc,Xc=np.where(lbl==idx)
+   if len(Xc)<20:raise ValueError('empty motion '+name)
+   x0=max(0,Xc.min()-5);x1=min(w,Xc.max()+6);y0=max(0,Yc.min()-5);y1=min(h,Yc.max()+6);pch=z[y0:y1,x0:x1].copy();hh,ww=pch.shape[:2];yy,xx=np.indices((hh,ww));fade=np.minimum(1,np.minimum.reduce([xx,yy,ww-1-xx,hh-1-yy])/4);pch[:,:,3]=(255*fade*(a[y0:y1,x0:x1,3]==255)*(pch[:,:,3]==255)).astype(np.uint8);frames.append((Image.fromarray(pch),[int(x0),int(y0),int(ww),int(hh)]))
+  l=min(q[1][0] for q in frames);t=min(q[1][1] for q in frames);r=max(q[1][0]+q[1][2] for q in frames);bot=max(q[1][1]+q[1][3] for q in frames);rw=r-l;rh=bot-t;cells=[]
+  for im,dr in frames:
+   cv=Image.new('RGBA',(rw,rh));cv.paste(im,(dr[0]-l,dr[1]-t));cells.append(len(patches));patches.append(cv)
+  variants[name]={'base':rect,'dest':[l,t,rw,rh],'cells':cells}
+ W=512;x=y=row=0;loc=[]
+ for im in patches:
+  w,h=im.size
+  if x+w>W:x=0;y+=row+1;row=0
+  loc.append([x,y,w,h]);x+=w+1;row=max(row,h)
+ H=y+row;can=Image.new('RGBA',(W,H))
+ for im,(x,y,w,h) in zip(patches,loc):can.paste(im,(x,y))
+ dest=life/'farm-diversity-motion.webp';can.save(dest,'WEBP',quality=91,method=6,alpha_quality=100)
+ for v in variants.values():
+  a,b=v.pop('cells');v['frames']=[{'src':None,'ms':1360},{'src':loc[a],'ms':680},{'src':loc[b],'ms':1360},{'src':loc[a],'ms':680}]
+ for ext in ['.webp','-mask.webp','.json']:shutil.copy2(d/('campaign-farm-diversity'+ext),out/('campaign-farm-diversity'+ext))
+ mask=Image.open(out/'campaign-farm-diversity-mask.webp').convert('RGBA');black=Image.new('RGBA',mask.size,(0,0,0,0));black.putalpha(mask.getchannel('A'));black.save(out/'campaign-farm-diversity-mask.webp','WEBP',lossless=True,method=6)
+ data={'v':1,'w':W,'h':H,'baseSheet':'campaign-farm-diversity','baseSheetSha256':sha(out/'campaign-farm-diversity.webp'),'baseMetaSha256':sha(out/'campaign-farm-diversity.json'),'image':'farm-diversity-motion.webp','imageSha256':sha(dest),'durationMs':4080,'variants':variants};(life/'farm-diversity-motion.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
+ h=hashlib.sha1();sheets={}
+ for p in sorted(out.glob('*.json')):
+  id=p.stem
+  for ext in ['.webp','-mask.webp','.json']:h.update((out/(id+ext)).read_bytes())
+  sheets[id]=json.loads(p.read_text())
+ (out/'index.js').write_text('// Written by tools/battle-art/still.mjs. Pictures of scenery, castles and towns made from the 3D models.\nglobalThis.hmStill='+json.dumps({'v':h.hexdigest()[:8],'sheets':sheets},separators=(',',':'))+';\n');print('BAKED',len(meta['pics']),'variants',len(variants),'graze loops',dest.stat().st_size,'motion bytes')
+if __name__=='__main__':
+ with tempfile.TemporaryDirectory(prefix='farm-diversity-') as directory:bake(Path(directory))

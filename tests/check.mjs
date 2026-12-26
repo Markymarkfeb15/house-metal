@@ -6093,6 +6093,48 @@ check('campaign barn and livestock farms', async () => {
   }finally{await ctx.close()}
 });
 
+// Visual farm diversity: keep every old site and economy; all new sheets have matching animation and distinct native pictures.
+check('campaign farm diversity',async()=>{
+ const dir=path.join(root,'assets/battle3d/still'),life=path.join(root,'assets/campaign-life'),meta=JSON.parse(fs.readFileSync(path.join(dir,'campaign-farm-diversity.json'))),motion=JSON.parse(fs.readFileSync(path.join(life,'farm-diversity-motion.json'))),sha=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+ const kinds=['fallow','corn','wheat','garden','cattle','goats'],seasons=['green','autumn','snow'];
+ expect(Object.keys(meta.pics).length===36&&Object.keys(motion.variants).length===12,'36 seasonal/facing pictures, twelve livestock-only loops');
+ expect(motion.baseSheet==='campaign-farm-diversity'&&motion.baseSheetSha256===sha(path.join(dir,'campaign-farm-diversity.webp'))&&motion.baseMetaSha256===sha(path.join(dir,'campaign-farm-diversity.json'))&&motion.imageSha256===sha(path.join(life,'farm-diversity-motion.webp')),'diversity motion does not match exact static sheet');
+ let bytes=['campaign-farm-diversity.webp','campaign-farm-diversity-mask.webp','campaign-farm-diversity.json'].reduce((n,f)=>n+fs.statSync(path.join(dir,f)).size,0)+['farm-diversity-motion.webp','farm-diversity-motion.json'].reduce((n,f)=>n+fs.statSync(path.join(life,f)).size,0);expect(bytes<=650000,'farm diversity exceeds compact baked budget '+bytes);
+ for(let season of seasons)for(let kind of kinds)for(let view of [0,1]){
+  let name=season+'-'+kind+'-'+view,b=meta.pics[name],v=motion.variants[name],animal=['goats','cattle'].includes(kind);expect(!!b&&!!v===animal,'incorrect animation registration '+name);
+  if(v){expect(JSON.stringify(v.base)===JSON.stringify(b)&&v.frames.length===4&&v.frames[0].src===null&&v.frames.reduce((sum,f)=>sum+f.ms,0)===motion.durationMs,name+' source/loop mismatch');let [x,y,w,h]=v.dest;expect(x>=0&&y>=0&&x+w<=b[2]&&y+h<=b[3],name+' patch outside farm');for(let f of v.frames.filter(f=>f.src)){let [X,Y,W,H]=f.src;expect(W===w&&H===h&&X>=0&&Y>=0&&X+W<=motion.w&&Y+H<=motion.h,name+' patch outside atlas')}}
+ }
+ const {ctx,page,problems}=await openGame(undefined,{classic:false});
+ try{
+  let r=await page.evaluate(async({meta,motion,kinds,seasons})=>{
+   const bad=[],q=(v,m)=>{if(!v)bad.push(m)};await hm.newCampaign(0);closePanel();document.querySelectorAll('.advisorClose').forEach(b=>b.click());setZoom(6);
+   for(let n=0;n<120&&!(stillSheet('campaign-farm-diversity')&&stillSheet('campaign-farms')&&diversityHerdSheet());n++){stillSheet('campaign-farm-diversity');stillSheet('campaign-farms');diversityHerdSheet();await hm.wait(50)}
+   q(farmDiversityReady()&&farmArtReady()&&diversityHerdSheet(),'seasonal art or native grazing patches not loaded');
+   let slots=[];for(let i=0;i<S.p.length;i++){for(let [n,a] of geographicFieldSites(i).entries())slots.push({i,a,seed:i*37+n*19,z:a.z,geo:true});for(let a of provinceScenery(i))if(a.type==='farm'){let z=farmSiteScale(i,a,provinceSceneryScale(i,a)*2.6);if(z>0)slots.push({i,a,seed:i*37,z})}for(let a of regionalSites(i))if(a.kind==='field'||a.kind==='pasture'){let z=farmSiteScale(i,a,sceneRegionScale(i,a)*2.05);if(z>0)slots.push({i,a,seed:i*79+Math.floor(a.x*7),z})}}
+   let counts={},southern=0,midwest=0,animal=0,fields=0;let saved=JSON.stringify(S);
+   for(let {i,a,z,seed,geo} of slots){
+    let kind=farmKind(i,seed),stamp=farmStamp(i,seed),f=farmFootprint(stamp.pic,z),c=geom.centers[i],v=drySettlementSite(i);counts[kind]=(counts[kind]||0)+1;
+    if(kind==='fallow'&&c.y>=620)southern++;if(kind==='corn'&&c.x<=MAPW*.61&&c.y>=240&&c.y<620)midwest++;
+    q(stamp.pic&&stamp.pic===farmPicture(i,seed),'cached picture mismatch '+kind);
+    let shouldLive=['mixed','cattle','goats'].includes(kind);q(!!stamp.life===shouldLive,'crop registered animate '+kind);
+    if(shouldLive)animal++;else fields++;
+    q(f.r<=8.4*z+.0001&&provinceClearance(a,geom.polys[i])>=f.r+.12&&sceneWaterDistance(i,a)>=f.r+.35&&(geo?artRoadDistance(i,a):farmRoadDistance(i,a))>=f.r+.55&&Math.hypot(a.x-v.x,a.y-v.y)>=f.r+2,'changed occupied footprint '+i);
+   }
+   q(kinds.every(k=>counts[k]>0)&&counts.mixed>0&&southern>0&&midwest>0,'not enough regional diversity '+JSON.stringify(counts)+' south '+southern+' midwest '+midwest);
+   q(JSON.stringify(S)===saved,'farm selection mutated campaign');
+   let cv=document.createElement('canvas'),g=cv.getContext('2d',{willReadFrequently:true}),changed=0,views=0;
+   for(let season of seasons)for(let k of kinds)for(let angle of [0,1]){
+    let name=season+'-'+k+'-'+angle,p=stillPic('campaign-farm-diversity',name);q(!!p,'missing picture '+name);
+    let v=motion.variants[name];if(!v){q(!farmLifeFrame(name,1600),'crop animated '+name);continue}
+    let [x,y,w,h]=v.dest;cv.width=p.w;cv.height=p.h;g.drawImage(p.cv,0,0);let baseline=g.getImageData(0,0,p.w,p.h).data;
+    for(let time of [1600,2300,3650]){let frame=farmLifeFrame(name,time);q(!!frame,'no matching livestock frame '+name);if(!frame)continue;g.clearRect(0,0,p.w,p.h);g.drawImage(p.cv,0,0);g.drawImage(frame.im,...frame.src,...frame.dest);let pix=g.getImageData(0,0,p.w,p.h).data,n=0;for(let a=0;a<pix.length;a+=4){let X=a/4%p.w,Y=Math.floor(a/4/p.w),d=Math.max(...[0,1,2,3].map(k=>Math.abs(pix[a+k]-baseline[a+k])));if(d>25)n++;if(d&&(X<x||X>=x+w||Y<y||Y>=y+h))q(false,'outside declared patch '+name);if(pix[a+3]!==baseline[a+3])q(false,'alpha changed '+name)}q(n>15,'no visible grazing change '+name);changed+=n;views++}
+   }
+   let t=performance.now();for(let n=0;n<30;n++)for(let a of slots.slice(0,12))drawFarmstead(g,a.i,30,30,a.z,a.seed);let ms=(performance.now()-t)/30;q(ms<4,'new farm stamp budget '+ms);
+   return {bad:[...new Set(bad)],counts,southern,midwest,animal,fields,changed,views,ms};
+  },{meta,motion,kinds,seasons});expect(!problems.length,problems.join(' | '));expect(!r.bad.length,r.bad.slice(0,12).join(' | '));return JSON.stringify(r.counts)+'; '+r.southern+' southern fallow, '+r.midwest+' midwest corn; '+r.views+' matching animated composites, '+r.changed+' changed animal pixels; '+r.ms.toFixed(2)+' ms/12 stamps; '+bytes+' B';
+ }finally{await ctx.close()}
+});
+
 // Feature ticket 7: real road routes, persisted dispatch/arrivals and normal field engagements.
 check('province specialties', async () => {
   const { ctx, page, problems } = await openGame();

@@ -9029,7 +9029,7 @@ function settlementGardens(i){if(mapZoom<4||mapDetailMode==='clean')return;let p
 function routeChevrons(points){if(mapZoom<2||!points||points.length<2)return;ctx.save();ctx.strokeStyle='#f6e3af';ctx.lineWidth=.8*mapIconScale();let z=mapIconScale();for(let j=1;j<points.length;j++){let a=points[j-1],b=points[j],dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy);if(len<3)continue;ctx.save();ctx.translate((a.x+b.x)/2,(a.y+b.y)/2);ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(-3*z,-2*z);ctx.lineTo(1*z,0);ctx.lineTo(-3*z,2*z);ctx.stroke();ctx.restore()}ctx.restore()}
 function mapScaleBar(){let el=document.getElementById('mapScaleBar');if(el){el.hidden=mapZoom<1.7;el.textContent=mapZoom<3?'REGIONAL VIEW':mapZoom<6?'PROVINCE VIEW':'LOCAL VIEW'}}
 let mapFrameCache=null;let frameBounds=null,zoomFrame=0;const provinceBounds=geom.polys.map(p=>({x0:Math.min(...p.map(q=>q.x)),y0:Math.min(...p.map(q=>q.y)),x1:Math.max(...p.map(q=>q.x)),y1:Math.max(...p.map(q=>q.y))}));function inView(i){let a=provinceBounds[i],b=frameBounds;return !b||!a||a.x1>=b.x0&&a.x0<=b.x1&&a.y1>=b.y0&&a.y0<=b.y1}function viewBounds(){if(mapZoom<3)return null;let r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect();if(!r.width||!r.height)return null;let pad=28;return {x0:(w.left-r.left)/r.width*MAPW-pad,y0:(w.top-r.top)/r.height*MAPH-pad,x1:((w.right??w.left+w.width)-r.left)/r.width*MAPW+pad,y1:((w.bottom??w.top+w.height)-r.top)/r.height*MAPH+pad}}function queueMapDraw(){if(typeof requestAnimationFrame!=='function'){draw();return}if(zoomFrame)return;zoomFrame=requestAnimationFrame(()=>{zoomFrame=0;if(!gesture)draw()})}
-function mapLandKey(){return [rasterScale,mapZoom>=4.5?'live-relief':'overview',mapZoom>=10?3:mapZoom>=6?2:mapZoom>=3?1:0,mapMode,mapDetailMode,S.turn%4,mapZoom>=3&&farmArtReady()?1:0,S.p.map(p=>p.owner+':'+p.terrain+':'+p.b.join(',')).join('|')].join(';')}
+function mapLandKey(){return [rasterScale,mapZoom>=4.5?'live-relief':'overview',mapZoom>=10?3:mapZoom>=6?2:mapZoom>=3?1:0,mapMode,mapDetailMode,S.turn%4,mapZoom>=3?(farmArtReady()?1:0)+(farmDiversityReady()?2:0):0,S.p.map(p=>p.owner+':'+p.terrain+':'+p.b.join(',')).join('|')].join(';')}
 let ridgeNetwork=null;
 function geographicRidges(){if(ridgeNetwork)return ridgeNetwork;let tracks=[[[310,95],[243,140],[185,222],[133,310],[113,388],[95,482],[111,570],[138,650],[196,730],[270,807],[343,880]],[[369,356],[399,399],[405,438],[422,477],[441,526]],[[352,790],[415,818],[474,841]],[[126,891],[149,899],[175,904],[196,905]]],out=[];for(let track of tracks){for(let i=1;i<track.length;i++){let a=track[i-1],b=track[i],len=Math.hypot(b[0]-a[0],b[1]-a[1]),steps=Math.ceil(len/8.5);for(let k=0;k<steps;k++){let t=k/steps,x=a[0]+(b[0]-a[0])*t+(jx(i,k)-.5)*12,y=a[1]+(b[1]-a[1])*t+(jx(k,i)-.5)*8;let id=geom.polys.findIndex(p=>pointInPoly(x,y,p));if(id<0||Math.hypot(x-geom.centers[id].x,y-geom.centers[id].y)<10)continue;out.push({x,y,id,z:.36+jx(i*37+k,91)*.26})}}}return ridgeNetwork=out}
 // Campaign relief uses real XYZ vertices, projected into the existing touch-safe map.
@@ -9329,8 +9329,25 @@ function paintFarmParcel(g,points,crop,seed,season,detail=true,edge='fence'){
 // Same map sites/clearances as before: draw only a bounded picture, never live 3D, and keep
 // the barn upright rather than rotating its roof with the old flat field rows.
 function farmArtReady(){return stillSheets.get('campaign-farms')?.ready===true}
+function farmDiversityReady(){return stillSheets.get('campaign-farm-diversity')?.ready===true}
 function farmSeason(i){return climateAt(i)==='tundra'||landscapeSeason()===3?'snow':landscapeSeason()===2?'autumn':'green'}
-function farmPicture(i,seed){return stillPic('campaign-farms',farmSeason(i)+'-'+(seed&1))}
+// Seeded farming NAMES describe art only. No production, ownership or farm locations change.
+// Southern cleared plots and goat pastures, fertile west-central maize, river gardens, and mixed barns remain interspersed.
+function farmKind(i,seed){
+ let p=S.p[i],c=geom.centers[i],v=jx(seed,i+813),climate=climateAt(i);
+ if(climate==='tundra'||climate==='ashland')return v<.28?'fallow':v<.55?'goats':v<.77?'cattle':'mixed';
+ if(c.y>=620)return v<.29?'fallow':v<.50?'goats':v<.68?'cattle':v<.78?'garden':v<.86?'wheat':'mixed';
+ if(p.terrain==='mountain'||p.terrain==='forest')return v<.38?'goats':v<.60?'cattle':v<.74?'fallow':v<.85?'garden':'mixed';
+ if(c.x<=MAPW*.61&&c.y>=240&&c.y<620&&climate!=='drylands')return v<.32?'corn':v<.50?'wheat':v<.63?'cattle':v<.76?'garden':v<.86?'goats':'mixed';
+ if(p.terrain==='river')return v<.27?'garden':v<.45?'wheat':v<.65?'cattle':v<.77?'corn':v<.87?'goats':'mixed';
+ return v<.23?'wheat':v<.41?'cattle':v<.57?'fallow':v<.71?'goats':v<.83?'garden':'mixed';
+}
+function farmStamp(i,seed){
+ let season=farmSeason(i),kind=farmKind(i,seed),old=season+'-'+(seed&1);
+ if(kind!=='mixed'){let id=season+'-'+kind+'-'+(seed&1),pic=stillPic('campaign-farm-diversity',id);if(pic)return {pic,life:kind==='cattle'||kind==='goats'?id:null}}
+ return {pic:stillPic('campaign-farms',old),life:old};
+}
+function farmPicture(i,seed){return farmStamp(i,seed).pic}
 function farmFootprint(pic,scale){let a=pic?pic.h/pic.w:.68,w=Math.min(13.2,10/a)*scale;return {w,h:w*a,r:Math.hypot(w,w*a)/2}}
 function farmFallback(g,season){
  // A small paint-only stand-in also reads barn and livestock if the still cannot load.
@@ -9344,8 +9361,8 @@ function farmFallback(g,season){
  g.restore();
 }
 function drawFarmstead(g,i,x,y,scale,seed){
- if(!(scale>0))return false;let pic=farmPicture(i,seed),f=farmFootprint(pic,scale);
- if(pic){mapLifeFarm(g,farmSeason(i)+'-'+(seed&1),x-f.w/2,y-f.h/2,f.w/pic.w,seed);g.drawImage(pic.cv,x-f.w/2,y-f.h/2,f.w,f.h);return true}
+ if(!(scale>0))return false;let stamp=farmStamp(i,seed),pic=stamp.pic,f=farmFootprint(pic,scale);
+ if(pic){if(stamp.life)mapLifeFarm(g,stamp.life,x-f.w/2,y-f.h/2,f.w/pic.w,seed);g.drawImage(pic.cv,x-f.w/2,y-f.h/2,f.w,f.h);return true}
  g.save();g.translate(x,y);g.scale(scale,scale);farmFallback(g,farmSeason(i));g.restore();return false
 }
 // Existing regional/province farm slots have different scale units. Bound the
@@ -9572,7 +9589,7 @@ function paintLandUnder(){drawSea();if(!startupOverview){drawNaturalOcean();draw
  if(!startupOverview){drawRegionalRelief();drawGroundRoll();drawGroundTexture();drawLandWash();drawRiverValleys();if(mapZoom<4.5)geographicFields()}}
 function paintLandOver(){if(startupOverview){reliefWoodlands(false,true);drawMetalMassif();drawAshborneWesternRidge();drawAshborneVolcano()}else{if(mapZoom<4.5){drawGeographicLakes();naturalCoastalDetail();drawNaturalOutcrops();reliefWoodlands();drawGeographicRidges();drawMetalMassif();drawAshborneWesternRidge();drawAshborneVolcano()}drawHighlandPasses()}}
 function mapGeoKey(){return [rasterScale,c.width,c.height,mapZoom>=4.5?'live-relief':'overview',mapZoom>=10?3:mapZoom>=6?2:mapZoom>=3?1:0,mapMode,mapDetailMode,startupOverview?1:0].join(';')}
-function landKeys(){let season=landscapeSeason(),terrain=S.p.map(p=>p.terrain).join(',');return {under:season+';'+terrain+';'+(mapZoom>=3&&mapZoom<4.5&&!startupOverview?(farmArtReady()?1:0)+';'+S.p.map(p=>p.b[1]||0).join(','):''),over:season+';'+terrain+';'+S.p.map(p=>p.b.join(',')).join('|')}}
+function landKeys(){let season=landscapeSeason(),terrain=S.p.map(p=>p.terrain).join(',');return {under:season+';'+terrain+';'+(mapZoom>=3&&mapZoom<4.5&&!startupOverview?((farmArtReady()?1:0)+(farmDiversityReady()?2:0))+';'+S.p.map(p=>p.b[1]||0).join(','):''),over:season+';'+terrain+';'+S.p.map(p=>p.b.join(',')).join('|')}}
 function paintLandLayer(old,paint,key){let layer=old?.canvas||document.createElement('canvas');layer.width=c.width;layer.height=c.height;let g=layer.getContext('2d'),keep=ctx;ctx=g;ctx.setTransform(rasterScale,0,0,rasterScale,0,0);ctx.imageSmoothingEnabled=true;try{paint()}finally{ctx=keep}return {key,geo:mapGeoKey(),canvas:layer}}
 function scheduleLandRefresh(){if(landRefresh)return;let run=()=>{landRefresh=null;if(S.tactical||marchAnimation||heroJourney){scheduleLandRefresh();return}let k=landKeys();if(landUnder?.key===k.under&&landOver?.key===k.over)return;landForce=true;try{draw()}finally{landForce=false}};landRefresh=typeof requestIdleCallback==='function'?requestIdleCallback(run,{timeout:1500}):setTimeout(run,300)}
 function drawStaticLandscape(){
@@ -10006,6 +10023,11 @@ function mapLifeOn(){return mapLifeWanted&&mapZoom>=MAP_LIFE.zoom&&!startupOverv
 const HERD={dir:'./assets/campaign-life/livestock',v:'c1d7bd7a',most:14};let herd=null;
 function herdSheet(){if(herd)return herd.ready?herd:null;if(typeof Image==='undefined'||typeof fetch==='undefined')return null;herd={ready:false,im:new Image(),j:null};let h=herd,ok=()=>{h.ready=!!(h.j&&h.im.complete&&h.im.naturalWidth)};h.im.onload=ok;h.im.src=HERD.dir+'.webp?v='+HERD.v;fetch(HERD.dir+'.json?v='+HERD.v).then(q=>q.json()).then(j=>{h.j=j;ok()}).catch(()=>{});return null}
 function herdFrame(kind,ms){let v=herd?.ready&&herd.j.variants[kind];if(!v)return null;let t=ms%herd.j.durationMs;for(let f of v.frames){if(t<f.ms)return f.src?{src:f.src,dest:v.dest}:null;t-=f.ms}return null}
+// Separate matching native animal-only patches; crop fields never register an animated farm.
+let diversityHerd=null;
+function diversityHerdSheet(){if(diversityHerd)return diversityHerd.ready?diversityHerd:null;if(typeof Image==='undefined'||typeof fetch==='undefined')return null;diversityHerd={ready:false,im:new Image(),j:null};let h=diversityHerd,ok=()=>{h.ready=!!(h.j&&h.im.complete&&h.im.naturalWidth)},dir='./assets/campaign-life/farm-diversity-motion',v='?v='+hmStill.v;h.im.onload=ok;h.im.src=dir+'.webp'+v;fetch(dir+'.json'+v).then(q=>q.json()).then(j=>{h.j=j;ok()}).catch(()=>{});return null}
+function farmLifeFrame(kind,ms){if(/-(?:cattle|goats)-/.test(kind)){let h=diversityHerdSheet(),v=h?.j.variants[kind];if(!v)return null;let t=ms%h.j.durationMs;for(let f of v.frames){if(t<f.ms)return f.src?{im:h.im,src:f.src,dest:v.dest}:null;t-=f.ms}return null}let h=herdSheet(),f=h&&herdFrame(kind,ms);return f?{...f,im:h.im}:null}
+
 function mapLifeFarm(g,kind,x,y,k,seed){if(!mapLife.on||g!==ctx||mapLife.farms.length>=60||!mapLife.base||!g.getTransform)return;mapLife.farms.push({kind,m:mapLife.base.multiply(g.getTransform()),x,y,k,seed})}
 // Market stalls by every town and castle with a Market Square: one for each level, three at most, where there is dry ground clear of the roads.
 const marketSpots=new Map();
@@ -10037,7 +10059,7 @@ function mapLifeDraw(){let L=mapLife,layer=mapLifeCanvas,g=layer?.getContext('2d
  for(let q of L.smoke)for(let k=0;k<4;k++){let a=(tm*.11+k*.25+q.seed)%1,w=Math.sin(tm*.7+k*1.7+q.seed*9)*2*a;g.fillStyle='rgba(226,224,208,'+(.34*Math.min(1,a*5)*(1-a)).toFixed(3)+')';g.beginPath();g.ellipse(q.x+(a*9+w)*q.z,q.y-a*21*q.z,(1.5+a*3.6)*q.z,(1.2+a*2.6)*q.z,0,0,6.3);g.fill()}
  for(let q of L.mills){g.save();g.translate(q.x,q.y);g.scale(q.k,q.k);g.rotate(tm*(q.wheel?.9:.62+q.seed*.3)+q.seed*6);for(let a=0;a<4;a++){g.rotate(Math.PI/2);g.strokeStyle='#5d4a35';g.lineWidth=.7;g.beginPath();g.moveTo(0,0);g.lineTo(6.6,0);g.stroke();g.fillStyle='#e9dfc4';g.fillRect(1.8,-.2,4.6,1.9);g.strokeStyle='#a18a63';g.lineWidth=.3;g.strokeRect(1.8,-.2,4.6,1.9)}g.restore()}
  // Animals graze on the farms, and somebody always stands at a stall. Lords in front of them stay in front.
- let hid=(x,y,w,h)=>armyHits.some(q=>Math.abs(q.x-x)<q.w*.5+w*.5&&y>q.y-q.h*.6&&y-h<q.y+q.h*.72);if(mapZoom>=4&&L.farms.length&&herdSheet())for(let q of L.farms){let f=herdFrame(q.kind,performance.now()+q.seed*613);if(!f)continue;let c=q.m.transformPoint({x:q.x+(f.dest[0]+f.dest[2]/2)*q.k,y:q.y+(f.dest[1]+f.dest[3])*q.k}),w=f.dest[2]*q.k*q.m.a,hh=f.dest[3]*q.k*q.m.a;if(hid(c.x,c.y,w,hh))continue;g.save();g.transform(q.m.a,q.m.b,q.m.c,q.m.d,q.m.e,q.m.f);g.drawImage(herd.im,...f.src,q.x+f.dest[0]*q.k,q.y+f.dest[1]*q.k,f.dest[2]*q.k,f.dest[3]*q.k);g.restore()}
+ let hid=(x,y,w,h)=>armyHits.some(q=>Math.abs(q.x-x)<q.w*.5+w*.5&&y>q.y-q.h*.6&&y-h<q.y+q.h*.72);if(mapZoom>=4&&L.farms.length)for(let q of L.farms){let f=farmLifeFrame(q.kind,performance.now()+q.seed*613);if(!f)continue;let c=q.m.transformPoint({x:q.x+(f.dest[0]+f.dest[2]/2)*q.k,y:q.y+(f.dest[1]+f.dest[3])*q.k}),w=f.dest[2]*q.k*q.m.a,hh=f.dest[3]*q.k*q.m.a;if(hid(c.x,c.y,w,hh))continue;g.save();g.transform(q.m.a,q.m.b,q.m.c,q.m.d,q.m.e,q.m.f);g.drawImage(f.im,...f.src,q.x+f.dest[0]*q.k,q.y+f.dest[1]*q.k,f.dest[2]*q.k,f.dest[3]*q.k);g.restore()}
  for(let q of L.stalls)for(let k=0;k<2;k++){let seed=mapLifeHash(q.i*5+k,q.x),slow=tm*.05+seed*7,part=slow%1,out=Math.floor(slow)%3===2,side=k?1:-1,x=q.x+side*MARKET.wide*q.z*(.34+seed*.2),y=q.y+q.z*(2.5+k*1.6),h=MARKET.man*q.z;if(hid(x,y,h*.4,h))continue;mapFolkDraw(g,{x,y,h,kind:[1,4,5,0,2,1][Math.floor(seed*977)%6],cloth:MAP_LIFE.cloth[Math.floor(seed*7919)%6],d:0,still:Math.floor(tm*.7+seed*9)%2,face:side>0?Math.PI*1.15:-Math.PI*.15,alpha:out?Math.max(0,Math.abs(part-.5)*6-2):1})}
  // Townsfolk: each walks one road back and forth, and slips into the town at either end.
  let h=Math.max(9,Math.min(27,5+2.5*mapZoom))*u,pace=mapZoom<4?3.6:mapZoom<6.5?2.7:2,folk=[];for(let {e,k,h:seed} of L.walk){let rest=5+seed*9,trip=e.len/pace+rest,at=(tm+seed*997+k*trip*.8)%(trip*2),back=at>=trip,d=Math.max(0,(at%trip)-rest)*pace;if(d<=0)continue;if(back)d=e.len-d;let edge=Math.min(d,e.len-d),alpha=Math.min(1,(edge-3)/4);if(alpha<=0)continue;let m=1;while(m<e.at.length-1&&e.at[m]<d)m++;let a=e.pts[m-1],b=e.pts[m],f=(d-e.at[m-1])/Math.max(.001,e.at[m]-e.at[m-1]),x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f;if(x<x0-4||x>x1+4||y<y0-4||y>y1+8)continue;
