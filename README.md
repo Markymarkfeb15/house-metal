@@ -54,12 +54,15 @@ The Armory makes gear that changes how a troop type fights (`TROOP_GEAR` and `GE
 - The best Armory says how many types may have gear, one for each level and all seven at VI. If it is lost, the types armed last put theirs away until it is back.
 - A piece costs twice what that troop costs and is ready next season. Handing gear in is free and frees the place.
 - Rivals arm the type they have most of, one that likes to attack leaning to the first piece of a pair. The attack and defense cards say what the enemy carries. Outlaws have none.
+- Each piece shows in battle, on the march and in the victory scene (sheets `troop-<name>-a-1` to `-b-2`: a for the first piece of a pair, b for the second, then the armor tier). In the models a node called `GearA ...` or `GearB ...` shows only with its piece, and `NoGear...` parts make room for one.
 - In a mirror battle a side with one piece for three of its eight troops ends with about a tenth more health than the other.
 
 ## Castle defenses
 
 - A **spiked ditch** or a **moat** along the whole front (`RT_BELT`): attackers cross slowly, stakes wound them for each metre (horses twice as much), and in the water they can't hide from arrows. Behind a moat the bank is soft, so ladders take longer to set up and are pushed over sooner. A ram or a siege tower stops at the edge until its crew has filled a crossing, sooner with troops beside it; then everyone can use it. In snow the moat is frozen and stops nobody.
 - A **second gate** takes the place of the first when that falls or is opened from the inside, nearly as strong, and gives the attackers a little more time.
+- Built on the settlement screen (`CASTLE_WORKS`), one at a time and not during a siege: the ditch 180 G and one season (castle level 2), the moat 450 G and two seasons (level 3, 330 G in place of a ditch), the second gate 320 G and two seasons (level 3). Finished works stay when the castle changes hands. Rivals order one when they hold 1,100 G, at most every six seasons, at a castle on a hostile border first; between rivals the works count as a small factor for the defenders.
+- The pictures come from the models `ditch-stakes`, `moat-edge`, `crossing` and `gate-inner-*` (still sheet `field-belt`); the second gate is painted into the wall's face once the first has fallen.
 - In sixty mixed sieges of a level 3 castle the attackers won 39 without them, 31 against a ditch and 26 against a moat.
 
 ## Castle walls, victory scene, living map and minimap
