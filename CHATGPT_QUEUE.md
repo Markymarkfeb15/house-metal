@@ -9,14 +9,23 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: WAITING
+## Status: READY
 
-Boiling oil is in main as v0.118.0, with oil ticket 2's models. There is nothing to start until Mark picks the next ideas. This file will say READY with the exact job then.
+Mark picked troop gear and castle defenses. The plan is [GEAR_AND_DEFENSES.md](GEAR_AND_DEFENSES.md). Do these one after the other, each as its own pull request into `gear-defenses`:
+
+1. **Gear ticket 6:** building the defenses on the campaign (branch `gear-06-castle-works`)
+2. **Gear ticket 7:** models for the ditch, the moat, the crossings and the second gate (branch `gear-07-defense-models`)
+3. **Gear ticket 2:** the fourteen pieces of gear on your seven troop models (branch `gear-02-models`)
+
+Instruction to follow: "Open GEAR_AND_DEFENSES.md on main of Markymarkfeb15/house-metal and do gear ticket 6, then 7, then 2."
+
+Gear ticket 3 (the Armory's gear screen) comes after Claude's ticket 1; this file will say when.
 
 ---
 
 ## Done
 
+- Dec 25: new plan "Troop gear and castle defenses" (GEAR_AND_DEFENSES.md), from Mark's pick that evening. Eight tickets, four each. Gear tickets 6, 7 and 2 are READY. Claude builds the rules meanwhile.
 - Dec 25: oil ticket 2 (PR 153, cauldron, gallery and hand kettle) merged into `boiling-oil` with no change needed. Claude baked the three and put them into the sieges. Everything is in main as v0.118.0 (PR 154, merged on Mark's word).
 - Dec 25: new plan "Boiling oil" (BOILING_OIL.md), from Mark's pick that evening. Oil ticket 2 is READY. Claude builds the rules meanwhile.
 - Dec 25: feature ticket 9 (PR 151, goal signs and lessons) and the farm art (PR 150, barns, cattle and sheep) merged into `new-features`. Claude changed two small things: farms keep off the small roads, and one check now expects "Your troops remember losing". Everything is in main as v0.117.0 (PR 152, merged on Mark's word).
