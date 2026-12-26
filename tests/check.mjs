@@ -5773,7 +5773,7 @@ check('province specialties', async () => {
 check('specialty badge and card', async () => {
   const { ctx, page, problems } = await openGame();
   try {
-    await page.evaluate(async () => { await hm.newCampaign(0); document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.querySelectorAll('.advisorClose').forEach(b => b.click()) });
+    await page.evaluate(async () => { await hm.newCampaign(0); document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.querySelectorAll('.advisorClose').forEach(b => b.click()); for (let k = 0; k < 200 && !stillSheet('campaign-specialties'); k++) await hm.wait(40) });
     const at = (i, z) => page.evaluate(async ([i, z]) => { closePanel(); setZoom(z); let v = specialtySite(i); scrollMapTo(v.x, v.y); await hm.wait(250); draw(); let h = specialtyHits.find(h => h.i === i), r = c.getBoundingClientRect(); return h && { x: r.left + h.x / MAPW * r.width, y: r.top + h.y / MAPH * r.height, r: h.r / MAPW * r.width, n: specialtyHits.length } }, [i, z]);
     expect(!(await at(2, 1)), 'badges cover the whole-realm view');
     for (const z of [1.8, 2.6, 5, 12]) { let h = await at(107, z); expect(h, 'no badge at zoom ' + z); expect(h.r >= 8.5 && h.r <= 16, 'badge radius ' + h.r + ' at zoom ' + z) }
@@ -5786,6 +5786,7 @@ check('specialty badge and card', async () => {
     await saveShot(page, 'specialty-card-off.png', problems);
     await page.click('#specialtyGo'); expect(await page.evaluate(() => sel === 107 && !document.getElementById('specialtyDialog').open), 'the province button');
     h = await at(2, 5); await saveShot(page, 'specialty-near.png', problems); await page.evaluate(() => openSpecialty(2)); expect(/Working for you/.test(await page.locator('#specialtyCard').innerText()), 'own card'); await saveShot(page, 'specialty-card.png', problems); await page.evaluate(() => closeDialog('specialtyDialog'));
+    await at(14, 7); await saveShot(page, 'specialty-close.png', problems); h = await at(2, 5);
     // With a march order in hand only the badge itself counts; a figure nearer to the finger always wins; the card never moves an army.
     const order = await page.evaluate(([x, y, r]) => { let a = S.armies.find(a => a.owner === 0); sel = a.loc; selectedArmy = a.id; march = true; let k = c.getBoundingClientRect(), u = MAPW / k.width, on = specialtyTapped(x, y), off = specialtyTapped(x + r + 4, y); march = false; selectedArmy = null; let free = specialtyTapped(x + r + 4, y), figure = { x: (x + r + 4 - k.left) * u, y: (y - k.top) * u }; return { on, off, free, near: specialtyTapped(x + r + 4, y, [figure]) } }, [h.x, h.y, h.r]);
     expect(order.on === 2 && order.off === -1 && order.free === 2 && order.near === -1, 'tap rules ' + JSON.stringify(order));
