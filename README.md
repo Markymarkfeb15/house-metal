@@ -2,6 +2,11 @@
 
 The game is `index.html`. Its pictures are separate `.webp` files in `assets/art/`, named after their contents; add new art there rather than embedding it in the page.
 
+
+## Province specialties and focus
+
+Each territory has one land specialty. Its map badge and the Settlement badge open the same card, showing the exact bonus, who receives it, and whether it works or why not. Working iron mines and horse pastures explain their castle's recruitment and Armory effects right on the relevant cards and in hold-to-explain help. The paid Province focus is separate and stacks with these bonuses. Orrin points out the first working specialty you own once, including on existing saves.
+
 ## Battle plans and regiments
 
 Every regiment is a persistent fighter with its own type, current/max health and experience. Regiments keep their identity when assigned, transferred or healed; a destroyed regiment is removed. Older saves migrate to the regiment-only roster, including battles already in progress.
@@ -162,7 +167,8 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - battle plan roles: a 'take' job becomes the planner's assault on that square, a reserve waits in place until its round and then takes its plan's job, fallback rules pull a regiment back (once in the log) and 'hold to the last' never does, and the lord commands
 - recruiting and pay by regiment: three orders (including a Stables bonus) produce three full-health regiments, legacy queued orders still train, rival orders use the same helpers, and wounds reduce upkeep and rations in proportion to current regiment health
 - lord regiment cap and whole-regiment movement: limits follow Leadership and officer rank; assignment, reserves, and queued transfers retain each regiment’s identity, health and XP.
-- max health by troop type: seven different numbers, shown on the recruit cards, same pay and food as before for a whole troop, rivals too; a blow takes the same health whatever the most is; an old save with a real-time battle under way, a troop in training and a prisoner moves to the new numbers once and keeps wounds, lords and pay
+- max health by troop type: seven different numbers, shown on the recruit cards, same pay and food as before for a whole troop, rivals too; a blow takes the same health whatever the most is; the troop rows keep text clear of the portrait at 360, 393 and 430 wide and show whole health; an old save with a real-time battle under way, a troop in training and a prisoner moves to the new numbers once and keeps wounds, lords and pay
+- drag troops between garrison and army: real touches on a 393-wide phone; holding a troop or pulling him sideways picks him up, a swipe still scrolls, the page follows at the edges, a full army shows its notice, and the mouse, Assign and Return work
 - regiment seasonal healing: supplied friendly field and stationed regiments heal 20 HP (40 at castles), capped at max health; no healing while besieged, hostile or unsupplied; destroyed IDs stay gone, and defeated player and rival lords with no survivors get one half-health house regiment.
 - army strength from regiments: 40 army-power comparisons across a seeded 20-season campaign have a mean deviation at most 1% and individual deviation at most 5% from the pooled reference; verify exact individual XP strength and most-wounded-first auto-resolve and garrison losses.
 - regiment auto-resolve entry points: campaign capture creates new local defenders, and field auto-resolve preserves surviving regiment IDs while removing the weakest regiment.

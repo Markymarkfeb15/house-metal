@@ -241,7 +241,7 @@ check('new campaign native troops and cleanup', async()=>{
     try{for(let h of PLAYABLE_HOUSES){await hm.newCampaign(h);let label=canonicalHouseNames[h],mine=S.armies.filter(a=>a.owner===0),rivals=S.armies.filter(a=>a.owner>0&&a.owner<NEUTRAL),prior=imports;
       q(S.playerHouse===h&&S.turn===0&&S.regimentSchema===2&&!legacyBoot,label+' did not start as native roster');
       q(mine.length===4,label+' missing player lord armies');q(rivals.length===56,label+' missing rival lord armies: '+rivals.length);
-      let economy={0:[280,104],10:[239,55],11:[94,56],12:[204,107],13:[178,-4],14:[122,94]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
+      let economy={0:[280,104],10:[239,55],11:[94,56],12:[242,107],13:[178,-4],14:[122,94]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
       // The fingerprint was taken when every troop's most was 100 health, so the roster is read back on that scale.
       const old=rs=>rs.map(r=>({...r,hp:Math.round(regimentWeight(r)*1e6)/1e6*100/unitSize[r.type],maxHp:Math.round(r.maxHp/TROOP_HEALTH[r.type]*1e6)/1e4}));
       if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>old(p.regiments)),S.armies.map(a=>[a.id,old(a.regiments)])]);
@@ -3675,7 +3675,7 @@ check('regiment recruitment bonuses', async () => {
     await hm.newCampaign(0);
     let bad=[],check=(ok,msg)=>{if(!ok)bad.push(msg)},cap=playerCapital(),p=S.p[cap],t=territoryOf(cap),g=governorFor(cap)||governorById(t.seat)||governorCreate(t,cap,0);
     if(g){g.owner=0;g.home=cap;g.status='candidate'};p.b=[6,1,1,3,1,1,1,1];p.resource='';p.branch='';p.specialization='';p.raidUntil=0;p.training=[];S.gold=100000;
-    let member=t.members.find(i=>i!==cap);if(member!==undefined)S.p[member].owner=NEUTRAL;
+    let member=t.members.find(i=>i!==cap);if(member!==undefined)S.p[member].owner=NEUTRAL;SPECIALTY_RULES.foot=SPECIALTY_RULES.horse=0;/* specialties have their own check */
     let hp=k=>recruitRegimentSpec(p,k).maxHp,base=unitNames.map((_,k)=>hp(k));
     const one=(label,k,set,unset,expected)=>{let before=hp(k);set();let after=hp(k),r=recruitRegimentSpec(p,k),job=recruitHealthOrder(r,1),holder=regimentEmpty();completeRecruitOrder(holder,job);let actual=regimentsOf(holder);
       check(after===Math.round(recruitHealth(k,weightFromHealth(before,k)+expected)),label+' max HP '+before+' → '+after);
@@ -4167,7 +4167,7 @@ check('recruiting and pay by regiment', async () => {
   return 'three Cavalry orders '+res.amounts.join('/')+' soldiers, '+res.sizes.join('/')+' max HP';
 });
 
-// ---------- Backlog #23. Every troop type has its own max health ----------
+// ---------- Backlog #24. Every troop type has its own max health ----------
 check('max health by troop type', async () => {
   const { ctx, page, problems } = await openGame({}, { classic: false });
   const res = await page.evaluate(async () => {
@@ -4212,12 +4212,67 @@ check('max health by troop type', async () => {
     q(!hm.regimentProblems().length,hm.regimentProblems().slice(0,3).join(', '));S.tactical=null;for(let d of document.querySelectorAll('dialog[open]'))d.close();
     sel=playerCapital();S.gold=5000;S.p[sel].training=[];S.p[sel].b=S.p[sel].b.map((n,k)=>k===3?4:k<7?Math.max(n,2):n);return {bad};
   },{man:res.man,hero:res.hero,pay:res.pay});
+  // The Choose troops screen on phones (Mark's screenshot, Dec 25): no text on top of a portrait, and only whole health.
+  for(const width of [360,393,430]){await later.page.setViewportSize({width,height:852});
+    const row=await later.page.evaluate(async()=>{let bad=[],lord=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),home=S.p[lord.loc],hide=document.getElementById('hideOrrin')||document.head.appendChild(Object.assign(document.createElement('style'),{id:'hideOrrin',textContent:'#advisorCard,#advisorFeatureDrawer,#advisorStrip{display:none!important}'}));
+      clearRegimentRoster(lord);clearRegimentRoster(home);for(let [h,k,f] of [[lord,0,1],[lord,3,.5],[home,2,.375],[home,5,.004]])regimentAdd(h,k,TROOP_HEALTH[k],TROOP_HEALTH[k]*f,0);home.owner=0;home.occupiedUntil=0;openRetinue('Mark');await hm.wait(350);
+      let cards=[...document.querySelectorAll('#panel .campaignRegimentCard,#drawerExtra .campaignRegimentCard')];if(cards.length!==4)bad.push(cards.length+' troop rows');
+      const look=(cards,where)=>{for(let card of cards){let img=card.querySelector('img').getBoundingClientRect(),box=card.getBoundingClientRect();for(let e of card.querySelectorAll('strong,.regimentHP span,.regimentHealthBar')){let r=e.getBoundingClientRect();if(r.width&&r.left<img.right+2)bad.push(where+': '+(e.textContent||'the health bar')+' starts '+Math.round(img.right-r.left)+' px inside the portrait');if(r.right>box.right+1)bad.push(where+': '+(e.textContent||'the health bar')+' runs out of the row')}
+        let hp=card.querySelector('.regimentHP span').textContent;if(!/^[1-9][0-9,]* \/ [1-9][0-9,]* HP$/.test(hp))bad.push(where+': health reads '+hp)}};
+      look(cards,'Choose troops');cards[0]?.scrollIntoView({block:'center'});await hm.wait(150);window.hmLook=look;window.hmBad=bad;return bad});
+    again.bad.push(...row.map(m=>width+' px, '+m));if(width===393)await saveShot(later.page,'choose-troops.png',later.problems);
+    const other=await later.page.evaluate(async()=>{hmBad.length=0;let lord=S.armies.find(a=>a.owner===0&&a.commander==='Mark');for(let tab of ['CastleLegions','Army']){sel=lord.loc;selectedArmy=lord.id;openPanel(tab);await hm.wait(300);hmLook([...document.querySelectorAll('.campaignRegimentCard')].filter(e=>e.getBoundingClientRect().width),tab)}return hmBad});
+    again.bad.push(...other.map(m=>width+' px, '+m))}
+  await later.page.setViewportSize({width:430,height:900});
   await later.page.evaluate(async()=>{let hide=document.createElement('style');hide.textContent='#advisorCard,#advisorFeatureDrawer,#advisorStrip{display:none!important}';document.head.append(hide);render();openPanel('Settlement');await hm.wait(300);let c=document.querySelector('.recruitmentRoster');c?.scrollIntoView({block:'start'});await hm.wait(700)}).catch(e=>again.bad.push('recruit screen: '+e.message));
   await saveShot(later.page,'troop-health-recruit.png',later.problems);
   await later.page.evaluate(async()=>{let c=[...document.querySelectorAll('.recruitmentRoster .recruitmentRow')].at(3);c?.scrollIntoView({block:'start'});await hm.wait(500)});
   await saveShot(later.page,'troop-health-recruit-2.png',later.problems);
   await later.ctx.close();expect(!later.problems.length,later.problems.join(' | '));expect(!again.bad.length,again.bad.join(' | '));
   return 'seven types, upkeep as before, old save and battle carried over';
+});
+
+// ---------- Backlog #24. Drag a troop between the garrison and a lord's army (Mark, Dec 25), with real touches ----------
+check('drag troops between garrison and army', async () => {
+  const { ctx, page, problems } = await openGame({}, { classic: false }), bad = [], q = (ok, m) => { if (!ok) bad.push(m) };
+  await page.setViewportSize({ width: 393, height: 852 });
+  const cdp = await ctx.newCDPSession(page);await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] }), wait = ms => page.waitForTimeout(ms);
+  const glide = async (a, b, n = 8, ms = 16) => { for (let k = 1; k <= n; k++) { await touch('touchMove', a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n); await wait(ms) } };
+  await page.evaluate(async () => {
+    await hm.newCampaign(0);document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '#advisorCard,#advisorFeatureDrawer,#advisorStrip{display:none!important}' }));
+    window.fill = (mine, home) => { let lord = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), p = S.p[lord.loc]; clearRegimentRoster(lord); clearRegimentRoster(p); lord.mp = 2; for (let k of mine) regimentAdd(lord, k); for (let k of home) regimentAdd(p, k); openRetinue('Mark'); document.getElementById('campaignDrawer').scrollTop = 0; return retinueDraft.ids.length };
+    window.mine = () => retinueDraft.ids.length;window.spot = (side, n = 0) => { let el = side === 'lord' || side === 'castle' ? document.querySelectorAll('[data-pocket="' + side + '"] [data-drag-troop]')[n] : document.querySelector(side); el.scrollIntoView({ block: 'nearest' }); let r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: el.dataset?.dragTroop } };
+    window.box = side => { let r = document.querySelector('[data-pocket="' + side + '"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 24 } };
+  });
+  const state = () => page.evaluate(() => ({ n: retinueDraft?.ids.length, ids: retinueDraft?.ids, on: !!troopDrag?.on, busy: !!troopDrag, top: document.getElementById('campaignDrawer').scrollTop, ghosts: document.querySelectorAll('.legionGhost').length, over: document.querySelector('.legionHover')?.dataset.pocket, open: document.querySelector('.legionDrop')?.dataset.pocket, notice: !!document.querySelector('#hmNoticeDialog')?.open }));
+  // 1. Hold a garrison troop, then carry him up to the lord.
+  q(await page.evaluate(() => fill([0], [1, 2])) === 1, 'the army does not start with one troop');await wait(300);
+  let a = await page.evaluate(() => spot('castle', 0)), b = await page.evaluate(() => box('lord'));
+  await touch('touchStart', a.x, a.y);await wait(420);let s = await state();q(s.on && s.ghosts === 1 && s.open === 'lord', 'a held troop is not picked up ' + JSON.stringify(s));
+  await glide(a, b);s = await state();q(s.over === 'lord', 'the army box does not light up');await saveShot(page, 'drag-troop.png', problems);await touch('touchEnd');await wait(120);s = await state();
+  q(s.n === 2 && s.ids.includes(a.id) && !s.busy && !s.ghosts && !s.over && !s.open, 'the held troop did not join the army ' + JSON.stringify(s));
+  // 2. Pull one of the lord's troops sideways and carry him down, with no hold.
+  a = await page.evaluate(() => spot('lord', 0));b = await page.evaluate(() => box('castle'));await touch('touchStart', a.x, a.y);let c = { x: a.x + 30, y: a.y + 2 };await glide(a, c, 3);s = await state();q(s.on, 'a sideways pull does not pick the troop up');await glide(c, b);await touch('touchEnd');await wait(120);s = await state();
+  q(s.n === 1 && !s.ids.includes(a.id), 'the pulled troop did not return to the garrison');
+  // 3. A swipe over the troops scrolls the page and moves nobody.
+  await page.evaluate(() => fill([0], [1, 2, 5, 6, 0, 1, 2, 5]));await wait(200);a = await page.evaluate(() => spot('castle', 0));let from = (await state()).top;await touch('touchStart', a.x, a.y);await glide(a, { x: a.x + 4, y: a.y - 220 }, 10);s = await state();await touch('touchEnd');await wait(300);let after = await state();
+  q(!s.on && after.top > from + 60, 'a swipe over a troop does not scroll the page (' + from + ' to ' + after.top + ')');q(after.n === 1 && !after.busy && !after.ghosts, 'a swipe moved a troop');
+  // 4. The page follows a troop held near the top edge, up to the army box.
+  await page.evaluate(() => { let d = document.getElementById('campaignDrawer'); d.scrollTop = d.scrollHeight });await wait(200);a = await page.evaluate(() => { let l = [...document.querySelectorAll('[data-pocket="castle"] [data-drag-troop]')].at(-1), r = l.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: l.dataset.dragTroop } });from = (await state()).top;
+  await touch('touchStart', a.x, a.y);await wait(420);let edge = { x: a.x, y: await page.evaluate(() => document.querySelector('.drawerTop').getBoundingClientRect().bottom + 20) };await glide(a, edge);
+  for (let k = 0; k < 60 && (await state()).over !== 'lord'; k++) await wait(50);
+  s = await state();q(s.top < from - 100 && s.over === 'lord', 'the page does not follow a troop held at the edge (' + from + ' to ' + s.top + ', over ' + s.over + ')');await touch('touchEnd');await wait(120);s = await state();q(s.ids.includes(a.id), 'the troop carried past the edge did not join');
+  // 5. Dropped on his own box or lifted from a button, nothing happens.
+  await page.evaluate(() => fill([0], [1, 2]));await wait(200);a = await page.evaluate(() => spot('castle', 0));await touch('touchStart', a.x, a.y);await wait(420);await glide(a, { x: a.x + 10, y: a.y + 30 });await touch('touchEnd');await wait(100);s = await state();q(s.n === 1 && !s.ghosts, 'a troop dropped where he came from moved');
+  a = await page.evaluate(() => spot('[data-pocket="castle"] .reserveRow button'));await touch('touchStart', a.x, a.y);await wait(420);s = await state();q(!s.busy, 'holding Assign picks a troop up');await touch('touchEnd');await page.evaluate(() => cancelHelpGesture());
+  // 6. A full army says so, as Assign does.
+  await page.evaluate(() => { let cap = commandRegimentCap('Mark'); fill(Array(cap).fill(0), [0]) });await wait(200);let full = (await state()).n;a = await page.evaluate(() => spot('castle', 0));await touch('touchStart', a.x, a.y);await wait(420);
+  edge = { x: a.x, y: await page.evaluate(() => document.querySelector('.drawerTop').getBoundingClientRect().bottom + 20) };await glide(a, edge);for (let k = 0; k < 60 && (await state()).over !== 'lord'; k++) await wait(50);await touch('touchEnd');await wait(300);s = await state();q(s.n === full && s.notice, 'a full army takes one more, or says nothing ' + JSON.stringify(s));await page.evaluate(() => hm.confirm());
+  // 7. The mouse and the buttons still work.
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });await page.evaluate(() => fill([0], [1, 2]));await wait(200);a = await page.evaluate(() => spot('castle', 1));b = await page.evaluate(() => box('lord'));await page.mouse.move(a.x, a.y);await page.mouse.down();await page.mouse.move(b.x, b.y, { steps: 8 });await page.mouse.up();await wait(100);s = await state();q(s.ids.includes(a.id) && !s.ghosts, 'the mouse does not carry a troop');
+  await page.evaluate(() => document.querySelector('[data-pocket="castle"] .reserveRow button').click());q((await state()).n === 3, 'Assign no longer assigns');
+  await ctx.close();expect(!problems.length, problems.join(' | '));expect(!bad.length, bad.join(' | '));return 'hold and pull, both ways, scrolling left alone, the edge, the limit, mouse and buttons';
 });
 
 // ---------- BP-07. Seasonal healing, permanent losses and recovery retinues ----------
@@ -5295,6 +5350,19 @@ check('still pictures', async () => {
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,8).join(' | '));return ids.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB: 16 castles, 21 towns, scenery, engines, outlaws and officers';
   }finally{await ctx.close()}
 });
+check('province specialty landmark models and stills', async () => {
+  const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery'),still=path.join(root,'assets/battle3d/still'),names=['iron','farmland','horses','trade','mountain'];
+  const hints=[['Mine entrance','Headframe timber'],['Long tithe barn','Windmill sail','Stacked golden sheaf','Hay cart'],['Round horse pen','Stable','Original horse silhouette'],['Merchant guild store','Striped cloth canopy'],['Rocky stronghold escarpment','Highland keep tower']];
+  for(let k=0;k<names.length;k++){let f=path.join(dir,'province-'+names[k]+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);expect(!bad.length,bad.join(' | '));expect(hints[k].every(v=>j.nodes.some(n=>(n.name||'').includes(v))),names[k]+' missing recognizable landmark parts')}
+  const file='campaign-specialties',meta=JSON.parse(fs.readFileSync(path.join(still,file+'.json'))),expected=names.flatMap(n=>[n+'-0',n+'-1']).sort(),bytes=fs.statSync(path.join(still,file+'.webp')).size+fs.statSync(path.join(still,file+'-mask.webp')).size;
+  expect(JSON.stringify(Object.keys(meta.pics).sort())===JSON.stringify(expected),'specialty sheet must have all ten facings');expect(bytes<=200000,'specialty still sheet and mask exceed 200 KB');
+  const {ctx,page,problems}=await openGame();try{const res=await page.evaluate(async({file,expected})=>{
+    await hm.newCampaign(0);for(let k=0;k<200&&!stillSheet(file);k++)await hm.wait(40);
+    const bad=[];if(!stillSheet(file))return ['specialty still sheet did not load'];for(let key of expected){let a=stillPic(file,key,colors[0]),b=stillPic(file,key,colors[1]);if(!a||!b){bad.push(key+' missing');continue}
+      let u=a.cv.getContext('2d').getImageData(0,0,a.w,a.h).data,v=b.cv.getContext('2d').getImageData(0,0,b.w,b.h).data,n=0,solid=0;for(let i=0;i<u.length;i+=4){if(u[i+3]>100){solid++;if(Math.abs(u[i]-v[i])+Math.abs(u[i+1]-v[i+1])+Math.abs(u[i+2]-v[i+2])>8)n++}}
+      if(n<20||n>solid*.30)bad.push(key+' owner tint must change a visible limited area: '+n+'/'+solid);
+    }return bad}, {file,expected});expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));return 'five original static Meshopt landmarks, recognizable model parts, ten facings and owner tints; '+Math.round(bytes/1024)+' KB sheet and mask';}finally{await ctx.close()}
+});
 check('battle figures in a battle', async () => {
   const {ctx,page,problems}=await openGame();const asked=[];page.on('request',r=>{const m=/battle3d\/sheets\/(.+)\.webp/.exec(r.url());if(m)asked.push(m[1])});
   try{
@@ -5777,6 +5845,77 @@ check('campaign barn and livestock farms', async () => {
 });
 
 // Feature ticket 7: real road routes, persisted dispatch/arrivals and normal field engagements.
+check('province specialties', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    const res = await page.evaluate(async () => {
+      let bad = [], q = (ok, msg) => { if (!ok) bad.push(msg) };
+      // One in every territory, on the right land, in campaigns of every age; one for each house at the start.
+      for (let l = 1; l <= FROST_SOUTH_LAYOUT; l++) {
+        S = fresh(0, l); configureCampaignHouse(0); migrate();
+        let list = specialtyProvinces(); q(list.length === territoryGroups.length, 'layout ' + l + ': ' + list.length + ' specialties');
+        for (let t of territoryGroups) q(t.members.filter(i => specialtyOf(i)).length === 1, 'layout ' + l + ': territory ' + S.p[t.seat].name);
+        for (let i of list) { let k = specialtyOf(i), p = S.p[i], land = { iron: 'iron', farmland: 'grain', horses: 'horses' }[k]; q(!land || p.resource === land, p.name + ' has ' + p.resource); if (k === 'mountain') q(isCapital(i) && p.terrain === 'mountain', p.name + ' is no mountain castle') }
+      }
+      await hm.newCampaign(0);
+      for (let i of specialtyProvinces()) { let v = specialtySite(i); q(provinceClearance(v, geom.polys[i]) > 1.2, S.p[i].name + ' badge near the border'); q(sceneWaterDistance(i, v) > 0, S.p[i].name + ' badge in the water') }
+      for (let h = 0; h < NEUTRAL; h++) q(specialtyProvinces().filter(i => S.p[i].owner === h).length === 1, 'House ' + houses[h] + ' starts with ' + specialtyProvinces().filter(i => S.p[i].owner === h).length);
+      // Every bonus, on and off, for the player and for a rival.
+      const rules = { ...SPECIALTY_RULES }, none = { foot: 0, armory: 1, food: 1, grain: 0, horse: 0, income: 1, wagon: 1, defense: 0, siege: 1 };
+      const pair = f => { Object.assign(SPECIALTY_RULES, none); let a = f(); Object.assign(SPECIALTY_RULES, rules); return [a, f()] };
+      const hold = (i, h) => { for (let k of territoryOf(i).members) { S.p[k].owner = h; S.p[k].occupiedUntil = 0 } S.sieges = S.sieges.filter(z => !territoryOf(i).members.includes(z.target)) };
+      for (let h of [0, 3]) {
+        let who = 'house ' + h + ': '; hold(2, h); hold(117, h); hold(157, h); hold(66, h); hold(20, h);
+        let m = S.p[0], hp = pair(() => unitNames.map((_, k) => recruitRegimentSpec(m, k).maxHp)); for (let k of [0, 1, 5, 6]) q(hp[1][k] > hp[0][k], who + 'iron gives ' + unitNames[k] + ' nothing'); for (let k of [2, 3, 4]) q(hp[1][k] === hp[0][k], who + 'iron changes ' + unitNames[k]);
+        let arm = pair(() => [governorBuildCost(m, 4), governorBuildCost(m, 2)]); q(Math.abs(arm[1][0] / arm[0][0] - rules.armory) < .02 && arm[1][1] === arm[0][1], who + 'Armory price ' + arm);
+        let cav = pair(() => [recruitRegimentSpec(S.p[117], 3).maxHp, recruitRegimentSpec(S.p[117], 0).maxHp]); q(cav[1][0] > cav[0][0] && cav[1][1] === cav[0][1], who + 'horses ' + cav); q(recruitDuration(S.p[117], 3) === 1 && recruitDuration(m, 3) === 2, who + 'cavalry time');
+        let gold = p => p.owner ? governorAIGrossIncome(p) : income(p); S.p[157].b[1] = 1; let farm = pair(() => [food(S.p[157]), gold(S.p[157])]); q(farm[1][0] > farm[0][0] && Math.abs(farm[1][1] - farm[0][1] - rules.grain) <= 1, who + 'farmland ' + farm);
+        let hub = pair(() => [gold(S.p[66]), wagonGold(66, 3)]); q(Math.abs(hub[1][0] / hub[0][0] - rules.income) < .02 && hub[1][1] === Math.round(hub[0][1] * rules.wagon), who + 'trade hub ' + hub);
+        let keep = pair(() => [governorAutoDefense(20), specialtySiege(20)]); q(keep[1][0] > keep[0][0] && keep[1][1] === rules.siege, who + 'stronghold ' + keep);
+        let mass = pair(() => rivalBuildingRecruitHealth(m, unitNames.map(() => 100))); q(mass[1][0] > mass[0][0] && mass[1][2] === mass[0][2], who + 'muster ' + mass);
+      }
+      // The troops inside a stronghold take less damage in battle, their lords and the attackers don't; nothing in the open field.
+      let t = { target: 20, defensive: false, log: [] }; specialtyBattleSnapshot(t); q(Math.abs(governorBattleBenefit(t, { side: 1 }, 'defense') - rules.defense) < 1e-9 && !governorBattleBenefit(t, { side: 0 }, 'defense') && !governorBattleBenefit(t, { side: 1, hero: 'x' }, 'defense') && !governorBattleBenefit(t, { side: 1 }, 'resolve'), 'stronghold in battle'); t = { target: 20, field: true, log: [] }; specialtyBattleSnapshot(t); q(!t.stronghold, 'stronghold in a field battle');
+      // Why it does not work.
+      hold(2, 0); q(specialtyStatus(2).works, 'iron should work'); S.p[0].owner = 3; q(/castle at Metalhold/.test(specialtyStatus(2).why), 'castle lost: ' + specialtyStatus(2).why); S.p[0].owner = 0; S.p[2].occupiedUntil = S.turn + 2; q(/2 seasons/.test(specialtyStatus(2).why) && !specialtyFor(S.p[0], 'iron'), 'just conquered: ' + specialtyStatus(2).why); S.p[2].occupiedUntil = 0; hold(172, NEUTRAL); q(/unclaimed/.test(specialtyStatus(172).why) && governorAutoDefense(172) === governorAutoDefense(0), 'unclaimed');
+      let save = JSON.stringify(S); q(!/specialt/i.test(save), 'specialties are stored in the save'); for (let h = 1; h < NEUTRAL; h++) q(specialtyAppeal(h, 2) > specialtyAppeal(h, 1), 'house ' + h + ' does not value iron');
+      return bad;
+    });
+    expect(!res.length, res.slice(0, 8).join(' | '));
+    expect(!problems.length, problems.join(' | '));
+    return '54 provinces, five bonuses for both sides';
+  } finally { await ctx.close() }
+});
+check('specialty badge and card', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    await page.evaluate(async () => { await hm.newCampaign(0); document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.querySelectorAll('.advisorClose').forEach(b => b.click()); for (let k = 0; k < 200 && !stillSheet('campaign-specialties'); k++) await hm.wait(40) });
+    const at = (i, z) => page.evaluate(async ([i, z]) => { closePanel(); setZoom(z); let v = specialtySite(i); scrollMapTo(v.x, v.y); await hm.wait(250); draw(); let h = specialtyHits.find(h => h.i === i), r = c.getBoundingClientRect(); return h && { x: r.left + h.x / MAPW * r.width, y: r.top + h.y / MAPH * r.height, r: h.r / MAPW * r.width, art: h.art && { x: r.left + h.art.x / MAPW * r.width, y: r.top + h.art.y / MAPH * r.height } } }, [i, z]);
+    expect(!(await at(2, 1)), 'badges cover the whole-realm view');
+    for (const z of [1.8, 2.6, 5, 12]) { let h = await at(107, z); expect(h, 'no badge at zoom ' + z); expect(h.r >= 8.5 && h.r <= 16, 'badge radius ' + h.r + ' at zoom ' + z) }
+    // A tap 20 pixels off the middle still opens the card and selects nothing.
+    let h = await at(107, 2.6); await saveShot(page, 'specialty-map.png', problems);
+    let before = await page.evaluate(() => JSON.stringify([sel, selectedArmy, march, S.armies.map(a => [a.id, a.loc, a.mp])]));
+    await page.mouse.click(h.x + 20, h.y);
+    let card = await page.evaluate(() => ({ open: document.getElementById('specialtyDialog').open, text: document.getElementById('specialtyCard').innerText, state: JSON.stringify([sel, selectedArmy, march, S.armies.map(a => [a.id, a.loc, a.mp])]), tall: [...document.querySelectorAll('#specialtyDialog button')].every(b => b.getBoundingClientRect().height >= 44), wide: document.getElementById('specialtyDialog').scrollWidth <= document.getElementById('specialtyDialog').clientWidth + 1 }));
+    expect(card.open, 'a tap beside the badge did not open the card'); expect(card.state === before, 'the tap changed the selection'); expect(/Horse pastures/i.test(card.text) && /Amberdale/.test(card.text) && /20%/.test(card.text) && /Not working/.test(card.text) && /unclaimed/.test(card.text), 'card: ' + card.text); expect(card.tall && card.wide, 'card buttons or width');
+    await saveShot(page, 'specialty-card-off.png', problems);
+    await page.click('#specialtyGo'); expect(await page.evaluate(() => sel === 107 && !document.getElementById('specialtyDialog').open), 'the province button');
+    h = await at(2, 5); await saveShot(page, 'specialty-near.png', problems); await page.evaluate(() => openSpecialty(2)); expect(/Working for you/.test(await page.locator('#specialtyCard').innerText()), 'own card'); await saveShot(page, 'specialty-card.png', problems); await page.evaluate(() => closeDialog('specialtyDialog'));
+    await at(14, 7); await saveShot(page, 'specialty-close.png', problems); h = await at(2, 5);
+    // With a march order in hand only the badge itself counts; a figure nearer to the finger always wins; the card never moves an army.
+    const order = await page.evaluate(([x, y, r]) => { let a = S.armies.find(a => a.owner === 0); sel = a.loc; selectedArmy = a.id; march = true; let k = c.getBoundingClientRect(), u = MAPW / k.width, on = specialtyTapped(x, y), off = specialtyTapped(x + r + 4, y); march = false; selectedArmy = null; let free = specialtyTapped(x + r + 4, y), figure = { x: (x + r + 4 - k.left) * u, y: (y - k.top) * u }; return { on, off, free, near: specialtyTapped(x + r + 4, y, [figure]) } }, [h.x, h.y, h.r]);
+    expect(order.on === 2 && order.off === -1 && order.free === 2 && order.near === -1, 'tap rules ' + JSON.stringify(order));
+    // The landmark answers too.
+    h = await at(107, 5); expect(h.art, 'no landmark at zoom 5'); await page.mouse.click(h.art.x, h.art.y); expect(await page.evaluate(() => document.getElementById('specialtyDialog').open), 'a tap on the landmark did not open the card'); await page.evaluate(() => closeDialog('specialtyDialog'));
+    // All five cards.
+    const texts = await page.evaluate(() => { let out = []; for (let i of [2, 157, 117, 66, 20]) { openSpecialty(i); out.push(document.getElementById('specialtyCard').innerText.replace(/\s+/g, ' ')); closeDialog('specialtyDialog') } return out });
+    expect(texts.every(t => !/undefined|NaN|soldier/i.test(t)), texts.join(' / '));
+    for (const i of [157, 117, 66, 20]) { await at(i, 6); await page.evaluate(i => openSpecialty(i), i); await saveShot(page, 'specialty-card-' + await page.evaluate(i => specialtyOf(i), i) + '.png', problems); await page.evaluate(() => closeDialog('specialtyDialog')) }
+    expect(!problems.length, problems.join(' | '));
+    return texts[4].slice(0, 60);
+  } finally { await ctx.close() }
+});
 check('trade wagons', async () => {
   const {ctx,page,problems}=await openGame();
   try {
@@ -6036,6 +6175,101 @@ check('visuals: living map', async () => {
     await page.evaluate(VISUAL_BATTLE); const war = await page.evaluate(async () => { await hm.look({}); await hm.wait(200); return mapLifeAwake() }); expect(!war, 'the map moves during a battle');
     expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return r.counts.join(', ') + ' roads in use at three zooms, ' + r.ms.toFixed(2) + ' ms a frame';
   } finally { await ctx.close() }
+});
+
+// Specialty ticket 4: actual Settlement row and control help, plus the once-only campaign lesson.
+check('province specialty screens', async () => {
+  const {ctx,page,problems}=await openGame(undefined,{classic:false});
+  try{
+    await page.evaluate(async()=>{await hm.newCampaign(0);for(let d of document.querySelectorAll('dialog[open]'))d.close();for(let i of specialtyProvinces())if(own(S.p[i]))S.p[i].occupiedUntil=S.turn+1;render()});
+    await page.getByRole('button',{name:'I know the realm',exact:true}).click();
+    await page.waitForTimeout(950);
+    expect(await page.evaluate(()=>!advisorState().featureSeen['province-land']),'lesson appeared before owning a working specialty');
+    const home=await page.evaluate(()=>{let i=specialtyProvinces().find(i=>own(S.p[i]));if(i===undefined)throw Error('no owned specialty');S.p[i].occupiedUntil=0;castleOverview(i);return i});
+    await page.waitForTimeout(1050);
+    const lesson=page.locator('#advisorFeatureDrawer');
+    expect(await lesson.isVisible()&&/Province specialties/.test(await lesson.innerText()),'working ownership did not show campaign lesson');
+    await lesson.getByRole('button',{name:'Show badge',exact:true}).click();
+    await page.waitForTimeout(450);
+    const point=await page.evaluate(()=>{let p=document.getElementById('advisorPointer'),b=document.querySelector('.provinceLandBadge .specialtyIcon'),r=b.getBoundingClientRect(),v=p.getBoundingClientRect();return {shown:!p.hidden,close:Math.hypot(r.left+r.width/2-(v.left+v.width/2),r.top+r.height/2-(v.top+v.height/2)),seen:advisorState().featureSeen['province-land'],hit:b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}});
+    expect(point.shown&&point.close<12&&point.seen&&point.hit,'Orrin did not point at the visible badge '+JSON.stringify(point));
+    await saveShot(page,'spec04-orrin-badge.png',problems);
+    await lesson.getByRole('button',{name:'Understood',exact:true}).click();
+    await page.waitForTimeout(400);
+    // Open the same card by actual Settlement button and compare it to the map-card function.
+    for(let width of [430,390]){
+      await page.setViewportSize({width,height:900});
+      let chosen=await page.evaluate(()=>{castleOverview(sel);let i=sel,b=document.querySelector('.provinceLandBadge'),r=b.getBoundingClientRect();return {i,name:SPECIALTIES[specialtyOf(i)].name,h:r.height,w:r.width,t:b.innerText}});
+      expect(chosen.i===home&&chosen.h>=44&&chosen.w<=width&&chosen.t.includes(chosen.name)&&/Working/.test(chosen.t),'working row '+width+' '+JSON.stringify(chosen));
+      await page.locator('.provinceLandBadge').click();
+      let card=await page.evaluate(()=>{let d=document.getElementById('specialtyDialog'),text=document.getElementById('specialtyCard').innerText;return {open:d.open,text,expected:specialtyGives(sel).every(v=>text.includes(v)),wide:d.scrollWidth<=d.clientWidth+1}});
+      expect(card.open&&card.expected&&card.wide,'shared specialty card '+width+' '+JSON.stringify(card));
+      if(width===430)await saveShot(page,'spec04-working-card.png',problems);
+      await page.evaluate(()=>closeDialog('specialtyDialog'));
+      await page.evaluate(()=>{S.p[sel].occupiedUntil=S.turn+2;render()});
+      let off=await page.evaluate(()=>{let b=document.querySelector('.provinceLandBadge');return {text:b.innerText,why:specialtyStatus(sel).why,h:b.getBoundingClientRect().height}});
+      expect(off.h>=44&&off.text.includes('Not working')&&off.text.includes(off.why),'inactive reason '+width+' '+JSON.stringify(off));
+      if(width===430)await saveShot(page,'spec04-inactive-row.png',problems);
+      await page.locator('.provinceLandBadge').click();expect(/Not working/.test(await page.locator('#specialtyCard').innerText()),'inactive card disagrees');
+      await page.evaluate(()=>{closeDialog('specialtyDialog');S.p[sel].occupiedUntil=0;render()});
+    }
+    await page.setViewportSize({width:430,height:900});
+    // All five exact names, badges, statuses and shared benefit sentences.
+    const all=await page.evaluate(()=>{let rows=[];for(let key of Object.keys(SPECIALTIES)){let i=specialtyProvinces().find(i=>specialtyOf(i)===key);castleOverview(i);let b=document.querySelector('.provinceLandBadge'),st=specialtyStatus(i);openSpecialty(i);let card=document.getElementById('specialtyCard').innerText;rows.push({key,correct:b.innerText.includes(SPECIALTIES[key].name)&&!!b.querySelector('svg')&&b.innerText.includes(st.works?'Working':'Not working')&&(!st.why||b.innerText.includes(st.why))&&specialtyGives(i).every(t=>card.includes(t))});closeDialog('specialtyDialog')}let ordinary=S.p.findIndex((p,i)=>!specialtyOf(i));castleOverview(ordinary);return {rows,ordinary:!document.querySelector('.provinceLandBadge')}});
+    expect(all.ordinary&&all.rows.every(r=>r.correct),'all five rows or ordinary row '+JSON.stringify(all));
+    // Create a working iron/horse territory with a real suitable castle, never change the bonus table.
+    const setup=key=>page.evaluate(key=>{let i=specialtyProvinces().find(i=>specialtyOf(i)===key),t=territoryOf(i);for(let j of t.members){S.p[j].owner=0;S.p[j].occupiedUntil=0}let p=S.p[t.seat];p.b=[5,3,3,3,1,3,3,1];p.jobs=[];p.training=[];S.gold=100000;S.sieges=[];castleOverview(t.seat);document.getElementById('campaignDrawer').scrollTop=0;let k=key==='iron'?0:3,R=SPECIALTY_RULES,src=S.p[i].name;return {source:specialtySource(p,key),i,cap:t.seat,k,src,health:campaignHP(recruitRegimentSpec(p,k).maxHp),price:governorBuildCost(p,4).toLocaleString('en-US'),time:recruitDuration(p,k),pct:key==='iron'?R.foot:R.horse,armory:Math.round((1-R.armory)*100)}},key);
+    const hold=async(selector,needle,name)=>{
+      let b=page.locator(selector).first();await b.scrollIntoViewIfNeeded();await b.evaluate(e=>e.scrollIntoView({block:'center'}));let r=await b.boundingBox();
+      expect(r&&r.height>=44,'small or missing '+selector+' '+JSON.stringify(r));await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.waitForTimeout(660);
+      let tip=page.locator('#hmControlHelp');let debug=await b.evaluate(e=>{let r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {rect:[r.x,r.y,r.width,r.height],disabled:e.disabled,hit:hit?.outerHTML?.slice(0,150),descriptor:controlHelpDescriptor(e),press:!!helpPress,text:document.getElementById('hmControlHelp')?.innerText}});expect(await tip.isVisible()&&(await tip.innerText()).includes(needle),'hold help missing '+needle+' '+JSON.stringify(debug));
+      if(name)await saveShot(page,name,problems);await page.mouse.up();await page.mouse.move(2,2);await page.evaluate(()=>hideControlHelp());
+    };
+    for(let key of ['iron','horses']){
+      let x=await setup(key),needle=(key==='iron'?'Iron':'Horses')+' from '+x.src;
+      expect(x.source===x.i&&await page.locator('.provinceLandSourceNote').innerText().then(t=>t.includes(needle)&&t.includes('+'+x.pct+'% health')),'castle source '+key);
+      await saveShot(page,'spec04-'+key+'-castle.png',problems);
+      let row=page.locator('.recruitmentRow').filter({has:page.locator('button[onclick="recruit('+x.k+')"]')});
+      expect(await row.innerText().then(t=>t.includes(needle)&&t.includes(x.health+' max HP')&&(key!=='horses'||t.includes(x.time+' season'))),'recruit source '+key);
+      await row.evaluate(e=>e.scrollIntoView({block:'center'}));await saveShot(page,'spec04-'+key+'-recruit.png',problems);
+      let before=await page.evaluate(()=>JSON.stringify([S.gold,S.p[sel].training,S.p[sel].jobs]));
+      await hold('button[onclick="recruit('+x.k+')"]',needle,'spec04-'+key+'-hold.png');
+      expect(await page.evaluate(()=>JSON.stringify([S.gold,S.p[sel].training,S.p[sel].jobs]))===before,'hold recruited troops');
+      if(key==='iron'){
+        let armory=page.locator('.provinceBuilding').filter({has:page.locator('button[onclick="build(4)"]')});
+        expect(await armory.innerText().then(t=>t.includes(x.price+' G')&&t.includes(needle)&&t.includes(x.armory+'% less')),'Armory price/source');
+        await armory.evaluate(e=>e.scrollIntoView({block:'center'}));await saveShot(page,'spec04-armory.png',problems);
+        await hold('button[onclick="build(4)"]',needle,'spec04-armory-hold.png');
+        expect(await page.evaluate(()=>JSON.stringify([S.gold,S.p[sel].training,S.p[sel].jobs]))===before,'hold ordered building');
+      }
+      await page.evaluate(i=>{S.p[i].occupiedUntil=S.turn+1;render()},x.i);
+      expect(!(await page.locator('.provinceLandSourceNote').count())&&!(await row.locator('.provinceLandSource').count()),'source persisted while not working '+key);
+    }
+    // Paid focus stays separate. Real hold then click; exact 250 gold charge and unchanged land key.
+    await page.evaluate(()=>{let i=specialtyProvinces().find(i=>specialtyOf(i)==='iron');for(let j of territoryOf(i).members){S.p[j].owner=0;S.p[j].occupiedUntil=0}castleOverview(i);S.gold=1000;S.p[i].specialization='';render()});
+    await page.locator('summary').filter({hasText:'Province focus'}).click();
+    await page.locator('#provinceFocus + .hmPickerTrigger').click();
+    expect(await page.locator('#hmPickerTitle').innerText()==='Province focus','focus picker name');
+    await page.locator('#hmPickerList').getByRole('option',{name:/Commerce/}).click();
+    let words=await page.locator('#panel').innerText();expect(!/\bspecializations?\b|\bsoldiers?\b/i.test(words)&&/Province focus/.test(words),'wrong campaign wording');
+    await hold('button[aria-label="Change Province focus for 250 gold"]','Province focus','spec04-focus-help.png');
+    let before=await page.evaluate(()=>({gold:S.gold,key:specialtyOf(sel),i:sel}));
+    await page.locator('button[aria-label="Change Province focus for 250 gold"]').click();
+    expect(await page.evaluate(x=>S.gold===x.gold-250&&S.p[x.i].specialization==='Commerce'&&specialtyOf(x.i)===x.key,before),'focus altered land or cost');
+    await page.evaluate(()=>{save();closePanel()});await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.waitForTimeout(1100);
+    expect(await page.evaluate(()=>advisorState().featureSeen['province-land']&&!advisorState().featurePending.includes('province-land')&&document.querySelector('#advisorCard:not([hidden]) .advisorHead strong,#advisorFeatureDrawer:not([hidden]) .advisorHead strong')?.textContent!=='Province specialties'),'lesson repeated or lost after reload');
+    expect(!problems.length,problems.join(' | '));
+  }finally{await ctx.close()}
+  // Old campaign and advisor storage do not need any new save field.
+  const f=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'tests/fixtures/save-0.104.29-house0.json.gz')))),raw=JSON.stringify(f.save);
+  let old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw,'metal-advisor-v1':JSON.stringify({on:true,skipped:true})},{classic:false});
+  try{
+    const i=await old.page.evaluate(()=>{let i=specialtyProvinces().find(i=>own(S.p[i])&&specialtyStatus(i).works);if(i===undefined){i=specialtyProvinces().find(i=>own(S.p[i]));if(i===undefined)throw Error('no old owned land');S.p[i].occupiedUntil=0}castleOverview(i);return i});
+    await old.page.waitForTimeout(1100);
+    expect(await old.page.locator('.provinceLandBadge').count()===1&&await old.page.evaluate(()=>advisorState().featureSeen['province-land']),'old save missed specialty/lesson '+i);
+    expect(!old.problems.length,old.problems.join(' | '));
+  }finally{await old.ctx.close()}
+  return 'five badges and shared card, working/off reason, 430/390 actual taps, live prices/health/time and hold help, separate paid Province focus, once-only Orrin badge pointer and old save';
 });
 
 // ---------- run ----------
