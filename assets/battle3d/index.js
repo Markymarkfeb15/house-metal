@@ -408,5 +408,16 @@ globalThis.hmBattle3d={
    "troop-swordsman-1",
    "troop-swordsman-2"
   ]
+ },
+ "folk": {
+  "v": "ab643951",
+  "sheets": [
+   "folk-farmer",
+   "folk-friar",
+   "folk-goodwife",
+   "folk-miller",
+   "folk-pedlar",
+   "folk-shepherd"
+  ]
  }
 };
