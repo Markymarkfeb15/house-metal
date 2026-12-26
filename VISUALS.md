@@ -37,7 +37,7 @@ Until a model is merged the game draws a simple stand-in.
 - **Claude only, until this series is in main:** `drawLivingSettlement`, `drawTerritoryFlag`, `drawCampaignLayers`, `rtDrawWallPiece`, `rtDrawWallShadow`, `rtDrawSiegeStill`, `rtDrawMinimap`, `showBattleReport`, and everything new named `mapLife...` or `victory...`.
 - **The gear series** (GEAR_AND_DEFENSES.md) goes on by itself on `gear-defenses` and comes first in your queue. The two branches are joined later by Claude.
 - **Natural terrain and atmosphere** are ChatGPT's own passes, agreed between Mark and ChatGPT. They are not part of this series. Show each one as its own draft pull request into `main` with before and after pictures and the time a map frame takes before and after, so Mark can judge it by itself. Keep to the functions you named on pull request 59. Nothing merges without Mark's word.
-- **Province traits and their landmarks** wait: Mark is being asked about the rules. The landmark models may stay on your side until then.
+- **Province specialties and their landmarks** are a series of their own since Dec 25, with their own plan, thread and section in the queue. They own the rules, the badge on the map and the landmarks.
 
 ## Rules for every ticket
 

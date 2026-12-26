@@ -31,7 +31,7 @@ Today the Armory only adds Defense. Now it also makes gear that changes how a tr
 A castle can build works that buy its defenders time. They stay with the castle, whoever takes it.
 
 - **Spiked ditch** (castle level 2): a ditch full of stakes along the whole front. Attackers cross it slowly and the stakes wound them, horses twice as much. A ram or a siege tower stops at the edge until its crew has filled a crossing, about eight seconds.
-- **Moat** (castle level 3): deep water in place of the ditch. Attackers wade through it very slowly, under arrows. Filling a crossing for a ram or a siege tower takes about eighteen seconds. In snow the moat is frozen and stops nobody.
+- **Moat** (castle level 3): deep water in place of the ditch. Attackers wade through it very slowly, and there they can't hide from arrows. The bank behind it is soft, so ladders take longer to set up and are pushed over sooner. Filling a crossing for a ram or a siege tower takes about twenty seconds. In snow the moat is frozen and stops nobody.
 - **Second gate** (castle level 3): behind every gate stands an iron one. When the first gate falls, or is opened from the inside, the second still has to be broken.
 - A castle has either the ditch or the moat, not both. Where a crossing has been filled, everyone walks over it.
 - The same rules hold for the player's castles, for rivals' castles and for auto-resolve.
