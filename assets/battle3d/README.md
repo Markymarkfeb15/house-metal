@@ -167,3 +167,10 @@ Original procedural game art: three compact static `models/scenery/farmstead-{gr
 
 ### Oil ticket 2 — decorative virtual castle props
 The three original Meshopt game-art models in `models/scenery/` are `oil-cauldron.glb` (blackened iron silhouette, weathered timber, solid stylized Flame detail, separate dark amber Oil disc, native Idle and one-second Attack visual pose), `gate-gallery.glb` (open timber platform aligned to the existing closed gate in game space), and `oil-kettle.glb` (small iron vessel, hoop and wood grip with grip-centered origin and separate Oil disc). Palette follows the existing gate, wall and brazier art. Original procedural decorative meshes only, no imported textures, skeletons, functional engineering, smoke, streams or puddles. Gameplay and the actual picture baking are separate tickets.
+
+
+### Gear ticket 2 — native troop model variants
+
+Seven ordinary troop GLBs (`models/troops/{swordsman,spearman,archer,cavalry,mage,axeman,maceman}.glb`) carry fourteen original decorative fantasy-game gear variants on the existing character rigs. The picture maker selects `GearA …` or `GearB …`, and hides the displaced pieces marked `NoGearA …`, `NoGearB …` or `NoGear …` as appropriate; plain mode shows the original model, weapon, and armor tiers. New gear carries no armor tier of its own. All original model animations remain required. This ticket changes native models only; no picture-sheet or gameplay changes.
+
+The troop-only checker uses the actual pre-gear source model budgets (commit 8402e7d), counting all mesh instances in all tiers and gear variants together: at most 20,000 additional triangles and 600,000 additional bytes per model. The original general character and texture limits still apply; other model groups are unchanged. It also checks visible nonempty A/B mesh geometry and the original hand-attached weapon in plain mode at each of the three tiers. Run `ONLY='troop gear models,battle figure sheets' npm run check` or `node tools/battle-art/check-model.mjs assets/battle3d/models/troops/*.glb`.
