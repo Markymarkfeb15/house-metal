@@ -242,7 +242,9 @@ check('new campaign native troops and cleanup', async()=>{
       q(S.playerHouse===h&&S.turn===0&&S.regimentSchema===2&&!legacyBoot,label+' did not start as native roster');
       q(mine.length===4,label+' missing player lord armies');q(rivals.length===56,label+' missing rival lord armies: '+rivals.length);
       let economy={0:[280,104],10:[239,55],11:[94,56],12:[204,107],13:[178,-4],14:[122,94]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
-      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])]);
+      // The fingerprint was taken when every troop's most was 100 health, so the roster is read back on that scale.
+      const old=rs=>rs.map(r=>({...r,hp:Math.round(regimentWeight(r)*1e6)/1e6*100/unitSize[r.type],maxHp:Math.round(r.maxHp/TROOP_HEALTH[r.type]*1e6)/1e4}));
+      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>old(p.regiments)),S.armies.map(a=>[a.id,old(a.regiments)])]);
       for(let a of mine){let weights=playerRosters()[a.commander],hp=forceTypeWeights(a);q(weights&&hp.every((n,k)=>n===(weights[k]||0)),label+' changed starting HP of '+a.commander);q(regimentCount(a)<=armyLimit(S.heroes[a.commander])&&new Set(a.regiments.map(r=>r.type)).size<=commandSlots(a.commander),a.commander+' exceeds command limits')}
       for(let a of rivals)q(regimentCount(a)<=aiArmyCap(a),a.commander+' exceeds rival command limit');
       for(let holder of regimentHolders())for(let r of holder.regiments){let stats=soldierStats(r.type,r.xp,soldierArmor(holder.owner));q(r.xp===0&&soldierLevel(r.xp)===1&&stats.length===4&&stats.every(Number.isFinite),'bad starting level/stats '+r.id)}
@@ -2015,7 +2017,7 @@ check('single-fighter combat rules', async () => {
     let original=u.n;const hpDamage=(t,a,b)=>battleDamageWeight(t,b,damage(t,a,b,{uncapped:true}));
     u.n=u.max;let full=hpDamage(t,u,v),fullPower=tacticalPower(u,t),fullSize=fighterAttackSize(t,u);
     u.n=u.max*.5;let half=hpDamage(t,u,v),halfPower=tacticalPower(u,t);
-    check(near(fullSize,unitSize[u.type]*u.max/100*FIGHTER_DAMAGE_SCALE)&&near(fighterAttackSize(t,u),fullSize*.8),'half-health fighter should have 80% attack size');
+    check(near(fullSize,unitSize[u.type]*u.max/TROOP_HEALTH[u.type]*FIGHTER_DAMAGE_SCALE)&&near(fighterAttackSize(t,u),fullSize*.8),'half-health fighter should have 80% attack size');
     check(near(halfPower,Math.max(2,Math.min(24,fullSize*.8*.38))*(.75+battleMorale(u)*.0025))&&halfPower<fullPower,'threat/strength estimator did not use the fighter formula');
     check(Math.abs(half-full*.8)<=1.6,'actual half-health damage '+half+' vs full '+full+' not near 80%');
     u.n=u.max*.01;
@@ -2099,12 +2101,12 @@ check('regiments add up', async () => {
     const near = (a,b) => Math.abs(a-b)<1e-7;
     // Exercise every helper independently, without changing the campaign's armies or garrisons.
     const a={regiments:legacyRosterFromWeights([95,0,0,0,0,0,0],[24,0,0,0,0,0,0])},b={...regimentEmpty(),b:[]};
-    let rs=regimentsOf(a),[first,second,last]=rs;
-    check(rs.length===3&&first.hp===100&&second.hp===100&&near(last.hp,37.5)&&rs.every(r=>r.xp===24),'old import split or veteran XP');
+    let rs=regimentsOf(a),[first,second,last]=rs,H=TROOP_HEALTH[0];
+    check(rs.length===3&&first.hp===H&&second.hp===H&&near(last.hp,H*.375)&&rs.every(r=>r.xp===24),'old import split or veteran XP');
     let ids=regimentIds(rs).join(',');check(regimentIds(regimentsOf(a)).join(',')===ids,'read replaced IDs');
-    regimentHeal(a,last.id,62.5);let extra=regimentAdd(a,0,100,25,24);
-    check(last.hp===100&&extra.hp===25&&regimentCount(a)===4,'explicit heal and new soldier');
-    regimentCasualties(a,0,15);check(!regimentsOf(a).includes(extra)&&near(first.hp,87.5)&&second.hp===100&&last.hp===100,'most-wounded-first casualty behavior');
+    regimentHeal(a,last.id,H*.625);let extra=regimentAdd(a,0,H,H/4,24);
+    check(last.hp===H&&extra.hp===H/4&&regimentCount(a)===4,'explicit heal and new soldier');
+    regimentCasualties(a,0,15);check(!regimentsOf(a).includes(extra)&&near(first.hp,H*.875)&&second.hp===H&&last.hp===H,'most-wounded-first casualty behavior');
     setVeteranValue(a,0,45);check(regimentsOf(a).every(r=>r.xp===45),'explicit veteran XP change');
     let r=regimentAdd(a,1,120,90,30);check(r&&r.maxHp===120&&r.hp===90&&r.xp===30,'regimentAdd');
     regimentHeal(a,r.id,100);check(r.hp===120,'regimentHeal cap');
@@ -4113,7 +4115,7 @@ check('recruiting and pay by regiment', async () => {
     let before=new Set(regimentsOf(p).map(r=>r.id)),sizes=[],amounts=[],gold=S.gold;
     for(let j=0;j<3;j++){
       if(j===2)p.b[5]=3;
-      let n=recruitAmount(p,k),maxHp=Math.round(100*n/unitSize[k]);sizes.push(maxHp);amounts.push(n);
+      let n=recruitAmount(p,k),maxHp=Math.round(TROOP_HEALTH[k]*n/unitSize[k]);sizes.push(maxHp);amounts.push(n);
       check(recruitAllowed(p,k),'order '+j+' unavailable');recruit(k);
       let job=p.training[j];check(job?.i===k&&job.left===2&&job.regiment?.type===k&&job.regiment.maxHp===maxHp,'queue order '+j);
     }
@@ -4127,11 +4129,11 @@ check('recruiting and pay by regiment', async () => {
     let trained=regimentsOf(p).filter(r=>r.type===k&&!before.has(r.id));
     check(p.training.length===0&&trained.length===3,'expected three completed soldiers, got '+trained.length);
     check(trained.every((r,j)=>r.hp===sizes[j]&&r.maxHp===sizes[j]),'trained sizes/health '+JSON.stringify(trained));
-    for(let r of trained) check(near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/100),'wrong soldier pay');
+    for(let r of trained) check(near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/TROOP_HEALTH[k]),'wrong soldier pay');
     if(trained.length){
       let r=trained[0],maxHp=r.maxHp,pay=upkeep(p),harvest=food(p);
       regimentDamage(p,r.id,r.hp/2);
-      check(r.maxHp===maxHp&&near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/100)&&near(regimentFood(r),unitSize[k]*r.hp/1200),'wounded soldier not priced by current HP');
+      check(r.maxHp===maxHp&&near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/TROOP_HEALTH[k])&&near(regimentFood(r),unitSize[k]*r.hp/TROOP_HEALTH[k]/12),'wounded soldier not priced by current HP');
       check(upkeep(p)<pay&&food(p)>harvest,'wounded garrison did not cost less pay and food');
       regimentHeal(p,r.id,maxHp);check(upkeep(p)===pay&&food(p)===harvest,'healed garrison did not restore pay and food');
       let a={owner:0,loc:sel,...regimentEmpty()},field=regimentAdd(a,k,100),fieldPay=armyPay(a),rations=armyRations(a);
@@ -4140,7 +4142,7 @@ check('recruiting and pay by regiment', async () => {
     // Rival batches share the order/completion path, retaining a separate regiment for each order.
     let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0),holder={...regimentEmpty()},n=recruitAmount(rival,k);
     rivalRecruitHealth(holder,rival,unitNames.map((_,i)=>i===k?recruitHealth(k,n*2+7):0));
-    check(holder.regiments.length===3&&holder.regiments.every(r=>r.hp===r.maxHp)&&holder.regiments[2].maxHp===Math.round(700/unitSize[k]),'rival typed orders not kept separate');
+    check(holder.regiments.length===3&&holder.regiments.every(r=>r.hp===r.maxHp)&&holder.regiments[2].maxHp===Math.round(TROOP_HEALTH[k]*7/unitSize[k]),'rival typed orders not kept separate');
     // Recruit repeated fractional-HP orders without changing the paid soldier total or
     // creating extra regiments. The AI's flat payroll uses whole soldiers at current HP.
     let repeat={...regimentEmpty()};
@@ -4159,6 +4161,59 @@ check('recruiting and pay by regiment', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return 'three Cavalry orders '+res.amounts.join('/')+' soldiers, '+res.sizes.join('/')+' max HP';
+});
+
+// ---------- Backlog #22. Every troop type has its own max health ----------
+check('max health by troop type', async () => {
+  const { ctx, page, problems } = await openGame({}, { classic: false });
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},near=(a,b)=>Math.abs(a-b)<1e-6,K=unitNames.map((_,k)=>k),H=TROOP_HEALTH;
+    q(H.length===7&&new Set(H).size===7&&!H.includes(100),'the types do not all differ: '+H);
+    q(H.indexOf(Math.max(...H))===3&&H.indexOf(Math.min(...H))===4&&H[2]<Math.min(H[0],H[1],H[5],H[6]),'cavalry is not the toughest, or mages and archers not the frailest');
+    // A plain new troop starts at his type's health, and a whole troop costs what it always did.
+    let p=S.p[playerCapital()];
+    for(let k of K){let holder=regimentEmpty(),r=regimentAdd(holder,k);q(r.hp===H[k]&&r.maxHp===H[k],unitNames[k]+' starts at '+r.hp+'/'+r.maxHp);
+      q(near(regimentPay(r),unitSize[k]*unitPay[k]*.65)&&near(regimentFood(r),unitSize[k]/12)&&near(regimentWeight(r),unitSize[k])&&weightFromHealth(recruitHealth(k,unitSize[k]),k)===unitSize[k],unitNames[k]+' costs something else to keep');
+      let spec=recruitRegimentSpec(p,k),share=spec.maxHp/H[k];q(share>=.99&&near(Math.round(share*unitSize[k]),weightFromHealth(spec.maxHp,k)),unitNames[k]+' recruit size '+spec.maxHp);
+      q(campaignRecruitCard(p,k).includes(campaignHP(spec.maxHp)+' max HP'),'the card hides the health of '+unitNames[k])}
+    // Rivals raise the same troops.
+    let rp=S.p.find((v,i)=>v.owner>0&&v.owner<NEUTRAL&&isCapital(i));for(let k of [2,3]){let holder={...regimentEmpty(),owner:rp.owner},spec=recruitRegimentSpec(rp,k);rivalRecruitHealth(holder,rp,K.map(j=>j===k?spec.maxHp:0));q(regimentCount(holder)===1&&(regimentsOf(holder)[0].special!=null||Math.abs(regimentsOf(holder)[0].maxHp-spec.maxHp)<=1),'a rival '+unitNames[k]+' has '+regimentsOf(holder).map(r=>r.maxHp))}
+    // The same blow takes the same health off a type whatever his most is, so more health lasts longer.
+    let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),i=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL)??neighbors(a.loc)[0];a.mp=9;a.supply=100;hm.fixtureRoster(a,[1,1,1,1,1,1,1].map((n,k)=>n*unitSize[k]));sel=a.loc;selectedArmy=a.id;S.p[i].b[0]=0;startTactical(i);await hm.wait(200);
+    let t=S.tactical;if(!t)return {bad:[...bad,'no battle']};let foe=t.units.find(u=>u.side===1&&bpRegimentUnit(t,u)),man=t.units.find(u=>u.side===0&&u.type===3);
+    q(man.max===H[3]&&man.n===H[3],'the rider deploys with '+man.n+'/'+man.max);let d1=damage(t,foe,man,{uncapped:true});man.max*=2;man.n*=2;let d2=damage(t,foe,man,{uncapped:true});man.max/=2;man.n/=2;q(near(d1,d2),'a blow grows with the health of whoever it hits ('+d1+', '+d2+')');
+    for(let k of K){let u={side:0,type:k,n:H[k],max:H[k],regimentId:'r1'};q(near(fighterAttackSize(t,u),unitSize[k]*FIGHTER_DAMAGE_SCALE),unitNames[k]+' hits harder or softer for his health')}
+    // An older save: the same campaign with every troop on the old scale of 100, one of them in training, one in prison, and the battle under way.
+    if(t.deploying)beginEngagement();await hm.wait(200);man.n=man.max*.4;let ru=t.rt?.units.find(u=>u.id===man.id);if(ru)ru.hp=ru.maxHp*.4;
+    p.training=[recruitHealthOrder({type:2,maxHp:H[2]},2)];S.prisoners.push({id:991,kind:'troop',by:0,house:1,name:'Battle mage',type:4,hp:H[4]/2,maxHp:H[4],xp:0,special:null,i:playerCapital(),turn:S.turn,until:null,job:'hold'});
+    let old=JSON.parse(JSON.stringify(S)),back=(r,k,keys)=>{for(let key of keys)if(Number.isFinite(r[key]))r[key]*=100/H[k]};
+    for(let h of [...old.p,...old.armies,...old.p.map(p=>p.reserve).filter(Boolean),...(old.troopTransfers||[]).filter(Boolean)])for(let r of h.regiments||[])back(r,r.type,['hp','maxHp']);
+    for(let p of old.p)for(let j of p.training||[])if(j.regiment)back(j.regiment,j.regiment.type,['hp','maxHp']);for(let v of old.prisoners)if(v.kind==='troop')back(v,v.type,['hp','maxHp']);
+    let fighters=new Set(old.tactical.units.filter(u=>u.regimentId&&!u.hero&&!u.brigandLeader).map(u=>u.id));for(let u of old.tactical.units)if(fighters.has(u.id)){back(u,u.type,['n','max','regimentStartHp']);for(let m of u.regimentMembers||[])back(m,u.type,['hp','max'])}
+    for(let u of old.tactical.rt?.units||[])if(fighters.has(u.id))back(u,u.type,['hp','maxHp']);delete old.troopHealth;
+    return {bad,raw:JSON.stringify(old),man:man.id,hero:t.units.filter(u=>!fighters.has(u.id)).map(u=>[u.id,u.n,u.max]),pay:S.armies.filter(v=>v.owner===0).reduce((n,v)=>n+armyPay(v),0),rt:!!ru};
+  });
+  if(res.raw)await saveShot(page,'troop-health-battle.png',problems);
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(res.rt,'the battle did not run in real time');
+  const later=await openGame({'metal-v1':res.raw,'metal-v1-house-0':res.raw},{classic:false});
+  const again=await later.page.evaluate(async f=>{
+    const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},near=(a,b)=>Math.abs(a-b)<.01,H=TROOP_HEALTH,all=()=>regimentHolders().flatMap(h=>h.regiments||[]),t=S.tactical;
+    q(JSON.stringify(S.troopHealth)===JSON.stringify(H),'the save does not remember the new table');q(!!t,'the battle is gone');if(!t)return {bad};
+    let u=t.units.find(u=>u.id===f.man),r=t.rt.units.find(u=>u.id===f.man);q(u&&r&&near(u.max,H[3])&&near(r.maxHp,H[3])&&r.hp<=H[3]*.41&&r.hp>0,'the hurt rider of the old battle has '+r?.hp+'/'+r?.maxHp);
+    q(f.hero.every(([id,n,max])=>t.units.find(u=>u.id===id)?.max===max),'a lord or a captain changed');
+    let v=S.prisoners.find(q=>q.id===991);q(v&&near(v.maxHp,H[4])&&near(v.hp,H[4]/2),'the prisoner has '+v?.hp+'/'+v?.maxHp);
+    let j=S.p[playerCapital()].training[0];q(j&&near(recruitOrderRegiment(j).maxHp,H[2]),'the archer in training has '+j?.regiment?.maxHp);
+    q(Math.abs(S.armies.filter(v=>v.owner===0).reduce((n,v)=>n+armyPay(v),0)-f.pay)<.5,'the army costs something else');q(all().every(r=>r.hp<=r.maxHp+1e-9),'more health than the most');
+    let one=JSON.stringify(all());migrate();q(JSON.stringify(all())===one,'loading twice changes health twice');
+    q(!hm.regimentProblems().length,hm.regimentProblems().slice(0,3).join(', '));S.tactical=null;for(let d of document.querySelectorAll('dialog[open]'))d.close();
+    sel=playerCapital();S.gold=5000;S.p[sel].training=[];S.p[sel].b=S.p[sel].b.map((n,k)=>k===3?4:k<7?Math.max(n,2):n);return {bad};
+  },{man:res.man,hero:res.hero,pay:res.pay});
+  await later.page.evaluate(async()=>{render();openPanel('Settlement');await hm.wait(300);let c=document.querySelector('.recruitmentRoster');c?.scrollIntoView({block:'start'});await hm.wait(700)}).catch(e=>again.bad.push('recruit screen: '+e.message));
+  await saveShot(later.page,'troop-health-recruit.png',later.problems);
+  await later.page.evaluate(async()=>{let c=[...document.querySelectorAll('.recruitmentRoster .recruitmentRow')].at(3);c?.scrollIntoView({block:'start'});await hm.wait(500)});
+  await saveShot(later.page,'troop-health-recruit-2.png',later.problems);
+  await later.ctx.close();expect(!later.problems.length,later.problems.join(' | '));expect(!again.bad.length,again.bad.join(' | '));
+  return 'seven types, upkeep as before, old save and battle carried over';
 });
 
 // ---------- BP-07. Seasonal healing, permanent losses and recovery retinues ----------
@@ -4195,17 +4250,17 @@ check('regiment seasonal healing', async () => {
     lord.recoverUntil=S.turn;S.sieges.push({target:castle,armyId:-1});
     // Existing safe-return search can pick another site; use a surviving empty army to test the blocked site.
     S.armies.push(a);recoverLordContingent(lord,0);check(regimentCount(a)===0&&lord.recoveryContingentPending,'besieged recovery granted');S.sieges.pop();
-    S.armies=S.armies.filter(b=>b!==a);recoverLordContingent(lord,0);a=lordArmy('Mark');let rs=regimentsOf(a);check(rs.length===1&&rs[0].hp===50&&rs[0].maxHp===100&&rs[0].type===recoveryContingentType(0),'player recovery was not one half-health house soldier');
+    S.armies=S.armies.filter(b=>b!==a);recoverLordContingent(lord,0);a=lordArmy('Mark');let rs=regimentsOf(a);check(rs.length===1&&rs[0].hp===TROOP_HEALTH[rs[0].type]/2&&rs[0].maxHp===TROOP_HEALTH[rs[0].type]&&rs[0].type===recoveryContingentType(0),'player recovery was not one half-health house soldier');
     let id=rs[0]?.id;recoverLordContingent(lord,0);check(regimentCount(a)===1&&regimentsOf(a)[0].id===id,'repeat recovery duplicated a soldier');
-    regimentDamage(a,id,45);lord.recoveryContingentPending=true;recoverLordContingent(lord,0);check(regimentCount(a)===1&&regimentsOf(a)[0].hp===5&&!lord.recoveryContingentPending,'surviving wounded lord received an extra soldier');
+    regimentDamage(a,id,regimentsOf(a)[0].hp-5);lord.recoveryContingentPending=true;recoverLordContingent(lord,0);check(regimentCount(a)===1&&regimentsOf(a)[0].hp===5&&!lord.recoveryContingentPending,'surviving wounded lord received an extra soldier');
     let rival=S.armies.find(b=>b.owner>0&&b.owner<NEUTRAL&&b.lordId&&recoverySafeProvince(b.loc,b.owner)),l=rival&&rivalLordFor(rival);
     if(!l)bad.push('no safe rival lord for recovery test');else{for(let q of regimentsOf(rival).slice())regimentRemove(rival,q.id);l.recoveryContingentPending=true;l.recoverUntil=S.turn;l.capturedUntil=S.turn+1;recoverLordContingent(l,rival.owner);check(regimentCount(rival)===0,'captured rival received a recovery soldier');l.capturedUntil=0;recoverLordContingent(l,rival.owner);
-      let r=regimentsOf(rival);check(r.length===1&&r[0].hp===50&&r[0].maxHp===100&&r[0].type===recoveryContingentType(rival.owner),'rival recovery differs from player');}
+      let r=regimentsOf(rival);check(r.length===1&&r[0].hp===TROOP_HEALTH[r[0].type]/2&&r[0].maxHp===TROOP_HEALTH[r[0].type]&&r[0].type===recoveryContingentType(rival.owner),'rival recovery differs from player');}
     // A new recovery regiment does not also receive the healing for the season that just ended.
     for(let q of regimentsOf(a).slice())regimentRemove(a,q.id);S.armies=S.armies.filter(b=>b!==a);
     lord.recoveryContingentPending=true;lord.recoverUntil=S.turn+1;lord.home=castle;
     errors=await hm.seasons(1);let returned=lordArmy('Mark');
-    check(!errors.length&&returned&&regimentCount(returned)===1&&regimentsOf(returned)[0].hp===50,'new recovery soldier gained same-season healing');
+    check(!errors.length&&returned&&regimentCount(returned)===1&&regimentsOf(returned)[0].hp===TROOP_HEALTH[regimentsOf(returned)[0].type]/2,'new recovery soldier gained same-season healing');
     bad.push(...hm.regimentProblems().slice(0,10));return bad;
   });
   await ctx.close();
@@ -4230,7 +4285,7 @@ check('army strength from regiments', async () => {
     let mean=samples.reduce((v,x)=>v+x.delta,0)/Math.max(1,samples.length);q(mean<=1,'mean strength change '+mean.toFixed(3)+'% is over 1%');
     // Two regiments of the same type with different XP: verify each factor rather than the old average.
     let a={...regimentEmpty(),owner:0},k=0,r=regimentAdd(a,k,100,24,80),s=regimentAdd(a,k,100,96,10),dead=r.id,alive=s.id;
-    let expected=[r,s].reduce((v,x)=>v+cultureUnitPower(0,k)*unitSize[k]*x.hp/100*veteranAttack(x.xp)/Math.sqrt(veteranArmor(x.xp)),0);
+    let expected=[r,s].reduce((v,x)=>v+cultureUnitPower(0,k)*unitSize[k]*x.hp/TROOP_HEALTH[k]*veteranAttack(x.xp)/Math.sqrt(veteranArmor(x.xp)),0);
     q(Math.abs(armyStrength(a)-expected)<1e-7,'individual XP strength wrong');
     // Ticket 25 removed ticket 8's temporary guard: armyPower now uses each regiment's own health and veterancy, not the pooled old figure.
     q(typeof balancedArmyStrength==='undefined','the temporary strength guard is still there');

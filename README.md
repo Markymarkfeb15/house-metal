@@ -8,6 +8,14 @@ Every regiment is a persistent fighter with its own type, current/max health and
 
 For a new battle, the steward suggests a plan. Pick another plan if you wish, select individual regiments to assign their jobs, targets and fallback rules, and begin. Your army fights the plan automatically; watch at 1×, 2× or 4×, pause on key moments, or give a limited number of lord orders. Skip to end plays the same simulation faster; Take direct command is still available. The recap shows the turning point, every regiment’s result, health lost and dealt, and orders used. Master Orrin teaches this flow through six battle lessons.
 
+## Max health by troop type
+
+A plain new troop starts at the max health of his type, the one table `TROOP_HEALTH` in `index.html`: cavalry 150, macemen 130, swordsmen 110, axemen 105, spearmen 95, archers 85, battle mages 75. Buildings, horses, crystal, doctrines, house culture and territory bonuses still add their share on top, and special units multiply it.
+
+- **On the campaign** a troop at that health is one whole troop (`recruitHealth`, `weightFromHealth`, `regimentWeight`), so prices, pay, food, army strength, auto-resolve odds and what rivals raise did not change with the numbers. Healing stays 20 health a season, 40 at a castle.
+- **In battle** the same blow takes the same health off a type whatever his most is (`bpHealth`, `battleBlow`), so more health lasts longer. How hard a troop hits does not follow his type's health. To keep the frail types worth their price, archers and battle mages hit harder in real-time battles (`RT_TUNING.shotScale` by type: .82 and 1, was .7 for both).
+- **Saves** remember the table they were written with (`S.troopHealth`; none means the old 100 for everyone). When the table changes, `troopHealthMigration` moves every troop to the new numbers on load and keeps the share of his health he has left: armies, garrisons, reserves, marching troops, training, prisoners and a battle under way.
+
 ## Prisoners
 
 A soldier who is caught running, or beaten below a quarter of his health with no friend near and two enemies on him, yields (`rtYield`): he kneels, out of the fight, and whoever wins the field keeps him. A lord who falls is taken when his side loses, unless his army retreats. `S.prisoners` holds everyone, for every house; the numbers are in `PRISON`. The captor can ransom, exchange or free a lord (freeing brings a truce) and ransom, enlist, work or free troops. If the castle they are kept in falls, they go free. Outlaws keep nobody. The kneeling figure is the sheet `captive` (move `kneel` in `tools/battle-art/moves.js`).
@@ -145,6 +153,7 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - battle plan roles: a 'take' job becomes the planner's assault on that square, a reserve waits in place until its round and then takes its plan's job, fallback rules pull a regiment back (once in the log) and 'hold to the last' never does, and the lord commands
 - recruiting and pay by regiment: three orders (including a Stables bonus) produce three full-health regiments, legacy queued orders still train, rival orders use the same helpers, and wounds reduce upkeep and rations in proportion to current regiment health
 - lord regiment cap and whole-regiment movement: limits follow Leadership and officer rank; assignment, reserves, and queued transfers retain each regiment’s identity, health and XP.
+- max health by troop type: seven different numbers, shown on the recruit cards, same pay and food as before for a whole troop, rivals too; a blow takes the same health whatever the most is; an old save with a real-time battle under way, a troop in training and a prisoner moves to the new numbers once and keeps wounds, lords and pay
 - regiment seasonal healing: supplied friendly field and stationed regiments heal 20 HP (40 at castles), capped at max health; no healing while besieged, hostile or unsupplied; destroyed IDs stay gone, and defeated player and rival lords with no survivors get one half-health house regiment.
 - army strength from regiments: 40 army-power comparisons across a seeded 20-season campaign have a mean deviation at most 1% and individual deviation at most 5% from the pooled reference; verify exact individual XP strength and most-wounded-first auto-resolve and garrison losses.
 - regiment auto-resolve entry points: campaign capture creates new local defenders, and field auto-resolve preserves surviving regiment IDs while removing the weakest regiment.
