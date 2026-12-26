@@ -11,17 +11,26 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
+### Named veterans and signal beacons
+
+Mark, Dec 26: "I love the named veterans and signal fires idea". The plan is [VETERANS_AND_BEACONS.md](VETERANS_AND_BEACONS.md), kept by a fourth Claude thread. The work happens on the branch `veterans`; pull requests go into `veterans`, never into main. Do these in this order:
+
+1. **Veteran ticket 4: READY.** "Read 'How it plays', 'Rules for every ticket' and 'Ticket 4' in VETERANS_AND_BEACONS.md and do veteran ticket 4: named veterans on the campaign screens, on branch `vet-04-screens` from the latest `veterans`."
+2. **Veteran ticket 6: READY.** "Do veteran ticket 6 from the same file: the alarm on screen, on branch `vet-06-alarm` from the latest `veterans`."
+
+Ticket 2 (PR 172, the three beacons) is in review.
+
 ### Troop gear and castle defenses
 
 The plan is [GEAR_AND_DEFENSES.md](GEAR_AND_DEFENSES.md). **All four of your jobs are done and merged into `gear-defenses`, thank you: nothing more for you in this series.** Main waits for Mark's word.
 
 ### Visual improvements
 
-The plan is [VISUALS.md](VISUALS.md), kept by a second Claude thread. **All four of your jobs (visual tickets 2, 4, 8 and 6) are done, thank you. WAITING:** nothing more for you in this series. Claude is putting the four heads into the battles; the branch goes into main after v0.121.0, on Mark's word. Your terrain and atmosphere passes: see "Who touches what" in VISUALS.md.
+The plan is [VISUALS.md](VISUALS.md), kept by a second Claude thread. **All four of your jobs (visual tickets 2, 4, 8 and 6) are done, thank you. WAITING:** nothing more for you in this series. All of it is in main as v0.123.0 (PR 171), your models included. Your terrain and atmosphere passes: see "Who touches what" in VISUALS.md.
 
 ### Province specialties
 
-Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPECIALTIES.md), kept by a third Claude thread. Both of your jobs are done and merged, thank you. **WAITING:** nothing more for you in this series. Main waits for Mark's word.
+Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPECIALTIES.md), kept by a third Claude thread. Both of your jobs are done, thank you. **WAITING:** nothing more for you in this series. All of it is in main as v0.120.0 (PR 161, merged on Mark's word), your landmarks and province screen included.
 
 ---
 
