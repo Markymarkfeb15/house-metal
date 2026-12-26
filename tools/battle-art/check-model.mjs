@@ -4,6 +4,12 @@
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 export const BONES=['Hips','Spine02','Spine01','Spine','neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightUpLeg','RightLeg','RightFoot','RightToeBase'];
 const LIMIT={bytes:2.5*1024*1024,riderBytes:4*1024*1024,triangles:90000,riderTriangles:140000,texture:1024};
+// Visual ticket 4: seven decorative castle/victory scenery models, all strict per-file ceilings.
+export const VICTORY_PROP_LIMITS=Object.freeze({
+ 'victory-standard':[9000,250000], 'captured-arms':[14000,350000],
+ 'war-drum':[5000,120000], 'war-horn':[4000,100000],
+ 'wall-banner':[2500,80000], 'rubble-1':[4000,120000], 'rubble-2':[4000,120000]
+});
 function imageSize(b){if(b.toString('latin1',1,4)==='PNG')return [b.readUInt32BE(16),b.readUInt32BE(20)];
  if(b.toString('latin1',8,12)==='WEBP'){let k=b.toString('latin1',12,16);if(k==='VP8X')return [1+b.readUIntLE(24,3),1+b.readUIntLE(27,3)];if(k==='VP8 ')return [b.readUInt16LE(26)&16383,b.readUInt16LE(28)&16383];if(k==='VP8L'){let v=b.readUInt32LE(21);return [1+(v&16383),1+(v>>14&16383)]}}
  if(b[0]===255&&b[1]===216)for(let i=2;i<b.length-9;){if(b[i]!==255){i++;continue}let m=b[i+1];if(m>=192&&m<=207&&![196,200,204].includes(m))return [b.readUInt16BE(i+7),b.readUInt16BE(i+5)];i+=2+b.readUInt16BE(i+2)}return null}
@@ -52,6 +58,26 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
    if(!(j.materials||[]).some(m=>m.name==='HouseCloth'))bad.push('the siege tower banner needs HouseCloth');
   }
   for(const im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('siege scenery texture exceeds '+LIMIT.texture+' px')}
+  return bad;
+ }
+ if(group==='scenery'&&Object.hasOwn(VICTORY_PROP_LIMITS,name)){
+  const [maxTri,maxBytes]=VICTORY_PROP_LIMITS[name],animated=name==='victory-standard',nodes=j.nodes||[],clips=j.animations||[],materials=j.materials||[];
+  if(j.skins?.length)bad.push('victory scenery must have no skeleton');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('victory scenery must use Meshopt');
+  let tri=nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  if(!tri||tri>maxTri)bad.push('victory prop triangles: '+tri+' (limit '+maxTri+')');
+  if(b.length>maxBytes)bad.push('victory prop bytes: '+b.length+' (limit '+maxBytes+')');
+  if(animated){
+   if(clips.length!==1||clips[0]?.name!=='Idle')bad.push('the standard needs exactly one Idle cloth animation');
+   const clip=clips.find(a=>a.name==='Idle');if(clip){
+    let time=Math.max(...clip.samplers.map(s=>j.accessors[s.input].max?.[0]??0));
+    if(Math.abs(time-2)>.001||!clip.channels?.length)bad.push('standard Idle must animate for two seconds');
+   }
+  }else if(clips.length)bad.push('this victory prop must be static');
+  let painted=materials.filter(m=>/^House/.test(m.name||'')&&nodes.some(n=>n.mesh!=null&&j.meshes[n.mesh].primitives.some(p=>materials[p.material]===m)));
+  let expected=name==='captured-arms'?[/^HouseEnamel/,/^HouseCloth/]:name==='war-drum'?[/^HouseRim/]:name==='victory-standard'||name==='wall-banner'?[/^HouseCloth/]:[];
+  if(expected.some(t=>!painted.some(m=>t.test(m.name)))||painted.some(m=>!expected.some(t=>t.test(m.name))))bad.push('victory prop has missing or unexpected house-tint materials');
+  for(const im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('victory prop texture exceeds '+LIMIT.texture+' px')}
   return bad;
  }
  if(group==='scenery'){if(j.skins?.length&&!['catapult','ram','scorpion'].includes(name))bad.push('scenery has a skeleton; it should be plain meshes');if(b.length>LIMIT.bytes)bad.push('the file is '+(b.length/1048576).toFixed(1)+' MB (limit 2.5)');return bad}

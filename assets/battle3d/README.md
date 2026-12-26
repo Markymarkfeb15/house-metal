@@ -171,3 +171,10 @@ The three original Meshopt game-art models in `models/scenery/` are `oil-cauldro
 ## Cheering pictures (victory scene)
 
 `CHEER=1 node tools/battle-art/bake.mjs` paints every troop, special troop and lord cheering from the front into `assets/battle3d/cheer` (the `cheer` move in `tools/battle-art/moves.js`, two directions, one small sheet a figure) and lists them as the `cheer` book in `index.js`. The game loads only the figures a victory scene shows.
+
+
+### Visual ticket 4 — decorative victory and wall scenery
+
+Seven original Meshopt, metre-scale Y-up models in `models/scenery/`: a ground-planted `victory-standard.glb` with pale border and twin tails, a blank swallow-tailed `wall-banner.glb`, the decorative `captured-arms.glb` heap, `war-drum.glb` and `war-horn.glb` on stands, and two fallen wall-stone clusters `rubble-1.glb` and `rubble-2.glb`. Original project wall palette and original procedural decorative meshes only, no imported assets or functional mechanisms. The standard's single seamless two-second `Idle` waves the cloth without a skeleton; all other props are static. The standard/wall cloth, captured shields/cloth and drum rim have the appropriate House tint materials; neither banner carries a painted emblem, leaving a clear field for the game's crest. Other parts retain their own palettes. Individual triangle/byte ceilings match VISUALS ticket 4 and are enforced only for these exact files. Ground-centred origin, no skeletons, no added game logic or picture sheets.
+
+Run `ONLY='victory prop models' npm run check` or `node tools/battle-art/check-model.mjs assets/battle3d/models/scenery/{victory-standard,captured-arms,war-drum,war-horn,wall-banner,rubble-1,rubble-2}.glb`.
