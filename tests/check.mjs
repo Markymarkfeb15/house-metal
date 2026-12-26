@@ -1487,6 +1487,73 @@ check('boiling oil', async () => {
   return 'the store and its orders, rivals, the cauldron over each gate, kettles on ladders, towers kept dry, hot ground, a tap to pour, and what is used is gone';
 });
 
+// Gear ticket 3: actual campaign settlement controls, shared APIs, and mobile layout.
+check('gear screen', async()=>{
+ const {ctx,page,problems}=await openGame();
+ try{
+  await page.evaluate(async()=>{
+   await hm.newCampaign(0);for(let p of S.p)if(p.owner===0)p.b[4]=0;
+   S.gear={};for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';S.gold=6000;sel=playerCapital();selectedArmy=null;let p=S.p[sel];p.b=[3,1,1,2,0,0,0,0];p.jobs=[];p.training=[];
+   save();openPanel('Settlement');await hm.wait(200);
+  });
+  await page.getByRole('button',{name:'I know the realm',exact:true}).click({timeout:3000}).catch(()=>{});
+  expect(await page.locator('.troopGearPanel').count()===0,'gear shown without an Armory');
+  // Finish a genuine first Armory construction, then read the once-only lesson on screen.
+  await page.evaluate(()=>{closePanel();openPanel('Settlement')});
+  let buildBtn=page.locator('#panel button[onclick="build(4)"]');expect(await buildBtn.count()===1,'no Armory build button');
+  await buildBtn.evaluate(b=>b.scrollIntoView({block:'center'}));expect(await buildBtn.isEnabled(),'first Armory cannot be built');await buildBtn.click();
+  expect(await page.evaluate(()=>S.p[sel].jobs.some(j=>j.i===4)&&!S.p[sel].b[4]),'first Armory did not start');
+  const finish=await page.evaluate(async()=>{let e=await hm.seasons(1);sel=playerCapital();openPanel('Settlement');await hm.wait(700);return {errors:e,level:S.p[sel].b[4],seen:advisorState().featureSeen.gear,queued:advisorState().featurePending.includes('gear')}});
+  expect(!finish.errors.length&&finish.level===1,'Armory did not finish '+JSON.stringify(finish));
+  const continueSeason=async()=>{let report=page.locator('#seasonReport[open] form button');if(await report.count())await report.click();await page.waitForTimeout(250)};await continueSeason();
+  // The lesson must actually be visible, not merely stored in featureSeen.
+  await page.evaluate(async()=>{let a=document.getElementById('advisorAvatar');if(!document.querySelector('#advisorFeatureDrawer:not([hidden])')&&!document.querySelector('#advisorCard:not([hidden])')&&a&&!a.hidden)a.click();await hm.wait(650)});
+  let lesson=await page.evaluate(()=>{let e=[document.getElementById('advisorFeatureDrawer'),document.getElementById('advisorCard')].find(q=>q&&!q.hidden&&q.innerText.includes('Choose troop gear'));if(!e)return null;let r=e.getBoundingClientRect();return {text:e.innerText,visible:e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),seen:advisorState().featureSeen.gear,id:e.id,rect:r.toJSON(),hit:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.outerHTML.slice(0,300),drawer:document.getElementById('campaignDrawer').getBoundingClientRect().toJSON()}});
+  expect(lesson?.visible&&lesson.seen&&lesson.text.includes('one piece')&&lesson.text.includes('next season'),'first Armory lesson missing or obscured '+JSON.stringify(lesson));await saveShot(page,'gear03-orrin-430.png',problems);
+  await page.getByRole('button',{name:'Understood',exact:true}).click();await page.evaluate(()=>{S.gold=6000;render()});
+  const rows=page.locator('#panel .troopGearRow'),buttons=page.locator('#panel .gearAction');
+  expect(await rows.count()===7&&await buttons.count()===14,'must show seven types, two choices apiece');
+  let all=await page.evaluate(()=>{
+   let p=S.p[sel],counts=unitNames.map(()=>0);for(let r of campaignHouseRegiments(0))counts[r.type]++;
+   let ready=k=>counts[k]>0||S.p.some((q,i)=>q.owner===0&&isCapital(i)&&!occupiedProvince(q)&&!siegeAt(i)&&troopRecruitmentReady(q,k));
+   const cards=[...document.querySelectorAll('.troopGearRow')].map(row=>{let k=+row.dataset.gearType;return {k,ready:ready(k),portrait:!!row.querySelector('img')?.src,choices:[...row.querySelectorAll('.troopGearChoice')].map(c=>{let g=gearPiece(k,c.dataset.gearKey),b=c.querySelector('button');return {match:c.querySelector('.gearRule').textContent===g.text&&c.querySelector('strong').textContent===g.name&&c.querySelector('.gearPrice').textContent.includes(gearCost(k)+' G'),art:!!c.querySelector('svg g path'),height:b.getBoundingClientRect().height,width:b.getBoundingClientRect().width,disabled:b.disabled===!!gearOrderBlock(k,g.key),reason:gearOrderBlock(k,g.key)}})}});
+   return {cards,summary:document.querySelector('.troopGearSummary').innerText};
+  });
+  expect(all.summary.includes('Armory I · gear for 1 troop type · 0 chosen'),'wrong summary '+all.summary);
+  expect(all.cards.every(c=>c.portrait&&c.choices.length===2&&c.choices.every(x=>x.match&&x.art&&x.height>=44&&x.width>=44&&x.disabled)),'card text, art or touch targets incorrect '+JSON.stringify(all.cards));
+  expect(all.cards.every((r,i,a)=>!r.ready||i===0||a[i-1].ready),'available troops sorted below unavailable');
+  const scroll=async loc=>{await loc.evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(180)};
+  await scroll(page.locator('.troopGearPanel h3'));await saveShot(page,'gear03-panel-430.png',problems);
+  for(let k=0;k<7;k++){await scroll(page.locator('[data-gear-type="'+k+'"]'));await saveShot(page,'gear03-type-'+k+'-430.png',problems);}
+  let tower=page.locator('[data-gear-key="tower"] .gearAction'),great=page.locator('[data-gear-key="great"] .gearAction'),pike=page.locator('[data-gear-key="pike"] .gearAction');
+  await scroll(tower);const initial=await page.evaluate(()=>S.gold);await tower.click();
+  expect(await page.evaluate(g=>S.gold===g-gearCost(0)&&gearComing(0,0)?.key==='tower',initial),'Make did not debit exact cost or order correct piece');
+  expect(await tower.textContent()==='Ready next season'&&await tower.isDisabled()&&await great.isDisabled(),'pending states wrong');
+  expect(await pike.isDisabled()&&(await page.locator('[data-gear-key="pike"] .gearReason').textContent()).includes('higher Armory'),'slot limit reason absent');
+  await scroll(tower);await saveShot(page,'gear03-pending-430.png',problems);
+  await page.evaluate(async()=>{await hm.seasons(1);sel=playerCapital();openPanel('Settlement');S.gold=6000;render();});await continueSeason();
+  expect(await tower.textContent()==='In use'&&await tower.isDisabled()&&await great.textContent()==='Change'&&await great.isEnabled(),'completion and Change states wrong');
+  const tags=await page.evaluate(()=>{let r={id:'r-gear-test',type:0,hp:100,maxHp:100,xp:0};return [campaignRegimentCard(r,0),campaignRegimentCard(r,0,true),soldierCardStats(0,0,0)].every(x=>x.includes('Gear · Tower shields'))});
+  expect(tags,'gear missing from regular/compact troop cards or stats');
+  await page.evaluate(()=>{S.gold=0;render()});expect(await great.isDisabled()&&await page.locator('[data-gear-key="great"] .gearReason').textContent()==='Not enough gold','not enough gold reason absent');
+  await page.evaluate(()=>{S.gold=6000;render()});await scroll(great);let before=await page.evaluate(()=>S.gold);await great.click();
+  expect(await page.evaluate(g=>S.gold===g-gearCost(0)&&gearComing(0,0)?.key==='great'&&gearOf(0,0)?.key==='tower',before),'Change charged wrong price or replaced immediately');
+  const hand=page.locator('[data-gear-type="0"] .gearHandIn');expect(await hand.isDisabled()&&(await page.locator('[data-gear-type="0"] .gearHandReason').textContent()).includes('being made'),'pending change hand-in reason absent');
+  await page.evaluate(async()=>{await hm.seasons(1);sel=playerCapital();openPanel('Settlement');S.gold=6000;render()});await continueSeason();
+  expect(await great.textContent()==='In use'&&await hand.isEnabled()&&await hand.evaluate(b=>b.getBoundingClientRect().height>=44),'completed gear or hand in wrong');
+  await scroll(hand);await saveShot(page,'gear03-equipped-430.png',problems);
+  before=await page.evaluate(()=>S.gold);await hand.click();expect(await page.evaluate(g=>S.gold===g&&!gearOf(0,0)&&gearUsed(0)===0,before),'Hand in not free or did not free slot');expect(await pike.isEnabled(),'freed slot still blocked');
+  // Same UI and exact copy at narrower iPhone size.
+  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>{S.p[sel].b[4]=3;S.gear={0:{order:[1,2],have:{1:'pike',2:'fire'},due:[]}};save();render()});
+  await scroll(page.locator('.troopGearPanel h3'));await saveShot(page,'gear03-panel-390.png',problems);
+  expect(await page.evaluate(()=>document.querySelector('.troopGearSummary').innerText.includes('Armory III · gear for 3 troop types · 2 chosen')&&[...document.querySelectorAll('.gearAction,.gearHandIn')].every(b=>{let r=b.getBoundingClientRect();return r.height>=44&&r.width>=44&&r.left>=0&&r.right<=innerWidth})),'390px controls overflow or under 44px');
+  await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof advisorState==='function');await page.evaluate(HELPERS);
+  expect(await page.evaluate(async()=>{sel=playerCapital();openPanel('Settlement');await hm.wait(500);return gearOf(0,1)?.key==='pike'&&gearOf(0,2)?.key==='fire'&&advisorState().featureSeen.gear&&!advisorState().featurePending.includes('gear')&&!document.querySelector('#advisorFeatureDrawer:not([hidden])')?.innerText.includes('Choose troop gear')}),'saved gear or once-only lesson lost on reload');
+  // A rival Armory does not show the player's controls; neither does an owned village without one.
+  expect(await page.evaluate(()=>{let i=S.p.findIndex(q=>q.owner>0&&q.owner<NEUTRAL);S.p[i].b[4]=2;return !troopGearPanel(S.p[i])}),'rival Armory shows buy controls');
+  expect(!problems.length,problems.join(' | '));return '14 original card illustrations, seven rows, Make / Change / Hand in taps, once-only lesson, exact gear labels & prices, 430 and 390px';
+ }finally{await ctx.close()}
+});
 check('troop gear', async () => {
   const {ctx,page,problems}=await openGame();
   const res=await page.evaluate(async()=>{
