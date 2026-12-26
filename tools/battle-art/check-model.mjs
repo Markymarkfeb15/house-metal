@@ -10,6 +10,44 @@ export const VICTORY_PROP_LIMITS=Object.freeze({
  'war-drum':[5000,120000], 'war-horn':[4000,100000],
  'wall-banner':[2500,80000], 'rubble-1':[4000,120000], 'rubble-2':[4000,120000]
 });
+// Gear ticket 2: measured from the seven unchanged ordinary models at 8402e7d.
+// Each budget includes every mesh instance in all three tiers and both new outfits.
+export const GEAR_BASE=Object.freeze({
+ swordsman:[375472,38044,'Arming sword polished blade'],
+ spearman:[379264,38964,'Spear broad silver leaf'],
+ archer:[459720,31968,'Bow game prop'],
+ cavalry:[827364,82486,'Mounted lance silver blade'],
+ mage:[380564,25312,'Mage visual staff shaft'],
+ axeman:[463648,35272,'Broad bearded axe head'],
+ maceman:[511964,38976,'Mace steel core']
+});
+export function checkTroopGear(j,name,bytes,tri){
+ const base=GEAR_BASE[name];if(!base)return [];
+ let bad=[],nodes=j.nodes||[],roots=j.scenes?.[j.scene??0]?.nodes||[];
+ if(bytes>base[0]+600000)bad.push('gear file adds '+(bytes-base[0])+' bytes (limit 600000)');
+ if(tri>base[1]+20000)bad.push('gear adds '+(tri-base[1])+' triangles (limit 20000)');
+ // Match the actual picture maker: a hidden ancestor also hides all its children.
+ const tag=n=>/^(No)?Gear([AB])?(?![a-z])/.exec(n||'');
+ function visible(gear,tier){
+  const result=[];function walk(i,on,hand,piece,visited){
+   if(visited.has(i)||!nodes[i])return;let n=nodes[i],m=tag(n.name),t=/^Tier(\d)/.exec(n.name||'');
+   if(t)on=on&&Number(t[1])===tier;
+   if(m){let chosen=!!gear&&(!m[2]||m[2]===gear);on=on&&(m[1]?!chosen:chosen);if(!m[1])piece=m[2]||''}
+   if(n.name==='RightHand')hand=true;
+   if(n.mesh!=null&&on&&j.meshes?.[n.mesh]?.primitives?.some(p=>j.accessors?.[p.indices??p.attributes?.POSITION]?.count>=3))result.push({n,hand,piece});
+   const next=new Set(visited);next.add(i);for(let k of n.children||[])walk(k,on,hand,piece,next);
+  }for(let i of roots)walk(i,true,false,'',new Set());return result;
+ }
+ const hasWeapon=items=>items.some(({n,hand})=>hand&&(n.name||'').replace(/^NoGear[AB]? /,'')===base[2]);
+ for(let tier of [0,1,2]){
+  let plain=visible(null,tier),a=visible('A',tier),b=visible('B',tier);
+  if(!hasWeapon(plain))bad.push('plain tier '+tier+' must retain the original weapon on RightHand');
+  if(!a.some(x=>x.piece==='A'))bad.push('tier '+tier+' has no visible GearA mesh');
+  if(!b.some(x=>x.piece==='B'))bad.push('tier '+tier+' has no visible GearB mesh');
+  if(plain.some(x=>x.piece)||a.some(x=>x.piece==='B')||b.some(x=>x.piece==='A'))bad.push('gear visibility overlaps in tier '+tier);
+ }
+ return bad;
+}
 function imageSize(b){if(b.toString('latin1',1,4)==='PNG')return [b.readUInt32BE(16),b.readUInt32BE(20)];
  if(b.toString('latin1',8,12)==='WEBP'){let k=b.toString('latin1',12,16);if(k==='VP8X')return [1+b.readUIntLE(24,3),1+b.readUIntLE(27,3)];if(k==='VP8 ')return [b.readUInt16LE(26)&16383,b.readUInt16LE(28)&16383];if(k==='VP8L'){let v=b.readUInt32LE(21);return [1+(v&16383),1+(v>>14&16383)]}}
  if(b[0]===255&&b[1]===216)for(let i=2;i<b.length-9;){if(b[i]!==255){i++;continue}let m=b[i+1];if(m>=192&&m<=207&&![196,200,204].includes(m))return [b.readUInt16BE(i+7),b.readUInt16BE(i+5)];i+=2+b.readUInt16BE(i+2)}return null}
@@ -34,6 +72,15 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   if(b.length>300000)bad.push('prop bytes: '+b.length+' (limit 300000)');
   if(name==='dropped-arms'){if(!(j.materials||[]).some(m=>m.name==='HouseShield'))bad.push('dropped shield needs HouseShield')}
   else if(!(j.materials||[]).some(m=>m.name==='Flame'&&m.emissiveFactor?.some(v=>v>0)))bad.push('the flame needs an emissive material named Flame');
+  return bad;
+ }
+ if(group==='scenery'&&/^(ditch-stakes(?:-b)?|moat-edge(?:-b)?|crossing(?:-half)?|gate-inner-(?:closed|broken))$/.test(name)){
+  const ditch=name.startsWith('ditch'),moat=name.startsWith('moat'),crossing=name.startsWith('crossing'),maxTri=ditch?6000:moat?3000:crossing?8000:15000,maxB=ditch?200000:moat?120000:crossing?250000:400000;
+  if(j.skins?.length||j.animations?.length)bad.push('defense scenery must be static, with no skeleton');
+  let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
+  let tri=(j.meshes||[]).reduce((a,m,i)=>a+(used.get(i)||0)*m.primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0),0);
+  if(!tri||tri>maxTri)bad.push('defense scenery triangles: '+tri+' (limit '+maxTri+')');if(b.length>maxB)bad.push('defense scenery bytes: '+b.length+' (limit '+maxB+')');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('defense scenery must use Meshopt');
   return bad;
  }
  if(group==='scenery'&&['oil-cauldron','gate-gallery','oil-kettle'].includes(name)){
@@ -145,6 +192,7 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
    if(Math.max(...rgb)-Math.min(...rgb)>.25||Math.min(...rgb)<.25)bad.push('HouseCloth must be light neutral cloth');}
   if((j.nodes||[]).some(n=>n.mesh!=null&&(/^(?:Tier|Gear|NoGear|Weapon)/i.test(n.name||'')||/\b(?:sword|shield|helmet|armor|armour|dagger|spear|mace|warhammer|scabbard|breastplate|pauldron|gauntlet)\b/i.test(n.name||''))))bad.push('folk must not carry arms or wear armor');
  }
+ if(group==='troops')bad.push(...checkTroopGear(j,name,b.length,tri));
  if(captive){
   if(!(j.materials||[]).some(m=>/^HouseCloth/.test(m.name||'')))bad.push('the coat needs HouseCloth');
   if((j.nodes||[]).some(n=>/^Tier|weapon|shield/i.test(n.name||'')&&n.mesh!=null))bad.push('a captive must not have armor tiers, a weapon or shield');
