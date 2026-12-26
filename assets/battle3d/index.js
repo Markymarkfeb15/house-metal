@@ -210,7 +210,7 @@ globalThis.hmBattle3d={
   "troop-swordsman-b-2"
  ],
  "close": {
-  "v": "3433604a",
+  "v": "b909dc55",
   "sheets": [
    "brigand-axe",
    "brigand-bow",
