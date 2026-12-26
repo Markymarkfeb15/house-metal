@@ -181,3 +181,6 @@ The troop-only checker uses the actual pre-gear source model budgets (commit 840
 ## Cheering pictures (victory scene)
 
 `CHEER=1 node tools/battle-art/bake.mjs` paints every troop, special troop and lord cheering from the front into `assets/battle3d/cheer` (the `cheer` move in `tools/battle-art/moves.js`, two directions, one small sheet a figure) and lists them as the `cheer` book in `index.js`. The game loads only the figures a victory scene shows.
+
+### Specialty ticket 2 - province landmarks
+Five original procedural decorative Meshopt models in `models/scenery/`: `province-iron.glb` (mine mouth and timber headframe), `province-farmland.glb` (tithe barn, windmill, stacked sheaves and loaded hay cart), `province-horses.glb` (round pen, three horses and stable), `province-trade.glb` (merchant hall and awnings) and `province-mountain.glb` (lookout on a rocky crag). Each is ground-centered, static, at most 8 m across and uses one neutral HouseBanner or HouseAwning material for the existing owner-mask system. No external models, textures, paid tools or skeletons. The existing still maker bakes two facings per landmark in `still/campaign-specialties.webp`, mask and metadata. Ordinary farm art is unchanged. Rendering and placement belong to Specialty ticket 3.
