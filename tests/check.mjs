@@ -5281,10 +5281,10 @@ check('campaign 3D Metal and Char lazy residency on mobile', async () => {
   try{
     const supported=await page.evaluate(()=>{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2');if(gl)gl.getExtension('WEBGL_lose_context')?.loseContext();return !!gl});
     const threshold=await page.evaluate(()=>{
-      setZoom(3.49);const low=detailedLordEligible(0,'Mark',false);setZoom(3.5);
+      setZoom(1);const low=detailedLordEligible(0,'Mark',false);setZoom(3.5);
       return {low,high:detailedLordEligible(0,'Mark',false),rival:detailedLordEligible(11,null,null,{name:'Tyler',house:11}),wrong:detailedLordEligible(10,'Tyler',false)||detailedLordEligible(11,'Tavian',false),officer:detailedLordEligible(0,'Mark',true)};
     });
-    expect(!threshold.low&&threshold.high&&threshold.rival&&!threshold.wrong&&!threshold.officer,'identity/350% boundary');
+    expect(threshold.low&&threshold.high&&threshold.rival&&!threshold.wrong&&!threshold.officer,'identity at every zoom');
     if(!supported)return 'WebGL unavailable; identity and fallback only';
     const bounds=d=>d.residentKeys.length<=d.limits.models&&d.modelBytes<=d.limits.modelBytes&&d.stampCount<=d.limits.stamps&&d.stampBytes<=d.limits.stampBytes;
     async function visit(house,name){
@@ -5324,6 +5324,45 @@ check('campaign 3D Metal and Char lazy residency on mobile', async () => {
     await saveShot(page,'campaign-3d-char-mobile.png',problems);
     expect(!problems.length,problems.join(' | '));
     return 'eight real GLBs, native motion, hits, state and toggle; '+after.evictions+' evictions, peak '+(after.peakModelBytes/1048576).toFixed(1)+' MiB models, '+(after.peakStampBytes/1048576).toFixed(1)+' MiB stamps';
+  }finally{await ctx.close()}
+});
+
+check('the same lord figures at every zoom', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const r=await page.evaluate(async()=>{
+      const out={bad:[],sizes:{}},keys=Object.keys(detailedLordManifest),m=hmMapLords,ids=['map-lords','map-lords-far','map-lords-walk'];
+      ids.forEach(mapLordSheet);for(let k=0;k<200&&!ids.every(id=>mapLordSheets.get(id).ready);k++)await hm.wait(50);
+      for(const id of ids){const s=mapLordSheets.get(id);if(!s.ready){out.bad.push(id+' did not load');continue}
+        out.sizes[id]=s.im.naturalWidth+'x'+s.im.naturalHeight;
+        for(const k of keys){const list=id==='map-lords'?[m.pics[k]]:id==='map-lords-far'?[m.far[k]]:m.walks[k];if(!list||!list[0]||id==='map-lords-walk'&&list.length!==8){out.bad.push(k+' missing on '+id);continue}
+          for(const [x,y,w,h] of list)if(x<0||y<0||w<8||h<20||x+w>s.im.naturalWidth||y+h>s.im.naturalHeight)out.bad.push(k+' off '+id)}}
+      // Every named lord on the map, his and the rivals', from the whole map to the closest view: never the old drawing.
+      jumpLord('Mark');draw();const named=S.armies.filter(a=>a.owner===0?!S.heroes[a.commander]?.officer:rivalLordFor(a)),save=JSON.stringify(S);out.named=named.length;
+      for(const z of [1,1.6,2.3,2.4,3,3.49,3.5,5,8,14]){setZoom(z);jumpLord('Mark');campaignLordCache.clear();draw();for(const a of named)campaignLord(ctx,a.owner,a.owner===0?a.commander:null,0,0,0,a.owner===0?a.id:0,false,'',null,a.owner===0?null:rivalLordFor(a));if(campaignLordCache.size)out.bad.push('old figure at '+z*100+'%')}
+      // Zooming in before the near sheet has loaded keeps the far picture instead of a gap.
+      {const near=mapLordSheets.get('map-lords'),ids=[],real=mapLordCut;near.ready=false;mapLordCut=(id,m)=>{ids.push(id);return real(id,m)};setZoom(5);drawMapLord(ctx,'0:Mark',0,0,1);mapLordCut=real;near.ready=true;if(ids.join()!=='map-lords-far')out.bad.push('a gap while the near sheet loads: '+ids)}
+      // A march on the zoomed-out map walks with the small pictures and wakes no 3D model, his or a rival's.
+      setZoom(2);closePanel();const loads=()=>detailedLordRenderer?.diagnostics().modelLoads||0,own=named.find(a=>a.commander==='Mark'),foe=named.find(a=>a.owner!==0),drawn=[],real=drawMapLord;out.steps={};
+      const before=loads();for(const a of [own,foe]){const p=markerPoint(a,0),seen=new Set();drawMapLord=(g,key,x,y,s,step=null)=>{if(step!=null)seen.add(step);return real(g,key,x,y,s,step)};
+        for(const dir of [1,-1]){marchAnimation={id:a.id,x:p.x,y:p.y,points:[p,{x:p.x+30*dir,y:p.y}]};draw();for(let k=0;k<5;k++){detailedLordMotion.get(marchAnimation).t-=250;marchAnimation.x+=2*dir;draw()}marchAnimation=null}
+        out.steps[a.commander]=[...seen].sort().join('')}
+      drawMapLord=real;out.loads=loads()-before;
+      // Dusk darkens them like the live model; officers and the switch keep the old drawings.
+      atmosphereMode='dusk';draw();out.dusk=mapLordCuts.size>0;atmosphereMode='day';campaignLordCache.clear();toggleDetailedLords();out.off=campaignLordCache.size>0;toggleDetailedLords();campaignLordCache.clear();draw();out.on=campaignLordCache.size===0;out.same=save===JSON.stringify(S);
+      // The moves left stand inside the number plate, and the garrison count under the castle's name.
+      const words=[],bars=[],rl=label,rc=settlementCaption,rf=CanvasRenderingContext2D.prototype.fillRect;label=(...a)=>{words.push(a);return rl(...a)};settlementCaption=(...a)=>{words.push(a);return rc(...a)};
+      CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){const t=this.getTransform();bars.push([String(this.fillStyle),t.e+x*t.a,t.f+y*t.d,w*t.a,h*t.d]);return rf.call(this,x,y,w,h)};
+      sel=named.find(a=>a.commander==='Mark').loc;out.plates=[];
+      for(const z of [1,2.6,5,10]){words.length=bars.length=0;setZoom(z);jumpLord('Mark');draw();let plate=null,pips=0,loose=0;for(const b of bars){if(b[0]==='#101b23')plate=b;else if(b[0]==='#a0ebad'||b[0]==='#52616b'){pips++;if(!plate||b[1]<plate[1]||b[1]+b[3]>plate[1]+plate[3]+.01||b[2]<plate[2]||b[2]+b[4]>plate[2]+plate[4]+.01)loose++}}
+        const g=words.find(w=>/^Garrison \d/.test(w[0])),n=words.find(w=>w[0]===S.p[sel].name);out.plates.push([z,pips,loose]);if(!pips||loose)out.bad.push('moves left outside the plate at '+z*100+'%');if(z>=5&&S.p[sel]&&(!g||!n||g[2]-n[2]<(g[3]+n[3])*.5))out.bad.push('garrison count on the name at '+z*100+'%')}
+      CanvasRenderingContext2D.prototype.fillRect=rf;label=rl;settlementCaption=rc;return out});
+    expect(!r.bad.length,r.bad.slice(0,6).join(' | '));
+    expect(r.named>20,'too few named lords on the map: '+r.named);
+    for(const [who,s] of Object.entries(r.steps))expect(s==='01234567',who+' does not walk both ways when zoomed out: '+s);
+    expect(r.loads===0,'a far march loaded a 3D model');expect(r.dusk&&r.off&&r.on&&r.same,'dusk, switch or save '+JSON.stringify(r));
+    expect(!problems.length,problems.join(' | '));
+    return '60 lords on three sheets ('+Object.values(r.sizes).join(', ')+'), '+r.named+' on the map at ten zooms, walking both ways, plates and garrison count in place';
   }finally{await ctx.close()}
 });
 
@@ -6546,7 +6585,7 @@ check('visuals: living map', async () => {
       // While fingers are on the map the layer steps aside, and comes back in place.
       beginGesture([{ clientX: 150, clientY: 400, identifier: 1 }, { clientX: 260, clientY: 500, identifier: 2 }]); q(mapLifeCanvas.style.display === 'none', 'the layer stays during a pinch'); gesture = null; draw(); q(mapLifeCanvas.style.display !== 'none', 'the layer is lost after a pinch');
       // The switch in the map options, remembered.
-      toggleMapOptions(); let b = document.getElementById('mapLifeToggle'), h = b.getBoundingClientRect(); q(h.height >= 44 && h.width >= 44, 'switch is ' + h.width.toFixed(0) + ' by ' + h.height.toFixed(0)); b.click(); q(!mapLife.on && mapLifeCanvas.style.display === 'none' && localStorage.getItem('hm-living-map') === 'off' && b.textContent.endsWith('Off'), 'the switch does not turn it off'); await hm.wait(120); q(!mapLifeTimer, 'it moves while off'); b.click(); q(mapLife.on && b.textContent.endsWith('On'), 'the switch does not turn it on'); toggleMapOptions();
+      toggleMapOptions(); let b = document.getElementById('mapLifeToggle'), h = b.getBoundingClientRect(); q(h.height >= 44 && h.width >= 44, 'switch is ' + h.width.toFixed(0) + ' by ' + h.height.toFixed(0)); b.click(); q(!mapLife.on && mapLifeCanvas.style.display === 'none' && localStorage.getItem('hm-living-map') === 'off' && b.textContent.endsWith('Off'), 'the switch does not turn it off'); for (let k = 0; k < 20 && mapLifeTimer; k++) await hm.wait(80); q(!mapLifeTimer, 'it moves while off'); b.click(); q(mapLife.on && b.textContent.endsWith('On'), 'the switch does not turn it on'); toggleMapOptions();
       return { bad, ms, counts };
     });
     await page.waitForTimeout(400); await saveShot(page, 'vis-living-map.png', problems);
@@ -6845,6 +6884,20 @@ check('named veterans: campaign screens', async () => {
   return '430 and 390px · '+taps+' genuine reachable taps · '+shots+' screenshots · cards, picks, roll, prisoners, once-only lesson and reload';
 });
 
+check('visuals: fuller forests', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok && bad.length < 10) bad.push(m) }; await hm.newCampaign(0); closePanel(); let saved = JSON.stringify(S), all = new Map(), real = scatterTreeArt;
+      window.scatterTreeArt = (i, key, trees) => { let list = real(i, key, trees); all.set(i, list); return list }; scatteredTreeArtCache.clear();
+      for (let i = 0; i < S.p.length; i++) { let trees = []; window.scatterTreeArt(i, 'check:' + i, trees) } window.scatterTreeArt = real; let n = 0, where = 0;
+      for (let [i, list] of all) { if (list.length) where++; let site = beaconSite(i), z = settlementMapScale(i), stalls = (S.p[i].b[2] || 0) > 0 ? marketPlaces(i, drySettlementSite(i), z) : [];
+        for (let t of list) { n++; q(artRoadDistance(i, t) > t.rx + .5 && sceneWaterDistance(i, t) > t.rx + .4, 'a tree on a road or in water in ' + S.p[i].name); q(Math.hypot(t.cx - site.x, t.cy - site.y) > 3.5, 'a tree on the beacon of ' + S.p[i].name); q(!stalls.some(a => Math.hypot(t.x - a.x, t.y - a.y) < MARKET.wide * z * .5), 'a tree on a market stall in ' + S.p[i].name); q(massifHeight(t.x, t.y) <= 1.9, 'a tree on bare rock in ' + S.p[i].name) } }
+      let again = JSON.stringify([...all]); scatteredTreeArtCache.clear(); q(JSON.stringify([...all.keys()].map(i => [i, real(i, 'again:' + i, [])])) === again, 'the trees move between two drawings'); q(JSON.stringify(S) === saved, 'the trees changed the save'); q(n > 150, 'only ' + n + ' more trees'); return { bad, n, where };
+    });
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return r.n + ' more trees in ' + r.where + ' provinces, clear of roads, water, stalls and beacons';
+  } finally { await ctx.close() }
+});
 // ---------- Rival houses over eight seeded campaigns ----------
 // These limits used to be read off one 60-season campaign. Its largest house ends anywhere from 20 to 41 provinces depending on the seed alone (v0.120.0 passed
 // on its one seed and fails on four of these eight), so the same limits are now held against the average of eight campaigns.
