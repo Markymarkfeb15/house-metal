@@ -1,5 +1,5 @@
 // What still.mjs photographs and which pictures share a sheet. A model that isn't there yet is left out.
-import fs from 'node:fs';import path from 'node:path';
+import fs from 'node:fs';import path from 'node:path';import {TROOPS} from './figures.mjs';
 const DIR='assets/battle3d/models/',HOUSES=['metal','crimson','raven','frost','thorn','sun','dragon','moon','wolf','crown','stone','char','ashborne','vein','shade','free'];
 export const TOWN_STYLES=['battlement','spire','steep','gabled','timber','dome','coast'];
 const FIELD={trees:/^(tree|bush|rock)-/,places:/^(tent|campfire|stake-fence|farmhouse|haystack|well|cairn|broken-wall)$/,siege:/^(wall|gate-closed|gate-broken|tower)$/,camp:/^(torch|brazier|dropped-arms)$/};
@@ -32,4 +32,6 @@ export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f))
  {let files=['iron','farmland','horses','trade','mountain'].filter(k=>have('scenery/province-'+k+'.glb')).map(k=>({id:'province-'+k,file:DIR+'scenery/province-'+k+'.glb',views:[{name:k+'-0',turn:-24},{name:k+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-specialties',ppm:40,rich:1.06,expose:.92,files})}
  // Veteran ticket 2: same upright two-facing campaign camera as the province landmarks.
  {let files=['timber','stone','cairn'].filter(k=>have('scenery/beacon-'+k+'.glb')).map(k=>({id:'beacon-'+k,file:DIR+'scenery/beacon-'+k+'.glb',views:[{name:k+'-0',turn:-24},{name:k+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-beacons',ppm:37,rich:1.06,expose:.92,files})}
+ // FACES=1: the four faces of every troop type, head and shoulders, as a guide for the painted portraits (RANKS_AND_ARMOR.md). The game doesn't use them.
+ if(process.env.FACES)for(let n of Object.keys(TROOPS))if(have('troops/'+n+'.glb'))sets.push({id:'faces-'+n,faces:true,size:200,ppm:200,cols:4,files:[0,1,2].map(tier=>({id:n+'-'+tier,file:DIR+'troops/'+n+'.glb',tier,own:n==='cavalry',views:[0,1,2,3].map(look=>({name:tier+'-'+look,look}))}))});
  return sets}

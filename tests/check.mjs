@@ -5458,8 +5458,10 @@ check('battle figure sheets', async () => {
   q(new Set(Object.values(idx.lords)).size===keys.length,'two lords share a battle sheet');
   const onDisk=fs.readdirSync(path.join(dir,'sheets')).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort();q(JSON.stringify(onDisk)===JSON.stringify([...idx.sheets].sort()),'index.js does not list exactly the sheets on disk; run tools/battle-art/bake.mjs');
   // Visual ticket 9: each ordinary troop has four heads on a sheet of their own, in step with the body's pictures.
-  const headFiles=(at,id,j,h)=>{if(!/^troop-/.test(id)){q(!j.heads,id+' has heads it should not have');return 0}let n=0;for(const x of ['-heads','-heads-house']){const f=path.join(at,id+x+'.webp');if(!fs.existsSync(f)){q(false,id+' has no '+x.slice(1)+' sheet; run tools/battle-art/bake.mjs');continue}const b=fs.readFileSync(f);h.update(b);n+=b.length}
+  const worn=id=>id.endsWith('-vet'),headFiles=(at,id,j,h)=>{if(!/^troop-/.test(id)||worn(id)&&!j.heads){q(!j.heads,id+' has heads it should not have');return 0}let n=0;for(const x of ['-heads','-heads-house']){const f=path.join(at,id+x+'.webp');if(!fs.existsSync(f)){q(false,id+' has no '+x.slice(1)+' sheet; run tools/battle-art/bake.mjs');continue}const b=fs.readFileSync(f);h.update(b);n+=b.length}
    q(n<700*1024,id+' heads are '+Math.round(n/1024)+' KB (limit 700)');q(j.heads?.length===4&&j.heads.every(l=>l.length===j.frames.length&&l.filter(Boolean).length>l.length*.8&&l.every(c=>!c||c.length===6&&c[0]+c[2]<=j.w)),id+' lacks one of its four heads');return n};
+  // Ranks, ticket 4: what a named troop wears lies on a small sheet of its own beside every troop and house unit, frame for frame in step with the body.
+  for(const id of onDisk){if(/^(troop|special)-/.test(id)&&!worn(id))q(onDisk.includes(id+'-vet'),id+' has no picture of what a named one wears; run tools/battle-art/bake.mjs '+id+'-vet');if(worn(id)){const body=id.slice(0,-4),at=JSON.parse(fs.readFileSync(path.join(dir,'sheets',id+'.json')));q(onDisk.includes(body),id+' has no body to go on');if(onDisk.includes(body)){const b=JSON.parse(fs.readFileSync(path.join(dir,'sheets',body+'.json')));q(at.ppm===b.ppm&&at.frames.length===b.frames.length&&JSON.stringify(at.moves)===JSON.stringify(b.moves),id+' is out of step with '+body)}}}
   const h=createHash('sha1');
   for(const id of onDisk){const im=fs.readFileSync(path.join(dir,'sheets',id+'.webp')),raw=fs.readFileSync(path.join(dir,'sheets',id+'.json')),j=JSON.parse(raw),mask=path.join(dir,'sheets',id+'-house.webp');if(/^(troop|brigand|officer)-|^captive/.test(id)){if(!fs.existsSync(mask)){q(false,id+' has no house colour mask');continue}const mk=fs.readFileSync(mask);h.update(mk);bytes+=mk.length}bytes+=headFiles(path.join(dir,'sheets'),id,j,h);h.update(im).update(raw);bytes+=im.length;
     q(im.length<700*1024,id+' is '+Math.round(im.length/1024)+' KB (limit 700)');const held=id.startsWith('captive');q(j.dirs===5&&j.frames.length===(held?65:115),id+' has '+j.frames.length+' pictures, not '+(held?65:115));
@@ -5490,12 +5492,13 @@ check('townsfolk models',async()=>{
 });
 // Gear ticket 2: the seven native source models, not yet the new picture sheets.
 check('troop gear models', async()=>{
- const {checkModel,checkTroopGear,GEAR_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),sizes=[];
+ const {checkModel,checkTroopGear,checkTroopVet,GEAR_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),sizes=[];
  for(const [name,base] of Object.entries(GEAR_BASE)){
   const f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);
   expect(!bad.length,name+': '+bad.join(' | '));
   const tri=(j.nodes||[]).reduce((v,n)=>v+(n.mesh==null?0:j.meshes[n.mesh].primitives.reduce((x,p)=>x+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
-  expect(b.length<=base[0]+600000&&tri<=base[1]+20000,name+' exceeds the exact added gear budget');
+  const vet=checkTroopVet(j,name,b.length,tri,b.subarray(28+b.readUInt32LE(12)));expect(!vet.bad.length,vet.bad.join(' | '));
+  expect(vet.bytes<=base[0]+600000&&vet.tri<=base[1]+20000,name+' exceeds the exact added gear budget');
   // Negative controls: merely adding an empty gear label, or hiding the original
   // held weapon for all plain tiers, cannot pass the checker.
   let missing=structuredClone(j);for(let n of missing.nodes)if(/^GearA(?![a-z])/.test(n.name||''))n.name=(n.name||'').replace(/^GearA/,'GearB');
@@ -5506,17 +5509,18 @@ check('troop gear models', async()=>{
   expect(checkTroopGear(missing,name,b.length,tri).some(x=>x.includes('retain the original weapon')),name+' accepts a missing plain weapon');
   expect(checkTroopGear(j,name,base[0]+600001,tri).some(x=>x.includes('bytes')),name+' accepts excess bytes');
   expect(checkTroopGear(j,name,b.length,base[1]+20001).some(x=>x.includes('triangles')),name+' accepts excess triangles');
-  sizes.push(name+' +'+(b.length-base[0])+' B / +'+(tri-base[1])+' tris');
+  sizes.push(name+' +'+(vet.bytes-base[0])+' B / +'+(vet.tri-base[1])+' tris');
  }
  return sizes.join(', ');
 });
 // Visual ticket 6: all four native head looks at each original armor tier.
 check('troop head models',async()=>{
- const {checkModel,checkTroopHeads,HEAD_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
+ const {checkModel,checkTroopHeads,checkTroopVet,HEAD_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
  for(let [name,base] of Object.entries(HEAD_BASE)){
   let f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);
   expect(!bad.length,name+': '+bad.join(' | '));const tri=j.nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
-  expect(b.length<=base[0]+250000&&tri<=base[1]+6000,name+' exceeds the exact post-gear added-head budget');
+  const vet=checkTroopVet(j,name,b.length,tri,b.subarray(28+b.readUInt32LE(12)));expect(!vet.bad.length,vet.bad.join(' | '));
+  expect(vet.bytes<=base[0]+250000&&vet.tri<=base[1]+6000,name+' exceeds the exact post-gear added-head budget');
   // Removing a look, or its tier-specific headwear, cannot pass on the strength of a name alone.
   let missing=structuredClone(j);for(let n of missing.nodes)if(/^(?:Tier[012] )?Look3 /.test(n.name||''))n.name=n.name.replace('Look3','Look2');
   expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('Look3 lacks a complete head core')),name+' accepts missing Look3');
@@ -5526,11 +5530,123 @@ check('troop head models',async()=>{
   expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('gear cannot carry a Look tag')),name+' accepts a gear Look tag');
   expect(checkTroopHeads(j,name,base[0]+250001,tri).some(x=>x.includes('bytes')),name+' accepts excess added bytes');
   expect(checkTroopHeads(j,name,b.length,base[1]+6001).some(x=>x.includes('triangles')),name+' accepts excess added triangles');
-  rows.push(name+' +'+(b.length-base[0])+' B / +'+(tri-base[1])+' tris');
+  rows.push(name+' +'+(vet.bytes-base[0])+' B / +'+(vet.tri-base[1])+' tris');
  }
  return '84 complete tier/look combinations; '+rows.join(', ');
 });
+// Rank ticket 2: the additive armor overlay, independent of existing head and gear budgets.
+check('named troop armor models',async()=>{
+ const {checkModel,checkTroopVet,VET_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
+ for(const [name,base] of Object.entries(VET_BASE)){
+  const f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),n=b.readUInt32LE(12),j=JSON.parse(b.toString('utf8',20,20+n)),bin=b.subarray(28+n);
+  expect(j.nodes.some(x=>/^Tier[012] Vet /.test(x.name||'')),name+' is missing named troop armor');
+  const tri=j.nodes.reduce((v,o)=>v+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0),vet=checkTroopVet(j,name,b.length,tri,bin);
+  expect(!vet.bad.length&&vet.bytes===base.bytes&&vet.tri===base.tri,name+': '+vet.bad.join(' | '));
+  expect(!checkModel(f).length,name+' failed full model checker');
+  let changed=structuredClone(j);changed.nodes.forEach(n=>{if(/^(?:(?:Tier[012](?: Look[0123])?|(?:No)?Gear[AB]?) )?Vet /.test(n.name||''))n.name=n.name.replace(/(^| )Vet /,'$1Ornament ')});expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('missing all Vet')),name+' accepts missing named armor');
+  changed=structuredClone(j);changed.nodes[0].name+=' changed';expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('changed original')),name+' accepts changed original model');
+  changed=structuredClone(j);for(let x of changed.nodes)if(/^Tier2 Vet .*collar|^Tier2 Vet .*gorget/.test(x.name||''))x.name=x.name.replace(/^Tier2/,'Tier1');
+  expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier2 Vet needs a gilded collar')),name+' accepts missing tier collar');
+  expect(checkTroopVet(j,name,base.bytes+220001,tri,bin).bad.some(x=>x.includes('bytes')),name+' accepts excess rank bytes');
+  expect(checkTroopVet(j,name,b.length,base.tri+6001,bin).bad.some(x=>x.includes('triangles')),name+' accepts excess rank triangles');
+  const corrupt=Buffer.from(bin);corrupt[0]^=1;expect(checkTroopVet(j,name,b.length,tri,corrupt).bad.some(x=>x.includes('changed original')),name+' accepts changed original compressed bytes');
+  if(['swordsman','spearman','archer','cavalry','axeman','maceman','mage'].includes(name)){
+   changed=structuredClone(j);changed.nodes.find(n=>/^Tier2 Look3 Vet (?:helmet|circlet) /.test(n.name||'')).name='Tier2 Look3 Ornament';
+   expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier2 Look3 Vet needs fitted')),name+' accepts a missing named helmet');
+   changed=structuredClone(j);let gearTag=name==='cavalry'?'GearA':'GearB';changed.nodes.find(n=>(n.name||'').startsWith(gearTag+' Vet ')).name=gearTag+' Ornament';
+   expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes(gearTag+' Vet needs a finer virtual weapon')),name+' accepts a missing named gear variant');
+   changed=structuredClone(j);changed.nodes.find(n=>/^Tier0 Vet gilded bracer/.test(n.name||'')).name='Tier0 Vet gilded pauldron';
+   expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('ordinary shoulders')),name+' accepts gilded shoulders');
+   if(name==='archer'){
+    changed=structuredClone(j);changed.nodes.find(n=>n.name==='Tier1 Look1 Vet helmet natural hair at nape').name='Tier1 Look1 Ornament';
+    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier1 Look1 Vet needs fitted')),name+' accepts a missing named hair nape');
+   }
+   if(name==='axeman'||name==='maceman'){
+    changed=structuredClone(j);changed.nodes.find(n=>n.name==='Tier0 Look0 Vet fitted rear mail neck curtain').name='Tier0 Look0 Ornament';
+    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier0 Look0 Vet needs fitted')),name+' accepts a missing named mail curtain');
+    changed=structuredClone(j);const curtain=changed.nodes.find(n=>n.name==='Tier0 Look0 Vet fitted rear mail neck curtain');
+    for(const p of changed.meshes[curtain.mesh].primitives)p.material=changed.materials.findIndex(m=>m.name==='Vet engraved steel recess');
+    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier0 Look0 Vet needs fitted')),name+' accepts an incorrect dark mail curtain material');
+   }
+  }
+  rows.push(name+' +'+(b.length-base.bytes)+' B / +'+(tri-base.tri)+' tris');
+ }
+ return rows.join(', ')+'; exact original data, independent limits and negative controls';
+});
+// Rank ticket 3: special units are fixed-colour, add-only named variants.
+check('named house unit armor models',async()=>{
+ const {checkModel,checkSpecialVet,SPECIAL_VET_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/special'),rows=[];
+ expect(Object.keys(SPECIAL_VET_BASE).length===15,'expected all fifteen house unit baselines');
+ for(const [name,base] of Object.entries(SPECIAL_VET_BASE)){
+  const f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),n=b.readUInt32LE(12),j=JSON.parse(b.toString('utf8',20,20+n)),bin=b.subarray(28+n),tri=j.nodes.reduce((v,o)=>v+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  expect(j.nodes.some(x=>/^Vet /.test(x.name||'')),name+' is missing the named armor');
+  const bad=checkSpecialVet(j,name,b.length,tri,bin);expect(!bad.length,name+': '+bad.join(' | '));expect(!checkModel(f).length,name+' failed full checker');
+  let changed=structuredClone(j);changed.nodes[0].name+=' changed';expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('changed original')),name+' accepts changed source model');
+  changed=structuredClone(j);changed.nodes.forEach(x=>{if(/^Vet .*collar|^Vet .*gorget/.test(x.name||''))x.name=x.name.replace(/^Vet /,'Vet ornamental ')});for(let x of changed.nodes)if(/^Vet .*collar|^Vet .*gorget/.test(x.name||''))x.name='Vet ornament';
+  expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('needs gilded collar')),name+' accepts missing collar');
+  changed=structuredClone(j);changed.nodes.forEach(x=>{if(/^Vet /.test(x.name||''))x.name=x.name.replace(/^Vet /,'Ornament ')});expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('missing all Vet')),name+' accepts missing overlay');
+  changed=structuredClone(j);changed.materials[changed.materials.length-1].name='HouseCape';expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('fixed colours')),name+' accepts tint material');
+  expect(checkSpecialVet(j,name,base.bytes+150001,tri,bin).some(x=>x.includes('bytes')),name+' accepts excess bytes');
+  expect(checkSpecialVet(j,name,b.length,base.tri+4001,bin).some(x=>x.includes('triangles')),name+' accepts excess triangles');
+  const corrupt=Buffer.from(bin);corrupt[0]^=1;expect(checkSpecialVet(j,name,b.length,tri,corrupt).some(x=>x.includes('changed original')),name+' accepts changed original compressed bytes');
+  changed=structuredClone(j);changed.nodes.find(n=>/^Vet helmet /.test(n.name||'')).name='Vet decoration';
+  expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('exact finer helmet')),name+' accepts missing named head overlay');
+  changed=structuredClone(j);changed.nodes.find(n=>/^Vet weapon /.test(n.name||'')).name='Vet decoration';
+  expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('exact finer decorative weapon')),name+' accepts missing named prop overlay');
+  changed=structuredClone(j);changed.nodes.find(n=>/^Vet gilded bracer /.test(n.name||'')).name='Vet gilded shoulder';
+  expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('original shoulders')),name+' accepts old gilded shoulders');
+  rows.push(name+' +'+(b.length-base.bytes)+' B / +'+(tri-base.tri)+' tris');
+ }
+ return rows.join(', ')+'; exact original fixed-colour data and negative controls';
+});
 // House art, tickets 12, 14 and 16: scenery, siege engines, castles, towns, outlaws and officers.
+// Rank ticket 5: complete painted portrait sheets, independent of the 3D still maker.
+check('painted named troop portraits', async()=>{
+ const dir=path.join(root,'assets/battle3d/still'),kinds=['swordsman','spearman','archer','cavalry','mage','axeman','maceman','special'],ordinary=['0','1','2','3'],special=['metal','crimson','raven','frost','thorn','sun','dragon','moon','wolf','crown','stone','char','ashborne','vein','shade'],meta={};
+ for(let kind of kinds){
+  const fixed=kind==='special',expected=fixed?special:ordinary,id='veteran-'+kind,m=JSON.parse(fs.readFileSync(path.join(dir,id+'.json'))),bytes=fs.statSync(path.join(dir,id+'.webp')).size+fs.statSync(path.join(dir,id+'-mask.webp')).size;
+  expect(bytes<=(fixed?260000:110000),id+' sheet+mask exceeds budget');
+  expect(m.v===1&&m.ppm===256&&m.w===1024&&m.h===(fixed?1024:256)&&JSON.stringify(Object.keys(m.pics))===JSON.stringify(expected),id+' portrait metadata shape');
+  for(let [i,name] of expected.entries())expect(JSON.stringify(m.pics[name])===JSON.stringify([256*(i%4),256*Math.floor(i/4),256,256,128,256]),id+' portrait anchor '+name);
+  meta[id]=m
+ }
+ const box={};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
+ for(let [id,m] of Object.entries(meta))expect(JSON.stringify(box.hmStill?.sheets?.[id])===JSON.stringify(m),id+' native registry mismatch');
+ const {ctx,page,problems}=await openGame();
+ try{
+  let res=await page.evaluate(async({meta,kinds,special})=>{
+   const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},rows=[],tints=['#8b5fbd','#b2383e','#ecebe2'];
+   let total=0,board=document.createElement('canvas');board.width=430;board.height=900;board.style.cssText='position:fixed;left:0;top:0;width:430px!important;height:900px!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;margin:0!important;z-index:2147483647;pointer-events:none';let paint=board.getContext('2d');paint.fillStyle='#292638';paint.fillRect(0,0,430,900);paint.fillStyle='#eadfc0';paint.font='bold 20px Georgia';paint.fillText('HOUSE METAL · Named troop art',10,28);paint.font='12px Georgia';paint.fillText('Every portrait · native game draw at exactly 58 pixels',10,46);
+   for(let kind of kinds){
+    const fixed=kind==='special',id='veteran-'+kind,m=meta[id],im=new Image(),mask=new Image();im.src='./assets/battle3d/still/'+id+'.webp';mask.src='./assets/battle3d/still/'+id+'-mask.webp';await Promise.all([im.decode(),mask.decode()]);q(im.naturalWidth===m.w&&im.naturalHeight===m.h&&mask.naturalWidth===m.w&&mask.naturalHeight===m.h,id+' decoded image/mask dimensions');
+    for(let n=0;n<150&&!stillSheet(id);n++)await hm.wait(40);q(!!stillSheet(id),id+' native still loader failed');
+    for(let i=0;i<(fixed?16:4);i++){
+     let x=(i%4)*256,y=Math.floor(i/4)*256,cv=document.createElement('canvas');cv.width=cv.height=256;let g=cv.getContext('2d',{willReadFrequently:true});
+     g.drawImage(im,x,y,256,256,0,0,256,256);let art=g.getImageData(0,0,256,256).data;
+     g.clearRect(0,0,256,256);g.drawImage(mask,x,y,256,256,0,0,256,256);let mm=g.getImageData(0,0,256,256).data,transparent=0,cloth=0,solid=0,spill=0,other=0,maskAny=0;
+     for(let k=0;k<art.length;k+=4){if(art[k+3]<8)transparent++;if(art[k+3]>150)solid++;if(mm[k]>150)cloth++;if(mm[k]>80&&art[k+3]<16)spill++;if(mm[k+1]>0||mm[k+2]>0)other++;if(mm[k]||mm[k+1]||mm[k+2])maskAny++}
+     if(fixed&&i===15){q(transparent===65536&&maskAny===0,id+' unused tile not blank');continue}
+     q(transparent>9000&&solid>22000,id+'-'+i+' not a transparent bust');q(fixed?maskAny===0:cloth>3500&&cloth<solid*.65&&spill===0&&other===0,id+'-'+i+' mask missing, leaking, not red-channel or fixed-color');
+     let n=fixed?special[i]:String(i),pics=tints.map(c=>stillPic(id,n,c));q(pics.every(Boolean),id+'-'+i+' native tint did not load');
+     if(pics.every(Boolean)){
+      if(fixed){let row=Math.floor(i/5),y=651+row*80,x=11+(i%5)*83;paint.drawImage(pics[0].cv,x,y,58,58);paint.fillStyle='#eadfc0';paint.font='11px Georgia';paint.fillText(n,x,y+70)}
+      else{let y=57+kinds.indexOf(kind)*82,x=92+i*82;paint.drawImage(pics[0].cv,x,y+3,58,58);paint.fillStyle='#eadfc0';paint.font='13px Georgia';if(!i)paint.fillText(kind,9,y+36);paint.font='10px Georgia';paint.fillText(String(i),x+25,y+73)}
+      let arr=pics.map(p=>p.cv.getContext('2d').getImageData(0,0,256,256).data),diff=0,face=0,leak=0,alpha=0;
+      for(let k=0;k<art.length;k+=4){let a=arr[0],b=arr[1],c=arr[2],D=Math.abs(a[k]-b[k])+Math.abs(a[k+1]-b[k+1])+Math.abs(a[k+2]-b[k+2]),E=Math.abs(a[k]-c[k])+Math.abs(a[k+1]-c[k+1])+Math.abs(a[k+2]-c[k+2]),px=(k/4)%256,py=Math.floor(k/1024);if(D>20)diff++;if(px>95&&px<158&&py>68&&py<125&&D>5)face++;if(mm[k]===0&&(D>2||E>2))leak++;if(arr.some(v=>v[k+3]!==art[k+3]))alpha++}
+      q((fixed?diff===0:diff>3500)&&!leak&&!alpha,id+'-'+i+' native tint escaped mask or changed alpha');if(kind==='swordsman')q(face===0,id+'-'+i+' tint leaks onto swordsman face');
+     }
+     let type=fixed?HOUSE_SPECIAL[i].type:VET_FACE_KIND.indexOf(kind),r={id:'r'+(900+i),type,look:fixed?0:i,...(fixed?{special:i}:{}),vet:{name:'Test name '+i,turn:1,i:0}},key=veteranFaceKey(r,0),src=veteranFace(r,0);
+     q(key[0]===id&&key[1]===n&&src.startsWith('data:image/'),id+'-'+i+' named troop portrait helper failed');q(veteranFace({...r,vet:null},0)==='',id+'-'+i+' unnamed troop changed');rows.push({id,i,transparent,cloth});total++;
+    }
+   }
+   document.body.appendChild(board);let rect=board.getBoundingClientRect();q(rect.width===430&&rect.height===900,'native portrait board is not 430×900');return {bad,total,rows}
+  },{meta,kinds,special});
+  await saveShot(page,'rank-05-all-43-native-430x900.png',problems);
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length&&res.total===43,res.bad.join(' | '));
+  return res.total+' painted 256px transparent portraits: 28 ordinary cloth-only owner masks, 15 fixed colors, native veteranFace helpers';
+ }finally{await ctx.close()}
+});
+
 check('still pictures', async () => {
   const dir=path.join(root,'assets/battle3d/still'),box={},bad=[],q=(ok,msg)=>{if(!ok&&bad.length<12)bad.push(msg)};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
   const idx=box.hmStill,ids=fs.readdirSync(dir).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort(),h=createHash('sha1');let bytes=0;q(JSON.stringify(ids)===JSON.stringify(Object.keys(idx.sheets).sort()),'still/index.js does not list exactly the sheets on disk; run tools/battle-art/still.mjs');
@@ -5644,7 +5760,7 @@ check('house special units', async () => {
       // In battle he is the same man with one more in every stat, and brings his unit with him.
       S.relations[1]='War';let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===1&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;S.p[target].owner=1;S.p[target].castle=0;let z=()=>unitNames.map(()=>0),ra=z(),rb=z();ra[5]=4*unitSize[5];ra[1]=2*unitSize[1];rb[3]=3*unitSize[3];rb[2]=3*unitSize[2];hm.fixtureRoster(a,ra);hm.fixtureRoster(b,rb);let mine=a.regiments.find(r=>r.type===5);mine.special=0;b.regiments.find(r=>r.type===3).special=1;
       localStorage.setItem('hm-realtime','1');sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(100);let t=S.tactical,w=rtPreview(t);w.paused=true;let g=w.units.find(u=>u.special===0),c=w.units.find(u=>u.special===1),plainAxe=w.units.find(u=>u.side===0&&u.type===5&&u.special==null),spear=w.units.find(u=>u.side===0&&u.type===1),bow=w.units.find(u=>u.side===1&&u.type===2);
-      if(!g||!c||!plainAxe||!spear||!bow)return {bad:[...bad,'the special units are not on the field']};q(rt3dId(t,g)==='special-metal'&&rt3dId(t,c)==='special-crimson','a special unit fights in an ordinary man\u2019s clothes: '+rt3dId(t,g)+', '+rt3dId(t,c));for(let x of HOUSE_SPECIAL)q(hmBattle3d.sheets.includes('special-'+x.key),x.name+' have no figure of their own');for(let h of hmBattle3d.sheets.filter(n=>n.startsWith('special-')))q(HOUSE_SPECIAL.some(x=>'special-'+x.key===h),h+' belongs to no house');q(g.stats.every((v,k)=>v===plainAxe.stats[k]+1),'his stats are not one higher');q(w.hasSpecial&&rtArmyName(g)==='★ Iron Guard','he is not named on the field');
+      if(!g||!c||!plainAxe||!spear||!bow)return {bad:[...bad,'the special units are not on the field']};q(rt3dId(t,g)==='special-metal'&&rt3dId(t,c)==='special-crimson','a special unit fights in an ordinary man\u2019s clothes: '+rt3dId(t,g)+', '+rt3dId(t,c));for(let x of HOUSE_SPECIAL)q(hmBattle3d.sheets.includes('special-'+x.key),x.name+' have no figure of their own');for(let h of hmBattle3d.sheets.filter(n=>n.startsWith('special-')))q(HOUSE_SPECIAL.some(x=>['special-'+x.key,'special-'+x.key+'-vet'].includes(h)),h+' belongs to no house');q(g.stats.every((v,k)=>v===plainAxe.stats[k]+1),'his stats are not one higher');q(w.hasSpecial&&rtArmyName(g)==='★ Iron Guard','he is not named on the field');
       // Every rule, one by one, on copies of two men.
       const as=(u,key,o={})=>{let i=HOUSE_SPECIAL.findIndex(s=>s.key===key);return {...u,special:i,type:HOUSE_SPECIAL[i].type,...o}},P=plainAxe,E={...bow,x:P.x+5,y:P.y},none=x=>({...x,special:undefined});
       let guard=as(P,'metal',{x:10,y:10,face:0});q(rtSpecialDamage({...E,x:12,y:10},guard)===R.front&&rtSpecialDamage({...E,x:8,y:10},guard)===1,'Iron Guard: front');
@@ -6705,6 +6821,32 @@ check('named veterans: battles', async () => {
     });
     await page.evaluate(() => { let t = S.tactical, st = rtCamState(t), m = t.rt.units.filter(u => u.side === 0); st.cam.s = (st.s0 || st.cam.s) * 2; st.cam.x = m.reduce((a, u) => a + u.x, 0) / m.length; st.cam.y = m.reduce((a, u) => a + u.y, 0) / m.length; rtClampCamera(t.rt, st.cam); rtDrawFrame(t, 1) }); await page.waitForTimeout(1200); await page.evaluate(() => rtDrawFrame(S.tactical, 1)); await saveShot(page, 'named-veterans-battle.png', problems);
     expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return 'won, lost, called off and reckoned battles; names over their heads';
+  } finally { await ctx.close() }
+});
+// Ranks: a badge that changes at every level, the same on the screens and over the heads; the faces of new named troops above the report; the lesson.
+check('troop ranks', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false });
+  try {
+    await page.evaluate(VISUAL_BATTLE);
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.newCampaign(0);
+      let all = Array.from({ length: 10 }, (_, k) => rankBadge(k + 1)), names = Array.from({ length: 10 }, (_, k) => troopRank(k + 1).name);
+      q(new Set(all.map(v => v.replace(/<title>.*?<\/title>|aria-label="[^"]*"/g, ''))).size === 10, 'two levels share a badge'); q(names.join() === 'Recruit,Recruit,Seasoned,Seasoned,Seasoned,Hardened,Hardened,Hardened,Elite,Elite', 'ranks: ' + names); q([0, 19, 20, 44, 45, 79, 80, 100].every(xp => veteranRankName(xp) === troopRank(soldierLevel(xp)).name), 'the two ways to a rank disagree');
+      let pics = Array.from({ length: 10 }, (_, k) => rankPicture(k + 1, 24)); q(pics.every(c => c && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 200)), 'an empty badge'); q(rankPicture(4, 24) === pics[3], 'a badge is painted twice');
+      // On the cards, once and only once.
+      let a = S.armies.find(a => a.commander === 'Mark'); a.regiments = []; [0, 25, 50, 97].forEach((xp, k) => regimentAdd(a, k, 100, 100, xp)); let named = a.regiments[1]; named.fights = 2; veteranFought(named, a, { win: true, i: a.loc ?? 0 }); jumpArmy(a.id); openPanel('Army');
+      for (let u of a.regiments) { let card = document.querySelector('#panel .campaignRegimentCard[data-regiment-id="' + u.id + '"]'), l = soldierLevel(u.xp); q(card?.querySelector('.rankTag .rankBadge') && card.querySelector('.rankTag').textContent.endsWith('Lv ' + l) && card.querySelector('.regimentHP').textContent.includes(troopRank(l).name) && !/Level \d/.test(card.querySelector('.regimentHP').textContent), 'card of level ' + l) }
+      let face = document.querySelector('#panel .campaignRegimentCard[data-regiment-id="' + named.id + '"] img'); q(face.classList.contains('veteranFace') && face.alt === named.vet.name && face.src, 'no portrait on the card of a named troop'); q(!document.querySelector('#panel .campaignRegimentCard[data-regiment-id="' + a.regiments[0].id + '"] img.veteranFace'), 'a portrait for a troop without a name');
+      // The new faces over the report, once.
+      let d = document.getElementById('battleResult'); veteransNew = [named.id]; victoryShow(d); q(d.querySelectorAll('.newVeterans figure').length === 1 && d.querySelector('.newVeterans').textContent.includes(named.vet.name), 'no face over the report'); victoryShow(d); q(d.querySelector('.newVeterans').hidden, 'the faces stay for the next report');
+      // The lesson waits for somebody who is past the recruits.
+      q(seasonedTroop(), 'nobody is seasoned'); for (let h of regimentHolders()) for (let u of h.regiments || []) u.xp = Math.min(u.xp || 0, 19); q(!seasonedTroop(), 'recruits count as seasoned'); closePanel();
+      // Over the heads: everybody on foot or horse has a badge, lords have none.
+      let t = await hm.look({}), seen = [], real = rankPicture; rankPicture = (l, s) => (seen.push([l, s]), real(l, s)); let men = t.rt.units.filter(u => u.kind === 'soldier' && rtFieldOn(u)); men.forEach((u, k) => { u.veteranXP = [0, 30, 60, 97][k % 4] }); let bars = []; { let old = rtRankBadges; rtRankBadges = (g, b) => { bars = b; old(g, b) }; rtDrawFrame(t, 1); rtRankBadges = old } rankPicture = real;
+      q(bars.filter(b => b[10]).length && bars.every(b => b[10] === undefined || b[10] >= 0 && b[10] <= 10), 'bars carry no level'); q(seen.length === bars.filter(b => b[10]).length && new Set(seen.map(v => v[0])).size === 4, 'badges in battle: ' + seen.length + ' of ' + bars.length); q(seen.every(v => v[1] >= 10), 'a badge too small to read');
+      return { bad, n: seen.length };
+    });
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return 'ten badges, cards, portraits, report, lesson, and ' + r.n + ' over the heads in battle';
   } finally { await ctx.close() }
 });
 check('signal beacons', async () => {

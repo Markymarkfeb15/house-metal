@@ -8,6 +8,19 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 
 Named veterans earn a permanent name by surviving battles, keep it with their experience and wounds, and gain extra maximum health once. Signal fires warn when an enemy crosses the border, including raids, sieges and outlaw incursions. The campaign alarm strip names the newest alarm and counts additional alarms; Show me centres the map on its chain, and dismissing it keeps the same alarms quiet until another lights. Tap a beacon for its owner and current warning, or see the provinces with lit fires in the season report. Orrin explains signal fires on the first alarm. Beacons change no troops, gold or combat bonuses.
 
+## Ranks, and what a name changes
+
+Every troop carries a badge for its level, at the left end of its health bar in battle and beside its level on the campaign screens:
+
+| Level | Rank | Badge |
+| --- | --- | --- |
+| 1, 2 | Recruit | one or two iron studs |
+| 3, 4, 5 | Seasoned | one, two or three bronze chevrons |
+| 6, 7, 8 | Hardened | one, two or three silver chevrons |
+| 9, 10 | Elite | a gold crown, then a crown over a gold bar |
+
+Ranks show what a level already gives and add nothing to it. A troop who earns a name also gets a finer helmet with a crest in the colour of its house, a finer weapon, a gilded collar, a laurel on the breast and a cape in the same colour, over any armor and gear, and a portrait of its own face on every card. Rival houses' named troops get the same in their colours. Campaigns saved before this show it at once.
+
 ## Province specialties and focus
 
 Each territory has one land specialty. Its map badge and the Settlement badge open the same card, showing the exact bonus, who receives it, and whether it works or why not. Working iron mines and horse pastures explain their castle's recruitment and Armory effects right on the relevant cards and in hold-to-explain help. The paid Province focus is separate and stacks with these bonuses. Orrin points out the first working specialty you own once, including on existing saves.

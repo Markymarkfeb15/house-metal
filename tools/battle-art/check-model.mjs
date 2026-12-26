@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Reads a character model and says in plain words what breaks the model spec in HOUSE_ART.md. Needs nothing installed.
 //   node tools/battle-art/check-model.mjs assets/battle3d/models/troops/archer.glb
-import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
+import fs from 'node:fs';import {createHash} from 'node:crypto';import path from 'node:path';import {fileURLToPath} from 'node:url';
 export const BONES=['Hips','Spine02','Spine01','Spine','neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightUpLeg','RightLeg','RightFoot','RightToeBase'];
 const LIMIT={bytes:2.5*1024*1024,riderBytes:4*1024*1024,triangles:90000,riderTriangles:140000,texture:1024};
 // Visual ticket 4: seven decorative castle/victory scenery models, all strict per-file ceilings.
@@ -90,6 +90,253 @@ export function checkTroopHeads(j,name,bytes,tri){
   if(!hat)bad.push('Tier'+tier+' Look'+look+' lacks headwear');
  }
  if(cores.size!==4)bad.push('the four looks must have distinct complete head meshes');
+ return bad;
+}
+// Rank ticket 2: exact post-head/gear source models (ranks 60ce245).
+// Strip only appended Vet records and compare both original JSON and compressed
+// BIN prefix. This makes the existing gear/head growth budgets independent of
+// rank armor, and proves that hidden Vet leaves the original model intact.
+export const VET_BASE=Object.freeze({
+ swordsman:{"bytes":530932,"tri":46190,"counts":{"nodes":223,"meshes":162,"materials":28,"accessors":503,"bufferViews":384},"bin":323288,"buffer":323288,"jsonHash":"6bbeb8afe61e0b03580792c417f7e58e7b22cded9690c79a68b72b1ca5be11b4","binHash":"6c7831a1fb37423f5b3155ac4b0e562cb45b9a113e089a93c2bf8cc9bac06df2"},
+ spearman:{"bytes":504664,"tri":44640,"counts":{"nodes":205,"meshes":147,"materials":29,"accessors":476,"bufferViews":354},"bin":311344,"buffer":311344,"jsonHash":"9378b31fdeb7ad1ce75af16a4e8759543b48d68b7765106e88e407c8db985c01","binHash":"0a2bae74748e1afc383770ab03a181b2e385caf6cbbfe5ecb8f6e782e5d77dd1"},
+ archer:{"bytes":751144,"tri":44331,"counts":{"nodes":138,"meshes":107,"materials":57,"accessors":562,"bufferViews":450},"bin":522116,"buffer":522116,"jsonHash":"2860d68b4fc21c32707319b89e920cd5beae062427b7f299ab8f141672db5052","binHash":"59d186fd5e309379e2f5cddeb65e8d9e2ec475e6246d3ead74fb25ccf18ac056"},
+ cavalry:{"bytes":1321064,"tri":101456,"counts":{"nodes":301,"meshes":230,"materials":49,"accessors":954,"bufferViews":667},"bin":994204,"buffer":994204,"jsonHash":"d831f0ef04bb20ae4ce03f88d6f34e5e1153ff5abd6b2ff598b999d54d9dd74a","binHash":"dec5dd5e4dd724294f343bdc98eddbdcf72eee71f92b1510ffab5f0214c0d98f"},
+ mage:{"bytes":667160,"tri":36264,"counts":{"nodes":127,"meshes":98,"materials":56,"accessors":528,"bufferViews":418},"bin":452512,"buffer":452512,"jsonHash":"0fa64169fbbb9cb98c8aa7e5402cdee23b503cc1493ba7a1c250a22e9892ba3e","binHash":"8c9c55b3ad6551975fd94977e75db9506c2e134b30ac7f3c65d457e21ddadb28"},
+ axeman:{"bytes":703716,"tri":42892,"counts":{"nodes":199,"meshes":165,"materials":42,"accessors":700,"bufferViews":556},"bin":435584,"buffer":435584,"jsonHash":"ef3d0554c5ea77d6c9841e977c479884e6b412856f4502028fc36c00a4a77c41","binHash":"967ace2fb138b718d94aec89a66539202baa81091cde39f55d40e27959d39b4e"},
+ maceman:{"bytes":751884,"tri":46936,"counts":{"nodes":210,"meshes":173,"materials":43,"accessors":735,"bufferViews":580},"bin":470776,"buffer":470776,"jsonHash":"a0db627d61b109c80c2aaf233b7ba601008d024e74ab5c4b993d2ce99cfab705","binHash":"62b081b80c715e094a7de40bd8cf41d11c4d290cd04375b619c9f5a86b9e786f"},
+});
+// Rank ticket 10a: explicit upgraded type requirements. Unlisted types retain ticket 2 guard.
+const REFINED_VET=Object.freeze({
+ swordsman:{head:/helmet /,headCount:1,gearCount:{NoGearB:1,GearB:1},headMats:['HouseCrest',/polished.*steel/i,/gold.*trim/i],retained:'42adbd56bb5264c8cf542d8c9d49a03c70ec0e0cd31d10db021ee37718903863',gear:{NoGearB:['HouseStone',/polished.*steel/i,/gold.*trim/i],GearB:['HouseStone',/polished.*steel/i,/gold.*trim/i]}},
+ spearman:{head:/helmet /,headCount:1,gearCount:{NoGearB:1,NoGear:1,GearA:1,GearB:1},headMats:['HouseCrest',/polished.*steel/i,/gold.*trim/i],retained:'42adbd56bb5264c8cf542d8c9d49a03c70ec0e0cd31d10db021ee37718903863',gear:{NoGearB:[/gold.*trim/i],NoGear:['HouseTassel',/polished.*steel/i,/gold.*trim/i],GearA:['HouseTassel',/polished.*steel/i,/gold.*trim/i],GearB:['HouseTassel',/polished.*steel/i,/gold.*trim/i]}},
+ archer:{head:/helmet /,headCount:1,extraHeads:{'0:1':[['helmet retained hood','HouseHood'],['helmet natural hair at nape','Look1 natural hair']],'1:1':[['helmet natural hair at nape','Look1 natural hair']],'2:1':[['helmet natural hair at nape','Look1 natural hair']],'1:3':[['helmet retained mail coif','Original dark woven mail coif']]},headMats:['HouseCrest',/polished.*steel/i,/gold.*trim/i],retained:'941c85370dddf4e749a36f35be9f3e3c55fdd51e686d8aaa35f6e21b3f27b554',gearCount:{Vet:1,NoGearB:1,NoGear:1,GearB:2},gear:{Vet:[/dark polished bow wood/i,/gold.*trim/i],NoGearB:[/gold.*trim/i],NoGear:['HouseCrest'],GearB:['HouseCrest',/gold.*trim/i]}},
+ cavalry:{head:/helmet /,headCount:1,headMats:['HouseCrest',/polished.*steel/i,/gold.*trim/i],retained:'67e7b55fcdb643db3b4bb1e5b09b19c1a9e39080eda10f07607c432f01ed24a5',gearCount:{NoGearA:1,GearA:1,NoGearB:1},gear:{NoGearA:['HousePennon',/polished.*steel/i,/gold.*trim/i],GearA:['HousePennon',/polished.*steel/i,/gold.*trim/i],NoGearB:[/polished.*steel/i,/gold.*trim/i]}},
+ axeman:{head:/helmet |^fitted rear mail neck curtain$/,headCount:2,neckCurtain:true,headMats:['HouseCrest',/polished.*steel/i,/gold.*trim/i],retained:'3ec982581bce8c93bf965fa3159ac849cf5218ed6fb73e2f3cbf3890d1d2e8b2',gearCount:{NoGearB:1,GearA:3,GearB:1},gear:{NoGearB:['HouseCrest',/polished.*steel/i,/gold.*trim/i],GearA:[/polished.*steel/i,/gold.*trim/i],GearB:['HouseCrest',/polished.*steel/i,/gold.*trim/i]}},
+ maceman:{head:/helmet |^fitted rear mail neck curtain$/,headCount:2,neckCurtain:true,headMats:['HouseCrest',/polished.*steel/i,/gold.*trim/i],retained:'03cb295c638c436bd45bb8b03f4b994675b4a07c3bdd0f3964540821857b4bd4',gearCount:{NoGear:1,GearA:1,GearB:1},gear:{NoGear:['HouseStone',/polished.*steel/i,/gold.*trim/i],GearA:['HouseCrest',/polished.*steel/i,/gold.*trim/i],GearB:['HouseStone',/polished.*steel/i,/gold.*trim/i]}},
+ mage:{head:/circlet /,headCount:1,extraHeads:{'0:2':[['circlet retained original wide hat','HouseHood']],'1:2':[['circlet retained original wide hat','Dark oiled belt and boot leather']],'2:2':[['circlet retained original wide hat','HouseHood']]},headMats:['HouseStone',/gold.*trim/i],retained:'d5280034ea0798c213579eebb6fecae85cfa6c4c5b29fd56641a0d155f4f8149',gearCount:{Vet:1,NoGear:1,GearA:1,GearB:1},gear:{Vet:[/gold.*trim/i],NoGear:[/gold.*trim/i,/bright pale crystal/i],GearA:[/gold.*trim/i,/bright storm blue crystal/i],GearB:['HouseStone',/gold.*trim/i,/bright pale crystal/i]}}
+});
+export function checkTroopVet(j,name,bytes,tri,bin){
+ const refined=REFINED_VET[name],base=VET_BASE[name],nodes=j.nodes||[],added=nodes.filter(n=>(refined?/^(?:(?:Tier[012](?: Look[0123])?|(?:No)?Gear[AB]?) )?Vet(?: |$)/:/^(?:Tier[012] )?Vet(?: |$)/).test(n.name||''));
+ if(!base)return {bad:[],bytes,tri};
+ if(!added.length)return {bad:['named troop armor missing all Vet parts'],bytes,tri};
+ const bad=[],hash=b=>createHash('sha256').update(b).digest('hex'),count=base.counts.nodes,original=JSON.parse(JSON.stringify(j));
+ if(bytes-base.bytes>220000)bad.push('named armor adds '+(bytes-base.bytes)+' bytes (limit 220000)');
+ if(tri-base.tri>6000)bad.push('named armor adds '+(tri-base.tri)+' triangles (limit 6000)');
+ if(bytes<base.bytes||tri<base.tri)bad.push('named armor cannot remove existing data');
+ for(let k of Object.keys(base.counts)){if((j[k]||[]).length<base.counts[k])bad.push('named armor removed original '+k);original[k]=(original[k]||[]).slice(0,base.counts[k])}
+ for(let n of original.nodes)if(n.children)n.children=n.children.filter(i=>i<count);
+ original.buffers[0].byteLength=base.buffer;
+ if(hash(JSON.stringify(original))!==base.jsonHash||bin.length<base.bin||hash(bin.subarray(0,base.bin))!==base.binHash)bad.push('named armor changed original model data instead of appending');
+ let reachable=new Set(),visit=i=>{if(reachable.has(i)||!nodes[i])return;reachable.add(i);for(let c of nodes[i].children||[])visit(c)};for(let i of j.scenes?.[j.scene??0]?.nodes||[])visit(i);
+ const parents=new Map(nodes.flatMap((n,i)=>(n.children||[]).map(c=>[c,i])));
+ let seen=[],newTri=0;
+ for(let i=count;i<nodes.length;i++){
+  let n=nodes[i],m=/^Tier([012]) Vet (.+)$/.exec(n.name||''),helmet=refined&&/^Tier([012]) Look([0123]) Vet (.+)$/.exec(n.name||''),weapon=refined&&/^(?:(NoGear[AB]?|Gear[AB]) )?Vet (.+)$/.exec(n.name||'');
+  if(helmet&&!refined.head.test(helmet[3]))bad.push('invalid named head piece: '+n.name);
+  if(weapon&&!Object.hasOwn(refined.gear,weapon[1]||'Vet'))bad.push('unexpected named weapon gear: '+n.name);
+  if((!m&&!helmet&&!weapon)||!reachable.has(i))bad.push('every added armor node must be a reachable Vet part: '+n.name);
+  if(!m&&!helmet&&!weapon)continue;
+  let at=i,anc=new Set(),ancestry=[];while(parents.has(at)&&!anc.has(at)){anc.add(at);at=parents.get(at);ancestry.push(nodes[at]?.name)}
+  if(helmet?!ancestry.includes('Head'):ancestry.includes('Head'))bad.push('named helmet must attach to Head; no other named armor may attach there: '+n.name);
+  if(weapon){const quiver=name==='archer'&&/^quiver (?:gold band|house fletching)$/.test(weapon[2]),spare=name==='axeman'&&weapon[1]==='GearA'&&/^finer Spare axe [123] decorative head$/.test(weapon[2]),horse=name==='cavalry'&&weapon[1]==='NoGearB'&&/^horse brow gold-edged silver plate$/.test(weapon[2]);let wanted=quiver?'Spine01':spare?(/axe 3/.test(weapon[2])?'Spine01':'Spine02'):horse?'HorseHead':'RightHand';if(!ancestry.includes(wanted))bad.push('named virtual weapon or ornament must use its original bone: '+n.name);}
+  if(n.mesh==null)continue;
+  if(n.mesh<base.counts.meshes)bad.push('named armor cannot relabel an original mesh: '+n.name);
+  let ps=j.meshes?.[n.mesh]?.primitives||[],t=ps.reduce((v,p)=>v+(j.accessors[p.indices??p.attributes?.POSITION]?.count||0)/3,0);newTri+=t;
+  if(!t)bad.push('empty named armor part: '+n.name);
+  seen.push({tier:m?+m[1]:helmet?+helmet[1]:null,look:helmet?+helmet[2]:null,gear:weapon?(weapon[1]||'Vet'):null,label:m?m[2]:helmet?helmet[3]:weapon[2],ps});
+ }
+ if(added.length!==nodes.length-count||newTri!==tri-base.tri)bad.push('named armor growth must consist entirely of new Vet meshes');
+ for(let tier=0;tier<3;tier++){
+  const parts=seen.filter(x=>x.tier===tier),has=re=>parts.some(x=>re.test(x.label));
+  if(!refined&&!has(/pauldron|shoulder|mantle/i))bad.push('Tier'+tier+' Vet needs gilded shoulders');
+  if(refined){
+   if(has(/pauldron|shoulder|mantle/i))bad.push('named troop must retain ordinary shoulders');
+   for(let look=0;look<4;look++){const hel=parts.filter(x=>x.look===look),mat=hel.flatMap(x=>x.ps).map(p=>j.materials[p.material]?.name||'');let extra=refined.extraHeads?.[tier+':'+look]||[];if(hel.length!==refined.headCount+extra.length||!extra.every(([label,material])=>hel.some(x=>x.label===label&&x.ps.some(p=>j.materials[p.material]?.name===material)))||refined.neckCurtain&&!hel.some(x=>x.label==='fitted rear mail neck curtain'&&x.ps.some(p=>j.materials[p.material]?.name==='Medium gray linked mail'))||!refined.headMats.every(req=>mat.some(v=>typeof req==='string'?v===req:req.test(v))))bad.push('Tier'+tier+' Look'+look+' Vet needs fitted named headgear and required materials');}
+  }
+  if(!has(/collar|gorget/i))bad.push('Tier'+tier+' Vet needs a gilded collar');
+  if(!has(/laurel/i))bad.push('Tier'+tier+' Vet needs chest laurel');
+  if(!has(/bracer/i)||!has(/buckle/i))bad.push('Tier'+tier+' Vet needs gilded bracers and buckle');
+  let cape=parts.filter(x=>/cape/i.test(x.label)).flatMap(x=>x.ps).map(p=>j.materials?.[p.material]?.name||'');
+  if(!cape.includes('HouseCape')||!cape.some(x=>!/^House/.test(x)&&/gold|hem|gilt/i.test(x)))bad.push('Tier'+tier+' Vet needs HouseCape and a separate pale gold hem');
+ }
+
+ if(refined){
+  for(let [gear,reqs] of Object.entries(refined.gear)){let w=seen.filter(x=>x.gear===gear),mat=w.flatMap(x=>x.ps).map(p=>j.materials[p.material]?.name||'');if(w.length!==refined.gearCount[gear]||!reqs.every(req=>mat.some(v=>typeof req==='string'?v===req:req.test(v))))bad.push(gear+' Vet needs a finer virtual weapon with required materials');}
+  // The 24 retained rank ornaments are exactly those approved in ticket 2. Hash
+  // raw geometry/accessor data + materials without remapped buffer and mesh indices.
+  const retained=createHash('sha256'),append=o=>retained.update(JSON.stringify(o));
+  for(const [i,n] of nodes.entries())if(/^Tier[012] Vet /.test(n.name||'')&&!/pauldron/.test(n.name)){
+   const {mesh,...part}=n;append([part,nodes[parents.get(i)]?.name]);
+   for(const p of j.meshes[mesh]?.primitives||[]){append([p.mode,j.materials[p.material]]);for(const [k,a] of Object.entries({...p.attributes,indices:p.indices})){const {bufferView,...acc}=j.accessors[a],v=j.bufferViews[bufferView];append([k,acc]);retained.update(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));}}
+  }
+  if(retained.digest('hex')!==refined.retained)bad.push(name+' changed retained cape, collar, laurel, bracers or buckle');
+ }
+ // The exact source hash is what entitles the candidate to independent budgets.
+ // If anything else changed, leave the prior full checks in force as well.
+ return {bad,bytes:bad.length?bytes:base.bytes,tri:bad.length?tri:base.tri};
+}
+// Rank ticket 3: the fifteen fixed-colour special units measured before any Vet parts
+// at ba193a0. These independently preserve the whole original mesh, animation, skin and colour.
+export const SPECIAL_VET_BASE=Object.freeze({
+ "ashborne":{"bytes":410680,"tri":33142,"counts":{"nodes":154,"meshes":118,"materials":23,"accessors":397,"bufferViews":266},"bin":245436,"buffer":245436,"jsonHash":"7f7013309c1742720d3c9d7c7e87355d690d89bb30842580886ba0a4c4842f9e","binHash":"acaf8bdecb7e24eff2a11e51582bdbc8bd1ad41ff6d63ace99be386b97a7e04d"},
+ "char":{"bytes":431636,"tri":29768,"counts":{"nodes":100,"meshes":70,"materials":25,"accessors":416,"bufferViews":272},"bin":278472,"buffer":278472,"jsonHash":"cecb2751f696bd025d0c0fdfc2b1ac0ecf523c3298cad16e575628bc49794239","binHash":"cda25740fb1820d402fe1c02bc5ccf9dff4545dbf02b18fa2cd1832d9e923d89"},
+ "crimson":{"bytes":965408,"tri":100142,"counts":{"nodes":191,"meshes":140,"materials":41,"accessors":619,"bufferViews":324},"bin":737900,"buffer":737900,"jsonHash":"2d46369714e00cb1932f73a302103131f2e9ffc6556c9eec9d02ed029b39e491","binHash":"f45a055c0c5b271a9861791007f374ac5574fb7c63b12cecb9c30dcb95bdab75"},
+ "crown":{"bytes":510740,"tri":41775,"counts":{"nodes":142,"meshes":98,"materials":22,"accessors":348,"bufferViews":223},"bin":367552,"buffer":367552,"jsonHash":"d89c15520decea53274da1cb703b38a7be0b31385bec7fdf54421cd6fe3a4051","binHash":"6e1a0e6cb1c37f308c3e68fb375a0384b6ca470975b7ced4e5af8c6877070560"},
+ "dragon":{"bytes":493352,"tri":36694,"counts":{"nodes":112,"meshes":83,"materials":23,"accessors":380,"bufferViews":264},"bin":346364,"buffer":346362,"jsonHash":"ce7fb39f4c59b671361002af1838d1a5bf4a75fc9879c8e6902dec94a5a87f88","binHash":"56d19a9a28686f2061387bbbafe1bd1fedc42d52a77b78fffdba4783d573a804"},
+ "frost":{"bytes":723428,"tri":79548,"counts":{"nodes":139,"meshes":103,"materials":27,"accessors":367,"bufferViews":238},"bin":572548,"buffer":572548,"jsonHash":"708829ec77cce7a4032f955f9981ddd7a8fa7b6cab42d039c36fc6a70a18a030","binHash":"4180b2bb8f020f1e96da675a09a785fa3e2c08b26bd0f1bbeceecbfb254563c9"},
+ "metal":{"bytes":763048,"tri":75172,"counts":{"nodes":111,"meshes":82,"materials":24,"accessors":460,"bufferViews":307},"bin":593212,"buffer":593212,"jsonHash":"43a90b0f4664413e7d0f18244fa8936e42e2c030d2bee7d2fe372ca345925acc","binHash":"07700aebfe48bc1b7318f70a01bf540f94f8a7774e26718210400dbc19c259a3"},
+ "moon":{"bytes":428356,"tri":28224,"counts":{"nodes":108,"meshes":79,"materials":22,"accessors":363,"bufferViews":252},"bin":287692,"buffer":287690,"jsonHash":"da9675b737bcf2474d6fef404fc855d47715a6d296c3adea5603810a4bb3100c","binHash":"80cf3b074a40134f57befe9c33826623fab2aee401af969d5ea281b500b1c16f"},
+ "raven":{"bytes":376128,"tri":23993,"counts":{"nodes":103,"meshes":74,"materials":24,"accessors":358,"bufferViews":248},"bin":237524,"buffer":237524,"jsonHash":"05576f10d02a86439f7edda325e04db74d0edf1d4fa2a423a0ea8723ab4a414a","binHash":"b773dd82a1cf174f9cb2dd1cfcfa00947b49759456ac96d99a49283a2924d70c"},
+ "shade":{"bytes":326388,"tri":23104,"counts":{"nodes":81,"meshes":48,"materials":24,"accessors":353,"bufferViews":207},"bin":201492,"buffer":201492,"jsonHash":"864ec8225ceaf4b16148a00df4a7f588586a6ef8296b4f88be17bac483080e99","binHash":"bd7511a40f10b0229039ef5c20a4a98c02fc773ee1139b1e750d7f89d494feca"},
+ "stone":{"bytes":390796,"tri":22490,"counts":{"nodes":113,"meshes":84,"materials":25,"accessors":362,"bufferViews":251},"bin":248300,"buffer":248298,"jsonHash":"cd5a65e8f828497acd9acc05af559649f40b79fe387d5315e69a6990cdaca53b","binHash":"35b9317e5bf0fb0eb5b536da338cff6bad253820d29ad5a01d7b08d4602ef901"},
+ "sun":{"bytes":1045564,"tri":97826,"counts":{"nodes":237,"meshes":182,"materials":40,"accessors":743,"bufferViews":425},"bin":765592,"buffer":765592,"jsonHash":"475d437850d84eac635406308db9275eaa6df61b11b54e350478a17c908d4601","binHash":"008e7f7e3c77b736a682dcdf4c39491e945e1a163c2af3f0b31ed28bdc81b79e"},
+ "thorn":{"bytes":381184,"tri":23392,"counts":{"nodes":109,"meshes":80,"materials":24,"accessors":372,"bufferViews":259},"bin":237564,"buffer":237562,"jsonHash":"ad1e27fec8f119a2acccd444b0ac02e086b858d389d28fe88bf5a9568a6c2c59","binHash":"85b3f798041d5ad40ce9c1191326e8462b187c458944ce9ecd25c399b02ecb7c"},
+ "vein":{"bytes":422912,"tri":27658,"counts":{"nodes":114,"meshes":85,"materials":22,"accessors":382,"bufferViews":269},"bin":273820,"buffer":273818,"jsonHash":"1f23d0257cc9e658726e34e24194963ee3e3a356aedc3d9d093947896cd63558","binHash":"988d601903cd75037755d951e48cd286b2f0e53a2c8c240f4d9a5063c44dc3a6"},
+ "wolf":{"bytes":655740,"tri":60574,"counts":{"nodes":94,"meshes":65,"materials":32,"accessors":407,"bufferViews":258},"bin":507632,"buffer":507632,"jsonHash":"c5630691aad6075cd795e18c276a068b671de2dd282d228528e90a0b526d0790","binHash":"ae463fa455f032d840e119026fa3af5c515cd5a595f7c40e98b17adab0eb40f6"},
+});
+// Rank ticket 10c: each fixed-colour unit retains its exact previously approved
+// non-shoulder overlays and uses reachable, class-specific head and visual prop additions.
+const REFINED_SPECIAL=Object.freeze({
+ "metal":{
+  "retained":"bc1e02638ead18a7b828e8b30162d079b2daed9183985a1207953149827cfc2d",
+  "head":6,
+  "weapon":4,
+  "dual":false
+ },
+ "crimson":{
+  "retained":"04935b836f6f6804d108e4cefc5580c37456b3a2345174483718bdb62c552f5a",
+  "head":8,
+  "weapon":2,
+  "dual":false
+ },
+ "raven":{
+  "retained":"dbed681a815f85823b0fecb28fbbc3a1c7f49cd7af9774cb1e65dd38cc72129e",
+  "head":5,
+  "weapon":3,
+  "dual":false
+ },
+ "frost":{
+  "retained":"491063cd649fd3f9dc2e53a74d61d999b6986f6dd7b0d3ba2986aeb2a9392e15",
+  "head":5,
+  "weapon":3,
+  "dual":false
+ },
+ "thorn":{
+  "retained":"a53d788e9992e54783cb529c9d9622d645a96813b445ad1fb42ecf80e645f1c6",
+  "head":2,
+  "weapon":3,
+  "dual":false
+ },
+ "sun":{
+  "retained":"3a42ce685ad9a527a6a128b1846c0dd235bda327fbcb600503e67968effbcc25",
+  "head":8,
+  "weapon":3,
+  "dual":false
+ },
+ "dragon":{
+  "retained":"644d362aa2163755ec98cf207b5f31d894c903737b5316b9a7ecd19e61645e0e",
+  "head":4,
+  "weapon":4,
+  "dual":false
+ },
+ "moon":{
+  "retained":"00a4e3407303e182db028ad206058e7df29bb6c3a76f3f57f0ec6034e82abf55",
+  "head":4,
+  "weapon":4,
+  "dual":false
+ },
+ "wolf":{
+  "retained":"e8d7ee23c44fbe6c7076d5c1458ea459a206e6479eb6e325d93fe81e03cd49b1",
+  "head":2,
+  "weapon":6,
+  "dual":true
+ },
+ "crown":{
+  "retained":"869a4a2d1de52b7136b643d2a706f2f46b988d0505ff9dac037b25c222a1b50a",
+  "head":9,
+  "weapon":4,
+  "dual":false
+ },
+ "stone":{
+  "retained":"8b80355a1cdf048c104270d5ea842a56943e76bed4ef809e74d1e114445713b3",
+  "head":1,
+  "weapon":1,
+  "dual":false
+ },
+ "char":{
+  "retained":"5571a5ba34d97e52a43700a5f65170b50b956a7869f82430f32454df121ef4f4",
+  "head":1,
+  "weapon":1,
+  "dual":false
+ },
+ "ashborne":{
+  "retained":"86341c3e087971aaf6474d616cd10af3f7d868043ec770ee11424075b46d1838",
+  "head":1,
+  "weapon":2,
+  "dual":true
+ },
+ "vein":{
+  "retained":"877bf9c4319efe366388113d6b31ae2c31fb8d868e481b2dd882ad48c92a990e",
+  "head":1,
+  "weapon":1,
+  "dual":false
+ },
+ "shade":{
+  "retained":"07967ea72b99a880e2455d5d7b29f708c30a2652a45772c39436a925ba092b6d",
+  "head":1,
+  "weapon":2,
+  "dual":true
+ }
+});
+export function checkSpecialVet(j,name,bytes,tri,bin){
+ const base=SPECIAL_VET_BASE[name],refined=REFINED_SPECIAL[name],nodes=j.nodes||[];
+ if(!base)return [];
+ const bad=[],hash=b=>createHash('sha256').update(b).digest('hex'),count=base.counts.nodes,original=JSON.parse(JSON.stringify(j)),added=nodes.filter(n=>/^Vet /.test(n.name||''));
+ if(!added.length)bad.push('named house unit armor missing all Vet parts');
+ if(bytes-base.bytes>150000)bad.push('named house unit armor adds '+(bytes-base.bytes)+' bytes (limit 150000)');
+ if(tri-base.tri>4000)bad.push('named house unit armor adds '+(tri-base.tri)+' triangles (limit 4000)');
+ if(bytes<base.bytes||tri<base.tri)bad.push('named house unit armor cannot remove existing data');
+ for(let k of Object.keys(base.counts)){if((j[k]||[]).length<base.counts[k])bad.push('named house unit armor removed original '+k);original[k]=(original[k]||[]).slice(0,base.counts[k])}
+ for(let n of original.nodes)if(n.children){n.children=n.children.filter(i=>i<count);if(!n.children.length)delete n.children}
+ original.buffers[0].byteLength=base.buffer;
+ if(hash(JSON.stringify(original))!==base.jsonHash||bin.length<base.bin||hash(bin.subarray(0,base.bin))!==base.binHash)bad.push('named house unit armor changed original model data instead of appending');
+ if((j.materials||[]).some(m=>/^House/.test(m.name||'')))bad.push('named house units keep their own fixed colours, not House tint materials');
+ let reachable=new Set(),visit=i=>{if(reachable.has(i)||!nodes[i])return;reachable.add(i);for(let c of nodes[i].children||[])visit(c)};for(let i of j.scenes?.[j.scene??0]?.nodes||[])visit(i);
+ const parents=new Map(nodes.flatMap((n,i)=>(n.children||[]).map(c=>[c,i])));let seen=[],newTri=0;
+ for(let i=count;i<nodes.length;i++){
+  let n=nodes[i],m=/^Vet (.+)$/.exec(n.name||'');
+  if(!m||!reachable.has(i))bad.push('every added house armor node must be a reachable Vet part: '+n.name);
+  if(!m)continue;
+  let at=i,anc=new Set(),ancestry=[];while(parents.has(at)&&!anc.has(at)){anc.add(at);at=parents.get(at);ancestry.push(nodes[at]?.name)}
+  const helmet=/^helmet /.test(m[1]),weapon=/^weapon /.test(m[1]);
+  if(helmet?!ancestry.includes('Head'):ancestry.includes('Head'))bad.push('named helmet must attach to Head; other parts cannot: '+n.name);
+  if(weapon&&!ancestry.includes('RightHand')&&!(refined?.dual&&ancestry.includes('LeftHand')))bad.push('named virtual prop must follow original hand bone: '+n.name);
+  if(n.mesh==null)continue;
+  if(n.mesh<base.counts.meshes)bad.push('named armor cannot relabel an original mesh: '+n.name);
+  const ps=j.meshes?.[n.mesh]?.primitives||[],t=ps.reduce((v,p)=>v+(j.accessors[p.indices??p.attributes?.POSITION]?.count||0)/3,0);newTri+=t;
+  if(!t)bad.push('empty named armor part: '+n.name);seen.push({label:m[1],ps,ancestry});
+ }
+ if(added.length!==nodes.length-count||newTri!==tri-base.tri)bad.push('named house unit armor growth must consist entirely of new Vet meshes');
+ const has=re=>seen.some(x=>re.test(x.label));
+ if(has(/pauldron|shoulder|mantle/i))bad.push('named house unit must retain original shoulders and mantle');
+ if(refined){
+  const head=seen.filter(x=>/^helmet /.test(x.label)),weapon=seen.filter(x=>/^weapon /.test(x.label)),gold=x=>x.flatMap(y=>y.ps).some(p=>/gold|gilt/i.test(j.materials[p.material]?.name||''));
+  if(head.length!==refined.head||!gold(head))bad.push('Vet needs exact finer helmet or hood with gold trim');
+  if(weapon.length!==refined.weapon||!gold(weapon))bad.push('Vet needs exact finer decorative weapon with gold trim');
+  if(refined.dual&&(!weapon.some(x=>x.ancestry.includes('RightHand'))||!weapon.some(x=>x.ancestry.includes('LeftHand'))))bad.push('Vet dual weapon must cover both original hand props');
+  const retained=createHash('sha256'),append=o=>retained.update(JSON.stringify(o));
+  for(const [i,n] of nodes.entries())if(/^Vet /.test(n.name||'')&&!/^Vet (?:helmet|weapon) /.test(n.name)&&!/pauldron|shoulder|mantle/i.test(n.name)){
+   const {mesh,...part}=n;append([part,nodes[parents.get(i)]?.name]);
+   for(const p of j.meshes[mesh]?.primitives||[]){append([p.mode,j.materials[p.material]]);for(const [k,a] of Object.entries({...p.attributes,indices:p.indices})){const {bufferView,...acc}=j.accessors[a],v=j.bufferViews[bufferView];append([k,acc]);retained.update(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));}}
+  }
+  if(retained.digest('hex')!==refined.retained)bad.push(name+' changed retained fixed-colour cape, collar, laurel, bracers, buckle or saddle fringe');
+ }
+ if(!has(/collar|gorget/i))bad.push('Vet needs gilded collar');
+ if(!has(/laurel/i))bad.push('Vet needs chest laurel');
+ if(!has(/bracer/i)||!has(/buckle/i))bad.push('Vet needs gilded bracers and buckle');
+ const cape=seen.filter(x=>/cape|cloak/i.test(x.label)).flatMap(x=>x.ps).map(p=>j.materials?.[p.material]?.name||'');
+ if(!cape.length||!cape.some(x=>/gold|hem|gilt/i.test(x)))bad.push('Vet needs fixed-colour cape or gilt hem overlay on an existing cloak');
+ if(['crimson','sun'].includes(name)&&!has(/saddlecloth|caparison|saddle.*fringe/i))bad.push('mounted Vet needs gilded saddlecloth fringe');
  return bad;
 }
 function imageSize(b){if(b.toString('latin1',1,4)==='PNG')return [b.readUInt32BE(16),b.readUInt32BE(20)];
@@ -265,8 +512,8 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
    if(Math.max(...rgb)-Math.min(...rgb)>.25||Math.min(...rgb)<.25)bad.push('HouseCloth must be light neutral cloth');}
   if((j.nodes||[]).some(n=>n.mesh!=null&&(/^(?:Tier|Gear|NoGear|Weapon)/i.test(n.name||'')||/\b(?:sword|shield|helmet|armor|armour|dagger|spear|mace|warhammer|scabbard|breastplate|pauldron|gauntlet)\b/i.test(n.name||''))))bad.push('folk must not carry arms or wear armor');
  }
- if(group==='troops')bad.push(...checkTroopGear(j,name,b.length,tri));
- if(group==='troops')bad.push(...checkTroopHeads(j,name,b.length,tri));
+ if(group==='troops'){const vet=checkTroopVet(j,name,b.length,tri,bin);bad.push(...vet.bad,...checkTroopGear(j,name,vet.bytes,vet.tri),...checkTroopHeads(j,name,vet.bytes,vet.tri));}
+ if(group==='special')bad.push(...checkSpecialVet(j,name,b.length,tri,bin));
  if(captive){
   if(!(j.materials||[]).some(m=>/^HouseCloth/.test(m.name||'')))bad.push('the coat needs HouseCloth');
   if((j.nodes||[]).some(n=>/^Tier|weapon|shield/i.test(n.name||'')&&n.mesh!=null))bad.push('a captive must not have armor tiers, a weapon or shield');
