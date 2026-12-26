@@ -5554,6 +5554,39 @@ check('still pictures', async () => {
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,8).join(' | '));return ids.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB: 16 castles, 21 towns, scenery, engines, outlaws and officers';
   }finally{await ctx.close()}
 });
+check('baseline settlement variety', async () => {
+  const {TOWN_SMALL_LAYOUTS}=await import('../tools/battle-art/town-layouts.mjs'),dir=path.join(root,'assets/battle3d/still'),styles=['battlement','spire','steep','gabled','timber','dome','coast'],names=['three','four','six','split'];
+  expect(names.map(n=>TOWN_SMALL_LAYOUTS[n].length).join()==='3,4,6,5','incorrect village footprints');
+  expect(TOWN_SMALL_LAYOUTS.split.filter(r=>r[1]<0).length===3&&TOWN_SMALL_LAYOUTS.split.filter(r=>r[1]>.5).length===2,'split layout needs three central and two detached houses');
+  let bytes=0;
+  for(const style of styles){const id='town-small-'+style,meta=JSON.parse(fs.readFileSync(path.join(dir,id+'.json')));expect(Object.keys(meta.pics).sort().join()===names.slice().sort().join(),id+' incomplete');for(const ext of ['.json','.webp','-mask.webp'])bytes+=fs.statSync(path.join(dir,id+ext)).size}
+  expect(bytes<=250000,'extra small settlement art exceeds 250 KB');
+  const {ctx,page,problems}=await openGame();try{
+    const res=await page.evaluate(async({styles,names})=>{
+      await hm.newCampaign(0);const ids=styles.flatMap(s=>['town-'+s,'town-small-'+s]),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      for(let k=0;k<250&&!ids.every(i=>stillSheet(i));k++)await hm.wait(40);
+      q(ids.every(i=>stillSheet(i)),'town images never loaded');
+      const cv=document.createElement('canvas');cv.width=220;cv.height=220;const g=cv.getContext('2d',{willReadFrequently:true});
+      function pixels(pic){return pic.cv.getContext('2d').getImageData(0,0,pic.w,pic.h).data}
+      let distinct=0;
+      for(let style of styles)for(let name of names){let id='town-small-'+style,a=stillPic(id,name,'#79538a'),b=stillPic(id,name,'#a63232'),old=stillPic('town-'+style,'1','#79538a');if(!a||!b||!old){q(false,id+' '+name+' missing');continue}
+        let u=pixels(a),v=pixels(b),tint=0,solid=0,alpha=0;for(let k=0;k<u.length;k+=4){if(u[k+3]!==v[k+3])alpha++;if(u[k+3]>100){solid++;if(Math.abs(u[k]-v[k])+Math.abs(u[k+1]-v[k+1])+Math.abs(u[k+2]-v[k+2])>8)tint++}}
+        q(!alpha&&tint>20&&tint<solid*.65,id+' '+name+' has invalid owner tint '+tint+'/'+solid);
+        q(a.w!==old.w||a.h!==old.h||pixels(old).some((x,k)=>x!==u[k]),id+' '+name+' repeats old image');distinct++;
+      }
+      const samples=[[55,'four'],[56,'split'],[93,'six'],[12,'three'],[2,'1']];
+      let distribution={};S.p.forEach((p,i)=>{let key=baselineTownLayout(i,p);distribution[key]=(distribution[key]||0)+1;q(baselineTownLayout(i,{...p,owner:(p.owner+1)%15})===key,'owner changed layout '+i)});
+      q(Object.keys(distribution).length===5,'not all five layouts appear');const snapshot=JSON.stringify(S),calls=[],original=stillPic;
+      try{stillPic=(id,name,...rest)=>{calls.push([id,name]);return original(id,name,...rest)};
+        for(let [i,layout] of samples){let p=S.p[i];q(baselineTownLayout(i,p)===layout,'unexpected fixture layout '+i);calls.length=0;g.clearRect(0,0,220,220);q(townStill(g,p,i,true),'native town renderer failed '+i);q(calls.some(([id,n])=>id.startsWith(layout==='1'?'town-':'town-small-')&&n===layout),'native renderer did not request '+layout+' at '+i);let d=g.getImageData(0,0,220,220).data;q(d.some((x,k)=>k%4===3&&x>40),'native town rendered nothing '+i)}
+        for(let [growth,size] of [[2,'2'],[6,'3']]){calls.length=0;const p={...S.p[56],pop:0,b:[0,growth,0,0,0]};q(townStill(g,p,56,true),'larger town did not render');q(calls.some(([id,n])=>id.startsWith('town-')&&!id.startsWith('town-small-')&&n===size)&&!calls.some(([id])=>id.startsWith('town-small-')),'growth stage '+size+' changed')}
+        calls.length=0;stillPic=(id,name,...rest)=>{calls.push([id,name]);return id.startsWith('town-small-')?null:original(id,name,...rest)};q(townStill(g,S.p[56],56,true)&&calls.some(([id,n])=>id==='town-timber'&&n==='1'),'old five-house picture must remain the fallback');
+      }finally{stillPic=original}
+      q(snapshot===JSON.stringify(S),'drawing changed the saved world');return {bad,distribution,distinct};
+    },{styles,names});
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,8).join(' | '));return res.distinct+' distinct native tinted pictures, five stable layouts '+JSON.stringify(res.distribution)+', growth/fallback unchanged; '+Math.round(bytes/1024)+' KB';
+  }finally{await ctx.close()}
+});
 check('province specialty landmark models and stills', async () => {
   const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery'),still=path.join(root,'assets/battle3d/still'),names=['iron','farmland','horses','trade','mountain'];
   const hints=[['Mine entrance','Headframe timber'],['Long tithe barn','Windmill sail','Stacked golden sheaf','Hay cart'],['Round horse pen','Stable','Original horse silhouette'],['Merchant guild store','Striped cloth canopy'],['Rocky stronghold escarpment','Highland keep tower']];

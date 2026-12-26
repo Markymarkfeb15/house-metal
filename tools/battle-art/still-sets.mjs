@@ -1,5 +1,6 @@
 // What still.mjs photographs and which pictures share a sheet. A model that isn't there yet is left out.
 import fs from 'node:fs';import path from 'node:path';
+import {TOWN_SMALL_LAYOUTS} from './town-layouts.mjs';
 const DIR='assets/battle3d/models/',HOUSES=['metal','crimson','raven','frost','thorn','sun','dragon','moon','wolf','crown','stone','char','ashborne','vein','shade','free'];
 export const TOWN_STYLES=['battlement','spire','steep','gabled','timber','dome','coast'];
 const FIELD={trees:/^(tree|bush|rock)-/,places:/^(tent|campfire|stake-fence|farmhouse|haystack|well|cairn|broken-wall)$/,siege:/^(wall|gate-closed|gate-broken|tower)$/,camp:/^(torch|brazier|dropped-arms)$/};
@@ -20,6 +21,9 @@ export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f))
  // The hall of each castle again, larger, for the courtyard of a siege.
  for(let h of HOUSES){let f='castles/castle-'+h+'.glb';if(have(f))sets.push({id:'keep-'+h,ppm:46,rich:1.28,expose:.84,files:[{id:'keep-'+h,file:DIR+f,views:[{name:'1',stage:1,turn:-24}]}]})}
  for(let s of TOWN_STYLES){let files=[1,2,3].filter(k=>have('castles/town-'+s+'-'+k+'.glb')).map(k=>({id:'town-'+s+'-'+k,file:DIR+'castles/town-'+s+'-'+k+'.glb',views:[{name:String(k),turn:-24}]}));if(files.length)sets.push({id:'town-'+s,ppm:13,rich:1.28,expose:.9,files})}
+ // Four alternative arrangements of each existing stage-one town, separate sheets so
+ // growth-stage art remains byte-for-byte the same. No runtime 3D or extra GLBs.
+ for(let s of TOWN_STYLES){let f='castles/town-'+s+'-1.glb';if(have(f))sets.push({id:'town-small-'+s,ppm:13,rich:1.28,expose:.9,files:Object.keys(TOWN_SMALL_LAYOUTS).map(layout=>({id:'town-small-'+s+'-'+layout,file:DIR+f,layout,views:[{name:layout,turn:-24}]}))})}
  // Campaign farmsteads: one compact baked atlas, three seasonal original models and two upright views. No live 3D on the map.
  {let files=['green','autumn','snow'].filter(c=>have('scenery/farmstead-'+c+'.glb')).map(c=>({id:'farmstead-'+c,file:DIR+'scenery/farmstead-'+c+'.glb',views:[{name:c+'-0',turn:-24},{name:c+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-farms',ppm:27,rich:1.06,expose:.92,files})}
  // The victory scene: the great banner in eight moments of its wave, the beaten side's arms, a drum and a horn.
