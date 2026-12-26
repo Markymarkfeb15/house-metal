@@ -9,16 +9,13 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: READY
+## Status: WAITING
 
 ### Ranks, and armor and portraits for named troops
 
 Mark, Dec 26: "I like the idea of rankings somewhere visible on the troops. This kind of goes with names, but I want a visible change to their armor and for them to get a different portrait once named." The plan is [RANKS_AND_ARMOR.md](RANKS_AND_ARMOR.md), kept by the fourth Claude thread. The work happens on the branch `ranks`; pull requests go into `ranks`, never into main. Do these in this order:
 
-1. **Rank ticket 5: READY.** "Read 'Ticket 5' in RANKS_AND_ARMOR.md and finish rank ticket 5: painted portraits of the named troops, on branch `rank-05-portraits`, pull request 178. The four swordsmen are approved: do the other six types and the fifteen house units in the same way."
-2. **Rank ticket 3: READY.** "Do rank ticket 3 from the same file: the armor of a named troop on the fifteen house units, on branch `rank-03-unit-armor` from the latest `ranks`. Use the shoulders, bracers and cape of ticket 2 as it was merged."
-
-Ticket 2 (PR 177, all seven armor sets) is merged, thank you. Rank ticket 6 (the campaign screens) is Claude's now, so that the work stays even.
+**WAITING: nothing to do for the ranks right now.** Tickets 2, 3 and 5 are all done and approved, thank you. Rank ticket 6 (the campaign screens) is Claude's now, so that the work stays even.
 
 ### Named veterans and signal beacons
 
@@ -40,6 +37,7 @@ Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPE
 
 ## Done
 
+- Dec 26: rank ticket 5 (PR 178, 43 painted portraits) merged into `ranks`; rank ticket 3 (PR 179, the armor of the fifteen house units) approved, merging when its checks are green. Claude bakes the battle pictures and tests v0.125.0.
 - Dec 26: rank ticket 2 (PR 177, the armor of named troops on all seven types) merged into `ranks` with no change needed. Claude is baking the battle pictures. Rank ticket 3 is READY.
 - Dec 26: new plan "Ranks, and armor and portraits for named troops" (RANKS_AND_ARMOR.md), from Mark's message that day. Seven tickets: four for Claude, three for ChatGPT. Rank tickets 2 and 5 are READY; Claude took ticket 6.
 - Dec 26: veteran ticket 6 (PR 176, the alarm on screen) merged into `veterans` with no change needed. No ChatGPT jobs left in this series.
