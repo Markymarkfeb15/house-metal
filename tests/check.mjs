@@ -343,9 +343,7 @@ check('long AI campaign', async () => {
   expect(!res.fallBad.length, `fall at season ${res.fell}: ` + res.fallBad.join(' | '));
   expect(!res.stuck, `${res.stuck} seasons did not advance`);
   expect(res.turns >= LONG, `only ${res.turns} of ${LONG} seasons advanced`);
-  // Before the conquest doctrine about 280 provinces changed hands and the largest house held about 27; with it (and #12-13 castles) about 400 and 37.
-  expect(res.flips >= 300, `only ${res.flips} provinces changed hands; the AI houses are not fighting`);
-  expect(res.leader >= 32, `the largest house holds only ${res.leader} provinces; the AI is not playing to win`);
+  // How hard the houses fight and how far the largest one gets are judged over eight campaigns in `rival campaigns on average`: one campaign swings too far to tell.
   expect(res.size < 2e6, `save is ${(res.size / 1e6).toFixed(2)} MB after ${res.turns} seasons`);
   // The late-game save loads in a fresh browser and plays on.
   const again = await openGame(res.storage);
@@ -704,7 +702,7 @@ check('soldier economy', async () => {
       for(let a of S.armies.filter(a=>a.owner>0)){let n=regimentCount(a);maxArmy=Math.max(maxArmy,n);q(n<=Math.min(20,holderCap(a)),'season '+S.turn+': '+a.name+' has '+n+' soldiers (limit '+holderCap(a)+')')}
       S.p.forEach((p,i)=>{if(p.owner===0)return;let n=regimentsOf(p).length;maxGarrison=Math.max(maxGarrison,n);let called=regimentsOf(p).filter(r=>p.reserveReturn?.ids?.includes(r.id)).length;/* reserves called in for a siege go back to the reserve after it */q(n-called<=garrisonCap(p),'season '+S.turn+': '+p.name+' garrison has '+(n-called)+' soldiers (limit '+garrisonCap(p)+')');
         if((p.b?.[0]||0)<2){let side=n+defenders(i).reduce((v,a)=>v+regimentCount(a),0);sides++;if(side>25)over25++;maxSide=Math.max(maxSide,side)}})}
-    q(!errs.length,errs.slice(0,3).join(' | '));q(over25/Math.max(1,sides)<.01,'field-battle defenders went past 25 in '+over25+' of '+sides+' province-seasons');
+    q(!errs.length,errs.slice(0,3).join(' | '));/* how often a defence goes past 25 is judged in `rival campaigns on average` */
     return {bad,maxArmy,maxGarrison,maxSide,over25,sides}});
   await ctx.close();
   console.log('    60 seasons: largest rival army '+res.maxArmy+', largest garrison '+res.maxGarrison+', largest field-battle defence '+res.maxSide+' ('+res.over25+' of '+res.sides+' province-seasons over 25)');
@@ -6270,6 +6268,42 @@ check('province specialty screens', async () => {
     expect(!old.problems.length,old.problems.join(' | '));
   }finally{await old.ctx.close()}
   return 'five badges and shared card, working/off reason, 430/390 actual taps, live prices/health/time and hold help, separate paid Province focus, once-only Orrin badge pointer and old save';
+});
+
+// ---------- Rival houses over eight seeded campaigns ----------
+// These limits used to be read off one 60-season campaign. Its largest house ends anywhere from 20 to 41 provinces depending on the seed alone (v0.120.0 passed
+// on its one seed and fails on four of these eight), so the same limits are now held against the average of eight campaigns.
+check('rival campaigns on average', async () => {
+  const seeds = [13, 1013, 2013, 3013, 4013, 5013, 6013, 7013].slice(0, Number(process.env.CAMPAIGNS || 8)), runs = [];
+  const play = async seed => {
+    const { ctx, page, problems } = await openGame();
+    const res = await page.evaluate(async seed => {
+      await hm.newCampaign(0);
+      S.difficulty = 'hard'; for (let h = 1; h < NEUTRAL; h++) S.relations[h] = 'Alliance'; drawAiSeed = () => (S.turn * 7907 + seed) % 99991 + 1; render = () => {};
+      let errs = [], flips = 0, owners = S.p.map(p => p.owner), sides = 0, over25 = 0;
+      for (let k = 0; k < 60; k++) {
+        errs.push(...await hm.seasons(1));
+        S.p.forEach((p, i) => {
+          if (p.owner !== owners[i]) flips++; owners[i] = p.owner;
+          if (p.owner === 0 || (p.b?.[0] || 0) >= 2) return;
+          sides++; if (regimentsOf(p).length + defenders(i).reduce((v, a) => v + regimentCount(a), 0) > 25) over25++;
+        });
+      }
+      let leader = 0; for (let h = 1; h < NEUTRAL; h++) leader = Math.max(leader, S.p.filter(p => p.owner === h).length);
+      return { seed, flips, leader, sides, over25, errs: [...new Set(errs)].slice(0, 3) };
+    }, seed);
+    await ctx.close();
+    expect(!problems.length && !res.errs.length, `campaign ${seed}: ` + [...problems, ...res.errs].join(' | '));
+    return res;
+  };
+  for (let k = 0; k < seeds.length; k += 4) runs.push(...await Promise.all(seeds.slice(k, k + 4).map(play)));
+  const mean = f => runs.reduce((v, r) => v + f(r), 0) / runs.length, flips = mean(r => r.flips), leader = mean(r => r.leader), over = runs.reduce((v, r) => v + r.over25, 0) / Math.max(1, runs.reduce((v, r) => v + r.sides, 0));
+  const each = runs.map(r => `${r.flips}/${r.leader}/${(100 * r.over25 / r.sides).toFixed(2)}%`).join(', ');
+  // Before the conquest doctrine about 280 provinces changed hands and the largest house held about 27.
+  expect(flips >= 300, `only ${flips.toFixed(0)} provinces changed hands on average; the AI houses are not fighting (${each})`);
+  expect(leader >= 32, `the largest house holds only ${leader.toFixed(1)} provinces on average; the AI is not playing to win (${each})`);
+  expect(over < .01, `field-battle defenders went past 25 in ${(100 * over).toFixed(2)}% of province-seasons (${each})`);
+  return `${runs.length} campaigns of 60 seasons: ${flips.toFixed(0)} provinces changed hands, largest house ${leader.toFixed(1)}, defences over 25 in ${(100 * over).toFixed(2)}% (${each})`;
 });
 
 // ---------- run ----------
