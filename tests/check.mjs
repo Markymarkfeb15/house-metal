@@ -6061,6 +6061,101 @@ check('visuals: living map', async () => {
   } finally { await ctx.close() }
 });
 
+// Specialty ticket 4: actual Settlement row and control help, plus the once-only campaign lesson.
+check('province specialty screens', async () => {
+  const {ctx,page,problems}=await openGame(undefined,{classic:false});
+  try{
+    await page.evaluate(async()=>{await hm.newCampaign(0);for(let d of document.querySelectorAll('dialog[open]'))d.close();for(let i of specialtyProvinces())if(own(S.p[i]))S.p[i].occupiedUntil=S.turn+1;render()});
+    await page.getByRole('button',{name:'I know the realm',exact:true}).click();
+    await page.waitForTimeout(950);
+    expect(await page.evaluate(()=>!advisorState().featureSeen['province-land']),'lesson appeared before owning a working specialty');
+    const home=await page.evaluate(()=>{let i=specialtyProvinces().find(i=>own(S.p[i]));if(i===undefined)throw Error('no owned specialty');S.p[i].occupiedUntil=0;castleOverview(i);return i});
+    await page.waitForTimeout(1050);
+    const lesson=page.locator('#advisorFeatureDrawer');
+    expect(await lesson.isVisible()&&/Province specialties/.test(await lesson.innerText()),'working ownership did not show campaign lesson');
+    await lesson.getByRole('button',{name:'Show badge',exact:true}).click();
+    await page.waitForTimeout(450);
+    const point=await page.evaluate(()=>{let p=document.getElementById('advisorPointer'),b=document.querySelector('.provinceLandBadge .specialtyIcon'),r=b.getBoundingClientRect(),v=p.getBoundingClientRect();return {shown:!p.hidden,close:Math.hypot(r.left+r.width/2-(v.left+v.width/2),r.top+r.height/2-(v.top+v.height/2)),seen:advisorState().featureSeen['province-land'],hit:b.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))}});
+    expect(point.shown&&point.close<12&&point.seen&&point.hit,'Orrin did not point at the visible badge '+JSON.stringify(point));
+    await saveShot(page,'spec04-orrin-badge.png',problems);
+    await lesson.getByRole('button',{name:'Understood',exact:true}).click();
+    await page.waitForTimeout(400);
+    // Open the same card by actual Settlement button and compare it to the map-card function.
+    for(let width of [430,390]){
+      await page.setViewportSize({width,height:900});
+      let chosen=await page.evaluate(()=>{castleOverview(sel);let i=sel,b=document.querySelector('.provinceLandBadge'),r=b.getBoundingClientRect();return {i,name:SPECIALTIES[specialtyOf(i)].name,h:r.height,w:r.width,t:b.innerText}});
+      expect(chosen.i===home&&chosen.h>=44&&chosen.w<=width&&chosen.t.includes(chosen.name)&&/Working/.test(chosen.t),'working row '+width+' '+JSON.stringify(chosen));
+      await page.locator('.provinceLandBadge').click();
+      let card=await page.evaluate(()=>{let d=document.getElementById('specialtyDialog'),text=document.getElementById('specialtyCard').innerText;return {open:d.open,text,expected:specialtyGives(sel).every(v=>text.includes(v)),wide:d.scrollWidth<=d.clientWidth+1}});
+      expect(card.open&&card.expected&&card.wide,'shared specialty card '+width+' '+JSON.stringify(card));
+      if(width===430)await saveShot(page,'spec04-working-card.png',problems);
+      await page.evaluate(()=>closeDialog('specialtyDialog'));
+      await page.evaluate(()=>{S.p[sel].occupiedUntil=S.turn+2;render()});
+      let off=await page.evaluate(()=>{let b=document.querySelector('.provinceLandBadge');return {text:b.innerText,why:specialtyStatus(sel).why,h:b.getBoundingClientRect().height}});
+      expect(off.h>=44&&off.text.includes('Not working')&&off.text.includes(off.why),'inactive reason '+width+' '+JSON.stringify(off));
+      if(width===430)await saveShot(page,'spec04-inactive-row.png',problems);
+      await page.locator('.provinceLandBadge').click();expect(/Not working/.test(await page.locator('#specialtyCard').innerText()),'inactive card disagrees');
+      await page.evaluate(()=>{closeDialog('specialtyDialog');S.p[sel].occupiedUntil=0;render()});
+    }
+    await page.setViewportSize({width:430,height:900});
+    // All five exact names, badges, statuses and shared benefit sentences.
+    const all=await page.evaluate(()=>{let rows=[];for(let key of Object.keys(SPECIALTIES)){let i=specialtyProvinces().find(i=>specialtyOf(i)===key);castleOverview(i);let b=document.querySelector('.provinceLandBadge'),st=specialtyStatus(i);openSpecialty(i);let card=document.getElementById('specialtyCard').innerText;rows.push({key,correct:b.innerText.includes(SPECIALTIES[key].name)&&!!b.querySelector('svg')&&b.innerText.includes(st.works?'Working':'Not working')&&(!st.why||b.innerText.includes(st.why))&&specialtyGives(i).every(t=>card.includes(t))});closeDialog('specialtyDialog')}let ordinary=S.p.findIndex((p,i)=>!specialtyOf(i));castleOverview(ordinary);return {rows,ordinary:!document.querySelector('.provinceLandBadge')}});
+    expect(all.ordinary&&all.rows.every(r=>r.correct),'all five rows or ordinary row '+JSON.stringify(all));
+    // Create a working iron/horse territory with a real suitable castle, never change the bonus table.
+    const setup=key=>page.evaluate(key=>{let i=specialtyProvinces().find(i=>specialtyOf(i)===key),t=territoryOf(i);for(let j of t.members){S.p[j].owner=0;S.p[j].occupiedUntil=0}let p=S.p[t.seat];p.b=[5,3,3,3,1,3,3,1];p.jobs=[];p.training=[];S.gold=100000;S.sieges=[];castleOverview(t.seat);document.getElementById('campaignDrawer').scrollTop=0;let k=key==='iron'?0:3,R=SPECIALTY_RULES,src=S.p[i].name;return {source:specialtySource(p,key),i,cap:t.seat,k,src,health:campaignHP(recruitRegimentSpec(p,k).maxHp),price:governorBuildCost(p,4).toLocaleString('en-US'),time:recruitDuration(p,k),pct:key==='iron'?R.foot:R.horse,armory:Math.round((1-R.armory)*100)}},key);
+    const hold=async(selector,needle,name)=>{
+      let b=page.locator(selector).first();await b.scrollIntoViewIfNeeded();await b.evaluate(e=>e.scrollIntoView({block:'center'}));let r=await b.boundingBox();
+      expect(r&&r.height>=44,'small or missing '+selector+' '+JSON.stringify(r));await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.waitForTimeout(660);
+      let tip=page.locator('#hmControlHelp');let debug=await b.evaluate(e=>{let r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {rect:[r.x,r.y,r.width,r.height],disabled:e.disabled,hit:hit?.outerHTML?.slice(0,150),descriptor:controlHelpDescriptor(e),press:!!helpPress,text:document.getElementById('hmControlHelp')?.innerText}});expect(await tip.isVisible()&&(await tip.innerText()).includes(needle),'hold help missing '+needle+' '+JSON.stringify(debug));
+      if(name)await saveShot(page,name,problems);await page.mouse.up();await page.mouse.move(2,2);await page.evaluate(()=>hideControlHelp());
+    };
+    for(let key of ['iron','horses']){
+      let x=await setup(key),needle=(key==='iron'?'Iron':'Horses')+' from '+x.src;
+      expect(x.source===x.i&&await page.locator('.provinceLandSourceNote').innerText().then(t=>t.includes(needle)&&t.includes('+'+x.pct+'% health')),'castle source '+key);
+      await saveShot(page,'spec04-'+key+'-castle.png',problems);
+      let row=page.locator('.recruitmentRow').filter({has:page.locator('button[onclick="recruit('+x.k+')"]')});
+      expect(await row.innerText().then(t=>t.includes(needle)&&t.includes(x.health+' max HP')&&(key!=='horses'||t.includes(x.time+' season'))),'recruit source '+key);
+      await row.evaluate(e=>e.scrollIntoView({block:'center'}));await saveShot(page,'spec04-'+key+'-recruit.png',problems);
+      let before=await page.evaluate(()=>JSON.stringify([S.gold,S.p[sel].training,S.p[sel].jobs]));
+      await hold('button[onclick="recruit('+x.k+')"]',needle,'spec04-'+key+'-hold.png');
+      expect(await page.evaluate(()=>JSON.stringify([S.gold,S.p[sel].training,S.p[sel].jobs]))===before,'hold recruited troops');
+      if(key==='iron'){
+        let armory=page.locator('.provinceBuilding').filter({has:page.locator('button[onclick="build(4)"]')});
+        expect(await armory.innerText().then(t=>t.includes(x.price+' G')&&t.includes(needle)&&t.includes(x.armory+'% less')),'Armory price/source');
+        await armory.evaluate(e=>e.scrollIntoView({block:'center'}));await saveShot(page,'spec04-armory.png',problems);
+        await hold('button[onclick="build(4)"]',needle,'spec04-armory-hold.png');
+        expect(await page.evaluate(()=>JSON.stringify([S.gold,S.p[sel].training,S.p[sel].jobs]))===before,'hold ordered building');
+      }
+      await page.evaluate(i=>{S.p[i].occupiedUntil=S.turn+1;render()},x.i);
+      expect(!(await page.locator('.provinceLandSourceNote').count())&&!(await row.locator('.provinceLandSource').count()),'source persisted while not working '+key);
+    }
+    // Paid focus stays separate. Real hold then click; exact 250 gold charge and unchanged land key.
+    await page.evaluate(()=>{let i=specialtyProvinces().find(i=>specialtyOf(i)==='iron');for(let j of territoryOf(i).members){S.p[j].owner=0;S.p[j].occupiedUntil=0}castleOverview(i);S.gold=1000;S.p[i].specialization='';render()});
+    await page.locator('summary').filter({hasText:'Province focus'}).click();
+    await page.locator('#provinceFocus + .hmPickerTrigger').click();
+    expect(await page.locator('#hmPickerTitle').innerText()==='Province focus','focus picker name');
+    await page.locator('#hmPickerList').getByRole('option',{name:/Commerce/}).click();
+    let words=await page.locator('#panel').innerText();expect(!/\bspecializations?\b|\bsoldiers?\b/i.test(words)&&/Province focus/.test(words),'wrong campaign wording');
+    await hold('button[aria-label="Change Province focus for 250 gold"]','Province focus','spec04-focus-help.png');
+    let before=await page.evaluate(()=>({gold:S.gold,key:specialtyOf(sel),i:sel}));
+    await page.locator('button[aria-label="Change Province focus for 250 gold"]').click();
+    expect(await page.evaluate(x=>S.gold===x.gold-250&&S.p[x.i].specialization==='Commerce'&&specialtyOf(x.i)===x.key,before),'focus altered land or cost');
+    await page.evaluate(()=>{save();closePanel()});await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.waitForTimeout(1100);
+    expect(await page.evaluate(()=>advisorState().featureSeen['province-land']&&!advisorState().featurePending.includes('province-land')&&document.querySelector('#advisorCard:not([hidden]) .advisorHead strong,#advisorFeatureDrawer:not([hidden]) .advisorHead strong')?.textContent!=='Province specialties'),'lesson repeated or lost after reload');
+    expect(!problems.length,problems.join(' | '));
+  }finally{await ctx.close()}
+  // Old campaign and advisor storage do not need any new save field.
+  const f=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'tests/fixtures/save-0.104.29-house0.json.gz')))),raw=JSON.stringify(f.save);
+  let old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw,'metal-advisor-v1':JSON.stringify({on:true,skipped:true})},{classic:false});
+  try{
+    const i=await old.page.evaluate(()=>{let i=specialtyProvinces().find(i=>own(S.p[i])&&specialtyStatus(i).works);if(i===undefined){i=specialtyProvinces().find(i=>own(S.p[i]));if(i===undefined)throw Error('no old owned land');S.p[i].occupiedUntil=0}castleOverview(i);return i});
+    await old.page.waitForTimeout(1100);
+    expect(await old.page.locator('.provinceLandBadge').count()===1&&await old.page.evaluate(()=>advisorState().featureSeen['province-land']),'old save missed specialty/lesson '+i);
+    expect(!old.problems.length,old.problems.join(' | '));
+  }finally{await old.ctx.close()}
+  return 'five badges and shared card, working/off reason, 430/390 actual taps, live prices/health/time and hold help, separate paid Province focus, once-only Orrin badge pointer and old save';
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
