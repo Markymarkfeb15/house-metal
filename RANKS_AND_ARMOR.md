@@ -26,7 +26,7 @@ A badge that changes at every level, at the left end of the health bar in battle
 ### Named troops
 
 - **Armor:** from the day he earns his name a troop wears gilded shoulders, a gilded collar with a laurel on the chest and a short cape in the house's colour with a gold hem. It goes over whatever he wears: every armor level, both pieces of gear, all four faces. He still reads as a swordsman, an archer and so on.
-- **Portrait:** a picture of his own face, head and shoulders, in his armor. Troops without a name keep the picture of their type.
+- **Portrait:** a painted picture of his own face, head and shoulders, in the gilded armor and his house's colour, in the style of the troop cards. Troops without a name keep the picture of their type.
 - **Rivals' named troops** get the same in their own colours. Outlaws and hired companies earn no names.
 - **Old campaigns:** whoever already has a name shows the new armor and portrait at once. Nothing new is saved.
 - No new bonus. The 10% health stays what a name brings.
@@ -39,8 +39,8 @@ A badge that changes at every level, at the left end of the health bar in battle
 | 2 | The named troops' armor on the seven troop models | ChatGPT | Large | Nothing |
 | 3 | The same on the fifteen house units | ChatGPT | Large | 2 |
 | 4 | Pictures of the armor for battles, close-ups and the victory scene, and drawing them | Claude | Large | 2, 3 |
-| 5 | The portraits: 84 faces of ordinary troops, 15 of house units | Claude | Medium | 2, 3 |
-| 6 | Ranks and portraits on the campaign screens | ChatGPT | Medium | 1 |
+| 5 | The portraits, painted: 28 faces of ordinary troops, 15 of house units | ChatGPT | Large | 1; the look of the armor from 2 |
+| 6 | Ranks and portraits on the campaign and battle screens, Master Orrin's lesson, README | Claude | Large | 1 |
 | 7 | Speed, old saves, pictures and tests | Claude | Medium | All |
 
 ## Rules for every ticket
@@ -78,28 +78,27 @@ In each of `swordsman`, `spearman`, `archer`, `cavalry`, `mage`, `axeman` and `m
 
 Branch `rank-03-unit-armor`, after ticket 2 is merged. The files in `assets/battle3d/models/special/`. These have no tiers and no `House...` materials, so the parts are named `Vet ...` alone and the cape takes the unit's own fixed accent colour with the gold hem. Keep what makes each unit itself (the Iron Guard's fur, the Stoneward's back shield over the cape, the Shadowblade's orange sash): for a unit that already has a cape or great shoulders, gild their edges with parts laid over them. The same rules, at most 4,000 triangles and 150 KB more in each. Pictures as in ticket 2.
 
-## Ticket 6 (ChatGPT): ranks and portraits on the campaign screens
+## Ticket 5 (ChatGPT): painted portraits of the named troops
 
-Branch `rank-06-screens` from the latest `ranks`. Claude's helpers are there; use them as they are:
+Branch `rank-05-portraits` from the latest `ranks`. **Do the four swordsmen first, open the pull request as a draft and say so on pull request 59**, then the rest in the same one.
 
-- `rankBadge(level)` gives the badge as an inline SVG with its text for screen readers, `rankText(level)` for example "Seasoned · Level 4", `troopRank(level)` the parts. A troop's level is `soldierLevel(r.xp || 0)`.
-- `troopPortraitImg(r, owner, ' extra attributes')` gives the whole `<img>`: his own face once he has a name (class `veteranFace`), otherwise the picture of his type. Until Claude's pictures are in (ticket 5) a named troop still gets the picture of his type, and the image swaps itself later. `troopPortrait(r, owner)` gives only the address.
+The cards on the campaign screens are painted, and the 3D figures are too plain beside them. So the portraits are painted too, the way you illustrated the 36 rival lords.
 
-1. **Troop cards** (`campaignRegimentCard`, full and compact), **short rows** (`campaignRosterInline`) and everywhere a single troop is picked (Choose troops, reserves, transfers): the badge beside the level, at least 18 px, and `troopPortraitImg` in place of today's picture. "Lv 4" in the corner and "Level 4" beside the health say the same thing twice: put the badge and "Seasoned · Level 4" there once.
-2. **A named troop's portrait** gets a thin gold frame with a small laurel at the bottom. The head must not be cut off: his picture is square, with the face in the upper half.
-3. **The roll of named veterans** shows portrait and badge.
-4. **Prisoners:** the same, in the colours of the house he comes from.
-5. **The battle's own cards** (the chosen troop's card, the army list during a battle, the report after it): the badge, and the portrait for a named troop.
-6. **When he earns his name** the report shows his new portrait beside "Earned a name". When a troop goes up a level the text names the new rank only if the rank's name changed.
-7. **Master Orrin** explains the badges once, the first time a troop of yours becomes Seasoned, in two short sentences.
-8. A section in `README.md`: the table above and what a name changes.
-9. A check for the cards, the roll, the report and the lesson at 430 and 390 px.
+1. **Who:** each troop type has four faces, 0 to 3, the same ones he wears in battle. `assets/battle3d/previews/rank-05-guide.webp` shows all 28, without a helmet and in plate (`FACES=1 OUT=/tmp/faces node tools/battle-art/still.mjs faces` makes them larger). Keep what makes each one himself: skin, hair, beard, scar, age, man or woman, hood, hat or helmet. A player who knows the figure must know the portrait.
+2. **What:** head and shoulders, turned a little to his right, eyes open and visible, in the armor of ticket 2: gilded shoulders, the gorget, the laurel on the breast, the cape over the shoulders. A light helmet of his type is fine as long as the face stays in full view. A hint of what he is: the bow's end over the archer's shoulder, the mage's glowing crystal, the horse's ear or the lance for the rider. Weathered and proud, never grim caricatures.
+3. **Style:** the same as the troop cards (`fantasyTroopModels`) and the lords' portraits: painted, firm light from the upper left, dark outline, no text, no frame, no background.
+4. **The house's colour:** paint the cloth (cape, hood, sash) in neutral light grey and give a mask that is white exactly there. The game lays the colour of any of the sixteen houses over it. No emblem.
+5. **Files:** one sheet for each type, `assets/battle3d/still/veteran-swordsman.webp` (then `-spearman`, `-archer`, `-cavalry`, `-mage`, `-axeman`, `-maceman`), four squares of 256 pixels side by side on a transparent ground, with `-mask.webp` in the same size (red channel white where the cloth is) and a `.json` like the other sheets there: `{"v":1,"ppm":256,"w":1024,"h":256,"pics":{"0":[0,0,256,256,128,256],"1":[256,0,256,256,128,256],...}}`. Face in the upper half, shoulders cut by the lower edge. At most 110 KB for a sheet with its mask.
+6. **The fifteen house units** on `veteran-special.webp`, four in a row, pictures named by key (`metal`, `crimson`, `raven`, `frost`, `thorn`, `sun`, `dragon`, `moon`, `wolf`, `crown`, `stone`, `char`, `ashborne`, `vein`, `shade`), in their own fixed colours with gilded edges; the mask is black. At most 260 KB together.
+7. Run `node tools/battle-art/still.mjs campaign-beacons` afterwards, or write `still/index.js` the same way, so that the game knows the new sheets. The code that shows them (`veteranFace`) is already there.
+8. A check: every sheet has its pictures, a transparent ground, a mask that isn't empty and the right size. Pictures in the pull request: all of them at 256 and at 58 pixels, in purple, red and white, beside the guide.
+9. If you can't paint pictures in your workspace, say so on pull request 59 at once and go on with ticket 3. Claude then uses the 3D ones.
 
-## Tickets 1, 4, 5 and 7 (Claude)
+## Tickets 1, 4, 6 and 7 (Claude)
 
 1. The badge is drawn from one set of shapes for the screens and for the battle, painted once for each size and then copied, so that fifty men cost nothing you can measure.
 4. The picture maker photographs each figure with and without the `Vet` parts and keeps only what differs. The game lays that over the body, under the head. One small extra picture for each named man, none for the others.
-5. One sheet for each troop type, tier by face, lit like the lords' portraits, with a mask for the house's colour; loaded when the first named troop is shown.
+6. The badge beside the level and the portrait on every card, short row and picker, in the roll, with the prisoners, on the battle's own cards and in the report; the rank named once, not "Lv 4" and "Level 4" twice; Master Orrin's lesson the first time a troop becomes Seasoned; the section in README.md.
 7. Battle speed with fifty troops, all of them named, against the version before; campaigns saved before this version; pictures before and after.
 
 ## Merging
