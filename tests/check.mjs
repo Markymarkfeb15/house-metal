@@ -5531,6 +5531,58 @@ check('troop head models',async()=>{
  return '84 complete tier/look combinations; '+rows.join(', ');
 });
 // House art, tickets 12, 14 and 16: scenery, siege engines, castles, towns, outlaws and officers.
+// Rank ticket 5: painted portrait sheets. The swordsman is delivered first
+// as the draft; the list expands when the remaining types are added.
+check('painted named troop portraits', async()=>{
+ const dir=path.join(root,'assets/battle3d/still'),kinds=['swordsman'],expected=['0','1','2','3'],meta={};
+ for(let kind of kinds){
+  let id='veteran-'+kind,m=JSON.parse(fs.readFileSync(path.join(dir,id+'.json'))),bytes=fs.statSync(path.join(dir,id+'.webp')).size+fs.statSync(path.join(dir,id+'-mask.webp')).size;
+  expect(bytes<=110000,id+' sheet+mask exceeds 110 KB');
+  expect(m.v===1&&m.ppm===256&&m.w===1024&&m.h===256&&JSON.stringify(Object.keys(m.pics))===JSON.stringify(expected),id+' portrait metadata shape');
+  for(let [i,name] of expected.entries())expect(JSON.stringify(m.pics[name])===JSON.stringify([256*i,0,256,256,128,256]),id+' portrait anchor '+name);
+  meta[id]=m
+ }
+ const box={};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
+ for(let [id,m] of Object.entries(meta))expect(JSON.stringify(box.hmStill?.sheets?.[id])===JSON.stringify(m),id+' native registry mismatch');
+ const {ctx,page,problems}=await openGame();
+ try{
+  let res=await page.evaluate(async({meta,kinds})=>{
+   const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},rows=[],tints=['#8b5fbd','#b2383e','#ecebe2'];
+   let canvas=document.createElement('canvas');canvas.width=430;canvas.height=900;canvas.style.cssText='position:fixed;left:0;top:0;width:430px!important;height:900px!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;margin:0!important;image-rendering:auto!important;z-index:2147483647;pointer-events:none';
+   let gg=canvas.getContext('2d');gg.fillStyle='#292638';gg.fillRect(0,0,430,900);gg.fillStyle='#eadfc0';gg.font='bold 18px Georgia';gg.fillText('HOUSE METAL · Named troop portraits',10,25);gg.font='12px Georgia';gg.fillText('Actual guide / original painted faces 0–3',10,45);
+   let guide=new Image();guide.src='./assets/battle3d/previews/rank-05-guide.webp';await guide.decode();gg.drawImage(guide,108,24,800,206,10,55,400,103);
+   let total=0;
+   for(let kind of kinds){
+    const id='veteran-'+kind,m=meta[id],im=new Image(),mask=new Image();im.src='./assets/battle3d/still/'+id+'.webp';mask.src='./assets/battle3d/still/'+id+'-mask.webp';await Promise.all([im.decode(),mask.decode()]);q(im.naturalWidth===m.w&&im.naturalHeight===m.h&&mask.naturalWidth===m.w&&mask.naturalHeight===m.h,id+' decoded image/mask dimensions');
+    for(let n=0;n<150&&!stillSheet(id);n++)await hm.wait(40);q(!!stillSheet(id),id+' native still loader failed');
+    for(let i=0;i<4;i++){
+     let cv=document.createElement('canvas');cv.width=cv.height=256;let g=cv.getContext('2d',{willReadFrequently:true});
+     g.drawImage(im,i*256,0,256,256,0,0,256,256);let art=g.getImageData(0,0,256,256).data;
+     g.clearRect(0,0,256,256);g.drawImage(mask,i*256,0,256,256,0,0,256,256);let mm=g.getImageData(0,0,256,256).data,transparent=0,cloth=0,solid=0,spill=0,other=0;
+     for(let k=0;k<art.length;k+=4){if(art[k+3]<8)transparent++;if(art[k+3]>150)solid++;if(mm[k]>150)cloth++;if(mm[k]>80&&art[k+3]<16)spill++;if(mm[k+1]>8||mm[k+2]>8)other++}
+     q(transparent>9000&&solid>22000,id+'-'+i+' not a transparent bust');q(cloth>3500&&cloth<solid*.65&&spill===0&&other===0,id+'-'+i+' mask missing, leaking or not red-channel only');
+     let n=String(i),pics=tints.map(c=>stillPic(id,n,c));q(pics.every(Boolean),id+'-'+i+' native tint did not load');
+     if(pics.every(Boolean)){
+      let a=pics[0].cv.getContext('2d').getImageData(0,0,256,256).data,b=pics[1].cv.getContext('2d').getImageData(0,0,256,256).data,diff=0,face=0;for(let k=0;k<a.length;k+=4){let D=Math.abs(a[k]-b[k])+Math.abs(a[k+1]-b[k+1])+Math.abs(a[k+2]-b[k+2]),x=(k/4)%256,y=Math.floor(k/1024);if(D>20)diff++;if(x>95&&x<158&&y>68&&y<125&&D>5)face++}
+      q(diff>3500&&face===0,id+'-'+i+' owner tint not visible or leaks onto face');
+      if(kind==='swordsman')for(let j=0;j<3;j++){
+       let Y=194+j*218,X=9+i*104;gg.drawImage(pics[j].cv,X,Y,98,98);gg.drawImage(pics[j].cv,X+20,Y+113,58,58);
+      }
+     }
+     let type=VET_FACE_KIND.indexOf(kind),r={id:'r'+(900+i),type,look:i,vet:{name:'Test name '+i,turn:1,i:0}},key=veteranFaceKey(r,0),src=veteranFace(r,0);
+     q(key[0]===id&&key[1]===String(i)&&src.startsWith('data:image/'),id+'-'+i+' named troop portrait helper failed');q(veteranFace({...r,vet:null},0)==='',id+'-'+i+' unnamed troop changed');rows.push({id,i,transparent,cloth});total++;
+    }
+   }
+   for(let [i,lab]of ['House purple','House crimson','House white'].entries()){gg.fillStyle='#eadfc0';gg.font='13px Georgia';gg.fillText(lab+' · native 98px and true 58px',10,183+i*218)}
+   document.body.appendChild(canvas);let rect=canvas.getBoundingClientRect();q(rect.width===430&&rect.height===900,'portrait proof viewport dimensions');
+   return {bad,total,rows}
+  },{meta,kinds});
+  await saveShot(page,'rank-05-swordsmen-native-430x900.png',problems);
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length&&res.total===kinds.length*4,res.bad.join(' | '));
+  return res.total+' painted 256px transparent portraits, cloth-only owner masks, native veteranFace and true58px proof';
+ }finally{await ctx.close()}
+});
+
 check('still pictures', async () => {
   const dir=path.join(root,'assets/battle3d/still'),box={},bad=[],q=(ok,msg)=>{if(!ok&&bad.length<12)bad.push(msg)};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
   const idx=box.hmStill,ids=fs.readdirSync(dir).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort(),h=createHash('sha1');let bytes=0;q(JSON.stringify(ids)===JSON.stringify(Object.keys(idx.sheets).sort()),'still/index.js does not list exactly the sheets on disk; run tools/battle-art/still.mjs');
