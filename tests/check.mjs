@@ -5795,6 +5795,7 @@ check('specialty badge and card', async () => {
     // All five cards.
     const texts = await page.evaluate(() => { let out = []; for (let i of [2, 157, 117, 66, 20]) { openSpecialty(i); out.push(document.getElementById('specialtyCard').innerText.replace(/\s+/g, ' ')); closeDialog('specialtyDialog') } return out });
     expect(texts.every(t => !/undefined|NaN|soldier/i.test(t)), texts.join(' / '));
+    for (const i of [157, 117, 66, 20]) { await at(i, 6); await page.evaluate(i => openSpecialty(i), i); await saveShot(page, 'specialty-card-' + await page.evaluate(i => specialtyOf(i), i) + '.png', problems); await page.evaluate(() => closeDialog('specialtyDialog')) }
     expect(!problems.length, problems.join(' | '));
     return texts[4].slice(0, 60);
   } finally { await ctx.close() }
