@@ -188,8 +188,8 @@ check('frost in the south', async()=>{
           q(lords.length===4&&lords.every(l=>own.includes(l.home)&&own.includes(rivalLordHome(l))),'lord home wrong for '+houses[owner]);
           q(S.armies.some(a=>a.owner===owner&&own.includes(a.loc))&&S.armies.filter(a=>a.owner===owner).every(a=>own.includes(a.loc)),'army outside homeland for '+houses[owner]);
           let holders=[...own.map(i=>S.p[i]),...S.armies.filter(a=>a.owner===owner&&own.includes(a.loc))],totals=unitNames.map((_,k)=>holders.reduce((n,p)=>n+(forceTypeWeights(p)[k]||0),0));
-          // Layout-7 baseline measured through the same new-game entry point, for every playable house.
-          q(totals.join()===(owner===raven?'51,189,0,0,0,77,51':'73,51,244,0,0,0,0'),'starting troops moved off their original land for '+houses[owner]);
+          // The layout-7 mix in whole troops, measured through the same new-game entry point, for every playable house.
+          q(totals.join()===(owner===raven?'160,315,0,0,0,160,140':'200,225,350,0,0,0,0'),'starting troops moved off their original land for '+houses[owner]);
         }
         q(isCapital(15)&&isHouseCapital(15)&&isCapital(194)&&isHouseCapital(194)&&S.p[15].b[0]>0&&S.p[194].b[0]>0,'a seat is no longer a capital');
         q(climateAt(194)==='tundra'&&climateAt(15)!=='tundra'&&regionalLandscape(194)==='frost'&&regionalLandscape(15)!=='frost','climate or local art does not match the homeland');
@@ -241,11 +241,14 @@ check('new campaign native troops and cleanup', async()=>{
     try{for(let h of PLAYABLE_HOUSES){await hm.newCampaign(h);let label=canonicalHouseNames[h],mine=S.armies.filter(a=>a.owner===0),rivals=S.armies.filter(a=>a.owner>0&&a.owner<NEUTRAL),prior=imports;
       q(S.playerHouse===h&&S.turn===0&&S.regimentSchema===2&&!legacyBoot,label+' did not start as native roster');
       q(mine.length===4,label+' missing player lord armies');q(rivals.length===56,label+' missing rival lord armies: '+rivals.length);
-      let economy={0:[280,104],10:[239,55],11:[94,56],12:[242,107],13:[178,-4],14:[122,94]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
-      // The fingerprint was taken when every troop's most was 100 health, so the roster is read back on that scale.
-      const old=rs=>rs.map(r=>({...r,hp:Math.round(regimentWeight(r)*1e6)/1e6*100/unitSize[r.type],maxHp:Math.round(r.maxHp/TROOP_HEALTH[r.type]*1e6)/1e4}));
-      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>old(p.regiments)),S.armies.map(a=>[a.id,old(a.regiments)])]);
-      for(let a of mine){let weights=playerRosters()[a.commander],hp=forceTypeWeights(a);q(weights&&hp.every((n,k)=>n===(weights[k]||0)),label+' changed starting HP of '+a.commander);q(regimentCount(a)<=armyLimit(S.heroes[a.commander])&&new Set(a.regiments.map(r=>r.type)).size<=commandSlots(a.commander),a.commander+' exceeds command limits')}
+      let economy={0:[103,74],10:[43,24],11:[-94,28],12:[63,75],13:[-10,-33],14:[-80,66]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
+      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])]);
+      // Nobody starts hurt: every troop of every side has his type's full health, and no house has many more troops than another.
+      let sides=houses.map(()=>0),hurt=regimentHolders().flatMap(x=>(x.regiments||[]).map(r=>{sides[x.owner]=(sides[x.owner]||0)+1;return r})).filter(r=>r.hp!==r.maxHp||r.maxHp!==TROOP_HEALTH[r.type]);
+      q(!hurt.length,label+' starts with '+hurt.length+' troops below full health: '+hurt.slice(0,3).map(r=>unitNames[r.type]+' '+r.hp+'/'+r.maxHp).join(', '));
+      q(sides.slice(0,NEUTRAL).every(n=>n>=18&&n<=26),label+' has uneven houses at the start: '+sides);
+      q(S.p.every(p=>regimentCount(p)>0)&&S.armies.every(a=>regimentCount(a)>0),label+' starts with an empty land or army');
+      for(let a of mine){let weights=playerRosters()[a.commander];q(weights&&a.regiments.every(r=>weights[r.type]>0),label+' gave '+a.commander+' a type that is not in the roster');q(regimentCount(a)<=armyLimit(S.heroes[a.commander])&&new Set(a.regiments.map(r=>r.type)).size<=commandSlots(a.commander),a.commander+' exceeds command limits')}
       for(let a of rivals)q(regimentCount(a)<=aiArmyCap(a),a.commander+' exceeds rival command limit');
       for(let holder of regimentHolders())for(let r of holder.regiments){let stats=soldierStats(r.type,r.xp,soldierArmor(holder.owner));q(r.xp===0&&soldierLevel(r.xp)===1&&stats.length===4&&stats.every(Number.isFinite),'bad starting level/stats '+r.id)}
       bad.push(...hm.regimentProblems());q(!prior,label+' invoked an old-save roster converter');
@@ -254,7 +257,25 @@ check('new campaign native troops and cleanup', async()=>{
     }}finally{importLegacyRegiments=legacy;legacyRosterFromWeights=convert}
     return {bad,rows,imports,metalOpening};
   });
-  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,12).join(' | '));expect(!res.imports,'fresh campaign used old-save converter');expect(createHash('sha256').update(res.metalOpening).digest('hex')==='c2248f5f3434af466b24f201fa6baf1bbc95ab73c3f242b564f0e8c6dd7c2cf3','seeded v0.106.35 Metal opening roster IDs/HP/order changed');return res.rows.join(', ')+'; original economy and seeded roster fingerprint, zero legacy imports and no removed helper references';
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,12).join(' | '));expect(!res.imports,'fresh campaign used old-save converter');let print=createHash('sha256').update(res.metalOpening).digest('hex');expect(print==='7a05ab440c62c684512bc4cdb64f3c41f12cffcaf3a6be154135faf2006360f0','seeded Metal opening roster IDs/HP/order changed: '+print);return res.rows.join(', ')+'; everybody at full health, known economy and seeded roster fingerprint, zero legacy imports and no removed helper references';
+});
+
+check('troops are raised whole',async()=>{
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);let bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    // The guard of a land just taken: whole troops of the house's own kinds, at least one, for every house and every size of castle.
+    let p=S.p.find(p=>p.owner===NEUTRAL);
+    for(let h=0;h<NEUTRAL;h++)for(let weight of [4,8,20,50,90,140]){p.regiments=[];let mix=houseUnits(h,weight),worth=mix.reduce((v,n,k)=>v+n/unitSize[k],0);raiseLocalGuard(p,mix);
+      q(p.regiments.length===Math.max(1,Math.round(worth)),houses[h]+' raised '+p.regiments.length+' for a worth of '+worth.toFixed(2));q(p.regiments.every(r=>r.hp===TROOP_HEALTH[r.type]&&r.maxHp===r.hp&&mix[r.type]>0),houses[h]+' raised a hurt or foreign guard')}
+    raiseLocalGuard(p,unitNames.map(()=>0));
+    // A troop you train is whole too, whatever makes him stronger.
+    let i=S.p.findIndex(p=>p.owner===0&&regimentsOf(p).length);for(let k=0;k<unitNames.length;k++){let made=completeRecruitOrder(S.p[i],recruitHealthOrder(recruitRegimentSpec(S.p[i],k),0),0);q(made&&made.hp===made.maxHp&&made.maxHp>=TROOP_HEALTH[k],unitNames[k]+' was trained at '+made?.hp+'/'+made?.maxHp)}
+    // A saved campaign keeps its wounds: nothing in it is made whole by loading it, not even one that began with part-health troops.
+    let r=S.p[i].regiments[0];r.hp=41;S.turn=0;save();let key='metal-v1',raw=localStorage.getItem(key);S=JSON.parse(raw);migrate();q(S.p[i].regiments[0].hp===41,'a wound healed on loading: '+S.p[i].regiments[0].hp);
+    return bad});
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.slice(0,8).join(' | '));
+  return 'new lands\u2019 guards and trained troops start at full health; wounds in a save stay';
 });
 
 // ---------- 4. Seasons run cleanly, AI stays within the rules ----------
@@ -1592,8 +1613,10 @@ check('troop gear', async () => {
     a=man('a',0,5,10,10,'throw');b=man('b',1,0,17,10);w=field(a,b);a.targetId='b';rtCombat(w,null);q(w.shots.length===1&&w.shots[0].kind==='axe'&&a.throwAt>w.tick,'no axe thrown');a.cd=0;rtCombat(w,null);q(w.shots.length===1,'a second axe at once');b.x=11.7;a.throwAt=0;a.cd=0;rtCombat(w,null);q(w.shots.length===1&&b.hp<100,'he throws at arm\u2019s length');
     // A whole battle with every piece on the field: repeatable, saved in the middle, and drawing changes nothing.
     S=JSON.parse(base);armory(0,6);S.gear={0:{order:[0,1,2,3,4,5,6],have:{0:'tower',1:'barbed',2:'fire',3:'lance',4:'storm',5:'throw',6:'breach'},due:[]}};A=S.armies.find(a=>a.owner===0&&a.commander==='Mark');target=neighbors(A.loc)[0];let B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost);h=B.owner;armory(h,6);S.gear[h]={order:[0,1,2,3,4,5,6],have:{0:'great',1:'pike',2:'bodkin',3:'barding',4:'ward',5:'sweep',6:'flanged'},due:[]};B.loc=target;B.attachedTo=null;A.mp=5;hm.fixtureRoster(A,roster([0,1,2,3,4,5,6]));hm.fixtureRoster(B,roster([0,1,2,3,4,5,6]));S.p[target].owner=h;S.p[target].b[0]=0;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);t=S.tactical;t.quest=null;t.playerPlan=stewardPlan(t);w=t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;renderTactical();
-    q(new Set(w.units.map(u=>u.gear).filter(Boolean)).size>=13,'missing on the field: '+[...new Set(w.units.map(u=>u.gear))].join(' '));let copy=null,seen=new Set();for(let k=0;k<1500&&rtOutcome(w)==null;k++){w.paused=false;rtStep(w,t);for(let e of w.events)if(e.tick===w.tick)seen.add(e.kind==='hit'?e.how:e.kind);if(k===250)copy=JSON.parse(JSON.stringify(w));if(k%90===0){w.paused=true;let was=JSON.stringify(w);rtDrawFrame(t,1);q(was===JSON.stringify(w),'drawing changed the world at '+k)}}
-    w.paused=true;let end=w.tick;t.rt=copy;while(copy.tick<end){copy.paused=false;rtStep(copy,t)}q(JSON.stringify(copy.units.map(u=>[u.id,u.x,u.y,u.hp]))===JSON.stringify(w.units.map(u=>[u.id,u.x,u.y,u.hp])),'a saved battle went on differently');q(['bleed','burn','spark','sweep'].every(k=>seen.has(k)),'not seen: '+[...seen].join(' '));info.push('a battle of '+Math.round(end/10)+' s with every piece: '+[...seen].join(', '));
+    q(new Set(w.units.map(u=>u.gear).filter(Boolean)).size>=13,'missing on the field: '+[...new Set(w.units.map(u=>u.gear))].join(' '));let copy=null,seen=new Set(),first=JSON.stringify(w);for(let k=0;k<1500&&rtOutcome(w)==null;k++){w.paused=false;rtStep(w,t);for(let e of w.events)if(e.tick===w.tick)seen.add(e.kind==='hit'?e.how:e.kind);if(k===250)copy=JSON.parse(JSON.stringify(w));if(k%90===0){w.paused=true;let was=JSON.stringify(w);rtDrawFrame(t,1);q(was===JSON.stringify(w),'drawing changed the world at '+k)}}
+    w.paused=true;let end=w.tick;t.rt=copy;while(copy.tick<end){copy.paused=false;rtStep(copy,t)}q(JSON.stringify(copy.units.map(u=>[u.id,u.x,u.y,u.hp]))===JSON.stringify(w.units.map(u=>[u.id,u.x,u.y,u.hp])),'a saved battle went on differently');// One fight need not show every effect, so up to four more of the same with other dice are played until all have been seen.
+    const all=()=>['bleed','burn','spark','sweep'].every(k=>seen.has(k));for(let seed=1;seed<=4&&!all();seed++){let v=JSON.parse(first);v.seed=v.rngState=seed*7919;t.rt=v;for(let k=0;k<1500&&rtOutcome(v)==null;k++){v.paused=false;rtStep(v,t);for(let e of v.events)if(e.tick===v.tick)seen.add(e.kind==='hit'?e.how:e.kind)}}t.rt=w;
+    q(all(),'not seen: '+[...seen].join(' '));info.push('a battle of '+Math.round(end/10)+' s with every piece: '+[...seen].join(', '));
     return {bad,info}});
   await saveShot(page,'troop-gear.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});await ctx.close();console.log('    '+res.info.join('; '));
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
@@ -2298,7 +2321,7 @@ check('battle plans: steward and plan data', async () => {
     let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), bad = [];
     let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
     if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
-    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
+    A.mp = 5; hm.fixtureRoster(A, [80, 45, 35, 0, 0, 40, 0]); hm.fixtureRoster(S.p[target], [40, 45, 35, 0, 0, 40, 0]); sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
     let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
     if (!t.playerPlan) return { bad: ['a new battle has no plan'] };
     let mine = bpPlanUnits(t);
@@ -2458,6 +2481,8 @@ check('enemy AI unchanged', async () => {
   await page.evaluate(()=>{TROOP_HEALTH.fill(100);RT_TUNING.shotScale=[0,0,.7,0,.7,0,0]});
   // The fights here were recorded when the snow lay in the north. The weather over them stays as it was then, so only the fighting is compared.
   await page.evaluate(()=>{battleClimate=t=>{let y=geom.centers[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
+  // It was also taken when a campaign began with part-health troops, so this one page keeps them: the planner must meet the same fighters.
+  await page.evaluate(()=>{wholeOpeningTroops=()=>{}});
   // The recorded rival army IDs include Raven at Redwater in layout 7. Pin that historical
   // homeland layout as well as the historic weather, so the exact battle inputs remain identical.
   await page.evaluate(()=>{window.hm.historyFresh=fresh;fresh=h=>window.hm.historyFresh(h,NAMED_ISLAND_LAYOUT)});
@@ -2719,7 +2744,7 @@ check('battle plans: key moments', async () => {
     const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
     await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
     const base = JSON.stringify(S); window.__t20base = base;
-    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
+    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; hm.fixtureRoster(S.p[146], [40, 45, 35, 0, 0, 40, 0]); sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
     // 1. Every text stays under 70 characters, even filled with long names.
     const long = { u: 'Veteran Crossbowmen', lord: 'Sir Aldric Ironhand', foe: 'Lady Morwen Blackbriar', v: 'Veteran Crossbowmen', place: 'the high ground', plan: 'Hold the centre and strike the flank' };
     let texts = [];
