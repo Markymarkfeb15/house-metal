@@ -54,6 +54,15 @@ A castle with walls (level 2 or more) can pour boiling oil (`RT_OIL` holds the b
 - Rivals buy oil when you besiege their castle or stand beside it at war. The attack card and the siege card say how much they have.
 - The same rules hold for auto-resolve.
 
+## Castle walls, victory scene, living map and minimap
+
+From Mark's pick of 25 Dec 2026, "I like all of those" (plan in VISUALS.md). These change only what is drawn: no rule, save or battle result depends on them.
+
+- **Castle walls** stand 4.1 m tall in a real-time siege (`RT_WALL`), with a stone or timber face, a shadow, the owner's banners and a flag over each gate. A gate cracks at 66% health, breaks open at 33% and falls in rubble when it goes. The face is painted once and again only when a gate's stage changes. Ladders, siege towers and the oil use the same height.
+- **Victory scene**: a won battle, siege or auto-resolved attack opens its report with your lord and up to twelve of the troops who lived, cheering at dusk under your banner on that land (`victoryShow`). A defeat keeps the plain report. The cheering pictures are in `assets/battle3d/cheer` and are downloaded only when a scene needs them.
+- **Living map**: from 170% zoom, townsfolk and shepherds walk the roads, flocks and gulls fly, banners wave, mills turn and chimneys smoke, on a layer of its own above the map (`#mapLifeCanvas`, 18 pictures a second). It rests during battles, behind any window, while your fingers move the map, after two quiet minutes, on a hidden page and when the phone asks for less motion. **Living map: On/Off** in the map options turns it off and is remembered on that device.
+- **Battle minimap**: a small painting of the real field, made once per battle, with gold dots for you and red for the enemy.
+
 ## Campaign land
 
 New campaigns (layout 8) place House Frost at snowbound Redwater and House Raven at golden Thornwall; their territories swap owners without moving land, changing the starting troop budget, or altering existing saves.
