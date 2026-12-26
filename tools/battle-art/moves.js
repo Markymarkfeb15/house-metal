@@ -60,6 +60,9 @@ const MOVES={
  kneel:[[0,{torso:[6,8,0],aR:[-.6,-.6,.45],fR:[-.2,.4,.85],aL:[.6,-.6,.45],fL:[.2,.4,.85],...STAND}],
   [.5,{torso:[14,4,0],aR:[-.4,-.85,.3],fR:[.25,-.05,.95],aL:[.4,-.85,.3],fL:[-.25,-.05,.95],tL:[.16,-.8,.6],sL:[0,-.85,-.6],tR:[-.12,-.95,.1],sR:[0,-.5,-.9]}],
   [1,{torso:[20,0,0],hips:[4,0,0],aR:[-.3,-.92,.28],fR:[.42,-.3,.86],aL:[.3,-.92,.28],fL:[-.42,-.3,.86],tL:[.2,-.97,.2],sL:[.04,-.1,-1],tR:[-.2,-.97,.2],sR:[-.04,-.1,-1]}]],
+ // After a victory (visual ticket 7): the weapon goes up over his head and pumps, and the other arm swings out. Mages lift their staff, archers their bow, fighters both fists.
+ cheer:[[0,{bR:[-.3,0,.95],nL:[.75,.1,.65],torso:[2,-8,2],aR:[-.62,.42,.42],fR:[-.1,.98,.2],wR:[-.12,.97,.2],aL:[.72,-.5,.3],fL:[.35,.6,.6],...STAND}],
+  [1,{bR:[-.3,0,.95],nL:[.7,.45,.55],torso:[-9,4,-3],aR:[-.36,.92,.12],fR:[.02,1,.02],wR:[-.2,.97,-.05],aL:[.88,.12,.25],fL:[.45,.86,.2],...STAND}]],
  hit:[[0,{torso:[0,0,0],nL:[.5,0,.87]}],[.4,{nL:[.5,.15,.85],bR:[-.6,0,.8],torso:[-20,18,8],aR:[-.75,-.5,.1],fR:[-.5,.25,.8],wR:[-.55,.75,.35],aL:[.75,-.45,.2],fL:[.2,.3,.9],...STAND,push:-.05}],[1,{nL:[.5,0,.87],torso:[-4,4,2],...STAND}]],
  // Falling: he staggers, his knees give, he goes down on his back or his face and lies still. hips turns the whole body; the feet stop mattering.
  fallBack:[[0,{nL:[.6,.1,.8],torso:[-14,16,6],aR:[-.8,-.4,.2],fR:[-.4,.3,.85],aL:[.8,-.4,.2],fL:[.4,.4,.8],...STAND}],
