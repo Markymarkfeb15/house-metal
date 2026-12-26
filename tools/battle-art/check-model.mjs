@@ -42,6 +42,50 @@ export function checkTroopGear(j,name,bytes,tri){
  }
  return bad;
 }
+// Visual ticket 6: added head variants measured from the exact post-gear source models.
+// These are separate limits; the existing rig, tier, texture and gear checks still apply.
+export const HEAD_BASE=Object.freeze({
+ swordsman:[422628,40762,'Generic sculpted head'],
+ spearman:[396756,39232,'Generic sculpted head'],
+ archer:[577128,38372,'head'],
+ cavalry:[1160220,95624,'Generic sculpted head'],
+ mage:[498284,30508,'head'],
+ axeman:[532204,37104,'Original stylized anatomical cranial sculpt'],
+ maceman:[580340,41148,'Original stylized anatomical cranial sculpt']
+});
+export function checkTroopHeads(j,name,bytes,tri){
+ const base=HEAD_BASE[name];if(!base)return [];
+ let bad=[],nodes=j.nodes||[],roots=j.scenes?.[j.scene??0]?.nodes||[],parents=new Map(nodes.flatMap((o,i)=>(o.children||[]).map(c=>[c,i])));
+ if(bytes>base[0]+250000)bad.push('head variants add '+(bytes-base[0])+' bytes (limit 250000)');
+ if(tri>base[1]+6000)bad.push('head variants add '+(tri-base[1])+' triangles (limit 6000)');
+ const mark=n=>/^(?:Tier([012]) )?Look([0123])(?: |$)/.exec(n||'');
+ const beneath=(i,bone)=>{let seen=new Set();while(parents.has(i)&&!seen.has(i)){seen.add(i);i=parents.get(i);if(nodes[i]?.name===bone)return true}return false};
+ let used=new Set(),visit=i=>{if(used.has(i)||!nodes[i])return;used.add(i);for(let k of nodes[i].children||[])visit(k)};for(let i of roots)visit(i);
+ let meshes=[];
+ for(let [i,n] of nodes.entries()){
+  let label=n.name||'',m=mark(label),isHead=beneath(i,'Head'),isNeck=beneath(i,'neck');
+  if(/^(?:No)?Gear[AB]?(?![a-z])/.test(label)&&/\bLook[0-3]\b/.test(label))bad.push('gear cannot carry a Look tag: '+label);
+  if(/\bLook[0-9]\b/.test(label)&&!m)bad.push('invalid Look tag order: '+label);
+  if(n.mesh==null)continue;
+  if(isHead&&!m)bad.push('untagged Head mesh: '+label);
+  if(!m)continue;
+  if(!isHead&&!isNeck)bad.push('Look mesh must follow the shared Head or neck: '+label);
+  if(!used.has(i)||!j.meshes?.[n.mesh]?.primitives?.some(p=>j.accessors?.[p.indices??p.attributes?.POSITION]?.count>=3)){bad.push('empty or unreachable Look mesh: '+label);continue}
+  meshes.push({tier:m[1]==null?null:+m[1],look:+m[2],label:label.slice(m[0].length),head:isHead,mesh:n.mesh});
+ }
+ // Require the complete core, and visible headwear in every tier and look; original mage
+ // hood and archer cloth hood span their tiers just as they did before gear.
+ const cores=new Set();
+ for(let look=0;look<4;look++)for(let tier=0;tier<3;tier++){
+  let visible=meshes.filter(m=>m.look===look&&(m.tier==null||m.tier===tier)&&m.head);
+  let core=visible.find(m=>m.tier==null&&(look===0?m.label.trim()===base[2]:/\b(?:face|complete sculpted head)\b/i.test(m.label)&&!/^.*(?:headwear|helmet|hood|hat)/i.test(m.label)));
+  if(!core)bad.push('Tier'+tier+' Look'+look+' lacks a complete head core');else if(tier===0)cores.add(core.mesh);
+  let hat=visible.some(m=>m.tier===tier)||look===0&&(name==='archer'||name==='mage')&&visible.some(m=>m.tier==null&&/hood/i.test(m.label));
+  if(!hat)bad.push('Tier'+tier+' Look'+look+' lacks headwear');
+ }
+ if(cores.size!==4)bad.push('the four looks must have distinct complete head meshes');
+ return bad;
+}
 function imageSize(b){if(b.toString('latin1',1,4)==='PNG')return [b.readUInt32BE(16),b.readUInt32BE(20)];
  if(b.toString('latin1',8,12)==='WEBP'){let k=b.toString('latin1',12,16);if(k==='VP8X')return [1+b.readUIntLE(24,3),1+b.readUIntLE(27,3)];if(k==='VP8 ')return [b.readUInt16LE(26)&16383,b.readUInt16LE(28)&16383];if(k==='VP8L'){let v=b.readUInt32LE(21);return [1+(v&16383),1+(v>>14&16383)]}}
  if(b[0]===255&&b[1]===216)for(let i=2;i<b.length-9;){if(b[i]!==255){i++;continue}let m=b[i+1];if(m>=192&&m<=207&&![196,200,204].includes(m))return [b.readUInt16BE(i+7),b.readUInt16BE(i+5)];i+=2+b.readUInt16BE(i+2)}return null}
@@ -139,6 +183,7 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
  for(let im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}let v=j.bufferViews[im.bufferView],s=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(s&&Math.max(...s)>LIMIT.texture)bad.push('the texture '+(im.name||'')+' is '+s.join(' by ')+' (limit '+LIMIT.texture+')')}
  if(group==='troops'){if(!(j.materials||[]).some(m=>/^House/.test(m.name||'')))bad.push('no material name starts with House, so it cannot take house colours');if(!captive)for(let k of [0,1,2])if(!(j.nodes||[]).some(o=>new RegExp('^Tier'+k).test(o.name||'')))bad.push('no node name starts with Tier'+k+', so that armor tier shows nothing')}
  if(group==='troops')bad.push(...checkTroopGear(j,name,b.length,tri));
+ if(group==='troops')bad.push(...checkTroopHeads(j,name,b.length,tri));
  if(captive){
   if(!(j.materials||[]).some(m=>/^HouseCloth/.test(m.name||'')))bad.push('the coat needs HouseCloth');
   if((j.nodes||[]).some(n=>/^Tier|weapon|shield/i.test(n.name||'')&&n.mesh!=null))bad.push('a captive must not have armor tiers, a weapon or shield');

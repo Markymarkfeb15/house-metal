@@ -5379,6 +5379,26 @@ check('troop gear models', async()=>{
  }
  return sizes.join(', ');
 });
+// Visual ticket 6: all four native head looks at each original armor tier.
+check('troop head models',async()=>{
+ const {checkModel,checkTroopHeads,HEAD_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
+ for(let [name,base] of Object.entries(HEAD_BASE)){
+  let f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);
+  expect(!bad.length,name+': '+bad.join(' | '));const tri=j.nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  expect(b.length<=base[0]+250000&&tri<=base[1]+6000,name+' exceeds the exact post-gear added-head budget');
+  // Removing a look, or its tier-specific headwear, cannot pass on the strength of a name alone.
+  let missing=structuredClone(j);for(let n of missing.nodes)if(/^(?:Tier[012] )?Look3 /.test(n.name||''))n.name=n.name.replace('Look3','Look2');
+  expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('Look3 lacks a complete head core')),name+' accepts missing Look3');
+  missing=structuredClone(j);for(let n of missing.nodes)if(/^Tier2 Look1 /.test(n.name||''))n.name=n.name.replace('Tier2','Tier1');
+  expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('Tier2 Look1 lacks headwear')),name+' accepts missing tier headwear');
+  missing=structuredClone(j);let gear=missing.nodes.find(n=>/^GearA/.test(n.name||''));expect(!!gear,name+' no retained gear');gear.name+=' Look2';
+  expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('gear cannot carry a Look tag')),name+' accepts a gear Look tag');
+  expect(checkTroopHeads(j,name,base[0]+250001,tri).some(x=>x.includes('bytes')),name+' accepts excess added bytes');
+  expect(checkTroopHeads(j,name,b.length,base[1]+6001).some(x=>x.includes('triangles')),name+' accepts excess added triangles');
+  rows.push(name+' +'+(b.length-base[0])+' B / +'+(tri-base[1])+' tris');
+ }
+ return '84 complete tier/look combinations; '+rows.join(', ');
+});
 // House art, tickets 12, 14 and 16: scenery, siege engines, castles, towns, outlaws and officers.
 check('still pictures', async () => {
   const dir=path.join(root,'assets/battle3d/still'),box={},bad=[],q=(ok,msg)=>{if(!ok&&bad.length<12)bad.push(msg)};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
