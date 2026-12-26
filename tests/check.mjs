@@ -5595,6 +5595,62 @@ check('troop head models',async()=>{
  return '84 complete tier/look combinations; '+rows.join(', ');
 });
 // House art, tickets 12, 14 and 16: scenery, siege engines, castles, towns, outlaws and officers.
+check('campaign castle courtyard layouts', async()=>{
+  const dir=path.join(root,'assets/battle3d/still'),modelDir=path.join(root,'assets/battle3d/models/castles'),box={},bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+  vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
+  const houses=['metal','crimson','raven','frost','thorn','sun','dragon','moon','wolf','crown','stone','char','ashborne','vein','shade','free'],expected=[];
+  for(const h of houses){
+    for(const layout of h==='free'?'abcde':'ab')expected.push(['castle-campaign-start-'+h+'-'+layout,['1']]);
+    for(const layout of 'ab')expected.push(['castle-campaign-upgrade-'+h+'-'+layout,['2','3']]);
+    if(h!=='free')expected.push(['castle-campaign-capital-'+h,['2']]);
+    q(fs.existsSync(path.join(modelDir,'castle-'+h+'.glb'))&&box.hmStill.sheets['keep-'+h]&&box.hmStill.sheets['castle-'+h],'original tactical keep or canonical castle missing: '+h);
+  }
+  let bytes=0,decoded=0;
+  for(const [id,stages] of expected){
+    const j=box.hmStill.sheets[id];q(j&&JSON.stringify(Object.keys(j.pics).sort())===JSON.stringify(stages),id+' has incorrect stages');if(!j)continue;
+    q(j.ppm===13&&j.w===Math.max(...Object.values(j.pics).map(x=>x[2])),id+' does not use tightly packed native scale');decoded+=j.w*j.h*8;
+    for(const suffix of ['.webp','-mask.webp','.json']){const f=path.join(dir,id+suffix);q(fs.existsSync(f),id+suffix+' absent');if(fs.existsSync(f))bytes+=fs.statSync(f).size}
+    q(fs.existsSync(path.join(modelDir,id+'.glb')),id+' missing native model');
+  }
+  q(expected.length===82,'expected 35 starting, 15 capital and 32 upgraded variants');q(bytes<8e6,'castle campaign sheets exceed 8 MB');q(decoded<160e6,'raw decoded atlas estimate exceeds 160 MB');expect(!bad.length,bad.join(' | '));
+  const {ctx,page,problems}=await openGame();
+  try{
+    await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
+    const res=await page.evaluate(async(expected)=>{
+      let bad=[],q=(ok,m)=>{if(!ok&&bad.length<20)bad.push(m)},before=JSON.stringify(S),sites=S.p.map((p,i)=>({p,i})).filter(v=>isCapital(v.i)),variants=new Set(),neutral=new Set(),royals=[];
+      for(let {p,i} of sites){let art=campaignCastleArt(p,i),repeat=campaignCastleArt({...p,b:p.b.slice()},i),stage=p.b[0]>=4?'3':p.b[0]>=2||isHouseCapital(i)?'2':'1';variants.add(art.variant);
+        q(art.variant===repeat.variant&&art.stage===stage&&hmStill.sheets[art.variant]?.pics[stage],'wrong or unstable castle '+p.name);
+        q(art.k===(isHouseCapital(i)?3.15:2.65)*(p.terrain==='mountain'?.88:1),'map scaling changed '+p.name);
+        if(p.owner===NEUTRAL&&stage==='1')neutral.add(art.variant);
+        if(isHouseCapital(i)&&p.owner!==NEUTRAL&&stage==='2'){q(art.variant.startsWith('castle-campaign-capital-'),'wrong house-start castle '+p.name);royals.push(i)}
+        for(let owner of [0,1,NEUTRAL])for(let level of [1,2,3,4,5,6]){let copy={...p,owner,b:[level,...p.b.slice(1)]},a=campaignCastleArt(copy,i),stage=level>=4?'3':level>=2||isHouseCapital(i)?'2':'1';q(a.stage===stage&&hmStill.sheets[a.variant]?.pics[stage],p.name+' capture / upgrade artwork missing '+owner+'/'+level)}
+      }
+      q(neutral.size>=4,'neutral castles not sufficiently diverse: '+neutral.size);q(royals.length>5,'missing house-capital starting fixtures');
+      const waitFor=async(id)=>{for(let i=0;i<350;i++){if(stillSheet(id))return true;await hm.wait(20)}return false};
+      // Decode and colorize every new atlas through the native painter. The
+      // source cache must evict, but ready tinted pictures need no new source.
+      let ready=0,peak=0,first,firstId=expected[0][0],firstStage=expected[0][1][0];
+      for(let [id,stages] of expected){if(!(await waitFor(id))){q(false,'native castle atlas failed '+id);continue}ready++;
+        for(let stage of stages){let pic=stillPic(id,stage,'#64457e');q(pic&&pic.w>100&&pic.h>100&&pic.cv.width===pic.w,'invalid native figure '+id+'/'+stage);if(id===firstId&&stage===firstStage)first=pic}
+        peak=Math.max(peak,castleStillSourceBytes);q(castleStillSourceBytes<=STILL.castleSourceMax,'new castle source LRU exceeded budget');
+      }
+      let after=stillPic(firstId,firstStage,'#64457e');q(first===after,'evicted source forced needless recolor');q(castleStillSources.size<expected.length,'all castle source sheets stayed resident');
+      const cv=document.createElement('canvas');cv.width=190;cv.height=174;const g=cv.getContext('2d',{willReadFrequently:true});let i=playerCapital(),p=S.p[i];
+      const area=async(L)=>{let v={...p,b:[L,...p.b.slice(1)]},a=campaignCastleArt(v,i);await waitFor(a.variant);g.clearRect(0,0,190,174);g.save();g.translate(95,120);q(castleStill(g,v,i,true),'failed native castle draw '+L);g.restore();let d=g.getImageData(0,0,190,174).data,n=0;for(let k=3;k<d.length;k+=4)if(d[k]>40)n++;return n};
+      let start=await area(1),up=await area(3),high=await area(5);q(start>3000&&up>3000&&high>up*1.015,'Metal capital upgrade silhouette lost: '+[start,up,high]);
+      q(JSON.stringify(S)===before,'drawing castle variants changed saved campaign state');q(await waitFor('keep-metal'),'tactical keep missing');let keep=stillPic('keep-metal','1',colors[0]);q(keep&&keep.ppm===46,'tactical keep changed resolution');
+      let id='castle-campaign-upgrade-metal-a';await waitFor(id);let pa=stillPic(id,'3','#ad443e'),pb=stillPic(id,'3','#64457e'),pixels=c=>c.cv.getContext('2d').getImageData(0,0,c.w,c.h).data,aa=pixels(pa),bb=pixels(pb);let dif=0;for(let k=0;k<aa.length;k+=4)if(aa[k+3]>100&&(Math.abs(aa[k]-bb[k])+Math.abs(aa[k+2]-bb[k+2])>15))dif++;
+      q(dif>0,'captured upgraded castle banner tint missing');
+      return {bad,ready,peak,sites:sites.length,layouts:variants.size,neutral:neutral.size,royals:royals.length};
+    },expected);
+    expect(!res.bad.length,res.bad.join(' | '));expect(!problems.length,problems.join(' | '));expect(res.ready===expected.length,'not all native atlases rendered');
+    const visit=async(royal,zoom,name)=>{await page.evaluate(({royal,zoom})=>{let i=royal?playerCapital():S.p.findIndex((p,i)=>p.owner===NEUTRAL&&isCapital(i)&&!isHouseCapital(i)&&(p.b[0]||1)===1);closePanel();selectedArmy=null;sel=i;setZoom(zoom);let b=castlePicture(i);scrollMapTo((b.x0+b.x1)/2,(b.y0+b.y1)/2);draw()},{royal,zoom});await page.waitForTimeout(900);await saveShot(page,name,problems)};
+    await visit(true,8,'castle-variety-capital-430.png');await visit(false,8,'castle-variety-regional-430.png');await page.setViewportSize({width:390,height:844});await visit(false,4,'castle-variety-regional-390.png');
+    expect(!problems.length,problems.join(' | '));
+    return res.sites+' castle sites, '+res.layouts+' initial layouts, '+res.neutral+' neutral patterns, '+res.royals+' house starts, '+res.ready+' native models, '+Math.round(bytes/1024)+' KB stamps, '+(res.peak/1e6).toFixed(1)+' MB peak decoded source cache';
+  }finally{await ctx.close()}
+});
+
 check('still pictures', async () => {
   const dir=path.join(root,'assets/battle3d/still'),box={},bad=[],q=(ok,msg)=>{if(!ok&&bad.length<12)bad.push(msg)};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
   const idx=box.hmStill,ids=fs.readdirSync(dir).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort(),h=createHash('sha1');let bytes=0;q(JSON.stringify(ids)===JSON.stringify(Object.keys(idx.sheets).sort()),'still/index.js does not list exactly the sheets on disk; run tools/battle-art/still.mjs');

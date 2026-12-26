@@ -17,6 +17,11 @@ export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f))
  // The second gate is painted into the face of the wall, so it is seen from the front.
  {let names=['ditch-stakes','ditch-stakes-b','moat-edge','moat-edge-b','crossing','crossing-half','gate-inner-closed','gate-inner-broken'].filter(n=>field.includes(n));if(names.length)sets.push({id:'field-belt',ppm:54,files:names.map(n=>({...one(n),...(/^(moat|gate)/.test(n)?{expose:.7}:{}),views:/^gate/.test(n)?[{name:n}]:[{name:n+'-l',turn:-90},{name:n+'-r',turn:90}]}))})}
  for(let h of HOUSES){let f='castles/castle-'+h+'.glb';if(have(f))sets.push({id:'castle-'+h,ppm:13,rich:1.28,expose:.84,files:[{id:'castle-'+h,file:DIR+f,views:[1,2,3].map(stage=>({name:String(stage),stage,turn:-24}))}]})}
+ // Campaign castle courtyards are separate assets, never used by tactical keep sheets.
+ for(let n of fs.readdirSync(path.join(root,DIR+'castles')).filter(n=>/^castle-campaign-(start|capital|upgrade)-.*\.glb$/.test(n)).sort()){
+  let id=n.slice(0,-4),stages=id.startsWith('castle-campaign-start-')?[1]:id.startsWith('castle-campaign-capital-')?[2]:[2,3];
+  sets.push({id,width:1,ppm:13,rich:1.28,expose:.84,files:[{id,file:DIR+'castles/'+n,views:stages.map(stage=>({name:String(stage),stage,turn:-24}))}]})
+ }
  // The hall of each castle again, larger, for the courtyard of a siege.
  for(let h of HOUSES){let f='castles/castle-'+h+'.glb';if(have(f))sets.push({id:'keep-'+h,ppm:46,rich:1.28,expose:.84,files:[{id:'keep-'+h,file:DIR+f,views:[{name:'1',stage:1,turn:-24}]}]})}
  for(let s of TOWN_STYLES){let files=[1,2,3].filter(k=>have('castles/town-'+s+'-'+k+'.glb')).map(k=>({id:'town-'+s+'-'+k,file:DIR+'castles/town-'+s+'-'+k+'.glb',views:[{name:String(k),turn:-24}]}));if(files.length)sets.push({id:'town-'+s,ppm:13,rich:1.28,expose:.9,files})}
