@@ -2042,6 +2042,8 @@ check('single-fighter combat rules', async () => {
 
 check('single-fighter balance: twenty seeded pairs', async()=>{
   const {ctx,page,problems}=await openGame();
+  // It was taken when every troop's most was 100 health and shots were weaker, so that table is put back here: only the rule itself is compared.
+  await page.evaluate(()=>{TROOP_HEALTH.fill(100);RT_TUNING.shotScale=[0,0,.7,0,.7,0,0]});
   // The fights here were recorded when the snow lay in the north. The weather over them stays as it was then, so only the fighting is compared.
   await page.evaluate(()=>{battleClimate=t=>{let y=geom.centers[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
   const res=await page.evaluate(async()=>{
@@ -2307,6 +2309,8 @@ const AI_BASELINE_RECORDER = `(async () => {
 const AI_BASELINE_FILE = path.join(root, 'tests', 'fixtures', 'battle-ai-baseline.json');
 check('enemy AI unchanged', async () => {
   const { ctx, page, problems } = await openGame();
+  // It was taken when every troop's most was 100 health and shots were weaker, so that table is put back here: only the rule itself is compared.
+  await page.evaluate(()=>{TROOP_HEALTH.fill(100);RT_TUNING.shotScale=[0,0,.7,0,.7,0,0]});
   // The fights here were recorded when the snow lay in the north. The weather over them stays as it was then, so only the fighting is compared.
   await page.evaluate(()=>{battleClimate=t=>{let y=geom.centers[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
   // The recorded rival army IDs include Raven at Redwater in layout 7. Pin that historical
@@ -4169,7 +4173,7 @@ check('max health by troop type', async () => {
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0);const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},near=(a,b)=>Math.abs(a-b)<1e-6,K=unitNames.map((_,k)=>k),H=TROOP_HEALTH;
     q(H.length===7&&new Set(H).size===7&&!H.includes(100),'the types do not all differ: '+H);
-    q(H.indexOf(Math.max(...H))===3&&H.indexOf(Math.min(...H))===4&&H[2]<Math.min(H[0],H[1],H[5],H[6]),'cavalry is not the toughest, or mages and archers not the frailest');
+    let line=[0,1,5,6].map(k=>H[k]);q(H.indexOf(Math.max(...H))===3&&Math.max(H[2],H[4])<Math.min(...line),'cavalry is not the toughest, or mages and archers not the frailest');
     // A plain new troop starts at his type's health, and a whole troop costs what it always did.
     let p=S.p[playerCapital()];
     for(let k of K){let holder=regimentEmpty(),r=regimentAdd(holder,k);q(r.hp===H[k]&&r.maxHp===H[k],unitNames[k]+' starts at '+r.hp+'/'+r.maxHp);
@@ -4203,12 +4207,12 @@ check('max health by troop type', async () => {
     q(f.hero.every(([id,n,max])=>t.units.find(u=>u.id===id)?.max===max),'a lord or a captain changed');
     let v=S.prisoners.find(q=>q.id===991);q(v&&near(v.maxHp,H[4])&&near(v.hp,H[4]/2),'the prisoner has '+v?.hp+'/'+v?.maxHp);
     let j=S.p[playerCapital()].training[0];q(j&&near(recruitOrderRegiment(j).maxHp,H[2]),'the archer in training has '+j?.regiment?.maxHp);
-    q(Math.abs(S.armies.filter(v=>v.owner===0).reduce((n,v)=>n+armyPay(v),0)-f.pay)<.5,'the army costs something else');q(all().every(r=>r.hp<=r.maxHp+1e-9),'more health than the most');
+    q(Math.abs(S.armies.filter(v=>v.owner===0).reduce((n,v)=>n+armyPay(v),0)-f.pay)<.5,'the army costs something else: '+f.pay+', now '+S.armies.filter(v=>v.owner===0).reduce((n,v)=>n+armyPay(v),0));q(all().every(r=>r.hp<=r.maxHp+1e-9),'more health than the most');
     let one=JSON.stringify(all());migrate();q(JSON.stringify(all())===one,'loading twice changes health twice');
     q(!hm.regimentProblems().length,hm.regimentProblems().slice(0,3).join(', '));S.tactical=null;for(let d of document.querySelectorAll('dialog[open]'))d.close();
     sel=playerCapital();S.gold=5000;S.p[sel].training=[];S.p[sel].b=S.p[sel].b.map((n,k)=>k===3?4:k<7?Math.max(n,2):n);return {bad};
   },{man:res.man,hero:res.hero,pay:res.pay});
-  await later.page.evaluate(async()=>{render();openPanel('Settlement');await hm.wait(300);let c=document.querySelector('.recruitmentRoster');c?.scrollIntoView({block:'start'});await hm.wait(700)}).catch(e=>again.bad.push('recruit screen: '+e.message));
+  await later.page.evaluate(async()=>{let hide=document.createElement('style');hide.textContent='#advisorCard{display:none!important}';document.head.append(hide);render();openPanel('Settlement');await hm.wait(300);let c=document.querySelector('.recruitmentRoster');c?.scrollIntoView({block:'start'});await hm.wait(700)}).catch(e=>again.bad.push('recruit screen: '+e.message));
   await saveShot(later.page,'troop-health-recruit.png',later.problems);
   await later.page.evaluate(async()=>{let c=[...document.querySelectorAll('.recruitmentRoster .recruitmentRow')].at(3);c?.scrollIntoView({block:'start'});await hm.wait(500)});
   await saveShot(later.page,'troop-health-recruit-2.png',later.problems);
@@ -4284,7 +4288,7 @@ check('army strength from regiments', async () => {
     }
     let mean=samples.reduce((v,x)=>v+x.delta,0)/Math.max(1,samples.length);q(mean<=1,'mean strength change '+mean.toFixed(3)+'% is over 1%');
     // Two regiments of the same type with different XP: verify each factor rather than the old average.
-    let a={...regimentEmpty(),owner:0},k=0,r=regimentAdd(a,k,100,24,80),s=regimentAdd(a,k,100,96,10),dead=r.id,alive=s.id;
+    let a={...regimentEmpty(),owner:0},k=0,H=TROOP_HEALTH[k],r=regimentAdd(a,k,H,H*.24,80),s=regimentAdd(a,k,H,H*.96,10),dead=r.id,alive=s.id;
     let expected=[r,s].reduce((v,x)=>v+cultureUnitPower(0,k)*unitSize[k]*x.hp/TROOP_HEALTH[k]*veteranAttack(x.xp)/Math.sqrt(veteranArmor(x.xp)),0);
     q(Math.abs(armyStrength(a)-expected)<1e-7,'individual XP strength wrong');
     // Ticket 25 removed ticket 8's temporary guard: armyPower now uses each regiment's own health and veterancy, not the pooled old figure.
@@ -4394,19 +4398,19 @@ check('AI regiment decisions', async () => {
     await hm.newCampaign(0);
     const bad=[], test=(ok,msg)=>{if(!ok)bad.push(msg)};
     let a=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer), p=S.p[a.loc];
-    clearRegimentRoster(a); let r=regimentAdd(a,0,100,100,10);
+    clearRegimentRoster(a); let H=TROOP_HEALTH[0],r=regimentAdd(a,0,H,H,10);
     a.supply=a.morale=100; a.mp=2; delete a.campaignRestUntil;
     test(aiRegimentMass(a)===1&&rivalPrepared(a),'healthy standard soldier is ready');
-    regimentDamage(a,r.id,50);
+    regimentDamage(a,r.id,H/2);
     test(aiRegimentMass(a)===.5&&!rivalPrepared(a),'half-health soldier is not a full fighting force');
     let oldIds=regimentIds(regimentsOf(a));
     aiRecruitMass(a,p,a.owner,1,rivalLordFor(a));
     test(oldIds.every(id=>regimentsOf(a).some(r=>r.id===id))&&regimentsOf(a).length>oldIds.length,'AI recruitment did not create new soldier IDs');
-    test(regimentsOf(a).find(v=>v.id===r.id)?.hp===50,'recruitment healed a wounded soldier');
+    test(regimentsOf(a).find(v=>v.id===r.id)?.hp===H/2,'recruitment healed a wounded soldier');
     test(regimentsOf(a).filter(v=>!oldIds.includes(v.id)).every(v=>v.hp===v.maxHp),'new AI recruits are not full health');
     // Officer cap and type slots use the same whole-regiment move and preserve health and XP.
-    clearRegimentRoster(p); let keep=regimentAdd(p,0,100,100,0), give=regimentAdd(p,0,100,68,33);
-    p.b[0]=0; for(let j=0;j<3;j++)regimentAdd(p,0,100,100,0); let officer={...regimentEmpty(),owner:a.owner,loc:a.loc,aiOfficer:{officer:true,officerRank:0}};
+    clearRegimentRoster(p); let keep=regimentAdd(p,0,H,H,0), give=regimentAdd(p,0,H,68,33);
+    p.b[0]=0; for(let j=0;j<3;j++)regimentAdd(p,0,H,H,0); let officer={...regimentEmpty(),owner:a.owner,loc:a.loc,aiOfficer:{officer:true,officerRank:0}};
     fillOfficerRegiments(officer,p,officer.aiOfficer);
     test(regimentCount(officer)>0&&regimentCount(officer)<=officerRankInfo(officer.aiOfficer).regiments,'AI officer exceeded soldier limit');
     let all=[...regimentsOf(p),...regimentsOf(officer)];
@@ -4995,7 +4999,7 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
       let regiments = hm.regimentProblems(), changedCounts=[];
       // Historical fixture columns are import evidence only. Compare their equivalent type HP
       // to the imported roster; a fixture already containing IDs retains those IDs/HP.
-      const same=(prior,now)=>{if(!now)return false;if(prior.regiments)return JSON.stringify(prior.regiments)===JSON.stringify(now.regiments);let expected=(prior.units||[]).map((n,k)=>recruitHealth(k,n)),got=regimentTypeHealth(now);return expected.every((hp,k)=>Math.abs(hp-got[k])<1e-7)};
+      const same=(prior,now)=>{if(!now)return false;if(prior.regiments)return prior.regiments.length===now.regiments.length&&prior.regiments.every((r,j)=>{/* the same troop, moved from the old 100 to his type's health with the same share left */let n=now.regiments[j],most=old.troopHealth?r.maxHp:r.maxHp*TROOP_HEALTH[r.type]/100;return n.id===r.id&&n.type===r.type&&n.xp===r.xp&&(n.special??null)===(r.special??null)&&Math.abs(n.maxHp-most)<=.5&&Math.abs(n.hp/n.maxHp-r.hp/r.maxHp)<1e-6});let expected=(prior.units||[]).map((n,k)=>recruitHealth(k,n)),got=regimentTypeHealth(now);return expected.every((hp,k)=>Math.abs(hp-got[k])<1e-7)};
       for(let [i,p] of old.p.entries())if(!same(p,S.p[i]))changedCounts.push(p.name);
       for(let a of old.armies)if(!same(a,S.armies.find(b=>b.id===a.id)))changedCounts.push(a.name+' ('+a.id+')');
       let errs = await hm.seasons(1);

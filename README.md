@@ -10,10 +10,10 @@ For a new battle, the steward suggests a plan. Pick another plan if you wish, se
 
 ## Max health by troop type
 
-A plain new troop starts at the max health of his type, the one table `TROOP_HEALTH` in `index.html`: cavalry 150, macemen 130, swordsmen 110, axemen 105, spearmen 95, archers 85, battle mages 75. Buildings, horses, crystal, doctrines, house culture and territory bonuses still add their share on top, and special units multiply it.
+A plain new troop starts at the max health of his type, the one table `TROOP_HEALTH` in `index.html`: cavalry 140, macemen 125, axemen 115, swordsmen 110, spearmen 105, battle mages 95, archers 85. Buildings, horses, crystal, doctrines, house culture and territory bonuses still add their share on top, and special units multiply it.
 
 - **On the campaign** a troop at that health is one whole troop (`recruitHealth`, `weightFromHealth`, `regimentWeight`), so prices, pay, food, army strength, auto-resolve odds and what rivals raise did not change with the numbers. Healing stays 20 health a season, 40 at a castle.
-- **In battle** the same blow takes the same health off a type whatever his most is (`bpHealth`, `battleBlow`), so more health lasts longer. How hard a troop hits does not follow his type's health. To keep the frail types worth their price, archers and battle mages hit harder in real-time battles (`RT_TUNING.shotScale` by type: .82 and 1, was .7 for both).
+- **In battle** the same blow takes the same health off a type whatever his most is (`bpHealth`, `battleBlow`), so more health lasts longer. How hard a troop hits does not follow his type's health. To keep the frail types worth their price, archers and battle mages hit harder in real-time battles (`RT_TUNING.shotScale` by type: .85 and .9, was .7 for both).
 - **Saves** remember the table they were written with (`S.troopHealth`; none means the old 100 for everyone). When the table changes, `troopHealthMigration` moves every troop to the new numbers on load and keeps the share of his health he has left: armies, garrisons, reserves, marching troops, training, prisoners and a battle under way.
 
 ## Prisoners
