@@ -5716,6 +5716,73 @@ check('campaign barn and livestock farms', async () => {
 });
 
 // Feature ticket 7: real road routes, persisted dispatch/arrivals and normal field engagements.
+check('province specialties', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    const res = await page.evaluate(async () => {
+      let bad = [], q = (ok, msg) => { if (!ok) bad.push(msg) };
+      // One in every territory, on the right land, in campaigns of every age; one for each house at the start.
+      for (let l = 1; l <= FROST_SOUTH_LAYOUT; l++) {
+        S = fresh(0, l); configureCampaignHouse(0); migrate();
+        let list = specialtyProvinces(); q(list.length === territoryGroups.length, 'layout ' + l + ': ' + list.length + ' specialties');
+        for (let t of territoryGroups) q(t.members.filter(i => specialtyOf(i)).length === 1, 'layout ' + l + ': territory ' + S.p[t.seat].name);
+        for (let i of list) { let k = specialtyOf(i), p = S.p[i], land = { iron: 'iron', farmland: 'grain', horses: 'horses' }[k]; q(!land || p.resource === land, p.name + ' has ' + p.resource); if (k === 'mountain') q(isCapital(i) && p.terrain === 'mountain', p.name + ' is no mountain castle') }
+      }
+      await hm.newCampaign(0);
+      for (let i of specialtyProvinces()) { let v = specialtySite(i); q(provinceClearance(v, geom.polys[i]) > 1.2, S.p[i].name + ' badge near the border'); q(sceneWaterDistance(i, v) > 0, S.p[i].name + ' badge in the water') }
+      for (let h = 0; h < NEUTRAL; h++) q(specialtyProvinces().filter(i => S.p[i].owner === h).length === 1, 'House ' + houses[h] + ' starts with ' + specialtyProvinces().filter(i => S.p[i].owner === h).length);
+      // Every bonus, on and off, for the player and for a rival.
+      const rules = { ...SPECIALTY_RULES }, none = { foot: 0, armory: 1, food: 1, grain: 0, horse: 0, income: 1, wagon: 1, defense: 0, siege: 1 };
+      const pair = f => { Object.assign(SPECIALTY_RULES, none); let a = f(); Object.assign(SPECIALTY_RULES, rules); return [a, f()] };
+      const hold = (i, h) => { for (let k of territoryOf(i).members) { S.p[k].owner = h; S.p[k].occupiedUntil = 0 } S.sieges = S.sieges.filter(z => !territoryOf(i).members.includes(z.target)) };
+      for (let h of [0, 3]) {
+        let who = 'house ' + h + ': '; hold(2, h); hold(117, h); hold(157, h); hold(66, h); hold(20, h);
+        let m = S.p[0], hp = pair(() => unitNames.map((_, k) => recruitRegimentSpec(m, k).maxHp)); for (let k of [0, 1, 5, 6]) q(hp[1][k] > hp[0][k], who + 'iron gives ' + unitNames[k] + ' nothing'); for (let k of [2, 3, 4]) q(hp[1][k] === hp[0][k], who + 'iron changes ' + unitNames[k]);
+        let arm = pair(() => [governorBuildCost(m, 4), governorBuildCost(m, 2)]); q(Math.abs(arm[1][0] / arm[0][0] - rules.armory) < .02 && arm[1][1] === arm[0][1], who + 'Armory price ' + arm);
+        let cav = pair(() => [recruitRegimentSpec(S.p[117], 3).maxHp, recruitRegimentSpec(S.p[117], 0).maxHp]); q(cav[1][0] > cav[0][0] && cav[1][1] === cav[0][1], who + 'horses ' + cav); q(recruitDuration(S.p[117], 3) === 1 && recruitDuration(m, 3) === 2, who + 'cavalry time');
+        let gold = p => p.owner ? governorAIGrossIncome(p) : income(p); S.p[157].b[1] = 1; let farm = pair(() => [food(S.p[157]), gold(S.p[157])]); q(farm[1][0] > farm[0][0] && Math.abs(farm[1][1] - farm[0][1] - rules.grain) <= 1, who + 'farmland ' + farm);
+        let hub = pair(() => [gold(S.p[66]), wagonGold(66, 3)]); q(Math.abs(hub[1][0] / hub[0][0] - rules.income) < .02 && hub[1][1] === Math.round(hub[0][1] * rules.wagon), who + 'trade hub ' + hub);
+        let keep = pair(() => [governorAutoDefense(20), specialtySiege(20)]); q(keep[1][0] > keep[0][0] && keep[1][1] === rules.siege, who + 'stronghold ' + keep);
+        let mass = pair(() => rivalBuildingRecruitHealth(m, unitNames.map(() => 100))); q(mass[1][0] > mass[0][0] && mass[1][2] === mass[0][2], who + 'muster ' + mass);
+      }
+      // The troops inside a stronghold take less damage in battle, their lords and the attackers don't; nothing in the open field.
+      let t = { target: 20, defensive: false, log: [] }; specialtyBattleSnapshot(t); q(governorBattleBenefit(t, { side: 1 }, 'defense') === rules.defense && !governorBattleBenefit(t, { side: 0 }, 'defense') && !governorBattleBenefit(t, { side: 1, hero: 'x' }, 'defense') && !governorBattleBenefit(t, { side: 1 }, 'resolve'), 'stronghold in battle'); t = { target: 20, field: true, log: [] }; specialtyBattleSnapshot(t); q(!t.stronghold, 'stronghold in a field battle');
+      // Why it does not work.
+      hold(2, 0); q(specialtyStatus(2).works, 'iron should work'); S.p[0].owner = 3; q(/castle at Metalhold/.test(specialtyStatus(2).why), 'castle lost: ' + specialtyStatus(2).why); S.p[0].owner = 0; S.p[2].occupiedUntil = S.turn + 2; q(/2 seasons/.test(specialtyStatus(2).why) && !specialtyFor(S.p[0], 'iron'), 'just conquered: ' + specialtyStatus(2).why); S.p[2].occupiedUntil = 0; hold(172, NEUTRAL); q(/unclaimed/.test(specialtyStatus(172).why) && governorAutoDefense(172) === governorAutoDefense(0), 'unclaimed');
+      let save = JSON.stringify(S); q(!/specialt/i.test(save), 'specialties are stored in the save'); for (let h = 1; h < NEUTRAL; h++) q(specialtyAppeal(h, 2) > specialtyAppeal(h, 1), 'house ' + h + ' does not value iron');
+      return bad;
+    });
+    expect(!res.length, res.slice(0, 8).join(' | '));
+    expect(!problems.length, problems.join(' | '));
+    return '54 provinces, five bonuses for both sides';
+  } finally { await ctx.close() }
+});
+check('specialty badge and card', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    await page.evaluate(async () => { await hm.newCampaign(0); document.querySelectorAll('dialog[open]').forEach(d => d.close()); document.querySelectorAll('.advisorClose').forEach(b => b.click()) });
+    const at = (i, z) => page.evaluate(async ([i, z]) => { closePanel(); setZoom(z); let v = specialtySite(i); scrollMapTo(v.x, v.y); await hm.wait(250); draw(); let h = specialtyHits.find(h => h.i === i), r = c.getBoundingClientRect(); return h && { x: r.left + h.x / MAPW * r.width, y: r.top + h.y / MAPH * r.height, r: h.r / MAPW * r.width, n: specialtyHits.length } }, [i, z]);
+    expect(!(await at(2, 1)), 'badges cover the whole-realm view');
+    for (const z of [1.8, 2.6, 5, 12]) { let h = await at(107, z); expect(h, 'no badge at zoom ' + z); expect(h.r >= 8.5 && h.r <= 16, 'badge radius ' + h.r + ' at zoom ' + z) }
+    // A tap 20 pixels off the middle still opens the card and selects nothing.
+    let h = await at(107, 2.6); await saveShot(page, 'specialty-map.png', problems);
+    let before = await page.evaluate(() => JSON.stringify([sel, selectedArmy, march, S.armies.map(a => [a.id, a.loc, a.mp])]));
+    await page.mouse.click(h.x + 20, h.y);
+    let card = await page.evaluate(() => ({ open: document.getElementById('specialtyDialog').open, text: document.getElementById('specialtyCard').innerText, state: JSON.stringify([sel, selectedArmy, march, S.armies.map(a => [a.id, a.loc, a.mp])]), tall: [...document.querySelectorAll('#specialtyDialog button')].every(b => b.getBoundingClientRect().height >= 44), wide: document.getElementById('specialtyDialog').scrollWidth <= document.getElementById('specialtyDialog').clientWidth + 1 }));
+    expect(card.open, 'a tap beside the badge did not open the card'); expect(card.state === before, 'the tap changed the selection'); expect(/Horse pastures/i.test(card.text) && /Amberdale/.test(card.text) && /15%/.test(card.text) && /Not working/.test(card.text) && /unclaimed/.test(card.text), 'card: ' + card.text); expect(card.tall && card.wide, 'card buttons or width');
+    await saveShot(page, 'specialty-card-off.png', problems);
+    await page.click('#specialtyGo'); expect(await page.evaluate(() => sel === 107 && !document.getElementById('specialtyDialog').open), 'the province button');
+    h = await at(2, 5); await saveShot(page, 'specialty-near.png', problems); await page.evaluate(() => openSpecialty(2)); expect(/Working for you/.test(await page.locator('#specialtyCard').innerText()), 'own card'); await saveShot(page, 'specialty-card.png', problems); await page.evaluate(() => closeDialog('specialtyDialog'));
+    // With a march order in hand only the badge itself counts; a figure nearer to the finger always wins; the card never moves an army.
+    const order = await page.evaluate(([x, y, r]) => { let a = S.armies.find(a => a.owner === 0); sel = a.loc; selectedArmy = a.id; march = true; let k = c.getBoundingClientRect(), u = MAPW / k.width, on = specialtyTapped(x, y), off = specialtyTapped(x + r + 4, y); march = false; selectedArmy = null; let free = specialtyTapped(x + r + 4, y), figure = { x: (x + r + 4 - k.left) * u, y: (y - k.top) * u }; return { on, off, free, near: specialtyTapped(x + r + 4, y, [figure]) } }, [h.x, h.y, h.r]);
+    expect(order.on === 2 && order.off === -1 && order.free === 2 && order.near === -1, 'tap rules ' + JSON.stringify(order));
+    // All five cards.
+    const texts = await page.evaluate(() => { let out = []; for (let i of [2, 157, 117, 66, 20]) { openSpecialty(i); out.push(document.getElementById('specialtyCard').innerText.replace(/\s+/g, ' ')); closeDialog('specialtyDialog') } return out });
+    expect(texts.every(t => !/undefined|NaN|soldier/i.test(t)), texts.join(' / '));
+    expect(!problems.length, problems.join(' | '));
+    return texts[4].slice(0, 60);
+  } finally { await ctx.close() }
+});
 check('trade wagons', async () => {
   const {ctx,page,problems}=await openGame();
   try {
