@@ -5658,6 +5658,16 @@ check('weather on the campaign', async () => {
   }finally{await ctx.close()}
 });
 
+// Visual ticket 4: native source scenery only. Stock picture baking and scene drawing are separate tickets.
+check('victory prop models',async()=>{
+ const {checkModel,VICTORY_PROP_LIMITS}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery'),rows=[];
+ for(let [name,[maxTri,maxBytes]] of Object.entries(VICTORY_PROP_LIMITS)){
+  const f=path.join(dir,name+'.glb'),bad=checkModel(f),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));
+  expect(!bad.length,name+': '+bad.join(' | '));let tri=j.nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  expect(tri>0&&tri<=maxTri&&b.length<=maxBytes,name+' exceeds the individual scenery budget');rows.push(name+' '+b.length+' B / '+tri+' tris');
+ }
+ return rows.join(', ');
+});
 check('ladder and siege tower models', async () => {
   const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery');
   const read=n=>{const f=path.join(dir,n+'.glb'),b=fs.readFileSync(f),bad=checkModel(f);expect(!bad.length,n+': '+bad.join(' | '));return JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)))};
