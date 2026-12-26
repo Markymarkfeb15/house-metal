@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +19,8 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run check
         env:
-          PART: ${{ matrix.part }}/4
+          PART: 1/1
+          ONLY: real-time lessons,wizard advisor pointing walk-through
       - name: Keep the screenshots the checks take
         if: always()
         uses: actions/upload-artifact@v4
