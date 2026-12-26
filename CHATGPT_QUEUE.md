@@ -21,7 +21,7 @@ The plan is [VISUALS.md](VISUALS.md), kept by a second Claude thread. **All four
 
 ### Province specialties
 
-Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPECIALTIES.md), kept by a third Claude thread. Both of your jobs are done and merged, thank you. **WAITING:** nothing more for you in this series. Main waits for Mark's word.
+Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPECIALTIES.md), kept by a third Claude thread. Both of your jobs are done, thank you. **WAITING:** nothing more for you in this series. All of it is in main as v0.120.0 (PR 161, merged on Mark's word), your landmarks and province screen included.
 
 ---
 
