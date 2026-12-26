@@ -167,3 +167,7 @@ Original procedural game art: three compact static `models/scenery/farmstead-{gr
 
 ### Oil ticket 2 — decorative virtual castle props
 The three original Meshopt game-art models in `models/scenery/` are `oil-cauldron.glb` (blackened iron silhouette, weathered timber, solid stylized Flame detail, separate dark amber Oil disc, native Idle and one-second Attack visual pose), `gate-gallery.glb` (open timber platform aligned to the existing closed gate in game space), and `oil-kettle.glb` (small iron vessel, hoop and wood grip with grip-centered origin and separate Oil disc). Palette follows the existing gate, wall and brazier art. Original procedural decorative meshes only, no imported textures, skeletons, functional engineering, smoke, streams or puddles. Gameplay and the actual picture baking are separate tickets.
+
+## Cheering pictures (victory scene)
+
+`CHEER=1 node tools/battle-art/bake.mjs` paints every troop, special troop and lord cheering from the front into `assets/battle3d/cheer` (the `cheer` move in `tools/battle-art/moves.js`, two directions, one small sheet a figure) and lists them as the `cheer` book in `index.js`. The game loads only the figures a victory scene shows.
