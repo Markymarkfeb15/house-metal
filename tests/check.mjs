@@ -4212,7 +4212,7 @@ check('max health by troop type', async () => {
     q(!hm.regimentProblems().length,hm.regimentProblems().slice(0,3).join(', '));S.tactical=null;for(let d of document.querySelectorAll('dialog[open]'))d.close();
     sel=playerCapital();S.gold=5000;S.p[sel].training=[];S.p[sel].b=S.p[sel].b.map((n,k)=>k===3?4:k<7?Math.max(n,2):n);return {bad};
   },{man:res.man,hero:res.hero,pay:res.pay});
-  await later.page.evaluate(async()=>{let hide=document.createElement('style');hide.textContent='#advisorCard{display:none!important}';document.head.append(hide);render();openPanel('Settlement');await hm.wait(300);let c=document.querySelector('.recruitmentRoster');c?.scrollIntoView({block:'start'});await hm.wait(700)}).catch(e=>again.bad.push('recruit screen: '+e.message));
+  await later.page.evaluate(async()=>{let hide=document.createElement('style');hide.textContent='#advisorCard,#advisorFeatureDrawer,#advisorStrip{display:none!important}';document.head.append(hide);render();openPanel('Settlement');await hm.wait(300);let c=document.querySelector('.recruitmentRoster');c?.scrollIntoView({block:'start'});await hm.wait(700)}).catch(e=>again.bad.push('recruit screen: '+e.message));
   await saveShot(later.page,'troop-health-recruit.png',later.problems);
   await later.page.evaluate(async()=>{let c=[...document.querySelectorAll('.recruitmentRoster .recruitmentRow')].at(3);c?.scrollIntoView({block:'start'});await hm.wait(500)});
   await saveShot(later.page,'troop-health-recruit-2.png',later.problems);
