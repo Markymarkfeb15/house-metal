@@ -5557,6 +5557,14 @@ check('named troop armor models',async()=>{
    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes(gearTag+' Vet needs a finer virtual weapon')),name+' accepts a missing named gear variant');
    changed=structuredClone(j);changed.nodes.find(n=>/^Tier0 Vet gilded bracer/.test(n.name||'')).name='Tier0 Vet gilded pauldron';
    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('ordinary shoulders')),name+' accepts gilded shoulders');
+   if(name==='archer'){
+    changed=structuredClone(j);changed.nodes.find(n=>n.name==='Tier1 Look1 Vet helmet natural hair at nape').name='Tier1 Look1 Ornament';
+    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier1 Look1 Vet needs fitted')),name+' accepts a missing named hair nape');
+   }
+   if(name==='axeman'||name==='maceman'){
+    changed=structuredClone(j);changed.nodes.find(n=>n.name==='Tier0 Look0 Vet fitted rear mail neck curtain').name='Tier0 Look0 Ornament';
+    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier0 Look0 Vet needs fitted')),name+' accepts a missing named mail curtain');
+   }
   }
   rows.push(name+' +'+(b.length-base.bytes)+' B / +'+(tri-base.tri)+' tris');
  }
