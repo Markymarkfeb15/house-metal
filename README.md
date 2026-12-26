@@ -35,6 +35,17 @@ An army that brings ladders (up to 4) or siege towers (up to 2) to a walled cast
 - Tap a place or an enemy inside and your foot go over by themselves, then carry out the order. Riders can't climb, and archers only carry a ladder when nobody else is left.
 - The same rules hold for the enemy at your wall and for auto-resolve.
 
+## Boiling oil
+
+A castle with walls (level 2 or more) can pour boiling oil (`RT_OIL` holds the battle numbers, `OIL_STORE` the campaign ones; the plan is BOILING_OIL.md).
+
+- A cauldron hangs over every gate and is worked by the castle's people, like the towers. It tips by itself when two or more attackers, a ram or a lord stand below it. The spot is marked for 1.4 seconds first, everyone there is scalded, and the ground stays hot for a few seconds. Then it heats again.
+- A defender at the head of a ladder empties a kettle on the climbers, unless one of them has reached the top. A siege tower is covered in wet hides, so oil does nothing to whoever is inside.
+- In your own castle, tap a cauldron to tip it at once.
+- A castle always gets one pour back for nothing. More cost 40 G each on the settlement screen, up to the castle's level and at most 4, ready next season, also under siege. Every pour in a battle comes out of that store.
+- Rivals buy oil when you besiege their castle or stand beside it at war. The attack card and the siege card say how much they have.
+- The same rules hold for auto-resolve.
+
 ## Campaign land
 
 New campaigns (layout 8) place House Frost at snowbound Redwater and House Raven at golden Thornwall; their territories swap owners without moving land, changing the starting troop budget, or altering existing saves.
@@ -108,6 +119,7 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - lord duels: how a duel begins and ends, nobody else joins in, Press against Guard, lords pulled out by their own troops, calling your lord away, the close view in and out, and older battles without them
 - battle goals: how often each is chosen, holding the bridge for both sides, a rescue with your own captured lord, breaking out, the report, and runners making for the edge they came from
 - climbing the walls: ladders and siege towers for both sides, pushing them down, opening a gate from the inside, orders to go inside, and a battle saved in the middle of a climb;
+- boiling oil: the store and its orders, rivals, a cauldron over each gate with its warning, hot ground, kettles on ladders, dry siege towers, a tap to pour, a battle saved while it tips, and what is used is gone afterwards;
 - siege works: campaign ladder and siege tower orders, abstract gold prices, forest discount, seasonal completion, queue limits, siege casualties and rival defense forecasts; old sieges load with empty works.
 - battle figure sheets: every one of the 60 lords has a sheet with 115 pictures (standing, walking, attacking, hit, falling, in five directions), each inside its sheet and under 700 KB; the index matches the files; every new 3D model follows the spec
 - ladder and siege tower models: six original decorative 3D scene props validate the two ladder poses, animated tower and wreck, repeatable wall walks with and without an interior stair, and their own size/triangle limits
