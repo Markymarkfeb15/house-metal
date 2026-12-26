@@ -6856,6 +6856,93 @@ check('rival campaigns on average', async () => {
   return `${runs.length} campaigns of 60 seasons: ${flips.toFixed(0)} provinces changed hands, largest house ${leader.toFixed(1)}, defences over 25 in ${(100 * over).toFixed(2)}% (${each})`;
 });
 
+// Veteran ticket 6: actual mobile signal alarm strip, shared beacon card, season report and lesson.
+check('signal fire alarm screens', async () => {
+  const prior={'gear':true,'province-land':true,'named-veterans':true,'prisoners':true,'weather':true,'duel':true,'goal':true,'siege':true};
+  const advisor=JSON.stringify({on:true,skipped:true,featureSeen:prior});
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':advisor},{classic:false});
+  try{
+    const fixture=await page.evaluate(async()=>{await hm.newCampaign(0);for(let d of document.querySelectorAll('dialog[open]'))d.close();closePanel();selectedArmy=null;march=false;let list=aiLands(0).filter(i=>beaconStands(i));let i=list.find(i=>!isCapital(i))??list[0],j=list.find(v=>v!==i&&isCapital(v))??list.find(v=>v!==i),k=list.find(v=>v!==i&&v!==j);if(k===undefined)throw Error('need three owned beacon sites');let foe=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!battleOfficer(a)),a=S.armies.find(a=>a.owner===0),old=JSON.stringify(a.regiments);render();return {i,j,k,foe:foe.id,army:a.id,old,names:[i,j,k].map(v=>S.p[v].name)}});
+    const strip=page.locator('#beaconAlarmStrip'),lessonTitle=()=>page.evaluate(()=>document.querySelector('#advisorCard:not([hidden]) .advisorHead strong,#advisorFeatureDrawer:not([hidden]) .advisorHead strong,#advisorBattleCard:not([hidden]) .advisorHead strong')?.textContent||'');
+    expect(!(await strip.isVisible())&&await page.evaluate(()=>!advisorState().featureSeen['signal-fires']),'alarm/lesson in peace');
+    // A rival's signal fire alone never warns this house.
+    await page.evaluate(x=>{let a=S.armies.find(a=>a.id===x.army),i=aiLands(3)[0];S.sieges.push(siegeWorksDefaults({armyId:a.id,target:i,seasons:0,engines:0,pressure:0,breach:0}));render()},fixture);
+    expect(!(await strip.isVisible()),'rival-only alarm shown to player');
+    await page.evaluate(()=>{S.sieges=[];render()});
+    // Existing urgent advice takes precedence over the new informational lesson, which waits.
+    await page.evaluate(x=>{let a=S.armies.find(a=>a.id===x.army);hm.setTypeWeight(a,0,forceTypeWeights(a)[0]+4000);beaconMark(x.i,NEUTRAL);render()},fixture);
+    await page.waitForTimeout(950);
+    expect(await strip.isVisible()&&(await strip.innerText()).includes('Outlaws raided '+fixture.names[0]),'first raid did not light strip');
+    expect(await lessonTitle()==='The treasury is bleeding'&&await page.evaluate(()=>!advisorState().featureSeen['signal-fires']),'beacon lesson preempted urgent treasury warning');
+    await page.locator('#advisorCard').getByRole('button',{name:'Understood',exact:true}).click();
+    await page.waitForTimeout(260);
+    expect(await lessonTitle()==='The granaries are emptying','beacon lesson preempted urgent food warning');
+    await page.locator('#advisorCard').getByRole('button',{name:'Understood',exact:true}).click();
+    await page.waitForTimeout(260);
+    expect(await lessonTitle()==='Signal fires'&&await page.evaluate(()=>advisorState().featureSeen['signal-fires']),'first owned fire lesson missing');
+    await saveShot(page,'vet06-first-fire-lesson.png',problems);
+    await page.locator('#advisorCard').getByRole('button',{name:'Understood',exact:true}).click();
+    await page.evaluate(x=>{let a=S.armies.find(a=>a.id===x.army);a.regiments=JSON.parse(x.old);render()},fixture);
+    // A newly observed siege becomes the newest alarm, not the earlier raid.
+    await page.evaluate(x=>{S.sieges.push(siegeWorksDefaults({armyId:x.foe,target:x.j,seasons:0,engines:0,pressure:0,breach:0}));render()},fixture);
+    expect(await strip.innerText().then(t=>t.includes('lays siege to '+fixture.names[1])&&t.includes('and 1 more')),'newest/additional alarm text');
+    const overlap=()=>page.evaluate(()=>{let b=document.getElementById('beaconAlarmStrip'),r=b.getBoundingClientRect(),rect=e=>e.getBoundingClientRect(),inter=(a,c)=>a.left<c.right&&a.right>c.left&&a.top<c.bottom&&a.bottom>c.top;let controls=['header','#campaignMapTools','#realmMenu','#armyRosterToggle','#miniMapWrap','#mapContext','#mapScaleBar'].flatMap(k=>[...document.querySelectorAll(k)]).filter(e=>!e.hidden&&rect(e).width&&rect(e).height);return {r:[r.x,r.y,r.width,r.height],buttons:[...b.querySelectorAll('button')].every(e=>rect(e).height>=44&&rect(e).width>=44),over:controls.filter(e=>inter(r,rect(e))).map(e=>e.id||e.tagName),fit:b.scrollWidth<=b.clientWidth+1}});
+    for(let [width,height] of [[430,900],[390,844]]){
+      await page.setViewportSize({width,height});await page.waitForTimeout(150);let r=await overlap();expect(r.buttons&&r.fit&&!r.over.length,'strip overlaps controls at '+width+' '+JSON.stringify(r));await saveShot(page,'vet06-alarm-'+width+'.png',problems);
+      let before=await page.evaluate(()=>JSON.stringify([mapZoom,mapwrap.scrollLeft,mapwrap.scrollTop,S.gold,S.armies.map(a=>[a.id,a.loc,a.mp])]));
+      const go=page.locator('#beaconAlarmGo'),b=await go.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(900);
+      let debug=await go.evaluate(e=>{let r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {hit:hit?.outerHTML?.slice(0,160),descriptor:controlHelpDescriptor(e),active:!!helpPress,text:document.getElementById('hmControlHelp')?.innerText}});expect(await page.locator('#hmControlHelp').isVisible()&&/newest signal fire/.test(await page.locator('#hmControlHelp').innerText()),'hold help missing '+JSON.stringify(debug));if(width===430)await saveShot(page,'vet06-hold-help.png',problems);await page.mouse.up();await page.mouse.move(2,2);await page.evaluate(()=>hideControlHelp());
+      expect(await page.evaluate(()=>JSON.stringify([mapZoom,mapwrap.scrollLeft,mapwrap.scrollTop,S.gold,S.armies.map(a=>[a.id,a.loc,a.mp])]))===before,'holding Show me moved the map or army');
+    }
+    await page.setViewportSize({width:430,height:900});
+    let before=await page.evaluate(()=>JSON.stringify([S.gold,S.armies.map(a=>[a.id,a.loc,a.mp])]));
+    await page.locator('#beaconAlarmGo').click();await page.waitForTimeout(450);
+    let visible=await page.evaluate(x=>{let q=beaconSite(x.j),r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect(),sx=r.left+q.x/MAPW*r.width,sy=r.top+q.y/MAPH*r.height;return sx>w.left&&sx<w.right&&sy>w.top&&sy<w.bottom&&mapZoom>=1.8},fixture);
+    expect(visible&&await page.evaluate(()=>JSON.stringify([S.gold,S.armies.map(a=>[a.id,a.loc,a.mp])]))===before,'Show me did not centre real alarm or moved army');
+    await saveShot(page,'vet06-show-chain.png',problems);
+    // Dismissing and removing one old alarm does not awaken the strip. A genuinely new alarm does.
+    await page.locator('#beaconAlarmDismiss').click();await page.evaluate(()=>render());expect(!(await strip.isVisible()),'dismissal lost at next render');
+    await page.evaluate(x=>{delete S.p[x.i].raidMark;render()},fixture);expect(!(await strip.isVisible()),'removing an alarm re-opened strip');
+    await page.evaluate(x=>{S.defenseQueue.push({armyId:x.foe,target:x.k});render()},fixture);
+    expect(await strip.innerText().then(t=>t.includes('attacks '+fixture.names[2])&&t.includes('and 1 more')),'new attack did not reopen strip');
+    // Season report uses actual lit provinces, including relays when present.
+    await page.evaluate(()=>showSeasonReport());
+    let report=await page.locator('#seasonReport pre').innerText();expect(report.includes('Signal fires lit at')&&report.includes(fixture.names[1])&&report.includes(fixture.names[2]),'season report missing lit provinces');
+    await saveShot(page,'vet06-season-report.png',problems);await page.locator('#seasonReport').getByRole('button',{name:'Continue campaign',exact:true}).click();
+    // The report's existing close handler correctly opens a pending defense. End that fixture before testing map taps.
+    await page.waitForTimeout(200);expect(await page.locator('#defensePrompt').isVisible(),'season report did not hand off to pending defense');await page.evaluate(()=>{S.defenseQueue=[];closeDialog('defensePrompt');render()});
+    // Open a burning beacon via actual pointer tap on the native map, not by calling the card directly.
+    await page.evaluate(x=>{closePanel();selectedArmy=null;march=false;if(advisorState().on)toggleAdvisor();beaconMark(x.i,NEUTRAL);render();let p=beaconSite(x.i);setZoom(5,null,null,{x:p.x/MAPW,y:p.y/MAPH});draw()},fixture);
+    await page.waitForTimeout(450);
+    let pt=await page.evaluate(x=>{draw();let h=beaconHits.find(v=>v.i===x.i),r=c.getBoundingClientRect();if(!h)return null;for(let [dx,dy] of [[0,0],[3,0],[-3,0],[0,3],[0,-3],[5,5],[-5,5],[5,-5],[-5,-5],[8,0],[-8,0],[0,8],[0,-8]]){let cx=r.left+h.x/MAPW*r.width+dx,cy=r.top+h.y/MAPH*r.height+dy,mx=(cx-r.left)/r.width*MAPW,my=(cy-r.top)/r.height*MAPH,hit=armyHits.find(a=>Math.abs(mx-a.x)<=a.w/2&&Math.abs(my-a.y)<=a.h/2),hh=heroHits.find(a=>Math.hypot(mx-a.x,my-a.y)<a.r),castle=hitCastle(mx,my),figures=[hit,hh,castle>=0&&drySettlementSite(castle)].filter(Boolean);if(document.elementFromPoint(cx,cy)===c&&!hh&&specialtyTapped(cx,cy,figures)<0&&beaconTapped(cx,cy,figures)===x.i)return {x:cx,y:cy}}return null},fixture);
+    expect(pt,'no actual unobscured beacon tap anchor');await page.mouse.click(pt.x,pt.y);await page.waitForTimeout(180);
+    let card=page.locator('#beaconDialog'),info=await card.innerText();expect(await card.isVisible()&&info.includes('Burning')&&info.includes('Outlaws raided '+fixture.names[0])&&info.includes('Yours')&&info.includes('no troops or gold'),'actual burning card tap did not explain owner/state/why '+JSON.stringify({pt,info,dialogs:await page.evaluate(()=>[...document.querySelectorAll('dialog[open]')].map(d=>d.id))}));
+    expect(await card.locator('button:visible').evaluateAll(bs=>bs.every(b=>b.getBoundingClientRect().height>=44)),'small card action');await saveShot(page,'vet06-burning-card.png',problems);
+    await card.getByRole('button',{name:'Show me',exact:true}).click();expect(!(await card.isVisible()),'card Show me did not close');
+    await page.evaluate(x=>{S.sieges=[];S.defenseQueue=[];delete S.p[x.i].raidMark;render();openBeacon(x.j)},fixture);
+    expect(await card.innerText().then(t=>t.includes('Not lit')&&t.includes('No army has crossed')&&t.includes('Yours'))&&!(await card.locator('#beaconGo').isVisible()),'quiet beacon card');await saveShot(page,'vet06-quiet-card.png',problems);await card.getByRole('button',{name:'Close',exact:true}).click();
+    expect(!(await strip.isVisible()),'peace leaves strip');
+    await page.evaluate(x=>{beaconMark(x.i,NEUTRAL);render()},fixture);await page.locator('#beaconAlarmDismiss').click();
+    await page.evaluate(x=>{S.turn++;beaconMark(x.i,NEUTRAL);render()},fixture);expect(await strip.isVisible(),'same raid province in a new season did not warn');
+    await page.evaluate(()=>{if(!advisorState().on)toggleAdvisor()});await page.waitForTimeout(300);expect(await page.evaluate(()=>advisorState().featureSeen['signal-fires']&&!advisorState().featurePending.includes('signal-fires'))&&await lessonTitle()!=='Signal fires','first fire lesson repeated');
+    await page.evaluate(()=>save());await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.waitForTimeout(850);
+    expect(await page.evaluate(()=>advisorState().featureSeen['signal-fires']&&!advisorState().featurePending.includes('signal-fires')),'lesson lost after reload');
+    expect(!problems.length,problems.join(' | '));
+  }finally{await ctx.close()}
+  // Old save has no alarm/UI data. During a real live battle or direct resume, the campaign-only lesson stays out of the battlefield.
+  const fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'tests/fixtures/save-0.104.29-house0.json.gz')))),raw=JSON.stringify(fx.save);
+  const old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw,'metal-advisor-v1':advisor},{classic:false});
+  try{
+    expect(!(await old.page.locator('#beaconAlarmStrip').isVisible()),'old peaceful save has strip');
+    const result=await old.page.evaluate(async()=>{let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);if(target===undefined)throw Error('no old battle fixture');a.mp=9;sel=a.loc;selectedArmy=a.id;startTactical(target);let t=S.tactical;if(!t?.rt)throw Error('not real-time');let i=aiLands(0).find(i=>beaconStands(i));beaconMark(i,NEUTRAL);advisorObserveBattle(t);t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();rtSetSpeed(1);await hm.wait(300);return {live:rtLive(t),seen:advisorState().featureSeen['signal-fires'],title:document.querySelector('#advisorBattleCard:not([hidden]) .advisorHead strong')?.textContent}});
+    expect(result.live&&!result.seen&&result.title!=='Signal fires','campaign lesson covers resumed battle '+JSON.stringify(result));
+    await old.page.evaluate(()=>{S.tactical=null;for(let d of document.querySelectorAll('dialog[open]'))d.close();closePanel();render()});await old.page.waitForTimeout(950);
+    expect(await old.page.locator('#beaconAlarmStrip').isVisible()&&await old.page.evaluate(()=>advisorState().featureSeen['signal-fires']||advisorState().featurePending.includes('signal-fires')),'old campaign alarm/lesson missing after battle');
+    expect(!old.problems.length,old.problems.join(' | '));
+  }finally{await old.ctx.close()}
+  return 'newest, count, dismiss/reopen/new-season raid, 430/390 real tap and hold, no overlap, lit/quiet card, season report, urgent and once-only lesson, old save and direct resume';
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
