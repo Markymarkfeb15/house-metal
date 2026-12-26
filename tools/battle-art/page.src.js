@@ -35,7 +35,7 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fi
  // Under a long robe the trousers and knees only poke through the cloth, so they are left out.
  if(fig.robe)o.traverse(m=>{if(m.isMesh&&(/trousers|kneecap|boot_cuff|boot_wrap/i.test(m.name.replace(/ /g,'_'))||/garments/i.test(m.name+(m.parent?.name||''))&&/undershirt/i.test(m.material?.name||'')))m.visible=false});
  if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});
- showGear(o,fig.gear);let vet=showVet(o,false);if(fig.vet&&!vet)throw Error(fig.id+' has nothing for a named troop');let looks=showLook(o,0)&&fig.looks!==false&&!fig.vet?4:0;
+ showGear(o,fig.gear);let vet=showVet(o,false);if(fig.vet&&!vet)throw Error(fig.id+' has nothing for a named troop');let helmets=false;o.traverse(n=>{if(/Look\d[ _]+Vet[ _]/.test(n.name||''))helmets=true});let looks=showLook(o,0)&&fig.looks!==false&&(!fig.vet||helmets)?4:0;
  // A prisoner has thrown everything down.
  if(fig.style==='captive')o.traverse(m=>{if(m.isMesh&&!/^hair/i.test(m.name)&&/shield|buckler|boss|rim|strap|rivet|pin|spear|sword|scabbard|headwear|quiver|weapon|haft|blade|shaft|spear|helm/i.test(m.name||'')&&!/boot/i.test(m.name))m.visible=false});
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
@@ -60,19 +60,21 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fi
  let coded=(bare,box)=>swap(m=>{let on=headMesh.has(m);if(on&&bare)return ghost;let pick=x=>code[(isHouse(x)?1:0)+(on?2:0)];return Array.isArray(m.material)?m.material.map(pick):pick(m.material)},true,box),grey=C=>{let q=new ImageData(new Uint8ClampedArray(C.data),px,px),D=q.data;for(let i=0;i<D.length;i+=4)D[i+1]=D[i+2]=D[i];return q};
  let cover=C=>{let D=C.data,n=px*px,h=new Float32Array(n);for(let i=0;i<n;i++)if(D[i*4+3]>=30)h[i]=D[i*4+1]/255;for(let i=px+1;i<n-px-1;i++)if(D[i*4+3]<30){let v=0,w=0;for(let j of [i-1,i+1,i-px,i+px,i-px-1,i-px+1,i+px-1,i+px+1]){let a=D[j*4+3];if(a>=30){v+=D[j*4+1]/255*a;w+=a}}if(w)h[i]=v/w>.5?1:0}return h};
  let bounds=img=>{let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return x1<0?{x0:0,y0:0,w:0,h:0}:{x0,y0,w:x1-x0+1,h:y1-y0+1}};
- // Only the square around his head is worth the work for the other three.
+ // Only the square around his head is worth the work for the other three. Each head casts its own shadow, or the first one's helmet darkens the rest.
  let near=()=>{let c=headBone.getWorldPosition(new THREE.Vector3()).project(camera),R=.62*PPM*SS,size=px*SS,x=Math.max(0,(c.x*.5+.5)*size-R),y=Math.max(0,(c.y*.5+.5)*size-R);return [x,y,Math.min(size-x,R*2),Math.min(size-y,R*2)].map(Math.round)};
- let parts=(img,move,d)=>{let full=img,h0=null,m0=null,box=near();for(let k=0;k<looks;k++){if(k){showLook(o,k);full=edge(lift(snap(true,box),fig.rich))}let C=coded(false,k?box:null),h=cover(C),part=new ImageData(new Uint8ClampedArray(full.data),px,px);if(!k){h0=h;m0=grey(C)}for(let i=0;i<h.length;i++)part.data[i*4+3]*=h[i];heads[k].push({move,d,...bounds(part),img:part,mask:k?grey(C):new ImageData(new Uint8ClampedArray(m0.data),px,px)})}showLook(o,0);
+ let parts=(img,move,d)=>{let full=img,h0=null,m0=null,box=near();for(let k=0;k<looks;k++){if(k){showLook(o,k);full=edge(lift(snap(false,box),fig.rich))}let C=coded(false,k?box:null),h=cover(C),part=new ImageData(new Uint8ClampedArray(full.data),px,px);if(!k){h0=h;m0=grey(C)}for(let i=0;i<h.length;i++)part.data[i*4+3]*=h[i];heads[k].push({move,d,...bounds(part),img:part,mask:k?grey(C):new ImageData(new Uint8ClampedArray(m0.data),px,px)})}showLook(o,0);
   let bare=edge(tidy(lift(swap(m=>headMesh.has(m)?ghost:m.material),fig.rich))),bm=grey(coded(true)),out=new ImageData(new Uint8ClampedArray(img.data),px,px);
   for(let i=0;i<h0.length;i++)if(h0[i]>.02)for(let j=0;j<4;j++){out.data[i*4+j]=bare.data[i*4+j];m0.data[i*4+j]=bm.data[i*4+j]}return [out,m0]};
  // What a named troop wears over the rest: he is photographed without it and with it, and only what differs is kept. The game lays that over his body, under his head.
  let worn=d=>{let body=()=>edge(tidy(lift(headMesh.size?swap(m=>headMesh.has(m)?ghost:m.material):snap(),fig.rich)));showVet(o,false);let a=body().data,was=fig.mask?coded(true).data:null;showVet(o,true);let img=body(),b=img.data,mask=fig.mask?grey(coded(true)):null,n=px*px,on=new Uint8Array(n),keep=new Uint8Array(n);
   for(let i=0;i<n;i++){let j=i*4,A=a[j+3],B=b[j+3];if(B>8&&(Math.abs(A-B)>14||Math.abs(a[j]-b[j])+Math.abs(a[j+1]-b[j+1])+Math.abs(a[j+2]-b[j+2])>42||mask&&Math.abs(was[j]-mask.data[j])>60))on[i]=1}
   for(let i=px+1;i<n-px-1;i++){let c=on[i-1]+on[i+1]+on[i-px]+on[i+px]+on[i-px-1]+on[i-px+1]+on[i+px-1]+on[i+px+1];keep[i]=on[i]?(c>1?1:0):(c>4?1:0)}
-  for(let i=0;i<n;i++)if(!keep[i])b[i*4+3]=0;showVet(o,false);return [img,mask]};
+  for(let i=0;i<n;i++)if(!keep[i])b[i*4+3]=0;
+  // A finer helmet comes with his head: the four of them are kept as for the ordinary troop, and take the place of those.
+  if(looks)parts(edge(tidy(lift(snap(),fig.rich))),d[0],d[1]);showVet(o,false);return [img,mask]};
  for(let [move,set] of shots){turn.position.y=0;turn.rotation.y=0;set();turn.updateMatrixWorld(true);turn.position.y=-lowest(o);
   for(let d=0;d<DIRS.length;d++){turn.rotation.y=DIRS[d]*Math.PI/180;turn.updateMatrixWorld(true);let img=edge(tidy(lift(snap(),fig.rich))),mask=null;
-   if(fig.vet){[img,mask]=worn(d);let b=bounds(img);cells.push({move,d,...b,img,mask});continue}
+   if(fig.vet){[img,mask]=worn([move,DIRS[d]]);let b=bounds(img);cells.push({move,d,...b,img,mask});continue}
    if(looks)[img,mask]=parts(img,move,DIRS[d]);else if(fig.mask){let keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(x=>isHouse(x)?white:black):isHouse(m.material)?white:black});let env=scene.environment;mask=snap(true);mats.forEach((m,i)=>{m.material=keep[i]});scene.environment=env}
    let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
    if(x1<0)throw Error(fig.id+' draws nothing in '+move);if(!x0||!y0||x1===px-1||y1===px-1)console.log('EDGE '+fig.id+' '+move+' '+DIRS[d]);

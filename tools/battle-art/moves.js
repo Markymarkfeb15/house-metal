@@ -127,11 +127,15 @@ export function battleRig(root,{weapon,style='slash',two=false}={}){
 
 // Troop gear: GearA and GearB parts show with their own piece only; NoGear parts make room for one. fig.gear is 'a', 'b' or nothing.
 // Four heads for each ordinary troop: the parts named Look0 to Look3 (after the tier, where there is one). One is shown at a time; asked again it switches.
-export function showLook(o,k=0){let some=false;o.traverse(n=>{let m=/^(?:Tier\d[ _]+)?Look(\d)/.exec(n.name||'');if(!m)return;some=true;if(n.userData.lookOn==null){n.userData.lookOn=n.visible;tuckHair(n)}n.visible=n.userData.lookOn&&+m[1]===k});return some}
+export function showLook(o,k=0){let some=false;o.traverse(n=>{let m=lookOf(n);if(!m)return;some=true;if(!n.userData.tucked){n.userData.tucked=true;tuckHair(n)}});if(some){o.userData.look=k;dress(o)}return some}
+const lookOf=n=>/^(?:Tier\d[ _]+)?Look(\d)/.exec(n.name||''),vetOf=n=>/^(?:Tier\d[ _]+)?(?:Look\d[ _]+)?(?:(?:No)?Gear[AB]?[ _]+)?Vet[ _]/.test(n.name||'');
+// Face, name and gear decide together what is seen. A named troop's helmet ("Tier1 Look2 Vet ...") takes the place of everything else called "Tier1 Look2 ...".
+function dress(o){let vet=!!o.userData.vet,k=o.userData.look,own=n=>/^Tier\d[ _]+Look\d/.exec(n.name||'')?.[0].replace(/_/g,' '),fresh=new Set();if(vet)o.traverse(n=>{if(vetOf(n)&&own(n))fresh.add(own(n))});
+ o.traverse(n=>{let m=lookOf(n),v=vetOf(n);if(!m&&!v)return;let base=n.userData.wornOn??=n.visible;n.visible=base&&(!v||vet)&&(!m||k==null||+m[1]===k)&&!(vet&&!v&&fresh.has(own(n)))})}
 // Under a raised hood the back of the hair would poke through the cloth, so it is drawn in a little.
 function tuckHair(look){let kind=(m,re)=>re.test([].concat(m.material||[]).map(x=>x.name).join(' ')),hood=-1e9,hair=[],top=m=>{let p=m.geometry.attributes.position,y=-1e9;for(let i=0;i<p.count;i++)y=Math.max(y,p.getY(i));return y};look.traverse(m=>{if(!m.isMesh)return;if(kind(m,/^HouseHood/))hood=Math.max(hood,top(m));else if(kind(m,/natural hair/))hair.push(m)});for(let m of hair)if(hood>top(m)){let p=m.geometry.attributes.position;for(let i=0;i<p.count;i++)if(p.getZ(i)<0)p.setXYZ(i,p.getX(i)*.86,p.getY(i),p.getZ(i)*.72);p.needsUpdate=true}}
-// What only a named troop wears (RANKS_AND_ARMOR.md): parts named "Vet ...", after the tier if they have one. Everyone else is drawn without them.
-export function showVet(o,on=false){let some=false;o.traverse(n=>{if(!/^(?:Tier\d[ _]+)?Vet[ _]/.test(n.name||''))return;some=true;if(n.userData.vetOn==null)n.userData.vetOn=n.visible;n.visible=n.userData.vetOn&&!!on});return some}
+// What only a named troop wears (RANKS_AND_ARMOR.md): parts with "Vet" in their name, after tier, face or gear. Everyone else is drawn without them.
+export function showVet(o,on=false){let some=false;o.traverse(n=>{if(vetOf(n))some=true});o.userData.vet=!!on;dress(o);return some}
 export function showGear(o,gear){o.traverse(n=>{let m=/^(No)?Gear([AB])?(?![a-z])/.exec(n.name||'');if(!m)return;let on=!!gear&&(!m[2]||m[2].toLowerCase()===gear);if(m[1]?on:!on)n.visible=false})}
 function shownIn(m){for(let o=m;o;o=o.parent)if(!o.visible)return false;return true}
 // Points of whatever he holds in his right hand, measured from the hand in the figure's own space. The hand itself is left out.

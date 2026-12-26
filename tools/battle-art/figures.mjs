@@ -29,6 +29,6 @@ export function figures(root){let box={};vm.runInNewContext(fs.readFileSync(path
  for(let [n,style] of Object.entries(SPECIAL)){let file='assets/battle3d/models/special/'+n+'.glb';if(have(file))out.push({id:'special-'+n,style,file,robe:style==='cast'})}
  for(let [n,style] of Object.entries(OUTLAWS)){let file='assets/battle3d/models/outlaws/'+n+'.glb';if(have(file))out.push({id:n,style,file,mask:n.startsWith('brigand-')})}
  // A named troop's armor (RANKS_AND_ARMOR.md) lies over his ordinary picture: one extra sheet for each figure whose model has the parts.
- out.push(...out.filter(f=>/^(troop|special)-/.test(f.id)&&nodes(path.join(root,f.file)).some(n=>/^(?:Tier\d )?Vet /.test(n))).map(f=>({...f,id:f.id+'-vet',vet:true})));
+ out.push(...out.filter(f=>/^(troop|special)-/.test(f.id)&&nodes(path.join(root,f.file)).some(n=>/^(?:Tier\d )?(?:Look\d )?(?:(?:No)?Gear[AB]? )?Vet /.test(n))).map(f=>({...f,id:f.id+'-vet',vet:true})));
  for(let who of ['man','woman'])for(let [weapon,style] of Object.entries(OFFICER_WEAPONS)){let file='assets/battle3d/models/outlaws/officer-'+who+'.glb';if(have(file))out.push({id:'officer-'+who+'-'+weapon,style,file,weapon,mask:true})}
  return out}
