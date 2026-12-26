@@ -25,7 +25,7 @@ Mark also picked five visual improvements. The plan is [VISUALS.md](VISUALS.md),
 
 Instruction to follow: "Open VISUALS.md on main of Markymarkfeb15/house-metal and do visual ticket 2, then 4, then 8."
 
-Visual ticket 6 (four heads for each troop type) comes after gear ticket 2 is merged; this file will say when. Your terrain and atmosphere passes: see "Who touches what" in VISUALS.md.
+Visual ticket 6 (four heads for each troop type) comes when the gear models are in main with v0.121.0 (they are on `gear-defenses` now, not yet on `visuals`, and your heads must sit on those models); this file will say when. Your terrain and atmosphere passes: see "Who touches what" in VISUALS.md.
 
 ### Province specialties
 
@@ -35,7 +35,7 @@ Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPE
 
 ## Done
 
-- Dec 25: gear tickets 6 (PR 158, castle works), 7 (PR 159, defense models), 2 (PR 162, the fourteen pieces of gear) and 3 (PR 164, the Armory's gear screen) merged into `gear-defenses`. Everything is baked and in the battles. Claude changed a few small things: the flanged mace's head is a quarter smaller (it read as a white flower), the great axe's blades sit closer to the haft, the tower shield hangs from chin to shin, stakes are drawn larger with room between them, and the second gate is painted into the wall's face. Rivals now order castle works at 1,100 G and every six seasons, which settles 'long AI campaign' (325 provinces, leader 35; four other seeds agree).
+- Dec 25: gear tickets 6 (PR 158, castle works), 7 (PR 159, defense models), 2 (PR 162, the fourteen pieces of gear) and 3 (PR 164, the Armory's gear screen) merged into `gear-defenses`. Everything is baked and in the battles. Claude changed a few small things: the flanged mace's head is a quarter smaller (it read as a white flower), the great axe's blades sit closer to the haft, the tower shield hangs from chin to shin, stakes are drawn larger with room between them, and the second gate is painted into the wall's face. Rivals now order castle works at 1,100 G and every six seasons, which settles 'long AI campaign' (325 provinces, leader 35; three other seeds agree).
 - Dec 25: specialty ticket 4 (PR 163, province row, castle texts, Master Orrin's lesson) merged into `specialties` with no change needed. No ChatGPT jobs left in the specialties plan.
 - Dec 25: specialty ticket 2 (PR 156, the five landmarks) merged into `specialties` with no change needed. Claude set their size on the map, found clear ground for each and put the badge above. Specialty ticket 4 is READY.
 - Dec 25: new plan "Five province specialties" (SPECIALTIES.md), after Mark's yes that evening. Five tickets: three for Claude, two for ChatGPT. Specialty ticket 2 is READY.
