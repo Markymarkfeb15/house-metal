@@ -5490,12 +5490,13 @@ check('townsfolk models',async()=>{
 });
 // Gear ticket 2: the seven native source models, not yet the new picture sheets.
 check('troop gear models', async()=>{
- const {checkModel,checkTroopGear,GEAR_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),sizes=[];
+ const {checkModel,checkTroopGear,checkTroopVet,GEAR_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),sizes=[];
  for(const [name,base] of Object.entries(GEAR_BASE)){
   const f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);
   expect(!bad.length,name+': '+bad.join(' | '));
   const tri=(j.nodes||[]).reduce((v,n)=>v+(n.mesh==null?0:j.meshes[n.mesh].primitives.reduce((x,p)=>x+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
-  expect(b.length<=base[0]+600000&&tri<=base[1]+20000,name+' exceeds the exact added gear budget');
+  const vet=checkTroopVet(j,name,b.length,tri,b.subarray(28+b.readUInt32LE(12)));expect(!vet.bad.length,vet.bad.join(' | '));
+  expect(vet.bytes<=base[0]+600000&&vet.tri<=base[1]+20000,name+' exceeds the exact added gear budget');
   // Negative controls: merely adding an empty gear label, or hiding the original
   // held weapon for all plain tiers, cannot pass the checker.
   let missing=structuredClone(j);for(let n of missing.nodes)if(/^GearA(?![a-z])/.test(n.name||''))n.name=(n.name||'').replace(/^GearA/,'GearB');
@@ -5506,17 +5507,18 @@ check('troop gear models', async()=>{
   expect(checkTroopGear(missing,name,b.length,tri).some(x=>x.includes('retain the original weapon')),name+' accepts a missing plain weapon');
   expect(checkTroopGear(j,name,base[0]+600001,tri).some(x=>x.includes('bytes')),name+' accepts excess bytes');
   expect(checkTroopGear(j,name,b.length,base[1]+20001).some(x=>x.includes('triangles')),name+' accepts excess triangles');
-  sizes.push(name+' +'+(b.length-base[0])+' B / +'+(tri-base[1])+' tris');
+  sizes.push(name+' +'+(vet.bytes-base[0])+' B / +'+(vet.tri-base[1])+' tris');
  }
  return sizes.join(', ');
 });
 // Visual ticket 6: all four native head looks at each original armor tier.
 check('troop head models',async()=>{
- const {checkModel,checkTroopHeads,HEAD_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
+ const {checkModel,checkTroopHeads,checkTroopVet,HEAD_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
  for(let [name,base] of Object.entries(HEAD_BASE)){
   let f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);
   expect(!bad.length,name+': '+bad.join(' | '));const tri=j.nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
-  expect(b.length<=base[0]+250000&&tri<=base[1]+6000,name+' exceeds the exact post-gear added-head budget');
+  const vet=checkTroopVet(j,name,b.length,tri,b.subarray(28+b.readUInt32LE(12)));expect(!vet.bad.length,vet.bad.join(' | '));
+  expect(vet.bytes<=base[0]+250000&&vet.tri<=base[1]+6000,name+' exceeds the exact post-gear added-head budget');
   // Removing a look, or its tier-specific headwear, cannot pass on the strength of a name alone.
   let missing=structuredClone(j);for(let n of missing.nodes)if(/^(?:Tier[012] )?Look3 /.test(n.name||''))n.name=n.name.replace('Look3','Look2');
   expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('Look3 lacks a complete head core')),name+' accepts missing Look3');
@@ -5526,9 +5528,28 @@ check('troop head models',async()=>{
   expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('gear cannot carry a Look tag')),name+' accepts a gear Look tag');
   expect(checkTroopHeads(j,name,base[0]+250001,tri).some(x=>x.includes('bytes')),name+' accepts excess added bytes');
   expect(checkTroopHeads(j,name,b.length,base[1]+6001).some(x=>x.includes('triangles')),name+' accepts excess added triangles');
-  rows.push(name+' +'+(b.length-base[0])+' B / +'+(tri-base[1])+' tris');
+  rows.push(name+' +'+(vet.bytes-base[0])+' B / +'+(vet.tri-base[1])+' tris');
  }
  return '84 complete tier/look combinations; '+rows.join(', ');
+});
+// Rank ticket 2: the additive armor overlay, independent of existing head and gear budgets.
+check('named troop armor models',async()=>{
+ const {checkModel,checkTroopVet,VET_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
+ for(const [name,base] of Object.entries(VET_BASE)){
+  const f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),n=b.readUInt32LE(12),j=JSON.parse(b.toString('utf8',20,20+n)),bin=b.subarray(28+n);
+  if(!j.nodes.some(x=>/^Tier[012] Vet /.test(x.name||''))){expect(name!=='swordsman','the staged sword armor is missing');continue}
+  const tri=j.nodes.reduce((v,o)=>v+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0),vet=checkTroopVet(j,name,b.length,tri,bin);
+  expect(!vet.bad.length&&vet.bytes===base.bytes&&vet.tri===base.tri,name+': '+vet.bad.join(' | '));
+  expect(!checkModel(f).length,name+' failed full model checker');
+  let changed=structuredClone(j);changed.nodes[0].name+=' changed';expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('changed original')),name+' accepts changed original model');
+  changed=structuredClone(j);for(let x of changed.nodes)if(/^Tier2 Vet .*collar|^Tier2 Vet .*gorget/.test(x.name||''))x.name=x.name.replace(/^Tier2/,'Tier1');
+  expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier2 Vet needs a gilded collar')),name+' accepts missing tier collar');
+  expect(checkTroopVet(j,name,base.bytes+220001,tri,bin).bad.some(x=>x.includes('bytes')),name+' accepts excess rank bytes');
+  expect(checkTroopVet(j,name,b.length,base.tri+6001,bin).bad.some(x=>x.includes('triangles')),name+' accepts excess rank triangles');
+  const corrupt=Buffer.from(bin);corrupt[0]^=1;expect(checkTroopVet(j,name,b.length,tri,corrupt).bad.some(x=>x.includes('changed original')),name+' accepts changed original compressed bytes');
+  rows.push(name+' +'+(b.length-base.bytes)+' B / +'+(tri-base.tri)+' tris');
+ }
+ return rows.join(', ')+'; exact original data, independent limits and negative controls';
 });
 // House art, tickets 12, 14 and 16: scenery, siege engines, castles, towns, outlaws and officers.
 check('still pictures', async () => {
