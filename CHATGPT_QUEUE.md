@@ -21,10 +21,23 @@ Instruction to follow: "Open GEAR_AND_DEFENSES.md on main of Markymarkfeb15/hous
 
 Gear ticket 3 (the Armory's gear screen) comes after Claude's ticket 1; this file will say when.
 
+### After the gear jobs: visual improvements
+
+Mark also picked five visual improvements. The plan is [VISUALS.md](VISUALS.md), kept by a second Claude thread. When gear tickets 6, 7 and 2 are open as pull requests, do these one after the other, each as its own pull request into `visuals`:
+
+1. **Visual ticket 2:** six townsfolk for the roads and markets (branch `vis-02-townsfolk`)
+2. **Visual ticket 4:** banners, rubble and the things in the victory scene (branch `vis-04-victory-props`)
+3. **Visual ticket 8:** market stalls and the animated livestock (branch `vis-08-markets`)
+
+Instruction to follow: "Open VISUALS.md on main of Markymarkfeb15/house-metal and do visual ticket 2, then 4, then 8."
+
+Visual ticket 6 (four heads for each troop type) comes after gear ticket 2 is merged; this file will say when. Your terrain and atmosphere passes: see "Who touches what" in VISUALS.md.
+
 ---
 
 ## Done
 
+- Dec 25: new plan "Five visual improvements" (VISUALS.md), from Mark's pick that evening. Nine tickets: five for Claude, four for ChatGPT. Visual tickets 2, 4 and 8 are READY after the gear jobs.
 - Dec 25: new plan "Troop gear and castle defenses" (GEAR_AND_DEFENSES.md), from Mark's pick that evening. Eight tickets, four each. Gear tickets 6, 7 and 2 are READY. Claude builds the rules meanwhile.
 - Dec 25: oil ticket 2 (PR 153, cauldron, gallery and hand kettle) merged into `boiling-oil` with no change needed. Claude baked the three and put them into the sieges. Everything is in main as v0.118.0 (PR 154, merged on Mark's word).
 - Dec 25: new plan "Boiling oil" (BOILING_OIL.md), from Mark's pick that evening. Oil ticket 2 is READY. Claude builds the rules meanwhile.
