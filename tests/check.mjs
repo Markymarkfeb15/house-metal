@@ -241,11 +241,14 @@ check('new campaign native troops and cleanup', async()=>{
     try{for(let h of PLAYABLE_HOUSES){await hm.newCampaign(h);let label=canonicalHouseNames[h],mine=S.armies.filter(a=>a.owner===0),rivals=S.armies.filter(a=>a.owner>0&&a.owner<NEUTRAL),prior=imports;
       q(S.playerHouse===h&&S.turn===0&&S.regimentSchema===2&&!legacyBoot,label+' did not start as native roster');
       q(mine.length===4,label+' missing player lord armies');q(rivals.length===56,label+' missing rival lord armies: '+rivals.length);
-      let economy={0:[280,104],10:[239,55],11:[94,56],12:[242,107],13:[178,-4],14:[122,94]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
-      // The fingerprint was taken when every troop's most was 100 health, so the roster is read back on that scale.
-      const old=rs=>rs.map(r=>({...r,hp:Math.round(regimentWeight(r)*1e6)/1e6*100/unitSize[r.type],maxHp:Math.round(r.maxHp/TROOP_HEALTH[r.type]*1e6)/1e4}));
-      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>old(p.regiments)),S.armies.map(a=>[a.id,old(a.regiments)])]);
-      for(let a of mine){let weights=playerRosters()[a.commander],hp=forceTypeWeights(a);q(weights&&hp.every((n,k)=>n===(weights[k]||0)),label+' changed starting HP of '+a.commander);q(regimentCount(a)<=armyLimit(S.heroes[a.commander])&&new Set(a.regiments.map(r=>r.type)).size<=commandSlots(a.commander),a.commander+' exceeds command limits')}
+      let economy={0:[103,74],10:[43,24],11:[-94,28],12:[63,75],13:[-10,-33],14:[-80,66]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
+      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])]);
+      // Nobody starts hurt: every troop of every side has his type's full health, and no house has many more troops than another.
+      let sides=houses.map(()=>0),hurt=regimentHolders().flatMap(x=>(x.regiments||[]).map(r=>{sides[x.owner]=(sides[x.owner]||0)+1;return r})).filter(r=>r.hp!==r.maxHp||r.maxHp!==TROOP_HEALTH[r.type]);
+      q(!hurt.length,label+' starts with '+hurt.length+' troops below full health: '+hurt.slice(0,3).map(r=>unitNames[r.type]+' '+r.hp+'/'+r.maxHp).join(', '));
+      q(sides.slice(0,NEUTRAL).every(n=>n>=18&&n<=26),label+' has uneven houses at the start: '+sides);
+      q(S.p.every(p=>regimentCount(p)>0)&&S.armies.every(a=>regimentCount(a)>0),label+' starts with an empty land or army');
+      for(let a of mine){let weights=playerRosters()[a.commander];q(weights&&a.regiments.every(r=>weights[r.type]>0),label+' gave '+a.commander+' a type that is not in the roster');q(regimentCount(a)<=armyLimit(S.heroes[a.commander])&&new Set(a.regiments.map(r=>r.type)).size<=commandSlots(a.commander),a.commander+' exceeds command limits')}
       for(let a of rivals)q(regimentCount(a)<=aiArmyCap(a),a.commander+' exceeds rival command limit');
       for(let holder of regimentHolders())for(let r of holder.regiments){let stats=soldierStats(r.type,r.xp,soldierArmor(holder.owner));q(r.xp===0&&soldierLevel(r.xp)===1&&stats.length===4&&stats.every(Number.isFinite),'bad starting level/stats '+r.id)}
       bad.push(...hm.regimentProblems());q(!prior,label+' invoked an old-save roster converter');
@@ -254,7 +257,25 @@ check('new campaign native troops and cleanup', async()=>{
     }}finally{importLegacyRegiments=legacy;legacyRosterFromWeights=convert}
     return {bad,rows,imports,metalOpening};
   });
-  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,12).join(' | '));expect(!res.imports,'fresh campaign used old-save converter');expect(createHash('sha256').update(res.metalOpening).digest('hex')==='c2248f5f3434af466b24f201fa6baf1bbc95ab73c3f242b564f0e8c6dd7c2cf3','seeded v0.106.35 Metal opening roster IDs/HP/order changed');return res.rows.join(', ')+'; original economy and seeded roster fingerprint, zero legacy imports and no removed helper references';
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,12).join(' | '));expect(!res.imports,'fresh campaign used old-save converter');let print=createHash('sha256').update(res.metalOpening).digest('hex');expect(print==='7a05ab440c62c684512bc4cdb64f3c41f12cffcaf3a6be154135faf2006360f0','seeded Metal opening roster IDs/HP/order changed: '+print);return res.rows.join(', ')+'; everybody at full health, known economy and seeded roster fingerprint, zero legacy imports and no removed helper references';
+});
+
+check('troops are raised whole',async()=>{
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);let bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    // The guard of a land just taken: whole troops of the house's own kinds, at least one, for every house and every size of castle.
+    let p=S.p.find(p=>p.owner===NEUTRAL);
+    for(let h=0;h<NEUTRAL;h++)for(let weight of [4,8,20,50,90,140]){p.regiments=[];let mix=houseUnits(h,weight),worth=mix.reduce((v,n,k)=>v+n/unitSize[k],0);raiseLocalGuard(p,mix);
+      q(p.regiments.length===Math.max(1,Math.round(worth)),houses[h]+' raised '+p.regiments.length+' for a worth of '+worth.toFixed(2));q(p.regiments.every(r=>r.hp===TROOP_HEALTH[r.type]&&r.maxHp===r.hp&&mix[r.type]>0),houses[h]+' raised a hurt or foreign guard')}
+    raiseLocalGuard(p,unitNames.map(()=>0));
+    // A troop you train is whole too, whatever makes him stronger.
+    let i=S.p.findIndex(p=>p.owner===0&&regimentsOf(p).length);for(let k=0;k<unitNames.length;k++){let made=completeRecruitOrder(S.p[i],recruitHealthOrder(recruitRegimentSpec(S.p[i],k),0),0);q(made&&made.hp===made.maxHp&&made.maxHp>=TROOP_HEALTH[k],unitNames[k]+' was trained at '+made?.hp+'/'+made?.maxHp)}
+    // A saved campaign keeps its wounds: nothing in it is made whole by loading it, not even one that began with part-health troops.
+    let r=S.p[i].regiments[0];r.hp=41;S.turn=0;save();let key='metal-v1',raw=localStorage.getItem(key);S=JSON.parse(raw);migrate();q(S.p[i].regiments[0].hp===41,'a wound healed on loading: '+S.p[i].regiments[0].hp);
+    return bad});
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.slice(0,8).join(' | '));
+  return 'new lands\u2019 guards and trained troops start at full health; wounds in a save stay';
 });
 
 // ---------- 4. Seasons run cleanly, AI stays within the rules ----------
