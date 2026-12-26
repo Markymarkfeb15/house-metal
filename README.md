@@ -138,6 +138,7 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - boiling oil: the store and its orders, rivals, a cauldron over each gate with its warning, hot ground, kettles on ladders, dry siege towers, a tap to pour, a battle saved while it tips, and what is used is gone afterwards;
 - troop gear: orders, places and prices, rivals, the warning before a battle, each of the fourteen pieces on its own, and a whole battle with all of them, saved in the middle
 - castle defenses: where ditch and moat lie, what the stakes cost, a ram that waits for its crossing, ice, the second gate, and whole sieges for you and against you
+- castle works: castle defense upgrade orders, level gates, gold and seasonal costs, siege pause, capture persistence, rival priority and cooldown, and battle forecast/defense factors.
 - siege works: campaign ladder and siege tower orders, abstract gold prices, forest discount, seasonal completion, queue limits, siege casualties and rival defense forecasts; old sieges load with empty works.
 - battle figure sheets: every one of the 60 lords has a sheet with 115 pictures (standing, walking, attacking, hit, falling, in five directions), each inside its sheet and under 700 KB; the index matches the files; every new 3D model follows the spec
 - ladder and siege tower models: six original decorative 3D scene props validate the two ladder poses, animated tower and wreck, repeatable wall walks with and without an interior stair, and their own size/triangle limits
