@@ -11,6 +11,15 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
+### Named veterans and signal beacons
+
+Mark, Dec 26: "I love the named veterans and signal fires idea". The plan is [VETERANS_AND_BEACONS.md](VETERANS_AND_BEACONS.md), kept by a fourth Claude thread. The work happens on the branch `veterans`; pull requests go into `veterans`, never into main. Do these in this order:
+
+1. **Veteran ticket 4: READY.** "Read 'How it plays', 'Rules for every ticket' and 'Ticket 4' in VETERANS_AND_BEACONS.md and do veteran ticket 4: named veterans on the campaign screens, on branch `vet-04-screens` from the latest `veterans`."
+2. **Veteran ticket 6: READY.** "Do veteran ticket 6 from the same file: the alarm on screen, on branch `vet-06-alarm` from the latest `veterans`."
+
+Ticket 2 (PR 172, the three beacons) is in review.
+
 ### Troop gear and castle defenses
 
 The plan is [GEAR_AND_DEFENSES.md](GEAR_AND_DEFENSES.md). **All four of your jobs are done and merged into `gear-defenses`, thank you: nothing more for you in this series.** Main waits for Mark's word.
