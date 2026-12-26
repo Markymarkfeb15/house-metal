@@ -3,6 +3,11 @@
 The game is `index.html`. Its pictures are separate `.webp` files in `assets/art/`, named after their contents; add new art there rather than embedding it in the page.
 
 
+
+## Named veterans and signal fires
+
+Named veterans earn a permanent name by surviving battles, keep it with their experience and wounds, and gain extra maximum health once. Signal fires warn when an enemy crosses the border, including raids, sieges and outlaw incursions. The campaign alarm strip names the newest alarm and counts additional alarms; Show me centres the map on its chain, and dismissing it keeps the same alarms quiet until another lights. Tap a beacon for its owner and current warning, or see the provinces with lit fires in the season report. Orrin explains signal fires on the first alarm. Beacons change no troops, gold or combat bonuses.
+
 ## Province specialties and focus
 
 Each territory has one land specialty. Its map badge and the Settlement badge open the same card, showing the exact bonus, who receives it, and whether it works or why not. Working iron mines and horse pastures explain their castle's recruitment and Armory effects right on the relevant cards and in hold-to-explain help. The paid Province focus is separate and stacks with these bonuses. Orrin points out the first working specialty you own once, including on existing saves.
