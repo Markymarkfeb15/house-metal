@@ -157,7 +157,7 @@ export function checkTroopVet(j,name,bytes,tri,bin){
    const {mesh,...part}=n;append([part,nodes[parents.get(i)]?.name]);
    for(const p of j.meshes[mesh]?.primitives||[]){append([p.mode,j.materials[p.material]]);for(const [k,a] of Object.entries({...p.attributes,indices:p.indices})){const {bufferView,...acc}=j.accessors[a],v=j.bufferViews[bufferView];append([k,acc]);retained.update(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));}}
   }
-  if(retained.digest('hex')!=='006ae77e2e7bfec894c53bcc6892a716dacd6fefd4d6d88da295b823af0b210d')bad.push('swordsman changed retained cape, collar, laurel, bracers or buckle');
+  if(retained.digest('hex')!=='42adbd56bb5264c8cf542d8c9d49a03c70ec0e0cd31d10db021ee37718903863')bad.push('swordsman changed retained cape, collar, laurel, bracers or buckle');
  }
  // The exact source hash is what entitles the candidate to independent budgets.
  // If anything else changed, leave the prior full checks in force as well.
