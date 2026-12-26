@@ -6032,6 +6032,83 @@ check('siege works', async () => {
   }finally{await ctx.close()}
 });
 
+// Veteran ticket 2: unlit native models, two baked facings, owner mask and Fire anchors.
+check('campaign beacon models and stills', async()=>{
+ const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d'),sheet=path.join(dir,'still/campaign-beacons'),names=['timber','stone','cairn'],fires={},stats=[];
+ for(let n of names){
+  const f=path.join(dir,'models/scenery/beacon-'+n+'.glb'),bad=checkModel(f),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),tri=j.nodes.reduce((v,o)=>v+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  expect(!bad.length,n+': '+bad.join(' | '));expect(tri>0&&tri<=10000&&b.length<=300000,n+' exceeds prop budget');fires[n]=j.nodes.find(o=>o.name==='Fire').translation;stats.push(n+' '+tri+' tris / '+b.length+' B')
+ }
+ let meta=JSON.parse(fs.readFileSync(sheet+'.json')),book={},bytes=fs.statSync(sheet+'.webp').size+fs.statSync(sheet+'-mask.webp').size;
+ expect(bytes<160000,'beacon pictures and mask exceed 160 KB');
+ vm.runInNewContext(fs.readFileSync(path.join(dir,'still/index.js'),'utf8'),book);
+ expect(JSON.stringify(book.hmStill?.sheets?.['campaign-beacons'])===JSON.stringify(meta),'beacon sheet registry mismatch');
+ expect(meta.v===1&&meta.ppm>0&&meta.w>0&&meta.h>0&&Object.keys(meta.pics).length===6,'six beacon still pictures required');
+ for(let n of names)for(let d=0;d<2;d++){
+  let r=meta.pics[n+'-'+d];expect(r&&r.length===6&&r.every(Number.isFinite),'missing beacon crop '+n+'-'+d);
+  let [x,y,w,h,ox,oy]=r;expect(x>=0&&y>=0&&w>0&&h>0&&x+w<=meta.w&&y+h<=meta.h&&ox>=0&&ox<w&&oy>=0&&oy<h,'bad crop or anchor '+n+'-'+d)
+ }
+ const {ctx,page,problems}=await openGame();
+ try{
+  const res=await page.evaluate(async({meta,names,fires})=>{
+   let im=new Image(),mask=new Image();im.src='./assets/battle3d/still/campaign-beacons.webp';mask.src='./assets/battle3d/still/campaign-beacons-mask.webp';await Promise.all([im.decode(),mask.decode()]);
+   let invalid=[],count=0,masks=[],projected={};const q=(ok,m)=>{if(!ok)invalid.push(m)};
+   q(im.naturalWidth===meta.w&&im.naturalHeight===meta.h&&mask.naturalWidth===meta.w&&mask.naturalHeight===meta.h,'decoded sheet/mask dimensions');
+   let board=document.createElement('canvas');board.width=430;board.height=900;board.style.cssText='position:fixed;left:0;top:0;width:430px!important;height:900px!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;margin:0!important;image-rendering:auto!important;z-index:2147483647;pointer-events:none';let g=board.getContext('2d');
+   g.fillStyle='#28382e';g.fillRect(0,0,430,900);g.fillStyle='#f0e5c8';g.font='bold 20px Georgia';g.fillText('HOUSE METAL',16,28);g.font='15px Georgia';g.fillText('Unlit hilltop beacons · both game facings',16,51);
+   let terrain=document.createElement('canvas');terrain.width=132;terrain.height=140;let tg=terrain.getContext('2d');
+   function ground(kind,x,y,w,h){let p=tg.createImageData(132,140);for(let Y=0;Y<140;Y++)for(let X=0;X<132;X++){let rgb=groundTextureSample(X*.75+54,Y*.75+31,.43,kind==='rock'?13:2,kind==='snow'?3:1),i=(Y*132+X)*4;if(kind==='snow'){let n=(groundNoise(X/11,Y/11)-.5)*18;rgb=[201+n,212+n,207+n].map(Math.round)}p.data.set([...rgb,255],i)}tg.putImageData(p,0,0);g.drawImage(terrain,x,y,w,h)}
+   for(let d=0;d<2;d++)for(let i=0;i<names.length;i++){
+    let n=names[i],id=n+'-'+d,[x,y,w,h,ox,oy]=meta.pics[id],cv=document.createElement('canvas');cv.width=w;cv.height=h;let c=cv.getContext('2d',{willReadFrequently:true});
+    c.drawImage(mask,x,y,w,h,0,0,w,h);let pixels=c.getImageData(0,0,w,h).data,red=0;for(let k=0;k<pixels.length;k+=4)if(pixels[k]>80&&pixels[k]>pixels[k+1]*1.7&&pixels[k]>pixels[k+2]*1.7&&pixels[k+3]>150)red++;q(red>20,id+' owner pennant mask missing');masks.push({id,red});
+    c.clearRect(0,0,w,h);c.drawImage(im,x,y,w,h,0,0,w,h);let [fx,fy,fz]=fires[n],t=(d?24:-24)*Math.PI/180,X=ox+meta.ppm*(Math.cos(t)*fx+Math.sin(t)*fz),Y=oy+meta.ppm*(.6*(-Math.sin(t)*fx+Math.cos(t)*fz)-.8*fy);projected[id]=[X,Y];q(X>w*.15&&X<w*.85&&Y>=0&&Y<h*.22,id+' projected Fire is not over the stack');
+    let small=document.createElement('canvas');small.width=28;small.height=Math.round(h*28/w);let sg=small.getContext('2d',{willReadFrequently:true});sg.drawImage(cv,0,0,small.width,small.height);let p=sg.getImageData(0,0,small.width,small.height).data;let occupied=0;for(let k=3;k<p.length;k+=4)if(p[k]>120)occupied++;q(occupied>200,id+' 28px silhouette missing');
+    let cellX=8+i*140,cellY=76+d*236,bw=120,bh=bw*h/w;g.fillStyle='#f0e5c8';g.font='14px Georgia';g.fillText(n+' / '+(d+1),cellX+7,cellY);ground(n==='timber'?'grass':n==='stone'?'rock':'snow',cellX,cellY+9,132,207);g.drawImage(cv,cellX+6,cellY+15,bw,bh);count++;
+   }
+   g.fillStyle='#f0e5c8';g.font='bold 15px Georgia';g.fillText('True 28px across on each terrain',14,565);
+   for(let [j,kind] of ['grass','snow','rock'].entries()){
+    let yy=590+j*92;ground(kind,12,yy,405,73);g.fillStyle='#28382e';g.font='12px Georgia';g.fillText(kind,18,yy+13);
+    for(let d=0;d<2;d++)for(let i=0;i<names.length;i++){let [x,y,w,h]=meta.pics[names[i]+'-'+d];g.drawImage(im,x,y,w,h,64+(d*3+i)*57,yy+23,28,28*h/w)}
+   }
+   document.body.appendChild(board);let bounds=board.getBoundingClientRect();q(bounds.width===430&&bounds.height===900,'proof canvas not true 430x900');
+   // Verify the existing game helper actually decodes, caches and tints all six
+   // crops while this ticket leaves map drawing untouched.
+   for(let k=0;k<150&&!stillSheet('campaign-beacons');k++)await hm.wait(30);
+   for(let n of names)for(let d=0;d<2;d++){
+    let id=n+'-'+d,a=stillPic('campaign-beacons',id,'#8e3e44'),b=stillPic('campaign-beacons',id,'#526f9a');q(!!a&&!!b,id+' existing stillPic failed');if(a&&b){let p=a.cv.getContext('2d').getImageData(0,0,a.w,a.h).data,z=b.cv.getContext('2d').getImageData(0,0,b.w,b.h).data;let diff=0;for(let k=0;k<p.length;k+=4)if(Math.abs(p[k]-z[k])+Math.abs(p[k+1]-z[k+1])+Math.abs(p[k+2]-z[k+2])>15)diff++;q(diff>12,id+' owner tint did not change pixels')}
+   }
+   // Ticket 5 now provides the native draw routine. Paint the exact
+   // in-game beacon into a test canvas with the actual selected province,
+   // owner, view and scale; fail if it falls back to the stand-in.
+   let real=ctx,oldZoom=mapZoom,oldOverview=startupOverview,drawn=0,stamps=[];
+   try{
+    mapZoom=6;startupOverview=false;
+    for(let n of names)for(let d=0;d<2;d++){
+     let i=S.p.findIndex((p,k)=>beaconStands(k)&&beaconKind(k)===n&&k%2===d);
+     q(i>=0,'no real '+n+' '+d+' beacon province');if(i<0)continue;
+     let site=beaconSite(i),cv=document.createElement('canvas');cv.width=144;cv.height=144;let gg=cv.getContext('2d',{willReadFrequently:true}),paint=gg.drawImage,called=0;
+     gg.drawImage=function(...args){called++;return paint.apply(this,args)};
+     ctx=gg;ctx.translate(72,108);ctx.scale(3,3);ctx.translate(-site.x,-site.y);drawBeacon(i);
+     let pix=gg.getImageData(0,0,144,144).data,solid=0;for(let k=3;k<pix.length;k+=4)if(pix[k]>100)solid++;
+     q(called===1&&solid>100,n+'-'+d+' native drawBeacon did not paint the still');if(called===1&&solid>100)drawn++;stamps.push({n,d,i,solid});
+    }
+   }finally{ctx=real;mapZoom=oldZoom;startupOverview=oldOverview}
+   return {invalid:[...new Set(invalid)],count,masks,projected,drawn,stamps}
+  },{meta,names,fires});
+  await saveShot(page,'campaign-beacons-native-430x900.png',problems);
+  expect(!problems.length,problems.join(' | '));expect(!res.invalid.length&&res.count===6&&res.drawn===6,res.invalid.join(' | '));
+  // Show a native unlit beacon on the actual campaign map, not just the proof board.
+  const scene=await page.evaluate(async i=>{
+   document.querySelector('canvas[style*="2147483647"]')?.remove();document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false;selectedArmy=null;selectedMapHero=null;
+   let site=beaconSite(i);setZoom(6,null,null,{x:site.x/MAPW,y:site.y/MAPH});scrollMapTo(site.x,site.y);await hm.wait(160);draw();await hm.wait(200);
+   const rect=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect(),x=rect.left+site.x/MAPW*rect.width,y=rect.top+site.y/MAPH*rect.height;
+   return {visible:x>=w.left&&x<=w.right&&y>=w.top&&y<=w.bottom,i,name:S.p[i].name,kind:beaconKind(i)}
+  },res.stamps.find(v=>v.n==='timber').i);
+  expect(scene.visible,'native beacon map proof is outside viewport');await saveShot(page,'campaign-beacon-actual-map-430x900.png',problems);expect(!problems.length,problems.join(' | '));
+  return stats.join(', ')+'; '+bytes+' B combined still/mask, 6 real decoded/tinted pictures and Fire anchors, six native drawBeacon stamps, 28px and actual map proof ('+scene.name+')';
+ }finally{await ctx.close()}
+});
+
 // Visual ticket 8: native market models and grazing patches only; the current map remains unchanged.
 check('market and livestock models', async()=>{
  const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery'),life=path.join(root,'assets/campaign-life'),farm=path.join(root,'assets/battle3d/still/campaign-farms'),sizes=[];
