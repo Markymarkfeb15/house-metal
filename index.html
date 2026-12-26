@@ -9335,16 +9335,18 @@ function farmSeason(i){return climateAt(i)==='tundra'||landscapeSeason()===3?'sn
 // Southern cleared plots and goat pastures, fertile west-central maize, river gardens, and mixed barns remain interspersed.
 function farmKind(i,seed){
  let p=S.p[i],c=geom.centers[i],v=jx(seed,i+813),climate=climateAt(i);
- if(climate==='tundra'||climate==='ashland')return v<.28?'fallow':v<.55?'goats':v<.77?'cattle':'mixed';
- if(c.y>=620)return v<.29?'fallow':v<.50?'goats':v<.68?'cattle':v<.78?'garden':v<.86?'wheat':'mixed';
- if(p.terrain==='mountain'||p.terrain==='forest')return v<.38?'goats':v<.60?'cattle':v<.74?'fallow':v<.85?'garden':'mixed';
- if(c.x<=MAPW*.61&&c.y>=240&&c.y<620&&climate!=='drylands')return v<.32?'corn':v<.50?'wheat':v<.63?'cattle':v<.76?'garden':v<.86?'goats':'mixed';
- if(p.terrain==='river')return v<.27?'garden':v<.45?'wheat':v<.65?'cattle':v<.77?'corn':v<.87?'goats':'mixed';
- return v<.23?'wheat':v<.41?'cattle':v<.57?'fallow':v<.71?'goats':v<.83?'garden':'mixed';
+ if(climate==='tundra'||climate==='ashland')return v<.25?'fallow':v<.47?'goats':v<.65?'cattle':v<.82?'wheatgoats':'mixed';
+ if(c.y>=620)return v<.22?'fallow':v<.39?'goats':v<.53?'cattle':v<.66?'wheatgoats':v<.78?'gardengoats':v<.86?'garden':v<.92?'wheat':'mixed';
+ if(p.terrain==='mountain'||p.terrain==='forest')return v<.28?'goats':v<.46?'cattle':v<.58?'fallow':v<.73?'wheatgoats':v<.86?'gardengoats':'mixed';
+ if(c.x<=MAPW*.61&&c.y>=240&&c.y<620&&climate!=='drylands')return v<.21?'corn':v<.39?'corncattle':v<.50?'wheat':v<.62?'cattle':v<.73?'garden':v<.84?'wheatgoats':v<.92?'goats':'mixed';
+ if(p.terrain==='river')return v<.20?'garden':v<.37?'gardengoats':v<.49?'wheat':v<.62?'cattle':v<.75?'corncattle':v<.85?'goats':'mixed';
+ return v<.16?'wheat':v<.30?'cattle':v<.43?'fallow':v<.56?'goats':v<.69?'wheatgoats':v<.79?'gardengoats':v<.86?'garden':v<.92?'corncattle':'mixed';
 }
+function farmAnimalKind(kind){return ['mixed','cattle','goats','corncattle','wheatgoats','gardengoats'].includes(kind)}
+
 function farmStamp(i,seed){
  let season=farmSeason(i),kind=farmKind(i,seed),old=season+'-'+(seed&1);
- if(kind!=='mixed'){let id=season+'-'+kind+'-'+(seed&1),pic=stillPic('campaign-farm-diversity',id);if(pic)return {pic,life:kind==='cattle'||kind==='goats'?id:null}}
+ if(kind!=='mixed'){let id=season+'-'+kind+'-'+(seed&1),pic=stillPic('campaign-farm-diversity',id);if(pic)return {pic,life:farmAnimalKind(kind)?id:null}}
  return {pic:stillPic('campaign-farms',old),life:old};
 }
 function farmPicture(i,seed){return farmStamp(i,seed).pic}
@@ -9373,6 +9375,18 @@ function farmRoadDistance(i,q){let a=farmSiteCache(i),key=q.x+','+q.y;if(a.dista
 function farmSiteScale(i,q,scale){let village=drySettlementSite(i),a=farmSiteCache(i),key=q.x+','+q.y+':'+village.x+','+village.y;if(!a.fit.has(key))a.fit.set(key,Math.max(0,Math.min((provinceClearance(q,geom.polys[i])-.35)/8.4,(sceneWaterDistance(i,q)-.6)/8.4,(farmRoadDistance(i,q)-.85)/8.4,(Math.hypot(q.x-village.x,q.y-village.y)-5)/8.4)));return Math.min(scale,a.fit.get(key))}
 // Small tracks too: a farm that would stand on one is drawn smaller beside it, or left out where there is no room.
 function farmOffTrack(i,q,scale){let net=mergedRoadGeometry(),a=farmSiteCache(i),key='t'+q.x+','+q.y;if(!a.distance.has(key)){let d=Infinity;for(let l of net.trackLines)if(l.i===i)for(let j=1;j<l.pts.length;j++)d=Math.min(d,reliefSegmentDistance(q.x,q.y,l.pts[j-1],l.pts[j]));a.distance.set(key,d)}let room=(a.distance.get(key)-.5)/6.4;return room>=scale?scale:room<scale*.45?0:room}
+// Visual only: compress size extremes towards a typical holding. Preserve the original footprint
+// reservations, existing clearance margins, and track-limited sites. No old farm site is added/removed.
+function farmVisualScale(i,q,old,reserved){
+ if(!(old>0))return 0;
+ let target=.52+.45*(old-.52);if(target<=old)return target;
+ let room=Math.min(reserved,farmSiteScale(i,q,target));
+ // The original off-track fit already made a distance cache entry, used here with the full
+ // diagonal footprint for enlargement; a constrained holding cannot grow into a track.
+ let d=farmSiteCache(i).distance.get('t'+q.x+','+q.y)??Infinity;
+ room=Math.min(room,Math.max(0,(d-.5)/8.4));
+ return Math.max(old,Math.min(target,room));
+}
 function fieldAccessPath(i,q){
  let best=null,dist=Infinity;for(let pts of artRoadPaths(i))for(let j=1;j<pts.length;j++){let a=pts[j-1],b=pts[j],dx=b.x-a.x,dy=b.y-a.y,t=Math.max(0,Math.min(1,((q.x-a.x)*dx+(q.y-a.y)*dy)/(dx*dx+dy*dy||1))),x=a.x+t*dx,y=a.y+t*dy,d=Math.hypot(x-q.x,y-q.y);if(d<dist){dist=d;best={x,y}}}
  if(!best||dist>15||dist<1)return;let dx=best.x-q.x,dy=best.y-q.y,mid={x:q.x+dx*.55-dy*.09,y:q.y+dy*.55+dx*.09};if(!pointInPoly(mid.x,mid.y,geom.polys[i]))return;
@@ -9382,7 +9396,7 @@ function geographicFields(onlyVisible=false){
  if(mapZoom<3)return;ctx.save();
  for(let i=0;i<S.p.length;i++){if(onlyVisible&&!inView(i))continue;let p=S.p[i];if(!['plains','river'].includes(p.terrain))continue;let sites=geographicFieldSites(i);ctx.save();pathProvince(geom.polys[i]);ctx.clip();
  for(let q of sites)fieldAccessPath(i,q);
- for(let [n,q] of sites.entries())drawFarmstead(ctx,i,q.x,q.y,farmOffTrack(i,q,q.z),i*37+n*19);
+ for(let [n,q] of sites.entries())drawFarmstead(ctx,i,q.x,q.y,farmVisualScale(i,q,farmOffTrack(i,q,q.z),q.z),i*37+n*19);
  ctx.restore()}
  ctx.restore();
 }
@@ -9679,7 +9693,7 @@ function provinceLocalTrails(i){if(localTrailCache.has(i))return localTrailCache
 function drawLocalTrails(i){if(mapZoom<4||startupOverview)return;ctx.save();pathProvince(geom.polys[i]);ctx.clip();ctx.lineCap='round';ctx.lineJoin='round';for(let pts of provinceLocalTrails(i)){linePoints(pts);ctx.strokeStyle='#665039b0';ctx.lineWidth=.34;ctx.stroke();ctx.strokeStyle='#a48a61c0';ctx.lineWidth=.16;ctx.stroke()}ctx.restore()}
 
 function provinceSceneryScale(i,q){return sceneryScale(i,q.x,q.y,.19/Math.pow(Math.max(1,mapZoom/8),.24),22,26,8)}
-function drawProvinceScenery(i){drawSpecialtyLandmark(i);if(mapZoom<4)return;let p=S.p[i],art=realmArt[islandArtHouse(p.owner)]||realmArt[10],animated=mapZoom>=5&&visible(i)&&!startupOverview;ctx.save();pathProvince(geom.polys[i]);ctx.clip();for(let q of provinceScenery(i)){let z=provinceSceneryScale(i,q);if(!z)continue;if(q.type==='farm'){drawFarmstead(ctx,i,q.x,q.y,farmOffTrack(i,q,farmSiteScale(i,q,z*2.6)),i*37);continue}ctx.save();ctx.translate(q.x,q.y);ctx.scale(z,z);cachedModel(ctx,'site-v0983:'+q.type+':'+p.owner+':'+animated+':'+landscapeSeason(),76,70,38,49,g=>{modelShadow(g,15,6);if(q.type==='orchard'){g.save();g.translate(0,2);g.scale(2.1,1.25);paintFarmParcel(g,[[-5.5,-3.7],[4.9,-3.6],[5.5,3.3],[-4.8,3.6]],'orchard',i+7,landscapeSeason(),mapZoom>=7,'hedge');g.restore()}campaignSolid(g,({box,cone,face})=>{let stone=art.stone,roof=art.roof,wood='#84684b';function hut(x,y,w=7,h=5){box(x,y,0,w,6,h,stone);cone(x,y,h,w*.65,4,roof,4)}
+function drawProvinceScenery(i){drawSpecialtyLandmark(i);if(mapZoom<4)return;let p=S.p[i],art=realmArt[islandArtHouse(p.owner)]||realmArt[10],animated=mapZoom>=5&&visible(i)&&!startupOverview;ctx.save();pathProvince(geom.polys[i]);ctx.clip();for(let q of provinceScenery(i)){let z=provinceSceneryScale(i,q);if(!z)continue;if(q.type==='farm'){drawFarmstead(ctx,i,q.x,q.y,farmVisualScale(i,q,farmOffTrack(i,q,farmSiteScale(i,q,z*2.6)),Math.hypot(22,17)*z/8.4),i*37);continue}ctx.save();ctx.translate(q.x,q.y);ctx.scale(z,z);cachedModel(ctx,'site-v0983:'+q.type+':'+p.owner+':'+animated+':'+landscapeSeason(),76,70,38,49,g=>{modelShadow(g,15,6);if(q.type==='orchard'){g.save();g.translate(0,2);g.scale(2.1,1.25);paintFarmParcel(g,[[-5.5,-3.7],[4.9,-3.6],[5.5,3.3],[-4.8,3.6]],'orchard',i+7,landscapeSeason(),mapZoom>=7,'hedge');g.restore()}campaignSolid(g,({box,cone,face})=>{let stone=art.stone,roof=art.roof,wood='#84684b';function hut(x,y,w=7,h=5){box(x,y,0,w,6,h,stone);cone(x,y,h,w*.65,4,roof,4)}
  if(q.type==='watchtower'){box(0,0,0,6,6,15,stone);box(0,0,15,9,9,2,art.trim);cone(0,0,17,6,5,roof,4)}
  else if(q.type==='mine'){box(0,0,0,13,8,8,'#70726c');box(0,4,0,7,1,5,'#292e2b');for(let x of [-4,4])box(x,5,0,1,2,6,wood);box(0,5,6,10,2,1,wood);box(10,6,0,5,4,3,'#8c8471')}
  else if(q.type==='ruin'){for(let x of [-7,7])box(x,0,0,3,8,x<0?11:6,stone);box(0,-4,0,12,3,4,stone);box(2,5,0,5,3,2,stone)}
@@ -9977,7 +9991,7 @@ function roadSurface(s){let value=s.edges.reduce((sum,e)=>sum+developedLand(e.i)
 function lineRoadDetail(s,kind){let pal={pass:['#534b42','#a49a83'],stone:['#55574e','#b5b3a0'],trade:['#645039','#b49b70'],dirt:['#6e593e','#a38b64']}[kind],w=kind==='stone'?.70:kind==='trade'?.52:kind==='pass'?.47:.30;roadStrokePath(s.pts);ctx.strokeStyle=pal[0];ctx.lineWidth=w;ctx.stroke();ctx.strokeStyle=pal[1];ctx.lineWidth=w*.63;ctx.stroke();if(kind==='stone'&&mapZoom>=5){ctx.setLineDash([.22,.30]);ctx.strokeStyle='#777970';ctx.lineWidth=w*.48;ctx.stroke();ctx.setLineDash([])}}
 function pointAlongRoad(pts,t){let lengths=[],total=0;for(let j=1;j<pts.length;j++){let n=Math.hypot(pts[j].x-pts[j-1].x,pts[j].y-pts[j-1].y);lengths.push(n);total+=n}let d=t*total;for(let j=0;j<lengths.length;j++){let n=lengths[j];if(d<=n&&n>0){let a=pts[j],b=pts[j+1],f=d/n;return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,a:Math.atan2(b.y-a.y,b.x-a.x)}}d-=n}return null}
 function regionalSites(i){let p=S.p[i],ctr=geom.centers[i],r=regionalLandscape(i),pool=detailSites(i).filter(q=>Math.hypot(q.x-ctr.x,q.y-ctr.y)>18&&q.k>.48),list=[],n=r==='woodland'?1:r==='frost'?2:r==='highland'?3:r==='wetland'?3:Math.min(5,2+Math.floor((p.b[1]||0)/2)+Math.floor((p.b[2]||0)/3));for(let q of pool){if(list.length>=n)break;if(i===ASHBORNE_SEAT&&ashborneRidgeFootprint(q,2.5)||list.some(a=>Math.hypot(a.x-q.x,a.y-q.y)<13))continue;if(specialtyNear(i,q,9)||provinceScenery(i).some(a=>Math.hypot(a.x-q.x,a.y-q.y)<9)||artRoadDistance(i,q)<4.5||sceneWaterDistance(i,q)<5||(['plains','river'].includes(p.terrain)&&geographicFieldSites(i).some(a=>Math.hypot(a.x-q.x,a.y-q.y)<8.7*a.z+6)))continue;let kind=r==='woodland'?['heath','stonecircle','hedge'][i%3]:r==='frost'?['ice','stonecircle','heath'][list.length%3]:r==='highland'?['cairn','outcrop','stonecircle'][list.length%3]:r==='wetland'?['reeds','pool','pasture'][list.length%3]:r==='south'?['vineyard','orchard','pasture'][list.length%3]:['field','pasture','hedge'][list.length%3];list.push({...q,kind})}return list}
-function drawRegionalLandscape(i){if(mapZoom<4||startupOverview)return;let p=S.p[i],r=regionalLandscape(i);ctx.save();pathProvince(geom.polys[i]);ctx.clip();for(let q of regionalSites(i)){let z=sceneRegionScale(i,q),seed=i*79+Math.floor(q.x*7);if(!z)continue;let k=q.kind;if(k==='field'||k==='pasture'){drawFarmstead(ctx,i,q.x,q.y,farmOffTrack(i,q,farmSiteScale(i,q,z*2.05)),seed);continue}ctx.save();ctx.translate(q.x,q.y);ctx.rotate((jx(seed,992)-.5)*.65);ctx.scale(z,z);function oval(x,y,a,b,col){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()}function ln(x,y,X,Y,col,w){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.stroke()}
+function drawRegionalLandscape(i){if(mapZoom<4||startupOverview)return;let p=S.p[i],r=regionalLandscape(i);ctx.save();pathProvince(geom.polys[i]);ctx.clip();for(let q of regionalSites(i)){let z=sceneRegionScale(i,q),seed=i*79+Math.floor(q.x*7);if(!z)continue;let k=q.kind;if(k==='field'||k==='pasture'){drawFarmstead(ctx,i,q.x,q.y,farmVisualScale(i,q,farmOffTrack(i,q,farmSiteScale(i,q,z*2.05)),(q.kind==='field'?24:16)*z/8.4),seed);continue}ctx.save();ctx.translate(q.x,q.y);ctx.rotate((jx(seed,992)-.5)*.65);ctx.scale(z,z);function oval(x,y,a,b,col){ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,Math.PI*2);ctx.fill()}function ln(x,y,X,Y,col,w){ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.stroke()}
  if(k==='ice'||k==='pool'){oval(0,0,11,6,k==='ice'?'#c8d5d0':'#8ca38b');oval(0,0,9,4,k==='ice'?'#a2bec0':'#527f81');for(let j=0;j<3;j++)ln(-6+j*3,-1,0+j*2,2,k==='ice'?'#e8e9dc':'#a2c1ae',.4)}
  else if(k==='vineyard'||k==='orchard'){ctx.save();ctx.scale(1.85,1.85);paintFarmParcel(ctx,[[-5.7,-3.1],[4.8,-3.35],[5.75,-1.5],[5.2,3.25],[-4.7,3.05],[-5.9,1.5]],k==='orchard'?'orchard':k==='vineyard'?'vegetable':'wheat',seed+2,landscapeSeason(),mapZoom>=7,k==='orchard'?'hedge':'fence');ctx.restore()}
  else if(k==='reeds'||k==='hedge'||k==='heath'){for(let j=0;j<18;j++){let x=(jx(seed+j,995)-.5)*19,y=(jx(seed+j,996)-.5)*10;ln(x,y,x-.5,y-2,k==='heath'?'#a6948e':'#718052',.65);oval(x,y-1.5,.8,.6,k==='heath'?'#b68e9c':'#97a16a')}}
@@ -10026,7 +10040,7 @@ function herdFrame(kind,ms){let v=herd?.ready&&herd.j.variants[kind];if(!v)retur
 // Separate matching native animal-only patches; crop fields never register an animated farm.
 let diversityHerd=null;
 function diversityHerdSheet(){if(diversityHerd)return diversityHerd.ready?diversityHerd:null;if(typeof Image==='undefined'||typeof fetch==='undefined')return null;diversityHerd={ready:false,im:new Image(),j:null};let h=diversityHerd,ok=()=>{h.ready=!!(h.j&&h.im.complete&&h.im.naturalWidth)},dir='./assets/campaign-life/farm-diversity-motion',v='?v='+hmStill.v;h.im.onload=ok;h.im.src=dir+'.webp'+v;fetch(dir+'.json'+v).then(q=>q.json()).then(j=>{h.j=j;ok()}).catch(()=>{});return null}
-function farmLifeFrame(kind,ms){if(/-(?:cattle|goats)-/.test(kind)){let h=diversityHerdSheet(),v=h?.j.variants[kind];if(!v)return null;let t=ms%h.j.durationMs;for(let f of v.frames){if(t<f.ms)return f.src?{im:h.im,src:f.src,dest:v.dest}:null;t-=f.ms}return null}let h=herdSheet(),f=h&&herdFrame(kind,ms);return f?{...f,im:h.im}:null}
+function farmLifeFrame(kind,ms){if(/-(?:cattle|goats|corncattle|wheatgoats|gardengoats)-/.test(kind)){let h=diversityHerdSheet(),v=h?.j.variants[kind];if(!v)return null;let t=ms%h.j.durationMs;for(let f of v.frames){if(t<f.ms)return f.src?{im:h.im,src:f.src,dest:v.dest}:null;t-=f.ms}return null}let h=herdSheet(),f=h&&herdFrame(kind,ms);return f?{...f,im:h.im}:null}
 
 function mapLifeFarm(g,kind,x,y,k,seed){if(!mapLife.on||g!==ctx||mapLife.farms.length>=60||!mapLife.base||!g.getTransform)return;mapLife.farms.push({kind,m:mapLife.base.multiply(g.getTransform()),x,y,k,seed})}
 // Market stalls by every town and castle with a Market Square: one for each level, three at most, where there is dry ground clear of the roads.

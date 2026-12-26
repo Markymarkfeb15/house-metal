@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import label,binary_dilation
 ROOT=Path(__file__).resolve().parents[2]
-TYPES=['fallow','corn','wheat','garden','cattle','goats'];SEASONS=['green','autumn','snow'];PPM=23
+TYPES=['fallow','corn','wheat','garden','cattle','goats','corncattle','wheatgoats','gardengoats'];COW_TYPES=('cattle','corncattle');GOAT_TYPES=('goats','wheatgoats','gardengoats');ANIMAL_TYPES=COW_TYPES+GOAT_TYPES;MIXED_TYPES=('corncattle','wheatgoats','gardengoats');SEASONS=['green','autumn','snow'];PPM=23
 def quat_y(a):return [0,math.sin(a/2),0,math.cos(a/2)]
 def mul(q,p):
  x,y,z,w=q;a,b,c,d=p
@@ -19,24 +19,46 @@ def rgb(h):
  a=[int(h[i:i+2],16)/255 for i in [0,2,4]];return [x/12.92 if x<=.04045 else ((x+.055)/1.055)**2.4 for x in a]+[1]
 class Model:
  def __init__(self,season,var):
-  self.season=season;self.var=var
+  self.season=season;self.var=var;self.mixed=var in MIXED_TYPES
   raw=(ROOT/f'assets/battle3d/models/scenery/farmstead-{season}.glb').read_bytes();n=struct.unpack_from('<I',raw,12)[0];self.j=json.loads(raw[20:20+n]);self.B=bytearray(raw[28+n:]);self.N=self.j['nodes'];self.root=self.N[0]
   self.cows=[i for i,n in enumerate(self.N) if n['name']=='Recognizable cattle silhouette'];self.sheep=[i for i,n in enumerate(self.N) if n['name']=='Recognizable sheep silhouette']
-  self.root['children']=[i for i in self.root['children'] if i not in self.sheep and (var=='cattle' or i not in self.cows)]
+  self.root['children']=[i for i in self.root['children'] if i not in self.sheep and (var in COW_TYPES or i not in self.cows)]
   self.matcache={};self.meshcache={};self.geom={}
+  if var=='corncattle':
+   # The two original cows graze in the retained right-hand grassy paddock, not in the corn.
+   self.root['children'].remove(self.cows[2])
+   self.N[self.cows[0]]['translation']=[4.55,0,-1.75];self.N[self.cows[0]]['rotation']=quat_y(.25)
+   self.N[self.cows[1]]['translation']=[4.60,0,.65];self.N[self.cows[1]]['rotation']=quat_y(2.2)
   if var in ('corn','wheat','garden','fallow'):
    self.root['children']=[i for i in self.root['children'] if 'Trough' not in self.N[i]['name'] and 'watering trough' not in self.N[i]['name']]
    for i in self.root['children']:
     n=self.N[i]
     if n['name']=='Low split rail fence' and n['translation'][1]>.5:n['translation'][1]=.43
   barn=next(n for n in self.N if n['name']=='Weathered medieval timber barn')
-  barn['scale']={'fallow':[.81,.80,.91],'corn':[.93,1.,.91],'wheat':[.96,.91,1.],'garden':[.78,.83,.79],'cattle':[1.,.94,1.],'goats':[.80,.72,.88]}[var]
+  barn['scale']={'fallow':[.81,.80,.91],'corn':[.93,1.,.91],'wheat':[.96,.91,1.],'garden':[.78,.83,.79],'cattle':[1.,.94,1.],'goats':[.80,.72,.88],'corncattle':[.91,.87,.95],'wheatgoats':[.97,.76,1.],'gardengoats':[.73,.77,.83]}[var]
   if var in ('fallow','wheat'):self.root['children']=[i for i in self.root['children'] if not(self.N[i]['name']=='Low split rail fence' and self.N[i]['translation'][2]>3)]
   if var=='garden':self.root['children']=[i for i in self.root['children'] if not(self.N[i]['name']=='Low split rail fence' and self.N[i]['translation'][0]<0)]
-  pal={'fallow':['80674d','65543d','95795a'],'corn':['765245','5d3d32','936a55'],'wheat':['8b7555','6c593f','ab9168'],'garden':['5f6e62','4b554c','7c8876'],'cattle':['6a5750','51423b','826c5f'],'goats':['78776b','595b52','8b8a7f']}[var]
+  pal={'fallow':['80674d','65543d','95795a'],'corn':['765245','5d3d32','936a55'],'wheat':['8b7555','6c593f','ab9168'],'garden':['5f6e62','4b554c','7c8876'],'cattle':['6a5750','51423b','826c5f'],'goats':['78776b','595b52','8b8a7f'],'corncattle':['745243','574133','a07b58'],'wheatgoats':['71674d','57513b','948460'],'gardengoats':['606b63','46524a','7b8a78']}[var]
   for m in self.j['materials']:
    if m['name'] in ('roof0','roof1','roof2'):m['pbrMetallicRoughness']['baseColorFactor']=rgb(pal[int(m['name'][-1])])
   self.sphere=self.N[next(i for i,n in enumerate(self.N) if n['name']=='Cow barrel torso')]['mesh'];self.rng=random.Random(876246+TYPES.index(var)*37)
+  # A few distinct real building forms, not different colors alone. Retain existing barn timber walls.
+  if var in ('cattle','wheatgoats','gardengoats'):
+   self.hip_roof(barn,pal)
+  if var in ('garden','corncattle'):
+   self.lean_to()
+  if var=='gardengoats':
+   for m in self.j['materials']:
+    if m['name'] in ('wood1','wood0','wood2','wood3'):
+     m['pbrMetallicRoughness']['baseColorFactor']=rgb({'wood1':'a9a394','wood0':'837b6c','wood2':'bbb4a1','wood3':'999080'}[m['name']])
+   self.box(self.mat('Weathered farmhouse chimney stone','8a8376'),-4.50,-1.35,.56,.53,1.12,2.86)
+   self.box(self.mat('Charcoal chimney cap','655d50'),-4.50,-1.35,.69,.65,.11,3.98)
+  if self.mixed:
+   # A visible dividing fence separates cultivated rows and animal pasture.
+   m=self.mat('Weathered dividing fence','786146')
+   for z in np.linspace(-3.15,3.0,7):self.box(m,3.15,float(z),.12,.12,.56,.025)
+   for y in [.24,.47]:self.box(m,3.15,-.075,.10,6.15,.09,y)
+
  def mat(self,name,col):
   k=(name,col)
   if k not in self.matcache:
@@ -57,14 +79,34 @@ class Model:
  def box(self,mat,x,z,w,l,h=.06,y=.025):
   a=[x-w/2,y,z-l/2];b=[x+w/2,y,z-l/2];c=[x+w/2,y,z+l/2];d=[x-w/2,y,z+l/2];e=[x-w/2,y+h,z-l/2];f=[x+w/2,y+h,z-l/2];g=[x+w/2,y+h,z+l/2];t=[x-w/2,y+h,z+l/2]
   for q in [(e,t,g,f),(a,b,f,e),(b,c,g,f),(c,d,t,g),(d,a,e,t)]:self.tri(mat,q[0],q[1],q[2]);self.tri(mat,q[0],q[2],q[3])
+ def hip_roof(self,barn,pal):
+  # Actual four sloped roof planes (with half-length ridge), preserving original wall/eave positions.
+  names=('Timber triangular gable','Steep weathered gabled roof','Weathered dark broad shingle','Gable bargeboard','Dark roof ridge cap','Loft door','Irregular soft winter roof')
+  barn['children']=[i for i in barn['children'] if not any(self.N[i]['name'].startswith(x) for x in names)]
+  t=np.array(barn['translation']);scale=np.array(barn['scale']);mat=[self.mat('Weathered hipped roof tile',p) for p in pal];snow=self.mat('Settled snow on hipped roof','e2e5db')
+  a=np.array([-3.15,2.56,-2.91]);b=np.array([3.15,2.56,-2.91]);c=np.array([3.15,2.56,2.91]);d=np.array([-3.15,2.56,2.91]);r=np.array([0,4.17,-1.12]);s=np.array([0,4.17,1.12])
+  for f,(v0,v1,v2,v3) in enumerate([(a,b,r,r),(b,c,s,r),(c,d,s,s),(d,a,r,s)]):
+   for i in range(7):
+    u=i/7;v=(i+1)/7
+    q=[v0*(1-u)+v3*u,v1*(1-u)+v2*u,v1*(1-v)+v2*v,v0*(1-v)+v3*v];q=[list(t+k*scale) for k in q]
+    m=snow if self.season=='snow' and i>=4 else mat[(i+f)%3];self.tri(m,q[0],q[1],q[2]);self.tri(m,q[0],q[2],q[3])
+  self.box(mat[1],float(t[0]),float(t[2]),.13,2.24*scale[2],.08,4.17*scale[1])
+ def lean_to(self):
+  # A small side shelter attached within the reserved original barnyard, roof noticeably lower.
+  wood=self.mat('Weathered side shed timber','73604b');roof=self.mat('Lean-to roof','645342');edge=self.mat('Lean-to roof edge','8f7861')
+  snow=self.mat('Snow on lean-to','dce1d7')
+  self.box(wood,-5.81,.30,1.20,2.10,1.29,0)
+  a=[-6.48,1.31,-.88];b=[-5.05,2.12,-.88];c=[-5.05,2.12,1.48];d=[-6.48,1.31,1.48]
+  self.tri(snow if self.season=='snow' else roof,a,b,c);self.tri(snow if self.season=='snow' else roof,a,c,d)
+  self.box(edge,-6.48,.30,.10,2.38,.10,1.26)
  def crop(self):
-  var=self.var;snow=self.season=='snow';aut=self.season=='autumn';rng=self.rng
+  var={'corncattle':'corn','wheatgoats':'wheat','gardengoats':'garden'}.get(self.var,self.var);snow=self.season=='snow';aut=self.season=='autumn';rng=self.rng
   soil=self.mat('Worked brown soil','716052' if snow else '4c3020' if var=='fallow' else '69503a');ridge=self.mat('Sunlit ploughed furrow','9b8b78' if snow else '765137' if var=='fallow' else '846241');dark=self.mat('Shadowed furrow','574b43' if snow else '3b261c' if var=='fallow' else '513923')
   greens=(['46672b','607f34','88a143'] if var=='corn' else ['627936','7b8d40','9da64c']) if not aut else ['a28b40','c49b50','d4b36c']
   if snow:greens=['9c8e69','b2a17a','c0b094']
   leaf=[self.mat('Crop foliage',p) for p in greens];stalk=self.mat('Stem',greens[1]);ear=self.mat('Golden corn ear','d9b44d' if not snow else 'c5b88d')
-  self.box(soil,2.90,-.18,5.65,6.27,.035)
-  for row in range(7 if var=='fallow' else 6):
+  self.box(soil,1.52 if self.mixed else 2.90,-.18,2.72 if self.mixed else 5.65,6.27,.035)
+  for row in range(3 if self.mixed else 7 if var=='fallow' else 6):
    x=.48+row*(.79 if var=='fallow' else .93);self.box(dark,x+.22,-.18,.15,6.04,.042);self.box(ridge,x,-.18,.40 if var=='fallow' else .50,6.08,.075)
    if var=='fallow':continue
    for n in range(10 if var=='corn' else 13 if var=='wheat' else 8):
@@ -86,10 +128,10 @@ class Model:
      self.ell('Cabbage heart',(X,.28,Z),(.14,.11,.14),'708b47' if not aut else '98734b')
   if snow:
    snowmat=self.mat('Field frost dusting','dce2dc')
-   for row in range(6):self.box(snowmat,.72+row*.95,-.18,.12,5.8,.015,.13)
+   for row in range(3 if self.mixed else 6):self.box(snowmat,.72+row*.95,-.18,.12,5.8,.015,.13)
  def goats(self):
   self.goat_heads=[]
-  for i,(x,z,a,col) in enumerate([(1.35,-1.9,.45,'e1d5bb'),(4.35,-1.6,-1.6,'9b7857'),(2.6,.25,1.1,'ddd4bf'),(1.25,2.08,2.0,'8f806d'),(4.6,1.15,-.6,'d8cfb6')]):
+  for i,(x,z,a,col) in enumerate([(4.35,-1.9,.45,'e1d5bb'),(4.65,1.75,-1.6,'9b7857'),(4.65,.10,1.1,'ddd4bf')] if self.mixed else [(1.35,-1.9,.45,'e1d5bb'),(4.35,-1.6,-1.6,'9b7857'),(2.6,.25,1.1,'ddd4bf'),(1.25,2.08,2.0,'8f806d'),(4.6,1.15,-.6,'d8cfb6')]):
    g=self.node('Recognizable horned domestic goat',translation=[x,0,z],rotation=quat_y(a));self.ell('Goat slim barrel',(0,.72,0),(.31,.27,.57),col,g);self.ell('Goat shoulder',(0,.72,.37),(.26,.28,.26),col,g);self.ell('Goat hindquarter',(0,.70,-.38),(.27,.27,.27),col,g)
    for side in [-1,1]:
     for zz in [-.34,.35]:
@@ -107,11 +149,11 @@ class Model:
    self.j['meshes'].append({'name':'Original sculpted cultivated rows','primitives':[{'attributes':{'POSITION':acc(v),'NORMAL':acc(n)},'material':m,'mode':4}]});self.node('Cultivated field mesh',mesh=len(self.j['meshes'])-1)
  def save(self,p,phase=0):
   j=copy.deepcopy(self.j)
-  if phase and self.var=='cattle':
+  if phase and self.var in COW_TYPES:
    for i in j['nodes'][self.cows[0]]['children']:
     v=j['nodes'][i]
     if any(t in v.get('name','').lower() for t in ['neck','head','muzzle','ear','horn','eye']):bend(v,.82*phase,.99,.52)
-  if phase and self.var=='goats':
+  if phase and self.var in GOAT_TYPES:
    for idx in j['nodes'][self.goat_heads[2]]['children']:bend(j['nodes'][idx],1.05*phase,.72,.35)
   j['buffers'][0]['byteLength']=len(self.B);d=json.dumps(j,separators=(',',':')).encode();d+=b' '*((-len(d))%4);B=self.B;L=12+8+len(d)+8+len(B);p.write_bytes(struct.pack('<4sII',b'glTF',2,L)+struct.pack('<I4s',len(d),b'JSON')+d+struct.pack('<I4s',len(B),b'BIN\0')+B)
 def gen(work):
@@ -119,10 +161,10 @@ def gen(work):
  for season in SEASONS:
   for var in TYPES:
    model=Model(season,var)
-   if var=='goats':model.goats()
-   elif var!='cattle':model.crop()
+   if var in GOAT_TYPES:model.goats()
+   if var not in ('cattle','goats'):model.crop()
    model.flush();id=f'{season}-{var}';model.save(work/(id+'.glb'));files.append({'id':id,'file':id+'.glb','views':[{'name':f'{id}-{v}','turn':t} for v,t in enumerate([-24,24])]})
-   if var in ('cattle','goats'):
+   if var in ANIMAL_TYPES:
     for phase,val in enumerate([.50,1.],1):
      s=id+f'-phase{phase}';model.save(work/(s+'.glb'),val);motion.append({'id':s,'file':s+'.glb','views':[{'name':f'{id}-{v}-phase{phase}','turn':t} for v,t in enumerate([-24,24])]})
  return files,motion
@@ -134,7 +176,7 @@ def bake(work):
  env=os.environ.copy();env.setdefault('TOOLS_PATH',str(ROOT/'node_modules'));env['TOOLS_PATH']=str(Path(env['TOOLS_PATH']).resolve());env.setdefault('LANES','1');subprocess.run(['node',str(scene/'still.mjs'),'campaign-farm-'],cwd=work,env=env,check=True)
  d=work/'assets/battle3d/still';out=ROOT/'assets/battle3d/still';life=ROOT/'assets/campaign-life';base=d/'campaign-farm-diversity';mov=d/'campaign-farm-motion';meta=json.loads(base.with_suffix('.json').read_text());mmeta=json.loads(mov.with_suffix('.json').read_text());bimg=Image.open(base.with_suffix('.webp')).convert('RGBA');mimg=Image.open(mov.with_suffix('.webp')).convert('RGBA');patches=[];variants={}
  for name,rect in meta['pics'].items():
-  if not ('-cattle-' in name or '-goats-' in name):continue
+  if not any('-'+k+'-' in name for k in ANIMAL_TYPES):continue
   x,y,w,h,ox,oy=rect;a=np.array(bimg.crop((x,y,x+w,y+h)));frames=[]
   for phase in [1,2]:
    X,Y,W,H,OX,OY=mmeta['pics'][f'{name}-phase{phase}'];p=Image.new('RGBA',(w,h));p.paste(mimg.crop((X,Y,X+W,Y+H)),(ox-OX,oy-OY));z=np.array(p);color=np.max(np.abs(a[:,:,:3].astype(int)-z[:,:,:3].astype(int)),axis=2);yy,xx=np.where((color>45)&(a[:,:,3]==255)&(z[:,:,3]==255))
