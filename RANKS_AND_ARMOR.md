@@ -124,7 +124,24 @@ Branch `rank-09-swordsman-portraits`, only `veteran-swordsman.webp`, its mask an
 
 ### Ticket 10: everyone else
 
-**WAITING until Mark has seen the swordsmen.** The same for the other six types and the fifteen house units, each with a finer version of its own weapon (a finer bow, a better axe and so on), and their portraits.
+Mark saw the swordsmen on 26 Dec and said "Yes, do the rest". The swordsman (tickets 8 and 9, as merged) is the pattern: the same steel, the same thin gold, the same crest in the house's colour, plain shoulders. Every part of tickets 8 and 9 about names, covering, faces and limits holds here too. Take out every gilded shoulder and every gold mantle.
+
+**10a. The other six troop types**, branch `rank-10-types`. One draft, the types added as they are done:
+
+| Type | Helmet, for each tier and face | Weapon, laid over today's from every side |
+| --- | --- | --- |
+| Spearman | The broad-brimmed kettle hat stays a kettle hat: polished, a gold rim, a crest across the bowl from front to back | A longer leaf-shaped blade with gold inlay, a gold socket, a tassel in the house's colour below it, gold bands on the shaft. Gear pieces the same way |
+| Archer | A light open steel cap over the hood or hair, gold band, a short crest; a hood stays a hood under the cap | A finer bow: longer recurved limbs in dark polished wood, gold tips and gold wraps at the grip; gold bands on the quiver, fletching in the house's colour |
+| Rider | The swordsman's helmet with a longer horsehair tail | A finer lance: a bright leaf blade, gold ferrule, a small pennon in the house's colour. The horse gets a gold-edged brow plate if it stays within the limits |
+| Mage | No helmet: a gold circlet with a stone in the house's colour, over the hood, on the hat's band or on the hair | A finer staff: a larger, brighter crystal in a gold claw setting, gold rings on the shaft |
+| Axeman | The swordsman's helmet, heavier: a brow guard, the crest lower and broader | A larger bearded blade with a gold-inlaid edge line, a gold cap, a tassel |
+| Maceman | His closed helmet stays closed: a gold cross on the face plate, a tall crest | A larger flanged head, gold between the flanges, a gold pommel |
+
+For both pieces of gear of each type: where the gear is the weapon, that one gets the finer version (`GearA Vet ...` or `GearB Vet ...`); where it is a shield or armor, nothing changes on it.
+
+**10b. Portraits of the six**, branch `rank-10-portraits`, as in ticket 9.
+
+**10c. The fifteen house units**, branch `rank-10-units`, after 10a, and their painted portraits in the same pull request. Their heads are part of the figure, so here **the finer helmet must cover the old one** as the weapon does. Each keeps what makes it itself: horns, wings, wolf's head, sun disc, feather crest, hood or mask stay and are made finer (gold edges, a brow band, a crest only where there is room). The unit's own weapon gets gold and is a little larger. No gilded shoulders; the Sun's own golden armor stays, with its bronze cape.
 
 ## Tickets 1, 4, 6 and 7 (Claude)
 
