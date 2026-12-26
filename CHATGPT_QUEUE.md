@@ -37,18 +37,13 @@ Visual ticket 6 (four heads for each troop type) comes after gear ticket 2 is me
 
 ### Province specialties
 
-Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPECIALTIES.md), kept by a third Claude thread. One job is READY, as its own pull request into `specialties`:
-
-1. **Specialty ticket 4:** the province screen, the castle's small texts, Master Orrin's lesson and the README (branch `spec-04-province-screen`, from the latest `specialties`). The rules, the badge, the card and your landmarks are already there; the ticket names the functions to use.
-
-Instruction to follow: "Open SPECIALTIES.md on main of Markymarkfeb15/house-metal and do specialty ticket 4."
-
-It is your last job in this series. Main waits for Mark's word.
+Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPECIALTIES.md), kept by a third Claude thread. Both of your jobs are done and merged, thank you. **WAITING:** nothing more for you in this series. Main waits for Mark's word.
 
 ---
 
 ## Done
 
+- Dec 25: specialty ticket 4 (PR 163, province row, castle texts, Master Orrin's lesson) merged into `specialties` with no change needed. No ChatGPT jobs left in the specialties plan.
 - Dec 25: specialty ticket 2 (PR 156, the five landmarks) merged into `specialties` with no change needed. Claude set their size on the map, found clear ground for each and put the badge above. Specialty ticket 4 is READY.
 - Dec 25: new plan "Five province specialties" (SPECIALTIES.md), after Mark's yes that evening. Five tickets: three for Claude, two for ChatGPT. Specialty ticket 2 is READY.
 - Dec 25: Claude's gear tickets 1 (troop gear) and 5 (ditch, moat and second gate in battle) are on `gear-defenses`. Gear ticket 3 is READY, last of the gear jobs.
