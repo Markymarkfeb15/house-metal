@@ -228,3 +228,5 @@ The full suite takes several minutes and ends with "All checks passed" or a list
 - Trade wagons: markets dispatch gold-bearing wagons along friendly roads to the capital; guard, locate or raid them from the campaign map and track arrivals in the treasury.
 
 - Battle goals: upright zoom-independent signs, compact objective meters, edge navigation and one-time Orrin lessons make new battle mechanics readable on phones.
+
+- Gear screen: at any friendly completed Armory, make, change, or hand in one house-wide gear choice per troop type. The troop cards name active gear; Master Orrin explains the first completed Armory. Run `ONLY='gear screen' npm run check`.
