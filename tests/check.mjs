@@ -6707,6 +6707,32 @@ check('named veterans: battles', async () => {
     expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return 'won, lost, called off and reckoned battles; names over their heads';
   } finally { await ctx.close() }
 });
+// Ranks: a badge that changes at every level, the same on the screens and over the heads; the faces of new named troops above the report; the lesson.
+check('troop ranks', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false });
+  try {
+    await page.evaluate(VISUAL_BATTLE);
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.newCampaign(0);
+      let all = Array.from({ length: 10 }, (_, k) => rankBadge(k + 1)), names = Array.from({ length: 10 }, (_, k) => troopRank(k + 1).name);
+      q(new Set(all.map(v => v.replace(/<title>.*?<\/title>|aria-label="[^"]*"/g, ''))).size === 10, 'two levels share a badge'); q(names.join() === 'Recruit,Recruit,Seasoned,Seasoned,Seasoned,Hardened,Hardened,Hardened,Elite,Elite', 'ranks: ' + names); q([0, 19, 20, 44, 45, 79, 80, 100].every(xp => veteranRankName(xp) === troopRank(soldierLevel(xp)).name), 'the two ways to a rank disagree');
+      let pics = Array.from({ length: 10 }, (_, k) => rankPicture(k + 1, 24)); q(pics.every(c => c && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 200)), 'an empty badge'); q(rankPicture(4, 24) === pics[3], 'a badge is painted twice');
+      // On the cards, once and only once.
+      let a = S.armies.find(a => a.commander === 'Mark'); a.regiments = []; [0, 25, 50, 97].forEach((xp, k) => regimentAdd(a, k, 100, 100, xp)); let named = a.regiments[1]; named.fights = 2; veteranFought(named, a, { win: true, i: a.loc ?? 0 }); jumpArmy(a.id); openPanel('Army');
+      for (let u of a.regiments) { let card = document.querySelector('#panel .campaignRegimentCard[data-regiment-id="' + u.id + '"]'), l = soldierLevel(u.xp); q(card?.querySelector('.rankTag .rankBadge') && card.querySelector('.rankTag').textContent.endsWith('Lv ' + l) && card.querySelector('.regimentHP').textContent.includes(troopRank(l).name) && !/Level \d/.test(card.querySelector('.regimentHP').textContent), 'card of level ' + l) }
+      let face = document.querySelector('#panel .campaignRegimentCard[data-regiment-id="' + named.id + '"] img'); q(face.classList.contains('veteranFace') && face.alt === named.vet.name && face.src, 'no portrait on the card of a named troop'); q(!document.querySelector('#panel .campaignRegimentCard[data-regiment-id="' + a.regiments[0].id + '"] img.veteranFace'), 'a portrait for a troop without a name');
+      // The new faces over the report, once.
+      let d = document.getElementById('battleResult'); veteransNew = [named.id]; victoryShow(d); q(d.querySelectorAll('.newVeterans figure').length === 1 && d.querySelector('.newVeterans').textContent.includes(named.vet.name), 'no face over the report'); victoryShow(d); q(d.querySelector('.newVeterans').hidden, 'the faces stay for the next report');
+      // The lesson waits for somebody who is past the recruits.
+      q(seasonedTroop(), 'nobody is seasoned'); for (let h of regimentHolders()) for (let u of h.regiments || []) u.xp = Math.min(u.xp || 0, 19); q(!seasonedTroop(), 'recruits count as seasoned'); closePanel();
+      // Over the heads: everybody on foot or horse has a badge, lords have none.
+      let t = await hm.look({}), seen = [], real = rankPicture; rankPicture = (l, s) => (seen.push([l, s]), real(l, s)); let men = t.rt.units.filter(u => u.kind === 'soldier' && rtFieldOn(u)); men.forEach((u, k) => { u.veteranXP = [0, 30, 60, 97][k % 4] }); let bars = []; { let old = rtRankBadges; rtRankBadges = (g, b) => { bars = b; old(g, b) }; rtDrawFrame(t, 1); rtRankBadges = old } rankPicture = real;
+      q(bars.filter(b => b[10]).length && bars.every(b => b[10] === undefined || b[10] >= 0 && b[10] <= 10), 'bars carry no level'); q(seen.length === bars.filter(b => b[10]).length && new Set(seen.map(v => v[0])).size === 4, 'badges in battle: ' + seen.length + ' of ' + bars.length); q(seen.every(v => v[1] >= 10), 'a badge too small to read');
+      return { bad, n: seen.length };
+    });
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return 'ten badges, cards, portraits, report, lesson, and ' + r.n + ' over the heads in battle';
+  } finally { await ctx.close() }
+});
 check('signal beacons', async () => {
   const { ctx, page, problems } = await openGame();
   try {
