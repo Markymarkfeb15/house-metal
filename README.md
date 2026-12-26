@@ -46,6 +46,22 @@ A castle with walls (level 2 or more) can pour boiling oil (`RT_OIL` holds the b
 - Rivals buy oil when you besiege their castle or stand beside it at war. The attack card and the siege card say how much they have.
 - The same rules hold for auto-resolve.
 
+## Troop gear
+
+The Armory makes gear that changes how a troop type fights (`TROOP_GEAR` and `GEAR_STORE` on the campaign, `RT_GEAR` in battle; the plan is GEAR_AND_DEFENSES.md).
+
+- Every troop type has two pieces and carries one of them, for the whole house: tower shields or greatswords, barbed spears or long pikes, fire or bodkin arrows, war lances or horse armor, storm staffs or ward stones, throwing or great axes, breaching hammers or flanged maces.
+- The best Armory says how many types may have gear, one for each level and all seven at VI. If it is lost, the types armed last put theirs away until it is back.
+- A piece costs twice what that troop costs and is ready next season. Handing gear in is free and frees the place.
+- Rivals arm the type they have most of, one that likes to attack leaning to the first piece of a pair. The attack and defense cards say what the enemy carries. Outlaws have none.
+- In a mirror battle a side with one piece for three of its eight troops ends with about a tenth more health than the other.
+
+## Castle defenses
+
+- A **spiked ditch** or a **moat** along the whole front (`RT_BELT`): attackers cross slowly, stakes wound them for each metre (horses twice as much), and in the water they can't hide from arrows. Behind a moat the bank is soft, so ladders take longer to set up and are pushed over sooner. A ram or a siege tower stops at the edge until its crew has filled a crossing, sooner with troops beside it; then everyone can use it. In snow the moat is frozen and stops nobody.
+- A **second gate** takes the place of the first when that falls or is opened from the inside, nearly as strong, and gives the attackers a little more time.
+- In sixty mixed sieges of a level 3 castle the attackers won 39 without them, 31 against a ditch and 26 against a moat.
+
 ## Campaign land
 
 New campaigns (layout 8) place House Frost at snowbound Redwater and House Raven at golden Thornwall; their territories swap owners without moving land, changing the starting troop budget, or altering existing saves.
@@ -120,6 +136,8 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - battle goals: how often each is chosen, holding the bridge for both sides, a rescue with your own captured lord, breaking out, the report, and runners making for the edge they came from
 - climbing the walls: ladders and siege towers for both sides, pushing them down, opening a gate from the inside, orders to go inside, and a battle saved in the middle of a climb;
 - boiling oil: the store and its orders, rivals, a cauldron over each gate with its warning, hot ground, kettles on ladders, dry siege towers, a tap to pour, a battle saved while it tips, and what is used is gone afterwards;
+- troop gear: orders, places and prices, rivals, the warning before a battle, each of the fourteen pieces on its own, and a whole battle with all of them, saved in the middle
+- castle defenses: where ditch and moat lie, what the stakes cost, a ram that waits for its crossing, ice, the second gate, and whole sieges for you and against you
 - siege works: campaign ladder and siege tower orders, abstract gold prices, forest discount, seasonal completion, queue limits, siege casualties and rival defense forecasts; old sieges load with empty works.
 - battle figure sheets: every one of the 60 lords has a sheet with 115 pictures (standing, walking, attacking, hit, falling, in five directions), each inside its sheet and under 700 KB; the index matches the files; every new 3D model follows the spec
 - ladder and siege tower models: six original decorative 3D scene props validate the two ladder poses, animated tower and wreck, repeatable wall walks with and without an interior stair, and their own size/triangle limits
