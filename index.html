@@ -11115,7 +11115,8 @@ function rtLessonBoxGuide(t){let st=rtCamState(t),us=rtLessonUnits(t);if(us.leng
  if(!st.boxMode){st.advisorBox=false;return rtLessonButton('rtToggleBox()','Tap <b>Box</b> to start a group selection.')}if(!st.advisorBox){st.advisorBox=true;rtCameraFit()}let pair=us.slice(0,2),p={x:Math.max(0,Math.min(...pair.map(u=>u.x))-1),y:Math.max(0,Math.min(...pair.map(u=>u.y))-1)};
  return {step:'Drag from this corner across two friendly figures, then release. A ring appears around every selected soldier.',point:rtLessonPoint(p)}}
 function rtLessonTerrainSpot(t,u){let w=t.rt,points=[];for(let z of w.zones||[])if(['hill','forest','ford'].includes(z.kind))for(let fx of [.5,.25,.75])for(let fy of [.5,.25,.75])points.push({x:z.x+z.w*fx,y:z.y+z.h*fy,kind:z.kind});
- let clear=p=>!rtBlocked(w,p.x,p.y,u.r+.2)&&w.units.every(v=>!rtFieldOn(v)||Math.hypot(v.x-p.x,v.y-p.y)>6);let p=points.filter(clear).sort((a,b)=>Math.hypot(u.x-a.x,u.y-a.y)-Math.hypot(u.x-b.x,u.y-b.y))[0];if(p)return p;
+ // A finger picks up any figure near it on the screen, so the spot must be clear there too: seen from far off, six metres are not enough.
+ let cam=rtCamState(t)?.cam,clear=p=>!rtBlocked(w,p.x,p.y,u.r+.2)&&w.units.every(v=>!rtFieldOn(v)||Math.hypot(v.x-p.x,v.y-p.y)>6)&&!(cam&&rtUnitAt(t,rtToScreen(p.x,p.y,cam)));let p=points.filter(clear).sort((a,b)=>Math.hypot(u.x-a.x,u.y-a.y)-Math.hypot(u.x-b.x,u.y-b.y))[0];if(p)return p;
  for(let r=7;r<30;r+=3)for(let i=0;i<8;i++){let p={x:u.x+r*Math.cos(i*Math.PI/4),y:u.y+r*Math.sin(i*Math.PI/4),kind:'open ground'};if(clear(p))return p}return null}
 const rtBattleGuides={
  'rt-deploy':t=>{let u=rtLessonPick(t);return {step:'Drag the soldier I am pointing to onto any other clear place inside the shaded deployment zone.',point:rtLessonPoint(u)}},
