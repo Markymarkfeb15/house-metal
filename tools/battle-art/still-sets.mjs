@@ -30,4 +30,6 @@ export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f))
  {let files=[1,2,3].filter(k=>field.includes('market-stall-'+k)).map(k=>({...one('market-stall-'+k),views:[{name:k+'-0',turn:-24},{name:k+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-markets',ppm:36,rich:1.06,expose:.92,files})}
  // Five province specialties, two upright facings and a small owner-colour mask.
  {let files=['iron','farmland','horses','trade','mountain'].filter(k=>have('scenery/province-'+k+'.glb')).map(k=>({id:'province-'+k,file:DIR+'scenery/province-'+k+'.glb',views:[{name:k+'-0',turn:-24},{name:k+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-specialties',ppm:40,rich:1.06,expose:.92,files})}
+ // Veteran ticket 2: same upright two-facing campaign camera as the province landmarks.
+ {let files=['timber','stone','cairn'].filter(k=>have('scenery/beacon-'+k+'.glb')).map(k=>({id:'beacon-'+k,file:DIR+'scenery/beacon-'+k+'.glb',views:[{name:k+'-0',turn:-24},{name:k+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-beacons',ppm:37,rich:1.06,expose:.92,files})}
  return sets}
