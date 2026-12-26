@@ -86,6 +86,7 @@ The Armory makes gear that changes how a troop type fights (`TROOP_GEAR` and `GE
 - A piece costs twice what that troop costs and is ready next season. Handing gear in is free and frees the place.
 - Rivals arm the type they have most of, one that likes to attack leaning to the first piece of a pair. The attack and defense cards say what the enemy carries. Outlaws have none.
 - Each piece shows in battle, on the march and in the victory scene (sheets `troop-<name>-a-1` to `-b-2`: a for the first piece of a pair, b for the second, then the armor tier). In the models a node called `GearA ...` or `GearB ...` shows only with its piece, and `NoGear...` parts make room for one.
+- Tower shields and horse armor also take 15% off ordinary blows (`RT_GEAR.blow`): with every troop type's own max health they gave no edge over 48 mirror battles, now about a tenth and a sixteenth.
 - In a mirror battle a side with one piece for three of its eight troops ends with about a tenth more health than the other.
 
 ## Castle defenses

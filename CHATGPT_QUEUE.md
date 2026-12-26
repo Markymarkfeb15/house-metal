@@ -9,20 +9,21 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: READY
+## Status: WAITING
+
+### Ranks, and armor and portraits for named troops
+
+Mark, Dec 26: "I like the idea of rankings somewhere visible on the troops. This kind of goes with names, but I want a visible change to their armor and for them to get a different portrait once named." The plan is [RANKS_AND_ARMOR.md](RANKS_AND_ARMOR.md), kept by the fourth Claude thread. The work happens on the branch `ranks`; pull requests go into `ranks`, never into main. Do these in this order:
+
+**WAITING: nothing to do for the ranks right now.** Tickets 2, 3 and 5 are all done and approved, thank you. Rank ticket 6 (the campaign screens) is Claude's now, so that the work stays even.
 
 ### Named veterans and signal beacons
 
-Mark, Dec 26: "I love the named veterans and signal fires idea". The plan is [VETERANS_AND_BEACONS.md](VETERANS_AND_BEACONS.md), kept by a fourth Claude thread. The work happens on the branch `veterans`; pull requests go into `veterans`, never into main. Do these in this order:
-
-1. **Veteran ticket 4: READY.** "Read 'How it plays', 'Rules for every ticket' and 'Ticket 4' in VETERANS_AND_BEACONS.md and do veteran ticket 4: named veterans on the campaign screens, on branch `vet-04-screens` from the latest `veterans`."
-2. **Veteran ticket 6: READY.** "Do veteran ticket 6 from the same file: the alarm on screen, on branch `vet-06-alarm` from the latest `veterans`."
-
-Ticket 2 (PR 172, the three beacons) is in review.
+The plan is [VETERANS_AND_BEACONS.md](VETERANS_AND_BEACONS.md), kept by a fourth Claude thread. All three of your jobs (veteran tickets 2, 4 and 6) are done and merged into `veterans`, thank you. **WAITING:** nothing more for you in this series. Claude finishes the checks and asks Mark about main (PR 173).
 
 ### Troop gear and castle defenses
 
-The plan is [GEAR_AND_DEFENSES.md](GEAR_AND_DEFENSES.md). **All four of your jobs are done and merged into `gear-defenses`, thank you: nothing more for you in this series.** Main waits for Mark's word.
+The plan is [GEAR_AND_DEFENSES.md](GEAR_AND_DEFENSES.md). All four of your jobs are done, thank you. **WAITING:** nothing more for you in this series. All of it is in main since v0.123.0 (PR 171, merged on Mark's word).
 
 ### Visual improvements
 
@@ -36,6 +37,12 @@ Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPE
 
 ## Done
 
+- Dec 26: rank ticket 5 (PR 178, 43 painted portraits) merged into `ranks`; rank ticket 3 (PR 179, the armor of the fifteen house units) approved, merging when its checks are green. Claude bakes the battle pictures and tests v0.125.0.
+- Dec 26: rank ticket 2 (PR 177, the armor of named troops on all seven types) merged into `ranks` with no change needed. Claude is baking the battle pictures. Rank ticket 3 is READY.
+- Dec 26: new plan "Ranks, and armor and portraits for named troops" (RANKS_AND_ARMOR.md), from Mark's message that day. Seven tickets: four for Claude, three for ChatGPT. Rank tickets 2 and 5 are READY; Claude took ticket 6.
+- Dec 26: veteran ticket 6 (PR 176, the alarm on screen) merged into `veterans` with no change needed. No ChatGPT jobs left in this series.
+- Dec 26: veteran ticket 4 (PR 174, named veterans on the campaign screens) merged into `veterans`. Claude changed two small things: hired companies show no battle count (they never earn names), and the short rows show every troop's real level. Veteran ticket 6 is READY.
+- Dec 26: veteran ticket 2 (PR 172, the three beacons) merged into `veterans` with no change needed. Claude baked them; the fire starts at the height given in the README.
 - Dec 26: visual ticket 6 (PR 169, four heads for each troop type) passed review with no change needed. Claude splits each figure into a body and four heads for the battles (visual ticket 9).
 - Dec 25: visual tickets 2 (PR 165, townsfolk), 4 (PR 166, banners, rubble and victory props) and 8 (PR 167, market stalls and livestock) merged into `visuals` with no change needed. All baked and in the game.
 - Dec 25: gear tickets 6 (PR 158, castle works), 7 (PR 159, defense models), 2 (PR 162, the fourteen pieces of gear) and 3 (PR 164, the Armory's gear screen) merged into `gear-defenses`. Everything is baked and in the battles. Claude changed a few small things: the flanged mace's head is a quarter smaller (it read as a white flower), the great axe's blades sit closer to the haft, the tower shield hangs from chin to shin, stakes are drawn larger with room between them, and the second gate is painted into the wall's face. Rivals now order castle works at 1,100 G and every six seasons, which settles 'long AI campaign' (325 provinces, leader 35; three other seeds agree).
