@@ -3704,7 +3704,7 @@ check('regiment recruitment bonuses', async () => {
     let offer=recruitRegimentSpec(q,3),holder={...regimentEmpty(),owner:q.owner};
     let purse=S.rivalTreasury[q.owner];
     rivalRecruitHealth(holder,q,unitNames.map((_,k)=>k===3?recruitHealth(k,weightFromHealth(offer.maxHp,k))*2:0));
-    check(regimentCount(holder)===2&&regimentsOf(holder).every(r=>Math.abs(r.maxHp-offer.maxHp*(specialOf(r)?(specialOf(r).rule==='plate'?SPECIAL_RULES.plateHealth:SPECIAL_RULES.health):1))<=1&&r.hp===r.maxHp),'rival full typed orders did not use the same enlarged max HP');
+    check(regimentCount(holder)===2&&regimentsOf(holder).every(r=>{/* orders share out rounding of at most half a step of the old order sizes, before a special unit multiplies it */let step=recruitHealth(3,.5)+.5,more=specialOf(r)?(specialOf(r).rule==='plate'?SPECIAL_RULES.plateHealth:SPECIAL_RULES.health):1;return Math.abs(r.maxHp-offer.maxHp*more)<=step*more&&r.hp===r.maxHp}),'rival full typed orders did not use the same enlarged max HP: '+offer.maxHp+' against '+regimentsOf(holder).map(r=>r.maxHp+(specialOf(r)?' special':'')));
     // A rival's house special is the only troop with more health than the order, and is paid for on top of it.
     let elites=specialCount(regimentsOf(holder));check(S.rivalTreasury[q.owner]===purse-elites*unitCosts[3],'a rival special unit was not paid for');
     return {bad};
@@ -4628,7 +4628,8 @@ check('wizard advisor pointing walk-through', async () => {
       let p = document.getElementById('advisorPointer');
       for (let k = 0; k < 24 && p.hidden && !advisorState().complete; k++) await hm.wait(500);
       if (advisorState().complete) break;
-      if (p.hidden) return { bad: ['Orrin stopped pointing at ' + step()], taps };
+      if (p.hidden) { let b=[...document.querySelectorAll('#battleWatchBar button')].find(b=>/bpSetSpeed\(4/.test(b.getAttribute('onclick')||'')),r=b?.getBoundingClientRect(),over=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        return { bad: ['Orrin stopped pointing at ' + step()+(S.tactical?' (round '+S.tactical.round+', '+(bpWatch.running?'running':'stopped')+(r?', button at '+Math.round(r.left)+','+Math.round(r.top)+' of '+innerWidth+'x'+innerHeight+' under '+(over?.id||over?.className||over?.tagName):', no such button')+')':'')], taps, stuck:true }; }
       let now = step(); seen.add(card().querySelector('.advisorHead strong')?.textContent);
       let x = parseFloat(p.style.left), y = parseFloat(p.style.top), e = document.elementsFromPoint(x, y).find(v => !v.closest('#advisorPointer'));
       if (e === c) { mapTap(x, y); if (/Double-tap/.test(now)) { await hm.wait(80); mapTap(x, y); } }
@@ -4646,6 +4647,7 @@ check('wizard advisor pointing walk-through', async () => {
     for(let title of ['Choose a battle plan','Give a soldier a job','Begin the battle','Change the watch speed','Give your lord an order','Read the battle recap'])if(!seen.has(title))bad.push('lesson was skipped: '+title);
     return { bad, taps, lessons: seen.size, actions:[...actions] };
   });
+  if(res.stuck)await saveShot(page,'orrin-stuck.png',problems);
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
