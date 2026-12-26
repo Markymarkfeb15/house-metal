@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
-import {battleRig,showGear} from './moves.js';
+import {battleRig,showGear,showLook} from './moves.js';
 
 export let PPM=52;export const ALL_DIRS=[0,45,90,135,180],CHEER_DIRS=[0,40],WALK=8,ATTACK=[.18,.34,.5,.62,.78,.92],FALL=[0,.22,.45,.68,.84,1],SS=2.5;
 // The battlefield draws depth at .6 of width, so the camera looks down at asin(.6).
@@ -35,7 +35,7 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fi
  // Under a long robe the trousers and knees only poke through the cloth, so they are left out.
  if(fig.robe)o.traverse(m=>{if(m.isMesh&&(/trousers|kneecap|boot_cuff|boot_wrap/i.test(m.name.replace(/ /g,'_'))||/garments/i.test(m.name+(m.parent?.name||''))&&/undershirt/i.test(m.material?.name||'')))m.visible=false});
  if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});
- showGear(o,fig.gear);
+ showGear(o,fig.gear);let looks=showLook(o,0)&&fig.looks!==false?4:0;
  // A prisoner has thrown everything down.
  if(fig.style==='captive')o.traverse(m=>{if(m.isMesh&&!/^hair/i.test(m.name)&&/shield|buckler|boss|rim|strap|rivet|pin|spear|sword|scabbard|headwear|quiver|weapon|haft|blade|shaft|spear|helm/i.test(m.name||'')&&!/boot/i.test(m.name))m.visible=false});
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
@@ -49,23 +49,37 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fi
  else for(let t of ATTACK)shots.push(['attack',own?()=>play('Attack',clip('Attack').duration*Math.min(.99,t)):()=>{hand();rig.pose(fig.style,t)}]);
  if(fig.style!=='captive')shots.push(['hit',own?()=>play('Hit',clip('Hit').duration*.4):()=>{hand();rig.pose('hit',.4)}]);
  if(fig.style!=='captive')for(let t of FALL)shots.push(['fall',own?()=>play('Death',clip('Death').duration*Math.min(.995,.1+t*.9)):()=>{hand();rig.pose('fallBack',t)}]);}}
- let cv=document.createElement('canvas');cv.width=cv.height=px;let g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';let cells=[],origin=new THREE.Vector3().project(camera),ox=(origin.x*.5+.5)*px,oy=(.5-origin.y*.5)*px;
- let mats=[];o.traverse(m=>{if(m.isMesh)mats.push(m)});let snap=()=>{renderer.render(scene,camera);g.clearRect(0,0,px,px);g.drawImage(renderer.domElement,0,0,px,px);return g.getImageData(0,0,px,px)};
+ let cv=document.createElement('canvas');cv.width=cv.height=px;let g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';let cells=[],heads=Array.from({length:looks},()=>[]),origin=new THREE.Vector3().project(camera),ox=(origin.x*.5+.5)*px,oy=(.5-origin.y*.5)*px;
+ let mats=[];o.traverse(m=>{if(m.isMesh)mats.push(m)});let snap=(flatly,box)=>{renderer.shadowMap.autoUpdate=!flatly;if(box){renderer.clear();renderer.setScissor(...box);renderer.setScissorTest(true)}renderer.render(scene,camera);renderer.setScissorTest(false);renderer.shadowMap.autoUpdate=true;g.clearRect(0,0,px,px);g.drawImage(renderer.domElement,0,0,px,px);return g.getImageData(0,0,px,px)};
  let white=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,toneMapped:false}),black=new THREE.MeshBasicMaterial({color:0,side:THREE.DoubleSide,toneMapped:false}),isHouse=m=>/^House/.test(m?.name||'');
+ // The troops with four heads are photographed in parts: the body once, with whatever the head hides painted in, and each head by itself, cut where shield, arm or
+ // collar stands in front of it. The game lays one head over the body, so four faces cost little more than one.
+ let flat=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,toneMapped:false}),code=[0,0xff0000,0x00ff00,0xffff00].map(flat),ghost=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,side:THREE.DoubleSide});
+ let headMesh=new Set(mats.filter(m=>{for(let q=m;q;q=q.parent)if(/^(?:Tier\d[ _]+)?Look\d/.test(q.name||''))return true;return false})),swap=(f,flatly,box)=>{let keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=f(m)});let out=snap(flatly,box);mats.forEach((m,i)=>{m.material=keep[i]});return out};
+ // One picture says two things: red where the house colour goes, green where the head is seen.
+ let coded=(bare,box)=>swap(m=>{let on=headMesh.has(m);if(on&&bare)return ghost;let pick=x=>code[(isHouse(x)?1:0)+(on?2:0)];return Array.isArray(m.material)?m.material.map(pick):pick(m.material)},true,box),grey=C=>{let q=new ImageData(new Uint8ClampedArray(C.data),px,px),D=q.data;for(let i=0;i<D.length;i+=4)D[i+1]=D[i+2]=D[i];return q};
+ let cover=C=>{let D=C.data,n=px*px,h=new Float32Array(n);for(let i=0;i<n;i++)if(D[i*4+3]>=30)h[i]=D[i*4+1]/255;for(let i=px+1;i<n-px-1;i++)if(D[i*4+3]<30){let v=0,w=0;for(let j of [i-1,i+1,i-px,i+px,i-px-1,i-px+1,i+px-1,i+px+1]){let a=D[j*4+3];if(a>=30){v+=D[j*4+1]/255*a;w+=a}}if(w)h[i]=v/w>.5?1:0}return h};
+ let bounds=img=>{let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return x1<0?{x0:0,y0:0,w:0,h:0}:{x0,y0,w:x1-x0+1,h:y1-y0+1}};
+ // Only the square around his head is worth the work for the other three.
+ let near=()=>{let c=headBone.getWorldPosition(new THREE.Vector3()).project(camera),R=.62*PPM*SS,size=px*SS,x=Math.max(0,(c.x*.5+.5)*size-R),y=Math.max(0,(c.y*.5+.5)*size-R);return [x,y,Math.min(size-x,R*2),Math.min(size-y,R*2)].map(Math.round)};
+ let parts=(img,move,d)=>{let full=img,h0=null,m0=null,box=near();for(let k=0;k<looks;k++){if(k){showLook(o,k);full=edge(lift(snap(true,box),fig.rich))}let C=coded(false,k?box:null),h=cover(C),part=new ImageData(new Uint8ClampedArray(full.data),px,px);if(!k){h0=h;m0=grey(C)}for(let i=0;i<h.length;i++)part.data[i*4+3]*=h[i];heads[k].push({move,d,...bounds(part),img:part,mask:k?grey(C):new ImageData(new Uint8ClampedArray(m0.data),px,px)})}showLook(o,0);
+  let bare=edge(tidy(lift(swap(m=>headMesh.has(m)?ghost:m.material),fig.rich))),bm=grey(coded(true)),out=new ImageData(new Uint8ClampedArray(img.data),px,px);
+  for(let i=0;i<h0.length;i++)if(h0[i]>.02)for(let j=0;j<4;j++){out.data[i*4+j]=bare.data[i*4+j];m0.data[i*4+j]=bm.data[i*4+j]}return [out,m0]};
  for(let [move,set] of shots){turn.position.y=0;turn.rotation.y=0;set();turn.updateMatrixWorld(true);turn.position.y=-lowest(o);
   for(let d=0;d<DIRS.length;d++){turn.rotation.y=DIRS[d]*Math.PI/180;turn.updateMatrixWorld(true);let img=edge(tidy(lift(snap(),fig.rich))),mask=null;
-   if(fig.mask){let keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(x=>isHouse(x)?white:black):isHouse(m.material)?white:black});let env=scene.environment;mask=snap();mats.forEach((m,i)=>{m.material=keep[i]});scene.environment=env}
+   if(looks)[img,mask]=parts(img,move,DIRS[d]);else if(fig.mask){let keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(x=>isHouse(x)?white:black):isHouse(m.material)?white:black});let env=scene.environment;mask=snap(true);mats.forEach((m,i)=>{m.material=keep[i]});scene.environment=env}
    let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
    if(x1<0)throw Error(fig.id+' draws nothing in '+move);if(!x0||!y0||x1===px-1||y1===px-1)console.log('EDGE '+fig.id+' '+move+' '+DIRS[d]);
    cells.push({move,d,x0,y0,w:x1-x0+1,h:y1-y0+1,img,mask})}}
  scene.remove(turn);dispose(o);
  // Pack by height into rows; frames keep their order in the .json.
- let order=cells.map((c,i)=>i).sort((a,b)=>cells[b].h-cells[a].h),W=1024*Math.ceil(PPM/52),x=0,y=0,row=0;for(let i of order){let c=cells[i];if(x+c.w+1>W){x=0;y+=row+1;row=0}c.x=x;c.y=y;x+=c.w+1;row=Math.max(row,c.h)}let H=y+row;
- let sheet=(pick)=>{let s=document.createElement('canvas');s.width=W;s.height=H;let q=s.getContext('2d');for(let c of cells){let part=document.createElement('canvas');part.width=c.w;part.height=c.h;part.getContext('2d').putImageData(pick(c),-c.x0,-c.y0);q.drawImage(part,c.x,c.y)}return s};
+ let W=1024*Math.ceil(PPM/52),pack=cells=>{let order=cells.map((c,i)=>i).sort((a,b)=>cells[b].h-cells[a].h),x=0,y=0,row=0;for(let i of order){let c=cells[i];if(x+c.w+1>W){x=0;y+=row+1;row=0}c.x=x;c.y=y;x+=c.w+1;row=Math.max(row,c.h)}return y+row},H=pack(cells);
+ let sheet=(pick,list=cells,tall=H)=>{let s=document.createElement('canvas');s.width=W;s.height=tall;let q=s.getContext('2d');for(let c of list){if(!c.w)continue;let part=document.createElement('canvas');part.width=c.w;part.height=c.h;part.getContext('2d').putImageData(pick(c),-c.x0,-c.y0);q.drawImage(part,c.x,c.y)}return s};
  let toB64=(s,q)=>new Promise(r=>s.toBlob(b=>{let f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)},'image/webp',q));
  let moves={};cells.forEach((c,i)=>{(moves[c.move]??=[i/DIRS.length,0])[1]++});for(let m in moves)moves[m][1]/=DIRS.length;
  let tall=headTop*Math.cos(TILT)*PPM;
- return {json:{v:1,ppm:PPM,dirs:DIRS.length,w:W,h:H,tall:Math.round(tall),moves,frames:cells.map(c=>[c.x,c.y,c.w,c.h,Math.round(ox-c.x0),Math.round(oy-c.y0)])},image:await toB64(sheet(c=>c.img),fig.quality||.84),mask:fig.mask?await toB64(fig.halfMask?half(sheet(c=>c.mask)):sheet(c=>c.mask),.7):null}}
+ let spot=c=>c.w?[c.x,c.y,c.w,c.h,Math.round(ox-c.x0),Math.round(oy-c.y0)]:0,all=heads.flat(),HH=looks?pack(all):0;
+ return {...(looks?{heads:await toB64(sheet(c=>c.img,all,HH),fig.quality||.84),headsMask:await toB64(half(sheet(c=>c.mask,all,HH)),.7)}:{}),json:{v:1,ppm:PPM,...(looks?{heads:heads.map(l=>l.map(spot))}:{}),dirs:DIRS.length,w:W,h:H,tall:Math.round(tall),moves,frames:cells.map(c=>[c.x,c.y,c.w,c.h,Math.round(ox-c.x0),Math.round(oy-c.y0)])},image:await toB64(sheet(c=>c.img),fig.quality||.84),mask:fig.mask?await toB64(fig.halfMask?half(sheet(c=>c.mask)):sheet(c=>c.mask),.7):null}}
 // The models' rocks are smooth and pale. Weathered blotches, grit and a few hairline cracks make them read as stone.
 function stony(img){let D=img.data,R=(i,j)=>{let v=Math.sin(i*127.1+j*311.7)*43758.5;return v-Math.floor(v)},N=(x,y)=>{let i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);return (R(i,j)*(1-a)+R(i+1,j)*a)*(1-b)+(R(i,j+1)*(1-a)+R(i+1,j+1)*a)*b};
  for(let y=0;y<px;y++)for(let x=0;x<px;x++){let i=(y*px+x)*4;if(!D[i+3])continue;let u=x/PPM,v=y/PPM,big=N(u*3.1+9,v*3.7),mid=N(u*9,v*11+4),fine=N(u*31,v*31+7),k=.74+big*.2+mid*.16+fine*.16,c=Math.abs(N(u*4.3+30+mid*.35,v*5.1+2)-.5);if(c<.015&&big>.46)k*=.7+c*18;let lit=(D[i]+D[i+1]+D[i+2])/3,moss=Math.max(0,Math.min(1,(big+mid*.5-.86)*4))*(lit>120?.38:.2);let q=[D[i]*k,D[i+1]*k*.985,D[i+2]*k*.95],m=[96*k,106*k,62*k];for(let j=0;j<3;j++)D[i+j]=Math.max(0,Math.min(255,q[j]+(m[j]-q[j])*moss))}}

@@ -1,6 +1,6 @@
 // Written by tools/battle-art/bake.mjs. Battle picture sheets made from the 3D figures.
 globalThis.hmBattle3d={
- "v": "6854721a",
+ "v": "28198d01",
  "lords": {
   "0:Mark": "lord-0-mark",
   "0:Hannah": "lord-0-hannah",
@@ -359,7 +359,7 @@ globalThis.hmBattle3d={
   ]
  },
  "cheer": {
-  "v": "0003c149",
+  "v": "9e01cf5f",
   "sheets": [
    "lord-0-braxton",
    "lord-0-hannah",

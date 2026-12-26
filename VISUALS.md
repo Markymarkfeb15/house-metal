@@ -109,7 +109,7 @@ Branch `vis-08-markets`.
 3. Walkers follow the painted roads between towns, a few at a time and only near the view; flocks cross the land and gulls the coast; every banner on the map waves; windmills turn; chimneys smoke; animals graze. It stops in a battle, when the page is hidden and for those who asked their phone for less movement, and it may not cost more than a few milliseconds a frame.
 5. The wall shows its outer face, courses of stone, a deep shadow and battlements with a front and a top; banners of the owner hang on it; the wall by a gate and the gate itself crack and crumble as they are battered.
 7. After a victory: the field at dusk, the lord with raised weapon among the troops that lived, standard, captured arms and the enemy's colours, with the report below it. A new move, `cheer`, for every figure.
-9. Head pictures are kept apart from the bodies, so four looks cost little to download. Each man keeps his face for the whole campaign.
+9. Head pictures are kept apart from the bodies, so four looks cost little to download. Each man keeps his face for the whole campaign. Done: `showLook` in `moves.js`, the `heads` part of `bake()` in `page.src.js`, `troopLook` and `rt3dPut` in the game.
 
 ## Merging
 

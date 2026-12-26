@@ -217,4 +217,6 @@ All seven ordinary post-gear troop GLBs now offer four complete heads at each of
 
 The strict source-model checker verifies a separate complete head and appropriate tier headwear for all twelve tier/look combinations per model, retains all existing gear/rig/texture checks, and counts all added geometry and bytes against the exact post-gear base 15abf6a (at most 6,000 triangles and 250,000 bytes per model). Original plain and both gear variants with Look0 were compared at all three tiers; native art proof includes large and actual 64-pixel views. This ticket changes native source models only: the picture maker's Look selection and game head-picture integration are Claude's separate Visual ticket 9.
 
+In the picture sheets every ordinary troop has one body and four heads: `<id>.webp` shows him without a head, `<id>-heads.webp` holds the heads (with `<id>-heads-house.webp` for the house's colour), and `heads[look][picture]` in the `.json` is `[x, y, width, height, anchor x, anchor y]`, or 0 where nothing of the head shows. A head is already cut where a shield, arm or horse stands in front of it, so it always goes on top of the body.
+
 Run `ONLY='troop head models,troop gear models,battle figure sheets' npm run check`.
