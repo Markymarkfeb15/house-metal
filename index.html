@@ -8732,7 +8732,20 @@ function reliefGrid(b,step,height,rise=.6){let nx=Math.max(2,Math.ceil((b.x1-b.x
 function drawReliefPicture(p){let old=ctx.imageSmoothingQuality;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(p.cv,p.x,p.y,p.w,p.h);ctx.imageSmoothingQuality=old||'low'}
 function reliefDetail(){return mapZoom>=10?9:mapZoom>=4.5?6:3.6}
 // Grass and scree at the foot, the region's own rock on the steep faces, snow where it can lie.
-function ridgeColor(f,rock,snow,ground){let r=massifSmooth((f.z-1.2)/5+Math.min(.45,f.slope*.20)),high=massifSmooth((f.z-(snow?5:12))/(snow?5:6)-Math.min(.55,f.slope*.17)+f.rib*.5),s=.66+.50*f.light+f.variation*2.1,out=f.rgb||(f.rgb=[0,0,0]);for(let k=0;k<3;k++){let v=ground[k]+(rock[k]*1.05-ground[k])*r;out[k]=(v+([226,231,226][k]-v)*high)*s}return out}
+// Weathered foothills blend into fractured rock; snow follows ledges and height rather than a painted stripe.
+// Inputs are from the existing height/rib field. No geography, relief projection or settlement height is changed.
+function landscapeStoneColor(f,rock,ground,snowLine,snowWidth,rockStart,rockWidth,snow){
+ let slope=f.slope,rib=f.rib,grit=massifSmooth((f.z-rockStart)/rockWidth+Math.min(.55,slope*.16)+rib*.55),
+  scree=massifSmooth((f.z-rockStart*.55)/(rockWidth*.80)+Math.min(.30,slope*.10)-rib*.32)*(1-grit),
+  ice=massifSmooth((f.z-snowLine)/snowWidth-Math.min(.62,slope*.14)-rib*.45),
+  layer=Math.max(-.34,Math.min(.34,rib*1.14+f.variation*.96)),shade=.66+.50*f.light+f.variation*1.75,
+  out=f.rgb||(f.rgb=[0,0,0]),soil=snow?[174,176,156]:[147,131,103],white=[228,234,231],shale=[117,124,129];
+ for(let k=0;k<3;k++){
+  let base=ground[k]+(soil[k]-ground[k])*scree*.72,stone=rock[k]*1.13+(shale[k]-rock[k])*Math.max(0,-layer)*1.35+layer*[61,56,48][k];
+  let v=base+(stone-base)*grit;out[k]=(v+(white[k]-v)*ice)*shade;
+ }return out;
+}
+function ridgeColor(f,rock,snow,ground){return landscapeStoneColor(f,rock,ground,snow?3.6:11.8,snow?5.8:7.3,1.1,5.8,snow)}
 
 function drawGeographicRidges(onlyVisible=false){
  ctx.save();let ppu=reliefDetail(),winter=landscapeSeason()===3;for(let i=0;i<S.p.length;i++){if(S.p[i].terrain!=='mountain'||onlyVisible&&!inView(i))continue;let mesh=mountainRelief(i);if(!mesh.grid)continue;let snow=winter||climateAt(i)==='tundra',ctr=geom.centers[i],art=regionalArtAt(ctr.x,ctr.y),ground=art.ground.map((v,k)=>v*.55+[112,126,98][k]*.45),pic=reliefPicture(['ridge',i,mesh.version,ppu,snow?1:0].join(':'),ppu,mesh.grid,f=>ridgeColor(f,art.rock,snow,ground));
@@ -8862,7 +8875,7 @@ let regionalShadeCache=null;
 function drawRegionalRelief(){
  let f=regionalField(),key=f.key+':'+landscapeSeason();if(regionalShadeCache?.key!==key){if(typeof document.createElement!=='function')return;let canvas=document.createElement('canvas');canvas.width=f.w;canvas.height=f.h;let g=canvas.getContext('2d');if(!g||!g.createImageData)return;let image=g.createImageData(f.w,f.h),winter=landscapeSeason()===3;
  for(let y=0;y<f.h;y++)for(let x=0;x<f.w;x++){let k=y*f.w+x,i=f.mask[k];if(i<0)continue;let h=f.z[k],left=f.z[y*f.w+Math.max(0,x-1)],right=f.z[y*f.w+Math.min(f.w-1,x+1)],top=f.z[Math.max(0,y-1)*f.w+x],bottom=f.z[Math.min(f.h-1,y+1)*f.w+x],slope=(right-left)*.66+(bottom-top)*.85,shade=Math.max(-.8,Math.min(.8,slope/5)),m=f.wet[k],noise=(jx(x,y)-.5)*6;
- let region=regionalArtAt(x*f.step,y*f.step),rgb=winter?[174,181,163]:[147-m*32,151+m*8,105+m*14].map((v,i)=>v*.56+region.ground[i]*.44);rgb=rgb.map((v,k)=>Math.max(0,Math.min(255,v+[12,17,10][k]+shade*40+noise+h*.7)));let o=k*4;image.data[o]=rgb[0];image.data[o+1]=rgb[1];image.data[o+2]=rgb[2];image.data[o+3]=Math.round(155+Math.abs(shade)*50)}
+ let region=regionalArtAt(x*f.step,y*f.step),rgb=[136-m*24,151+m*10,99+m*19].map((v,i)=>v*.54+region.ground[i]*.46);if(winter){let snow=massifSmooth(.50+m*.25+h*.014+noise*.035);rgb=rgb.map((v,i)=>v+([213,222,212][i]-v)*snow)}rgb=rgb.map((v,k)=>Math.max(0,Math.min(255,v+[12,17,10][k]+shade*40+noise+h*.7)));let o=k*4;image.data[o]=rgb[0];image.data[o+1]=rgb[1];image.data[o+2]=rgb[2];image.data[o+3]=Math.round(155+Math.abs(shade)*50)}
  g.putImageData(image,0,0);regionalShadeCache={key,canvas}}
  ctx.save();ctx.beginPath();for(let poly of geom.polys){poly.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath()}ctx.clip();ctx.imageSmoothingEnabled=true;ctx.drawImage(regionalShadeCache.canvas,-f.step/2,-f.step/2,f.w*f.step,f.h*f.step);ctx.restore()
 }
@@ -9038,7 +9051,15 @@ function drawNaturalOcean(){if(!oceanFieldCache){let canvas=document.createEleme
 
 // Fine terrain texture is continuous in world space, independent of province borders.
 function groundNoise(x,y){let ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy;u=u*u*(3-2*u);v=v*v*(3-2*v);let a=jx(ix,iy),b=jx(ix+1,iy),d=jx(ix,iy+1),e=jx(ix+1,iy+1);return (a+(b-a)*u)*(1-v)+(d+(e-d)*u)*v}
-function groundTextureSample(x,y,moist,height,season){let n=groundNoise(x/7,y/7),fine=groundNoise(x/1.8,y/1.8),vein=groundNoise((x+y*.35)/14,y/5),rock=Math.max(0,Math.min(1,(height-4)*.12+(vein-.56)*1.7)),shade=(n-.5)*22+(fine-.5)*11,grass=[150-moist*24,164+moist*10,111+moist*12],stone=[143,143,127],winter=season===3;return grass.map((v,i)=>Math.round(Math.max(0,Math.min(255,(v*(1-rock)+stone[i]*rock)*(winter?.65:1)+(winter?[192,199,183][i]*.35:0)+shade))))}
+function groundTextureSample(x,y,moist,height,season){
+ let n=groundNoise(x/9,y/9),fine=groundNoise(x/2,y/2),vein=groundNoise((x+y*.35)/16,y/6),
+  patch=n*.58+vein*.42,eroded=massifSmooth((height-2.6)*.11+(vein-.50)*1.45),
+  dry=massifSmooth((patch-.36)*2.3+(1-moist)*.52-fine*.10),earth=dry*(1-eroded)*(.91-moist*.31),
+  winter=season===3,ice=winter?massifSmooth(.48+moist*.28+(n-.50)*.89+(vein-.50)*.39-eroded*.26):0,
+  grass=[117+dry*33-moist*10,145+moist*18-dry*13,91+moist*13+dry*11],
+  soil=[170,143,104],stone=[130,134,126],snow=[218,225,218],shade=(n-.5)*21+(fine-.5)*12;
+ return grass.map((v,i)=>{v+= (soil[i]-v)*earth;v+=(stone[i]-v)*eroded;v+=(snow[i]-v)*ice;return Math.max(0,Math.min(255,Math.round(v+shade)))})
+}
 let groundTextureCache=null;
 // The open sea carries a light swell, and surf breaks in two uneven white lines along every shore. Land is painted over the inner half of both.
 let swellTile=null;
@@ -9055,7 +9076,7 @@ function drawGroundRoll(){if(typeof ctx.createPattern!=='function'||typeof DOMMa
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){let o=(y*n+x)*4,dx=F[y*n+(x+1)%n]-F[y*n+(x+n-1)%n],dy=F[((y+1)%n)*n+x]-F[((y+n-1)%n)*n+x],l=(dx+dy)*9,p=reliefNoiseLoop(x,y,n,.25,90,40)-.5,v=Math.max(-1,Math.min(1,l*1.5));let warm=p>0;let a=Math.min(1,Math.abs(v)*.30+Math.abs(p)*.30),t=v/(Math.abs(v)+Math.abs(p)*.8+.001);im.data[o]=t>0?250:t<-.2?34:warm?196:70;im.data[o+1]=t>0?240:t<-.2?58:warm?176:112;im.data[o+2]=t>0?190:t<-.2?48:warm?92:58;im.data[o+3]=a*255*.62}
  g.putImageData(im,0,0);groundRollTile=cv}
  let p=ctx.createPattern(groundRollTile,'repeat');if(!p?.setTransform)return;p.setTransform(new DOMMatrix([.31,0,0,.31,0,0]));ctx.save();ctx.beginPath();for(let poly of geom.polys){poly.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath()}ctx.fillStyle=p;ctx.fill();ctx.restore()}
-function drawGroundTexture(){if(mapZoom<3)return;let f=regionalField(),key=f.key+':'+landscapeSeason();if(groundTextureCache?.key!==key){let canvas=document.createElement('canvas');canvas.width=MAPW;canvas.height=MAPH;let g=canvas.getContext('2d');if(!g?.createImageData)return;let im=g.createImageData(MAPW,MAPH);for(let y=0;y<MAPH;y++)for(let x=0;x<MAPW;x++){let ix=Math.min(f.w-1,Math.round(x/f.step)),iy=Math.min(f.h-1,Math.round(y/f.step)),k=iy*f.w+ix;if(f.mask[k]<0)continue;let rgb=groundTextureSample(x,y,f.wet[k],f.z[k],landscapeSeason()),o=(y*MAPW+x)*4;im.data[o]=rgb[0];im.data[o+1]=rgb[1];im.data[o+2]=rgb[2];im.data[o+3]=45}g.putImageData(im,0,0);groundTextureCache={key,canvas}}ctx.save();ctx.beginPath();for(let poly of geom.polys){poly.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath()}ctx.clip();ctx.drawImage(groundTextureCache.canvas,0,0);ctx.restore()}
+function drawGroundTexture(){if(mapZoom<3)return;let f=regionalField(),key=f.key+':'+landscapeSeason();if(groundTextureCache?.key!==key){let canvas=document.createElement('canvas');canvas.width=MAPW;canvas.height=MAPH;let g=canvas.getContext('2d');if(!g?.createImageData)return;let im=g.createImageData(MAPW,MAPH);for(let y=0;y<MAPH;y++)for(let x=0;x<MAPW;x++){let fx=x/f.step,fy=y/f.step,ix=Math.floor(fx),iy=Math.floor(fy),k=Math.min(f.h-1,Math.round(fy))*f.w+Math.min(f.w-1,Math.round(fx));if(f.mask[k]<0)continue;let tx=fx-ix,ty=fy-iy,a=iy*f.w+ix,b=a+1,d=a+f.w,e=d+1,blend=v=>(v[a]+(v[b]-v[a])*tx)*(1-ty)+(v[d]+(v[e]-v[d])*tx)*ty,ready=e<f.z.length&&f.mask[a]>=0&&f.mask[b]>=0&&f.mask[d]>=0&&f.mask[e]>=0;let rgb=groundTextureSample(x,y,ready?blend(f.wet):f.wet[k],ready?blend(f.z):f.z[k],landscapeSeason()),o=(y*MAPW+x)*4;im.data[o]=rgb[0];im.data[o+1]=rgb[1];im.data[o+2]=rgb[2];im.data[o+3]=94}g.putImageData(im,0,0);groundTextureCache={key,canvas}}ctx.save();ctx.beginPath();for(let poly of geom.polys){poly.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath()}ctx.clip();ctx.drawImage(groundTextureCache.canvas,0,0);ctx.restore()}
 function drawCloseGroundDetail(){
  if(mapZoom<7)return;
  ctx.save();ctx.lineCap='round';
@@ -9093,10 +9114,7 @@ function massifHeight(x,y){
  let rock=1+.045*Math.sin(x*.72+y*.91)+.035*Math.sin(x*1.48-y*.69)+.025*Math.cos(x*.31-y*.38);
  return Math.max(0,(first+second*.15+third*.06)*rock);
 }
-function massifFaceColor(f,winter){
- let rockMix=massifSmooth((f.z-4)/19+Math.min(.35,f.slope*.085)),snowMix=massifSmooth((f.z-(winter?20:36))/(winter?15:17)-Math.min(.27,f.slope*.056)),grass=winter?[151,158,137]:[111,132,98],rock=[144,147,136],snow=[216,222,212],base=grass.map((v,i)=>(v+(rock[i]-v)*rockMix)*(1-snowMix)+snow[i]*snowMix),shade=.66+.50*f.light+f.variation*2.1;
- return base.map(v=>Math.max(0,Math.min(255,Math.round(v*shade))));
-}
+function massifFaceColor(f,winter){return landscapeStoneColor(f,[142,146,143],winter?[158,165,150]:[106,133,92],winter?15:34,winter?17:19,3.5,20,winter)}
 let massifGrid=null;
 function drawMetalMassif(){
  let b=MASSIF_DRAW_BOUNDS,winter=landscapeSeason()===3,ppu=Math.min(6,reliefDetail());
@@ -9138,10 +9156,7 @@ function ashborneRidgeFootprint(q,pad=0){
  }
  return false;
 }
-function ashborneRidgeColor(f,winter){
- const rockMix=massifSmooth((f.z-2.8)/11+Math.min(.36,f.slope*.10)),snowMix=massifSmooth((f.z-(winter?12:24))/(winter?13:8)-Math.min(.36,f.slope*.09)),grass=winter?[148,154,133]:[112,132,98],rock=[131,133,130],snow=[211,219,213],shade=.66+.50*f.light+f.variation*2.1;
- return grass.map((v,i)=>Math.max(0,Math.min(255,Math.round(((v+(rock[i]-v)*rockMix)*(1-snowMix)+snow[i]*snowMix)*shade))));
-}
+function ashborneRidgeColor(f,winter){return landscapeStoneColor(f,[130,131,130],winter?[153,160,142]:[110,128,95],winter?10:22,winter?13:9,2.4,12,winter)}
 let ashborneRidgeGrid=null;
 function drawAshborneWesternRidge(){
  const b=ASHBORNE_RIDGE_DRAW_BOUNDS;if(frameBounds&&(frameBounds.x1<b.x0||frameBounds.x0>b.x1||frameBounds.y1<b.y0||frameBounds.y0>b.y1))return;
@@ -9469,30 +9484,63 @@ function islandTreeKind(y,seed,terrain,season){
  if(p>.80)return 'beech';
  return season===2?'autumn':'oak';
 }
-function reliefTree(g,seed,snow,kind='pine'){
+function reliefTree(g,seed,snow,kind='pine',grove=false){
  seed=Math.abs(Math.floor(seed))%11;
  let paint=a=>{modelShadow(a,['oak','willow','cedar','autumn'].includes(kind)?11:kind==='poplar'?4:6,3.5);let h=17+(seed%7)*1.4,bare=kind==='bareoak'||kind==='barebirch',birch=kind==='birch'||kind==='barebirch';
  if(bare){a.save();let stem=birch?'#c4c7b9':'#685644',lit=birch?'#e1e2d3':'#a18a70';function branch(x,y,X,Y,w,depth,k){a.strokeStyle=stem;a.lineCap='round';a.lineWidth=w;a.beginPath();a.moveTo(x,y);a.lineTo(X,Y);a.stroke();if(w>1.2){a.strokeStyle=lit;a.lineWidth=w*.28;a.beginPath();a.moveTo(x-.4,y);a.lineTo(X-.4,Y);a.stroke()}if(depth>0){let dx=X-x,dy=Y-y;for(let j of [-1,1]){let angle=j*(.37+jx(seed+k,7714+j)*.45),cs=Math.cos(angle),sn=Math.sin(angle),l=.66+jx(seed+k,7716+j)*.17;branch(X,Y,X+(dx*cs-dy*sn)*l,Y+(dx*sn+dy*cs)*l,w*.61,depth-1,k*3+j+3)}}}branch(0,0,1,-h*.58,birch?1.9:3.2,3,1);branch(0,-h*.36,-h*.37,-h*.67,birch?1.3:2.1,2,7);branch(0,-h*.42,h*.34,-h*.72,1.8,2,13);if(birch){a.strokeStyle='#535b54';a.lineWidth=.8;for(let y=-2;y>-h*.55;y-=3){a.beginPath();a.moveTo(-.8,y);a.lineTo(.8,y-.4);a.stroke()}}a.restore();return}
- let v=seed%13,wide=.86+.28*jx(v,841),tint=jx(v,812)*.16;
- campaignSolid(a,({cone,box})=>{
- let trunk=birch?'#c1c7bb':'#71543e';cone(0,0,0,birch?.86:kind==='oak'?1.88:1.27,h*.76,trunk,7,.68);
- if(kind==='pine'||kind==='fir'||kind==='cedar'){
-  let fir=kind==='fir',cedar=kind==='cedar',n=cedar?3:fir?5:3;
-  let pal=snow?['#49665d','#638474','#8fa69a','#bacbc2','#e3e8de']:cedar?['#355449','#496a55','#738952']:['#264739','#345c40','#476f49','#588254','#719460'];
-  for(let k=0;k<n;k++){let u=k/n,r=(cedar?10:fir?5.25:7.6)*wide*(1-u*.80),z=cedar?h*(.38+k*.16):2+h*u*.92;
-   cone(cedar?Math.sin(v+k)*1.6:0,0,z,r,h*(cedar?.24:fir?.39:.55),castleMix(pal[k],snow?'#ebede0':'#abb449',tint),fir?8:7,cedar&&k<2?r*.31:0)}
-  return
+ // Distinct old growth and saplings, within the existing conservative scenery footprint.
+ let v=seed%13,age=jx(v,841),wide=.78+.33*age+(grove?.10:0),tint=jx(v,812)*.13,
+  hh=h*(.70+.42*age),rnd=k=>jx(seed*173+k,7733),conifer=['pine','fir','cedar'].includes(kind);
+ function pathLobe(x,y,rx,ry,k){
+  let pts=[],N=14;for(let j=0;j<N;j++){let a=j*Math.PI*2/N,r=.83+rnd(k*17+j)*.25;pts.push([x+Math.cos(a)*rx*r,y+Math.sin(a)*ry*r])}
+  a.beginPath();let prev=pts[N-1],first=pts[0];a.moveTo((prev[0]+first[0])*.5,(prev[1]+first[1])*.5);
+  for(let j=0;j<N;j++){let p=pts[j],q=pts[(j+1)%N];a.quadraticCurveTo(p[0],p[1],(p[0]+q[0])*.5,(p[1]+q[1])*.5)}a.closePath();
  }
- const willow=kind==='willow',poplar=kind==='poplar',oak=kind==='oak'||kind==='autumn';
- let pal=(snow?['#75877d','#a5b39e','#c9d4c1']:kind==='autumn'?['#8d542e','#b8853d','#d8b362']:birch?['#597c4a','#83a358','#b0bd75']:kind==='beech'?['#496447','#708d56','#9ba768']:willow?['#4f693d','#77894c','#a0ad62']:poplar?['#41673c','#77924b','#a2b45c']:['#325c3c','#537b48','#85a166']).map(c=>castleMix(c,'#d7b161',tint));
- if(poplar){cone(0,0,h*.18,1.65,h*.32, pal[0],8,4*wide);cone(0,0,h*.50,4*wide,h*.46,pal[1],8,3*wide);cone(0,0,h*.96,3*wide,h*.38,pal[2],8);return}
- let count=oak?7:willow?8:birch?4:5;
- for(let k=0;k<count;k++){let ang=k*2.39996+v,rad=k===0?0:(oak?5:willow?5.8:birch?2.6:3.2)*wide,x=Math.cos(ang)*rad,y=Math.sin(ang)*rad,z=h*(willow?.34:oak?.36:.44)+jx(v,k+23)*3+(k===0?3:0),w=(oak?5.2:birch?3.1:4.2)*wide*(.83+.27*jx(v,k+31)),rise=h*(birch?.65:oak?.47:.51);
-  cone(x,y,z,w*.77,rise*.31,pal[0],7,w*1.1);cone(x,y,z+rise*.31,w*1.1,rise*.42,pal[1],7,w*.71);cone(x,y,z+rise*.73,w*.71,rise*.27,pal[2],7);
-  if(willow&&k>0)cone(x*1.28,y*1.28,2+jx(v,k+60)*3,.58,z+rise*.45-2-jx(v,k+60)*3,pal[k%2],6,2.55)
+ if(grove){for(let j of [-1,1]){let x=j*(3.4+rnd(8+j)*.8),y=-1.2-rnd(20+j)*1.7,r=1.6+rnd(31+j)*.75;pathLobe(x,y,r,r*.76,350+j);a.fillStyle=snow?'#8da48b':'#42653b';a.fill();pathLobe(x-r*.27,y-r*.25,r*.57,r*.48,367+j);a.fillStyle=snow?'#bbcab2':'#789458';a.fill()}}
+ let stem=birch?'#c0c1b6':'#6d543d',lit=birch?'#e1dfd2':'#a58e65',tw=birch?.67:conifer?.97:1.40,lean=(rnd(16)-.5)*2.0;
+ a.beginPath();a.moveTo(-tw,0);a.quadraticCurveTo(-tw*.65,-hh*.45,lean-.28,-hh*.85);a.lineTo(lean+.28,-hh*.85);a.quadraticCurveTo(tw*.70,-hh*.45,tw,0);a.closePath();a.fillStyle=stem;a.fill();
+ a.strokeStyle=lit;a.lineWidth=tw*.43;a.lineCap='round';a.beginPath();a.moveTo(-tw*.55,-.3);a.quadraticCurveTo(-tw*.4,-hh*.36,lean-.24,-hh*.67);a.stroke();
+ if(conifer){
+  let fir=kind==='fir',cedar=kind==='cedar',layers=cedar?4:fir?7:5,
+   bottom=hh*.18,height=Math.min(hh*(cedar?1.10:1.30),((cedar?31.5:36.5)-bottom)/1.12),full=Math.min(cedar?10.6:8.25,(cedar?9.1:fir?5.6:7.4)*wide);
+  let base=snow?'#456256':cedar?'#314c36':'#203e2c',middle=snow?'#718e78':cedar?'#557448':'#3d663d',light=snow?'#b6c8b0':cedar?'#7d965f':'#698c50';
+  for(let k=0;k<layers;k++){
+   let u=k/(layers-1),r=full*(1-u*.77),cy=-bottom-u*height*.74,top=cy-height*(cedar?.30:.38),cx=lean*(.3+u*.7)+(rnd(k+60)-.5)*r*.15;
+   // Jagged drooping boughs, lower shade and uneven outer silhouette, not stacked solid cones.
+   a.beginPath();a.moveTo(cx,top);
+   for(let j=1;j<=6;j++){let t=j/6;let yy=top+(cy-top)*t,rip=(j%2?.80:1.04)*(1+(rnd(k*31+j)-.5)*.20);a.lineTo(cx-r*t*rip,yy+(j%2?.30:.02)*r)}
+   for(let j=0;j<=6;j++){let t=j/6;a.lineTo(cx-r+r*2*t,cy+Math.sin(t*Math.PI)*r*.22+(j%2?.17:-.02)*r)}
+   for(let j=6;j>=1;j--){let t=j/6,yy=top+(cy-top)*t;a.lineTo(cx+r*t*(j%2?.79:1.02),yy+(j%2?.26:0)*r)}
+   a.closePath();let g=a.createLinearGradient(cx-r,top,cx+r,cy);g.addColorStop(0,light);g.addColorStop(.40,middle);g.addColorStop(1,base);a.fillStyle=g;a.fill();
+   // Needle bundles and snow clinging to upper surfaces. Bounded count per cached sprite.
+   a.lineCap='round';for(let j=0;j<7;j++){let t=.28+j*.10,yy=top+(cy-top)*t,len=r*t*(.39+rnd(k*19+j+221)*.36),x=cx+(j%2===0?-1:1)*r*t*.12;
+    a.strokeStyle=snow&&rnd(k*51+j+41)>.35?'#dce5d6ae':j%2?'#2444307a':'#a1b16a75';a.lineWidth=snow?.62:.34;
+    a.beginPath();a.moveTo(x,yy);a.quadraticCurveTo(x-len*.52,yy+len*.09,x-len,yy+len*.32);a.stroke();
+   }
+  }
+ }else{
+  let willow=kind==='willow',poplar=kind==='poplar',oak=kind==='oak'||kind==='autumn',count=poplar?6:(oak?9:willow?9:7)+(grove?1:0);
+  let pal=snow?['#526b5b','#8da38b','#c1d0b8']:kind==='autumn'?['#68482c','#a7843d','#d8ad57']:birch?['#365636','#6b8848','#9eb769']:kind==='beech'?['#305134','#5c7d46','#93a35e']:['#294f2f','#577945','#8ea45e'];
+  pal=pal.map(c=>castleMix(c,'#b9a766',tint*.80));let lobes=[];
+  for(let j=0;j<count;j++){let ang=j*2.39996+v,rad=j===0?0:(oak?5.5:willow?5.4:birch?3:3.8)*wide*(.67+rnd(j+50)*.38),
+   x=poplar?(rnd(j+17)-.5)*3.3:Math.cos(ang)*rad+lean*.48,
+   y=poplar?-hh*(.26+j*.105):-hh*(willow?.48:oak?.60:.67)+Math.sin(ang)*rad*.50-(j===0?hh*.22:0)+rnd(j+18)*3,
+   rx=(poplar?3.2:oak?5.1:birch?3.2:4.3)*wide*(.84+rnd(j+10)*.35)*(.94+.19*age)*(grove?1.055:1),ry=rx*(poplar?1.46:birch?1.16:.91);
+   lobes.push({x,y:Math.max(y,-(birch||poplar?36.5:31.5)+ry),rx,ry,j})
+  }
+  // Paint the far canopy, trunk branches and near lobes in sorted order.
+  lobes.sort((b,c)=>b.y-c.y||b.x-c.x);
+  for(let q of lobes){let {x,y,rx,ry,j}=q;
+   a.strokeStyle=stem;a.lineWidth=tw*.60;a.beginPath();a.moveTo(lean*.4,-hh*.26);a.quadraticCurveTo(x*.35,-hh*.55,x,y+ry*.43);a.stroke();
+  }
+  for(let {x,y,rx,ry,j} of lobes){
+   pathLobe(x,y,rx,ry,j+10);let g=a.createRadialGradient(x-rx*.38,y-ry*.42,.15,x,y,Math.max(rx,ry)*1.22);g.addColorStop(0,pal[2]);g.addColorStop(.45,pal[1]);g.addColorStop(1,pal[0]);a.fillStyle=g;a.fill();
+   // Smaller leafy masses give the canopy textured rounded depth and coherent light.
+   for(let k=0;k<4;k++){let ax=x+(rnd(j*31+k+18)-.5)*rx*1.15,ay=y+(rnd(j*31+k+61)-.50)*ry*.93,r=rx*(.19+rnd(j*17+k+111)*.18);pathLobe(ax,ay,r,r*.72, j*5+k+202);a.fillStyle=k<2?pal[1]+'9a':pal[2]+'73';a.fill()}
+   if(willow){a.strokeStyle=pal[0]+'80';a.lineWidth=.49;for(let k=0;k<3;k++){let xx=x+(k-1)*rx*.42;a.beginPath();a.moveTo(xx,y);a.quadraticCurveTo(xx-rx*.24,y+ry*.8,xx+.4,y+ry*1.75);a.stroke()}}
+  }
  }
- })};
- cachedModel(g,'climateTree4:'+kind+':'+seed+':'+snow,62,80,31,55,paint)
+ }; cachedModel(g,'landscapeTree6:'+kind+':'+seed+':'+snow+':'+(grove&&!kind.startsWith('bare')?1:0),62,80,31,55,paint)
 }
 
 // Area objects are fitted into their province before rendering: no cut-off canopies.
@@ -9550,7 +9598,7 @@ function reliefWoodlands(onlyVisible=false,ashborneOnly=false){
  if(reserved.some(a=>((center.x-a.x)/(rx+a.r))**2+((center.y-a.y)/(ry+a.r))**2<1)||Math.min(roadGap(center),roadGap(q))<rx*.88+.4||Math.min(sceneWaterDistance(i,center),sceneWaterDistance(i,q))<rx+.35||trees.some(a=>Math.hypot(center.x-a.cx,center.y-a.cy)<(r+a.r)*(wood?.36:.55)))continue;
  trees.push({x:q.x,y:q.y,z,seed,kind,cx:center.x,cy:center.y,r});break}}
  trees.sort((a,b)=>a.y-b.y);if(woodlandLayoutCache.size>1800)woodlandLayoutCache.clear();woodlandLayoutCache.set(key,trees)}
- ctx.save();pathProvince(geom.polys[i]);ctx.clip();for(let t of trees){let r=t.r*.95,g=ctx.createRadialGradient(t.x,t.y,0,t.x,t.y,r);g.addColorStop(0,'#344d3445');g.addColorStop(1,'#344d3400');ctx.fillStyle=g;ctx.fillRect(t.x-r,t.y-r,r*2,r*2)}for(let t of trees){ctx.save();ctx.translate(t.x,t.y);ctx.scale(t.z,t.z);reliefTree(ctx,t.seed,season===3||cold,t.kind);ctx.restore()}ctx.restore()
+ ctx.save();pathProvince(geom.polys[i]);ctx.clip();for(let t of trees){let r=t.r*.95,g=ctx.createRadialGradient(t.x,t.y,0,t.x,t.y,r);g.addColorStop(0,'#344d3445');g.addColorStop(1,'#344d3400');ctx.fillStyle=g;ctx.fillRect(t.x-r,t.y-r,r*2,r*2)}for(let t of trees){ctx.save();ctx.translate(t.x,t.y);ctx.scale(t.z,t.z);reliefTree(ctx,t.seed,season===3||cold,t.kind,wood);ctx.restore()}ctx.restore()
  }}
 
 function reliefSoldier(g,owner,type){let pal=armorPalettes[owner],armor=pal[0],trim=pal[2],cloth=colors[owner];cachedModel(g,'soldier:'+owner+':'+type+(metalMapFlag(owner)?':metalCrest':''),54,72,27,59,a=>{modelShadow(a,type===3?12:6,3);campaignSolid(a,({box,cone})=>{let z=0;if(type===3){for(let x of [-7,7])for(let y of [-3,3])box(x,y,0,2.5,2.5,8,'#574231');box(0,0,7,18,8,7,'#85664a');box(8,-1,12,5,6,8,'#85664a');box(11,-1,17,6,5,4,'#a0825c');box(-1,0,14,7,8,2,cloth);z=14}for(let x of [-2,2])box(x,0,z,3,3,7,'#4b4844');box(0,0,z+7,8,5,7,cloth);box(0,0,z+10,owner===0?10:8,6,6,armor);for(let x of [-5,5])box(x,0,z+10,3,3,5,armor);box(0,0,z+16,5,5,4,'#c7a483');let helm=(realmArt[islandArtHouse(owner)]||realmArt[10]).helm;if(helm==='great'){box(0,0,z+18,6.3,5.8,5,armor);box(0,3,z+20.5,4.5,.4,.7,'#222a30')}else if(helm==='crest'){cone(0,0,z+19,3.7,3,trim,7,1.2);box(0,0,z+22,1.2,5,3,cloth)}else if(helm==='hood'){cone(0,0,z+17,4,5,cloth,6)}else{cone(0,0,z+19,3.7,4,trim,7,1.2);box(0,3,z+18,.9,.6,3,armor)}if(type===6){box(6,1,z+5,1.2,1.2,17,'#76533b');box(6,1,z+24,5,5,6,armor);box(6,1,z+24,7,2,4,trim);box(6,1,z+24,2,7,4,trim)}else if(type===1||type===3||type===5){box(6,1,z+5,1,1,22,'#987653');cone(6,1,z+27,1.8,4,trim,4);if(type===5)box(8,1,z+23,5,1,5,armor)}else if(type===2){box(6,1,z+8,1.5,2,12,'#a5824c');box(8,1,z+13,2,1,2,trim)}else if(type===4){box(6,1,z+5,1.5,1.5,20,'#9d8559');cone(6,1,z+25,2.4,3,'#a6cbe0',6)}else{if(owner===0||owner===9){box(-6,3,z+7,7,2,9,cloth);if(!metalMapFlag(owner))box(-6,4,z+9,1.4,1,5,trim)}else{cone(-6,3,z+8,3.7,2,cloth,8,3.7);if(!metalMapFlag(owner))box(-6,4,z+9,2,1,2,trim)}}});if(type===0&&metalMapFlag(owner))drawMetalMini(a,-6+4.1*.34,4.1*.56-11.1,5.7)})}
