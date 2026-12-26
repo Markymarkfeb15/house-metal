@@ -145,6 +145,61 @@ export function checkTroopVet(j,name,bytes,tri,bin){
  // If anything else changed, leave the prior full checks in force as well.
  return {bad,bytes:bad.length?bytes:base.bytes,tri:bad.length?tri:base.tri};
 }
+// Rank ticket 3: the fifteen fixed-colour special units measured before any Vet parts
+// at ba193a0. These independently preserve the whole original mesh, animation, skin and colour.
+export const SPECIAL_VET_BASE=Object.freeze({
+ "ashborne":{"bytes":410680,"tri":33142,"counts":{"nodes":154,"meshes":118,"materials":23,"accessors":397,"bufferViews":266},"bin":245436,"buffer":245436,"jsonHash":"7f7013309c1742720d3c9d7c7e87355d690d89bb30842580886ba0a4c4842f9e","binHash":"acaf8bdecb7e24eff2a11e51582bdbc8bd1ad41ff6d63ace99be386b97a7e04d"},
+ "char":{"bytes":431636,"tri":29768,"counts":{"nodes":100,"meshes":70,"materials":25,"accessors":416,"bufferViews":272},"bin":278472,"buffer":278472,"jsonHash":"cecb2751f696bd025d0c0fdfc2b1ac0ecf523c3298cad16e575628bc49794239","binHash":"cda25740fb1820d402fe1c02bc5ccf9dff4545dbf02b18fa2cd1832d9e923d89"},
+ "crimson":{"bytes":965408,"tri":100142,"counts":{"nodes":191,"meshes":140,"materials":41,"accessors":619,"bufferViews":324},"bin":737900,"buffer":737900,"jsonHash":"2d46369714e00cb1932f73a302103131f2e9ffc6556c9eec9d02ed029b39e491","binHash":"f45a055c0c5b271a9861791007f374ac5574fb7c63b12cecb9c30dcb95bdab75"},
+ "crown":{"bytes":510740,"tri":41775,"counts":{"nodes":142,"meshes":98,"materials":22,"accessors":348,"bufferViews":223},"bin":367552,"buffer":367552,"jsonHash":"d89c15520decea53274da1cb703b38a7be0b31385bec7fdf54421cd6fe3a4051","binHash":"6e1a0e6cb1c37f308c3e68fb375a0384b6ca470975b7ced4e5af8c6877070560"},
+ "dragon":{"bytes":493352,"tri":36694,"counts":{"nodes":112,"meshes":83,"materials":23,"accessors":380,"bufferViews":264},"bin":346364,"buffer":346362,"jsonHash":"ce7fb39f4c59b671361002af1838d1a5bf4a75fc9879c8e6902dec94a5a87f88","binHash":"56d19a9a28686f2061387bbbafe1bd1fedc42d52a77b78fffdba4783d573a804"},
+ "frost":{"bytes":723428,"tri":79548,"counts":{"nodes":139,"meshes":103,"materials":27,"accessors":367,"bufferViews":238},"bin":572548,"buffer":572548,"jsonHash":"708829ec77cce7a4032f955f9981ddd7a8fa7b6cab42d039c36fc6a70a18a030","binHash":"4180b2bb8f020f1e96da675a09a785fa3e2c08b26bd0f1bbeceecbfb254563c9"},
+ "metal":{"bytes":763048,"tri":75172,"counts":{"nodes":111,"meshes":82,"materials":24,"accessors":460,"bufferViews":307},"bin":593212,"buffer":593212,"jsonHash":"43a90b0f4664413e7d0f18244fa8936e42e2c030d2bee7d2fe372ca345925acc","binHash":"07700aebfe48bc1b7318f70a01bf540f94f8a7774e26718210400dbc19c259a3"},
+ "moon":{"bytes":428356,"tri":28224,"counts":{"nodes":108,"meshes":79,"materials":22,"accessors":363,"bufferViews":252},"bin":287692,"buffer":287690,"jsonHash":"da9675b737bcf2474d6fef404fc855d47715a6d296c3adea5603810a4bb3100c","binHash":"80cf3b074a40134f57befe9c33826623fab2aee401af969d5ea281b500b1c16f"},
+ "raven":{"bytes":376128,"tri":23993,"counts":{"nodes":103,"meshes":74,"materials":24,"accessors":358,"bufferViews":248},"bin":237524,"buffer":237524,"jsonHash":"05576f10d02a86439f7edda325e04db74d0edf1d4fa2a423a0ea8723ab4a414a","binHash":"b773dd82a1cf174f9cb2dd1cfcfa00947b49759456ac96d99a49283a2924d70c"},
+ "shade":{"bytes":326388,"tri":23104,"counts":{"nodes":81,"meshes":48,"materials":24,"accessors":353,"bufferViews":207},"bin":201492,"buffer":201492,"jsonHash":"864ec8225ceaf4b16148a00df4a7f588586a6ef8296b4f88be17bac483080e99","binHash":"bd7511a40f10b0229039ef5c20a4a98c02fc773ee1139b1e750d7f89d494feca"},
+ "stone":{"bytes":390796,"tri":22490,"counts":{"nodes":113,"meshes":84,"materials":25,"accessors":362,"bufferViews":251},"bin":248300,"buffer":248298,"jsonHash":"cd5a65e8f828497acd9acc05af559649f40b79fe387d5315e69a6990cdaca53b","binHash":"35b9317e5bf0fb0eb5b536da338cff6bad253820d29ad5a01d7b08d4602ef901"},
+ "sun":{"bytes":1045564,"tri":97826,"counts":{"nodes":237,"meshes":182,"materials":40,"accessors":743,"bufferViews":425},"bin":765592,"buffer":765592,"jsonHash":"475d437850d84eac635406308db9275eaa6df61b11b54e350478a17c908d4601","binHash":"008e7f7e3c77b736a682dcdf4c39491e945e1a163c2af3f0b31ed28bdc81b79e"},
+ "thorn":{"bytes":381184,"tri":23392,"counts":{"nodes":109,"meshes":80,"materials":24,"accessors":372,"bufferViews":259},"bin":237564,"buffer":237562,"jsonHash":"ad1e27fec8f119a2acccd444b0ac02e086b858d389d28fe88bf5a9568a6c2c59","binHash":"85b3f798041d5ad40ce9c1191326e8462b187c458944ce9ecd25c399b02ecb7c"},
+ "vein":{"bytes":422912,"tri":27658,"counts":{"nodes":114,"meshes":85,"materials":22,"accessors":382,"bufferViews":269},"bin":273820,"buffer":273818,"jsonHash":"1f23d0257cc9e658726e34e24194963ee3e3a356aedc3d9d093947896cd63558","binHash":"988d601903cd75037755d951e48cd286b2f0e53a2c8c240f4d9a5063c44dc3a6"},
+ "wolf":{"bytes":655740,"tri":60574,"counts":{"nodes":94,"meshes":65,"materials":32,"accessors":407,"bufferViews":258},"bin":507632,"buffer":507632,"jsonHash":"c5630691aad6075cd795e18c276a068b671de2dd282d228528e90a0b526d0790","binHash":"ae463fa455f032d840e119026fa3af5c515cd5a595f7c40e98b17adab0eb40f6"},
+});
+export function checkSpecialVet(j,name,bytes,tri,bin){
+ const base=SPECIAL_VET_BASE[name],nodes=j.nodes||[];
+ if(!base)return [];
+ const bad=[],hash=b=>createHash('sha256').update(b).digest('hex'),count=base.counts.nodes,original=JSON.parse(JSON.stringify(j)),added=nodes.filter(n=>/^Vet /.test(n.name||''));
+ if(!added.length)bad.push('named house unit armor missing all Vet parts');
+ if(bytes-base.bytes>150000)bad.push('named house unit armor adds '+(bytes-base.bytes)+' bytes (limit 150000)');
+ if(tri-base.tri>4000)bad.push('named house unit armor adds '+(tri-base.tri)+' triangles (limit 4000)');
+ if(bytes<base.bytes||tri<base.tri)bad.push('named house unit armor cannot remove existing data');
+ for(let k of Object.keys(base.counts)){if((j[k]||[]).length<base.counts[k])bad.push('named house unit armor removed original '+k);original[k]=(original[k]||[]).slice(0,base.counts[k])}
+ for(let n of original.nodes)if(n.children){n.children=n.children.filter(i=>i<count);if(!n.children.length)delete n.children}
+ original.buffers[0].byteLength=base.buffer;
+ if(hash(JSON.stringify(original))!==base.jsonHash||bin.length<base.bin||hash(bin.subarray(0,base.bin))!==base.binHash)bad.push('named house unit armor changed original model data instead of appending');
+ if((j.materials||[]).some(m=>/^House/.test(m.name||'')))bad.push('named house units keep their own fixed colours, not House tint materials');
+ let reachable=new Set(),visit=i=>{if(reachable.has(i)||!nodes[i])return;reachable.add(i);for(let c of nodes[i].children||[])visit(c)};for(let i of j.scenes?.[j.scene??0]?.nodes||[])visit(i);
+ const parents=new Map(nodes.flatMap((n,i)=>(n.children||[]).map(c=>[c,i])));let seen=[],newTri=0;
+ for(let i=count;i<nodes.length;i++){
+  let n=nodes[i],m=/^Vet (.+)$/.exec(n.name||'');
+  if(!m||!reachable.has(i))bad.push('every added house armor node must be a reachable Vet part: '+n.name);
+  if(!m)continue;
+  let at=i,anc=new Set();while(parents.has(at)&&!anc.has(at)){anc.add(at);at=parents.get(at);if(nodes[at]?.name==='Head')bad.push('named armor cannot attach to the head: '+n.name)}
+  if(n.mesh==null)continue;
+  if(n.mesh<base.counts.meshes)bad.push('named armor cannot relabel an original mesh: '+n.name);
+  const ps=j.meshes?.[n.mesh]?.primitives||[],t=ps.reduce((v,p)=>v+(j.accessors[p.indices??p.attributes?.POSITION]?.count||0)/3,0);newTri+=t;
+  if(!t)bad.push('empty named armor part: '+n.name);seen.push({label:m[1],ps});
+ }
+ if(added.length!==nodes.length-count||newTri!==tri-base.tri)bad.push('named house unit armor growth must consist entirely of new Vet meshes');
+ const has=re=>seen.some(x=>re.test(x.label));
+ if(!has(/pauldron|shoulder|mantle/i))bad.push('Vet needs gilded shoulders or mantle');
+ if(!has(/collar|gorget/i))bad.push('Vet needs gilded collar');
+ if(!has(/laurel/i))bad.push('Vet needs chest laurel');
+ if(!has(/bracer/i)||!has(/buckle/i))bad.push('Vet needs gilded bracers and buckle');
+ const cape=seen.filter(x=>/cape|cloak/i.test(x.label)).flatMap(x=>x.ps).map(p=>j.materials?.[p.material]?.name||'');
+ if(!cape.length||!cape.some(x=>/gold|hem|gilt/i.test(x)))bad.push('Vet needs fixed-colour cape or gilt hem overlay on an existing cloak');
+ if(['crimson','sun'].includes(name)&&!has(/saddlecloth|caparison|saddle.*fringe/i))bad.push('mounted Vet needs gilded saddlecloth fringe');
+ return bad;
+}
 function imageSize(b){if(b.toString('latin1',1,4)==='PNG')return [b.readUInt32BE(16),b.readUInt32BE(20)];
  if(b.toString('latin1',8,12)==='WEBP'){let k=b.toString('latin1',12,16);if(k==='VP8X')return [1+b.readUIntLE(24,3),1+b.readUIntLE(27,3)];if(k==='VP8 ')return [b.readUInt16LE(26)&16383,b.readUInt16LE(28)&16383];if(k==='VP8L'){let v=b.readUInt32LE(21);return [1+(v&16383),1+(v>>14&16383)]}}
  if(b[0]===255&&b[1]===216)for(let i=2;i<b.length-9;){if(b[i]!==255){i++;continue}let m=b[i+1];if(m>=192&&m<=207&&![196,200,204].includes(m))return [b.readUInt16BE(i+7),b.readUInt16BE(i+5)];i+=2+b.readUInt16BE(i+2)}return null}
@@ -319,6 +374,7 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   if((j.nodes||[]).some(n=>n.mesh!=null&&(/^(?:Tier|Gear|NoGear|Weapon)/i.test(n.name||'')||/\b(?:sword|shield|helmet|armor|armour|dagger|spear|mace|warhammer|scabbard|breastplate|pauldron|gauntlet)\b/i.test(n.name||''))))bad.push('folk must not carry arms or wear armor');
  }
  if(group==='troops'){const vet=checkTroopVet(j,name,b.length,tri,bin);bad.push(...vet.bad,...checkTroopGear(j,name,vet.bytes,vet.tri),...checkTroopHeads(j,name,vet.bytes,vet.tri));}
+ if(group==='special')bad.push(...checkSpecialVet(j,name,b.length,tri,bin));
  if(captive){
   if(!(j.materials||[]).some(m=>/^HouseCloth/.test(m.name||'')))bad.push('the coat needs HouseCloth');
   if((j.nodes||[]).some(n=>/^Tier|weapon|shield/i.test(n.name||'')&&n.mesh!=null))bad.push('a captive must not have armor tiers, a weapon or shield');

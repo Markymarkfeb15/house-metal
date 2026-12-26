@@ -5552,6 +5552,26 @@ check('named troop armor models',async()=>{
  }
  return rows.join(', ')+'; exact original data, independent limits and negative controls';
 });
+// Rank ticket 3: special units are fixed-colour, add-only named variants.
+check('named house unit armor models',async()=>{
+ const {checkModel,checkSpecialVet,SPECIAL_VET_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/special'),rows=[];
+ expect(Object.keys(SPECIAL_VET_BASE).length===15,'expected all fifteen house unit baselines');
+ for(const [name,base] of Object.entries(SPECIAL_VET_BASE)){
+  const f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),n=b.readUInt32LE(12),j=JSON.parse(b.toString('utf8',20,20+n)),bin=b.subarray(28+n),tri=j.nodes.reduce((v,o)=>v+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  expect(j.nodes.some(x=>/^Vet /.test(x.name||'')),name+' is missing the named armor');
+  const bad=checkSpecialVet(j,name,b.length,tri,bin);expect(!bad.length,name+': '+bad.join(' | '));expect(!checkModel(f).length,name+' failed full checker');
+  let changed=structuredClone(j);changed.nodes[0].name+=' changed';expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('changed original')),name+' accepts changed source model');
+  changed=structuredClone(j);changed.nodes.forEach(x=>{if(/^Vet .*collar|^Vet .*gorget/.test(x.name||''))x.name=x.name.replace(/^Vet /,'Vet ornamental ')});for(let x of changed.nodes)if(/^Vet .*collar|^Vet .*gorget/.test(x.name||''))x.name='Vet ornament';
+  expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('needs gilded collar')),name+' accepts missing collar');
+  changed=structuredClone(j);changed.nodes.forEach(x=>{if(/^Vet /.test(x.name||''))x.name=x.name.replace(/^Vet /,'Ornament ')});expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('missing all Vet')),name+' accepts missing overlay');
+  changed=structuredClone(j);changed.materials[changed.materials.length-1].name='HouseCape';expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('fixed colours')),name+' accepts tint material');
+  expect(checkSpecialVet(j,name,base.bytes+150001,tri,bin).some(x=>x.includes('bytes')),name+' accepts excess bytes');
+  expect(checkSpecialVet(j,name,b.length,base.tri+4001,bin).some(x=>x.includes('triangles')),name+' accepts excess triangles');
+  const corrupt=Buffer.from(bin);corrupt[0]^=1;expect(checkSpecialVet(j,name,b.length,tri,corrupt).some(x=>x.includes('changed original')),name+' accepts changed original compressed bytes');
+  rows.push(name+' +'+(b.length-base.bytes)+' B / +'+(tri-base.tri)+' tris');
+ }
+ return rows.join(', ')+'; exact original fixed-colour data and negative controls';
+});
 // House art, tickets 12, 14 and 16: scenery, siege engines, castles, towns, outlaws and officers.
 check('still pictures', async () => {
   const dir=path.join(root,'assets/battle3d/still'),box={},bad=[],q=(ok,msg)=>{if(!ok&&bad.length<12)bad.push(msg)};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
