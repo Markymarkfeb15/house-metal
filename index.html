@@ -2096,10 +2096,10 @@ function soldierArmor(owner){return ARMORY_DEFENSE[armoryLevel(owner)]}
 // Troop gear (GEAR_AND_DEFENSES.md). Every troop type has two pieces and carries one of them, for the whole house. The best Armory says how many types may have gear; those
 // armed last put theirs away while it is lower. S.gear[house]={order:[types as they were armed],have:{type:key},due:[{type,key}]}; a house without it has no gear. RT_GEAR holds what each does in battle.
 const TROOP_GEAR=[
- [{key:'tower',name:'Tower shields',text:'Arrows and bolts do half damage to them. They walk a little slower.'},{key:'great',name:'Greatswords',text:'Hit a fifth harder. Without a shield, arrows hurt them more.'}],
+ [{key:'tower',name:'Tower shields',text:'Arrows and bolts do half damage to them, blows a little less. They walk a little slower.'},{key:'great',name:'Greatswords',text:'Hit a fifth harder. Without a shield, arrows hurt them more.'}],
  [{key:'barbed',name:'Barbed spears',text:'Whoever they wound bleeds for four seconds.'},{key:'pike',name:'Long pikes',text:'Reach farther: they strike first, and over a friend\u2019s shoulder.'}],
  [{key:'fire',name:'Fire arrows',text:'Set enemies, rams and siege towers on fire. Not in rain or snow.'},{key:'bodkin',name:'Bodkin arrows',text:'Hit a little harder and go through half of the target\u2019s armor.'}],
- [{key:'lance',name:'War lances',text:'The first blow after a gallop hits much harder.'},{key:'barding',name:'Horse armor',text:'A third less damage from arrows and spears. A little slower.'}],
+ [{key:'lance',name:'War lances',text:'The first blow after a gallop hits much harder.'},{key:'barding',name:'Horse armor',text:'A third less damage from arrows and spears, a little less from other blows. A little slower.'}],
  [{key:'storm',name:'Storm staffs',text:'Their bolt leaps on to a second enemy close by.'},{key:'ward',name:'Ward stones',text:'Friends close by take a fifth less damage from arrows and magic.'}],
  [{key:'throw',name:'Throwing axes',text:'Throw an axe on the way in, and again every few seconds.'},{key:'sweep',name:'Great axes',text:'Every swing also hits a second enemy beside the first.'}],
  [{key:'breach',name:'Breaching hammers',text:'Break gates twice as fast, and every blow staggers for a moment.'},{key:'flanged',name:'Flanged maces',text:'Every blow dents armor, so that enemy takes more from everyone.'}]];
@@ -5014,9 +5014,9 @@ function rtSpecialHit(w,a,b,dmg,kind){if(rtSp(a,'slow')&&kind==='shot'&&rtFieldO
  if(a.veiled)a.veiled=false}
 // Troop gear in battle. Tower shields and horse armor stop arrows, ward stones cover whoever stands near, pikes reach farther (rtReach), lances and greatswords hit harder,
 // and a blow with the right gear bleeds, burns, leaps on, sweeps, staggers or dents armor. Every number lives here; a troop without gear is as he always was.
-const RT_GEAR={pace:{tower:.92,barding:.97},tower:.5,great:1.2,bare:1.2,pike:.9,lance:1.35,barding:.67,bodkin:.5,bodkinHit:1.12,bleed:1,bleedFor:4,burn:.6,burnFor:3,wood:4,woodFor:4,leap:4.5,leapHit:.45,ward:.8,wardReach:6,throwFrom:1.5,throwTo:9,throwEvery:8,throwSpeed:20,throwHit:.8,sweep:.4,breach:2,stagger:.35,dent:.05,dents:4};
+const RT_GEAR={blow:.85,pace:{tower:.92,barding:.97},tower:.5,great:1.2,bare:1.2,pike:.9,lance:1.35,barding:.67,bodkin:.5,bodkinHit:1.12,bleed:1,bleedFor:4,burn:.6,burnFor:3,wood:4,woodFor:4,leap:4.5,leapHit:.45,ward:.8,wardReach:6,throwFrom:1.5,throwTo:9,throwEvery:8,throwSpeed:20,throwHit:.8,sweep:.4,breach:2,stagger:.35,dent:.05,dents:4};
 function rtReach(a){return RT_TUNING.reach+(a.gear==='pike'?RT_GEAR.pike:0)}
-function rtGearDamage(a,b){let G=RT_GEAR,f=1+G.dent*(b.dents||0);if(a.gear==='great')f*=G.great;else if(a.gear==='bodkin')f*=G.bodkinHit;else if(a.gear==='lance'&&(a.ran||0)>=RT_TUNING.chargeRun&&b.type!==1)f*=G.lance;if(b.gear==='barding'&&a.type===1)f*=G.barding;return f}
+function rtGearDamage(a,b){let G=RT_GEAR,f=1+G.dent*(b.dents||0);if(a.gear==='great')f*=G.great;else if(a.gear==='bodkin')f*=G.bodkinHit;else if(a.gear==='lance'&&(a.ran||0)>=RT_TUNING.chargeRun&&b.type!==1)f*=G.lance;if(b.gear==='barding'&&a.type===1)f*=G.barding;else if((b.gear==='tower'||b.gear==='barding')&&a.type!==2&&a.type!==4)f*=G.blow;return f}
 function rtGearGuard(w,a,b,dmg,kind){if(kind!=='shot'&&kind!=='bolt'&&kind!=='spark')return dmg;let G=RT_GEAR,magic=kind==='spark'||a?.type===4;if(!magic)dmg*=b.gear==='tower'?G.tower:b.gear==='great'?G.bare:b.gear==='barding'?G.barding:1;if(w.units.some(v=>v.gear==='ward'&&v.side===b.side&&rtFieldOn(v)&&v.state!=='flee'&&Math.hypot(v.x-b.x,v.y-b.y)<=G.wardReach))dmg*=G.ward;return rtR3(dmg)}
 function rtGearDry(w){return w.weather!=='rain'&&w.weather!=='snow'}
 function rtGearHit(w,a,b,dmg,kind){let G=RT_GEAR,on=rtFieldOn(b),sec=1/RT_TICK;
