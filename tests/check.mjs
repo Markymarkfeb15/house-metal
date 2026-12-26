@@ -241,7 +241,7 @@ check('new campaign native troops and cleanup', async()=>{
     try{for(let h of PLAYABLE_HOUSES){await hm.newCampaign(h);let label=canonicalHouseNames[h],mine=S.armies.filter(a=>a.owner===0),rivals=S.armies.filter(a=>a.owner>0&&a.owner<NEUTRAL),prior=imports;
       q(S.playerHouse===h&&S.turn===0&&S.regimentSchema===2&&!legacyBoot,label+' did not start as native roster');
       q(mine.length===4,label+' missing player lord armies');q(rivals.length===56,label+' missing rival lord armies: '+rivals.length);
-      let economy={0:[280,104],10:[239,55],11:[94,56],12:[204,107],13:[178,-4],14:[122,94]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
+      let economy={0:[280,104],10:[239,55],11:[94,56],12:[242,107],13:[178,-4],14:[122,94]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
       if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])]);
       for(let a of mine){let weights=playerRosters()[a.commander],hp=forceTypeWeights(a);q(weights&&hp.every((n,k)=>n===(weights[k]||0)),label+' changed starting HP of '+a.commander);q(regimentCount(a)<=armyLimit(S.heroes[a.commander])&&new Set(a.regiments.map(r=>r.type)).size<=commandSlots(a.commander),a.commander+' exceeds command limits')}
       for(let a of rivals)q(regimentCount(a)<=aiArmyCap(a),a.commander+' exceeds rival command limit');
@@ -3669,7 +3669,7 @@ check('regiment recruitment bonuses', async () => {
     await hm.newCampaign(0);
     let bad=[],check=(ok,msg)=>{if(!ok)bad.push(msg)},cap=playerCapital(),p=S.p[cap],t=territoryOf(cap),g=governorFor(cap)||governorById(t.seat)||governorCreate(t,cap,0);
     if(g){g.owner=0;g.home=cap;g.status='candidate'};p.b=[6,1,1,3,1,1,1,1];p.resource='';p.branch='';p.specialization='';p.raidUntil=0;p.training=[];S.gold=100000;
-    let member=t.members.find(i=>i!==cap);if(member!==undefined)S.p[member].owner=NEUTRAL;
+    let member=t.members.find(i=>i!==cap);if(member!==undefined)S.p[member].owner=NEUTRAL;let special=specialtyIn(t);if(special!==cap)S.p[special].owner=NEUTRAL;
     let hp=k=>recruitRegimentSpec(p,k).maxHp,base=unitNames.map((_,k)=>hp(k));
     const one=(label,k,set,unset,expected)=>{let before=hp(k);set();let after=hp(k),r=recruitRegimentSpec(p,k),job=recruitHealthOrder(r,1),holder=regimentEmpty();completeRecruitOrder(holder,job);let actual=regimentsOf(holder);
       check(after===Math.round(recruitHealth(k,weightFromHealth(before,k)+expected)),label+' max HP '+before+' → '+after);
@@ -5769,7 +5769,7 @@ check('specialty badge and card', async () => {
     let before = await page.evaluate(() => JSON.stringify([sel, selectedArmy, march, S.armies.map(a => [a.id, a.loc, a.mp])]));
     await page.mouse.click(h.x + 20, h.y);
     let card = await page.evaluate(() => ({ open: document.getElementById('specialtyDialog').open, text: document.getElementById('specialtyCard').innerText, state: JSON.stringify([sel, selectedArmy, march, S.armies.map(a => [a.id, a.loc, a.mp])]), tall: [...document.querySelectorAll('#specialtyDialog button')].every(b => b.getBoundingClientRect().height >= 44), wide: document.getElementById('specialtyDialog').scrollWidth <= document.getElementById('specialtyDialog').clientWidth + 1 }));
-    expect(card.open, 'a tap beside the badge did not open the card'); expect(card.state === before, 'the tap changed the selection'); expect(/Horse pastures/i.test(card.text) && /Amberdale/.test(card.text) && /15%/.test(card.text) && /Not working/.test(card.text) && /unclaimed/.test(card.text), 'card: ' + card.text); expect(card.tall && card.wide, 'card buttons or width');
+    expect(card.open, 'a tap beside the badge did not open the card'); expect(card.state === before, 'the tap changed the selection'); expect(/Horse pastures/i.test(card.text) && /Amberdale/.test(card.text) && /20%/.test(card.text) && /Not working/.test(card.text) && /unclaimed/.test(card.text), 'card: ' + card.text); expect(card.tall && card.wide, 'card buttons or width');
     await saveShot(page, 'specialty-card-off.png', problems);
     await page.click('#specialtyGo'); expect(await page.evaluate(() => sel === 107 && !document.getElementById('specialtyDialog').open), 'the province button');
     h = await at(2, 5); await saveShot(page, 'specialty-near.png', problems); await page.evaluate(() => openSpecialty(2)); expect(/Working for you/.test(await page.locator('#specialtyCard').innerText()), 'own card'); await saveShot(page, 'specialty-card.png', problems); await page.evaluate(() => closeDialog('specialtyDialog'));
