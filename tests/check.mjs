@@ -3669,7 +3669,7 @@ check('regiment recruitment bonuses', async () => {
     await hm.newCampaign(0);
     let bad=[],check=(ok,msg)=>{if(!ok)bad.push(msg)},cap=playerCapital(),p=S.p[cap],t=territoryOf(cap),g=governorFor(cap)||governorById(t.seat)||governorCreate(t,cap,0);
     if(g){g.owner=0;g.home=cap;g.status='candidate'};p.b=[6,1,1,3,1,1,1,1];p.resource='';p.branch='';p.specialization='';p.raidUntil=0;p.training=[];S.gold=100000;
-    let member=t.members.find(i=>i!==cap);if(member!==undefined)S.p[member].owner=NEUTRAL;let special=specialtyIn(t);if(special!==cap)S.p[special].owner=NEUTRAL;
+    let member=t.members.find(i=>i!==cap);if(member!==undefined)S.p[member].owner=NEUTRAL;SPECIALTY_RULES.foot=SPECIALTY_RULES.horse=0;/* specialties have their own check */
     let hp=k=>recruitRegimentSpec(p,k).maxHp,base=unitNames.map((_,k)=>hp(k));
     const one=(label,k,set,unset,expected)=>{let before=hp(k);set();let after=hp(k),r=recruitRegimentSpec(p,k),job=recruitHealthOrder(r,1),holder=regimentEmpty();completeRecruitOrder(holder,job);let actual=regimentsOf(holder);
       check(after===Math.round(recruitHealth(k,weightFromHealth(before,k)+expected)),label+' max HP '+before+' → '+after);
