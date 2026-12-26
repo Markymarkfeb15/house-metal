@@ -5256,10 +5256,10 @@ check('campaign 3D Metal and Char lazy residency on mobile', async () => {
   try{
     const supported=await page.evaluate(()=>{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2');if(gl)gl.getExtension('WEBGL_lose_context')?.loseContext();return !!gl});
     const threshold=await page.evaluate(()=>{
-      setZoom(3.49);const low=detailedLordEligible(0,'Mark',false);setZoom(3.5);
+      setZoom(1);const low=detailedLordEligible(0,'Mark',false);setZoom(3.5);
       return {low,high:detailedLordEligible(0,'Mark',false),rival:detailedLordEligible(11,null,null,{name:'Tyler',house:11}),wrong:detailedLordEligible(10,'Tyler',false)||detailedLordEligible(11,'Tavian',false),officer:detailedLordEligible(0,'Mark',true)};
     });
-    expect(!threshold.low&&threshold.high&&threshold.rival&&!threshold.wrong&&!threshold.officer,'identity/350% boundary');
+    expect(threshold.low&&threshold.high&&threshold.rival&&!threshold.wrong&&!threshold.officer,'identity at every zoom');
     if(!supported)return 'WebGL unavailable; identity and fallback only';
     const bounds=d=>d.residentKeys.length<=d.limits.models&&d.modelBytes<=d.limits.modelBytes&&d.stampCount<=d.limits.stamps&&d.stampBytes<=d.limits.stampBytes;
     async function visit(house,name){
@@ -5299,6 +5299,43 @@ check('campaign 3D Metal and Char lazy residency on mobile', async () => {
     await saveShot(page,'campaign-3d-char-mobile.png',problems);
     expect(!problems.length,problems.join(' | '));
     return 'eight real GLBs, native motion, hits, state and toggle; '+after.evictions+' evictions, peak '+(after.peakModelBytes/1048576).toFixed(1)+' MiB models, '+(after.peakStampBytes/1048576).toFixed(1)+' MiB stamps';
+  }finally{await ctx.close()}
+});
+
+check('the same lord figures at every zoom', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const r=await page.evaluate(async()=>{
+      const out={bad:[],sizes:{}},keys=Object.keys(detailedLordManifest),m=hmMapLords,ids=['map-lords','map-lords-far','map-lords-walk'];
+      ids.forEach(mapLordSheet);for(let k=0;k<200&&!ids.every(id=>mapLordSheets.get(id).ready);k++)await hm.wait(50);
+      for(const id of ids){const s=mapLordSheets.get(id);if(!s.ready){out.bad.push(id+' did not load');continue}
+        out.sizes[id]=s.im.naturalWidth+'x'+s.im.naturalHeight;
+        for(const k of keys){const list=id==='map-lords'?[m.pics[k]]:id==='map-lords-far'?[m.far[k]]:m.walks[k];if(!list||!list[0]||id==='map-lords-walk'&&list.length!==8){out.bad.push(k+' missing on '+id);continue}
+          for(const [x,y,w,h] of list)if(x<0||y<0||w<8||h<20||x+w>s.im.naturalWidth||y+h>s.im.naturalHeight)out.bad.push(k+' off '+id)}}
+      // Every named lord on the map, his and the rivals', from the whole map to the closest view: never the old drawing.
+      jumpLord('Mark');draw();const named=S.armies.filter(a=>a.owner===0?!S.heroes[a.commander]?.officer:rivalLordFor(a)),save=JSON.stringify(S);out.named=named.length;
+      for(const z of [1,1.6,2.3,2.4,3,3.49,3.5,5,8,14]){setZoom(z);jumpLord('Mark');campaignLordCache.clear();draw();for(const a of named)campaignLord(ctx,a.owner,a.owner===0?a.commander:null,0,0,0,a.owner===0?a.id:0,false,'',null,a.owner===0?null:rivalLordFor(a));if(campaignLordCache.size)out.bad.push('old figure at '+z*100+'%')}
+      // A march on the zoomed-out map walks with the small pictures and wakes no 3D model, his or a rival's.
+      setZoom(2);closePanel();const loads=()=>detailedLordRenderer?.diagnostics().modelLoads||0,own=named.find(a=>a.commander==='Mark'),foe=named.find(a=>a.owner!==0),drawn=[],real=drawMapLord;out.steps={};
+      const before=loads();for(const a of [own,foe]){const p=markerPoint(a,0),seen=new Set();drawMapLord=(g,key,x,y,s,step=null)=>{if(step!=null)seen.add(step);return real(g,key,x,y,s,step)};
+        for(const dir of [1,-1]){marchAnimation={id:a.id,x:p.x,y:p.y,points:[p,{x:p.x+30*dir,y:p.y}]};draw();for(let k=0;k<5;k++){detailedLordMotion.get(marchAnimation).t-=250;marchAnimation.x+=2*dir;draw()}marchAnimation=null}
+        out.steps[a.commander]=[...seen].sort().join('')}
+      drawMapLord=real;out.loads=loads()-before;
+      // Dusk darkens them like the live model; officers and the switch keep the old drawings.
+      atmosphereMode='dusk';draw();out.dusk=mapLordCuts.size>0;atmosphereMode='day';campaignLordCache.clear();toggleDetailedLords();out.off=campaignLordCache.size>0;toggleDetailedLords();campaignLordCache.clear();draw();out.on=campaignLordCache.size===0;out.same=save===JSON.stringify(S);
+      // The moves left stand inside the number plate, and the garrison count under the castle's name.
+      const words=[],bars=[],rl=label,rc=settlementCaption,rf=CanvasRenderingContext2D.prototype.fillRect;label=(...a)=>{words.push(a);return rl(...a)};settlementCaption=(...a)=>{words.push(a);return rc(...a)};
+      CanvasRenderingContext2D.prototype.fillRect=function(x,y,w,h){const t=this.getTransform();bars.push([String(this.fillStyle),t.e+x*t.a,t.f+y*t.d,w*t.a,h*t.d]);return rf.call(this,x,y,w,h)};
+      sel=named.find(a=>a.commander==='Mark').loc;out.plates=[];
+      for(const z of [1,2.6,5,10]){words.length=bars.length=0;setZoom(z);jumpLord('Mark');draw();let plate=null,pips=0,loose=0;for(const b of bars){if(b[0]==='#101b23')plate=b;else if(b[0]==='#a0ebad'||b[0]==='#52616b'){pips++;if(!plate||b[1]<plate[1]||b[1]+b[3]>plate[1]+plate[3]+.01||b[2]<plate[2]||b[2]+b[4]>plate[2]+plate[4]+.01)loose++}}
+        const g=words.find(w=>/^Garrison \d/.test(w[0])),n=words.find(w=>w[0]===S.p[sel].name);out.plates.push([z,pips,loose]);if(!pips||loose)out.bad.push('moves left outside the plate at '+z*100+'%');if(z>=5&&S.p[sel]&&(!g||!n||g[2]-n[2]<(g[3]+n[3])*.5))out.bad.push('garrison count on the name at '+z*100+'%')}
+      CanvasRenderingContext2D.prototype.fillRect=rf;label=rl;settlementCaption=rc;return out});
+    expect(!r.bad.length,r.bad.slice(0,6).join(' | '));
+    expect(r.named>20,'too few named lords on the map: '+r.named);
+    for(const [who,s] of Object.entries(r.steps))expect(s==='01234567',who+' does not walk both ways when zoomed out: '+s);
+    expect(r.loads===0,'a far march loaded a 3D model');expect(r.dusk&&r.off&&r.on&&r.same,'dusk, switch or save '+JSON.stringify(r));
+    expect(!problems.length,problems.join(' | '));
+    return '60 lords on three sheets ('+Object.values(r.sizes).join(', ')+'), '+r.named+' on the map at ten zooms, walking both ways, plates and garrison count in place';
   }finally{await ctx.close()}
 });
 
