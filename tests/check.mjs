@@ -6734,6 +6734,92 @@ check('signal beacons', async () => {
     await saveShot(page, 'signal-beacons.png', problems); expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return 'the alarm runs over ' + r.chain.join(', ');
   } finally { await ctx.close() }
 });
+check('named veterans: campaign screens', async () => {
+  const seed = {'metal-advisor-v1': JSON.stringify({on:true,skipped:true,featureSeen:{prisoners:true,weather:true,duel:true,goal:true,siege:true,gear:true,'province-land':true}})};
+  let taps=0,shots=0;
+  for (const [width,height] of [[430,900],[390,844]]) {
+    const {ctx,page,problems}=await openGame(seed,{classic:false});await page.setViewportSize({width,height});
+    const bad=[], q=(ok,m)=>{if(!ok)bad.push(width+': '+m)};
+    const shot=async(name)=>{await saveShot(page,'named-veterans-'+width+'-'+name+'.png',problems);shots++};
+    // Genuine pointer: scroll into view, verify 44px and visible hit before clicking.
+    const tap=async(locator,label)=>{
+      await locator.waitFor({state:'visible',timeout:15000});
+      await locator.evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest'}));await page.waitForTimeout(150);
+      let p=await locator.evaluate(e=>{let r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,w:r.width,h:r.height,hit:e.contains(document.elementFromPoint(x,y))}});
+      q(p.w>=44&&p.h>=44&&p.hit,label+' not a reachable 44px target: '+JSON.stringify(p)); if(!p.hit)throw Error(label+' covered');await page.mouse.click(p.x,p.y);taps++;await page.waitForTimeout(150);
+    };
+    const card=(id)=>page.locator('#panel [data-regiment-id="'+id+'"]').first();
+    const named=()=>page.locator('#drawerExtra .royalTile').filter({hasText:'Named veterans'});
+    const roll=async()=>{await page.evaluate(()=>openRealmMenu());await tap(named(),'Named veterans council tile')};
+    try{
+      let fixture=await page.evaluate(async()=>{
+        await hm.newCampaign(0);clearInterval(worldTimer);
+        document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.gold=5000;S.food=5000;
+        for(let h=1;h<NEUTRAL;h++){S.relations[h]='Alliance';S.pacts[h]=0}
+        let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),p=S.p[a.loc];
+        let rs=regimentsOf(a),first=rs[0],plain=rs[1];plain.fights=1;first.fights=VETERAN.fights-1;
+        let g=regimentsOf(p)[0]||regimentAdd(p,0);
+        sel=a.loc;selectedArmy=a.id;openPanel('Army');save();
+        return {army:a.id,loc:a.loc,first:first.id,plain:plain.id,g:g.id,need:VETERAN.fights};
+      });
+      await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.evaluate(HELPERS);
+      await page.evaluate(({army,loc})=>{clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());sel=loc;selectedArmy=army;openPanel('Army')},fixture);
+      q(await card(fixture.plain).innerText().then(s=>s.includes('1 of '+fixture.need+' battles for a name')),'unnamed progress in full card after loading save');q(await page.locator('#panel .veteranProgress').allTextContents().then(a=>a.includes('0 of '+fixture.need+' battles for a name')),'legacy count absent does not show zero');
+      q(await page.evaluate(()=>!advisorState().featureSeen['named-veterans']&&!advisorState().featurePending.includes('named-veterans')),'lesson before earning name');
+      await roll();q(await page.locator('.veteranRollEmpty').innerText().then(t=>t.includes(fixture.need+' completed battles')),'empty roll lacks shared requirement');await shot('empty');
+      // Real rules earn the first name while drawer is open; no injected presentation flags.
+      let first=await page.evaluate(f=>{let a=S.armies.find(a=>a.id===f.army),r=regimentById(f.first);sel=a.loc;selectedArmy=a.id;openPanel('Army');S.rivalCrownClaim={h:1,turn:S.turn};let name=veteranFought(r,a,{win:true,i:a.loc,castle:true,attack:true});render();return {name,type:troopName(r),max:r.maxHp,hp:r.hp,story:veteranStory(r)}},fixture);
+      q(!!first.name,'actual rule did not grant first name');
+      // A genuine existing Crown warning takes precedence until the threat is removed.
+      let lesson=page.locator('#advisorFeatureDrawer');
+      await page.waitForFunction(()=>advisorState().featurePending.includes('named-veterans')&&document.querySelector('#advisorStrip')?.innerText.includes('claims the crown'),null,{timeout:30000});
+      q(await page.evaluate(()=>!advisorState().featureSeen['named-veterans']&&document.getElementById('advisorFeatureDrawer').hidden),'urgent warning overwritten or lesson marked seen while blocked');
+      await page.evaluate(()=>{delete S.rivalCrownClaim;render()});
+      await page.waitForFunction(()=>{let e=document.getElementById('advisorFeatureDrawer');return e&&!e.hidden&&e.innerText.includes('Named veterans')},null,{timeout:30000});
+      q(await lesson.isVisible(),'first named veteran lesson not visible in drawer');
+      let lessonText=await lesson.innerText();q(lessonText.includes('Named veterans')&&lessonText.includes(fixture.need+' completed battles')&&lessonText.includes(await page.evaluate(()=>Math.round(VETERAN.health*100)+'% maximum health')),'lesson does not use rule values');
+      await shot('lesson');await tap(lesson.getByRole('button',{name:'Understood',exact:true}),'Orrin Understood');
+      q(await page.evaluate(()=>advisorState().featureSeen['named-veterans']&&!advisorState().featurePending.includes('named-veterans')),'lesson not stored after visible presentation');
+      let full=card(fixture.first);q(await full.locator('.namedVeteranName').innerText()===first.name&&await full.locator('.namedVeteranType').innerText()===first.type,'name/type on full card');q(await full.locator('.veteranLaurel').count()===1,'missing laurel');
+      await full.evaluate(e=>e.scrollIntoView({block:'center'}));await shot('army');
+      // Name two more troops in other real holders for the roll, a reserve, and a named captive.
+      let more=await page.evaluate(f=>{let a=S.armies.find(a=>a.id===f.army),p=S.p[a.loc],g=regimentById(f.g);g.fights=VETERAN.fights-1;veteranFought(g,p,{win:true,i:a.loc});
+        let r=regimentAdd(p,2);r.fights=VETERAN.fights-1;veteranFought(r,p,{win:true,i:a.loc});regimentReserveMove(p,p,[r]);
+        let next=S.p.findIndex((v,i)=>v.owner===0&&i!==a.loc),tr=regimentAdd(p,3);tr.fights=VETERAN.fights-1;veteranFought(tr,p,{win:true,i:a.loc});let transfer={id:9001,owner:0,origin:a.loc,current:a.loc,destination:next,targetLord:'',...regimentEmpty()};S.troopTransfers.push(transfer);regimentMove(p,transfer,tr.id);
+        let rival=S.p.findIndex(v=>v.owner>0&&v.owner<NEUTRAL&&v.b[0]>0),e=regimentAdd(S.p[rival],1);e.fights=VETERAN.fights-1;veteranFought(e,S.p[rival],{win:true,i:rival});let held=captureTroop(0,S.p[rival].owner,e,a.loc),lost=captureTroop(S.p[rival].owner,0,regimentById(f.first),rival);held.name='Old generic label';lost.name='Old generic label';
+        // A prior save may have a generic captive label but the authoritative vet field persists.
+        return {g:{id:g.id,name:g.vet.name},r:{id:r.id,name:r.vet.name},tr:{id:tr.id,name:tr.vet.name},held:held.vet.name,lost:lost.vet.name};},fixture);
+      await page.evaluate(()=>openExtra('armies'));q(await page.locator('.armyCardRegiment .namedVeteranName').allTextContents().then(a=>a.includes(first.name)),'short roster name');await page.locator('.armyCardRegiment .namedVeteranName').first().evaluate(e=>e.scrollIntoView({block:'center'}));await shot('short-roster');
+      await page.evaluate(()=>openRetinue('Mark'));q(await page.locator('#lordLegions .namedVeteranName').allTextContents().then(a=>a.includes(first.name))&&await page.locator('#castleLegions .namedVeteranName').allTextContents().then(a=>a.includes(more.g.name)),'Choose troops hides named veterans');await shot('choose');
+      await page.evaluate(f=>{sel=f.loc;selectedArmy=f.army;openPanel('Army')},fixture);
+      let reserve=page.locator('#panel .reservePanel').filter({hasText:'Reserves ·'});q(await reserve.innerText().then(t=>t.includes(more.r.name)&&t.includes(first.name)),'reserve summary names');
+      let take=reserve.locator('.reserveRow').filter({hasText:more.r.name}).getByRole('button',{name:'Take',exact:true});await tap(take,'Take named reserve');q(await page.locator('dialog[open] .namedVeteranName').innerText()===more.r.name,'reserve picker lost name');await shot('reserve-picker');await tap(page.locator('dialog[open] [data-cancel]'),'Cancel reserve picker');
+      await page.evaluate(f=>{castleOverview(f.loc)},fixture);
+      let transferOpen=page.locator('#panel .transferOpen');await tap(transferOpen,'Transfer troops');
+      q(await page.locator('#troopTransferDialog .namedVeteranName').allTextContents().then(a=>a.includes(more.g.name)),'transfer garrison hides name');
+      await tap(page.locator('#troopTransferDialog .transferSource button').filter({hasText:'Reserves'}),'Transfer source reserves');
+      q(await page.locator('#troopTransferDialog .namedVeteranName').allTextContents().then(a=>a.includes(more.r.name)),'transfer reserve hides name');await shot('transfer');await page.evaluate(()=>closeDialog('troopTransferDialog'));
+      await roll();let rows=page.locator('.veteranRollRow'),expected=await page.evaluate(()=>namedVeterans(0).map(e=>({id:e.r.id,name:e.r.vet.name,story:veteranStory(e.r),location:veteranRollLocation(e),health:campaignHP(e.r.hp)+' / '+campaignHP(e.r.maxHp)+' HP',battles:troopFights(e.r)+' battles',level:'Level '+soldierLevel(e.r.xp||0)})));
+      q(await rows.count()===expected.length&&expected.length===4,'roll misses/adds holders');
+      for(let e of expected){let row=page.locator('[data-named-veteran="'+e.id+'"]'),t=await row.innerText();q([e.name,e.story,e.location,e.health,e.battles,e.level].every(v=>t.includes(v)),'roll missing fields '+e.id);q(await row.locator('img').evaluate(i=>i.complete&&i.naturalWidth>0),'portrait missing '+e.id)}
+      q(JSON.stringify(await rows.evaluateAll(es=>es.map(e=>e.dataset.namedVeteran)))===JSON.stringify(expected.map(e=>e.id)),'roll order changed');
+      await rows.first().evaluate(e=>e.scrollIntoView({block:'center'}));await shot('roll');
+      await tap(page.locator('[data-named-veteran="'+fixture.first+'"]'),'Locate army veteran');q(await page.evaluate(f=>selectedArmy===f.army&&tab==='Army'&&sel===f.loc,fixture),'army link selects wrong army');
+      await roll();await tap(page.locator('[data-named-veteran="'+more.g.id+'"]'),'Locate garrison veteran');q(await page.evaluate(f=>tab==='Settlement'&&sel===f.loc,fixture),'garrison link selects wrong province');
+      await roll();await tap(page.locator('[data-named-veteran="'+more.r.id+'"]'),'Locate reserve veteran');q(await page.evaluate(f=>tab==='Settlement'&&sel===f.loc,fixture),'reserve link selects wrong province');
+      await roll();await tap(page.locator('[data-named-veteran="'+more.tr.id+'"]'),'Locate transfer veteran');q(await page.evaluate(f=>tab==='Settlement'&&sel===f.loc,fixture),'transfer link selects wrong current province');
+      await page.evaluate(()=>openRealmMenu());await tap(page.locator('#drawerExtra .royalTile').filter({hasText:'Prisoners'}),'Prisoners tile');
+      q(await page.locator('#panel .prisonCard .namedVeteranName').allTextContents().then(a=>a.includes(more.lost)&&a.includes(more.held)),'captives use generic labels rather than vet names');await shot('prisoners');
+      await page.evaluate(()=>save());await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.evaluate(HELPERS);await page.evaluate(()=>{clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());openRoyalPanel('Named veterans')});
+      q(await page.locator('.veteranRollRow').count()===4,'save/load lost named veterans');q(await page.evaluate(()=>advisorState().featureSeen['named-veterans']&&!advisorState().featurePending.includes('named-veterans')),'lesson lost after reload');await page.waitForTimeout(300);
+      q(!await page.locator('#advisorFeatureDrawer:visible').filter({hasText:'Named veterans'}).count(),'once-only lesson repeated on reload');
+      q(await page.evaluate(()=>!document.querySelector('#panel').innerText.match(/\bsoldiers?\b/i)),'new council uses old wording');
+    }finally{await ctx.close()}
+    expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
+  }
+  return '430 and 390px · '+taps+' genuine reachable taps · '+shots+' screenshots · cards, picks, roll, prisoners, once-only lesson and reload';
+});
+
 // ---------- Rival houses over eight seeded campaigns ----------
 // These limits used to be read off one 60-season campaign. Its largest house ends anywhere from 20 to 41 provinces depending on the seed alone (v0.120.0 passed
 // on its one seed and fails on four of these eight), so the same limits are now held against the average of eight campaigns.
