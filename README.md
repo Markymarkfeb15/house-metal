@@ -40,7 +40,7 @@ An army that brings ladders (up to 4) or siege towers (up to 2) to a walled cast
 A castle with walls (level 2 or more) can pour boiling oil (`RT_OIL` holds the battle numbers, `OIL_STORE` the campaign ones; the plan is BOILING_OIL.md).
 
 - A cauldron hangs over every gate and is worked by the castle's people, like the towers. It tips by itself when two or more attackers, a ram or a lord stand below it. The spot is marked for 1.4 seconds first, everyone there is scalded, and the ground stays hot for a few seconds. Then it heats again.
-- A defender at the head of a ladder empties a kettle on the climbers, unless one of them has reached the top. A siege tower is covered in wet hides, so oil does nothing to whoever is inside.
+- A defender at the head of a ladder empties a kettle on the climbers, unless one of them has reached the top. A siege tower is covered in wet hides, so oil does nothing to whoever is inside. While the attackers have ladders, the last pour is kept for them.
 - In your own castle, tap a cauldron to tip it at once.
 - A castle always gets one pour back for nothing. More cost 40 G each on the settlement screen, up to the castle's level and at most 4, ready next season, also under siege. Every pour in a battle comes out of that store.
 - Rivals buy oil when you besiege their castle or stand beside it at war. The attack card and the siege card say how much they have.

@@ -1411,7 +1411,7 @@ check('climbing the walls', async () => {
     await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');battleSky=()=>({weather:'clear',light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
     const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c};
     const open=async(o,seed=1)=>{S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=o.castle??2;A.mp=9;hm.fixtureRoster(A,roster(o.mine||[0,0,0,1,1,5,5,2,2]));hm.fixtureRoster(S.p[target],roster(o.theirs||[0,0,1,1,2,2]));S.battleSerial=seed;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);
-      let t=S.tactical;t.ladders=o.ladders||0;t.siegeTowers=o.towers||0;t.engines=0;t.seed=seed*77;t.playerPlan=stewardPlan(t);let w=t.rt=rtWorldFrom(t);t.rtLive=true;return {t,w}};
+      let t=S.tactical;t.ladders=o.ladders||0;t.siegeTowers=o.towers||0;t.engines=0;t.oil=0;t.seed=seed*77;t.playerPlan=stewardPlan(t);let w=t.rt=rtWorldFrom(t);t.rtLive=true;return {t,w}};
     const run=(t,w,max,each)=>{while(w.tick<max&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);if(each&&each()===false)break}};
     const foot=w=>w.units.filter(u=>u.side===w.climb.side&&u.kind==='soldier'&&!rtStat(u.type,'range',u)&&u.type!==3);
     // Only what was brought, within the limits, at places clear of the gates.
