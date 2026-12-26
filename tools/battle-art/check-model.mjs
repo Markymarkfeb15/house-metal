@@ -106,7 +106,7 @@ export const VET_BASE=Object.freeze({
  maceman:{"bytes":751884,"tri":46936,"counts":{"nodes":210,"meshes":173,"materials":43,"accessors":735,"bufferViews":580},"bin":470776,"buffer":470776,"jsonHash":"a0db627d61b109c80c2aaf233b7ba601008d024e74ab5c4b993d2ce99cfab705","binHash":"62b081b80c715e094a7de40bd8cf41d11c4d290cd04375b619c9f5a86b9e786f"},
 });
 export function checkTroopVet(j,name,bytes,tri,bin){
- const base=VET_BASE[name],nodes=j.nodes||[],added=nodes.filter(n=>/^(?:Tier[012] )?Vet(?: |$)/.test(n.name||''));
+ const sword=name==='swordsman',base=VET_BASE[name],nodes=j.nodes||[],added=nodes.filter(n=>(sword?/^(?:Tier[012](?: Look[0123])?|(?:No)?GearB) Vet(?: |$)/:/^(?:Tier[012] )?Vet(?: |$)/).test(n.name||''));
  if(!base)return {bad:[],bytes,tri};
  if(!added.length)return {bad:['named troop armor missing all Vet parts'],bytes,tri};
  const bad=[],hash=b=>createHash('sha256').update(b).digest('hex'),count=base.counts.nodes,original=JSON.parse(JSON.stringify(j));
@@ -121,25 +121,43 @@ export function checkTroopVet(j,name,bytes,tri,bin){
  const parents=new Map(nodes.flatMap((n,i)=>(n.children||[]).map(c=>[c,i])));
  let seen=[],newTri=0;
  for(let i=count;i<nodes.length;i++){
-  let n=nodes[i],m=/^Tier([012]) Vet (.+)$/.exec(n.name||'');
-  if(!m||!reachable.has(i))bad.push('every added armor node must be a reachable TierX Vet part: '+n.name);
-  if(!m)continue;
-  let at=i,anc=new Set();while(parents.has(at)&&!anc.has(at)){anc.add(at);at=parents.get(at);if(nodes[at]?.name==='Head')bad.push('named armor cannot attach to the head: '+n.name)}
+  let n=nodes[i],m=/^Tier([012]) Vet (.+)$/.exec(n.name||''),helmet=sword&&/^Tier([012]) Look([0123]) Vet (helmet .+)$/.exec(n.name||''),weapon=sword&&/^((?:No)?GearB) Vet (.+)$/.exec(n.name||'');
+  if((!m&&!helmet&&!weapon)||!reachable.has(i))bad.push('every added armor node must be a reachable Vet part: '+n.name);
+  if(!m&&!helmet&&!weapon)continue;
+  let at=i,anc=new Set(),ancestry=[];while(parents.has(at)&&!anc.has(at)){anc.add(at);at=parents.get(at);ancestry.push(nodes[at]?.name)}
+  if(helmet?!ancestry.includes('Head'):ancestry.includes('Head'))bad.push('named helmet must attach to Head; no other named armor may attach there: '+n.name);
+  if(weapon&&!ancestry.includes('RightHand'))bad.push('named sword must attach to RightHand: '+n.name);
   if(n.mesh==null)continue;
   if(n.mesh<base.counts.meshes)bad.push('named armor cannot relabel an original mesh: '+n.name);
   let ps=j.meshes?.[n.mesh]?.primitives||[],t=ps.reduce((v,p)=>v+(j.accessors[p.indices??p.attributes?.POSITION]?.count||0)/3,0);newTri+=t;
   if(!t)bad.push('empty named armor part: '+n.name);
-  seen.push({tier:+m[1],label:m[2],ps});
+  seen.push({tier:m?+m[1]:helmet?+helmet[1]:null,look:helmet?+helmet[2]:null,gear:weapon?weapon[1]:null,label:m?m[2]:helmet?helmet[3]:weapon[2],ps});
  }
  if(added.length!==nodes.length-count||newTri!==tri-base.tri)bad.push('named armor growth must consist entirely of new Vet meshes');
  for(let tier=0;tier<3;tier++){
   const parts=seen.filter(x=>x.tier===tier),has=re=>parts.some(x=>re.test(x.label));
-  if(!has(/pauldron|shoulder|mantle/i))bad.push('Tier'+tier+' Vet needs gilded shoulders');
+  if(!sword&&!has(/pauldron|shoulder|mantle/i))bad.push('Tier'+tier+' Vet needs gilded shoulders');
+  if(sword){
+   if(has(/pauldron|shoulder|mantle/i))bad.push('swordsman must retain ordinary shoulders');
+   for(let look=0;look<4;look++){const hel=parts.filter(x=>x.look===look),mat=hel.flatMap(x=>x.ps).map(p=>j.materials[p.material]?.name||'');if(hel.length!==1||!mat.includes('HouseCrest')||!mat.some(x=>/polished.*steel/i.test(x))||!mat.some(x=>/gold.*trim/i.test(x)))bad.push('Tier'+tier+' Look'+look+' Vet needs fitted steel helmet and HouseCrest');}
+  }
   if(!has(/collar|gorget/i))bad.push('Tier'+tier+' Vet needs a gilded collar');
   if(!has(/laurel/i))bad.push('Tier'+tier+' Vet needs chest laurel');
   if(!has(/bracer/i)||!has(/buckle/i))bad.push('Tier'+tier+' Vet needs gilded bracers and buckle');
   let cape=parts.filter(x=>/cape/i.test(x.label)).flatMap(x=>x.ps).map(p=>j.materials?.[p.material]?.name||'');
   if(!cape.includes('HouseCape')||!cape.some(x=>!/^House/.test(x)&&/gold|hem|gilt/i.test(x)))bad.push('Tier'+tier+' Vet needs HouseCape and a separate pale gold hem');
+ }
+
+ if(sword){
+  for(let gear of ['NoGearB','GearB']){let w=seen.filter(x=>x.gear===gear),mat=w.flatMap(x=>x.ps).map(p=>j.materials[p.material]?.name||'');if(w.length!==1||!mat.includes('HouseStone')||!mat.some(x=>/polished.*steel/i.test(x))||!mat.some(x=>/gold.*trim/i.test(x)))bad.push(gear+' Vet needs a finer sword with HouseStone');}
+  // The 24 retained rank ornaments are exactly those approved in ticket 2. Hash
+  // raw geometry/accessor data + materials without remapped buffer and mesh indices.
+  const retained=createHash('sha256'),append=o=>retained.update(JSON.stringify(o));
+  for(const [i,n] of nodes.entries())if(/^Tier[012] Vet /.test(n.name||'')&&!/pauldron/.test(n.name)){
+   const {mesh,...part}=n;append([part,nodes[parents.get(i)]?.name]);
+   for(const p of j.meshes[mesh]?.primitives||[]){append([p.mode,j.materials[p.material]]);for(const [k,a] of Object.entries({...p.attributes,indices:p.indices})){const {bufferView,...acc}=j.accessors[a],v=j.bufferViews[bufferView];append([k,acc]);retained.update(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));}}
+  }
+  if(retained.digest('hex')!=='42adbd56bb5264c8cf542d8c9d49a03c70ec0e0cd31d10db021ee37718903863')bad.push('swordsman changed retained cape, collar, laurel, bracers or buckle');
  }
  // The exact source hash is what entitles the candidate to independent budgets.
  // If anything else changed, leave the prior full checks in force as well.
