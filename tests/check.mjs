@@ -4626,7 +4626,7 @@ check('wizard advisor pointing walk-through', async () => {
     let taps = 0, seen = new Set(), actions=new Set(),bad=[];
     for (; taps < 120 && !advisorState().complete; taps++) {
       let p = document.getElementById('advisorPointer');
-      for (let k = 0; k < 24 && p.hidden && !advisorState().complete; k++) await hm.wait(500);
+      for (let k = 0; k < 90 && p.hidden && !advisorState().complete; k++) await hm.wait(500); // the watch buttons rest while a round of the old grid battle plays at 1×, which can take half a minute
       if (advisorState().complete) break;
       if (p.hidden) { let b=[...document.querySelectorAll('#battleWatchBar button')].find(b=>/bpSetSpeed\(4/.test(b.getAttribute('onclick')||'')),r=b?.getBoundingClientRect(),over=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
         return { bad: ['Orrin stopped pointing at ' + step()+(S.tactical?' (round '+S.tactical.round+', '+(bpWatch.running?'running':'stopped')+(r?', button at '+Math.round(r.left)+','+Math.round(r.top)+' of '+innerWidth+'x'+innerHeight+' under '+(over?.id||over?.className||over?.tagName):', no such button')+')':'')], taps, stuck:true }; }
