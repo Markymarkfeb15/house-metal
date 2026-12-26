@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Reads a character model and says in plain words what breaks the model spec in HOUSE_ART.md. Needs nothing installed.
 //   node tools/battle-art/check-model.mjs assets/battle3d/models/troops/archer.glb
-import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
+import fs from 'node:fs';import {createHash} from 'node:crypto';import path from 'node:path';import {fileURLToPath} from 'node:url';
 export const BONES=['Hips','Spine02','Spine01','Spine','neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightUpLeg','RightLeg','RightFoot','RightToeBase'];
 const LIMIT={bytes:2.5*1024*1024,riderBytes:4*1024*1024,triangles:90000,riderTriangles:140000,texture:1024};
 // Visual ticket 4: seven decorative castle/victory scenery models, all strict per-file ceilings.
@@ -91,6 +91,59 @@ export function checkTroopHeads(j,name,bytes,tri){
  }
  if(cores.size!==4)bad.push('the four looks must have distinct complete head meshes');
  return bad;
+}
+// Rank ticket 2: exact post-head/gear source models (ranks 60ce245).
+// Strip only appended Vet records and compare both original JSON and compressed
+// BIN prefix. This makes the existing gear/head growth budgets independent of
+// rank armor, and proves that hidden Vet leaves the original model intact.
+export const VET_BASE=Object.freeze({
+ swordsman:{"bytes":530932,"tri":46190,"counts":{"nodes":223,"meshes":162,"materials":28,"accessors":503,"bufferViews":384},"bin":323288,"buffer":323288,"jsonHash":"6bbeb8afe61e0b03580792c417f7e58e7b22cded9690c79a68b72b1ca5be11b4","binHash":"6c7831a1fb37423f5b3155ac4b0e562cb45b9a113e089a93c2bf8cc9bac06df2"},
+ spearman:{"bytes":504664,"tri":44640,"counts":{"nodes":205,"meshes":147,"materials":29,"accessors":476,"bufferViews":354},"bin":311344,"buffer":311344,"jsonHash":"9378b31fdeb7ad1ce75af16a4e8759543b48d68b7765106e88e407c8db985c01","binHash":"0a2bae74748e1afc383770ab03a181b2e385caf6cbbfe5ecb8f6e782e5d77dd1"},
+ archer:{"bytes":751144,"tri":44331,"counts":{"nodes":138,"meshes":107,"materials":57,"accessors":562,"bufferViews":450},"bin":522116,"buffer":522116,"jsonHash":"2860d68b4fc21c32707319b89e920cd5beae062427b7f299ab8f141672db5052","binHash":"59d186fd5e309379e2f5cddeb65e8d9e2ec475e6246d3ead74fb25ccf18ac056"},
+ cavalry:{"bytes":1321064,"tri":101456,"counts":{"nodes":301,"meshes":230,"materials":49,"accessors":954,"bufferViews":667},"bin":994204,"buffer":994204,"jsonHash":"d831f0ef04bb20ae4ce03f88d6f34e5e1153ff5abd6b2ff598b999d54d9dd74a","binHash":"dec5dd5e4dd724294f343bdc98eddbdcf72eee71f92b1510ffab5f0214c0d98f"},
+ mage:{"bytes":667160,"tri":36264,"counts":{"nodes":127,"meshes":98,"materials":56,"accessors":528,"bufferViews":418},"bin":452512,"buffer":452512,"jsonHash":"0fa64169fbbb9cb98c8aa7e5402cdee23b503cc1493ba7a1c250a22e9892ba3e","binHash":"8c9c55b3ad6551975fd94977e75db9506c2e134b30ac7f3c65d457e21ddadb28"},
+ axeman:{"bytes":703716,"tri":42892,"counts":{"nodes":199,"meshes":165,"materials":42,"accessors":700,"bufferViews":556},"bin":435584,"buffer":435584,"jsonHash":"ef3d0554c5ea77d6c9841e977c479884e6b412856f4502028fc36c00a4a77c41","binHash":"967ace2fb138b718d94aec89a66539202baa81091cde39f55d40e27959d39b4e"},
+ maceman:{"bytes":751884,"tri":46936,"counts":{"nodes":210,"meshes":173,"materials":43,"accessors":735,"bufferViews":580},"bin":470776,"buffer":470776,"jsonHash":"a0db627d61b109c80c2aaf233b7ba601008d024e74ab5c4b993d2ce99cfab705","binHash":"62b081b80c715e094a7de40bd8cf41d11c4d290cd04375b619c9f5a86b9e786f"},
+});
+export function checkTroopVet(j,name,bytes,tri,bin){
+ const base=VET_BASE[name],nodes=j.nodes||[],added=nodes.filter(n=>/^(?:Tier[012] )?Vet(?: |$)/.test(n.name||''));
+ if(!base)return {bad:[],bytes,tri};
+ if(!added.length)return {bad:['named troop armor missing all Vet parts'],bytes,tri};
+ const bad=[],hash=b=>createHash('sha256').update(b).digest('hex'),count=base.counts.nodes,original=JSON.parse(JSON.stringify(j));
+ if(bytes-base.bytes>220000)bad.push('named armor adds '+(bytes-base.bytes)+' bytes (limit 220000)');
+ if(tri-base.tri>6000)bad.push('named armor adds '+(tri-base.tri)+' triangles (limit 6000)');
+ if(bytes<base.bytes||tri<base.tri)bad.push('named armor cannot remove existing data');
+ for(let k of Object.keys(base.counts)){if((j[k]||[]).length<base.counts[k])bad.push('named armor removed original '+k);original[k]=(original[k]||[]).slice(0,base.counts[k])}
+ for(let n of original.nodes)if(n.children)n.children=n.children.filter(i=>i<count);
+ original.buffers[0].byteLength=base.buffer;
+ if(hash(JSON.stringify(original))!==base.jsonHash||bin.length<base.bin||hash(bin.subarray(0,base.bin))!==base.binHash)bad.push('named armor changed original model data instead of appending');
+ let reachable=new Set(),visit=i=>{if(reachable.has(i)||!nodes[i])return;reachable.add(i);for(let c of nodes[i].children||[])visit(c)};for(let i of j.scenes?.[j.scene??0]?.nodes||[])visit(i);
+ const parents=new Map(nodes.flatMap((n,i)=>(n.children||[]).map(c=>[c,i])));
+ let seen=[],newTri=0;
+ for(let i=count;i<nodes.length;i++){
+  let n=nodes[i],m=/^Tier([012]) Vet (.+)$/.exec(n.name||'');
+  if(!m||!reachable.has(i))bad.push('every added armor node must be a reachable TierX Vet part: '+n.name);
+  if(!m)continue;
+  let at=i,anc=new Set();while(parents.has(at)&&!anc.has(at)){anc.add(at);at=parents.get(at);if(nodes[at]?.name==='Head')bad.push('named armor cannot attach to the head: '+n.name)}
+  if(n.mesh==null)continue;
+  if(n.mesh<base.counts.meshes)bad.push('named armor cannot relabel an original mesh: '+n.name);
+  let ps=j.meshes?.[n.mesh]?.primitives||[],t=ps.reduce((v,p)=>v+(j.accessors[p.indices??p.attributes?.POSITION]?.count||0)/3,0);newTri+=t;
+  if(!t)bad.push('empty named armor part: '+n.name);
+  seen.push({tier:+m[1],label:m[2],ps});
+ }
+ if(added.length!==nodes.length-count||newTri!==tri-base.tri)bad.push('named armor growth must consist entirely of new Vet meshes');
+ for(let tier=0;tier<3;tier++){
+  const parts=seen.filter(x=>x.tier===tier),has=re=>parts.some(x=>re.test(x.label));
+  if(!has(/pauldron|shoulder|mantle/i))bad.push('Tier'+tier+' Vet needs gilded shoulders');
+  if(!has(/collar|gorget/i))bad.push('Tier'+tier+' Vet needs a gilded collar');
+  if(!has(/laurel/i))bad.push('Tier'+tier+' Vet needs chest laurel');
+  if(!has(/bracer/i)||!has(/buckle/i))bad.push('Tier'+tier+' Vet needs gilded bracers and buckle');
+  let cape=parts.filter(x=>/cape/i.test(x.label)).flatMap(x=>x.ps).map(p=>j.materials?.[p.material]?.name||'');
+  if(!cape.includes('HouseCape')||!cape.some(x=>!/^House/.test(x)&&/gold|hem|gilt/i.test(x)))bad.push('Tier'+tier+' Vet needs HouseCape and a separate pale gold hem');
+ }
+ // The exact source hash is what entitles the candidate to independent budgets.
+ // If anything else changed, leave the prior full checks in force as well.
+ return {bad,bytes:bad.length?bytes:base.bytes,tri:bad.length?tri:base.tri};
 }
 function imageSize(b){if(b.toString('latin1',1,4)==='PNG')return [b.readUInt32BE(16),b.readUInt32BE(20)];
  if(b.toString('latin1',8,12)==='WEBP'){let k=b.toString('latin1',12,16);if(k==='VP8X')return [1+b.readUIntLE(24,3),1+b.readUIntLE(27,3)];if(k==='VP8 ')return [b.readUInt16LE(26)&16383,b.readUInt16LE(28)&16383];if(k==='VP8L'){let v=b.readUInt32LE(21);return [1+(v&16383),1+(v>>14&16383)]}}
@@ -265,8 +318,7 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
    if(Math.max(...rgb)-Math.min(...rgb)>.25||Math.min(...rgb)<.25)bad.push('HouseCloth must be light neutral cloth');}
   if((j.nodes||[]).some(n=>n.mesh!=null&&(/^(?:Tier|Gear|NoGear|Weapon)/i.test(n.name||'')||/\b(?:sword|shield|helmet|armor|armour|dagger|spear|mace|warhammer|scabbard|breastplate|pauldron|gauntlet)\b/i.test(n.name||''))))bad.push('folk must not carry arms or wear armor');
  }
- if(group==='troops')bad.push(...checkTroopGear(j,name,b.length,tri));
- if(group==='troops')bad.push(...checkTroopHeads(j,name,b.length,tri));
+ if(group==='troops'){const vet=checkTroopVet(j,name,b.length,tri,bin);bad.push(...vet.bad,...checkTroopGear(j,name,vet.bytes,vet.tri),...checkTroopHeads(j,name,vet.bytes,vet.tri));}
  if(captive){
   if(!(j.materials||[]).some(m=>/^HouseCloth/.test(m.name||'')))bad.push('the coat needs HouseCloth');
   if((j.nodes||[]).some(n=>/^Tier|weapon|shield/i.test(n.name||'')&&n.mesh!=null))bad.push('a captive must not have armor tiers, a weapon or shield');

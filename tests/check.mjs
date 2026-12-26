@@ -5490,12 +5490,13 @@ check('townsfolk models',async()=>{
 });
 // Gear ticket 2: the seven native source models, not yet the new picture sheets.
 check('troop gear models', async()=>{
- const {checkModel,checkTroopGear,GEAR_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),sizes=[];
+ const {checkModel,checkTroopGear,checkTroopVet,GEAR_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),sizes=[];
  for(const [name,base] of Object.entries(GEAR_BASE)){
   const f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);
   expect(!bad.length,name+': '+bad.join(' | '));
   const tri=(j.nodes||[]).reduce((v,n)=>v+(n.mesh==null?0:j.meshes[n.mesh].primitives.reduce((x,p)=>x+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
-  expect(b.length<=base[0]+600000&&tri<=base[1]+20000,name+' exceeds the exact added gear budget');
+  const vet=checkTroopVet(j,name,b.length,tri,b.subarray(28+b.readUInt32LE(12)));expect(!vet.bad.length,vet.bad.join(' | '));
+  expect(vet.bytes<=base[0]+600000&&vet.tri<=base[1]+20000,name+' exceeds the exact added gear budget');
   // Negative controls: merely adding an empty gear label, or hiding the original
   // held weapon for all plain tiers, cannot pass the checker.
   let missing=structuredClone(j);for(let n of missing.nodes)if(/^GearA(?![a-z])/.test(n.name||''))n.name=(n.name||'').replace(/^GearA/,'GearB');
@@ -5506,17 +5507,18 @@ check('troop gear models', async()=>{
   expect(checkTroopGear(missing,name,b.length,tri).some(x=>x.includes('retain the original weapon')),name+' accepts a missing plain weapon');
   expect(checkTroopGear(j,name,base[0]+600001,tri).some(x=>x.includes('bytes')),name+' accepts excess bytes');
   expect(checkTroopGear(j,name,b.length,base[1]+20001).some(x=>x.includes('triangles')),name+' accepts excess triangles');
-  sizes.push(name+' +'+(b.length-base[0])+' B / +'+(tri-base[1])+' tris');
+  sizes.push(name+' +'+(vet.bytes-base[0])+' B / +'+(vet.tri-base[1])+' tris');
  }
  return sizes.join(', ');
 });
 // Visual ticket 6: all four native head looks at each original armor tier.
 check('troop head models',async()=>{
- const {checkModel,checkTroopHeads,HEAD_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
+ const {checkModel,checkTroopHeads,checkTroopVet,HEAD_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
  for(let [name,base] of Object.entries(HEAD_BASE)){
   let f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);
   expect(!bad.length,name+': '+bad.join(' | '));const tri=j.nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
-  expect(b.length<=base[0]+250000&&tri<=base[1]+6000,name+' exceeds the exact post-gear added-head budget');
+  const vet=checkTroopVet(j,name,b.length,tri,b.subarray(28+b.readUInt32LE(12)));expect(!vet.bad.length,vet.bad.join(' | '));
+  expect(vet.bytes<=base[0]+250000&&vet.tri<=base[1]+6000,name+' exceeds the exact post-gear added-head budget');
   // Removing a look, or its tier-specific headwear, cannot pass on the strength of a name alone.
   let missing=structuredClone(j);for(let n of missing.nodes)if(/^(?:Tier[012] )?Look3 /.test(n.name||''))n.name=n.name.replace('Look3','Look2');
   expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('Look3 lacks a complete head core')),name+' accepts missing Look3');
@@ -5526,60 +5528,75 @@ check('troop head models',async()=>{
   expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('gear cannot carry a Look tag')),name+' accepts a gear Look tag');
   expect(checkTroopHeads(j,name,base[0]+250001,tri).some(x=>x.includes('bytes')),name+' accepts excess added bytes');
   expect(checkTroopHeads(j,name,b.length,base[1]+6001).some(x=>x.includes('triangles')),name+' accepts excess added triangles');
-  rows.push(name+' +'+(b.length-base[0])+' B / +'+(tri-base[1])+' tris');
+  rows.push(name+' +'+(vet.bytes-base[0])+' B / +'+(vet.tri-base[1])+' tris');
  }
  return '84 complete tier/look combinations; '+rows.join(', ');
 });
+// Rank ticket 2: the additive armor overlay, independent of existing head and gear budgets.
+check('named troop armor models',async()=>{
+ const {checkModel,checkTroopVet,VET_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
+ for(const [name,base] of Object.entries(VET_BASE)){
+  const f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),n=b.readUInt32LE(12),j=JSON.parse(b.toString('utf8',20,20+n)),bin=b.subarray(28+n);
+  expect(j.nodes.some(x=>/^Tier[012] Vet /.test(x.name||'')),name+' is missing named troop armor');
+  const tri=j.nodes.reduce((v,o)=>v+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0),vet=checkTroopVet(j,name,b.length,tri,bin);
+  expect(!vet.bad.length&&vet.bytes===base.bytes&&vet.tri===base.tri,name+': '+vet.bad.join(' | '));
+  expect(!checkModel(f).length,name+' failed full model checker');
+  let changed=structuredClone(j);changed.nodes.forEach(n=>{if(/^Tier[012] Vet /.test(n.name||''))n.name=n.name.replace(/ Vet /,' Ornament ')});expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('missing all Vet')),name+' accepts missing named armor');
+  changed=structuredClone(j);changed.nodes[0].name+=' changed';expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('changed original')),name+' accepts changed original model');
+  changed=structuredClone(j);for(let x of changed.nodes)if(/^Tier2 Vet .*collar|^Tier2 Vet .*gorget/.test(x.name||''))x.name=x.name.replace(/^Tier2/,'Tier1');
+  expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier2 Vet needs a gilded collar')),name+' accepts missing tier collar');
+  expect(checkTroopVet(j,name,base.bytes+220001,tri,bin).bad.some(x=>x.includes('bytes')),name+' accepts excess rank bytes');
+  expect(checkTroopVet(j,name,b.length,base.tri+6001,bin).bad.some(x=>x.includes('triangles')),name+' accepts excess rank triangles');
+  const corrupt=Buffer.from(bin);corrupt[0]^=1;expect(checkTroopVet(j,name,b.length,tri,corrupt).bad.some(x=>x.includes('changed original')),name+' accepts changed original compressed bytes');
+  rows.push(name+' +'+(b.length-base.bytes)+' B / +'+(tri-base.tri)+' tris');
+ }
+ return rows.join(', ')+'; exact original data, independent limits and negative controls';
+});
 // House art, tickets 12, 14 and 16: scenery, siege engines, castles, towns, outlaws and officers.
-// Rank ticket 5: painted portrait sheets. The swordsman is delivered first
-// as the draft; the list expands when the remaining types are added.
+// Rank ticket 5: complete painted portrait sheets, independent of the 3D still maker.
 check('painted named troop portraits', async()=>{
- const dir=path.join(root,'assets/battle3d/still'),kinds=['swordsman'],expected=['0','1','2','3'],meta={};
+ const dir=path.join(root,'assets/battle3d/still'),kinds=['swordsman','spearman','archer','cavalry','mage','axeman','maceman','special'],ordinary=['0','1','2','3'],special=['metal','crimson','raven','frost','thorn','sun','dragon','moon','wolf','crown','stone','char','ashborne','vein','shade'],meta={};
  for(let kind of kinds){
-  let id='veteran-'+kind,m=JSON.parse(fs.readFileSync(path.join(dir,id+'.json'))),bytes=fs.statSync(path.join(dir,id+'.webp')).size+fs.statSync(path.join(dir,id+'-mask.webp')).size;
-  expect(bytes<=110000,id+' sheet+mask exceeds 110 KB');
-  expect(m.v===1&&m.ppm===256&&m.w===1024&&m.h===256&&JSON.stringify(Object.keys(m.pics))===JSON.stringify(expected),id+' portrait metadata shape');
-  for(let [i,name] of expected.entries())expect(JSON.stringify(m.pics[name])===JSON.stringify([256*i,0,256,256,128,256]),id+' portrait anchor '+name);
+  const fixed=kind==='special',expected=fixed?special:ordinary,id='veteran-'+kind,m=JSON.parse(fs.readFileSync(path.join(dir,id+'.json'))),bytes=fs.statSync(path.join(dir,id+'.webp')).size+fs.statSync(path.join(dir,id+'-mask.webp')).size;
+  expect(bytes<=(fixed?260000:110000),id+' sheet+mask exceeds budget');
+  expect(m.v===1&&m.ppm===256&&m.w===1024&&m.h===(fixed?1024:256)&&JSON.stringify(Object.keys(m.pics))===JSON.stringify(expected),id+' portrait metadata shape');
+  for(let [i,name] of expected.entries())expect(JSON.stringify(m.pics[name])===JSON.stringify([256*(i%4),256*Math.floor(i/4),256,256,128,256]),id+' portrait anchor '+name);
   meta[id]=m
  }
  const box={};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
  for(let [id,m] of Object.entries(meta))expect(JSON.stringify(box.hmStill?.sheets?.[id])===JSON.stringify(m),id+' native registry mismatch');
  const {ctx,page,problems}=await openGame();
  try{
-  let res=await page.evaluate(async({meta,kinds})=>{
+  let res=await page.evaluate(async({meta,kinds,special})=>{
    const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},rows=[],tints=['#8b5fbd','#b2383e','#ecebe2'];
-   let canvas=document.createElement('canvas');canvas.width=430;canvas.height=900;canvas.style.cssText='position:fixed;left:0;top:0;width:430px!important;height:900px!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;margin:0!important;image-rendering:auto!important;z-index:2147483647;pointer-events:none';
-   let gg=canvas.getContext('2d');gg.fillStyle='#292638';gg.fillRect(0,0,430,900);gg.fillStyle='#eadfc0';gg.font='bold 18px Georgia';gg.fillText('HOUSE METAL · Named troop portraits',10,25);gg.font='12px Georgia';gg.fillText('Actual guide / original painted faces 0–3',10,45);
-   let guide=new Image();guide.src='./assets/battle3d/previews/rank-05-guide.webp';await guide.decode();gg.drawImage(guide,108,24,800,206,10,55,400,103);
-   let total=0;
+   let total=0,board=document.createElement('canvas');board.width=430;board.height=900;board.style.cssText='position:fixed;left:0;top:0;width:430px!important;height:900px!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;margin:0!important;z-index:2147483647;pointer-events:none';let paint=board.getContext('2d');paint.fillStyle='#292638';paint.fillRect(0,0,430,900);paint.fillStyle='#eadfc0';paint.font='bold 20px Georgia';paint.fillText('HOUSE METAL · Named troop art',10,28);paint.font='12px Georgia';paint.fillText('Every portrait · native game draw at exactly 58 pixels',10,46);
    for(let kind of kinds){
-    const id='veteran-'+kind,m=meta[id],im=new Image(),mask=new Image();im.src='./assets/battle3d/still/'+id+'.webp';mask.src='./assets/battle3d/still/'+id+'-mask.webp';await Promise.all([im.decode(),mask.decode()]);q(im.naturalWidth===m.w&&im.naturalHeight===m.h&&mask.naturalWidth===m.w&&mask.naturalHeight===m.h,id+' decoded image/mask dimensions');
+    const fixed=kind==='special',id='veteran-'+kind,m=meta[id],im=new Image(),mask=new Image();im.src='./assets/battle3d/still/'+id+'.webp';mask.src='./assets/battle3d/still/'+id+'-mask.webp';await Promise.all([im.decode(),mask.decode()]);q(im.naturalWidth===m.w&&im.naturalHeight===m.h&&mask.naturalWidth===m.w&&mask.naturalHeight===m.h,id+' decoded image/mask dimensions');
     for(let n=0;n<150&&!stillSheet(id);n++)await hm.wait(40);q(!!stillSheet(id),id+' native still loader failed');
-    for(let i=0;i<4;i++){
-     let cv=document.createElement('canvas');cv.width=cv.height=256;let g=cv.getContext('2d',{willReadFrequently:true});
-     g.drawImage(im,i*256,0,256,256,0,0,256,256);let art=g.getImageData(0,0,256,256).data;
-     g.clearRect(0,0,256,256);g.drawImage(mask,i*256,0,256,256,0,0,256,256);let mm=g.getImageData(0,0,256,256).data,transparent=0,cloth=0,solid=0,spill=0,other=0;
-     for(let k=0;k<art.length;k+=4){if(art[k+3]<8)transparent++;if(art[k+3]>150)solid++;if(mm[k]>150)cloth++;if(mm[k]>80&&art[k+3]<16)spill++;if(mm[k+1]>8||mm[k+2]>8)other++}
-     q(transparent>9000&&solid>22000,id+'-'+i+' not a transparent bust');q(cloth>3500&&cloth<solid*.65&&spill===0&&other===0,id+'-'+i+' mask missing, leaking or not red-channel only');
-     let n=String(i),pics=tints.map(c=>stillPic(id,n,c));q(pics.every(Boolean),id+'-'+i+' native tint did not load');
+    for(let i=0;i<(fixed?16:4);i++){
+     let x=(i%4)*256,y=Math.floor(i/4)*256,cv=document.createElement('canvas');cv.width=cv.height=256;let g=cv.getContext('2d',{willReadFrequently:true});
+     g.drawImage(im,x,y,256,256,0,0,256,256);let art=g.getImageData(0,0,256,256).data;
+     g.clearRect(0,0,256,256);g.drawImage(mask,x,y,256,256,0,0,256,256);let mm=g.getImageData(0,0,256,256).data,transparent=0,cloth=0,solid=0,spill=0,other=0,maskAny=0;
+     for(let k=0;k<art.length;k+=4){if(art[k+3]<8)transparent++;if(art[k+3]>150)solid++;if(mm[k]>150)cloth++;if(mm[k]>80&&art[k+3]<16)spill++;if(mm[k+1]>0||mm[k+2]>0)other++;if(mm[k]||mm[k+1]||mm[k+2])maskAny++}
+     if(fixed&&i===15){q(transparent===65536&&maskAny===0,id+' unused tile not blank');continue}
+     q(transparent>9000&&solid>22000,id+'-'+i+' not a transparent bust');q(fixed?maskAny===0:cloth>3500&&cloth<solid*.65&&spill===0&&other===0,id+'-'+i+' mask missing, leaking, not red-channel or fixed-color');
+     let n=fixed?special[i]:String(i),pics=tints.map(c=>stillPic(id,n,c));q(pics.every(Boolean),id+'-'+i+' native tint did not load');
      if(pics.every(Boolean)){
-      let a=pics[0].cv.getContext('2d').getImageData(0,0,256,256).data,b=pics[1].cv.getContext('2d').getImageData(0,0,256,256).data,diff=0,face=0;for(let k=0;k<a.length;k+=4){let D=Math.abs(a[k]-b[k])+Math.abs(a[k+1]-b[k+1])+Math.abs(a[k+2]-b[k+2]),x=(k/4)%256,y=Math.floor(k/1024);if(D>20)diff++;if(x>95&&x<158&&y>68&&y<125&&D>5)face++}
-      q(diff>3500&&face===0,id+'-'+i+' owner tint not visible or leaks onto face');
-      if(kind==='swordsman')for(let j=0;j<3;j++){
-       let Y=194+j*218,X=9+i*104;gg.drawImage(pics[j].cv,X,Y,98,98);gg.drawImage(pics[j].cv,X+20,Y+113,58,58);
-      }
+      if(fixed){let row=Math.floor(i/5),y=651+row*80,x=11+(i%5)*83;paint.drawImage(pics[0].cv,x,y,58,58);paint.fillStyle='#eadfc0';paint.font='11px Georgia';paint.fillText(n,x,y+70)}
+      else{let y=57+kinds.indexOf(kind)*82,x=92+i*82;paint.drawImage(pics[0].cv,x,y+3,58,58);paint.fillStyle='#eadfc0';paint.font='13px Georgia';if(!i)paint.fillText(kind,9,y+36);paint.font='10px Georgia';paint.fillText(String(i),x+25,y+73)}
+      let arr=pics.map(p=>p.cv.getContext('2d').getImageData(0,0,256,256).data),diff=0,face=0,leak=0,alpha=0;
+      for(let k=0;k<art.length;k+=4){let a=arr[0],b=arr[1],c=arr[2],D=Math.abs(a[k]-b[k])+Math.abs(a[k+1]-b[k+1])+Math.abs(a[k+2]-b[k+2]),E=Math.abs(a[k]-c[k])+Math.abs(a[k+1]-c[k+1])+Math.abs(a[k+2]-c[k+2]),px=(k/4)%256,py=Math.floor(k/1024);if(D>20)diff++;if(px>95&&px<158&&py>68&&py<125&&D>5)face++;if(mm[k]===0&&(D>2||E>2))leak++;if(arr.some(v=>v[k+3]!==art[k+3]))alpha++}
+      q((fixed?diff===0:diff>3500)&&!leak&&!alpha,id+'-'+i+' native tint escaped mask or changed alpha');if(kind==='swordsman')q(face===0,id+'-'+i+' tint leaks onto swordsman face');
      }
-     let type=VET_FACE_KIND.indexOf(kind),r={id:'r'+(900+i),type,look:i,vet:{name:'Test name '+i,turn:1,i:0}},key=veteranFaceKey(r,0),src=veteranFace(r,0);
-     q(key[0]===id&&key[1]===String(i)&&src.startsWith('data:image/'),id+'-'+i+' named troop portrait helper failed');q(veteranFace({...r,vet:null},0)==='',id+'-'+i+' unnamed troop changed');rows.push({id,i,transparent,cloth});total++;
+     let type=fixed?HOUSE_SPECIAL[i].type:VET_FACE_KIND.indexOf(kind),r={id:'r'+(900+i),type,look:fixed?0:i,...(fixed?{special:i}:{}),vet:{name:'Test name '+i,turn:1,i:0}},key=veteranFaceKey(r,0),src=veteranFace(r,0);
+     q(key[0]===id&&key[1]===n&&src.startsWith('data:image/'),id+'-'+i+' named troop portrait helper failed');q(veteranFace({...r,vet:null},0)==='',id+'-'+i+' unnamed troop changed');rows.push({id,i,transparent,cloth});total++;
     }
    }
-   for(let [i,lab]of ['House purple','House crimson','House white'].entries()){gg.fillStyle='#eadfc0';gg.font='13px Georgia';gg.fillText(lab+' · native 98px and true 58px',10,183+i*218)}
-   document.body.appendChild(canvas);let rect=canvas.getBoundingClientRect();q(rect.width===430&&rect.height===900,'portrait proof viewport dimensions');
-   return {bad,total,rows}
-  },{meta,kinds});
-  await saveShot(page,'rank-05-swordsmen-native-430x900.png',problems);
-  expect(!problems.length,problems.join(' | '));expect(!res.bad.length&&res.total===kinds.length*4,res.bad.join(' | '));
-  return res.total+' painted 256px transparent portraits, cloth-only owner masks, native veteranFace and true58px proof';
+   document.body.appendChild(board);let rect=board.getBoundingClientRect();q(rect.width===430&&rect.height===900,'native portrait board is not 430×900');return {bad,total,rows}
+  },{meta,kinds,special});
+  await saveShot(page,'rank-05-all-43-native-430x900.png',problems);
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length&&res.total===43,res.bad.join(' | '));
+  return res.total+' painted 256px transparent portraits: 28 ordinary cloth-only owner masks, 15 fixed colors, native veteranFace helpers';
  }finally{await ctx.close()}
 });
 

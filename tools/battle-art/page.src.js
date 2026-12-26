@@ -66,10 +66,10 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fi
   let bare=edge(tidy(lift(swap(m=>headMesh.has(m)?ghost:m.material),fig.rich))),bm=grey(coded(true)),out=new ImageData(new Uint8ClampedArray(img.data),px,px);
   for(let i=0;i<h0.length;i++)if(h0[i]>.02)for(let j=0;j<4;j++){out.data[i*4+j]=bare.data[i*4+j];m0.data[i*4+j]=bm.data[i*4+j]}return [out,m0]};
  // What a named troop wears over the rest: he is photographed without it and with it, and only what differs is kept. The game lays that over his body, under his head.
- let worn=d=>{let body=()=>edge(tidy(lift(headMesh.size?swap(m=>headMesh.has(m)?ghost:m.material):snap(),fig.rich)));showVet(o,false);let a=body().data;showVet(o,true);let img=body(),b=img.data,n=px*px,on=new Uint8Array(n),keep=new Uint8Array(n);
-  for(let i=0;i<n;i++){let j=i*4,A=a[j+3],B=b[j+3];if(B>8&&(Math.abs(A-B)>14||Math.abs(a[j]-b[j])+Math.abs(a[j+1]-b[j+1])+Math.abs(a[j+2]-b[j+2])>42))on[i]=1}
+ let worn=d=>{let body=()=>edge(tidy(lift(headMesh.size?swap(m=>headMesh.has(m)?ghost:m.material):snap(),fig.rich)));showVet(o,false);let a=body().data,was=fig.mask?coded(true).data:null;showVet(o,true);let img=body(),b=img.data,mask=fig.mask?grey(coded(true)):null,n=px*px,on=new Uint8Array(n),keep=new Uint8Array(n);
+  for(let i=0;i<n;i++){let j=i*4,A=a[j+3],B=b[j+3];if(B>8&&(Math.abs(A-B)>14||Math.abs(a[j]-b[j])+Math.abs(a[j+1]-b[j+1])+Math.abs(a[j+2]-b[j+2])>42||mask&&Math.abs(was[j]-mask.data[j])>60))on[i]=1}
   for(let i=px+1;i<n-px-1;i++){let c=on[i-1]+on[i+1]+on[i-px]+on[i+px]+on[i-px-1]+on[i-px+1]+on[i+px-1]+on[i+px+1];keep[i]=on[i]?(c>1?1:0):(c>4?1:0)}
-  let mask=fig.mask?grey(coded(true)):null;for(let i=0;i<n;i++)if(!keep[i])b[i*4+3]=0;showVet(o,false);return [img,mask]};
+  for(let i=0;i<n;i++)if(!keep[i])b[i*4+3]=0;showVet(o,false);return [img,mask]};
  for(let [move,set] of shots){turn.position.y=0;turn.rotation.y=0;set();turn.updateMatrixWorld(true);turn.position.y=-lowest(o);
   for(let d=0;d<DIRS.length;d++){turn.rotation.y=DIRS[d]*Math.PI/180;turn.updateMatrixWorld(true);let img=edge(tidy(lift(snap(),fig.rich))),mask=null;
    if(fig.vet){[img,mask]=worn(d);let b=bounds(img);cells.push({move,d,...b,img,mask});continue}
@@ -78,6 +78,7 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fi
    if(x1<0)throw Error(fig.id+' draws nothing in '+move);if(!x0||!y0||x1===px-1||y1===px-1)console.log('EDGE '+fig.id+' '+move+' '+DIRS[d]);
    cells.push({move,d,x0,y0,w:x1-x0+1,h:y1-y0+1,img,mask})}}
  scene.remove(turn);dispose(o);
+ if(!cells.some(c=>c.w))throw Error(fig.id+' draws nothing');
  // Pack by height into rows; frames keep their order in the .json.
  let W=1024*Math.ceil(PPM/52),pack=cells=>{let order=cells.map((c,i)=>i).sort((a,b)=>cells[b].h-cells[a].h),x=0,y=0,row=0;for(let i of order){let c=cells[i];if(x+c.w+1>W){x=0;y+=row+1;row=0}c.x=x;c.y=y;x+=c.w+1;row=Math.max(row,c.h)}return y+row},H=pack(cells);
  let sheet=(pick,list=cells,tall=H)=>{let s=document.createElement('canvas');s.width=W;s.height=tall;let q=s.getContext('2d');for(let c of list){if(!c.w)continue;let part=document.createElement('canvas');part.width=c.w;part.height=c.h;part.getContext('2d').putImageData(pick(c),-c.x0,-c.y0);q.drawImage(part,c.x,c.y)}return s};
