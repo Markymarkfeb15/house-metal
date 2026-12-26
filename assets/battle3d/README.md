@@ -210,3 +210,11 @@ Five original procedural decorative Meshopt models in `models/scenery/`: `provin
 ## Townsfolk pictures (living map)
 
 `FOLK=1 node tools/battle-art/bake.mjs` paints the six civilians of `models/folk`, standing and walking in five directions, into `assets/battle3d/folk` (the `folk` book in `index.js`). `HouseCloth` takes one of six earth colours in the game.
+
+### Visual ticket 6 — four native heads per ordinary troop
+
+All seven ordinary post-gear troop GLBs now offer four complete heads at each of the existing three armor tiers: `Look0` is the exact original, and `Look1`, `Look2`, `Look3` are original alternate faces, hair and headwear. Each troop type includes a woman as an alternate; faces and silhouettes vary visibly with hair, beard, skin tone and fitted tier headgear. The original head and headwear names gain `Look0`, after `TierN` where present. New head parts follow the same original Head bone (and neck where applicable), with original body, gear, rig, armor tiers, native clips and held visual gear props preserved. No Gear node has a Look tag. For the later head/body sheet split, include all Look-tagged rigid neck and scarf meshes under the neck bone with their selected head; do not bake them into the fixed body. Mage hoods remain distinct, including pushed-back hood and wide hat alternatives.
+
+The strict source-model checker verifies a separate complete head and appropriate tier headwear for all twelve tier/look combinations per model, retains all existing gear/rig/texture checks, and counts all added geometry and bytes against the exact post-gear base 15abf6a (at most 6,000 triangles and 250,000 bytes per model). Original plain and both gear variants with Look0 were compared at all three tiers; native art proof includes large and actual 64-pixel views. This ticket changes native source models only: the picture maker's Look selection and game head-picture integration are Claude's separate Visual ticket 9.
+
+Run `ONLY='troop head models,troop gear models,battle figure sheets' npm run check`.
