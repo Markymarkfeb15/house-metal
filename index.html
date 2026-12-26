@@ -9976,11 +9976,13 @@ function islandTreeKind(y,seed,terrain,season){
  if(terrain==='river'&&north<.65&&p>.78)return 'willow';
  if(jx(seed,7726)<(terrain==='river'?.40:.16))return 'poplar';if(north>.35&&p>.77)return 'birch';
  if(p>.80)return 'beech';
+ // Replace only broad-canopy oak candidates, so the exact footprint and placement are unchanged.
+ if(jx(seed,7737)<.43)return season===2?'maple-autumn':'maple';
  return season===2?'autumn':'oak';
 }
 function reliefTree(g,seed,snow,kind='pine',grove=false){
  seed=Math.abs(Math.floor(seed))%11;
- let paint=a=>{modelShadow(a,['oak','willow','cedar','autumn'].includes(kind)?11:kind==='poplar'?4:6,3.5);let h=17+(seed%7)*1.4,bare=kind==='bareoak'||kind==='barebirch',birch=kind==='birch'||kind==='barebirch';
+ let paint=a=>{modelShadow(a,['oak','willow','cedar','autumn','maple','maple-autumn'].includes(kind)?11:kind==='poplar'?4:6,3.5);let h=17+(seed%7)*1.4,bare=kind==='bareoak'||kind==='barebirch',birch=kind==='birch'||kind==='barebirch';
  if(bare){a.save();let stem=birch?'#c4c7b9':'#685644',lit=birch?'#e1e2d3':'#a18a70';function branch(x,y,X,Y,w,depth,k){a.strokeStyle=stem;a.lineCap='round';a.lineWidth=w;a.beginPath();a.moveTo(x,y);a.lineTo(X,Y);a.stroke();if(w>1.2){a.strokeStyle=lit;a.lineWidth=w*.28;a.beginPath();a.moveTo(x-.4,y);a.lineTo(X-.4,Y);a.stroke()}if(depth>0){let dx=X-x,dy=Y-y;for(let j of [-1,1]){let angle=j*(.37+jx(seed+k,7714+j)*.45),cs=Math.cos(angle),sn=Math.sin(angle),l=.66+jx(seed+k,7716+j)*.17;branch(X,Y,X+(dx*cs-dy*sn)*l,Y+(dx*sn+dy*cs)*l,w*.61,depth-1,k*3+j+3)}}}branch(0,0,1,-h*.58,birch?1.9:3.2,3,1);branch(0,-h*.36,-h*.37,-h*.67,birch?1.3:2.1,2,7);branch(0,-h*.42,h*.34,-h*.72,1.8,2,13);if(birch){a.strokeStyle='#535b54';a.lineWidth=.8;for(let y=-2;y>-h*.55;y-=3){a.beginPath();a.moveTo(-.8,y);a.lineTo(.8,y-.4);a.stroke()}}a.restore();return}
  // Distinct old growth and saplings, within the existing conservative scenery footprint.
  let v=seed%13,age=jx(v,841),wide=.78+.33*age+(grove?.17:0),tint=jx(v,812)*.13,
@@ -9994,14 +9996,30 @@ function reliefTree(g,seed,snow,kind='pine',grove=false){
  let stem=birch?'#c0c1b6':'#6d543d',lit=birch?'#e1dfd2':'#a58e65',tw=birch?.67:conifer?.97:1.40,lean=(rnd(16)-.5)*2.0;
  a.beginPath();a.moveTo(-tw,0);a.quadraticCurveTo(-tw*.65,-hh*.45,lean-.28,-hh*.85);a.lineTo(lean+.28,-hh*.85);a.quadraticCurveTo(tw*.70,-hh*.45,tw,0);a.closePath();a.fillStyle=stem;a.fill();
  a.strokeStyle=lit;a.lineWidth=tw*.43;a.lineCap='round';a.beginPath();a.moveTo(-tw*.55,-.3);a.quadraticCurveTo(-tw*.4,-hh*.36,lean-.24,-hh*.67);a.stroke();
- if(conifer){
-  let fir=kind==='fir',cedar=kind==='cedar',layers=cedar?4:fir?7:5,
-   bottom=hh*.18,height=Math.min(hh*(cedar?1.10:1.30),((cedar?31.5:36.5)-bottom)/1.12),full=Math.min(cedar?12.4:8.5,(cedar?9.1:fir?5.6:7.4)*wide*(grove?1.10:1));
-  let base=snow?'#456256':grove?'#193c2b':cedar?'#314c36':'#203e2c',middle=snow?'#718e78':grove?'#345b36':cedar?'#557448':'#3d663d',light=snow?'#b6c8b0':grove?'#648d51':cedar?'#7d965f':'#698c50';
+ if(kind==='cedar'){
+  // Broad, densely layered evergreen; a cool, tiered silhouette unlike the taller pine.
+  const height=Math.min(29.8,hh*1.18),full=Math.min(11.7,9.1*wide),pal=snow?['#3f625c','#75958c','#bccfc4']:['#26493c','#45735c','#84a17d'];
+  // Narrow living core joins every whorl, including the tapered leader.
+  a.beginPath();a.moveTo(lean,-height);a.bezierCurveTo(-full*.13,-height*.80,-full*.28,-height*.53,-full*.40,-height*.31);a.quadraticCurveTo(0,-height*.22,full*.40,-height*.31);a.bezierCurveTo(full*.28,-height*.53,full*.13,-height*.80,lean,-height);a.closePath();a.fillStyle=pal[0];a.fill();
+  for(let j=0;j<5;j++){
+   let u=j/4,cy=-height*(.27+.55*u),r=full*(1-.80*u),cx=lean*u+(rnd(510+j)-.5)*r*.16,ry=Math.max(.85,r*.32);
+   // A shallow, scalloped spray of branch tips, with a shaded underside and sparse twig glints.
+   a.beginPath();a.moveTo(cx-r,cy);
+   for(let k=0;k<=8;k++){let t=k/8,x=cx-r+2*r*t,y=cy-Math.sin(t*Math.PI)*ry*(1.25+.22*rnd(537+j*13+k))-(k%2?.16:0)*ry;a.lineTo(x,y)}
+   for(let k=8;k>=0;k--){let t=k/8;a.lineTo(cx-r+2*r*t,cy+Math.sin(t*Math.PI)*ry*.48+(k%2?.25:0)*ry)}a.closePath();
+   let grad=a.createLinearGradient(cx-r*.5,cy-ry,cx+r*.4,cy+ry);grad.addColorStop(0,pal[2]);grad.addColorStop(.42,pal[1]);grad.addColorStop(1,pal[0]);a.fillStyle=grad;a.fill();
+   for(let k=0;k<4;k++){let x=cx-r*.65+k*r*.43,y=cy-ry*.22;a.beginPath();a.moveTo(x,y);a.lineTo(x-r*.10,y-ry*.46);a.lineTo(x-r*.22,y-ry*.53);a.strokeStyle=snow?'#e1e9e0a0':'#9abc917b';a.lineWidth=.38;a.stroke()}
+  }
+  // One upright leader at the top, not a broad round deciduous crown.
+  a.beginPath();a.moveTo(lean,-height);a.quadraticCurveTo(lean-full*.04,-height*.9,lean-full*.13,-height*.80);a.lineTo(lean+full*.14,-height*.78);a.quadraticCurveTo(lean+full*.03,-height*.9,lean,-height);a.fillStyle=pal[1];a.fill();
+ }else if(conifer){
+  let fir=kind==='fir',layers=fir?7:5,
+   bottom=hh*(fir?.17:.33),height=Math.min(hh*1.30,(36.5-bottom)/1.12),full=Math.min(8.5,(fir?5.6:7.0)*wide*(grove?1.10:1));
+  let base=snow?'#456256':grove?'#193c2b':'#203e2c',middle=snow?'#718e78':grove?'#345b36':'#3d663d',light=snow?'#b6c8b0':grove?'#648d51':'#769e50';
   // A dense, irregular interior silhouette ties the individual boughs together; small shade-tolerant shoots are restricted to the same tree stamp.
-  if(grove){a.beginPath();a.moveTo(lean*.7,-Math.min(cedar?31.5:36.5,hh*.98));a.bezierCurveTo(-full*.23,-hh*.73,-full*.52,-hh*.42,-full*.78,-hh*.12);a.quadraticCurveTo(0,-hh*.005,full*.75,-hh*.13);a.bezierCurveTo(full*.47,-hh*.43,full*.20,-hh*.72,lean*.7,-Math.min(cedar?31.5:36.5,hh*.98));a.closePath();a.fillStyle=base;a.fill();}
+  if(grove){a.beginPath();a.moveTo(lean*.7,-Math.min(36.5,hh*.98));a.bezierCurveTo(-full*.23,-hh*.73,-full*.52,-hh*.42,-full*.78,-hh*.12);a.quadraticCurveTo(0,-hh*.005,full*.75,-hh*.13);a.bezierCurveTo(full*.47,-hh*.43,full*.20,-hh*.72,lean*.7,-Math.min(36.5,hh*.98));a.closePath();a.fillStyle=base;a.fill();}
   for(let k=0;k<layers;k++){
-   let u=k/(layers-1),r=full*(1-u*.77),cy=-bottom-u*height*.74,top=cy-height*(cedar?.30:.38),cx=lean*(.3+u*.7)+(rnd(k+60)-.5)*r*.15;
+   let u=k/(layers-1),r=full*(1-u*.77),cy=-bottom-u*height*.74,top=cy-height*.38,cx=lean*(.3+u*.7)+(rnd(k+60)-.5)*r*.15;
    // Jagged drooping boughs, lower shade and uneven outer silhouette, not stacked solid cones.
    a.beginPath();a.moveTo(cx,top);
    for(let j=1;j<=6;j++){let t=j/6;let yy=top+(cy-top)*t,rip=(j%2?.80:1.04)*(1+(rnd(k*31+j)-.5)*.20);a.lineTo(cx-r*t*rip,yy+(j%2?.30:.02)*r)}
@@ -10015,30 +10033,33 @@ function reliefTree(g,seed,snow,kind='pine',grove=false){
    }
   }
  }else{
-  let willow=kind==='willow',poplar=kind==='poplar',oak=kind==='oak'||kind==='autumn',count=poplar?6:(oak?9:willow?9:7)+(grove?2:0);
-  let pal=snow?['#526b5b','#8da38b','#c1d0b8']:kind==='autumn'?['#68482c','#a7843d','#d8ad57']:birch?['#365636','#6b8848','#9eb769']:kind==='beech'?['#305134','#5c7d46','#93a35e']:['#294f2f','#577945','#8ea45e'];
-  pal=pal.map(c=>castleMix(c,'#b9a766',tint*.80));if(grove&&!snow&&kind!=='autumn')pal=pal.map((c,k)=>castleMix(c,k===2?'#698c51':'#20492d',.22));let lobes=[];
-  for(let j=0;j<count;j++){let ang=j*2.39996+v,rad=j===0?0:(oak?5.5:willow?5.4:birch?3:3.8)*wide*(.67+rnd(j+50)*.38)*(grove?1.08:1),
+  let maple=kind==='maple'||kind==='maple-autumn',willow=kind==='willow',poplar=kind==='poplar',oak=kind==='oak'||kind==='autumn',count=poplar?6:(oak?9:maple?8:willow?9:7)+(grove?2:0);
+  let pal=snow?['#526b5b','#8da38b','#c1d0b8']:kind==='autumn'?['#68482c','#a7843d','#d8ad57']:kind==='maple-autumn'?['#6d3024','#b15b38','#efb060']:maple?['#516331','#8a9b45','#c4b767']:birch?['#365636','#6b8848','#9eb769']:kind==='beech'?['#305134','#5c7d46','#93a35e']:['#294f2f','#577945','#8ea45e'];
+  pal=pal.map(c=>castleMix(c,'#b9a766',tint*.80));if(grove&&!snow&&kind!=='autumn'&&!maple)pal=pal.map((c,k)=>castleMix(c,k===2?'#698c51':'#20492d',.22));let lobes=[];
+  for(let j=0;j<count;j++){let ang=j*2.39996+v,rad=j===0?0:(oak?5.5:willow?5.4:maple?3.7:birch?3:3.8)*wide*(.67+rnd(j+50)*.38)*(grove?1.08:1),
    x=poplar?(rnd(j+17)-.5)*3.3:Math.cos(ang)*rad+lean*.48,
-   y=poplar?-hh*(.26+j*.105):-hh*(willow?.48:oak?.60:.67)+Math.sin(ang)*rad*.50-(j===0?hh*.22:0)+rnd(j+18)*3,
-   rx=(poplar?3.2:oak?5.1:birch?3.2:4.3)*wide*(.84+rnd(j+10)*.35)*(.94+.19*age)*(grove?1.10:1),ry=rx*(poplar?1.46:birch?1.16:.91);
+   y=poplar?-hh*(.26+j*.105):-hh*(willow?.48:oak?.60:maple?.64:.67)+Math.sin(ang)*rad*.50-(j===0?hh*.22:0)+rnd(j+18)*3,
+   rx=(poplar?3.2:oak?5.1:maple?4.05:birch?3.2:4.3)*wide*(.84+rnd(j+10)*.35)*(.94+.19*age)*(grove?1.10:1),ry=rx*(poplar?1.46:maple?1.23:birch?1.16:.91);
    let maxW=birch||poplar?9.5:15.3;rx=Math.min(rx,Math.max(1.6,maxW-Math.abs(x)));lobes.push({x,y:Math.max(y,-(birch||poplar?36.5:31.5)+ry),rx,ry,j})
   }
   // A broad, connected shaded mass separates a woodland crown from a lone meadow tree.
-  if(grove){let rx=(poplar?4.0:birch?7.4:oak?13.8:willow?12.9:11.4)*(.83+.16*age),ry=poplar?Math.min(12.4,hh*.48):birch?Math.min(10.4,hh*.43):Math.min(9.3,hh*.42),cy=Math.max(-hh*.62,-(birch||poplar?35.6:30.9)+ry);pathLobe(lean*.25,cy,rx,ry,405);let tone=a.createRadialGradient(-rx*.35,cy-ry*.37,.3,0,cy,Math.max(rx,ry)*1.15);tone.addColorStop(0,pal[1]);tone.addColorStop(.75,pal[0]);tone.addColorStop(1,snow?'#3b5b4b':kind==='autumn'?'#593f2c':'#23442b');a.fillStyle=tone;a.fill()}
+  if(grove){let rx=(poplar?4.0:birch?7.4:oak?13.8:willow?12.9:maple?9.0:11.4)*(.83+.16*age),ry=poplar?Math.min(12.4,hh*.48):birch?Math.min(10.4,hh*.43):Math.min(9.3,hh*.42),cy=Math.max(-hh*.62,-(birch||poplar?35.6:30.9)+ry);pathLobe(lean*.25,cy,rx,ry,405);let tone=a.createRadialGradient(-rx*.35,cy-ry*.37,.3,0,cy,Math.max(rx,ry)*1.15);tone.addColorStop(0,pal[1]);tone.addColorStop(.75,pal[0]);tone.addColorStop(1,snow?'#3b5b4b':kind==='autumn'?'#593f2c':kind==='maple-autumn'?'#592b24':maple?'#4b582c':'#23442b');a.fillStyle=tone;a.fill()}
   // Paint the far canopy, trunk branches and near lobes in sorted order.
   lobes.sort((b,c)=>b.y-c.y||b.x-c.x);
   for(let q of lobes){let {x,y,rx,ry,j}=q;
    a.strokeStyle=stem;a.lineWidth=tw*.60;a.beginPath();a.moveTo(lean*.4,-hh*.26);a.quadraticCurveTo(x*.35,-hh*.55,x,y+ry*.43);a.stroke();
   }
   for(let {x,y,rx,ry,j} of lobes){
-   pathLobe(x,y,rx,ry,j+10);let g=a.createRadialGradient(x-rx*.38,y-ry*.42,.15,x,y,Math.max(rx,ry)*1.22);g.addColorStop(0,pal[2]);g.addColorStop(.45,pal[1]);g.addColorStop(1,pal[0]);a.fillStyle=g;a.fill();
+   if(maple){
+    // Alternating shallow angular leaf clusters are readable at the same scale as the softer oak lobes.
+    a.beginPath();for(let k=0;k<18;k++){let theta=k*Math.PI/9,rr=(k%2?.76:1.06)*(.9+.1*rnd(j*19+k+401)),xx=x+Math.cos(theta)*rx*rr,yy=y+Math.sin(theta)*ry*rr;k?a.lineTo(xx,yy):a.moveTo(xx,yy)}a.closePath();
+   }else pathLobe(x,y,rx,ry,j+10);let g=a.createRadialGradient(x-rx*.38,y-ry*.42,.15,x,y,Math.max(rx,ry)*1.22);g.addColorStop(0,pal[2]);g.addColorStop(.45,pal[1]);g.addColorStop(1,pal[0]);a.fillStyle=g;a.fill();
    // Smaller leafy masses give the canopy textured rounded depth and coherent light.
    for(let k=0;k<4;k++){let ax=x+(rnd(j*31+k+18)-.5)*rx*1.15,ay=y+(rnd(j*31+k+61)-.50)*ry*.93,r=rx*(.19+rnd(j*17+k+111)*.18);pathLobe(ax,ay,r,r*.72, j*5+k+202);a.fillStyle=k<2?pal[1]+'9a':pal[2]+'73';a.fill()}
    if(willow){a.strokeStyle=pal[0]+'80';a.lineWidth=.49;for(let k=0;k<3;k++){let xx=x+(k-1)*rx*.42;a.beginPath();a.moveTo(xx,y);a.quadraticCurveTo(xx-rx*.24,y+ry*.8,xx+.4,y+ry*1.75);a.stroke()}}
   }
  }
- }; cachedModel(g,'landscapeTree7:'+kind+':'+seed+':'+snow+':'+(grove&&!kind.startsWith('bare')?1:0),62,80,31,55,paint)
+ }; cachedModel(g,'landscapeTree8:'+kind+':'+seed+':'+snow+':'+(grove&&!kind.startsWith('bare')?1:0),62,80,31,55,paint)
 }
 
 // Area objects are fitted into their province before rendering: no cut-off canopies.
