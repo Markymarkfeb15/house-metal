@@ -73,8 +73,9 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fi
   // A finer helmet comes with his head: the four of them are kept as for the ordinary troop, and take the place of those.
   if(looks)parts(edge(tidy(lift(snap(),fig.rich))),d[0],d[1]);showVet(o,false);return [img,mask]};
  for(let [move,set] of shots){turn.position.y=0;turn.rotation.y=0;set();turn.updateMatrixWorld(true);turn.position.y=-lowest(o);
-  for(let d=0;d<DIRS.length;d++){turn.rotation.y=DIRS[d]*Math.PI/180;turn.updateMatrixWorld(true);let img=edge(tidy(lift(snap(),fig.rich))),mask=null;
-   if(fig.vet){[img,mask]=worn([move,DIRS[d]]);let b=bounds(img);cells.push({move,d,...b,img,mask});continue}
+  for(let d=0;d<DIRS.length;d++){turn.rotation.y=DIRS[d]*Math.PI/180;turn.updateMatrixWorld(true);
+   if(fig.vet){let [img,mask]=worn([move,DIRS[d]]);cells.push({move,d,...bounds(img),img,mask});continue}
+   let img=edge(tidy(lift(snap(),fig.rich))),mask=null;
    if(looks)[img,mask]=parts(img,move,DIRS[d]);else if(fig.mask){let keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(x=>isHouse(x)?white:black):isHouse(m.material)?white:black});let env=scene.environment;mask=snap(true);mats.forEach((m,i)=>{m.material=keep[i]});scene.environment=env}
    let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
    if(x1<0)throw Error(fig.id+' draws nothing in '+move);if(!x0||!y0||x1===px-1||y1===px-1)console.log('EDGE '+fig.id+' '+move+' '+DIRS[d]);
