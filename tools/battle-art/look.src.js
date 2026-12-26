@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {battleRig} from './moves.js';
+import {battleRig,showGear} from './moves.js';
 let r,scene,cam;
 function shown(m){for(let o=m;o;o=o.parent)if(!o.visible)return false;return true}
 function lowest(o){let low=Infinity,v=new THREE.Vector3();o.traverse(m=>{if(!m.isMesh||!shown(m))return;if(m.isSkinnedMesh)m.skeleton.update();let n=m.geometry.attributes.position.count,step=Math.max(1,Math.floor(n/260));for(let i=0;i<n;i+=step){m.getVertexPosition(i,v);v.applyMatrix4(m.matrixWorld);if(v.y<low)low=v.y}});return low}
@@ -13,7 +13,7 @@ window.setup=(C)=>{r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuff
 window.look=async(fig,shots,C,cols,y0,label)=>{let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);
  if(fig.weapon)o.traverse(n=>{let m=/^Weapon([A-Z][a-z]+)/.exec(n.name||'');if(m)n.visible=m[1].toLowerCase()===fig.weapon});
  if(fig.robe)o.traverse(m=>{if(m.isMesh&&(/trousers|kneecap|boot_cuff|boot_wrap/i.test(m.name.replace(/ /g,'_'))||/garments/i.test(m.name+(m.parent?.name||''))&&/undershirt/i.test(m.material?.name||'')))m.visible=false});
- if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});
+ if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});showGear(o,fig.gear);
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
  let mixer=new THREE.AnimationMixer(o),clip=n=>gltf.animations.find(a=>a.name===n),play=(n,t)=>{mixer.stopAllAction();mixer.clipAction(clip(n)).play();mixer.setTime(t*clip(n).duration)};
  play('Idle',.02);o.updateMatrixWorld(true);let house=new Set();o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;for(let q of [].concat(m.material||[]))if(/^House/.test(q.name||''))house.add(q)}});for(let q of house)q.color.multiply(new THREE.Color(fig.tint||0xb03030));
