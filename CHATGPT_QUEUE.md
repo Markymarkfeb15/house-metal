@@ -35,10 +35,21 @@ Instruction to follow: "Open VISUALS.md on main of Markymarkfeb15/house-metal an
 
 Visual ticket 6 (four heads for each troop type) comes after gear ticket 2 is merged; this file will say when. Your terrain and atmosphere passes: see "Who touches what" in VISUALS.md.
 
+### Province specialties
+
+Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPECIALTIES.md), kept by a third Claude thread. One job is READY, as its own pull request into `specialties`:
+
+1. **Specialty ticket 2:** the five landmarks and their map pictures (branch `spec-02-landmarks`). Four of the five models are already made on your side, so open it as soon as a gear job is waiting for Claude, and at the latest after the gear jobs.
+
+Instruction to follow: "Open SPECIALTIES.md on main of Markymarkfeb15/house-metal and do specialty ticket 2."
+
+Specialty ticket 4 (the province screen) comes after Claude's tickets 1 and 3; this file will say when.
+
 ---
 
 ## Done
 
+- Dec 25: new plan "Five province specialties" (SPECIALTIES.md), after Mark's yes that evening. Five tickets: three for Claude, two for ChatGPT. Specialty ticket 2 is READY.
 - Dec 25: Claude's gear tickets 1 (troop gear) and 5 (ditch, moat and second gate in battle) are on `gear-defenses`. Gear ticket 3 is READY, last of the gear jobs.
 - Dec 25: new plan "Five visual improvements" (VISUALS.md), from Mark's pick that evening. Nine tickets: five for Claude, four for ChatGPT. Visual tickets 2, 4 and 8 are READY after the gear jobs.
 - Dec 25: new plan "Troop gear and castle defenses" (GEAR_AND_DEFENSES.md), from Mark's pick that evening. Eight tickets, four each. Gear tickets 6, 7 and 2 are READY. Claude builds the rules meanwhile.
