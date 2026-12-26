@@ -5289,6 +5289,28 @@ check('battle figure sheets', async () => {
   if(fs.existsSync(models))for(const g of fs.readdirSync(models))if(!['scenery','castles'].includes(g)&&fs.statSync(path.join(models,g)).isDirectory())for(const f of fs.readdirSync(path.join(models,g)))if(f.endsWith('.glb')){seen++;for(const m of checkModel(path.join(models,g,f)))q(false,g+'/'+f+': '+m)}
   expect(!bad.length,bad.join(' | '));return keys.length+' lords, '+onDisk.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB in all, '+seen+' other models checked';
 });
+// Gear ticket 2: the seven native source models, not yet the new picture sheets.
+check('troop gear models', async()=>{
+ const {checkModel,checkTroopGear,GEAR_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),sizes=[];
+ for(const [name,base] of Object.entries(GEAR_BASE)){
+  const f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);
+  expect(!bad.length,name+': '+bad.join(' | '));
+  const tri=(j.nodes||[]).reduce((v,n)=>v+(n.mesh==null?0:j.meshes[n.mesh].primitives.reduce((x,p)=>x+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  expect(b.length<=base[0]+600000&&tri<=base[1]+20000,name+' exceeds the exact added gear budget');
+  // Negative controls: merely adding an empty gear label, or hiding the original
+  // held weapon for all plain tiers, cannot pass the checker.
+  let missing=structuredClone(j);for(let n of missing.nodes)if(/^GearA(?![a-z])/.test(n.name||''))n.name=(n.name||'').replace(/^GearA/,'GearB');
+  expect(checkTroopGear(missing,name,b.length,tri).some(x=>x.includes('no visible GearA')),name+' accepts missing A');
+  missing=structuredClone(j);for(let n of missing.nodes)if(/^GearB(?![a-z])/.test(n.name||''))n.name=(n.name||'').replace(/^GearB/,'GearA');
+  expect(checkTroopGear(missing,name,b.length,tri).some(x=>x.includes('no visible GearB')),name+' accepts missing B');
+  missing=structuredClone(j);const prop=missing.nodes.find(n=>(n.name||'').replace(/^NoGear[AB]? /,'')===base[2]);expect(prop,name+' has no original weapon node');prop.name='GearA '+base[2];
+  expect(checkTroopGear(missing,name,b.length,tri).some(x=>x.includes('retain the original weapon')),name+' accepts a missing plain weapon');
+  expect(checkTroopGear(j,name,base[0]+600001,tri).some(x=>x.includes('bytes')),name+' accepts excess bytes');
+  expect(checkTroopGear(j,name,b.length,base[1]+20001).some(x=>x.includes('triangles')),name+' accepts excess triangles');
+  sizes.push(name+' +'+(b.length-base[0])+' B / +'+(tri-base[1])+' tris');
+ }
+ return sizes.join(', ');
+});
 // House art, tickets 12, 14 and 16: scenery, siege engines, castles, towns, outlaws and officers.
 check('still pictures', async () => {
   const dir=path.join(root,'assets/battle3d/still'),box={},bad=[],q=(ok,msg)=>{if(!ok&&bad.length<12)bad.push(msg)};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);

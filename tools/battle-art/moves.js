@@ -122,6 +122,8 @@ export function battleRig(root,{weapon,style='slash',two=false}={}){
    let off=P().set(0,-p.drop*height,p.push*height).applyQuaternion(root.getWorldQuaternion(Q())),pinv=hips.parent.getWorldQuaternion(Q()).invert();hips.position.copy(hip0).add(off.applyQuaternion(pinv).divideScalar(scale||1));
    root.updateMatrixWorld(true);finish(p,T,move==='fallBack')}}}
 
+// Troop gear: GearA and GearB parts show with their own piece only; NoGear parts make room for one. fig.gear is 'a', 'b' or nothing.
+export function showGear(o,gear){o.traverse(n=>{let m=/^(No)?Gear([AB])?(?![a-z])/.exec(n.name||'');if(!m)return;let on=!!gear&&(!m[2]||m[2].toLowerCase()===gear);if(m[1]?on:!on)n.visible=false})}
 function shownIn(m){for(let o=m;o;o=o.parent)if(!o.visible)return false;return true}
 // Points of whatever he holds in his right hand, measured from the hand in the figure's own space. The hand itself is left out.
 function heldPoints(root,hand){let h=hand.getWorldPosition(new THREE.Vector3()),inv=root.getWorldQuaternion(new THREE.Quaternion()).invert(),out=[],v=new THREE.Vector3();
@@ -130,7 +132,7 @@ function heldPoints(root,hand){let h=hand.getWorldPosition(new THREE.Vector3()),
 // Finds the shield on the left forearm and gives it a frame of its own (x across, y up, z the way its face looks), so a pose can turn it freely.
 // The models strap it to the inside of the arm, where half of it ends up inside the chest.
 function shieldFrame(root,arm,height){let inv=root.getWorldQuaternion(new THREE.Quaternion()).invert(),parts=[],v=new THREE.Vector3();
- let some=false;arm.traverse(m=>{if(!m.isMesh)return;let label=m.name+' '+[].concat(m.material).map(x=>x?.name).join(' ');for(let p=m.parent;p&&p!==arm;p=p.parent)label+=' '+p.name;if(/fragment/i.test(label)||!/shield(?!guard|bearer)/i.test(label)&&/sleeve|elbow|vambrace|forearm|chainmail|cuff|bracer|gauntlet|glove|finger|paint|wrap|thumb|plate|lame/i.test(label))return;parts.push(m);if(/shield|round boss/i.test(label))some=true});if(!some)return null;
+ let some=false;arm.traverse(m=>{if(!m.isMesh||!shownIn(m))return;let label=m.name+' '+[].concat(m.material).map(x=>x?.name).join(' ');for(let p=m.parent;p&&p!==arm;p=p.parent)label+=' '+p.name;if(/fragment/i.test(label)||!/shield(?!guard|bearer)/i.test(label)&&/sleeve|elbow|vambrace|forearm|chainmail|cuff|bracer|gauntlet|glove|finger|paint|wrap|thumb|plate|lame/i.test(label))return;parts.push(m);if(/shield|round boss/i.test(label))some=true});if(!some)return null;
  let pts=[],front=new THREE.Vector3(),rear=new THREE.Vector3(),nf=0,nr=0;for(let m of parts){let pos=m.geometry.attributes.position,step=Math.max(1,Math.floor(pos.count/160)),strap=/strap|binding|backing/i.test(m.name),face=/face|enamel|field|boss|artwork/i.test(m.name);for(let i=0;i<pos.count;i+=step){v.fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld);let q=v.clone().applyQuaternion(inv);if(!/strap|binding/i.test(m.name))pts.push(q);if(strap){rear.add(q);nr++}else if(face){front.add(q);nf++}}}
  let c=new THREE.Vector3();for(let q of pts)c.add(q);c.divideScalar(pts.length);let C=[0,0,0,0,0,0];for(let q of pts){let x=q.x-c.x,y=q.y-c.y,z=q.z-c.z;C[0]+=x*x;C[1]+=x*y;C[2]+=x*z;C[3]+=y*y;C[4]+=y*z;C[5]+=z*z}
  let mul=(M,q)=>new THREE.Vector3(M[0]*q.x+M[1]*q.y+M[2]*q.z,M[1]*q.x+M[3]*q.y+M[4]*q.z,M[2]*q.x+M[4]*q.y+M[5]*q.z),power=(M,q)=>{for(let i=0;i<200;i++)q=mul(M,q).normalize();return q},tr=C[0]+C[3]+C[5],flip=[tr-C[0],-C[1],-C[2],tr-C[3],-C[4],tr-C[5]];
@@ -146,6 +148,6 @@ function shieldFrame(root,arm,height){let inv=root.getWorldQuaternion(new THREE.
 
 // The way the weapon points from his right hand: toward the farthest point of whatever moves with that hand, preferring the upper end.
 export function weaponDirection(root,hand){let h=hand.getWorldPosition(new THREE.Vector3()),inv=root.getWorldQuaternion(new THREE.Quaternion()).invert(),best=null,score=.3,v=new THREE.Vector3();
- root.traverse(m=>{if(!m.isMesh)return;let pos=m.geometry.attributes.position,skin=m.isSkinnedMesh,ji=skin&&m.skeleton.bones.indexOf(hand),si=m.geometry.attributes.skinIndex,sw=m.geometry.attributes.skinWeight,under=false;for(let p=m.parent;p;p=p.parent)if(p===hand)under=true;if(!skin&&!under)return;
+ root.traverse(m=>{if(!m.isMesh||!shownIn(m))return;let pos=m.geometry.attributes.position,skin=m.isSkinnedMesh,ji=skin&&m.skeleton.bones.indexOf(hand),si=m.geometry.attributes.skinIndex,sw=m.geometry.attributes.skinWeight,under=false;for(let p=m.parent;p;p=p.parent)if(p===hand)under=true;if(!skin&&!under)return;
   if(skin)m.skeleton.update();for(let i=0;i<pos.count;i+=3){if(skin&&!under){let w=0;for(let k=0;k<4;k++)if(si.getComponent(i,k)===ji)w+=sw.getComponent(i,k);if(w<.9)continue}m.getVertexPosition(i,v);v.applyMatrix4(m.matrixWorld).sub(h);let d=v.length()+Math.sign(v.y)*Math.min(.35,Math.abs(v.y)*.5);if(d>score){score=d;best=v.clone()}}});
  return best?best.applyQuaternion(inv).normalize():null}

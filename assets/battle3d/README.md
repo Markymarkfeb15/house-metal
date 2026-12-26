@@ -170,3 +170,10 @@ The three original Meshopt game-art models in `models/scenery/` are `oil-cauldro
 
 ### Gear ticket 7 - decorative defensive scenery
 Eight original static Meshopt game-art props in `models/scenery/`: `ditch-stakes{,-b}.glb`, `moat-edge{,-b}.glb`, `crossing.glb`, `crossing-half.glb`, `gate-inner-closed.glb` and `gate-inner-broken.glb`. Original procedural silhouettes only; weathered timber/cutwood, low earth lips, mossy limestone and iron match the existing wall, outer gate and oil cauldron palette. Both repeating scenery pairs share exact 2 m game-space width; crossings and inner gates match the ticket's visual scale and origin. All are static, with no skeleton, imported textures, real functional engineering, ground plate for ditch, water or snow. Game physics, rendering, water/ice and baking remain separate.
+
+
+### Gear ticket 2 — native troop model variants
+
+Seven ordinary troop GLBs (`models/troops/{swordsman,spearman,archer,cavalry,mage,axeman,maceman}.glb`) carry fourteen original decorative fantasy-game gear variants on the existing character rigs. The picture maker selects `GearA …` or `GearB …`, and hides the displaced pieces marked `NoGearA …`, `NoGearB …` or `NoGear …` as appropriate; plain mode shows the original model, weapon, and armor tiers. New gear carries no armor tier of its own. All original model animations remain required. This ticket changes native models only; no picture-sheet or gameplay changes.
+
+The troop-only checker uses the actual pre-gear source model budgets (commit 8402e7d), counting all mesh instances in all tiers and gear variants together: at most 20,000 additional triangles and 600,000 additional bytes per model. The original general character and texture limits still apply; other model groups are unchanged. It also checks visible nonempty A/B mesh geometry and the original hand-attached weapon in plain mode at each of the three tiers. Run `ONLY='troop gear models,battle figure sheets' npm run check` or `node tools/battle-art/check-model.mjs assets/battle3d/models/troops/*.glb`.

@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
-import {battleRig} from './moves.js';
+import {battleRig,showGear} from './moves.js';
 
 export let PPM=52;export const DIRS=[0,45,90,135,180],WALK=8,ATTACK=[.18,.34,.5,.62,.78,.92],FALL=[0,.22,.45,.68,.84,1],SS=2.5;
 // The battlefield draws depth at .6 of width, so the camera looks down at asin(.6).
@@ -35,8 +35,7 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;renderer.to
  // Under a long robe the trousers and knees only poke through the cloth, so they are left out.
  if(fig.robe)o.traverse(m=>{if(m.isMesh&&(/trousers|kneecap|boot_cuff|boot_wrap/i.test(m.name.replace(/ /g,'_'))||/garments/i.test(m.name+(m.parent?.name||''))&&/undershirt/i.test(m.material?.name||'')))m.visible=false});
  if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});
- // Troop gear: GearA and GearB parts show with their own piece only; NoGear parts make room for one.
- o.traverse(n=>{let m=/^(No)?Gear([AB])?(?![a-z])/.exec(n.name||'');if(!m)return;let on=!!fig.gear&&(!m[2]||m[2].toLowerCase()===fig.gear);if(m[1]?on:!on)n.visible=false});
+ showGear(o,fig.gear);
  // A prisoner has thrown everything down.
  if(fig.style==='captive')o.traverse(m=>{if(m.isMesh&&!/^hair/i.test(m.name)&&/shield|buckler|boss|rim|strap|rivet|pin|spear|sword|scabbard|headwear|quiver|weapon|haft|blade|shaft|spear|helm/i.test(m.name||'')&&!/boot/i.test(m.name))m.visible=false});
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
