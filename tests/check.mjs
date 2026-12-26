@@ -5315,6 +5315,8 @@ check('the same lord figures at every zoom', async () => {
       // Every named lord on the map, his and the rivals', from the whole map to the closest view: never the old drawing.
       jumpLord('Mark');draw();const named=S.armies.filter(a=>a.owner===0?!S.heroes[a.commander]?.officer:rivalLordFor(a)),save=JSON.stringify(S);out.named=named.length;
       for(const z of [1,1.6,2.3,2.4,3,3.49,3.5,5,8,14]){setZoom(z);jumpLord('Mark');campaignLordCache.clear();draw();for(const a of named)campaignLord(ctx,a.owner,a.owner===0?a.commander:null,0,0,0,a.owner===0?a.id:0,false,'',null,a.owner===0?null:rivalLordFor(a));if(campaignLordCache.size)out.bad.push('old figure at '+z*100+'%')}
+      // Zooming in before the near sheet has loaded keeps the far picture instead of a gap.
+      {const near=mapLordSheets.get('map-lords'),ids=[],real=mapLordCut;near.ready=false;mapLordCut=(id,m)=>{ids.push(id);return real(id,m)};setZoom(5);drawMapLord(ctx,'0:Mark',0,0,1);mapLordCut=real;near.ready=true;if(ids.join()!=='map-lords-far')out.bad.push('a gap while the near sheet loads: '+ids)}
       // A march on the zoomed-out map walks with the small pictures and wakes no 3D model, his or a rival's.
       setZoom(2);closePanel();const loads=()=>detailedLordRenderer?.diagnostics().modelLoads||0,own=named.find(a=>a.commander==='Mark'),foe=named.find(a=>a.owner!==0),drawn=[],real=drawMapLord;out.steps={};
       const before=loads();for(const a of [own,foe]){const p=markerPoint(a,0),seen=new Set();drawMapLord=(g,key,x,y,s,step=null)=>{if(step!=null)seen.add(step);return real(g,key,x,y,s,step)};

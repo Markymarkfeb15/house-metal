@@ -8719,8 +8719,9 @@ function mapLordCut(id,mode){let s=mapLordSheet(id);if(!s?.ready)return null;let
  g.globalCompositeOperation='multiply';g.fillStyle='rgb('+tint.join(',')+')';g.fillRect(0,0,cv.width,cv.height);g.globalCompositeOperation='destination-in';g.drawImage(s.im,0,0);mapLordCuts.set(key,cv);return cv}
 // Far out he is drawn up to 15% larger, or the slimmer figures would be harder to spot than the old ones were.
 function mapLordFarSize(){return 1+.15*Math.max(0,Math.min(1,(DETAILED_LORD_ZOOM-mapZoom)/1.1))}
-// step: null standing, else 0 to 3 going left and 4 to 7 going right. True as long as the picture is on its way, so the old figure never flashes up.
-function drawMapLord(g,key,x,y,scale,step=null){let m=globalThis.hmMapLords,far=mapZoom<DETAILED_LORD_ZOOM,id=far?'map-lords-far':'map-lords',at=(far?m?.far:m?.pics)?.[key],ppu=far?m?.farPpu:m?.ppu;if(!at)return false;
+// step: null standing, else 0 to 3 going left and 4 to 7 going right. The far picture fills in until the near one has loaded, and the answer is true as
+// long as a picture is on its way, so a lord never blinks out and the old figure never flashes up.
+function drawMapLord(g,key,x,y,scale,step=null){let m=globalThis.hmMapLords,far=mapZoom<DETAILED_LORD_ZOOM||!mapLordSheet('map-lords')?.ready,id=far?'map-lords-far':'map-lords',at=(far?m?.far:m?.pics)?.[key],ppu=far?m?.farPpu:m?.ppu;if(!at)return false;
  if(step!=null&&m.walks[key]&&mapLordSheet('map-lords-walk')?.ready){id='map-lords-walk';ppu=m.walkPpu;at=m.walks[key][step]}
  let im=mapLordCut(id,atmosphereMode),z=scale*mapLordFarSize()/ppu;if(!im)return !mapLordSheets.get(id)?.failed;
  let [sx,sy,w,h,ox,oy]=at;g.drawImage(im,sx,sy,w,h,x-ox*z,y-oy*z,w*z,h*z);return true}
