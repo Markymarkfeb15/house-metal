@@ -6,7 +6,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 import {battleRig} from './moves.js';
 
-export let PPM=52;export const DIRS=[0,45,90,135,180],WALK=8,ATTACK=[.18,.34,.5,.62,.78,.92],FALL=[0,.22,.45,.68,.84,1],SS=2.5;
+export let PPM=52;export const ALL_DIRS=[0,45,90,135,180],CHEER_DIRS=[0,40],WALK=8,ATTACK=[.18,.34,.5,.62,.78,.92],FALL=[0,.22,.45,.68,.84,1],SS=2.5;
 // The battlefield draws depth at .6 of width, so the camera looks down at asin(.6).
 const TILT=Math.asin(.6);
 let renderer,scene,camera,px,sun;
@@ -29,7 +29,7 @@ function tidy(img,least=.02){let D=img.data,n=px*px,id=new Int32Array(n),sizes=[
  let most=Math.max(...sizes);for(let i=0;i<n;i++)if(!id[i]||sizes[id[i]]<most*least)D[i*4+3]=0;return img}
 // The game stretches the house colour mask over the sheet, so the close-up sheets keep theirs at half size.
 function half(s){let h=document.createElement('canvas');h.width=s.width/2;h.height=Math.ceil(s.height/2);h.getContext('2d').drawImage(s,0,0,h.width,h.height);return h}
-export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;renderer.toneMappingExposure=1;
+export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fig.cheer?CHEER_DIRS:ALL_DIRS;renderer.toneMappingExposure=1;
  let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);
  if(fig.weapon)o.traverse(n=>{let m=/^Weapon([A-Z][a-z]+)/.exec(n.name||'');if(m)n.visible=m[1].toLowerCase()===fig.weapon});
  // Under a long robe the trousers and knees only poke through the cloth, so they are left out.
@@ -40,12 +40,14 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;renderer.to
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
  let clip=n=>{let c=gltf.animations.find(a=>a.name===n);if(!c)throw Error(fig.id+' has no '+n+' clip');return c},mixer=new THREE.AnimationMixer(o),play=(n,t)=>{mixer.stopAllAction();mixer.clipAction(clip(n)).play();mixer.setTime(t)};
  let own=fig.style==='own',shots=[],still=()=>play('Idle',.02*clip('Idle').duration);still();o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false}});let headBone=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')headBone=b});let headTop=(headBone?headBone.getWorldPosition(new THREE.Vector3()).y-lowest(o):1.6)+.34;room(headTop>2.35||own?7.2:5.2);let rig=own?null:battleRig(o,{style:fig.style,two:fig.style==='chop'}),arms=!fig.id.startsWith('lord-'),hand=()=>{mixer.stopAllAction();rig.rest()};
+ // The victory scene needs only a few pictures of him: standing with his weapon lifted, seen from the front and a little from the side.
+ if(fig.cheer)for(let k of [0,.35,.7,1])shots.push(['cheer',own?()=>play('Idle',clip('Idle').duration*k*.96):()=>{hand();rig.pose('cheer',k)}]);else{
  for(let k=0;k<2;k++)shots.push(['idle',()=>{play('Idle',clip('Idle').duration*(k?.52:.02));rig?.carry(k*.25,arms)}]);
  for(let k=0;k<WALK;k++)shots.push(['walk',()=>{play('Walk',clip('Walk').duration*(k+.01)/WALK);rig?.carry(k/WALK,arms)}]);
  if(fig.style==='captive'){for(let k=0;k<2;k++)shots[k]=['idle',()=>{hand();rig.pose('kneel',k?.94:1)}];for(let t of [.05,.45,.8])shots.push(['fall',()=>{hand();rig.pose('kneel',t)}])}
  else for(let t of ATTACK)shots.push(['attack',own?()=>play('Attack',clip('Attack').duration*Math.min(.99,t)):()=>{hand();rig.pose(fig.style,t)}]);
  if(fig.style!=='captive')shots.push(['hit',own?()=>play('Hit',clip('Hit').duration*.4):()=>{hand();rig.pose('hit',.4)}]);
- if(fig.style!=='captive')for(let t of FALL)shots.push(['fall',own?()=>play('Death',clip('Death').duration*Math.min(.995,.1+t*.9)):()=>{hand();rig.pose('fallBack',t)}]);
+ if(fig.style!=='captive')for(let t of FALL)shots.push(['fall',own?()=>play('Death',clip('Death').duration*Math.min(.995,.1+t*.9)):()=>{hand();rig.pose('fallBack',t)}]);}
  let cv=document.createElement('canvas');cv.width=cv.height=px;let g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';let cells=[],origin=new THREE.Vector3().project(camera),ox=(origin.x*.5+.5)*px,oy=(.5-origin.y*.5)*px;
  let mats=[];o.traverse(m=>{if(m.isMesh)mats.push(m)});let snap=()=>{renderer.render(scene,camera);g.clearRect(0,0,px,px);g.drawImage(renderer.domElement,0,0,px,px);return g.getImageData(0,0,px,px)};
  let white=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,toneMapped:false}),black=new THREE.MeshBasicMaterial({color:0,side:THREE.DoubleSide,toneMapped:false}),isHouse=m=>/^House/.test(m?.name||'');
