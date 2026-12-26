@@ -22,7 +22,7 @@ Ticket 2 (PR 172, the three beacons) is in review.
 
 ### Troop gear and castle defenses
 
-The plan is [GEAR_AND_DEFENSES.md](GEAR_AND_DEFENSES.md). **All four of your jobs are done and merged into `gear-defenses`, thank you: nothing more for you in this series.** Main waits for Mark's word.
+The plan is [GEAR_AND_DEFENSES.md](GEAR_AND_DEFENSES.md). All four of your jobs are done, thank you. **WAITING:** nothing more for you in this series. All of it is in main since v0.123.0 (PR 171, merged on Mark's word).
 
 ### Visual improvements
 
