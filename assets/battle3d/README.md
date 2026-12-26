@@ -171,3 +171,10 @@ The three original Meshopt game-art models in `models/scenery/` are `oil-cauldro
 ## Cheering pictures (victory scene)
 
 `CHEER=1 node tools/battle-art/bake.mjs` paints every troop, special troop and lord cheering from the front into `assets/battle3d/cheer` (the `cheer` move in `tools/battle-art/moves.js`, two directions, one small sheet a figure) and lists them as the `cheer` book in `index.js`. The game loads only the figures a victory scene shows.
+
+
+### Visual ticket 2 — six native civilian walkers
+
+`models/folk/{farmer,goodwife,pedlar,shepherd,friar,miller}.glb` are original medieval civilian figures with a straw hat and rounded hay fork, headscarf and basket, hood and travel pack, sheepskin and crook, brown habit with clasped hands, and cap with flour sack. No armor, weapons, imported visible meshes, raster textures or scene ground plate. The shared 24-joint humanoid rest hierarchy and original troop Idle (1.8667 s) and Walk (1.3333 s) timing are retained on the farmer, goodwife, pedlar and shepherd. The friar and miller retain the established slower captive Idle (2.1653 s) and Walk (1.96 s) timeline; the two load-carrying arms on the farmer and goodwife are posed to support their implements while walking. Light neutral `HouseCloth*` materials permit the existing picture maker's tint mask and quiet earth colours; other costume materials remain fixed. Meshopt compressed, each at most 12,000 triangles and 300,000 bytes inclusive. Only the new `folk` group has those limits. Original shared CC0-derived project rig attribution remains as documented above. Native source art only; Claude's living-map ticket owns the picture sheets and campaign drawing.
+
+Run `ONLY='townsfolk models,battle figure sheets' npm run check` or `node tools/battle-art/check-model.mjs assets/battle3d/models/folk/*.glb`.

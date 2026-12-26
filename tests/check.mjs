@@ -5210,6 +5210,20 @@ check('battle figure sheets', async () => {
   if(fs.existsSync(models))for(const g of fs.readdirSync(models))if(!['scenery','castles'].includes(g)&&fs.statSync(path.join(models,g)).isDirectory())for(const f of fs.readdirSync(path.join(models,g)))if(f.endsWith('.glb')){seen++;for(const m of checkModel(path.join(models,g,f)))q(false,g+'/'+f+': '+m)}
   expect(!bad.length,bad.join(' | '));return keys.length+' lords, '+onDisk.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB in all, '+seen+' other models checked';
 });
+// Visual ticket 2: the six native civilian source models and their shared humanoid rig.
+check('townsfolk models',async()=>{
+ const {checkModel}=await import('../tools/battle-art/check-model.mjs'),model=path.join(root,'assets/battle3d/models'),dir=path.join(model,'folk'),names=['farmer','goodwife','pedlar','shepherd','friar','miller'];
+ const read=f=>{let b=fs.readFileSync(f);return JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)))};
+ const rig=j=>{let ids=j.skins[0].joints,parents=new Map(j.nodes.flatMap((n,i)=>(n.children||[]).map(k=>[k,i])));return ids.map(i=>{let n=j.nodes[i],p=parents.get(i);return [n.name,ids.includes(p)?j.nodes[p].name:null,n.translation||[0,0,0],n.rotation||[0,0,0,1],n.scale||[1,1,1],n.matrix||null]})};
+ const durations=j=>Object.fromEntries(j.animations.map(a=>[a.name,Math.max(...a.samplers.map(s=>j.accessors[s.input].max[0]))]));
+ const shared=read(path.join(model,'troops','swordsman.glb')),rest=JSON.stringify(rig(shared)),times=[durations(shared),durations(read(path.join(model,'troops','captive.glb')))],rows=[];
+ expect(names.every(n=>fs.existsSync(path.join(dir,n+'.glb'))),'missing one of the six civilian GLBs');
+ for(let name of names){let f=path.join(dir,name+'.glb'),bad=checkModel(f),j=read(f),tri=j.nodes.reduce((n,m)=>n+(m.mesh==null?0:j.meshes[m.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0),bytes=fs.statSync(f).size;
+  expect(!bad.length,name+': '+bad.join(' | '));expect(JSON.stringify(rig(j))===rest,name+' changed the shared ordered rest rig');const d=durations(j);expect(Object.keys(d).length===2&&times.some(t=>['Idle','Walk'].every(c=>Math.abs(d[c]-t[c])<1e-6)),name+' changed the shared movement duration');
+  expect(tri>0&&tri<=12000&&bytes<=300000,name+' exceeds the small civilian budget');rows.push(name+' '+bytes+' B / '+tri+' tris');
+ }
+ return rows.join(', ');
+});
 // House art, tickets 12, 14 and 16: scenery, siege engines, castles, towns, outlaws and officers.
 check('still pictures', async () => {
   const dir=path.join(root,'assets/battle3d/still'),box={},bad=[],q=(ok,msg)=>{if(!ok&&bad.length<12)bad.push(msg)};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
