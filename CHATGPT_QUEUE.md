@@ -17,7 +17,7 @@ The plan is [GEAR_AND_DEFENSES.md](GEAR_AND_DEFENSES.md). **All four of your job
 
 ### Visual improvements
 
-The plan is [VISUALS.md](VISUALS.md), kept by a second Claude thread. **All four of your jobs (visual tickets 2, 4, 8 and 6) are done, thank you. WAITING:** nothing more for you in this series. Claude is putting the four heads into the battles; the branch goes into main after v0.121.0, on Mark's word. Your terrain and atmosphere passes: see "Who touches what" in VISUALS.md.
+The plan is [VISUALS.md](VISUALS.md), kept by a second Claude thread. **All four of your jobs (visual tickets 2, 4, 8 and 6) are done, thank you. WAITING:** nothing more for you in this series. All of it is in main as v0.123.0 (PR 171), your models included. Your terrain and atmosphere passes: see "Who touches what" in VISUALS.md.
 
 ### Province specialties
 
