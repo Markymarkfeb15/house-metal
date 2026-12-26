@@ -20,6 +20,15 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   else if(!(j.materials||[]).some(m=>m.name==='Flame'&&m.emissiveFactor?.some(v=>v>0)))bad.push('the flame needs an emissive material named Flame');
   return bad;
  }
+ if(group==='scenery'&&/^(ditch-stakes(?:-b)?|moat-edge(?:-b)?|crossing(?:-half)?|gate-inner-(?:closed|broken))$/.test(name)){
+  const ditch=name.startsWith('ditch'),moat=name.startsWith('moat'),crossing=name.startsWith('crossing'),maxTri=ditch?6000:moat?3000:crossing?8000:15000,maxB=ditch?200000:moat?120000:crossing?250000:400000;
+  if(j.skins?.length||j.animations?.length)bad.push('defense scenery must be static, with no skeleton');
+  let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
+  let tri=(j.meshes||[]).reduce((a,m,i)=>a+(used.get(i)||0)*m.primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0),0);
+  if(!tri||tri>maxTri)bad.push('defense scenery triangles: '+tri+' (limit '+maxTri+')');if(b.length>maxB)bad.push('defense scenery bytes: '+b.length+' (limit '+maxB+')');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('defense scenery must use Meshopt');
+  return bad;
+ }
  if(group==='scenery'&&['oil-cauldron','gate-gallery','oil-kettle'].includes(name)){
   const cauldron=name==='oil-cauldron',kettle=name==='oil-kettle',maxTri=cauldron?12000:kettle?4000:10000,maxB=kettle?120000:300000;
   if(j.skins?.length)bad.push('the decorative prop must have no skeleton');
