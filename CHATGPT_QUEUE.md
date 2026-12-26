@@ -52,6 +52,7 @@ It is your last job in this series. Main waits for Mark's word.
 - Dec 25: specialty ticket 2 (PR 156, the five landmarks) merged into `specialties` with no change needed. Claude set their size on the map, found clear ground for each and put the badge above. Specialty ticket 4 is READY.
 - Dec 25: new plan "Five province specialties" (SPECIALTIES.md), after Mark's yes that evening. Five tickets: three for Claude, two for ChatGPT. Specialty ticket 2 is READY.
 - Dec 25: Claude's gear tickets 1 (troop gear) and 5 (ditch, moat and second gate in battle) are on `gear-defenses`. Gear ticket 3 is READY, last of the gear jobs.
+- Dec 25: the first part of the visual improvements (castle walls, victory scene, living map, painted minimap) is in main as v0.119.0 (PR 157, merged on Mark's word). Your visual tickets 2, 4, 8 and 6 are unchanged: branch from `visuals`, which is level with main again. Their models replace the simple stand-ins.
 - Dec 25: new plan "Five visual improvements" (VISUALS.md), from Mark's pick that evening. Nine tickets: five for Claude, four for ChatGPT. Visual tickets 2, 4 and 8 are READY after the gear jobs.
 - Dec 25: new plan "Troop gear and castle defenses" (GEAR_AND_DEFENSES.md), from Mark's pick that evening. Eight tickets, four each. Gear tickets 6, 7 and 2 are READY. Claude builds the rules meanwhile.
 - Dec 25: oil ticket 2 (PR 153, cauldron, gallery and hand kettle) merged into `boiling-oil` with no change needed. Claude baked the three and put them into the sieges. Everything is in main as v0.118.0 (PR 154, merged on Mark's word).
