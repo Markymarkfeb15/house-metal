@@ -3,6 +3,11 @@
 The game is `index.html`. Its pictures are separate `.webp` files in `assets/art/`, named after their contents; add new art there rather than embedding it in the page.
 
 
+
+## Named veterans and signal fires
+
+Named veterans earn a permanent name by surviving battles, keep it with their experience and wounds, and gain extra maximum health once. Signal fires warn when an enemy crosses the border, including raids, sieges and outlaw incursions. The campaign alarm strip names the newest alarm and counts additional alarms; Show me centres the map on its chain, and dismissing it keeps the same alarms quiet until another lights. Tap a beacon for its owner and current warning, or see the provinces with lit fires in the season report. Orrin explains signal fires on the first alarm. Beacons change no troops, gold or combat bonuses.
+
 ## Province specialties and focus
 
 Each territory has one land specialty. Its map badge and the Settlement badge open the same card, showing the exact bonus, who receives it, and whether it works or why not. Working iron mines and horse pastures explain their castle's recruitment and Armory effects right on the relevant cards and in hold-to-explain help. The paid Province focus is separate and stacks with these bonuses. Orrin points out the first working specialty you own once, including on existing saves.
@@ -68,6 +73,7 @@ The Armory makes gear that changes how a troop type fights (`TROOP_GEAR` and `GE
 - A piece costs twice what that troop costs and is ready next season. Handing gear in is free and frees the place.
 - Rivals arm the type they have most of, one that likes to attack leaning to the first piece of a pair. The attack and defense cards say what the enemy carries. Outlaws have none.
 - Each piece shows in battle, on the march and in the victory scene (sheets `troop-<name>-a-1` to `-b-2`: a for the first piece of a pair, b for the second, then the armor tier). In the models a node called `GearA ...` or `GearB ...` shows only with its piece, and `NoGear...` parts make room for one.
+- Tower shields and horse armor also take 15% off ordinary blows (`RT_GEAR.blow`): with every troop type's own max health they gave no edge over 48 mirror battles, now about a tenth and a sixteenth.
 - In a mirror battle a side with one piece for three of its eight troops ends with about a tenth more health than the other.
 
 ## Castle defenses
@@ -85,6 +91,7 @@ From Mark's pick of 25 Dec 2026, "I like all of those" (plan in VISUALS.md). The
 - **Castle walls** stand 4.1 m tall in a real-time siege (`RT_WALL`), with a stone or timber face, a shadow, the owner's banners and a flag over each gate. A gate cracks at 66% health, breaks open at 33% and falls in rubble when it goes. The face is painted once and again only when a gate's stage changes. Ladders, siege towers and the oil use the same height.
 - **Victory scene**: a won battle, siege or auto-resolved attack opens its report with your lord and up to twelve of the troops who lived, cheering at dusk under your banner on that land (`victoryShow`). A defeat keeps the plain report. The cheering pictures are in `assets/battle3d/cheer` and are downloaded only when a scene needs them.
 - **Four faces for each ordinary troop** (visual tickets 6 and 9): the picture maker photographs the body once and each head by itself (`<id>-heads.webp`), cut where a shield or arm is in front of it, and the game lays one head over the body (`rt3dPut`). Which one comes from the man's number in the roster (`troopLook`), so he keeps his face for the whole campaign and nothing is added to the save. Every type has a woman among its four.
+- **Fuller forests and rocks** (ChatGPT's terrain pass, PR 155): trees are painted crowns and boughs in many shapes, woods close up into groves, small stands grow between them (`scatterTreeArt`), and mountains, ridges and the volcano share one stone painting (`landscapeStoneColor`). The new trees are only paint: they keep clear of roads, water, towns, stalls and beacons, and the save doesn't know them.
 - **Living map**: from 170% zoom, townsfolk and shepherds walk the roads, flocks and gulls fly, banners wave, mills turn and chimneys smoke, on a layer of its own above the map (`#mapLifeCanvas`, 18 pictures a second). It rests during battles, behind any window, while your fingers move the map, after two quiet minutes, on a hidden page and when the phone asks for less motion. **Living map: On/Off** in the map options turns it off and is remembered on that device.
 - **Markets and animals** (ChatGPT's models from visual tickets 2, 4 and 8): from 500% zoom a town or castle with a Market Square has one stall for each level, three at most, on dry ground clear of roads, borders and landmarks (`marketPlaces`), with people at it; the cattle and sheep of the painted farms graze. Nothing on the living layer covers a specialty's badge.
 - **Props**: the house's great standard, a heap of the beaten side's shields, a drum and a horn stand in the victory scene (`still/victory`); banners of cloth and heaps of rubble are at the castle walls (`still/siege-rubble`). Until a picture has loaded the game paints a simple one.

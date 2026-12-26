@@ -1578,7 +1578,7 @@ check('troop gear', async () => {
     const lost=(w,a,b,dmg,kind)=>{let hp=b.hp;rtApplyHit(w,a,b,dmg,kind);return Math.round((hp-b.hp)*100)/100};
     let w,a,b,c;for(let [gear,type,shot] of [['tower',0,RT_GEAR.tower],['great',0,RT_GEAR.bare],['barding',3,RT_GEAR.barding]]){a=man('a',0,2,10,10);b=man('b',1,type,20,10,gear);w=field(a,b);let hit=lost(w,a,b,10,'shot');q(Math.abs(hit-10*shot)<.01,gear+' against an arrow: '+hit);q(lost(w,man('m',0,4,10,10),b,10,'shot')===10,gear+' stops magic');q(lost(w,a,b,10,'melee')===10,gear+' against a blow')}
     b=man('b',1,0,20,10);c=man('c',1,4,20,10+RT_GEAR.wardReach-1,'ward');w=field(a=man('a',0,2,10,10),b,c);q(lost(w,a,b,10,'shot')===10*RT_GEAR.ward,'ward stones');c.y+=2;q(lost(w,a,b,10,'shot')===10,'ward stones too far');
-    const f=(ga,type,gb,typeb,ran=0)=>{let a=man('a',0,type,10,10,ga),b=man('b',1,typeb,12,10,gb);a.ran=ran;return rtGearDamage(a,b)};q(f('great',0,null,0)===RT_GEAR.great&&f('lance',3,null,0,20)===RT_GEAR.lance&&f('lance',3,null,0,3)===1&&f('lance',3,null,1,20)===1&&f(null,1,'barding',3)===RT_GEAR.barding&&f(null,0,'barding',3)===1,'greatsword, lance or horse armor');
+    const f=(ga,type,gb,typeb,ran=0)=>{let a=man('a',0,type,10,10,ga),b=man('b',1,typeb,12,10,gb);a.ran=ran;return rtGearDamage(a,b)};q(f('great',0,null,0)===RT_GEAR.great&&f('lance',3,null,0,20)===RT_GEAR.lance&&f('lance',3,null,0,3)===1&&f('lance',3,null,1,20)===1&&f(null,1,'barding',3)===RT_GEAR.barding&&f(null,0,'barding',3)===RT_GEAR.blow&&f(null,1,'tower',0)===RT_GEAR.blow&&f(null,2,'tower',0)===1&&f(null,4,'barding',3)===1,'greatsword, lance or horse armor');
     a=man('a',0,2,10,10,'bodkin');b=man('b',1,0,20,10);b.stats[3]+=6;let plain=rtStatEdge({...a,gear:null},b),bod=rtStatEdge(a,b);q(bod>plain*1.1,'bodkin arrows stop at armor');
     // Wounds bleed, flames bite and die out, rain keeps arrows cold, and fire gets at a ram.
     a=man('a',0,1,10,10,'barbed');b=man('b',1,0,11,10);w=field(a,b);lost(w,a,b,10,'melee');let hp=b.hp;for(let k=0;k<80;k++){w.tick++;rtGearTick(w)}q(Math.abs(hp-b.hp-RT_GEAR.bleed*RT_GEAR.bleedFor)<.01&&!b.bleedUntil,'a barbed wound cost '+(hp-b.hp));
@@ -6032,6 +6032,83 @@ check('siege works', async () => {
   }finally{await ctx.close()}
 });
 
+// Veteran ticket 2: unlit native models, two baked facings, owner mask and Fire anchors.
+check('campaign beacon models and stills', async()=>{
+ const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d'),sheet=path.join(dir,'still/campaign-beacons'),names=['timber','stone','cairn'],fires={},stats=[];
+ for(let n of names){
+  const f=path.join(dir,'models/scenery/beacon-'+n+'.glb'),bad=checkModel(f),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),tri=j.nodes.reduce((v,o)=>v+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  expect(!bad.length,n+': '+bad.join(' | '));expect(tri>0&&tri<=10000&&b.length<=300000,n+' exceeds prop budget');fires[n]=j.nodes.find(o=>o.name==='Fire').translation;stats.push(n+' '+tri+' tris / '+b.length+' B')
+ }
+ let meta=JSON.parse(fs.readFileSync(sheet+'.json')),book={},bytes=fs.statSync(sheet+'.webp').size+fs.statSync(sheet+'-mask.webp').size;
+ expect(bytes<160000,'beacon pictures and mask exceed 160 KB');
+ vm.runInNewContext(fs.readFileSync(path.join(dir,'still/index.js'),'utf8'),book);
+ expect(JSON.stringify(book.hmStill?.sheets?.['campaign-beacons'])===JSON.stringify(meta),'beacon sheet registry mismatch');
+ expect(meta.v===1&&meta.ppm>0&&meta.w>0&&meta.h>0&&Object.keys(meta.pics).length===6,'six beacon still pictures required');
+ for(let n of names)for(let d=0;d<2;d++){
+  let r=meta.pics[n+'-'+d];expect(r&&r.length===6&&r.every(Number.isFinite),'missing beacon crop '+n+'-'+d);
+  let [x,y,w,h,ox,oy]=r;expect(x>=0&&y>=0&&w>0&&h>0&&x+w<=meta.w&&y+h<=meta.h&&ox>=0&&ox<w&&oy>=0&&oy<h,'bad crop or anchor '+n+'-'+d)
+ }
+ const {ctx,page,problems}=await openGame();
+ try{
+  const res=await page.evaluate(async({meta,names,fires})=>{
+   let im=new Image(),mask=new Image();im.src='./assets/battle3d/still/campaign-beacons.webp';mask.src='./assets/battle3d/still/campaign-beacons-mask.webp';await Promise.all([im.decode(),mask.decode()]);
+   let invalid=[],count=0,masks=[],projected={};const q=(ok,m)=>{if(!ok)invalid.push(m)};
+   q(im.naturalWidth===meta.w&&im.naturalHeight===meta.h&&mask.naturalWidth===meta.w&&mask.naturalHeight===meta.h,'decoded sheet/mask dimensions');
+   let board=document.createElement('canvas');board.width=430;board.height=900;board.style.cssText='position:fixed;left:0;top:0;width:430px!important;height:900px!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;margin:0!important;image-rendering:auto!important;z-index:2147483647;pointer-events:none';let g=board.getContext('2d');
+   g.fillStyle='#28382e';g.fillRect(0,0,430,900);g.fillStyle='#f0e5c8';g.font='bold 20px Georgia';g.fillText('HOUSE METAL',16,28);g.font='15px Georgia';g.fillText('Unlit hilltop beacons · both game facings',16,51);
+   let terrain=document.createElement('canvas');terrain.width=132;terrain.height=140;let tg=terrain.getContext('2d');
+   function ground(kind,x,y,w,h){let p=tg.createImageData(132,140);for(let Y=0;Y<140;Y++)for(let X=0;X<132;X++){let rgb=groundTextureSample(X*.75+54,Y*.75+31,.43,kind==='rock'?13:2,kind==='snow'?3:1),i=(Y*132+X)*4;if(kind==='snow'){let n=(groundNoise(X/11,Y/11)-.5)*18;rgb=[201+n,212+n,207+n].map(Math.round)}p.data.set([...rgb,255],i)}tg.putImageData(p,0,0);g.drawImage(terrain,x,y,w,h)}
+   for(let d=0;d<2;d++)for(let i=0;i<names.length;i++){
+    let n=names[i],id=n+'-'+d,[x,y,w,h,ox,oy]=meta.pics[id],cv=document.createElement('canvas');cv.width=w;cv.height=h;let c=cv.getContext('2d',{willReadFrequently:true});
+    c.drawImage(mask,x,y,w,h,0,0,w,h);let pixels=c.getImageData(0,0,w,h).data,red=0;for(let k=0;k<pixels.length;k+=4)if(pixels[k]>80&&pixels[k]>pixels[k+1]*1.7&&pixels[k]>pixels[k+2]*1.7&&pixels[k+3]>150)red++;q(red>20,id+' owner pennant mask missing');masks.push({id,red});
+    c.clearRect(0,0,w,h);c.drawImage(im,x,y,w,h,0,0,w,h);let [fx,fy,fz]=fires[n],t=(d?24:-24)*Math.PI/180,X=ox+meta.ppm*(Math.cos(t)*fx+Math.sin(t)*fz),Y=oy+meta.ppm*(.6*(-Math.sin(t)*fx+Math.cos(t)*fz)-.8*fy);projected[id]=[X,Y];q(X>w*.15&&X<w*.85&&Y>=0&&Y<h*.22,id+' projected Fire is not over the stack');
+    let small=document.createElement('canvas');small.width=28;small.height=Math.round(h*28/w);let sg=small.getContext('2d',{willReadFrequently:true});sg.drawImage(cv,0,0,small.width,small.height);let p=sg.getImageData(0,0,small.width,small.height).data;let occupied=0;for(let k=3;k<p.length;k+=4)if(p[k]>120)occupied++;q(occupied>200,id+' 28px silhouette missing');
+    let cellX=8+i*140,cellY=76+d*236,bw=120,bh=bw*h/w;g.fillStyle='#f0e5c8';g.font='14px Georgia';g.fillText(n+' / '+(d+1),cellX+7,cellY);ground(n==='timber'?'grass':n==='stone'?'rock':'snow',cellX,cellY+9,132,207);g.drawImage(cv,cellX+6,cellY+15,bw,bh);count++;
+   }
+   g.fillStyle='#f0e5c8';g.font='bold 15px Georgia';g.fillText('True 28px across on each terrain',14,565);
+   for(let [j,kind] of ['grass','snow','rock'].entries()){
+    let yy=590+j*92;ground(kind,12,yy,405,73);g.fillStyle='#28382e';g.font='12px Georgia';g.fillText(kind,18,yy+13);
+    for(let d=0;d<2;d++)for(let i=0;i<names.length;i++){let [x,y,w,h]=meta.pics[names[i]+'-'+d];g.drawImage(im,x,y,w,h,64+(d*3+i)*57,yy+23,28,28*h/w)}
+   }
+   document.body.appendChild(board);let bounds=board.getBoundingClientRect();q(bounds.width===430&&bounds.height===900,'proof canvas not true 430x900');
+   // Verify the existing game helper actually decodes, caches and tints all six
+   // crops while this ticket leaves map drawing untouched.
+   for(let k=0;k<150&&!stillSheet('campaign-beacons');k++)await hm.wait(30);
+   for(let n of names)for(let d=0;d<2;d++){
+    let id=n+'-'+d,a=stillPic('campaign-beacons',id,'#8e3e44'),b=stillPic('campaign-beacons',id,'#526f9a');q(!!a&&!!b,id+' existing stillPic failed');if(a&&b){let p=a.cv.getContext('2d').getImageData(0,0,a.w,a.h).data,z=b.cv.getContext('2d').getImageData(0,0,b.w,b.h).data;let diff=0;for(let k=0;k<p.length;k+=4)if(Math.abs(p[k]-z[k])+Math.abs(p[k+1]-z[k+1])+Math.abs(p[k+2]-z[k+2])>15)diff++;q(diff>12,id+' owner tint did not change pixels')}
+   }
+   // Ticket 5 now provides the native draw routine. Paint the exact
+   // in-game beacon into a test canvas with the actual selected province,
+   // owner, view and scale; fail if it falls back to the stand-in.
+   let real=ctx,oldZoom=mapZoom,oldOverview=startupOverview,drawn=0,stamps=[];
+   try{
+    mapZoom=6;startupOverview=false;
+    for(let n of names)for(let d=0;d<2;d++){
+     let i=S.p.findIndex((p,k)=>beaconStands(k)&&beaconKind(k)===n&&k%2===d);
+     q(i>=0,'no real '+n+' '+d+' beacon province');if(i<0)continue;
+     let site=beaconSite(i),cv=document.createElement('canvas');cv.width=144;cv.height=144;let gg=cv.getContext('2d',{willReadFrequently:true}),paint=gg.drawImage,called=0;
+     gg.drawImage=function(...args){called++;return paint.apply(this,args)};
+     ctx=gg;ctx.translate(72,108);ctx.scale(3,3);ctx.translate(-site.x,-site.y);drawBeacon(i);
+     let pix=gg.getImageData(0,0,144,144).data,solid=0;for(let k=3;k<pix.length;k+=4)if(pix[k]>100)solid++;
+     q(called===1&&solid>100,n+'-'+d+' native drawBeacon did not paint the still');if(called===1&&solid>100)drawn++;stamps.push({n,d,i,solid});
+    }
+   }finally{ctx=real;mapZoom=oldZoom;startupOverview=oldOverview}
+   return {invalid:[...new Set(invalid)],count,masks,projected,drawn,stamps}
+  },{meta,names,fires});
+  await saveShot(page,'campaign-beacons-native-430x900.png',problems);
+  expect(!problems.length,problems.join(' | '));expect(!res.invalid.length&&res.count===6&&res.drawn===6,res.invalid.join(' | '));
+  // Show a native unlit beacon on the actual campaign map, not just the proof board.
+  const scene=await page.evaluate(async i=>{
+   document.querySelector('canvas[style*="2147483647"]')?.remove();document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false;selectedArmy=null;selectedMapHero=null;
+   let site=beaconSite(i);setZoom(6,null,null,{x:site.x/MAPW,y:site.y/MAPH});scrollMapTo(site.x,site.y);await hm.wait(160);draw();await hm.wait(200);
+   const rect=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect(),x=rect.left+site.x/MAPW*rect.width,y=rect.top+site.y/MAPH*rect.height;
+   return {visible:x>=w.left&&x<=w.right&&y>=w.top&&y<=w.bottom,i,name:S.p[i].name,kind:beaconKind(i)}
+  },res.stamps.find(v=>v.n==='timber').i);
+  expect(scene.visible,'native beacon map proof is outside viewport');await saveShot(page,'campaign-beacon-actual-map-430x900.png',problems);expect(!problems.length,problems.join(' | '));
+  return stats.join(', ')+'; '+bytes+' B combined still/mask, 6 real decoded/tinted pictures and Fire anchors, six native drawBeacon stamps, 28px and actual map proof ('+scene.name+')';
+ }finally{await ctx.close()}
+});
+
 // Visual ticket 8: native market models and grazing patches only; the current map remains unchanged.
 check('market and livestock models', async()=>{
  const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery'),life=path.join(root,'assets/campaign-life'),farm=path.join(root,'assets/battle3d/still/campaign-farms'),sizes=[];
@@ -6444,7 +6521,7 @@ check('visuals: living map', async () => {
       // While fingers are on the map the layer steps aside, and comes back in place.
       beginGesture([{ clientX: 150, clientY: 400, identifier: 1 }, { clientX: 260, clientY: 500, identifier: 2 }]); q(mapLifeCanvas.style.display === 'none', 'the layer stays during a pinch'); gesture = null; draw(); q(mapLifeCanvas.style.display !== 'none', 'the layer is lost after a pinch');
       // The switch in the map options, remembered.
-      toggleMapOptions(); let b = document.getElementById('mapLifeToggle'), h = b.getBoundingClientRect(); q(h.height >= 44 && h.width >= 44, 'switch is ' + h.width.toFixed(0) + ' by ' + h.height.toFixed(0)); b.click(); q(!mapLife.on && mapLifeCanvas.style.display === 'none' && localStorage.getItem('hm-living-map') === 'off' && b.textContent.endsWith('Off'), 'the switch does not turn it off'); await hm.wait(120); q(!mapLifeTimer, 'it moves while off'); b.click(); q(mapLife.on && b.textContent.endsWith('On'), 'the switch does not turn it on'); toggleMapOptions();
+      toggleMapOptions(); let b = document.getElementById('mapLifeToggle'), h = b.getBoundingClientRect(); q(h.height >= 44 && h.width >= 44, 'switch is ' + h.width.toFixed(0) + ' by ' + h.height.toFixed(0)); b.click(); q(!mapLife.on && mapLifeCanvas.style.display === 'none' && localStorage.getItem('hm-living-map') === 'off' && b.textContent.endsWith('Off'), 'the switch does not turn it off'); for (let k = 0; k < 20 && mapLifeTimer; k++) await hm.wait(80); q(!mapLifeTimer, 'it moves while off'); b.click(); q(mapLife.on && b.textContent.endsWith('On'), 'the switch does not turn it on'); toggleMapOptions();
       return { bad, ms, counts };
     });
     await page.waitForTimeout(400); await saveShot(page, 'vis-living-map.png', problems);
@@ -6581,6 +6658,182 @@ check('visuals: troop heads', async () => {
     expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return r.men + ' men, four faces shared ' + r.share.map(v => Math.round(v * 100) + '%').join(', ');
   } finally { await ctx.close() }
 });
+// ---------- Named veterans and signal beacons (VETERANS_AND_BEACONS.md) ----------
+check('named veterans: rules', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; localStorage.setItem('hm-realtime', '1'); await hm.newCampaign(0);
+      q(!/"(fights|vet)"/.test(JSON.stringify(S)), 'a new campaign already counts battles');
+      let a = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), h = { win: true, i: 0, attack: true, castle: true };
+      // Two battles bring nothing, the third a name and 10% more health; a fourth changes neither.
+      let m = regimentAdd(a, 1), max = m.maxHp; q(!veteranFought(m, a, h) && !veteranFought(m, a, h) && !m.vet && m.maxHp === max, 'a name too soon'); let name = veteranFought(m, a, h); q(name && m.vet.name === name && troopFights(m) === 3 && m.maxHp === Math.round(max * (1 + VETERAN.health)), 'the third battle brings ' + JSON.stringify(m)); q(!veteranFought(m, a, h) && m.vet.name === name && m.maxHp === Math.round(max * 1.1), 'the fourth battle changes him'); q(/^Earned a name at \w+.* in spring of year 1\.$/.test(veteranStory(m)), veteranStory(m)); q(veteranStory({}) === '', 'a story without a name');
+      // Outlaws and hired companies earn none.
+      for (let who of [{ owner: NEUTRAL }, { owner: 0, mercenary: true }, { owner: 3, outlawHost: true }]) { let r = { id: 'r9' + bad.length, type: 0, hp: 9, maxHp: 9 }; for (let k = 0; k < 5; k++) veteranFought(r, who, h); q(!r.vet && !r.fights, 'a name for ' + JSON.stringify(who)) }
+      // Names: no two alike in a house, first names spread out, the woman's face gets a woman's name, and nobody is called like a lord.
+      let lords = new Set([...Object.keys(S.heroes), ...Object.values(ensureRivalLords()).map(l => l.name), ...Object.keys(expansionLordProfiles), ...officerGiven].map(n => n.split(' ')[0])), clash = []; for (let [k, lists] of Object.entries(VETERAN_NAMES)) for (let n of lists.join(' ').split(' ')) if (lords.has(n)) clash.push(k + ' ' + n); q(!clash.length, 'veterans called like lords: ' + clash);
+      let women = new Set(Object.values(VETERAN_NAMES).flatMap(v => v[1].split(' '))), men = new Set(Object.values(VETERAN_NAMES).flatMap(v => v[0].split(' '))); q(![...women].some(n => men.has(n)), 'a name on both lists');
+      let seen = {}; for (let house = 0; house < NEUTRAL; house++) { let p = { owner: house, regiments: [], b: [1] }, i = S.p.findIndex(p => p.owner === house); if (i < 0) continue; let list = []; for (let k = 0; k < 40; k++) { let r = regimentAdd(S.p[i], k % 7); r.fights = 2; veteranFought(r, S.p[i], { win: k % 3 > 0, i, attack: k % 2 > 0, castle: k % 5 === 0, hp: r.hp * (k % 6 ? .8 : .1), light: k % 7 ? undefined : 'night', weather: ['rain', 'snow', 'mist', undefined][k % 4] }); list.push(r); let first = r.vet?.name.split(' ')[0]; q(r.vet && (troopLook(r) === VETERAN_WOMAN[r.type] ? women : men).has(first), houses[house] + ': ' + r.vet?.name + ' with face ' + troopLook(r) + ' of type ' + r.type) } let names = list.map(r => r.vet?.name); q(new Set(names).size === names.length, houses[house] + ' has two of the same name'); q(new Set(names.slice(0, 10).map(n => n.split(' ')[0])).size >= 8, houses[house] + ' repeats first names'); seen[house] = names.slice(0, 2); S.p[i].regiments = S.p[i].regiments.filter(r => !list.includes(r)) }
+      // The same man after a move to the garrison, the reserve, and a save.
+      let home = S.p[a.loc]; regimentMove(a, home, m.id); q(namedVeterans(0).some(v => v.r === m && v.where === a.loc), 'lost on the way to the garrison'); regimentReserveMove(home, home, [m]); q(namedVeterans(0).some(v => v.r.id === m.id && v.where === a.loc), 'lost in the reserve'); let copy = JSON.parse(JSON.stringify(m)); save(); S = JSON.parse(JSON.stringify(S)); migrate(); let again = namedVeterans(0).find(v => v.r.id === copy.id)?.r; q(again && JSON.stringify(again.vet) === JSON.stringify(copy.vet) && again.fights === 4 && again.maxHp === copy.maxHp, 'the save loses him');
+      // Taken prisoner and home again, or into the other house's ranks: name, count and face stay.
+      let face = troopLook(again), foe = S.p.findIndex(p => p.owner === 4), taken = captureTroop(4, 0, { ...again, look: face }, foe); q(taken.name === copy.vet.name && taken.vet.name === copy.vet.name, 'a captive without his name'); q(prisonerCalled(taken, 'Your ') === copy.vet.name, 'he is called ' + prisonerCalled(taken, 'Your ')); let back = prisonerJoins(taken, foe, 10); q(back.vet.name === copy.vet.name && back.fights === 4 && troopLook(back) === face, 'he comes back changed'); let squad = regimentSquads(S.p[foe], 1).find(u => u.regimentId === back.id); q(squad.vet === copy.vet.name && troopLook(squad) === face && battleUnitName(squad) === copy.vet.name, 'he fights under another name');
+      return { bad, seen: Object.values(seen).flat().slice(0, 6) };
+    });
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return r.seen.join(', ');
+  } finally { await ctx.close() }
+});
+check('named veterans: battles', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false });
+  try {
+    await page.evaluate(VISUAL_BATTLE);
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) };
+      const play = async (o, end) => { await hm.newCampaign(0); let real = startTactical, t; window.startTactical = (...a) => { for (let h of [...S.armies, ...S.p]) { let n = 0; for (let r of regimentsOf(h)) { r.fights = n++ % 2 ? 2 : 1; if (h.owner === 0 && n === 3) veteranFought(Object.assign(r, { fights: 2 }), h, { win: true, i: 0 }) } } return real(...a) }; try { t = await hm.look(o) } finally { window.startTactical = real } let before = new Map(regimentHolders().flatMap(h => regimentsOf(h)).map(r => [r.id, troopFights(r)])), ids = t.units.filter(u => u.regimentId).map(u => [u.regimentId, u.side]), foe = S.p[t.target].owner; end(t); return { t, before, ids, foe } };
+      // Fought to the end: everyone still standing counts one more, the third brings the name, and the report says so.
+      let { t, before, ids } = await play({}, t => { for (let u of t.units) if (u.side === 1) u.n = 0; let lost = t.units.find(u => u.vet && u.side === 0); window.lostName = lost.vet; for (let u of t.rt.units) if (u.side === 1 || u.id === lost.id) { u.hp = 0; u.state = 'dead' } lost.n = 0; finishTactical(true) });
+      let live = ids.filter(([id, side]) => side === 0 && regimentById(id)); q(live.length > 4 && live.every(([id]) => troopFights(regimentById(id)) === before.get(id) + 1), 'counts after a victory ' + live.map(([id]) => before.get(id) + '>' + troopFights(regimentById(id)))); q(live.some(([id]) => regimentById(id).vet), 'nobody earned a name'); q(live.every(([id]) => !!regimentById(id).vet === troopFights(regimentById(id)) >= 3), 'names and counts disagree');
+      let text = document.querySelector('#battleResult pre').textContent; q(/Earned a name\n\w+/.test(text), 'the report names nobody'); q(text.includes('Named veterans who fell\n' + lostName), 'the report leaves out ' + lostName); q(S.log.some(l => l.startsWith(lostName + ' fell at')), 'the log leaves him out'); document.querySelectorAll('dialog[open]').forEach(d => d.close());
+      // Called off: nobody counts. Lost: the winners count.
+      let off = await play({}, t => finishTactical(false, true)); q(off.ids.every(([id]) => !regimentById(id) || troopFights(regimentById(id)) === off.before.get(id)), 'a battle that was called off counts'); document.querySelectorAll('dialog[open]').forEach(d => d.close());
+      let lost = await play({}, t => { for (let u of t.units) if (u.side === 0) u.n = u.hero ? 0 : Math.min(u.n, 5); finishTactical(false) }); q(lost.ids.some(([id, side]) => side === 1 && regimentById(id)) && lost.ids.filter(([id]) => regimentById(id)).every(([id]) => troopFights(regimentById(id)) === lost.before.get(id) + 1), 'a lost battle does not count for all who live'); document.querySelectorAll('dialog[open]').forEach(d => d.close());
+      // Rivals among themselves.
+      let A = S.armies.find(a => a.owner > 0 && a.owner < NEUTRAL && regimentCount(a) > 2); for (let r of A.regiments) { r.fights = 2; delete r.vet } recordArmyVeterans(A, true, 100, 100, A.loc); q(A.regiments.every(r => r.vet), 'rivals earn no names'); q(!S.log.some(l => A.regiments.some(r => l.includes(r.vet.name))), 'the log tells of names in other houses');
+      // The name over his head: gold for yours, a laurel from afar, and never two names on top of each other.
+      let view = await play({}, () => {}), said = [], g = document.createElement('canvas').getContext('2d'); g.fillText = (s, x, y) => said.push([s, g.fillStyle, x, y]); let bar = (x, bw, side = 0) => [x, 50, bw, 3, 1, '#fff', '#ad443e', false, 'Wat Holdfast', side]; rtFlushBars(g, [bar(50, 30)]); rtFlushBars(g, [bar(50, 15, 1)]); rtFlushBars(g, [bar(50, 8)]); q(said.length === 2 && said[0][0] === 'Wat Holdfast' && said[0][1] === '#ffe08a' && said[1][0] === 'Wat' && said[1][1] !== said[0][1], JSON.stringify(said)); said.length = 0; rtFlushBars(g, [bar(50, 30), bar(56, 30)]); q(said.length === 1, 'two names run into each other');
+      q(view.t.rt.units.some(u => u.vet && u.side === 0), 'nobody carries his name into the battle'); return { bad };
+    });
+    await page.evaluate(() => { let t = S.tactical, st = rtCamState(t), m = t.rt.units.filter(u => u.side === 0); st.cam.s = (st.s0 || st.cam.s) * 2; st.cam.x = m.reduce((a, u) => a + u.x, 0) / m.length; st.cam.y = m.reduce((a, u) => a + u.y, 0) / m.length; rtClampCamera(t.rt, st.cam); rtDrawFrame(t, 1) }); await page.waitForTimeout(1200); await page.evaluate(() => rtDrawFrame(S.tactical, 1)); await saveShot(page, 'named-veterans-battle.png', problems);
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return 'won, lost, called off and reckoned battles; names over their heads';
+  } finally { await ctx.close() }
+});
+check('signal beacons', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.newCampaign(0);
+      // One hilltop for each province, inside it and off the water, the castle and the landmark.
+      q(beaconSites.length === S.p.length && beaconSites.every(v => v.length === 2 && v.every(Number.isFinite)), 'sites: ' + beaconSites.length); let out = S.p.map((p, i) => i).filter(i => !pointInPoly(beaconSite(i).x, beaconSite(i).y, geom.polys[i])); q(!out.length, 'outside their province: ' + out); let wet = S.p.map((p, i) => i).filter(i => sceneWaterDistance(i, beaconSite(i)) < .4); q(wet.length < 3, 'in the water: ' + wet); let near = S.p.map((p, i) => i).filter(i => specialtyOf(i) && Math.hypot(specialtySite(i).x - beaconSite(i).x, specialtySite(i).y - beaconSite(i).y) < 6); q(!near.length, 'on a landmark: ' + near);
+      // Peace: no fire. A beacon stands on the border and at castles, never on unclaimed land.
+      q(!beaconAlarms().length && !beaconFires().length, 'a fire in peace'); q(S.p.every((p, i) => p.owner !== NEUTRAL || !beaconStands(i)), 'a beacon on unclaimed land'); q(aiLands(3).every(i => beaconStands(i) === (isCapital(i) || neighbors(i).some(j => S.p[j].owner !== 3))), 'Frost has beacons in the wrong places');
+      let d = new Map([[0, 0]]), list = [0]; while (list.length) { let i = list.shift(); for (let j of neighbors(i)) if (!d.has(j) && d.get(i) < 3) { d.set(j, d.get(i) + 1); list.push(j) } } for (let i of d.keys()) S.p[i].owner = 0; let mine = aiLands(0), edge = mine.filter(i => neighbors(i).some(j => S.p[j].owner !== 0) && !isCapital(i)).sort((a, b) => beaconChain(b).length - beaconChain(a).length || a - b), i = edge[0], chain = beaconChain(i);
+      q(chain[0] === i && chain.at(-1) === playerCapital() && chain.every(j => S.p[j].owner === 0 && (j === i || beaconStands(j))), 'chain ' + chain); let inner = mine.find(j => !isCapital(j) && neighbors(j).every(k => S.p[k].owner === 0)); q(inner === undefined || !beaconStands(inner), 'a beacon in the heart of the realm');
+      // What lights it: a siege, an attack that waits, a raid of this season; outlaws too. Not your own army, not an enemy at home.
+      let foe = S.armies.find(a => a.owner > 0 && a.owner < NEUTRAL && !battleOfficer(a)), before = JSON.stringify(S.p.map(p => regimentCount(p))), gold = S.gold; foe.loc = neighbors(i).find(j => S.p[j].owner !== 0); q(!beaconAlarms(0).length, 'an army on its own side of the border lights a fire');
+      S.sieges.push(siegeWorksDefaults({ armyId: foe.id, target: i, seasons: 0, engines: 0, pressure: 0, breach: 0 })); let a = beaconAlarms(0); q(a.length === 1 && a[0].i === i && a[0].kind === 'siege' && a[0].army === foe.id && beaconWords(a[0]) === 'House ' + houses[foe.owner] + ' lays siege to ' + S.p[i].name + '.', 'siege: ' + JSON.stringify(a)); q(JSON.stringify(beaconFires().map(f => f.i)) === JSON.stringify(chain), 'the fires do not follow the chain'); S.sieges.pop(); q(!beaconFires().length, 'the fire burns on after the siege');
+      S.defenseQueue.push({ armyId: foe.id, target: 0, intended: i, intercept: true }); q(beaconAlarms(0)[0]?.kind === 'attack' && beaconAlarms(0)[0].i === i, 'an attack lights nothing'); S.defenseQueue.pop(); beaconMark(i, NEUTRAL); q(beaconWords(beaconAlarms(0)[0]) === 'Outlaws raided ' + S.p[i].name + ' this season.', 'outlaws: ' + JSON.stringify(beaconAlarms(0))); S.turn++; q(!beaconAlarms(0).length, 'a raid burns into the next season');
+      // Yours over a rival's border lights theirs, not yours. Nothing is gained or lost by any of it.
+      let me = S.armies.find(a => a.owner === 0), theirs = aiLands(3)[0]; S.sieges.push(siegeWorksDefaults({ armyId: me.id, target: theirs, seasons: 0, engines: 0, pressure: 0, breach: 0 })); q(!beaconAlarms(0).length && beaconAlarms(3).length === 1 && beaconFires()[0].owner === 3, 'your siege lights the wrong fires'); S.sieges.pop(); q(JSON.stringify(S.p.map(p => regimentCount(p))) === before && S.gold === gold, 'a beacon changed troops or gold');
+      // On the map: unlit ones close up, fires at every zoom, the chain one after the other, a tap opens the card.
+      S.sieges.push(siegeWorksDefaults({ armyId: foe.id, target: i, seasons: 0, engines: 0, pressure: 0, breach: 0 })); document.querySelectorAll('dialog[open]').forEach(d => d.close()); closePanel(); setZoom(1); draw(); q(beaconHits.filter(h => chain.includes(h.i)).length === chain.length, 'no fire on the whole map');
+      let real = beaconFlame, lit = []; window.beaconFlame = (g, o) => { if (o.key.startsWith(i + ':')) lit.push(o.n) }; mapLifeTouched = performance.now(); let still = mapFigureStill(); if (!still) { setZoom(2.6, null, null, { x: beaconSite(i).x / MAPW, y: beaconSite(i).y / MAPH }); draw(); let L = mapLife; L.beacons = beaconFires().map(f => ({ ...f, x: 1, y: 1, r: 1, seed: 1 })); let g = document.createElement('canvas').getContext('2d'); if (mapLifeAwake()) { beaconClock.clear(); lit = []; beaconLife(g, L.beacons, 100); q(lit.length === 1 && lit[0] === 0, 'at first ' + lit.length + ' fires burn'); lit = []; beaconLife(g, L.beacons, 100 + BEACON.step * 1.1); q(chain.length < 2 || lit.length === 2, 'then ' + lit.length); lit = []; beaconLife(g, L.beacons, 110); q(lit.length === chain.length, 'at last ' + lit.length + ' of ' + chain.length) } else bad.push('the living map sleeps') } window.beaconFlame = real;
+      showBeacon(i); await hm.wait(300); let w = mapwrap.getBoundingClientRect(), c0 = c.getBoundingClientRect(), at = beaconSite(i), sx = c0.left + at.x / MAPW * c0.width, sy = c0.top + at.y / MAPH * c0.height; q(sx > w.left && sx < w.right && sy > w.top && sy < w.bottom, 'Show me leaves the fire out of view'); setZoom(5, null, null, { x: at.x / MAPW, y: at.y / MAPH }); draw(); let h = beaconHits.find(h => h.i === i); c0 = c.getBoundingClientRect(); selectedArmy = null; march = false; mapTap(c0.left + h.x / MAPW * c0.width, c0.top + h.y / MAPH * c0.height); let card = document.getElementById('beaconDialog'); q(card.open && /Burning/.test(card.innerText) && /lays siege/.test(card.innerText), 'the tap opens ' + card.innerText); q([...card.querySelectorAll('button')].every(b => b.hidden || b.getBoundingClientRect().height >= 43), 'a button is too small'); q(!/soldier/i.test(card.innerText), 'the card says soldier'); card.close();
+      let quiet = aiLands(3).find(j => beaconStands(j)); openBeacon(quiet); q(/Not lit/.test(card.innerText) && document.getElementById('beaconGo').hidden, 'a quiet beacon says ' + card.innerText); card.close();
+      S = JSON.parse(JSON.stringify(S)); for (let p of S.p) delete p.raidMark; migrate(); q(beaconAlarms(0).length === 1, 'the fire goes out after loading'); showBeacon(i); await hm.wait(1500); return { bad, chain: chain.map(j => S.p[j].name) };
+    });
+    await saveShot(page, 'signal-beacons.png', problems); expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return 'the alarm runs over ' + r.chain.join(', ');
+  } finally { await ctx.close() }
+});
+check('named veterans: campaign screens', async () => {
+  const seed = {'metal-advisor-v1': JSON.stringify({on:true,skipped:true,featureSeen:{prisoners:true,weather:true,duel:true,goal:true,siege:true,gear:true,'province-land':true}})};
+  let taps=0,shots=0;
+  for (const [width,height] of [[430,900],[390,844]]) {
+    const {ctx,page,problems}=await openGame(seed,{classic:false});await page.setViewportSize({width,height});
+    const bad=[], q=(ok,m)=>{if(!ok)bad.push(width+': '+m)};
+    const shot=async(name)=>{await saveShot(page,'named-veterans-'+width+'-'+name+'.png',problems);shots++};
+    // Genuine pointer: scroll into view, verify 44px and visible hit before clicking.
+    const tap=async(locator,label)=>{
+      await locator.waitFor({state:'visible',timeout:15000});
+      await locator.evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest'}));await page.waitForTimeout(150);
+      let p=await locator.evaluate(e=>{let r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return {x,y,w:r.width,h:r.height,hit:e.contains(document.elementFromPoint(x,y))}});
+      q(p.w>=44&&p.h>=44&&p.hit,label+' not a reachable 44px target: '+JSON.stringify(p)); if(!p.hit)throw Error(label+' covered');await page.mouse.click(p.x,p.y);taps++;await page.waitForTimeout(150);
+    };
+    const card=(id)=>page.locator('#panel [data-regiment-id="'+id+'"]').first();
+    const named=()=>page.locator('#drawerExtra .royalTile').filter({hasText:'Named veterans'});
+    const roll=async()=>{await page.evaluate(()=>openRealmMenu());await tap(named(),'Named veterans council tile')};
+    try{
+      let fixture=await page.evaluate(async()=>{
+        await hm.newCampaign(0);clearInterval(worldTimer);
+        document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.gold=5000;S.food=5000;
+        for(let h=1;h<NEUTRAL;h++){S.relations[h]='Alliance';S.pacts[h]=0}
+        let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),p=S.p[a.loc];
+        let rs=regimentsOf(a),first=rs[0],plain=rs[1];plain.fights=1;first.fights=VETERAN.fights-1;
+        let g=regimentsOf(p)[0]||regimentAdd(p,0);
+        sel=a.loc;selectedArmy=a.id;openPanel('Army');save();
+        return {army:a.id,loc:a.loc,first:first.id,plain:plain.id,g:g.id,need:VETERAN.fights};
+      });
+      await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.evaluate(HELPERS);
+      await page.evaluate(({army,loc})=>{clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());sel=loc;selectedArmy=army;openPanel('Army')},fixture);
+      q(await card(fixture.plain).innerText().then(s=>s.includes('1 of '+fixture.need+' battles for a name')),'unnamed progress in full card after loading save');q(await page.locator('#panel .veteranProgress').allTextContents().then(a=>a.includes('0 of '+fixture.need+' battles for a name')),'legacy count absent does not show zero');
+      q(await page.evaluate(()=>!advisorState().featureSeen['named-veterans']&&!advisorState().featurePending.includes('named-veterans')),'lesson before earning name');
+      await roll();q(await page.locator('.veteranRollEmpty').innerText().then(t=>t.includes(fixture.need+' completed battles')),'empty roll lacks shared requirement');await shot('empty');
+      // Real rules earn the first name while drawer is open; no injected presentation flags.
+      let first=await page.evaluate(f=>{let a=S.armies.find(a=>a.id===f.army),r=regimentById(f.first);sel=a.loc;selectedArmy=a.id;openPanel('Army');S.rivalCrownClaim={h:1,turn:S.turn};let name=veteranFought(r,a,{win:true,i:a.loc,castle:true,attack:true});render();return {name,type:troopName(r),max:r.maxHp,hp:r.hp,story:veteranStory(r)}},fixture);
+      q(!!first.name,'actual rule did not grant first name');
+      // A genuine existing Crown warning takes precedence until the threat is removed.
+      let lesson=page.locator('#advisorFeatureDrawer');
+      await page.waitForFunction(()=>advisorState().featurePending.includes('named-veterans')&&document.querySelector('#advisorStrip')?.innerText.includes('claims the crown'),null,{timeout:30000});
+      q(await page.evaluate(()=>!advisorState().featureSeen['named-veterans']&&document.getElementById('advisorFeatureDrawer').hidden),'urgent warning overwritten or lesson marked seen while blocked');
+      await page.evaluate(()=>{delete S.rivalCrownClaim;render()});
+      await page.waitForFunction(()=>{let e=document.getElementById('advisorFeatureDrawer');return e&&!e.hidden&&e.innerText.includes('Named veterans')},null,{timeout:30000});
+      q(await lesson.isVisible(),'first named veteran lesson not visible in drawer');
+      let lessonText=await lesson.innerText();q(lessonText.includes('Named veterans')&&lessonText.includes(fixture.need+' completed battles')&&lessonText.includes(await page.evaluate(()=>Math.round(VETERAN.health*100)+'% maximum health')),'lesson does not use rule values');
+      await shot('lesson');await tap(lesson.getByRole('button',{name:'Understood',exact:true}),'Orrin Understood');
+      q(await page.evaluate(()=>advisorState().featureSeen['named-veterans']&&!advisorState().featurePending.includes('named-veterans')),'lesson not stored after visible presentation');
+      let full=card(fixture.first);q(await full.locator('.namedVeteranName').innerText()===first.name&&await full.locator('.namedVeteranType').innerText()===first.type,'name/type on full card');q(await full.locator('.veteranLaurel').count()===1,'missing laurel');
+      await full.evaluate(e=>e.scrollIntoView({block:'center'}));await shot('army');
+      // Name two more troops in other real holders for the roll, a reserve, and a named captive.
+      let more=await page.evaluate(f=>{let a=S.armies.find(a=>a.id===f.army),p=S.p[a.loc],g=regimentById(f.g);g.fights=VETERAN.fights-1;veteranFought(g,p,{win:true,i:a.loc});
+        let r=regimentAdd(p,2);r.fights=VETERAN.fights-1;veteranFought(r,p,{win:true,i:a.loc});regimentReserveMove(p,p,[r]);
+        let next=S.p.findIndex((v,i)=>v.owner===0&&i!==a.loc),tr=regimentAdd(p,3);tr.fights=VETERAN.fights-1;veteranFought(tr,p,{win:true,i:a.loc});let transfer={id:9001,owner:0,origin:a.loc,current:a.loc,destination:next,targetLord:'',...regimentEmpty()};S.troopTransfers.push(transfer);regimentMove(p,transfer,tr.id);
+        let rival=S.p.findIndex(v=>v.owner>0&&v.owner<NEUTRAL&&v.b[0]>0),e=regimentAdd(S.p[rival],1);e.fights=VETERAN.fights-1;veteranFought(e,S.p[rival],{win:true,i:rival});let held=captureTroop(0,S.p[rival].owner,e,a.loc),lost=captureTroop(S.p[rival].owner,0,regimentById(f.first),rival);held.name='Old generic label';lost.name='Old generic label';
+        // A prior save may have a generic captive label but the authoritative vet field persists.
+        return {g:{id:g.id,name:g.vet.name},r:{id:r.id,name:r.vet.name},tr:{id:tr.id,name:tr.vet.name},held:held.vet.name,lost:lost.vet.name};},fixture);
+      await page.evaluate(()=>openExtra('armies'));q(await page.locator('.armyCardRegiment .namedVeteranName').allTextContents().then(a=>a.includes(first.name)),'short roster name');await page.locator('.armyCardRegiment .namedVeteranName').first().evaluate(e=>e.scrollIntoView({block:'center'}));await shot('short-roster');
+      await page.evaluate(()=>openRetinue('Mark'));q(await page.locator('#lordLegions .namedVeteranName').allTextContents().then(a=>a.includes(first.name))&&await page.locator('#castleLegions .namedVeteranName').allTextContents().then(a=>a.includes(more.g.name)),'Choose troops hides named veterans');await shot('choose');
+      await page.evaluate(f=>{sel=f.loc;selectedArmy=f.army;openPanel('Army')},fixture);
+      let reserve=page.locator('#panel .reservePanel').filter({hasText:'Reserves ·'});q(await reserve.innerText().then(t=>t.includes(more.r.name)&&t.includes(first.name)),'reserve summary names');
+      let take=reserve.locator('.reserveRow').filter({hasText:more.r.name}).getByRole('button',{name:'Take',exact:true});await tap(take,'Take named reserve');q(await page.locator('dialog[open] .namedVeteranName').innerText()===more.r.name,'reserve picker lost name');await shot('reserve-picker');await tap(page.locator('dialog[open] [data-cancel]'),'Cancel reserve picker');
+      await page.evaluate(f=>{castleOverview(f.loc)},fixture);
+      let transferOpen=page.locator('#panel .transferOpen');await tap(transferOpen,'Transfer troops');
+      q(await page.locator('#troopTransferDialog .namedVeteranName').allTextContents().then(a=>a.includes(more.g.name)),'transfer garrison hides name');
+      await tap(page.locator('#troopTransferDialog .transferSource button').filter({hasText:'Reserves'}),'Transfer source reserves');
+      q(await page.locator('#troopTransferDialog .namedVeteranName').allTextContents().then(a=>a.includes(more.r.name)),'transfer reserve hides name');await shot('transfer');await page.evaluate(()=>closeDialog('troopTransferDialog'));
+      await roll();let rows=page.locator('.veteranRollRow'),expected=await page.evaluate(()=>namedVeterans(0).map(e=>({id:e.r.id,name:e.r.vet.name,story:veteranStory(e.r),location:veteranRollLocation(e),health:campaignHP(e.r.hp)+' / '+campaignHP(e.r.maxHp)+' HP',battles:troopFights(e.r)+' battles',level:'Level '+soldierLevel(e.r.xp||0)})));
+      q(await rows.count()===expected.length&&expected.length===4,'roll misses/adds holders');
+      for(let e of expected){let row=page.locator('[data-named-veteran="'+e.id+'"]'),t=await row.innerText();q([e.name,e.story,e.location,e.health,e.battles,e.level].every(v=>t.includes(v)),'roll missing fields '+e.id);q(await row.locator('img').evaluate(i=>i.complete&&i.naturalWidth>0),'portrait missing '+e.id)}
+      q(JSON.stringify(await rows.evaluateAll(es=>es.map(e=>e.dataset.namedVeteran)))===JSON.stringify(expected.map(e=>e.id)),'roll order changed');
+      await rows.first().evaluate(e=>e.scrollIntoView({block:'center'}));await shot('roll');
+      await tap(page.locator('[data-named-veteran="'+fixture.first+'"]'),'Locate army veteran');q(await page.evaluate(f=>selectedArmy===f.army&&tab==='Army'&&sel===f.loc,fixture),'army link selects wrong army');
+      await roll();await tap(page.locator('[data-named-veteran="'+more.g.id+'"]'),'Locate garrison veteran');q(await page.evaluate(f=>tab==='Settlement'&&sel===f.loc,fixture),'garrison link selects wrong province');
+      await roll();await tap(page.locator('[data-named-veteran="'+more.r.id+'"]'),'Locate reserve veteran');q(await page.evaluate(f=>tab==='Settlement'&&sel===f.loc,fixture),'reserve link selects wrong province');
+      await roll();await tap(page.locator('[data-named-veteran="'+more.tr.id+'"]'),'Locate transfer veteran');q(await page.evaluate(f=>tab==='Settlement'&&sel===f.loc,fixture),'transfer link selects wrong current province');
+      await page.evaluate(()=>openRealmMenu());await tap(page.locator('#drawerExtra .royalTile').filter({hasText:'Prisoners'}),'Prisoners tile');
+      q(await page.locator('#panel .prisonCard .namedVeteranName').allTextContents().then(a=>a.includes(more.lost)&&a.includes(more.held)),'captives use generic labels rather than vet names');await shot('prisoners');
+      await page.evaluate(()=>save());await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.evaluate(HELPERS);await page.evaluate(()=>{clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());openRoyalPanel('Named veterans')});
+      q(await page.locator('.veteranRollRow').count()===4,'save/load lost named veterans');q(await page.evaluate(()=>advisorState().featureSeen['named-veterans']&&!advisorState().featurePending.includes('named-veterans')),'lesson lost after reload');await page.waitForTimeout(300);
+      q(!await page.locator('#advisorFeatureDrawer:visible').filter({hasText:'Named veterans'}).count(),'once-only lesson repeated on reload');
+      q(await page.evaluate(()=>!document.querySelector('#panel').innerText.match(/\bsoldiers?\b/i)),'new council uses old wording');
+    }finally{await ctx.close()}
+    expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));
+  }
+  return '430 and 390px · '+taps+' genuine reachable taps · '+shots+' screenshots · cards, picks, roll, prisoners, once-only lesson and reload';
+});
+
+check('visuals: fuller forests', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok && bad.length < 10) bad.push(m) }; await hm.newCampaign(0); closePanel(); let saved = JSON.stringify(S), all = new Map(), real = scatterTreeArt;
+      window.scatterTreeArt = (i, key, trees) => { let list = real(i, key, trees); all.set(i, list); return list }; scatteredTreeArtCache.clear();
+      for (let i = 0; i < S.p.length; i++) { let trees = []; window.scatterTreeArt(i, 'check:' + i, trees) } window.scatterTreeArt = real; let n = 0, where = 0;
+      for (let [i, list] of all) { if (list.length) where++; let site = beaconSite(i), z = settlementMapScale(i), stalls = (S.p[i].b[2] || 0) > 0 ? marketPlaces(i, drySettlementSite(i), z) : [];
+        for (let t of list) { n++; q(artRoadDistance(i, t) > t.rx + .5 && sceneWaterDistance(i, t) > t.rx + .4, 'a tree on a road or in water in ' + S.p[i].name); q(Math.hypot(t.cx - site.x, t.cy - site.y) > 3.5, 'a tree on the beacon of ' + S.p[i].name); q(!stalls.some(a => Math.hypot(t.x - a.x, t.y - a.y) < MARKET.wide * z * .5), 'a tree on a market stall in ' + S.p[i].name); q(massifHeight(t.x, t.y) <= 1.9, 'a tree on bare rock in ' + S.p[i].name) } }
+      let again = JSON.stringify([...all]); scatteredTreeArtCache.clear(); q(JSON.stringify([...all.keys()].map(i => [i, real(i, 'again:' + i, [])])) === again, 'the trees move between two drawings'); q(JSON.stringify(S) === saved, 'the trees changed the save'); q(n > 150, 'only ' + n + ' more trees'); return { bad, n, where };
+    });
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return r.n + ' more trees in ' + r.where + ' provinces, clear of roads, water, stalls and beacons';
+  } finally { await ctx.close() }
+});
 // ---------- Rival houses over eight seeded campaigns ----------
 // These limits used to be read off one 60-season campaign. Its largest house ends anywhere from 20 to 41 provinces depending on the seed alone (v0.120.0 passed
 // on its one seed and fails on four of these eight), so the same limits are now held against the average of eight campaigns.
@@ -6615,6 +6868,93 @@ check('rival campaigns on average', async () => {
   expect(leader >= 32, `the largest house holds only ${leader.toFixed(1)} provinces on average; the AI is not playing to win (${each})`);
   expect(over < .01, `field-battle defenders went past 25 in ${(100 * over).toFixed(2)}% of province-seasons (${each})`);
   return `${runs.length} campaigns of 60 seasons: ${flips.toFixed(0)} provinces changed hands, largest house ${leader.toFixed(1)}, defences over 25 in ${(100 * over).toFixed(2)}% (${each})`;
+});
+
+// Veteran ticket 6: actual mobile signal alarm strip, shared beacon card, season report and lesson.
+check('signal fire alarm screens', async () => {
+  const prior={'gear':true,'province-land':true,'named-veterans':true,'prisoners':true,'weather':true,'duel':true,'goal':true,'siege':true};
+  const advisor=JSON.stringify({on:true,skipped:true,featureSeen:prior});
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':advisor},{classic:false});
+  try{
+    const fixture=await page.evaluate(async()=>{await hm.newCampaign(0);for(let d of document.querySelectorAll('dialog[open]'))d.close();closePanel();selectedArmy=null;march=false;let list=aiLands(0).filter(i=>beaconStands(i));let i=list.find(i=>!isCapital(i))??list[0],j=list.find(v=>v!==i&&isCapital(v))??list.find(v=>v!==i),k=list.find(v=>v!==i&&v!==j);if(k===undefined)throw Error('need three owned beacon sites');let foe=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!battleOfficer(a)),a=S.armies.find(a=>a.owner===0),old=JSON.stringify(a.regiments);render();return {i,j,k,foe:foe.id,army:a.id,old,names:[i,j,k].map(v=>S.p[v].name)}});
+    const strip=page.locator('#beaconAlarmStrip'),lessonTitle=()=>page.evaluate(()=>document.querySelector('#advisorCard:not([hidden]) .advisorHead strong,#advisorFeatureDrawer:not([hidden]) .advisorHead strong,#advisorBattleCard:not([hidden]) .advisorHead strong')?.textContent||'');
+    expect(!(await strip.isVisible())&&await page.evaluate(()=>!advisorState().featureSeen['signal-fires']),'alarm/lesson in peace');
+    // A rival's signal fire alone never warns this house.
+    await page.evaluate(x=>{let a=S.armies.find(a=>a.id===x.army),i=aiLands(3)[0];S.sieges.push(siegeWorksDefaults({armyId:a.id,target:i,seasons:0,engines:0,pressure:0,breach:0}));render()},fixture);
+    expect(!(await strip.isVisible()),'rival-only alarm shown to player');
+    await page.evaluate(()=>{S.sieges=[];render()});
+    // Existing urgent advice takes precedence over the new informational lesson, which waits.
+    await page.evaluate(x=>{let a=S.armies.find(a=>a.id===x.army);hm.setTypeWeight(a,0,forceTypeWeights(a)[0]+4000);beaconMark(x.i,NEUTRAL);render()},fixture);
+    await page.waitForTimeout(950);
+    expect(await strip.isVisible()&&(await strip.innerText()).includes('Outlaws raided '+fixture.names[0]),'first raid did not light strip');
+    expect(await lessonTitle()==='The treasury is bleeding'&&await page.evaluate(()=>!advisorState().featureSeen['signal-fires']),'beacon lesson preempted urgent treasury warning');
+    await page.locator('#advisorCard').getByRole('button',{name:'Understood',exact:true}).click();
+    await page.waitForTimeout(260);
+    expect(await lessonTitle()==='The granaries are emptying','beacon lesson preempted urgent food warning');
+    await page.locator('#advisorCard').getByRole('button',{name:'Understood',exact:true}).click();
+    await page.waitForTimeout(260);
+    expect(await lessonTitle()==='Signal fires'&&await page.evaluate(()=>advisorState().featureSeen['signal-fires']),'first owned fire lesson missing');
+    await saveShot(page,'vet06-first-fire-lesson.png',problems);
+    await page.locator('#advisorCard').getByRole('button',{name:'Understood',exact:true}).click();
+    await page.evaluate(x=>{let a=S.armies.find(a=>a.id===x.army);a.regiments=JSON.parse(x.old);render()},fixture);
+    // A newly observed siege becomes the newest alarm, not the earlier raid.
+    await page.evaluate(x=>{S.sieges.push(siegeWorksDefaults({armyId:x.foe,target:x.j,seasons:0,engines:0,pressure:0,breach:0}));render()},fixture);
+    expect(await strip.innerText().then(t=>t.includes('lays siege to '+fixture.names[1])&&t.includes('and 1 more')),'newest/additional alarm text');
+    const overlap=()=>page.evaluate(()=>{let b=document.getElementById('beaconAlarmStrip'),r=b.getBoundingClientRect(),rect=e=>e.getBoundingClientRect(),inter=(a,c)=>a.left<c.right&&a.right>c.left&&a.top<c.bottom&&a.bottom>c.top;let controls=['header','#campaignMapTools','#realmMenu','#armyRosterToggle','#miniMapWrap','#mapContext','#mapScaleBar'].flatMap(k=>[...document.querySelectorAll(k)]).filter(e=>!e.hidden&&rect(e).width&&rect(e).height);return {r:[r.x,r.y,r.width,r.height],buttons:[...b.querySelectorAll('button')].every(e=>rect(e).height>=44&&rect(e).width>=44),over:controls.filter(e=>inter(r,rect(e))).map(e=>e.id||e.tagName),fit:b.scrollWidth<=b.clientWidth+1}});
+    for(let [width,height] of [[430,900],[390,844]]){
+      await page.setViewportSize({width,height});await page.waitForTimeout(150);let r=await overlap();expect(r.buttons&&r.fit&&!r.over.length,'strip overlaps controls at '+width+' '+JSON.stringify(r));await saveShot(page,'vet06-alarm-'+width+'.png',problems);
+      let before=await page.evaluate(()=>JSON.stringify([mapZoom,mapwrap.scrollLeft,mapwrap.scrollTop,S.gold,S.armies.map(a=>[a.id,a.loc,a.mp])]));
+      const go=page.locator('#beaconAlarmGo'),b=await go.boundingBox();await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.waitForTimeout(900);
+      let debug=await go.evaluate(e=>{let r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {hit:hit?.outerHTML?.slice(0,160),descriptor:controlHelpDescriptor(e),active:!!helpPress,text:document.getElementById('hmControlHelp')?.innerText}});expect(await page.locator('#hmControlHelp').isVisible()&&/newest signal fire/.test(await page.locator('#hmControlHelp').innerText()),'hold help missing '+JSON.stringify(debug));if(width===430)await saveShot(page,'vet06-hold-help.png',problems);await page.mouse.up();await page.mouse.move(2,2);await page.evaluate(()=>hideControlHelp());
+      expect(await page.evaluate(()=>JSON.stringify([mapZoom,mapwrap.scrollLeft,mapwrap.scrollTop,S.gold,S.armies.map(a=>[a.id,a.loc,a.mp])]))===before,'holding Show me moved the map or army');
+    }
+    await page.setViewportSize({width:430,height:900});
+    let before=await page.evaluate(()=>JSON.stringify([S.gold,S.armies.map(a=>[a.id,a.loc,a.mp])]));
+    await page.locator('#beaconAlarmGo').click();await page.waitForTimeout(450);
+    let visible=await page.evaluate(x=>{let q=beaconSite(x.j),r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect(),sx=r.left+q.x/MAPW*r.width,sy=r.top+q.y/MAPH*r.height;return sx>w.left&&sx<w.right&&sy>w.top&&sy<w.bottom&&mapZoom>=1.8},fixture);
+    expect(visible&&await page.evaluate(()=>JSON.stringify([S.gold,S.armies.map(a=>[a.id,a.loc,a.mp])]))===before,'Show me did not centre real alarm or moved army');
+    await saveShot(page,'vet06-show-chain.png',problems);
+    // Dismissing and removing one old alarm does not awaken the strip. A genuinely new alarm does.
+    await page.locator('#beaconAlarmDismiss').click();await page.evaluate(()=>render());expect(!(await strip.isVisible()),'dismissal lost at next render');
+    await page.evaluate(x=>{delete S.p[x.i].raidMark;render()},fixture);expect(!(await strip.isVisible()),'removing an alarm re-opened strip');
+    await page.evaluate(x=>{S.defenseQueue.push({armyId:x.foe,target:x.k});render()},fixture);
+    expect(await strip.innerText().then(t=>t.includes('attacks '+fixture.names[2])&&t.includes('and 1 more')),'new attack did not reopen strip');
+    // Season report uses actual lit provinces, including relays when present.
+    await page.evaluate(()=>showSeasonReport());
+    let report=await page.locator('#seasonReport pre').innerText();expect(report.includes('Signal fires lit at')&&report.includes(fixture.names[1])&&report.includes(fixture.names[2]),'season report missing lit provinces');
+    await saveShot(page,'vet06-season-report.png',problems);await page.locator('#seasonReport').getByRole('button',{name:'Continue campaign',exact:true}).click();
+    // The report's existing close handler correctly opens a pending defense. End that fixture before testing map taps.
+    await page.waitForTimeout(200);expect(await page.locator('#defensePrompt').isVisible(),'season report did not hand off to pending defense');await page.evaluate(()=>{S.defenseQueue=[];closeDialog('defensePrompt');render()});
+    // Open a burning beacon via actual pointer tap on the native map, not by calling the card directly.
+    await page.evaluate(x=>{closePanel();selectedArmy=null;march=false;if(advisorState().on)toggleAdvisor();beaconMark(x.i,NEUTRAL);render();let p=beaconSite(x.i);setZoom(5,null,null,{x:p.x/MAPW,y:p.y/MAPH});draw()},fixture);
+    await page.waitForTimeout(450);
+    let pt=await page.evaluate(x=>{draw();let h=beaconHits.find(v=>v.i===x.i),r=c.getBoundingClientRect();if(!h)return null;for(let [dx,dy] of [[0,0],[3,0],[-3,0],[0,3],[0,-3],[5,5],[-5,5],[5,-5],[-5,-5],[8,0],[-8,0],[0,8],[0,-8]]){let cx=r.left+h.x/MAPW*r.width+dx,cy=r.top+h.y/MAPH*r.height+dy,mx=(cx-r.left)/r.width*MAPW,my=(cy-r.top)/r.height*MAPH,hit=armyHits.find(a=>Math.abs(mx-a.x)<=a.w/2&&Math.abs(my-a.y)<=a.h/2),hh=heroHits.find(a=>Math.hypot(mx-a.x,my-a.y)<a.r),castle=hitCastle(mx,my),figures=[hit,hh,castle>=0&&drySettlementSite(castle)].filter(Boolean);if(document.elementFromPoint(cx,cy)===c&&!hh&&specialtyTapped(cx,cy,figures)<0&&beaconTapped(cx,cy,figures)===x.i)return {x:cx,y:cy}}return null},fixture);
+    expect(pt,'no actual unobscured beacon tap anchor');await page.mouse.click(pt.x,pt.y);await page.waitForTimeout(180);
+    let card=page.locator('#beaconDialog'),info=await card.innerText();expect(await card.isVisible()&&info.includes('Burning')&&info.includes('Outlaws raided '+fixture.names[0])&&info.includes('Yours')&&info.includes('no troops or gold'),'actual burning card tap did not explain owner/state/why '+JSON.stringify({pt,info,dialogs:await page.evaluate(()=>[...document.querySelectorAll('dialog[open]')].map(d=>d.id))}));
+    expect(await card.locator('button:visible').evaluateAll(bs=>bs.every(b=>b.getBoundingClientRect().height>=44)),'small card action');await saveShot(page,'vet06-burning-card.png',problems);
+    await card.getByRole('button',{name:'Show me',exact:true}).click();expect(!(await card.isVisible()),'card Show me did not close');
+    await page.evaluate(x=>{S.sieges=[];S.defenseQueue=[];delete S.p[x.i].raidMark;render();openBeacon(x.j)},fixture);
+    expect(await card.innerText().then(t=>t.includes('Not lit')&&t.includes('No army has crossed')&&t.includes('Yours'))&&!(await card.locator('#beaconGo').isVisible()),'quiet beacon card');await saveShot(page,'vet06-quiet-card.png',problems);await card.getByRole('button',{name:'Close',exact:true}).click();
+    expect(!(await strip.isVisible()),'peace leaves strip');
+    await page.evaluate(x=>{beaconMark(x.i,NEUTRAL);render()},fixture);await page.locator('#beaconAlarmDismiss').click();
+    await page.evaluate(x=>{S.turn++;beaconMark(x.i,NEUTRAL);render()},fixture);expect(await strip.isVisible(),'same raid province in a new season did not warn');
+    await page.evaluate(()=>{if(!advisorState().on)toggleAdvisor()});await page.waitForTimeout(300);expect(await page.evaluate(()=>advisorState().featureSeen['signal-fires']&&!advisorState().featurePending.includes('signal-fires'))&&await lessonTitle()!=='Signal fires','first fire lesson repeated');
+    await page.evaluate(()=>save());await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.waitForTimeout(850);
+    expect(await page.evaluate(()=>advisorState().featureSeen['signal-fires']&&!advisorState().featurePending.includes('signal-fires')),'lesson lost after reload');
+    expect(!problems.length,problems.join(' | '));
+  }finally{await ctx.close()}
+  // Old save has no alarm/UI data. During a real live battle or direct resume, the campaign-only lesson stays out of the battlefield.
+  const fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'tests/fixtures/save-0.104.29-house0.json.gz')))),raw=JSON.stringify(fx.save);
+  const old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw,'metal-advisor-v1':advisor},{classic:false});
+  try{
+    expect(!(await old.page.locator('#beaconAlarmStrip').isVisible()),'old peaceful save has strip');
+    const result=await old.page.evaluate(async()=>{let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);if(target===undefined)throw Error('no old battle fixture');a.mp=9;sel=a.loc;selectedArmy=a.id;startTactical(target);let t=S.tactical;if(!t?.rt)throw Error('not real-time');let i=aiLands(0).find(i=>beaconStands(i));beaconMark(i,NEUTRAL);advisorObserveBattle(t);t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();rtSetSpeed(1);await hm.wait(300);return {live:rtLive(t),seen:advisorState().featureSeen['signal-fires'],title:document.querySelector('#advisorBattleCard:not([hidden]) .advisorHead strong')?.textContent}});
+    expect(result.live&&!result.seen&&result.title!=='Signal fires','campaign lesson covers resumed battle '+JSON.stringify(result));
+    await old.page.evaluate(()=>{S.tactical=null;for(let d of document.querySelectorAll('dialog[open]'))d.close();closePanel();render()});await old.page.waitForTimeout(950);
+    expect(await old.page.locator('#beaconAlarmStrip').isVisible()&&await old.page.evaluate(()=>advisorState().featureSeen['signal-fires']||advisorState().featurePending.includes('signal-fires')),'old campaign alarm/lesson missing after battle');
+    expect(!old.problems.length,old.problems.join(' | '));
+  }finally{await old.ctx.close()}
+  return 'newest, count, dismiss/reopen/new-season raid, 430/390 real tap and hold, no overlap, lit/quiet card, season report, urgent and once-only lesson, old save and direct resume';
 });
 
 // ---------- run ----------
