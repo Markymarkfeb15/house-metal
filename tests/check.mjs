@@ -5543,20 +5543,31 @@ check('named troop armor models',async()=>{
   const tri=j.nodes.reduce((v,o)=>v+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0),vet=checkTroopVet(j,name,b.length,tri,bin);
   expect(!vet.bad.length&&vet.bytes===base.bytes&&vet.tri===base.tri,name+': '+vet.bad.join(' | '));
   expect(!checkModel(f).length,name+' failed full model checker');
-  let changed=structuredClone(j);changed.nodes.forEach(n=>{if(/^(?:Tier[012](?: Look[0123])?|(?:No)?GearB) Vet /.test(n.name||''))n.name=n.name.replace(/ Vet /,' Ornament ')});expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('missing all Vet')),name+' accepts missing named armor');
+  let changed=structuredClone(j);changed.nodes.forEach(n=>{if(/^(?:(?:Tier[012](?: Look[0123])?|(?:No)?Gear[AB]?) )?Vet /.test(n.name||''))n.name=n.name.replace(/(^| )Vet /,'$1Ornament ')});expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('missing all Vet')),name+' accepts missing named armor');
   changed=structuredClone(j);changed.nodes[0].name+=' changed';expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('changed original')),name+' accepts changed original model');
   changed=structuredClone(j);for(let x of changed.nodes)if(/^Tier2 Vet .*collar|^Tier2 Vet .*gorget/.test(x.name||''))x.name=x.name.replace(/^Tier2/,'Tier1');
   expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier2 Vet needs a gilded collar')),name+' accepts missing tier collar');
   expect(checkTroopVet(j,name,base.bytes+220001,tri,bin).bad.some(x=>x.includes('bytes')),name+' accepts excess rank bytes');
   expect(checkTroopVet(j,name,b.length,base.tri+6001,bin).bad.some(x=>x.includes('triangles')),name+' accepts excess rank triangles');
   const corrupt=Buffer.from(bin);corrupt[0]^=1;expect(checkTroopVet(j,name,b.length,tri,corrupt).bad.some(x=>x.includes('changed original')),name+' accepts changed original compressed bytes');
-  if(name==='swordsman'){
-   changed=structuredClone(j);changed.nodes.find(n=>/^Tier2 Look3 Vet helmet /.test(n.name||'')).name='Tier2 Look3 Ornament';
+  if(['swordsman','spearman','archer','cavalry','axeman','maceman','mage'].includes(name)){
+   changed=structuredClone(j);changed.nodes.find(n=>/^Tier2 Look3 Vet (?:helmet|circlet) /.test(n.name||'')).name='Tier2 Look3 Ornament';
    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier2 Look3 Vet needs fitted')),name+' accepts a missing named helmet');
-   changed=structuredClone(j);changed.nodes.find(n=>/^GearB Vet /.test(n.name||'')).name='GearB Ornament';
-   expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('GearB Vet needs a finer sword')),name+' accepts a missing named great sword');
+   changed=structuredClone(j);let gearTag=name==='cavalry'?'GearA':'GearB';changed.nodes.find(n=>(n.name||'').startsWith(gearTag+' Vet ')).name=gearTag+' Ornament';
+   expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes(gearTag+' Vet needs a finer virtual weapon')),name+' accepts a missing named gear variant');
    changed=structuredClone(j);changed.nodes.find(n=>/^Tier0 Vet gilded bracer/.test(n.name||'')).name='Tier0 Vet gilded pauldron';
    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('ordinary shoulders')),name+' accepts gilded shoulders');
+   if(name==='archer'){
+    changed=structuredClone(j);changed.nodes.find(n=>n.name==='Tier1 Look1 Vet helmet natural hair at nape').name='Tier1 Look1 Ornament';
+    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier1 Look1 Vet needs fitted')),name+' accepts a missing named hair nape');
+   }
+   if(name==='axeman'||name==='maceman'){
+    changed=structuredClone(j);changed.nodes.find(n=>n.name==='Tier0 Look0 Vet fitted rear mail neck curtain').name='Tier0 Look0 Ornament';
+    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier0 Look0 Vet needs fitted')),name+' accepts a missing named mail curtain');
+    changed=structuredClone(j);const curtain=changed.nodes.find(n=>n.name==='Tier0 Look0 Vet fitted rear mail neck curtain');
+    for(const p of changed.meshes[curtain.mesh].primitives)p.material=changed.materials.findIndex(m=>m.name==='Vet engraved steel recess');
+    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier0 Look0 Vet needs fitted')),name+' accepts an incorrect dark mail curtain material');
+   }
   }
   rows.push(name+' +'+(b.length-base.bytes)+' B / +'+(tri-base.tri)+' tris');
  }
