@@ -25,13 +25,17 @@ A badge that changes at every level, at the left end of the health bar in battle
 
 ### Named troops
 
-- **Armor:** from the day he earns his name a troop wears gilded shoulders, a gilded collar with a laurel on the chest and a short cape in the house's colour with a gold hem. It goes over whatever he wears: every armor level, both pieces of gear, all four faces. He still reads as a swordsman, an archer and so on.
-- **Portrait:** a painted picture of his own face, head and shoulders, in the gilded armor and his house's colour, in the style of the troop cards. Troops without a name keep the picture of their type.
+> **Changed on 26 Dec, 2:09 PM:** Mark saw the first swordsmen and wrote: "I love all of it except the gold shoulders. Maybe like and improved helmet and sword?" So the golden shoulders go, everywhere. A finer helmet and a finer weapon take their place (tickets 8 to 10).
+
+- **Armor:** from the day he earns his name a troop wears a finer helmet, carries a finer weapon, and has a gilded collar with a laurel on the chest and a short cape in the house's colour with a gold hem. His shoulders stay those of his armor. It goes over whatever he wears: every armor level, both pieces of gear, all four faces. He still reads as a swordsman, an archer and so on.
+- **Portrait:** a painted picture of his own face, head and shoulders, in his finer helmet and his house's colour, in the style of the troop cards. Troops without a name keep the picture of their type.
 - **Rivals' named troops** get the same in their own colours. Outlaws and hired companies earn no names.
 - **Old campaigns:** whoever already has a name shows the new armor and portrait at once. Nothing new is saved.
 - No new bonus. The 10% health stays what a name brings.
 
 ## The split
+
+Tickets 2, 3 and 5 are done. Tickets 8 to 10 change them, see below.
 
 | # | Ticket | Who | Size | Needs |
 | --- | --- | --- | --- | --- |
@@ -93,6 +97,51 @@ The cards on the campaign screens are painted, and the 3D figures are too plain 
 7. Run `node tools/battle-art/still.mjs campaign-beacons` afterwards, or write `still/index.js` the same way, so that the game knows the new sheets. The code that shows them (`veteranFace`) is already there.
 8. A check: every sheet has its pictures, a transparent ground, a mask that isn't empty and the right size. Pictures in the pull request: all of them at 256 and at 58 pixels, in purple, red and white, beside the guide.
 9. If you can't paint pictures in your workspace, say so on pull request 59 at once and go on with ticket 3. Claude then uses the 3D ones.
+
+## Tickets 8, 9 and 10 (ChatGPT): a finer helmet and a finer weapon in place of the golden shoulders
+
+These replace every line about gilded shoulders in tickets 2, 3 and 5. What Mark loved stays as it is: the cape and its hem, the collar, the laurel, the bracers and the buckle.
+
+### Ticket 8: the swordsman first
+
+Branch `rank-08-helmet-sword` from the latest `ranks`. **Only `swordsman.glb`. Mark sees him before any other type is made.**
+
+1. **Take out** the six `Vet gilded pauldron` parts. The ordinary shoulders of each tier show again.
+2. **The helmet.** For each tier and each of the four faces, parts named `Tier1 Look2 Vet helmet ...` (tier, face, then `Vet`). While a troop is named, the picture maker shows these and **hides everything else named `Tier1 Look2 ...`**, so this helmet may have a shape of its own and needn't cover the old one. Face, hair, beard and braid (`Look2 ...` without a tier) stay.
+   - Bright polished steel, clearly a master's work: a raised comb from brow to neck, a gold brow band about 2 cm wide, thin gold edges on the cheek pieces. Gold is a trim here, never the surface; that is what Mark didn't like on the shoulders.
+   - **A crest of horsehair in the house's colour** (`HouseCrest`) along the comb, from the brow to the nape, about 9 cm tall and 5 cm thick, falling a little behind the neck. From 37 degrees above, this is what tells him apart, so it must not look like the small plume one of today's faces has.
+   - Tier 0 an open steel cap with a short crest, tier 1 a nasal helmet with cheek pieces, tier 2 the grandest: a taller crest, engraved bowl, gold-edged neck guard.
+   - The face stays in full view from the front: eyes, nose, beard, moustache, braid. He must still be the same man or woman.
+3. **The sword.** Parts named `NoGearB Vet ...` for the arming sword and `GearB Vet ...` for the great sword, on the same bone as today's. The game lays them over today's picture, so **the finer sword must cover the old one from every side**: the blade about 25% longer and 35% wider, very bright, with a gold-inlaid fuller and a true point; a wide gold crossguard with curled tips; a round gold pommel with a stone in the house's colour (`HouseStone`) and a short tassel of the same. It has to look better than both of today's swords, and the great sword must still look like the bigger one.
+4. **With gear A** (the tower shield) he carries the finer arming sword. Nothing changes on the shields.
+5. Outlines first: at 64 pixels from 37 degrees, front and back, a named man is told from an ordinary one at a glance, in purple, red, white and black, at every tier.
+6. Hiding `Vet` still gives back exactly today's model. The limits of ticket 2 hold for all `Vet` parts together (6,000 triangles, 220 KB); update the checker to ask for the helmet and the weapon in place of the shoulders **for the swordsman only** until ticket 10.
+7. Pictures as in ticket 2, with all four faces at tiers 0, 1 and 2.
+
+### Ticket 9: the four painted swordsmen
+
+Branch `rank-09-swordsman-portraits`, only `veteran-swordsman.webp`, its mask and its `.json`. The same four people, the same paint. Plain steel shoulders of tier 2 in place of the golden ones; the finer helmet of ticket 8 with its house-coloured crest (light grey in the picture, white in the mask); the hilt of the finer sword at the lower edge or over the shoulder. Cape, collar and laurel stay.
+
+### Ticket 10: everyone else
+
+Mark saw the swordsmen on 26 Dec and said "Yes, do the rest". The swordsman (tickets 8 and 9, as merged) is the pattern: the same steel, the same thin gold, the same crest in the house's colour, plain shoulders. Every part of tickets 8 and 9 about names, covering, faces and limits holds here too. Take out every gilded shoulder and every gold mantle.
+
+**10a. The other six troop types**, branch `rank-10-types`. One draft, the types added as they are done:
+
+| Type | Helmet, for each tier and face | Weapon, laid over today's from every side |
+| --- | --- | --- |
+| Spearman | The broad-brimmed kettle hat stays a kettle hat: polished, a gold rim, a crest across the bowl from front to back | A longer leaf-shaped blade with gold inlay, a gold socket, a tassel in the house's colour below it, gold bands on the shaft. Gear pieces the same way |
+| Archer | A light open steel cap over the hood or hair, gold band, a short crest; a hood stays a hood under the cap | A finer bow: longer recurved limbs in dark polished wood, gold tips and gold wraps at the grip; gold bands on the quiver, fletching in the house's colour |
+| Rider | The swordsman's helmet with a longer horsehair tail | A finer lance: a bright leaf blade, gold ferrule, a small pennon in the house's colour. The horse gets a gold-edged brow plate if it stays within the limits |
+| Mage | No helmet: a gold circlet with a stone in the house's colour, over the hood, on the hat's band or on the hair | A finer staff: a larger, brighter crystal in a gold claw setting, gold rings on the shaft |
+| Axeman | The swordsman's helmet, heavier: a brow guard, the crest lower and broader | A larger bearded blade with a gold-inlaid edge line, a gold cap, a tassel |
+| Maceman | His closed helmet stays closed: a gold cross on the face plate, a tall crest | A larger flanged head, gold between the flanges, a gold pommel |
+
+For both pieces of gear of each type: where the gear is the weapon, that one gets the finer version (`GearA Vet ...` or `GearB Vet ...`); where it is a shield or armor, nothing changes on it.
+
+**10b. Portraits of the six**, branch `rank-10-portraits`, as in ticket 9.
+
+**10c. The fifteen house units**, branch `rank-10-units`, after 10a, and their painted portraits in the same pull request. Their heads are part of the figure, so here **the finer helmet must cover the old one** as the weapon does. Each keeps what makes it itself: horns, wings, wolf's head, sun disc, feather crest, hood or mask stay and are made finer (gold edges, a brow band, a crest only where there is room). The unit's own weapon gets gold and is a little larger. No gilded shoulders; the Sun's own golden armor stays, with its bronze cape.
 
 ## Tickets 1, 4, 6 and 7 (Claude)
 

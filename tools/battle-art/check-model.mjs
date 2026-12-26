@@ -182,6 +182,35 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   return bad;
  }
  // Visual ticket 8: three source market miniatures, not baked into the game in this ticket.
+ // Veteran ticket 2: only the three unlit campaign beacon hilltops.
+ if(group==='scenery'&&/^beacon-(timber|stone|cairn)$/.test(name)){
+  let nodes=j.nodes||[],materials=j.materials||[],roots=j.scenes?.[j.scene??0]?.nodes||[],fire=nodes.filter(n=>n.name==='Fire');
+  if(j.skins?.length||j.animations?.length)bad.push('beacons must be static and unrigged');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('beacons must use Meshopt');
+  if(b.length>300000)bad.push('beacon bytes: '+b.length+' (limit 300000)');
+  let used=new Set(),visit=i=>{if(used.has(i)||!nodes[i])return;used.add(i);for(let c of nodes[i].children||[])visit(c)};for(let i of roots)visit(i);
+  let tri=nodes.reduce((n,o,i)=>n+(o.mesh==null||!used.has(i)?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  if(!tri||tri>10000)bad.push('beacon triangles: '+tri+' (limit 10000)');
+  if(fire.length!==1||fire[0].mesh!=null||fire[0].skin!=null||fire[0].children?.length||!roots.includes(nodes.indexOf(fire[0]))||!fire[0].translation?.every(Number.isFinite))bad.push('exactly one empty scene-root Fire marker is required');
+  if(nodes.some(n=>/^Flame|^Smoke|^Glow/.test(n.name||''))||materials.some(m=>/^Flame|^Smoke|^Glow/.test(m.name||'')||m.emissiveFactor?.some(x=>x>0)))bad.push('beacon must remain unlit; game draws fire and smoke');
+  let painted=materials.filter(m=>/^House/.test(m.name||'')&&nodes.some((n,i)=>used.has(i)&&n.mesh!=null&&j.meshes[n.mesh].primitives.some(p=>materials[p.material]===m)));
+  if(painted.length!==1||!/^HousePennant/.test(painted[0].name))bad.push('one visible HousePennant material is required');
+  // These native static mesh nodes have baked geometry and only affine quantization
+  // translation/scale on each leaf. Read their real metre bounds from accessors.
+  let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],pileTop=-Infinity,pileTri=0;
+  const norm=(v,a)=>!a.normalized?v:a.componentType===5122?Math.max(-1,v/32767):a.componentType===5123?v/65535:a.componentType===5120?Math.max(-1,v/127):a.componentType===5121?v/255:v;
+  function bounds(i,parentT,parentS){
+   let n=nodes[i];if(!n)return;if(n.matrix||n.rotation?.some((v,k)=>Math.abs(v-(k===3?1:0))>1e-6)){bad.push('beacon geometry must be baked in ground-centred coordinates');return}
+   let trans=n.translation||[0,0,0],scale=n.scale||[1,1,1],t=trans.map((v,k)=>parentT[k]+v*parentS[k]),s=scale.map((v,k)=>v*parentS[k]);
+   if(n.mesh!=null)for(let p of j.meshes[n.mesh].primitives){let a=j.accessors[p.attributes.POSITION];if(!a?.min||!a.max){bad.push('missing beacon geometry bounds');continue}for(let k=0;k<3;k++){let x=t[k]+s[k]*norm(a.min[k],a),y=t[k]+s[k]*norm(a.max[k],a);lo[k]=Math.min(lo[k],x,y);hi[k]=Math.max(hi[k],x,y);if(k===1&&/^Tall interlocked firewood/.test(n.name||'')){pileTop=Math.max(pileTop,x,y);pileTri+=j.accessors[p.indices??p.attributes.POSITION].count/3}}}
+   for(let k of n.children||[])bounds(k,t,s)
+  }for(let i of roots)bounds(i,[0,0,0],[1,1,1]);
+  let w=hi[0]-lo[0],d=hi[2]-lo[2],f=fire[0]?.translation||[];
+  if(w<5.999||w>7.001||d<5.999||d>7.001||Math.abs(lo[1])>.015||Math.abs((hi[0]+lo[0])/2)>.35||Math.abs((hi[2]+lo[2])/2)>.35)bad.push('beacon hilltop must be centred, grounded and 6–7 m across');
+  if(hi[1]<6.999||hi[1]>9.001||f[1]<7||f[1]>9||!pileTri||Math.abs(pileTop-f[1])>.03||Math.abs(hi[1]-f[1])>.03||Math.abs(f[0])>.35||Math.abs(f[2])>.35)bad.push('Fire marker must sit at the 7–9 m centre of the woodpile top');
+  if((j.images||[]).length)bad.push('beacon materials must be native untextured art');
+  return bad;
+ }
  if(group==='scenery'&&/^market-stall-[123]$/.test(name)){
   if(j.skins?.length||j.animations?.length)bad.push('market stalls must be static with no skeleton');
   if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('market stalls must use Meshopt');
