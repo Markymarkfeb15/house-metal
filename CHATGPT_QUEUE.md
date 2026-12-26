@@ -15,17 +15,9 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 The plan is [GEAR_AND_DEFENSES.md](GEAR_AND_DEFENSES.md). **All four of your jobs are done and merged into `gear-defenses`, thank you: nothing more for you in this series.** Main waits for Mark's word.
 
-### Visual improvements: READY
+### Visual improvements
 
-Mark also picked five visual improvements. The plan is [VISUALS.md](VISUALS.md), kept by a second Claude thread. Your gear jobs are done, so do these one after the other, each as its own pull request into `visuals`:
-
-1. **Visual ticket 2:** six townsfolk for the roads and markets (branch `vis-02-townsfolk`)
-2. **Visual ticket 4:** banners, rubble and the things in the victory scene (branch `vis-04-victory-props`)
-3. **Visual ticket 8:** market stalls and the animated livestock (branch `vis-08-markets`)
-
-Instruction to follow: "Open VISUALS.md on main of Markymarkfeb15/house-metal and do visual ticket 2, then 4, then 8."
-
-Visual ticket 6 (four heads for each troop type) comes when the gear models are in main with v0.121.0 (they are on `gear-defenses` now, not yet on `visuals`, and your heads must sit on those models); this file will say when. Your terrain and atmosphere passes: see "Who touches what" in VISUALS.md.
+The plan is [VISUALS.md](VISUALS.md), kept by a second Claude thread. **All four of your jobs (visual tickets 2, 4, 8 and 6) are done, thank you. WAITING:** nothing more for you in this series. Claude is putting the four heads into the battles; the branch goes into main after v0.121.0, on Mark's word. Your terrain and atmosphere passes: see "Who touches what" in VISUALS.md.
 
 ### Province specialties
 
@@ -35,6 +27,8 @@ Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPE
 
 ## Done
 
+- Dec 26: visual ticket 6 (PR 169, four heads for each troop type) passed review with no change needed. Claude splits each figure into a body and four heads for the battles (visual ticket 9).
+- Dec 25: visual tickets 2 (PR 165, townsfolk), 4 (PR 166, banners, rubble and victory props) and 8 (PR 167, market stalls and livestock) merged into `visuals` with no change needed. All baked and in the game.
 - Dec 25: gear tickets 6 (PR 158, castle works), 7 (PR 159, defense models), 2 (PR 162, the fourteen pieces of gear) and 3 (PR 164, the Armory's gear screen) merged into `gear-defenses`. Everything is baked and in the battles. Claude changed a few small things: the flanged mace's head is a quarter smaller (it read as a white flower), the great axe's blades sit closer to the haft, the tower shield hangs from chin to shin, stakes are drawn larger with room between them, and the second gate is painted into the wall's face. Rivals now order castle works at 1,100 G and every six seasons, which settles 'long AI campaign' (325 provinces, leader 35; three other seeds agree).
 - Dec 25: specialty ticket 4 (PR 163, province row, castle texts, Master Orrin's lesson) merged into `specialties` with no change needed. No ChatGPT jobs left in the specialties plan.
 - Dec 25: specialty ticket 2 (PR 156, the five landmarks) merged into `specialties` with no change needed. Claude set their size on the map, found clear ground for each and put the badge above. Specialty ticket 4 is READY.
