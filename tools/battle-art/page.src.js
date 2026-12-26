@@ -5,6 +5,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
 import {battleRig,showGear,showLook} from './moves.js';
+import {applyTownSmallLayout} from './town-layouts.mjs';
 
 export let PPM=52;export const ALL_DIRS=[0,45,90,135,180],CHEER_DIRS=[0,40],WALK=8,ATTACK=[.18,.34,.5,.62,.78,.92],FALL=[0,.22,.45,.68,.84,1],SS=2.5;
 // The battlefield draws depth at .6 of width, so the camera looks down at asin(.6).
@@ -90,7 +91,7 @@ function leafy(img,mask,g){let M=mask.data,D=img.data,at=[];for(let i=0;i<px*px;
 // Buildings, trees and engines stand still: one picture for each view, all views of a set on one sheet. The mask says what the game may recolour:
 // red for the owner's colour (materials named House...), green for leaves (Leaf...).
 export async function bakeStill(set){if(!renderer)setup();PPM=set.ppm;let cells=[];
- for(let fig of set.files){let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);o.updateMatrixWorld(true);renderer.toneMappingExposure=fig.expose||set.expose||1;
+ for(let fig of set.files){let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();if(fig.layout){let fit=applyTownSmallLayout(o,THREE,fig.layout);console.log('EDGE CHECK '+fig.id+' '+JSON.stringify(fit))}turn.add(o);scene.add(turn);o.updateMatrixWorld(true);renderer.toneMappingExposure=fig.expose||set.expose||1;
   // Buildings have flat faces. Normals smoothed across a ridge turned half a roof black, and some castles carry roof strips longer than the roof they lie on.
   if(/^(castle|town|keep)-/.test(set.id))o.traverse(m=>{if(!m.isMesh)return;if(/^S1.RoofShade/.test(m.name)){m.visible=false;return}m.geometry=toCreasedNormals(m.geometry,.7)});
   // The strip along the ridge is as long as the eaves too: cut it to the ridge of a hipped roof.
