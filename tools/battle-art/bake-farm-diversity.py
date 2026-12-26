@@ -54,10 +54,12 @@ class Model:
    self.box(self.mat('Weathered farmhouse chimney stone','8a8376'),-4.50,-1.35,.56,.53,1.12,2.86)
    self.box(self.mat('Charcoal chimney cap','655d50'),-4.50,-1.35,.69,.65,.11,3.98)
   if self.mixed:
-   # A visible dividing fence separates cultivated rows and animal pasture.
-   m=self.mat('Weathered dividing fence','786146')
-   for z in np.linspace(-3.15,3.0,7):self.box(m,3.15,float(z),.12,.12,.56,.025)
-   for y in [.24,.47]:self.box(m,3.15,-.075,.10,6.15,.09,y)
+   # Two stand-alone enclosed pens, rather than a single outer fence with a divider.
+   # Keep the original signed-off outer farm yard and barn in the same position.
+   # Crops occupy the left pen, livestock & their original trough occupy the right pen.
+   old_fence=('Short weathered fence post','Low split rail fence','Pale fence post snow cap')
+   self.root['children']=[i for i in self.root['children'] if self.N[i]['name'] not in old_fence]
+   self.separate_pens()
 
  def mat(self,name,col):
   k=(name,col)
@@ -79,6 +81,39 @@ class Model:
  def box(self,mat,x,z,w,l,h=.06,y=.025):
   a=[x-w/2,y,z-l/2];b=[x+w/2,y,z-l/2];c=[x+w/2,y,z+l/2];d=[x-w/2,y,z+l/2];e=[x-w/2,y+h,z-l/2];f=[x+w/2,y+h,z-l/2];g=[x+w/2,y+h,z+l/2];t=[x-w/2,y+h,z+l/2]
   for q in [(e,t,g,f),(a,b,f,e),(b,c,g,f),(c,d,t,g),(d,a,e,t)]:self.tri(mat,q[0],q[1],q[2]);self.tri(mat,q[0],q[2],q[3])
+ def separate_pens(self):
+  # A real open grassy aisle separates two full closed independent pens, visible at normal zoom.
+  # Both fences stay strictly within the previous paddock footprint (x -0.2..6.13, z -3.73..3.27).
+  post=self.mat('Weathered separate pen timber posts','765a40')
+  rail=self.mat('Separate pen timber rails','86664a')
+  trim=self.mat('Separate pen gate frame','614c37')
+  frost=self.mat('Winter pale fence dusting','e0e4d9')
+  self.box(self.mat('Worn farm walkway between separate pens','ac9670' if self.season!='snow' else 'c6c8bb'),3.235,-.16,.37,6.18,.018,.020)
+  for left,right in [(-.13,2.98),(3.50,6.06)]:
+   far,near=-3.59,3.18
+   # Each pen has its own four closed sides, including its own front gate.
+   for z in np.linspace(far,near,8):
+    for x in [left,right]:
+     self.box(post,x,float(z),.13,.13,.69,.025)
+     if self.season=='snow':self.box(frost,x,float(z),.14,.14,.055,.715)
+   for z in [far,near]:
+    for x in np.linspace(left,right,4):
+     self.box(post,float(x),z,.13,.13,.69,.025)
+     if self.season=='snow':self.box(frost,float(x),z,.14,.14,.055,.715)
+   for y in [.26,.51]:
+    for x in [left,right]:self.box(rail,x,(far+near)/2,.095,near-far,.10,y)
+    self.box(rail,(left+right)/2,far,right-left,.10,.10,y)
+    # Distinct narrower front gate between two reinforced posts; closed, gap in rail on each side replaced by gate.
+    gate_mid=(left+right)/2;gate_w=1.02
+    self.box(rail,(left+gate_mid-gate_w/2)/2,near,gate_mid-gate_w/2-left,.10,.10,y)
+    self.box(rail,(right+gate_mid+gate_w/2)/2,near,right-gate_mid-gate_w/2,.10,.10,y)
+    self.box(trim,gate_mid,near,gate_w,.10,.10,y)
+   for x in [gate_mid-gate_w/2,gate_mid+gate_w/2]:
+    self.box(trim,x,near,.15,.17,.77,.025)
+   # Closed wooden gate has its own three vertical slats and a clearly darker diagonal brace.
+   for x in np.linspace(gate_mid-.40,gate_mid+.40,3):self.box(rail,float(x),near,.10,.10,.43,.15)
+   a=[gate_mid-.46,.16,near+.065];b=[gate_mid-.30,.16,near+.065];c=[gate_mid+.46,.66,near+.065];d=[gate_mid+.30,.66,near+.065]
+   self.tri(trim,a,b,c);self.tri(trim,a,c,d)
  def hip_roof(self,barn,pal):
   # Actual four sloped roof planes (with half-length ridge), preserving original wall/eave positions.
   names=('Timber triangular gable','Steep weathered gabled roof','Weathered dark broad shingle','Gable bargeboard','Dark roof ridge cap','Loft door','Irregular soft winter roof')
