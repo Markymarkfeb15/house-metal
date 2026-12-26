@@ -9,15 +9,11 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: READY
+## Status: WAITING
 
 ### Named veterans and signal beacons
 
-Mark, Dec 26: "I love the named veterans and signal fires idea". The plan is [VETERANS_AND_BEACONS.md](VETERANS_AND_BEACONS.md), kept by a fourth Claude thread. The work happens on the branch `veterans`; pull requests go into `veterans`, never into main. Do these in this order:
-
-1. **Veteran ticket 6: READY.** "Read 'How it plays', 'Rules for every ticket' and 'Ticket 6' in VETERANS_AND_BEACONS.md and do veteran ticket 6: the alarm on screen, on branch `vet-06-alarm` from the latest `veterans`."
-
-Tickets 2 (PR 172, the three beacons) and 4 (PR 174, named veterans on the campaign screens) are merged, thank you. Ticket 6 is your last one in this series.
+The plan is [VETERANS_AND_BEACONS.md](VETERANS_AND_BEACONS.md), kept by a fourth Claude thread. All three of your jobs (veteran tickets 2, 4 and 6) are done and merged into `veterans`, thank you. **WAITING:** nothing more for you in this series. Claude finishes the checks and asks Mark about main (PR 173).
 
 ### Troop gear and castle defenses
 
@@ -35,6 +31,7 @@ Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPE
 
 ## Done
 
+- Dec 26: veteran ticket 6 (PR 176, the alarm on screen) merged into `veterans` with no change needed. No ChatGPT jobs left in this series.
 - Dec 26: veteran ticket 4 (PR 174, named veterans on the campaign screens) merged into `veterans`. Claude changed two small things: hired companies show no battle count (they never earn names), and the short rows show every troop's real level. Veteran ticket 6 is READY.
 - Dec 26: veteran ticket 2 (PR 172, the three beacons) merged into `veterans` with no change needed. Claude baked them; the fire starts at the height given in the README.
 - Dec 26: visual ticket 6 (PR 169, four heads for each troop type) passed review with no change needed. Claude splits each figure into a body and four heads for the battles (visual ticket 9).
