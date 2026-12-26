@@ -4375,7 +4375,7 @@ function soldierXPToNext(xp){let l=soldierLevel(xp);return l>=SOLDIER_LEVEL_XP.l
 function troopGearCardTag(k,owner){let g=gearOf(owner,k);return g?'<small class="gearCardTag">Gear · '+g.name+'</small>':''}
 function soldierCardStats(k,xp,owner){let armor=soldierArmor(owner),st=soldierStats(k,xp,armor),next=soldierXPToNext(xp);return '<small class="soldierStats">STR '+st[0]+' · SPD '+st[1]+' · SKL '+st[2]+' · DEF '+st[3]+(armor?' (armor +'+armor+')':'')+'</small><small>'+Math.round(Number(xp)||0)+' XP · '+(next==null?'Top level':next+' XP to level '+(soldierLevel(xp)+1))+'</small>'+troopGearCardTag(k,owner)}
 function veteranLaurel(){return '<svg class="veteranLaurel" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 18C3 15 2 9 5 3M10 18C17 15 18 9 15 3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 9Q0 7 2 4Q6 5 4 9M5 13Q0 12 1 9Q5 9 5 13M8 16Q3 17 3 13Q7 13 8 16M16 9Q20 7 18 4Q14 5 16 9M15 13Q20 12 19 9Q15 9 15 13M12 16Q17 17 17 13Q13 13 12 16" fill="currentColor"/></svg>'}
-// The portrait of a named troop shows his own face over the gilded armor. The pictures are painted: one sheet for each
+// The portrait of a named troop shows his own face under the finer helmet. The pictures are painted: one sheet for each
 // troop type (veteran-swordsman and so on; pictures "0" to "3", as troopLook counts) and one for the house's own units (veteran-special). Until the sheet is there, he keeps the picture of his type.
 const VET_FACES={size:168,urls:new Map()},VET_FACE_KIND=['swordsman','spearman','archer','cavalry','mage','axeman','maceman'];
 function veteranFaceKey(r,owner){let sp=specialOf(r);return sp?['veteran-special',sp.key]:['veteran-'+VET_FACE_KIND[r.type],String(troopLook(r))]}
@@ -5846,7 +5846,7 @@ function rt3dFrame(sheet,move,k,d){return sheet.j.frames[rt3dAt(sheet,move,k,d)]
 // Four heads for each ordinary troop. Which one a man wears comes from his number in the roster, so he keeps his face from the day he is recruited, in every battle, and
 // nothing is added to the save. Only a man who has been a prisoner has it written down (look), because his number changes when he joins again. Neighbours in the roster differ. Men without a number (a watch, a stand-in) go by their place in the battle.
 function troopLook(r){if(r?.look!=null)return r.look&3;let n=r?.regimentId??r?.id;let m=/^r?(\d+)$/.exec(String(n));n=m?+m[1]:statHash(String(n));return (n+(n>>2)+(n>>4))&3}
-// What a named troop wears over the rest (RANKS_AND_ARMOR.md) is one more sheet with the same pictures in the same order, holding only the gilded parts and the cape.
+// What a named troop wears over the rest (RANKS_AND_ARMOR.md) is one more sheet with the same pictures in the same order, holding only the finer weapon, the collar and the cape; the finer helmet comes with his head.
 function rt3dWornId(id){let [file,color]=String(id).split('@');return /^(troop|special)-/.test(file)&&globalThis.hmBattle3d?.sheets.includes(file+'-vet')?file+'-vet'+(color?'@'+color:''):null}
 function rt3dWorn(t,u,sheet){if(!u.vet||!sheet||u.yielded)return null;let id=sheet.worn;if(id===undefined)id=sheet.worn=rt3dWornId(sheet.id);if(!id)return null;let near=globalThis.hmBattle3d.close;if(sheet.near&&near?.sheets.includes(id.split('@')[0])){let c=rt3dNear.get(id)||rt3dLoad(id,t,rt3dNear,RT3D.close,near.v);c.used=performance.now();if(c.ready)return c}let s=rt3dSheets.get(id)||rt3dLoad(id,t);return s.ready?s:null}
 // One figure at the origin of g: the body, what he wears over it once he has a name, and his own head over it where the sheet keeps heads apart.
@@ -10909,7 +10909,7 @@ const featureLessons=[
  {id:'gear',title:'Choose troop gear',text:'The best Armory sets how many troop types you may arm, and each carries one piece across your whole house. Open Troop gear at a friendly Armory to make or change a piece; it will be ready next season.'},
  {id:'province-land',title:'Province specialties',text:'Each territory has a special province that rewards the house holding it when it works. Tap its badge to see the benefit and why it is working or not.'},
  {id:'troop-ranks',title:'Ranks',text:'The badge beside a troop shows its rank: iron studs for recruits, bronze and silver chevrons as it learns, a gold crown for the elite. Higher ranks hit harder and last longer, so keep your best alive.'},
- {id:'named-veterans',title:'Named veterans',text:veteranEarnText()+' They gain '+Math.round(VETERAN.health*100)+'% maximum health, gilded armor and a portrait; find them in the Royal council roll.'},
+ {id:'named-veterans',title:'Named veterans',text:veteranEarnText()+' They gain '+Math.round(VETERAN.health*100)+'% maximum health, a finer helmet and weapon and a portrait; find them in the Royal council roll.'},
  {id:'signal-fires',title:'Signal fires',text:'When an enemy army crosses your border, beacons light and relay the warning to your capital. Tap Show me on the alarm strip to see where the fire began.'}
 ];
 let featureActive=null;

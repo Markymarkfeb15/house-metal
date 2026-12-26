@@ -19,7 +19,7 @@ Every troop carries a badge for its level, at the left end of its health bar in 
 | 6, 7, 8 | Hardened | one, two or three silver chevrons |
 | 9, 10 | Elite | a gold crown, then a crown over a gold bar |
 
-Ranks show what a level already gives and add nothing to it. A troop who earns a name also gets gilded shoulders, a laurel on the breast and a cape in the colour of its house, over any armor and gear, and a portrait of its own face on every card. Rival houses' named troops get the same in their colours. Campaigns saved before this show it at once.
+Ranks show what a level already gives and add nothing to it. A troop who earns a name also gets a finer helmet with a crest in the colour of its house, a finer weapon, a gilded collar, a laurel on the breast and a cape in the same colour, over any armor and gear, and a portrait of its own face on every card. Rival houses' named troops get the same in their colours. Campaigns saved before this show it at once.
 
 ## Province specialties and focus
 
