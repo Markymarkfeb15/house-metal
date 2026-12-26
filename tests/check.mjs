@@ -5537,11 +5537,12 @@ check('named troop armor models',async()=>{
  const {checkModel,checkTroopVet,VET_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
  for(const [name,base] of Object.entries(VET_BASE)){
   const f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),n=b.readUInt32LE(12),j=JSON.parse(b.toString('utf8',20,20+n)),bin=b.subarray(28+n);
-  if(!j.nodes.some(x=>/^Tier[012] Vet /.test(x.name||''))){expect(name!=='swordsman','the staged sword armor is missing');continue}
+  expect(j.nodes.some(x=>/^Tier[012] Vet /.test(x.name||'')),name+' is missing named troop armor');
   const tri=j.nodes.reduce((v,o)=>v+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0),vet=checkTroopVet(j,name,b.length,tri,bin);
   expect(!vet.bad.length&&vet.bytes===base.bytes&&vet.tri===base.tri,name+': '+vet.bad.join(' | '));
   expect(!checkModel(f).length,name+' failed full model checker');
-  let changed=structuredClone(j);changed.nodes[0].name+=' changed';expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('changed original')),name+' accepts changed original model');
+  let changed=structuredClone(j);changed.nodes.forEach(n=>{if(/^Tier[012] Vet /.test(n.name||''))n.name=n.name.replace(/ Vet /,' Ornament ')});expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('missing all Vet')),name+' accepts missing named armor');
+  changed=structuredClone(j);changed.nodes[0].name+=' changed';expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('changed original')),name+' accepts changed original model');
   changed=structuredClone(j);for(let x of changed.nodes)if(/^Tier2 Vet .*collar|^Tier2 Vet .*gorget/.test(x.name||''))x.name=x.name.replace(/^Tier2/,'Tier1');
   expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier2 Vet needs a gilded collar')),name+' accepts missing tier collar');
   expect(checkTroopVet(j,name,base.bytes+220001,tri,bin).bad.some(x=>x.includes('bytes')),name+' accepts excess rank bytes');
@@ -6726,6 +6727,32 @@ check('named veterans: battles', async () => {
     });
     await page.evaluate(() => { let t = S.tactical, st = rtCamState(t), m = t.rt.units.filter(u => u.side === 0); st.cam.s = (st.s0 || st.cam.s) * 2; st.cam.x = m.reduce((a, u) => a + u.x, 0) / m.length; st.cam.y = m.reduce((a, u) => a + u.y, 0) / m.length; rtClampCamera(t.rt, st.cam); rtDrawFrame(t, 1) }); await page.waitForTimeout(1200); await page.evaluate(() => rtDrawFrame(S.tactical, 1)); await saveShot(page, 'named-veterans-battle.png', problems);
     expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return 'won, lost, called off and reckoned battles; names over their heads';
+  } finally { await ctx.close() }
+});
+// Ranks: a badge that changes at every level, the same on the screens and over the heads; the faces of new named troops above the report; the lesson.
+check('troop ranks', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false });
+  try {
+    await page.evaluate(VISUAL_BATTLE);
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.newCampaign(0);
+      let all = Array.from({ length: 10 }, (_, k) => rankBadge(k + 1)), names = Array.from({ length: 10 }, (_, k) => troopRank(k + 1).name);
+      q(new Set(all.map(v => v.replace(/<title>.*?<\/title>|aria-label="[^"]*"/g, ''))).size === 10, 'two levels share a badge'); q(names.join() === 'Recruit,Recruit,Seasoned,Seasoned,Seasoned,Hardened,Hardened,Hardened,Elite,Elite', 'ranks: ' + names); q([0, 19, 20, 44, 45, 79, 80, 100].every(xp => veteranRankName(xp) === troopRank(soldierLevel(xp)).name), 'the two ways to a rank disagree');
+      let pics = Array.from({ length: 10 }, (_, k) => rankPicture(k + 1, 24)); q(pics.every(c => c && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v > 200)), 'an empty badge'); q(rankPicture(4, 24) === pics[3], 'a badge is painted twice');
+      // On the cards, once and only once.
+      let a = S.armies.find(a => a.commander === 'Mark'); a.regiments = []; [0, 25, 50, 97].forEach((xp, k) => regimentAdd(a, k, 100, 100, xp)); let named = a.regiments[1]; named.fights = 2; veteranFought(named, a, { win: true, i: a.loc ?? 0 }); jumpArmy(a.id); openPanel('Army');
+      for (let u of a.regiments) { let card = document.querySelector('#panel .campaignRegimentCard[data-regiment-id="' + u.id + '"]'), l = soldierLevel(u.xp); q(card?.querySelector('.rankTag .rankBadge') && card.querySelector('.rankTag').textContent.endsWith('Lv ' + l) && card.querySelector('.regimentHP').textContent.includes(troopRank(l).name) && !/Level \d/.test(card.querySelector('.regimentHP').textContent), 'card of level ' + l) }
+      let face = document.querySelector('#panel .campaignRegimentCard[data-regiment-id="' + named.id + '"] img'); q(face.classList.contains('veteranFace') && face.alt === named.vet.name && face.src, 'no portrait on the card of a named troop'); q(!document.querySelector('#panel .campaignRegimentCard[data-regiment-id="' + a.regiments[0].id + '"] img.veteranFace'), 'a portrait for a troop without a name');
+      // The new faces over the report, once.
+      let d = document.getElementById('battleResult'); veteransNew = [named.id]; victoryShow(d); q(d.querySelectorAll('.newVeterans figure').length === 1 && d.querySelector('.newVeterans').textContent.includes(named.vet.name), 'no face over the report'); victoryShow(d); q(d.querySelector('.newVeterans').hidden, 'the faces stay for the next report');
+      // The lesson waits for somebody who is past the recruits.
+      q(seasonedTroop(), 'nobody is seasoned'); for (let h of regimentHolders()) for (let u of h.regiments || []) u.xp = Math.min(u.xp || 0, 19); q(!seasonedTroop(), 'recruits count as seasoned'); closePanel();
+      // Over the heads: everybody on foot or horse has a badge, lords have none.
+      let t = await hm.look({}), seen = [], real = rankPicture; rankPicture = (l, s) => (seen.push([l, s]), real(l, s)); let men = t.rt.units.filter(u => u.kind === 'soldier' && rtFieldOn(u)); men.forEach((u, k) => { u.veteranXP = [0, 30, 60, 97][k % 4] }); let bars = []; { let old = rtRankBadges; rtRankBadges = (g, b) => { bars = b; old(g, b) }; rtDrawFrame(t, 1); rtRankBadges = old } rankPicture = real;
+      q(bars.filter(b => b[10]).length && bars.every(b => b[10] === undefined || b[10] >= 0 && b[10] <= 10), 'bars carry no level'); q(seen.length === bars.filter(b => b[10]).length && new Set(seen.map(v => v[0])).size === 4, 'badges in battle: ' + seen.length + ' of ' + bars.length); q(seen.every(v => v[1] >= 10), 'a badge too small to read');
+      return { bad, n: seen.length };
+    });
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return 'ten badges, cards, portraits, report, lesson, and ' + r.n + ' over the heads in battle';
   } finally { await ctx.close() }
 });
 check('signal beacons', async () => {

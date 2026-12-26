@@ -107,7 +107,8 @@ export const VET_BASE=Object.freeze({
 });
 export function checkTroopVet(j,name,bytes,tri,bin){
  const base=VET_BASE[name],nodes=j.nodes||[],added=nodes.filter(n=>/^(?:Tier[012] )?Vet(?: |$)/.test(n.name||''));
- if(!base||!added.length)return {bad:[],bytes,tri}; // allow untouched models during the explicitly staged draft
+ if(!base)return {bad:[],bytes,tri};
+ if(!added.length)return {bad:['named troop armor missing all Vet parts'],bytes,tri};
  const bad=[],hash=b=>createHash('sha256').update(b).digest('hex'),count=base.counts.nodes,original=JSON.parse(JSON.stringify(j));
  if(bytes-base.bytes>220000)bad.push('named armor adds '+(bytes-base.bytes)+' bytes (limit 220000)');
  if(tri-base.tri>6000)bad.push('named armor adds '+(tri-base.tri)+' triangles (limit 6000)');
