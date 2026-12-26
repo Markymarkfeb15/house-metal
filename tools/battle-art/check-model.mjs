@@ -10,6 +10,16 @@ function imageSize(b){if(b.toString('latin1',1,4)==='PNG')return [b.readUInt32BE
 export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{return ['the file cannot be read']}
  if(b.length<20||b.toString('latin1',0,4)!=='glTF')return ['this is not a .glb file'];let n=b.readUInt32LE(12),j;try{j=JSON.parse(b.toString('utf8',20,20+n))}catch{return ['the .glb header is damaged']}let bin=b.subarray(20+n+8);
  let group=path.basename(path.dirname(file)),name=path.basename(file,'.glb');
+ if(group==='scenery'&&/^province-(iron|farmland|horses|trade|mountain)$/.test(name)){
+  if(j.skins?.length||j.animations?.length)bad.push('province landmarks must be static, with no skeleton');
+  let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
+  let tri=(j.meshes||[]).reduce((a,m,i)=>a+(used.get(i)||0)*m.primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0),0);
+  if(!tri||tri>14000)bad.push('province landmark triangles: '+tri+' (limit 14000)');
+  if(b.length>350000)bad.push('province landmark bytes: '+b.length+' (limit 350000)');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('province landmarks must use Meshopt');
+  if(!(j.materials||[]).some(m=>/^House(?:Banner|Awning)/.test(m.name||'')))bad.push('province landmark needs a neutral owner-tint banner or awning');
+  return bad;
+ }
  if(group==='scenery'&&['torch','torch-hand','brazier','dropped-arms'].includes(name)){
   if(j.skins?.length||j.animations?.length)bad.push('this prop must be static, with no skeleton or animation');
   let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
