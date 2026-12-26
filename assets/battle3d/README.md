@@ -206,3 +206,7 @@ Alignment: `variants[season-view].base` equals the exact six-entry original pict
 Run `ONLY='market and livestock models,campaign barn and livestock farms' npm run check`.
 ### Specialty ticket 2 - province landmarks
 Five original procedural decorative Meshopt models in `models/scenery/`: `province-iron.glb` (mine mouth and timber headframe), `province-farmland.glb` (tithe barn, windmill, stacked sheaves and loaded hay cart), `province-horses.glb` (round pen, three horses and stable), `province-trade.glb` (merchant hall and awnings) and `province-mountain.glb` (lookout on a rocky crag). Each is ground-centered, static, at most 8 m across and uses one neutral HouseBanner or HouseAwning material for the existing owner-mask system. No external models, textures, paid tools or skeletons. The existing still maker bakes two facings per landmark in `still/campaign-specialties.webp`, mask and metadata. Ordinary farm art is unchanged. Rendering and placement belong to Specialty ticket 3.
+
+## Townsfolk pictures (living map)
+
+`FOLK=1 node tools/battle-art/bake.mjs` paints the six civilians of `models/folk`, standing and walking in five directions, into `assets/battle3d/folk` (the `folk` book in `index.js`). `HouseCloth` takes one of six earth colours in the game.
