@@ -20,6 +20,22 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   else if(!(j.materials||[]).some(m=>m.name==='Flame'&&m.emissiveFactor?.some(v=>v>0)))bad.push('the flame needs an emissive material named Flame');
   return bad;
  }
+ if(group==='scenery'&&['oil-cauldron','gate-gallery','oil-kettle'].includes(name)){
+  const cauldron=name==='oil-cauldron',kettle=name==='oil-kettle',maxTri=cauldron?12000:kettle?4000:10000,maxB=kettle?120000:300000;
+  if(j.skins?.length)bad.push('the decorative prop must have no skeleton');
+  if(!cauldron&&j.animations?.length)bad.push('this decorative prop must be static');
+  let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
+  let tri=(j.meshes||[]).reduce((a,m,i)=>a+(used.get(i)||0)*m.primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0),0);
+  if(!tri||tri>maxTri)bad.push('decorative prop triangles: '+tri+' (limit '+maxTri+')');if(b.length>maxB)bad.push('decorative prop bytes: '+b.length+' (limit '+maxB+')');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('the prop must use Meshopt');
+  if((cauldron||kettle)&&!(j.materials||[]).some(m=>m.name==='Oil'&&m.emissiveFactor?.some(v=>v>0)))bad.push('the separate oil surface needs a slightly emissive Oil material');
+  if(cauldron){let clips=j.animations||[],names=clips.map(a=>a.name),attack=clips.find(a=>a.name==='Attack');
+   if(names.length!==2||!['Idle','Attack'].every(c=>names.includes(c)))bad.push('cauldron needs Idle and Attack');
+   for(const [node,property] of [['CauldronVisual','rotation'],['OilSurface','scale']]){const c=attack?.channels?.find(x=>x.target.path===property&&j.nodes[x.target.node]?.name===node);if(!c||Math.abs((j.accessors[attack.samplers[c.sampler].input].max?.[0]||0)-1)>.001)bad.push('the one-second visual Attack must animate '+node)}
+   if(!(j.materials||[]).some(m=>m.name==='Flame'&&m.emissiveFactor?.some(v=>v>0)))bad.push('the stylized fire needs emissive Flame');
+  }
+  return bad;
+ }
  if(group==='scenery'&&['ladder','ladder-carried','siege-tower','siege-tower-broken','wall-walk','wall-walk-stair'].includes(name)){
   const ladder=name.startsWith('ladder'),tower=name.startsWith('siege-tower'),animated=name==='siege-tower';
   if(j.skins?.length)bad.push('siege scenery must have no skeleton');
