@@ -80,6 +80,18 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   for(const im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('victory prop texture exceeds '+LIMIT.texture+' px')}
   return bad;
  }
+ // Visual ticket 8: three source market miniatures, not baked into the game in this ticket.
+ if(group==='scenery'&&/^market-stall-[123]$/.test(name)){
+  if(j.skins?.length||j.animations?.length)bad.push('market stalls must be static with no skeleton');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('market stalls must use Meshopt');
+  let nodes=j.nodes||[],mats=j.materials||[],tri=nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  if(!tri||tri>6000)bad.push('market triangles: '+tri+' (limit 6000)');
+  if(b.length>150000)bad.push('market bytes: '+b.length+' (limit 150000)');
+  let painted=mats.filter(m=>/^House/.test(m.name||'')&&nodes.some(n=>n.mesh!=null&&j.meshes[n.mesh].primitives.some(p=>mats[p.material]===m)));
+  if(!painted.length||painted.some(m=>!/^HouseCloth/.test(m.name||'')))bad.push('market stalls need a visible HouseCloth awning tint, not other tinted parts');
+  for(const im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('market texture exceeds '+LIMIT.texture+' px')}
+  return bad;
+ }
  if(group==='scenery'){if(j.skins?.length&&!['catapult','ram','scorpion'].includes(name))bad.push('scenery has a skeleton; it should be plain meshes');if(b.length>LIMIT.bytes)bad.push('the file is '+(b.length/1048576).toFixed(1)+' MB (limit 2.5)');return bad}
  // Ticket 14 architecture is static, not a character: enforce its own limits and required groups.
  if(group==='castles'){
