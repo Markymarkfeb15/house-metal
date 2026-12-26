@@ -5959,6 +5959,108 @@ check('goal signs', async () => {
   return 'three goals at three zooms, fixed 26px, side colour and half fade, 44px edge focus and 84px setup/live at 430/390, five persisted one-time lessons (including first affordable siege), direct resume hides immediately, report signs and old saves; draw cost '+costs.join(', ');
 });
 
+// ---------- Visual improvements (VISUALS.md) ----------
+// A real-time battle ready to look at: a field, or a castle attack with a chosen level, stopped before the first blow.
+const VISUAL_BATTLE = `hm.look=async({castle=0,terrain='plains',climate='temperate',light='day'}={})=>{localStorage.setItem('hm-realtime','1');window.battleSky=()=>({weather:'clear',light});await hm.newCampaign(0);const roster=list=>{let c=unitNames.map(()=>0);for(let j of list)c[j]+=unitSize[j];return c};
+ let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),R=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v)),target=neighbors(A.loc).find(i=>S.p[i].owner!==0);A.mp=9;S.p[target].owner=R.owner;S.p[target].terrain=terrain;S.p[target].b[0]=castle||1;if(!castle)window.climateAt=()=>climate;hm.fixtureRoster(A,roster([0,0,1,2,5,6,3,4]));hm.fixtureRoster(S.p[target],roster([0,1,2]));S.battleSerial=9;sel=A.loc;selectedArmy=A.id;startTactical(target);
+ let t=S.tactical;if(castle){t.ladders=2;t.oil=1;t.seed=9;t.playerPlan=stewardPlan(t)}else{t.castle=0;t.terrain=terrain}t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;t.rt.paused=true;if(!castle&&t.rt.art)t.rt.art.climate=climate;renderTactical();document.querySelectorAll('.advisorCard,#advisor').forEach(e=>e.remove());return t}`;
+check('visuals: painted battle minimap', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false });
+  try {
+    await page.evaluate(VISUAL_BATTLE);
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }, tone = (pic, f) => { let g = pic.getContext('2d'), d = g.getImageData(0, 0, pic.width, pic.height).data, n = 0; for (let k = 0; k < d.length; k += 4) if (f(d[k], d[k + 1], d[k + 2])) n++; return n / (d.length / 4) };
+      let green = 0, white = 0, made = [];
+      for (const [name, o] of Object.entries({ summer: { climate: 'temperate' }, snow: { climate: 'tundra' }, castle: { castle: 3 } })) {
+        let t = await hm.look(o); await hm.wait(700); let w = t.rt, before = JSON.stringify({ ...w, _: 0 }).length, real = rtMiniMake, n = 0; window.rtMiniMake = (...a) => { n++; return real(...a) };
+        let st = rtCamState(t); st.mini = null; for (let k = 0; k < 6; k++) rtDrawFrame(t, 1); window.rtMiniMake = real; q(n === 1, name + ' minimap painted ' + n + ' times'); q(JSON.stringify({ ...w, _: 0 }).length === before, name + ' minimap changed the battle');
+        let pic = st.mini?.pic, m = rtMiniRect(w); q(pic?.width >= m.w && pic.height >= m.h, name + ' minimap picture size'); if (!pic) continue;
+        let colors = new Set(), d = pic.getContext('2d').getImageData(0, 0, pic.width, pic.height).data; for (let k = 0; k < d.length; k += 16) colors.add((d[k] >> 4) + ',' + (d[k + 1] >> 4) + ',' + (d[k + 2] >> 4)); q(colors.size > 25, name + ' minimap has only ' + colors.size + ' shades'); made.push(colors.size);
+        if (name === 'summer') green = tone(pic, (r, g, b) => g > r && g > b); if (name === 'snow') white = tone(pic, (r, g, b) => Math.min(r, g, b) > 130);
+        // A dot in each side's colour, and a tap still moves the view.
+        let field = document.getElementById('rtField'), k = field.width / field.clientWidth, all = field.getContext('2d').getImageData(m.x * k, m.y * k, m.w * k, m.h * k).data, own = 0, foe = 0; for (let j = 0; j < all.length; j += 4) { if (all[j] === 255 && all[j + 1] === 233 && all[j + 2] === 160) own++; if (all[j] === 255 && all[j + 1] === 91 && all[j + 2] === 71) foe++ }
+        q(own > 3 && foe > 3, name + ' minimap dots ' + own + ' and ' + foe); let was = st.cam.x; q(rtMiniTap(t, m.x + m.w * .2, m.y + m.h * .5), name + ' tap missed'); let left = st.cam.x; rtMiniTap(t, m.x + m.w * .8, m.y + m.h * .5); q(st.cam.x > left, name + ' tap does not move the view ' + was);
+      }
+      q(green > .5, 'summer minimap is ' + (green * 100 | 0) + '% green'); q(white > .4, 'snow minimap is ' + (white * 100 | 0) + '% pale'); return { bad, made };
+    });
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return r.made.join(', ') + ' shades on three fields, painted once a battle';
+  } finally { await ctx.close() }
+});
+check('visuals: castle walls', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false });
+  try {
+    await page.evaluate(VISUAL_BATTLE);
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }, t = await hm.look({ castle: 3 }); await hm.wait(900); let w = t.rt, st = rtCamState(t), s0 = st.cam.s;
+      st.cam.s = s0 * 1.6; st.cam.x = w.siege.x - w.siege.inside * 2; st.cam.y = w.H / 2; rtClampCamera(w, st.cam); rtDrawFrame(t, 1);
+      const cache = rtDrawCache.get(w), sum = el => { let d = el.getContext('2d').getImageData(0, 0, el.width, el.height).data, a = 0; for (let k = 0; k < d.length; k += 28) a = (a * 31 + d[k]) >>> 0; return a };
+      q(cache?.wallFace?.el, 'the wall has no painted face'); let sound = cache.wallFace.key, pic = sum(cache.wallFace.el), gates = rtStructures(w).filter(g => g.kind === 'gate'), first = gates[0]; q(gates.length > 0 && gates.every(g => rtWallHurt(g) === 0), 'a fresh gate looks damaged');
+      let state = JSON.stringify([w.units.map(u => [u.x, u.y, u.hp]), w.obstacles.length, gates.map(g => g.hp)]); for (let k = 0; k < 5; k++) rtDrawFrame(t, 1); q(cache.wallFace.key === sound && sum(cache.wallFace.el) === pic, 'the wall face changes with no damage');
+      // The face shows each stage of damage, and drawing never changes the battle.
+      let looks = new Set([pic]); for (let f of [.5, .2]) { first.hp = first.maxHp * f; rtDrawFrame(t, 1); looks.add(sum(cache.wallFace.el)) } q(looks.size === 3, 'cracks look the same at two stages'); first.hp = first.maxHp; rtDrawFrame(t, 1); q(sum(cache.wallFace.el) === pic, 'a mended gate keeps its cracks');
+      q(JSON.stringify([w.units.map(u => [u.x, u.y, u.hp]), w.obstacles.length, gates.map(g => g.hp)]) === state, 'drawing the wall changed the battle');
+      // The wall stands clear of the ground: the same place is drawn higher the taller it is, and climbers and the oil ring use the same height.
+      let low = rtToScreen(w.siege.x, w.H / 2, st.cam, 0), high = rtToScreen(w.siege.x, w.H / 2, st.cam, RT_WALL.tall); q(low.y - high.y > st.cam.s * 2, 'the wall has no height'); q(RT_CLIMB.tall === RT_WALL.tall, 'climbers stop at ' + RT_CLIMB.tall + ' on a ' + RT_WALL.tall + ' wall');
+      let own = []; for (let i = 0; i < PLAYABLE_HOUSES.length; i++) { let c = rtClothPic(i); if (c) own.push(sum(c)) } q(new Set(own).size >= Math.min(own.length, 6), 'house banners look alike ' + new Set(own).size + '/' + own.length);
+      let times = []; for (let k = 0; k < 24; k++) { let a = performance.now(); rtDrawFrame(t, 1); times.push(performance.now() - a) } times.sort((a, b) => a - b);
+      return { bad, ms: times[12] };
+    });
+    await saveShot(page, 'vis-castle-walls.png', problems);
+    const open = await page.evaluate(async () => { let t = S.tactical, w = t.rt, g = rtStructures(w).find(g => g.kind === 'gate'); rtSiegeOpen(w, g); rtDrawFrame(t, 1); await hm.wait(200); rtDrawFrame(t, 1); return { hurt: rtWallHurt(g), key: rtDrawCache.get(w).wallFace.key } });
+    await saveShot(page, 'vis-castle-broken-gate.png', problems);
+    expect(open.hurt === 3 && open.key.includes('3'), 'a broken gate is not drawn broken ' + JSON.stringify(open));
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return r.ms.toFixed(1) + ' ms a frame at a castle';
+  } finally { await ctx.close() }
+});
+check('visuals: victory scene', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false }), seen = [];
+  try {
+    await page.evaluate(VISUAL_BATTLE);
+    const look = () => page.evaluate(() => { let d = document.getElementById('battleResult'), e = document.getElementById('victoryScene'), r = e.getBoundingClientRect(), b = [...d.querySelectorAll('button')].filter(b => b.offsetParent).map(b => b.getBoundingClientRect()), hero = d.getBoundingClientRect(), px = 0; if (!e.hidden && e.width) { let v = e.getContext('2d').getImageData(0, 0, e.width, e.height).data; let s = new Set(); for (let k = 0; k < v.length; k += 64) s.add((v[k] >> 4) + ',' + (v[k + 1] >> 4) + ',' + (v[k + 2] >> 4)); px = s.size } return { open: d.open, shown: !e.hidden, wide: r.width, inside: r.left >= hero.left - 1 && r.right <= hero.right + 1, label: e.getAttribute('aria-label') || '', text: d.querySelector('pre')?.textContent.length || 0, small: b.filter(b => b.height < 44).length, seenButton: b.some(b => b.top >= 0 && b.bottom <= innerHeight), shades: px, scroll: d.scrollTop } });
+    for (const [name, o, won] of [['field win', {}, true], ['castle win', { castle: 3 }, true], ['defeat', {}, false]]) {
+      await page.evaluate(async ({ o, won }) => { for (let d of document.querySelectorAll('dialog[open]')) d.close(); let t = await hm.look(o); let u = t.rt.units.filter(u => u.side === 0 && u.kind === 'soldier'); u[1].state = 'dead'; u[1].hp = 0; finishTactical(won, false) }, { o, won }); await page.waitForTimeout(1500);
+      await page.evaluate(() => { try { closeDialog('battleRecap') } catch { } }); let v = await look(); expect(v.open && v.text > 20, name + ': the report has no words'); expect(v.shown === won, name + ': scene ' + (v.shown ? 'shows' : 'is missing')); expect(v.small === 0 && v.seenButton, name + ': buttons ' + JSON.stringify(v));
+      if (won) { expect(v.wide > 300 && v.inside && v.shades > 40 && v.label.length > 10 && v.scroll === 0, name + ': ' + JSON.stringify(v)); await saveShot(page, 'vis-victory-' + name.split(' ')[0] + '.png', problems) } seen.push(name);
+    }
+    // An auto-resolved attack has the scene too, and closing the report stops it.
+    const auto = await page.evaluate(async () => { for (let d of document.querySelectorAll('dialog[open]')) d.close(); await hm.newCampaign(0); let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), R = S.armies.find(v => v.owner > 0 && v.owner < NEUTRAL && !battleOfficer(v)), target = neighbors(A.loc).find(i => S.p[i].terrain !== 'mountain'); A.mp = 9; A.supply = 100; A.morale = 100; let c = unitNames.map(() => 0); for (let j of [3, 3, 2, 1, 0]) c[j] += unitSize[j]; hm.fixtureRoster(A, c); sel = A.loc; selectedArmy = A.id; S.p[target].owner = R.owner; S.p[target].b[0] = 1; hm.fixtureRoster(S.p[target], unitNames.map((_, j) => j ? 0 : unitSize[0])); moveArmy(target); let won = battleReport?.victory; save(); let stored = Object.values(localStorage).join('').includes('victoryPlan'); render(); showBattleReport(); await hm.wait(900); return { won, stored } });
+    expect(auto.won && !auto.stored, 'auto-resolve ' + JSON.stringify(auto)); let v = await look(); expect(v.shown && v.shades > 40, 'auto-resolved win: ' + JSON.stringify(v));
+    const shut = await page.evaluate(async () => { document.getElementById('battleResult').close(); await hm.wait(300); let n = 0, real = victoryDraw; window.victoryDraw = (...a) => { n++; return real(...a) }; await hm.wait(300); window.victoryDraw = real; return n }); expect(shut === 0, 'the scene keeps drawing behind the map');
+    // Every figure the game can send in has its cheer, or is left out rather than breaking the scene.
+    const kinds = await page.evaluate(() => { let joy = hmBattle3d.cheer?.sheets || [], none = []; for (let k = 0; k < unitNames.length; k++) for (let tier = 0; tier < 3; tier++) { let id = rt3dTroopId(k, tier, colors[0]); if (id && !joy.includes(id.split('@')[0])) none.push(id) } return none }); expect(!kinds.length, 'no cheer for ' + kinds.join(', '));
+    expect(!problems.length, problems.join(' | ')); return seen.join(', ') + ' and an auto-resolved win';
+  } finally { await ctx.close() }
+});
+check('visuals: living map', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false });
+  try {
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.newCampaign(0); closePanel(); document.querySelectorAll('.advisorClose').forEach(b => b.click()); await hm.wait(200);
+      const at = async z => { setZoom(z); await hm.wait(150); let p = drySettlementSite(playerCapital()); scrollMapTo(p.x, p.y); await hm.wait(300); draw() }, ink = () => { let e = mapLifeCanvas, d = e.getContext('2d').getImageData(0, 0, e.width, e.height).data, n = 0; for (let k = 3; k < d.length; k += 4) if (d[k] > 20) n++; return n };
+      await at(1); q(!mapLife.on, 'the whole-map view is alive'); let counts = [];
+      for (let z of [2.5, 5, 8]) { await at(z); await hm.wait(300); q(mapLife.on && mapLifeCanvas?.style.display !== 'none', 'nothing lives at zoom ' + z); q(mapLife.walk.length <= MAP_LIFE.most && mapLife.walk.length > 0, mapLife.walk.length + ' roads at zoom ' + z); q(mapLife.flags.length > 0, 'no waving banner at zoom ' + z); q(ink() > 50, 'the living map is empty at zoom ' + z); let r = mapLifeCanvas.getBoundingClientRect(), w = mapwrap.getBoundingClientRect(); q(Math.abs(r.left - w.left) < 2 && Math.abs(r.top - w.top) < 2, 'the living map is off by ' + (r.left - w.left).toFixed(1) + ', ' + (r.top - w.top).toFixed(1)); q(getComputedStyle(mapLifeCanvas).pointerEvents === 'none', 'the living map takes taps'); counts.push(mapLife.walk.length) }
+      // Moving costs little and saves nothing.
+      let state = JSON.stringify(S), t = performance.now(); for (let k = 0; k < 40; k++) mapLifeDraw(); let ms = (performance.now() - t) / 40; q(JSON.stringify(S) === state, 'the living map changed the campaign'); q(ms < 8, ms.toFixed(1) + ' ms a frame');
+      const runs = async () => { let n = 0, real = mapLifeDraw; window.mapLifeDraw = (...a) => { n++; return real(...a) }; await hm.wait(500); window.mapLifeDraw = real; return n };
+      let live = await runs(); q(live >= 1 && live <= 12, live + ' pictures in half a second');
+      let d = document.getElementById('battleResult'); d.showModal(); await hm.wait(120); q(!mapLifeAwake() && !mapLifeTimer, 'it moves behind a window'); d.close(); await hm.wait(1700); q(await runs() > 0, 'it never wakes after a window closes');
+      let touched = mapLifeTouched; mapLifeTouched = -1e9; await hm.wait(120); q(!mapLifeAwake() && !mapLifeTimer, 'it moves on an idle phone'); mapLifeTouched = touched; window.dispatchEvent(new Event('pointerdown')); await hm.wait(500); q(await runs() > 0, 'a touch does not wake it');
+      // While fingers are on the map the layer steps aside, and comes back in place.
+      beginGesture([{ clientX: 150, clientY: 400, identifier: 1 }, { clientX: 260, clientY: 500, identifier: 2 }]); q(mapLifeCanvas.style.display === 'none', 'the layer stays during a pinch'); gesture = null; draw(); q(mapLifeCanvas.style.display !== 'none', 'the layer is lost after a pinch');
+      // The switch in the map options, remembered.
+      toggleMapOptions(); let b = document.getElementById('mapLifeToggle'), h = b.getBoundingClientRect(); q(h.height >= 44 && h.width >= 44, 'switch is ' + h.width.toFixed(0) + ' by ' + h.height.toFixed(0)); b.click(); q(!mapLife.on && mapLifeCanvas.style.display === 'none' && localStorage.getItem('hm-living-map') === 'off' && b.textContent.endsWith('Off'), 'the switch does not turn it off'); await hm.wait(120); q(!mapLifeTimer, 'it moves while off'); b.click(); q(mapLife.on && b.textContent.endsWith('On'), 'the switch does not turn it on'); toggleMapOptions();
+      return { bad, ms, counts };
+    });
+    await page.waitForTimeout(400); await saveShot(page, 'vis-living-map.png', problems);
+    // Walkers and mills keep off castles; a battle and the reduced motion setting put it all to rest, with the banners still drawn.
+    const still = await page.evaluate(async () => { const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; let seen = [], real = mapFolkDraw; window.mapFolkDraw = (g, p) => { if (mapLife.towns.some(c => Math.hypot((c.x - p.x) / c.rx, (c.y - p.y + p.h * .3) / c.ry) < .9)) seen.push(p.x + ',' + p.y) }; for (let k = 0; k < 30; k++) { mapLifeDraw(); await hm.wait(30) } window.mapFolkDraw = real; q(!seen.length, seen.length + ' walkers inside a town or castle'); return bad }); expect(!still.length, still.join(' | '));
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const calm = await page.evaluate(async () => { let n = 0, real = mapCastleCloth; window.mapCastleCloth = (...a) => { n++; return real(...a) }; draw(); window.mapCastleCloth = real; return { on: mapLife.on, n, shown: mapLifeCanvas.style.display !== 'none' } }); expect(!calm.on && !calm.shown && calm.n > 0, 'reduced motion ' + JSON.stringify(calm)); await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.evaluate(VISUAL_BATTLE); const war = await page.evaluate(async () => { await hm.look({}); await hm.wait(200); return mapLifeAwake() }); expect(!war, 'the map moves during a battle');
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return r.counts.join(', ') + ' roads in use at three zooms, ' + r.ms.toFixed(2) + ' ms a frame';
+  } finally { await ctx.close() }
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
