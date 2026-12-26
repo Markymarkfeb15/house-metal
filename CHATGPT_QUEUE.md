@@ -15,10 +15,9 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 Mark, Dec 26: "I love the named veterans and signal fires idea". The plan is [VETERANS_AND_BEACONS.md](VETERANS_AND_BEACONS.md), kept by a fourth Claude thread. The work happens on the branch `veterans`; pull requests go into `veterans`, never into main. Do these in this order:
 
-1. **Veteran ticket 4: READY.** "Read 'How it plays', 'Rules for every ticket' and 'Ticket 4' in VETERANS_AND_BEACONS.md and do veteran ticket 4: named veterans on the campaign screens, on branch `vet-04-screens` from the latest `veterans`."
-2. **Veteran ticket 6: READY.** "Do veteran ticket 6 from the same file: the alarm on screen, on branch `vet-06-alarm` from the latest `veterans`."
+1. **Veteran ticket 6: READY.** "Read 'How it plays', 'Rules for every ticket' and 'Ticket 6' in VETERANS_AND_BEACONS.md and do veteran ticket 6: the alarm on screen, on branch `vet-06-alarm` from the latest `veterans`."
 
-Ticket 2 (PR 172, the three beacons) is in review.
+Tickets 2 (PR 172, the three beacons) and 4 (PR 174, named veterans on the campaign screens) are merged, thank you. Ticket 6 is your last one in this series.
 
 ### Troop gear and castle defenses
 
@@ -36,6 +35,8 @@ Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPE
 
 ## Done
 
+- Dec 26: veteran ticket 4 (PR 174, named veterans on the campaign screens) merged into `veterans`. Claude changed two small things: hired companies show no battle count (they never earn names), and the short rows show every troop's real level. Veteran ticket 6 is READY.
+- Dec 26: veteran ticket 2 (PR 172, the three beacons) merged into `veterans` with no change needed. Claude baked them; the fire starts at the height given in the README.
 - Dec 26: visual ticket 6 (PR 169, four heads for each troop type) passed review with no change needed. Claude splits each figure into a body and four heads for the battles (visual ticket 9).
 - Dec 25: visual tickets 2 (PR 165, townsfolk), 4 (PR 166, banners, rubble and victory props) and 8 (PR 167, market stalls and livestock) merged into `visuals` with no change needed. All baked and in the game.
 - Dec 25: gear tickets 6 (PR 158, castle works), 7 (PR 159, defense models), 2 (PR 162, the fourteen pieces of gear) and 3 (PR 164, the Armory's gear screen) merged into `gear-defenses`. Everything is baked and in the battles. Claude changed a few small things: the flanged mace's head is a quarter smaller (it read as a white flower), the great axe's blades sit closer to the haft, the tower shield hangs from chin to shin, stakes are drawn larger with room between them, and the second gate is painted into the wall's face. Rivals now order castle works at 1,100 G and every six seasons, which settles 'long AI campaign' (325 provinces, leader 35; three other seeds agree).
