@@ -6581,6 +6581,55 @@ check('visuals: troop heads', async () => {
     expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return r.men + ' men, four faces shared ' + r.share.map(v => Math.round(v * 100) + '%').join(', ');
   } finally { await ctx.close() }
 });
+// ---------- Named veterans and signal beacons (VETERANS_AND_BEACONS.md) ----------
+check('named veterans: rules', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; localStorage.setItem('hm-realtime', '1'); await hm.newCampaign(0);
+      q(!/"(fights|vet)"/.test(JSON.stringify(S)), 'a new campaign already counts battles');
+      let a = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), h = { win: true, i: 0, attack: true, castle: true };
+      // Two battles bring nothing, the third a name and 10% more health; a fourth changes neither.
+      let m = regimentAdd(a, 1), max = m.maxHp; q(!veteranFought(m, a, h) && !veteranFought(m, a, h) && !m.vet && m.maxHp === max, 'a name too soon'); let name = veteranFought(m, a, h); q(name && m.vet.name === name && troopFights(m) === 3 && m.maxHp === Math.round(max * (1 + VETERAN.health)), 'the third battle brings ' + JSON.stringify(m)); q(!veteranFought(m, a, h) && m.vet.name === name && m.maxHp === Math.round(max * 1.1), 'the fourth battle changes him'); q(/^Earned a name at \w+.* in spring of year 1\.$/.test(veteranStory(m)), veteranStory(m)); q(veteranStory({}) === '', 'a story without a name');
+      // Outlaws and hired companies earn none.
+      for (let who of [{ owner: NEUTRAL }, { owner: 0, mercenary: true }, { owner: 3, outlawHost: true }]) { let r = { id: 'r9' + bad.length, type: 0, hp: 9, maxHp: 9 }; for (let k = 0; k < 5; k++) veteranFought(r, who, h); q(!r.vet && !r.fights, 'a name for ' + JSON.stringify(who)) }
+      // Names: no two alike in a house, first names spread out, the woman's face gets a woman's name, and nobody is called like a lord.
+      let lords = new Set([...Object.keys(S.heroes), ...Object.values(ensureRivalLords()).map(l => l.name), ...Object.keys(expansionLordProfiles), ...officerGiven].map(n => n.split(' ')[0])), clash = []; for (let [k, lists] of Object.entries(VETERAN_NAMES)) for (let n of lists.join(' ').split(' ')) if (lords.has(n)) clash.push(k + ' ' + n); q(!clash.length, 'veterans called like lords: ' + clash);
+      let women = new Set(Object.values(VETERAN_NAMES).flatMap(v => v[1].split(' '))), men = new Set(Object.values(VETERAN_NAMES).flatMap(v => v[0].split(' '))); q(![...women].some(n => men.has(n)), 'a name on both lists');
+      let seen = {}; for (let house = 0; house < NEUTRAL; house++) { let p = { owner: house, regiments: [], b: [1] }, i = S.p.findIndex(p => p.owner === house); if (i < 0) continue; let list = []; for (let k = 0; k < 40; k++) { let r = regimentAdd(S.p[i], k % 7); r.fights = 2; veteranFought(r, S.p[i], { win: k % 3 > 0, i, attack: k % 2 > 0, castle: k % 5 === 0, hp: r.hp * (k % 6 ? .8 : .1), light: k % 7 ? undefined : 'night', weather: ['rain', 'snow', 'mist', undefined][k % 4] }); list.push(r); let first = r.vet?.name.split(' ')[0]; q(r.vet && (troopLook(r) === VETERAN_WOMAN[r.type] ? women : men).has(first), houses[house] + ': ' + r.vet?.name + ' with face ' + troopLook(r) + ' of type ' + r.type) } let names = list.map(r => r.vet?.name); q(new Set(names).size === names.length, houses[house] + ' has two of the same name'); q(new Set(names.slice(0, 10).map(n => n.split(' ')[0])).size >= 8, houses[house] + ' repeats first names'); seen[house] = names.slice(0, 2); S.p[i].regiments = S.p[i].regiments.filter(r => !list.includes(r)) }
+      // The same man after a move to the garrison, the reserve, and a save.
+      let home = S.p[a.loc]; regimentMove(a, home, m.id); q(namedVeterans(0).some(v => v.r === m && v.where === a.loc), 'lost on the way to the garrison'); regimentReserveMove(home, home, [m]); q(namedVeterans(0).some(v => v.r.id === m.id && v.where === a.loc), 'lost in the reserve'); let copy = JSON.parse(JSON.stringify(m)); save(); S = JSON.parse(JSON.stringify(S)); migrate(); let again = namedVeterans(0).find(v => v.r.id === copy.id)?.r; q(again && JSON.stringify(again.vet) === JSON.stringify(copy.vet) && again.fights === 4 && again.maxHp === copy.maxHp, 'the save loses him');
+      // Taken prisoner and home again, or into the other house's ranks: name, count and face stay.
+      let face = troopLook(again), foe = S.p.findIndex(p => p.owner === 4), taken = captureTroop(4, 0, { ...again, look: face }, foe); q(taken.name === copy.vet.name && taken.vet.name === copy.vet.name, 'a captive without his name'); q(prisonerCalled(taken, 'Your ') === copy.vet.name, 'he is called ' + prisonerCalled(taken, 'Your ')); let back = prisonerJoins(taken, foe, 10); q(back.vet.name === copy.vet.name && back.fights === 4 && troopLook(back) === face, 'he comes back changed'); let squad = regimentSquads(S.p[foe], 1).find(u => u.regimentId === back.id); q(squad.vet === copy.vet.name && troopLook(squad) === face && battleUnitName(squad) === copy.vet.name, 'he fights under another name');
+      return { bad, seen: Object.values(seen).flat().slice(0, 6) };
+    });
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return r.seen.join(', ');
+  } finally { await ctx.close() }
+});
+check('named veterans: battles', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false });
+  try {
+    await page.evaluate(VISUAL_BATTLE);
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) };
+      const play = async (o, end) => { await hm.newCampaign(0); let real = startTactical, t; window.startTactical = (...a) => { for (let h of [...S.armies, ...S.p]) { let n = 0; for (let r of regimentsOf(h)) { r.fights = n++ % 2 ? 2 : 1; if (h.owner === 0 && n === 3) veteranFought(Object.assign(r, { fights: 2 }), h, { win: true, i: 0 }) } } return real(...a) }; try { t = await hm.look(o) } finally { window.startTactical = real } let before = new Map(regimentHolders().flatMap(h => regimentsOf(h)).map(r => [r.id, troopFights(r)])), ids = t.units.filter(u => u.regimentId).map(u => [u.regimentId, u.side]), foe = S.p[t.target].owner; end(t); return { t, before, ids, foe } };
+      // Fought to the end: everyone still standing counts one more, the third brings the name, and the report says so.
+      let { t, before, ids } = await play({}, t => { for (let u of t.units) if (u.side === 1) u.n = 0; let lost = t.units.find(u => u.vet && u.side === 0); window.lostName = lost.vet; for (let u of t.rt.units) if (u.side === 1 || u.id === lost.id) { u.hp = 0; u.state = 'dead' } lost.n = 0; finishTactical(true) });
+      let live = ids.filter(([id, side]) => side === 0 && regimentById(id)); q(live.length > 4 && live.every(([id]) => troopFights(regimentById(id)) === before.get(id) + 1), 'counts after a victory ' + live.map(([id]) => before.get(id) + '>' + troopFights(regimentById(id)))); q(live.some(([id]) => regimentById(id).vet), 'nobody earned a name'); q(live.every(([id]) => !!regimentById(id).vet === troopFights(regimentById(id)) >= 3), 'names and counts disagree');
+      let text = document.querySelector('#battleResult pre').textContent; q(/Earned a name\n\w+/.test(text), 'the report names nobody'); q(text.includes('Named veterans who fell\n' + lostName), 'the report leaves out ' + lostName); q(S.log.some(l => l.startsWith(lostName + ' fell at')), 'the log leaves him out'); document.querySelectorAll('dialog[open]').forEach(d => d.close());
+      // Called off: nobody counts. Lost: the winners count.
+      let off = await play({}, t => finishTactical(false, true)); q(off.ids.every(([id]) => !regimentById(id) || troopFights(regimentById(id)) === off.before.get(id)), 'a battle that was called off counts'); document.querySelectorAll('dialog[open]').forEach(d => d.close());
+      let lost = await play({}, t => { for (let u of t.units) if (u.side === 0) u.n = u.hero ? 0 : Math.min(u.n, 5); finishTactical(false) }); q(lost.ids.some(([id, side]) => side === 1 && regimentById(id)) && lost.ids.filter(([id]) => regimentById(id)).every(([id]) => troopFights(regimentById(id)) === lost.before.get(id) + 1), 'a lost battle does not count for all who live'); document.querySelectorAll('dialog[open]').forEach(d => d.close());
+      // Rivals among themselves.
+      let A = S.armies.find(a => a.owner > 0 && a.owner < NEUTRAL && regimentCount(a) > 2); for (let r of A.regiments) { r.fights = 2; delete r.vet } recordArmyVeterans(A, true, 100, 100, A.loc); q(A.regiments.every(r => r.vet), 'rivals earn no names'); q(!S.log.some(l => A.regiments.some(r => l.includes(r.vet.name))), 'the log tells of names in other houses');
+      // The name over his head: gold for yours, a laurel from afar, and never two names on top of each other.
+      let view = await play({}, () => {}), said = [], g = document.createElement('canvas').getContext('2d'); g.fillText = (s, x, y) => said.push([s, g.fillStyle, x, y]); let bar = (x, bw, side = 0) => [x, 50, bw, 3, 1, '#fff', '#ad443e', false, 'Wat Holdfast', side]; rtFlushBars(g, [bar(50, 30)]); rtFlushBars(g, [bar(50, 15, 1)]); rtFlushBars(g, [bar(50, 8)]); q(said.length === 2 && said[0][0] === 'Wat Holdfast' && said[0][1] === '#ffe08a' && said[1][0] === 'Wat' && said[1][1] !== said[0][1], JSON.stringify(said)); said.length = 0; rtFlushBars(g, [bar(50, 30), bar(56, 30)]); q(said.length === 1, 'two names run into each other');
+      q(view.t.rt.units.some(u => u.vet && u.side === 0), 'nobody carries his name into the battle'); return { bad };
+    });
+    await page.evaluate(() => { let t = S.tactical, st = rtCamState(t), m = t.rt.units.filter(u => u.side === 0); st.cam.s = (st.s0 || st.cam.s) * 2; st.cam.x = m.reduce((a, u) => a + u.x, 0) / m.length; st.cam.y = m.reduce((a, u) => a + u.y, 0) / m.length; rtClampCamera(t.rt, st.cam); rtDrawFrame(t, 1) }); await page.waitForTimeout(1200); await page.evaluate(() => rtDrawFrame(S.tactical, 1)); await saveShot(page, 'named-veterans-battle.png', problems);
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return 'won, lost, called off and reckoned battles; names over their heads';
+  } finally { await ctx.close() }
+});
 // ---------- Rival houses over eight seeded campaigns ----------
 // These limits used to be read off one 60-season campaign. Its largest house ends anywhere from 20 to 41 provinces depending on the seed alone (v0.120.0 passed
 // on its one seed and fails on four of these eight), so the same limits are now held against the average of eight campaigns.
