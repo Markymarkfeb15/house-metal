@@ -171,3 +171,14 @@ The three original Meshopt game-art models in `models/scenery/` are `oil-cauldro
 ## Cheering pictures (victory scene)
 
 `CHEER=1 node tools/battle-art/bake.mjs` paints every troop, special troop and lord cheering from the front into `assets/battle3d/cheer` (the `cheer` move in `tools/battle-art/moves.js`, two directions, one small sheet a figure) and lists them as the `cheer` book in `index.js`. The game loads only the figures a victory scene shows.
+
+
+### Visual ticket 8 — market stalls and animated farm livestock
+
+Three original static Meshopt market stalls in `models/scenery/market-stall-{1,2,3}.glb`, 2.2 m wide and ground-centred Y-up: bread and cheese, pots, and cloth/wool. Worn timber counters, striped HouseCloth awnings and fixed goods, no skeleton or imported scenery. Each is limited to 6,000 triangles and 150,000 bytes; the checker applies these limits only to the three new source models.
+
+`../campaign-life/livestock.webp` and `livestock.json` are compact animated paddock delta patches from the original six `still/campaign-farms` pictures (three seasons × two views); no changes to the farm images or meshes. The new standalone source is `../../tools/battle-art/bake-livestock.py`: it runs the existing still baker in an isolated temporary directory with native farm views, then crops only the original paddock interior and feathers the edges. Run `TOOLS_PATH=<node_modules> CHROME_PATH=<chromium> LANES=1 python tools/battle-art/bake-livestock.py` from the repository root (Pillow/numpy and the existing Three.js/esbuild/Playwright renderer dependencies). The atlas, JSON and source together fit under 120 KB.
+
+Alignment: `variants[season-view].base` equals the exact six-entry original picture bounds and origin. `dest=[dx,dy,100,104]` is crop-local, view 0 at (210,140), view 1 at (232,64). Draw the original farm normally at left,top with map-space W,H. For a frame with non-null `src=[atlasX,atlasY,100,104]`, draw that source crop at `left+dx*W/pic.w, top+dy*H/pic.h, 100*W/pic.w, 104*H/pic.h`; null means no overlay. The loop is standing 1360 ms, lowering 680 ms, grazing 1360 ms, rising 680 ms (4080 ms total). The original picture origin and footprint remain unchanged. A cow lowers its head and a sheep turns and grazes, while feet and all other visible scenery remain in place. The existing game drawing/visibility rules and picture-sheet integration are separate Visual ticket 3; no runtime edits here.
+
+Run `ONLY='market and livestock models,campaign barn and livestock farms' npm run check`.

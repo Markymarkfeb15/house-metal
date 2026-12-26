@@ -5688,6 +5688,40 @@ check('siege works', async () => {
   }finally{await ctx.close()}
 });
 
+// Visual ticket 8: native market models and grazing patches only; the current map remains unchanged.
+check('market and livestock models', async()=>{
+ const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery'),life=path.join(root,'assets/campaign-life'),farm=path.join(root,'assets/battle3d/still/campaign-farms'),sizes=[];
+ for(let k=1;k<=3;k++){const f=path.join(dir,'market-stall-'+k+'.glb'),bad=checkModel(f),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),tri=j.nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);expect(!bad.length,k+': '+bad.join(' | '));expect(tri>0&&tri<=6000&&b.length<=150000,'market '+k+' exceeds budget');sizes.push(k+': '+b.length+' B / '+tri+' tris')}
+ const metaFile=path.join(life,'livestock.json'),atlas=path.join(life,'livestock.webp'),source=path.join(root,'tools/battle-art/bake-livestock.py'),meta=JSON.parse(fs.readFileSync(metaFile)),base=JSON.parse(fs.readFileSync(farm+'.json')),sha=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+ expect(fs.existsSync(source)&&fs.statSync(atlas).size+fs.statSync(metaFile).size+fs.statSync(source).size<=120000,'livestock atlas/metadata/source exceed 120 KB');
+ expect(meta.v===1&&meta.image==='livestock.webp'&&meta.w===600&&meta.h===312&&meta.imageSha256===sha(atlas),'livestock atlas identity or size metadata mismatch');
+ expect(meta.baseSheet==='campaign-farms'&&meta.baseSheetSha256===sha(farm+'.webp')&&meta.baseMetaSha256===sha(farm+'.json'),'farm pictures changed; livestock must be rebaked');
+ const names=['green-0','green-1','autumn-0','autumn-1','snow-0','snow-1'],durations=[1360,680,1360,680],crops=new Set();
+ expect(Object.keys(meta.variants).length===names.length&&meta.durationMs===4080,'six season/view variants and timing required');
+ for(let [col,id] of names.entries()){let v=meta.variants[id];expect(!!v&&JSON.stringify(v.base)===JSON.stringify(base.pics[id]),id+' base bounds/origin changed');let expected=col%2?[232,64,100,104]:[210,140,100,104];expect(JSON.stringify(v.dest)===JSON.stringify(expected)&&v.dest[0]+v.dest[2]<=v.base[2]&&v.dest[1]+v.dest[3]<=v.base[3],id+' crop destination out of original farm');expect(v.frames.length===4&&v.frames.every((f,i)=>f.ms===durations[i])&&v.frames[0].src===null,id+' invalid frame loop');
+  for(let i=1;i<4;i++){let f=v.frames[i].src;expect(JSON.stringify(f)===JSON.stringify([100*col,104*(i-1),100,104]),id+' invalid/nonaligned source crop '+i);crops.add(f.join(','))}
+ }
+ expect(crops.size===18,'18 distinct actual animated crop views required');
+ const {ctx,page,problems}=await openGame();
+ try{
+  let proof=await page.evaluate(async({meta,base})=>{
+   let src=new Image(),sheet=new Image();src.src='./assets/battle3d/still/campaign-farms.webp';sheet.src='./assets/campaign-life/livestock.webp';await Promise.all([src.decode(),sheet.decode()]);
+   let invalid=[],changed=0,n=0;
+   if(src.naturalWidth!==base.w||src.naturalHeight!==base.h||sheet.naturalWidth!==meta.w||sheet.naturalHeight!==meta.h)invalid.push('decoded atlas dimensions mismatch');
+   for(let [id,v] of Object.entries(meta.variants)){const [x,y,w,h]=v.base,[dx,dy,dw,dh]=v.dest,cv=document.createElement('canvas');cv.width=w;cv.height=h;let g=cv.getContext('2d',{willReadFrequently:true}),baseline,last=null;
+    for(let [i,f] of v.frames.entries()){g.clearRect(0,0,w,h);g.drawImage(src,x,y,w,h,0,0,w,h);if(f.src)g.drawImage(sheet,...f.src,dx,dy,dw,dh);let pix=g.getImageData(0,0,w,h).data,delta=0,againstLast=0;
+     if(i===0)baseline=pix;else for(let k=0;k<pix.length;k+=4){let X=k/4%w,Y=Math.floor(k/4/w),diff=Math.max(Math.abs(pix[k]-baseline[k]),Math.abs(pix[k+1]-baseline[k+1]),Math.abs(pix[k+2]-baseline[k+2]),Math.abs(pix[k+3]-baseline[k+3]));if(diff>25)delta++;
+      if(diff&&(X<dx||X>=dx+dw||Y<dy||Y>=dy+dh))invalid.push(id+' changed outside patch');if(pix[k+3]!==baseline[k+3])invalid.push(id+' alpha changed');
+      if(last&&Math.max(Math.abs(pix[k]-last[k]),Math.abs(pix[k+1]-last[k+1]),Math.abs(pix[k+2]-last[k+2]))>25)againstLast++;
+     }
+     if(i&&(delta<25||againstLast<10))invalid.push(id+' non-moving frame '+i);if(i)changed+=delta;last=pix;n++;
+    }
+   }return {invalid:[...new Set(invalid)],changed,n}
+  },{meta,base});
+  expect(!problems.length,problems.join(' | '));expect(!proof.invalid.length&&proof.n===24,proof.invalid.join(' | '));
+  return sizes.join(', ')+'; 18 crops, 24 native browser composites, '+proof.changed+' changed animal pixels, exact frame anchor/alpha/outside patch; 4080 ms loop';
+ }finally{await ctx.close()}
+});
 check('campaign barn and livestock farms', async () => {
   const root3=path.join(root,'assets/battle3d/models/scenery'),{checkModel}=await import('../tools/battle-art/check-model.mjs');
   for(const season of ['green','autumn','snow']){let f=path.join(root3,'farmstead-'+season+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);expect(!bad.length,bad.join(' | '));
