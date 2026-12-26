@@ -81,6 +81,22 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
  if(b.length>maxB*tiers)bad.push('the file is '+(b.length/1048576).toFixed(1)+' MB (limit '+(maxB*tiers/1048576).toFixed(1)+')');
  for(let im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}let v=j.bufferViews[im.bufferView],s=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(s&&Math.max(...s)>LIMIT.texture)bad.push('the texture '+(im.name||'')+' is '+s.join(' by ')+' (limit '+LIMIT.texture+')')}
  if(group==='troops'){if(!(j.materials||[]).some(m=>/^House/.test(m.name||'')))bad.push('no material name starts with House, so it cannot take house colours');if(!captive)for(let k of [0,1,2])if(!(j.nodes||[]).some(o=>new RegExp('^Tier'+k).test(o.name||'')))bad.push('no node name starts with Tier'+k+', so that armor tier shows nothing')}
+ // Visual ticket 2: civilian scenery shares the ordinary humanoid rig and exact two movement clips.
+ // Only this folder has the small civilian budgets; every existing model group keeps its limits.
+ if(group==='folk'){
+  if(!['farmer','goodwife','pedlar','shepherd','friar','miller'].includes(name))bad.push('folk filename is not one of the six town walkers');
+  if(!tri||tri>12000)bad.push('folk triangles: '+tri+' (limit 12000)');
+  if(b.length>300000)bad.push('folk bytes: '+b.length+' (limit 300000)');
+  if(joints.size!==24||(j.skins||[]).some(s=>s.joints.length!==24))bad.push('folk need the shared 24-joint humanoid rig');
+  if(clips.length!==2||!['Idle','Walk'].every(c=>clips.includes(c)))bad.push('folk need exactly Idle and Walk');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('folk must use Meshopt');
+  const mats=(j.materials||[]).filter(m=>/^House/.test(m.name||''));
+  let cloth=mats.filter(m=>/^HouseCloth/.test(m.name||'')&&(j.nodes||[]).some(n=>n.mesh!=null&&j.meshes[n.mesh].primitives.some(p=>j.materials[p.material]===m)));
+  if(!cloth.length||cloth.length!==mats.length)bad.push('folk need visible neutral HouseCloth, not house armor or other tint targets');
+  for(let m of cloth){let rgb=(m.pbrMetallicRoughness?.baseColorFactor||[1,1,1]).slice(0,3);// Neutral undyed linen may be a lightly warm beige (linear RGB), not just gray.
+   if(Math.max(...rgb)-Math.min(...rgb)>.25||Math.min(...rgb)<.25)bad.push('HouseCloth must be light neutral cloth');}
+  if((j.nodes||[]).some(n=>n.mesh!=null&&(/^(?:Tier|Gear|NoGear|Weapon)/i.test(n.name||'')||/\b(?:sword|shield|helmet|armor|armour|dagger|spear|mace|warhammer|scabbard|breastplate|pauldron|gauntlet)\b/i.test(n.name||''))))bad.push('folk must not carry arms or wear armor');
+ }
  if(captive){
   if(!(j.materials||[]).some(m=>/^HouseCloth/.test(m.name||'')))bad.push('the coat needs HouseCloth');
   if((j.nodes||[]).some(n=>/^Tier|weapon|shield/i.test(n.name||'')&&n.mesh!=null))bad.push('a captive must not have armor tiers, a weapon or shield');
