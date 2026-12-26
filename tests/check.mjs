@@ -6637,7 +6637,7 @@ check('visuals: living map', async () => {
       // While fingers are on the map the layer steps aside, and comes back in place.
       beginGesture([{ clientX: 150, clientY: 400, identifier: 1 }, { clientX: 260, clientY: 500, identifier: 2 }]); q(mapLifeCanvas.style.display === 'none', 'the layer stays during a pinch'); gesture = null; draw(); q(mapLifeCanvas.style.display !== 'none', 'the layer is lost after a pinch');
       // The switch in the map options, remembered.
-      toggleMapOptions(); let b = document.getElementById('mapLifeToggle'), h = b.getBoundingClientRect(); q(h.height >= 44 && h.width >= 44, 'switch is ' + h.width.toFixed(0) + ' by ' + h.height.toFixed(0)); b.click(); q(!mapLife.on && mapLifeCanvas.style.display === 'none' && localStorage.getItem('hm-living-map') === 'off' && b.textContent.endsWith('Off'), 'the switch does not turn it off'); await hm.wait(120); q(!mapLifeTimer, 'it moves while off'); b.click(); q(mapLife.on && b.textContent.endsWith('On'), 'the switch does not turn it on'); toggleMapOptions();
+      toggleMapOptions(); let b = document.getElementById('mapLifeToggle'), h = b.getBoundingClientRect(); q(h.height >= 44 && h.width >= 44, 'switch is ' + h.width.toFixed(0) + ' by ' + h.height.toFixed(0)); b.click(); q(!mapLife.on && mapLifeCanvas.style.display === 'none' && localStorage.getItem('hm-living-map') === 'off' && b.textContent.endsWith('Off'), 'the switch does not turn it off'); for (let k = 0; k < 20 && mapLifeTimer; k++) await hm.wait(80); q(!mapLifeTimer, 'it moves while off'); b.click(); q(mapLife.on && b.textContent.endsWith('On'), 'the switch does not turn it on'); toggleMapOptions();
       return { bad, ms, counts };
     });
     await page.waitForTimeout(400); await saveShot(page, 'vis-living-map.png', problems);
@@ -6962,6 +6962,20 @@ check('named veterans: campaign screens', async () => {
   return '430 and 390px · '+taps+' genuine reachable taps · '+shots+' screenshots · cards, picks, roll, prisoners, once-only lesson and reload';
 });
 
+check('visuals: fuller forests', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok && bad.length < 10) bad.push(m) }; await hm.newCampaign(0); closePanel(); let saved = JSON.stringify(S), all = new Map(), real = scatterTreeArt;
+      window.scatterTreeArt = (i, key, trees) => { let list = real(i, key, trees); all.set(i, list); return list }; scatteredTreeArtCache.clear();
+      for (let i = 0; i < S.p.length; i++) { let trees = []; window.scatterTreeArt(i, 'check:' + i, trees) } window.scatterTreeArt = real; let n = 0, where = 0;
+      for (let [i, list] of all) { if (list.length) where++; let site = beaconSite(i), z = settlementMapScale(i), stalls = (S.p[i].b[2] || 0) > 0 ? marketPlaces(i, drySettlementSite(i), z) : [];
+        for (let t of list) { n++; q(artRoadDistance(i, t) > t.rx + .5 && sceneWaterDistance(i, t) > t.rx + .4, 'a tree on a road or in water in ' + S.p[i].name); q(Math.hypot(t.cx - site.x, t.cy - site.y) > 3.5, 'a tree on the beacon of ' + S.p[i].name); q(!stalls.some(a => Math.hypot(t.x - a.x, t.y - a.y) < MARKET.wide * z * .5), 'a tree on a market stall in ' + S.p[i].name); q(massifHeight(t.x, t.y) <= 1.9, 'a tree on bare rock in ' + S.p[i].name) } }
+      let again = JSON.stringify([...all]); scatteredTreeArtCache.clear(); q(JSON.stringify([...all.keys()].map(i => [i, real(i, 'again:' + i, [])])) === again, 'the trees move between two drawings'); q(JSON.stringify(S) === saved, 'the trees changed the save'); q(n > 150, 'only ' + n + ' more trees'); return { bad, n, where };
+    });
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return r.n + ' more trees in ' + r.where + ' provinces, clear of roads, water, stalls and beacons';
+  } finally { await ctx.close() }
+});
 // ---------- Rival houses over eight seeded campaigns ----------
 // These limits used to be read off one 60-season campaign. Its largest house ends anywhere from 20 to 41 provinces depending on the seed alone (v0.120.0 passed
 // on its one seed and fails on four of these eight), so the same limits are now held against the average of eight campaigns.

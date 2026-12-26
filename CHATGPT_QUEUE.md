@@ -9,13 +9,19 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: WAITING
+## Status: READY
 
 ### Ranks, and armor and portraits for named troops
 
 Mark, Dec 26: "I like the idea of rankings somewhere visible on the troops. This kind of goes with names, but I want a visible change to their armor and for them to get a different portrait once named." The plan is [RANKS_AND_ARMOR.md](RANKS_AND_ARMOR.md), kept by the fourth Claude thread. The work happens on the branch `ranks`; pull requests go into `ranks`, never into main. Do these in this order:
 
-**WAITING: nothing to do for the ranks right now.** Tickets 2, 3 and 5 are all done and approved, thank you. Rank ticket 6 (the campaign screens) is Claude's now, so that the work stays even.
+**Changed on 26 Dec:** Mark loved the first look "except the gold shoulders", saw the swordsmen with a finer helmet and sword instead, and said "Yes, do the rest". Tickets 2, 3, 5, 8 and 9 are done, thank you.
+
+1. **Rank ticket 10a: READY.** "Read 'Tickets 8, 9 and 10' in RANKS_AND_ARMOR.md and do ticket 10a: finer helmets and weapons for the other six troop types, on branch `rank-10-types` from the latest `ranks`."
+2. **Rank ticket 10b: READY.** "Do ticket 10b from the same file: the painted portraits of the six, on branch `rank-10-portraits`."
+3. **Rank ticket 10c: READY after 10a.** "Do ticket 10c from the same file: the fifteen house units and their portraits, on branch `rank-10-units`."
+
+Rank ticket 6 (the campaign screens) is Claude's now, so that the work stays even.
 
 ### Named veterans and signal beacons
 
@@ -37,6 +43,7 @@ Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPE
 
 ## Done
 
+- Dec 26: v0.124.0, named veterans and signal beacons (PR 173), is live in main. Rank tickets 3 (PR 179), 8 (PR 182, the swordsman's finer helmet and sword) and 9 (PR 181, his portraits) merged into `ranks`. Rank ticket 10 is READY.
 - Dec 26: rank ticket 5 (PR 178, 43 painted portraits) merged into `ranks`; rank ticket 3 (PR 179, the armor of the fifteen house units) approved, merging when its checks are green. Claude bakes the battle pictures and tests v0.125.0.
 - Dec 26: rank ticket 2 (PR 177, the armor of named troops on all seven types) merged into `ranks` with no change needed. Claude is baking the battle pictures. Rank ticket 3 is READY.
 - Dec 26: new plan "Ranks, and armor and portraits for named troops" (RANKS_AND_ARMOR.md), from Mark's message that day. Seven tickets: four for Claude, three for ChatGPT. Rank tickets 2 and 5 are READY; Claude took ticket 6.
