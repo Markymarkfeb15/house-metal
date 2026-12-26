@@ -21,8 +21,8 @@ export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f))
  {let files=['green','autumn','snow'].filter(c=>have('scenery/farmstead-'+c+'.glb')).map(c=>({id:'farmstead-'+c,file:DIR+'scenery/farmstead-'+c+'.glb',views:[{name:c+'-0',turn:-24},{name:c+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-farms',ppm:27,rich:1.06,expose:.92,files})}
  // The victory scene: the great banner in eight moments of its wave, the beaten side's arms, a drum and a horn.
  {let has=n=>field.includes(n),files=[];if(has('victory-standard'))files.push({...one('victory-standard'),views:Array.from({length:8},(_,k)=>({name:'standard-'+k,turn:14,clip:'Idle',at:k/8}))});if(has('captured-arms'))files.push({...one('captured-arms'),views:[{name:'arms-0',turn:-20},{name:'arms-1',turn:35}]});for(let n of ['war-drum','war-horn'])if(has(n))files.push({...one(n),views:[{name:n.slice(4),turn:n==='war-horn'?-35:20}]});if(files.length)sets.push({id:'victory',ppm:72,files})}
- // Fallen stones at the foot of a battered wall, each from two sides.
- {let files=['rubble-1','rubble-2'].filter(n=>field.includes(n)).map(n=>({...one(n),expose:.6,views:[{name:n+'-0'},{name:n+'-1',turn:130}]}));if(files.length)sets.push({id:'siege-rubble',ppm:54,files})}
+ // Fallen stones at the foot of a battered wall, each from two sides, and the long banner that hangs on it, seen level because the game lays it on the wall's face.
+ {let files=['rubble-1','rubble-2'].filter(n=>field.includes(n)).map(n=>({...one(n),expose:.6,views:[{name:n+'-0'},{name:n+'-1',turn:130}]}));if(field.includes('wall-banner'))files.push({...one('wall-banner'),expose:1,level:true,views:[{name:'banner'}]});if(files.length)sets.push({id:'siege-rubble',ppm:54,files})}
  // Market stalls for the towns of the campaign map, from both sides of the street.
  {let files=[1,2,3].filter(k=>field.includes('market-stall-'+k)).map(k=>({...one('market-stall-'+k),views:[{name:k+'-0',turn:-24},{name:k+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-markets',ppm:36,rich:1.06,expose:.92,files})}
  return sets}
