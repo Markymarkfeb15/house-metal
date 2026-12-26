@@ -10896,7 +10896,8 @@ function recommendTroop(){let t=troopOptions(),r=t.list[0];if(!r)return null;ret
 function recommendResearch(){let r=researchOptions().find(x=>x.afford);return r?{i:r.i,name:techs[r.i][0],cost:r.cost,why:r.why+(r.value>0&&r.payback<99?', paying back in about '+Math.ceil(r.payback)+' seasons':'')+'.'}:null}
 function recommendArmy(){let list=myArmies().filter(a=>a.mp>=.25&&forceWeight(a)>=10&&!recoveringArmy(a)&&!a.camp);return list.sort((a,b)=>forceWeight(b)-forceWeight(a))[0]||null}
 function recommendTarget(a,attack){if(attack){let o=neighbors(a.loc).filter(i=>S.p[i].owner!==0&&!protectedHouse(S.p[i].owner)&&armyPath(a,i)).map(i=>({i,o:autoOdds(a,i),neutral:S.p[i].owner===NEUTRAL})).sort((x,y)=>(y.neutral-x.neutral)||(y.o.ratio-x.o.ratio));return o[0]?.i}
- return neighbors(a.loc).filter(i=>S.p[i].owner===0&&armyPath(a,i))[0]}
+ // A land the pointer can find a free spot in comes first, or the lesson could ask for the same crowded place for ever.
+ let o=neighbors(a.loc).filter(i=>S.p[i].owner===0&&armyPath(a,i));return o.find(i=>provPoint(i))??o[0]}
 function selectArmyStep(a,why){if(mapCovered())return {step:'Close this panel with <b>✕</b> at the top right so we can see the map.',point:{el:closeBtn()}};
  if(!a)return {step:'None of your armies can march this season. Press <b>End season</b> and try again.',point:{el:document.querySelector('header>button')}};
  if(currentArmy()?.id!==a.id)return {step:stackStep(a)||'Tap <b>'+esc(a.commander)+'’s</b> army banner where I am pointing'+(why?' — '+why:'')+'.',point:armyPoint(a)};
