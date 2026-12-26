@@ -242,7 +242,9 @@ check('new campaign native troops and cleanup', async()=>{
       q(S.playerHouse===h&&S.turn===0&&S.regimentSchema===2&&!legacyBoot,label+' did not start as native roster');
       q(mine.length===4,label+' missing player lord armies');q(rivals.length===56,label+' missing rival lord armies: '+rivals.length);
       let economy={0:[280,104],10:[239,55],11:[94,56],12:[242,107],13:[178,-4],14:[122,94]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
-      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])]);
+      // The fingerprint was taken when every troop's most was 100 health, so the roster is read back on that scale.
+      const old=rs=>rs.map(r=>({...r,hp:Math.round(regimentWeight(r)*1e6)/1e6*100/unitSize[r.type],maxHp:Math.round(r.maxHp/TROOP_HEALTH[r.type]*1e6)/1e4}));
+      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>old(p.regiments)),S.armies.map(a=>[a.id,old(a.regiments)])]);
       for(let a of mine){let weights=playerRosters()[a.commander],hp=forceTypeWeights(a);q(weights&&hp.every((n,k)=>n===(weights[k]||0)),label+' changed starting HP of '+a.commander);q(regimentCount(a)<=armyLimit(S.heroes[a.commander])&&new Set(a.regiments.map(r=>r.type)).size<=commandSlots(a.commander),a.commander+' exceeds command limits')}
       for(let a of rivals)q(regimentCount(a)<=aiArmyCap(a),a.commander+' exceeds rival command limit');
       for(let holder of regimentHolders())for(let r of holder.regiments){let stats=soldierStats(r.type,r.xp,soldierArmor(holder.owner));q(r.xp===0&&soldierLevel(r.xp)===1&&stats.length===4&&stats.every(Number.isFinite),'bad starting level/stats '+r.id)}
@@ -341,9 +343,7 @@ check('long AI campaign', async () => {
   expect(!res.fallBad.length, `fall at season ${res.fell}: ` + res.fallBad.join(' | '));
   expect(!res.stuck, `${res.stuck} seasons did not advance`);
   expect(res.turns >= LONG, `only ${res.turns} of ${LONG} seasons advanced`);
-  // Before the conquest doctrine about 280 provinces changed hands and the largest house held about 27; with it (and #12-13 castles) about 400 and 37.
-  expect(res.flips >= 300, `only ${res.flips} provinces changed hands; the AI houses are not fighting`);
-  expect(res.leader >= 32, `the largest house holds only ${res.leader} provinces; the AI is not playing to win`);
+  // How hard the houses fight and how far the largest one gets are judged over eight campaigns in `rival campaigns on average`: one campaign swings too far to tell.
   expect(res.size < 2e6, `save is ${(res.size / 1e6).toFixed(2)} MB after ${res.turns} seasons`);
   // The late-game save loads in a fresh browser and plays on.
   const again = await openGame(res.storage);
@@ -702,7 +702,7 @@ check('soldier economy', async () => {
       for(let a of S.armies.filter(a=>a.owner>0)){let n=regimentCount(a);maxArmy=Math.max(maxArmy,n);q(n<=Math.min(20,holderCap(a)),'season '+S.turn+': '+a.name+' has '+n+' soldiers (limit '+holderCap(a)+')')}
       S.p.forEach((p,i)=>{if(p.owner===0)return;let n=regimentsOf(p).length;maxGarrison=Math.max(maxGarrison,n);let called=regimentsOf(p).filter(r=>p.reserveReturn?.ids?.includes(r.id)).length;/* reserves called in for a siege go back to the reserve after it */q(n-called<=garrisonCap(p),'season '+S.turn+': '+p.name+' garrison has '+(n-called)+' soldiers (limit '+garrisonCap(p)+')');
         if((p.b?.[0]||0)<2){let side=n+defenders(i).reduce((v,a)=>v+regimentCount(a),0);sides++;if(side>25)over25++;maxSide=Math.max(maxSide,side)}})}
-    q(!errs.length,errs.slice(0,3).join(' | '));q(over25/Math.max(1,sides)<.01,'field-battle defenders went past 25 in '+over25+' of '+sides+' province-seasons');
+    q(!errs.length,errs.slice(0,3).join(' | '));/* how often a defence goes past 25 is judged in `rival campaigns on average` */
     return {bad,maxArmy,maxGarrison,maxSide,over25,sides}});
   await ctx.close();
   console.log('    60 seasons: largest rival army '+res.maxArmy+', largest garrison '+res.maxGarrison+', largest field-battle defence '+res.maxSide+' ('+res.over25+' of '+res.sides+' province-seasons over 25)');
@@ -1487,6 +1487,153 @@ check('boiling oil', async () => {
   return 'the store and its orders, rivals, the cauldron over each gate, kettles on ladders, towers kept dry, hot ground, a tap to pour, and what is used is gone';
 });
 
+// Gear ticket 3: actual campaign settlement controls, shared APIs, and mobile layout.
+check('gear screen', async()=>{
+ const {ctx,page,problems}=await openGame();
+ try{
+  await page.evaluate(async()=>{
+   await hm.newCampaign(0);for(let p of S.p)if(p.owner===0)p.b[4]=0;
+   S.gear={};for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';S.gold=6000;sel=playerCapital();selectedArmy=null;let p=S.p[sel];p.b=[3,1,1,2,0,0,0,0];p.jobs=[];p.training=[];
+   save();openPanel('Settlement');await hm.wait(200);
+  });
+  await page.getByRole('button',{name:'I know the realm',exact:true}).click({timeout:3000}).catch(()=>{});
+  expect(await page.locator('.troopGearPanel').count()===0,'gear shown without an Armory');
+  // Finish a genuine first Armory construction, then read the once-only lesson on screen.
+  await page.evaluate(()=>{closePanel();openPanel('Settlement')});
+  let buildBtn=page.locator('#panel button[onclick="build(4)"]');expect(await buildBtn.count()===1,'no Armory build button');
+  await buildBtn.evaluate(b=>b.scrollIntoView({block:'center'}));expect(await buildBtn.isEnabled(),'first Armory cannot be built');await buildBtn.click();
+  expect(await page.evaluate(()=>S.p[sel].jobs.some(j=>j.i===4)&&!S.p[sel].b[4]),'first Armory did not start');
+  const finish=await page.evaluate(async()=>{let e=await hm.seasons(1);sel=playerCapital();openPanel('Settlement');await hm.wait(700);return {errors:e,level:S.p[sel].b[4],seen:advisorState().featureSeen.gear,queued:advisorState().featurePending.includes('gear')}});
+  expect(!finish.errors.length&&finish.level===1,'Armory did not finish '+JSON.stringify(finish));
+  const continueSeason=async()=>{let report=page.locator('#seasonReport[open] form button');if(await report.count())await report.click();await page.waitForTimeout(250)};await continueSeason();
+  // The lesson must actually be visible, not merely stored in featureSeen.
+  // A slow machine may still be showing another lesson, or none yet: read on until this one stands there.
+  await page.evaluate(async()=>{const open=()=>[document.getElementById('advisorFeatureDrawer'),document.getElementById('advisorCard')].find(q=>q&&!q.hidden);for(let k=0;k<30;k++){let e=open();if(e?.innerText.includes('Choose troop gear')){let r=e.getBoundingClientRect();if(e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))&&advisorState().featureSeen.gear)break}else if(k%4===2){let done=e&&[...e.querySelectorAll('button')].find(b=>b.innerText.trim()==='Understood'),a=document.getElementById('advisorAvatar');if(done)done.click();else if(!e&&a&&!a.hidden)a.click()}await hm.wait(400)}});
+  let lesson=await page.evaluate(()=>{let e=[document.getElementById('advisorFeatureDrawer'),document.getElementById('advisorCard')].find(q=>q&&!q.hidden&&q.innerText.includes('Choose troop gear'));if(!e)return null;let r=e.getBoundingClientRect();return {text:e.innerText,visible:e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)),seen:advisorState().featureSeen.gear,id:e.id,rect:r.toJSON(),hit:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.outerHTML.slice(0,300),drawer:document.getElementById('campaignDrawer').getBoundingClientRect().toJSON()}});
+  expect(lesson?.visible&&lesson.seen&&lesson.text.includes('one piece')&&lesson.text.includes('next season'),'first Armory lesson missing or obscured '+JSON.stringify(lesson));await saveShot(page,'gear03-orrin-430.png',problems);
+  await page.getByRole('button',{name:'Understood',exact:true}).click();await page.evaluate(()=>{S.gold=6000;render()});
+  const rows=page.locator('#panel .troopGearRow'),buttons=page.locator('#panel .gearAction');
+  expect(await rows.count()===7&&await buttons.count()===14,'must show seven types, two choices apiece');
+  let all=await page.evaluate(()=>{
+   let p=S.p[sel],counts=unitNames.map(()=>0);for(let r of campaignHouseRegiments(0))counts[r.type]++;
+   let ready=k=>counts[k]>0||S.p.some((q,i)=>q.owner===0&&isCapital(i)&&!occupiedProvince(q)&&!siegeAt(i)&&troopRecruitmentReady(q,k));
+   const cards=[...document.querySelectorAll('.troopGearRow')].map(row=>{let k=+row.dataset.gearType;return {k,ready:ready(k),portrait:!!row.querySelector('img')?.src,choices:[...row.querySelectorAll('.troopGearChoice')].map(c=>{let g=gearPiece(k,c.dataset.gearKey),b=c.querySelector('button');return {match:c.querySelector('.gearRule').textContent===g.text&&c.querySelector('strong').textContent===g.name&&c.querySelector('.gearPrice').textContent.includes(gearCost(k)+' G'),art:!!c.querySelector('svg g path'),height:b.getBoundingClientRect().height,width:b.getBoundingClientRect().width,disabled:b.disabled===!!gearOrderBlock(k,g.key),reason:gearOrderBlock(k,g.key)}})}});
+   return {cards,summary:document.querySelector('.troopGearSummary').innerText};
+  });
+  expect(all.summary.includes('Armory I · gear for 1 troop type · 0 chosen'),'wrong summary '+all.summary);
+  expect(all.cards.every(c=>c.portrait&&c.choices.length===2&&c.choices.every(x=>x.match&&x.art&&x.height>=44&&x.width>=44&&x.disabled)),'card text, art or touch targets incorrect '+JSON.stringify(all.cards));
+  expect(all.cards.every((r,i,a)=>!r.ready||i===0||a[i-1].ready),'available troops sorted below unavailable');
+  const scroll=async loc=>{await loc.evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForTimeout(180)};
+  await scroll(page.locator('.troopGearPanel h3'));await saveShot(page,'gear03-panel-430.png',problems);
+  for(let k=0;k<7;k++){await scroll(page.locator('[data-gear-type="'+k+'"]'));await saveShot(page,'gear03-type-'+k+'-430.png',problems);}
+  let tower=page.locator('[data-gear-key="tower"] .gearAction'),great=page.locator('[data-gear-key="great"] .gearAction'),pike=page.locator('[data-gear-key="pike"] .gearAction');
+  await scroll(tower);const initial=await page.evaluate(()=>S.gold);await tower.click();
+  expect(await page.evaluate(g=>S.gold===g-gearCost(0)&&gearComing(0,0)?.key==='tower',initial),'Make did not debit exact cost or order correct piece');
+  expect(await tower.textContent()==='Ready next season'&&await tower.isDisabled()&&await great.isDisabled(),'pending states wrong');
+  expect(await pike.isDisabled()&&(await page.locator('[data-gear-key="pike"] .gearReason').textContent()).includes('higher Armory'),'slot limit reason absent');
+  await scroll(tower);await saveShot(page,'gear03-pending-430.png',problems);
+  await page.evaluate(async()=>{await hm.seasons(1);sel=playerCapital();openPanel('Settlement');S.gold=6000;render();});await continueSeason();
+  expect(await tower.textContent()==='In use'&&await tower.isDisabled()&&await great.textContent()==='Change'&&await great.isEnabled(),'completion and Change states wrong');
+  const tags=await page.evaluate(()=>{let r={id:'r-gear-test',type:0,hp:100,maxHp:100,xp:0};return [campaignRegimentCard(r,0),campaignRegimentCard(r,0,true),soldierCardStats(0,0,0)].every(x=>x.includes('Gear · Tower shields'))});
+  expect(tags,'gear missing from regular/compact troop cards or stats');
+  await page.evaluate(()=>{S.gold=0;render()});expect(await great.isDisabled()&&await page.locator('[data-gear-key="great"] .gearReason').textContent()==='Not enough gold','not enough gold reason absent');
+  await page.evaluate(()=>{S.gold=6000;render()});await scroll(great);let before=await page.evaluate(()=>S.gold);await great.click();
+  expect(await page.evaluate(g=>S.gold===g-gearCost(0)&&gearComing(0,0)?.key==='great'&&gearOf(0,0)?.key==='tower',before),'Change charged wrong price or replaced immediately');
+  const hand=page.locator('[data-gear-type="0"] .gearHandIn');expect(await hand.isDisabled()&&(await page.locator('[data-gear-type="0"] .gearHandReason').textContent()).includes('being made'),'pending change hand-in reason absent');
+  await page.evaluate(async()=>{await hm.seasons(1);sel=playerCapital();openPanel('Settlement');S.gold=6000;render()});await continueSeason();
+  expect(await great.textContent()==='In use'&&await hand.isEnabled()&&await hand.evaluate(b=>b.getBoundingClientRect().height>=44),'completed gear or hand in wrong');
+  await scroll(hand);await saveShot(page,'gear03-equipped-430.png',problems);
+  before=await page.evaluate(()=>S.gold);await hand.click();expect(await page.evaluate(g=>S.gold===g&&!gearOf(0,0)&&gearUsed(0)===0,before),'Hand in not free or did not free slot');expect(await pike.isEnabled(),'freed slot still blocked');
+  // Same UI and exact copy at narrower iPhone size.
+  await page.setViewportSize({width:390,height:844});await page.evaluate(()=>{S.p[sel].b[4]=3;S.gear={0:{order:[1,2],have:{1:'pike',2:'fire'},due:[]}};save();render()});
+  await scroll(page.locator('.troopGearPanel h3'));await saveShot(page,'gear03-panel-390.png',problems);
+  expect(await page.evaluate(()=>document.querySelector('.troopGearSummary').innerText.includes('Armory III · gear for 3 troop types · 2 chosen')&&[...document.querySelectorAll('.gearAction,.gearHandIn')].every(b=>{let r=b.getBoundingClientRect();return r.height>=44&&r.width>=44&&r.left>=0&&r.right<=innerWidth})),'390px controls overflow or under 44px');
+  await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof advisorState==='function');await page.evaluate(HELPERS);
+  expect(await page.evaluate(async()=>{sel=playerCapital();openPanel('Settlement');await hm.wait(500);return gearOf(0,1)?.key==='pike'&&gearOf(0,2)?.key==='fire'&&advisorState().featureSeen.gear&&!advisorState().featurePending.includes('gear')&&!document.querySelector('#advisorFeatureDrawer:not([hidden])')?.innerText.includes('Choose troop gear')}),'saved gear or once-only lesson lost on reload');
+  // A rival Armory does not show the player's controls; neither does an owned village without one.
+  expect(await page.evaluate(()=>{let i=S.p.findIndex(q=>q.owner>0&&q.owner<NEUTRAL);S.p[i].b[4]=2;return !troopGearPanel(S.p[i])}),'rival Armory shows buy controls');
+  expect(!problems.length,problems.join(' | '));return '14 original card illustrations, seven rows, Make / Change / Hand in taps, once-only lesson, exact gear labels & prices, 430 and 390px';
+ }finally{await ctx.close()}
+});
+check('troop gear', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');battleSky=()=>({weather:'clear',light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c},armory=(h,n)=>{let done=false;for(let p of S.p)if(p.owner===h){p.b[4]=done?0:n;done=true}};
+    // The table: two pieces for each type, plain words, and numbers for every one.
+    q(TROOP_GEAR.length===7&&TROOP_GEAR.every(g=>g.length===2)&&new Set(TROOP_GEAR.flat().map(g=>g.key)).size===14,'not two pieces for each type');q(!TROOP_GEAR.flat().some(g=>/soldier|regiment/i.test(g.name+g.text)),'campaign wording');
+    // An old save has none and is not changed by being looked at. Places follow the Armory, prices the troop; a piece is ready next season.
+    delete S.gear;armory(0,0);S.gold=5000;let snap=JSON.stringify(S);q(gearOf(0,2)===null&&gearSlots(0)===0&&gearOrderBlock(2,'fire')==='Requires an Armory'&&!orderGear(2,'fire')&&gearPower(0)===1&&snap===JSON.stringify(S),'gear without an Armory');
+    armory(0,1);q(gearSlots(0)===1&&gearCost(2)===unitCosts[2]*2,'places or price');S.gold=gearCost(2)-1;q(gearOrderBlock(2,'fire')==='Not enough gold','gear on credit');S.gold=5000;buyGear(2,'fire');q(S.gold===5000-gearCost(2)&&gearOf(0,2)===null&&gearComing(0,2)?.key==='fire'&&gearOrderBlock(2,'bodkin')!==''&&gearOrderBlock(0,'tower')!=='','an order: '+[S.gold,gearOrderBlock(0,'tower')]);
+    gearSeason();q(gearOf(0,2)?.key==='fire'&&gearOrderBlock(2,'fire')==='In use','the order did not come');buyGear(2,'bodkin');q(gearOf(0,2)?.key==='fire','the old gear went before the new came');gearSeason();q(gearOf(0,2)?.key==='bodkin'&&S.gold===5000-2*gearCost(2),'the change');
+    armory(0,2);orderGear(0,'great');gearSeason();q(gearOf(0,0)?.key==='great'&&gearOrderBlock(1,'pike')!=='','a third type at Armory II');armory(0,1);q(gearOf(0,0)===null&&gearOf(0,2)?.key==='bodkin','the last armed did not put theirs away');armory(0,2);q(gearOf(0,0)?.key==='great','the gear did not come back');dropGear(2);q(gearOf(0,2)===null&&gearOrderBlock(1,'pike')==='','handing in frees no place');armory(0,6);q(gearSlots(0)===7,'Armory VI does not arm all');
+    let kept=JSON.parse(JSON.stringify(S.gear));q(JSON.stringify(kept)===JSON.stringify(S.gear),'the save');
+    // Rivals arm the type they have most of, within their treasury and their Armory.
+    S=JSON.parse(base);let h=1;S.turn=GEAR_STORE.rivalFrom+(GEAR_STORE.rivalFrom+h)%GEAR_STORE.rivalEvery;for(let k=1;k<NEUTRAL;k++)S.rivalTreasury[k]=0;armory(h,1);S.rivalTreasury[h]=GEAR_STORE.rivalGold-1;gearSeason();q(!S.gear?.[h],'a poor rival bought gear');S.rivalTreasury[h]=2000;gearSeason();let due=S.gear?.[h]?.due[0],n=unitNames.map(()=>0);for(let r of campaignHouseRegiments(h))n[r.type]++;q(due&&n[due.type]===Math.max(...n)&&S.rivalTreasury[h]===2000-gearCost(due.type),'the rival armed '+JSON.stringify(due));gearSeason();q(gearOf(h,due.type)?.key===due.key&&S.gear[h].due.length===0,'the rival has too much gear');
+    let A=S.armies.find(a=>a.owner===h);A&&hm.fixtureRoster(A,roster([due.type,due.type]));q(!A||gearWarning(h,[A])===' They carry '+gearOf(h,due.type).name.toLowerCase()+'.'&&gearWarning(NEUTRAL,[A])==='','the warning: '+gearWarning(h,[A]));
+    // Into battle: every troop of the type has it, lords and outlaws don't.
+    S=JSON.parse(base);armory(0,6);S.gear={0:{order:[0,2],have:{0:'tower',2:'fire'},due:[]}};A=S.armies.find(a=>a.owner===0&&a.commander==='Mark');let target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=1;A.mp=9;hm.fixtureRoster(A,roster([0,0,1,2]));hm.fixtureRoster(S.p[target],roster([0,2]));sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);let t=S.tactical;t.playerPlan=stewardPlan(t);let W=rtWorldFrom(t);q(W.hasGear&&W.units.every(u=>(u.gear||null)===(u.side===0&&u.kind==='soldier'?{0:'tower',2:'fire'}[u.type]||null:null)),'the wrong ones carry gear');
+    // One rule at a time, on two men or three.
+    const man=(id,side,type,x,y,gear)=>({id,side,kind:'soldier',type,hero:null,level:1,stats:SOLDIER_BASE_STATS[type].slice(),hp:100,maxHp:100,xp:0,resolve:80,x,y,r:RT_RADIUS[type],face:side?Math.PI:0,vx:0,vy:0,state:'idle',order:null,targetId:null,path:null,spd:0,slot:null,ran:0,armor:0,cd:0,formation:'line',stance:'defensive',...(gear?{gear}:{})}),field=(...us)=>{let w=rtNewWorld(7);w.fight=true;w.units=us;w.hasGear=true;return w};
+    const lost=(w,a,b,dmg,kind)=>{let hp=b.hp;rtApplyHit(w,a,b,dmg,kind);return Math.round((hp-b.hp)*100)/100};
+    let w,a,b,c;for(let [gear,type,shot] of [['tower',0,RT_GEAR.tower],['great',0,RT_GEAR.bare],['barding',3,RT_GEAR.barding]]){a=man('a',0,2,10,10);b=man('b',1,type,20,10,gear);w=field(a,b);let hit=lost(w,a,b,10,'shot');q(Math.abs(hit-10*shot)<.01,gear+' against an arrow: '+hit);q(lost(w,man('m',0,4,10,10),b,10,'shot')===10,gear+' stops magic');q(lost(w,a,b,10,'melee')===10,gear+' against a blow')}
+    b=man('b',1,0,20,10);c=man('c',1,4,20,10+RT_GEAR.wardReach-1,'ward');w=field(a=man('a',0,2,10,10),b,c);q(lost(w,a,b,10,'shot')===10*RT_GEAR.ward,'ward stones');c.y+=2;q(lost(w,a,b,10,'shot')===10,'ward stones too far');
+    const f=(ga,type,gb,typeb,ran=0)=>{let a=man('a',0,type,10,10,ga),b=man('b',1,typeb,12,10,gb);a.ran=ran;return rtGearDamage(a,b)};q(f('great',0,null,0)===RT_GEAR.great&&f('lance',3,null,0,20)===RT_GEAR.lance&&f('lance',3,null,0,3)===1&&f('lance',3,null,1,20)===1&&f(null,1,'barding',3)===RT_GEAR.barding&&f(null,0,'barding',3)===1,'greatsword, lance or horse armor');
+    a=man('a',0,2,10,10,'bodkin');b=man('b',1,0,20,10);b.stats[3]+=6;let plain=rtStatEdge({...a,gear:null},b),bod=rtStatEdge(a,b);q(bod>plain*1.1,'bodkin arrows stop at armor');
+    // Wounds bleed, flames bite and die out, rain keeps arrows cold, and fire gets at a ram.
+    a=man('a',0,1,10,10,'barbed');b=man('b',1,0,11,10);w=field(a,b);lost(w,a,b,10,'melee');let hp=b.hp;for(let k=0;k<80;k++){w.tick++;rtGearTick(w)}q(Math.abs(hp-b.hp-RT_GEAR.bleed*RT_GEAR.bleedFor)<.01&&!b.bleedUntil,'a barbed wound cost '+(hp-b.hp));
+    a=man('a',0,2,10,10,'fire');b=man('b',1,0,20,10);w=field(a,b);lost(w,a,b,10,'shot');q(b.burnUntil>w.tick,'no fire');b.burnUntil=0;w.weather='rain';lost(w,a,b,10,'shot');q(!b.burnUntil,'fire in the rain');w.weather='clear';let ram=rtEngineUnit(w,1,'ram',20,12,0,0);w.units.push(ram);let r0=lost(w,a,ram,10,'shot');hp=ram.hp;for(let k=0;k<60;k++){w.tick++;rtGearTick(w)}q(r0===10*RT_ENGINE.ram.arrow&&hp-ram.hp>=RT_GEAR.wood*(RT_GEAR.woodFor-1),'fire on a ram: '+(hp-ram.hp));
+    // The spark leaps once, the great axe takes one more, maces dent armor up to a limit, hammers stagger and break gates.
+    a=man('a',0,4,10,10,'storm');b=man('b',1,0,20,10);c=man('c',1,0,22,10);let d=man('d',1,0,24,10);w=field(a,b,c,d);lost(w,a,b,10,'shot');q(b.hp===90&&Math.abs(c.hp-(100-10*RT_GEAR.leapHit))<.01&&d.hp===100&&w.events.some(e=>e.kind==='spark'),'the spark: '+[b.hp,c.hp,d.hp]);
+    a=man('a',0,5,10,10,'sweep');b=man('b',1,0,11.7,10);c=man('c',1,0,11,11.4);d=man('d',1,0,20,10);w=field(a,b,c,d);lost(w,a,b,10,'melee');q(c.hp===100-10*RT_GEAR.sweep&&d.hp===100,'the sweep: '+c.hp);
+    a=man('a',0,6,10,10,'flanged');b=man('b',1,0,11,10);w=field(a,b);for(let k=0;k<7;k++)lost(w,a,b,1,'melee');q(b.dents===RT_GEAR.dents&&rtGearDamage(man('x',0,0,1,1),b)>1.15,'dents: '+b.dents);a.gear='breach';b.cd=.2;lost(w,a,b,1,'melee');q(b.cd>.5,'the hammer does not stagger');
+    // Pikes strike before they are reached; axes fly on the way in, but not at arm's length.
+    a=man('a',0,1,10,10,'pike');b=man('b',1,0,10+.8+.8+RT_TUNING.reach+.5,10);b.stance='stand';b.cd=99;w=field(a,b);a.targetId='b';rtCombat(w,null);q(b.hp<100,'the pike is no longer');a.gear=null;a.cd=0;hp=b.hp;rtCombat(w,null);q(b.hp===hp,'a spear is as long as a pike');
+    a=man('a',0,5,10,10,'throw');b=man('b',1,0,17,10);w=field(a,b);a.targetId='b';rtCombat(w,null);q(w.shots.length===1&&w.shots[0].kind==='axe'&&a.throwAt>w.tick,'no axe thrown');a.cd=0;rtCombat(w,null);q(w.shots.length===1,'a second axe at once');b.x=11.7;a.throwAt=0;a.cd=0;rtCombat(w,null);q(w.shots.length===1&&b.hp<100,'he throws at arm\u2019s length');
+    // A whole battle with every piece on the field: repeatable, saved in the middle, and drawing changes nothing.
+    S=JSON.parse(base);armory(0,6);S.gear={0:{order:[0,1,2,3,4,5,6],have:{0:'tower',1:'barbed',2:'fire',3:'lance',4:'storm',5:'throw',6:'breach'},due:[]}};A=S.armies.find(a=>a.owner===0&&a.commander==='Mark');target=neighbors(A.loc)[0];let B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost);h=B.owner;armory(h,6);S.gear[h]={order:[0,1,2,3,4,5,6],have:{0:'great',1:'pike',2:'bodkin',3:'barding',4:'ward',5:'sweep',6:'flanged'},due:[]};B.loc=target;B.attachedTo=null;A.mp=5;hm.fixtureRoster(A,roster([0,1,2,3,4,5,6]));hm.fixtureRoster(B,roster([0,1,2,3,4,5,6]));S.p[target].owner=h;S.p[target].b[0]=0;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);t=S.tactical;t.quest=null;t.playerPlan=stewardPlan(t);w=t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;renderTactical();
+    q(new Set(w.units.map(u=>u.gear).filter(Boolean)).size>=13,'missing on the field: '+[...new Set(w.units.map(u=>u.gear))].join(' '));let copy=null,seen=new Set();for(let k=0;k<1500&&rtOutcome(w)==null;k++){w.paused=false;rtStep(w,t);for(let e of w.events)if(e.tick===w.tick)seen.add(e.kind==='hit'?e.how:e.kind);if(k===250)copy=JSON.parse(JSON.stringify(w));if(k%90===0){w.paused=true;let was=JSON.stringify(w);rtDrawFrame(t,1);q(was===JSON.stringify(w),'drawing changed the world at '+k)}}
+    w.paused=true;let end=w.tick;t.rt=copy;while(copy.tick<end){copy.paused=false;rtStep(copy,t)}q(JSON.stringify(copy.units.map(u=>[u.id,u.x,u.y,u.hp]))===JSON.stringify(w.units.map(u=>[u.id,u.x,u.y,u.hp])),'a saved battle went on differently');q(['bleed','burn','spark','sweep'].every(k=>seen.has(k)),'not seen: '+[...seen].join(' '));info.push('a battle of '+Math.round(end/10)+' s with every piece: '+[...seen].join(', '));
+    return {bad,info}});
+  await saveShot(page,'troop-gear.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});await ctx.close();console.log('    '+res.info.join('; '));
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+  return 'orders, places and prices, rivals, the warning, and every one of the fourteen pieces in battle';
+});
+
+check('castle defenses', async () => {
+  const {ctx,page,problems}=await openGame();
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let sky='clear';battleSky=()=>({weather:sky,light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c};
+    const open=async(o,seed=1)=>{S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=o.castle??3;A.mp=9;hm.fixtureRoster(A,roster(o.mine||[0,0,0,1,1,5,5,2,2]));hm.fixtureRoster(S.p[target],roster(o.theirs||[0,0,1,1,2,2]));S.battleSerial=seed;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);let t=S.tactical;Object.assign(t,{ladders:0,siegeTowers:0,engines:0,oil:0,ditch:false,moat:false,innerGate:false},o.t);t.seed=seed*77;t.playerPlan=stewardPlan(t);let w=t.rt=rtWorldFrom(t);t.rtLive=true;return {t,w}};
+    const run=(t,w,max,each)=>{while(w.tick<max&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);if(each&&each()===false)break}};
+    // Nothing without the works, at an open settlement, or in a battle that began before; the moat goes before the ditch.
+    let {t,w}=await open({});q(!w.belt&&!w.zones.some(z=>['moat','ditch'].includes(z.kind))&&rtStructures(w).every(g=>!g.inner),'defenses nobody built');({t,w}=await open({castle:1,t:{ditch:true,innerGate:true}}));q(!w.belt,'a ditch without walls');({t,w}=await open({t:{ditch:true,moat:true}}));q(w.belt.kind==='moat','both ditch and moat');
+    // The belt runs along the whole front, clear of the wall, with nothing growing in it and nobody standing in it.
+    for(let kind of ['ditch','moat']){({t,w}=await open({t:{[kind]:true}}));let z=w.zones.find(z=>z.kind===kind);q(z&&z.y===0&&z.h===w.H&&Math.abs(w.belt.near-w.siege.x)>=RT_OIL.reach+RT_SIEGE.wallR+1.6&&(w.siege.x-w.belt.far)*w.siege.inside>0,kind+' in the wrong place');q(!w.obstacles.some(o=>o.x+o.r>z.x&&o.x-o.r<z.x+z.w)&&!w.units.some(u=>rtInRect(z,u.x,u.y)),kind+' is not clear');q(rtSpeedAt(w,z.x+1,20)===RT_ZONE_SPEED[kind],kind+' does not slow')}
+    q(RT_ZONE_SPEED.moat<RT_ZONE_SPEED.ditch,'the moat is quicker than the ditch');
+    // Stakes wound an attacker for each metre, a horse twice as much, a defender not at all. Water wounds nobody.
+    ({t,w}=await open({mine:[0,3,1],t:{ditch:true}}));w.ai=false;let us=w.units.filter(u=>u.side===0&&u.kind==='soldier'),def=w.units.find(u=>u.side===1&&u.kind==='soldier'),foot=us.find(u=>u.type===0),horse=us.find(u=>u.type===3);w.units=[foot,horse,def];let i=w.siege.inside;for(let [n,u] of w.units.entries()){u.hp=u.maxHp=500;u.x=w.belt.far-i*3;u.y=20+n*8;u.order=null;u.targetId=null;u.stats=[1,4,1,5];rtOrder(w,[u.id],{kind:'move',x:w.belt.near+i*2,y:u.y})}
+    w.structures=w.structures.filter(g=>g.kind==='gate');let shots=()=>{for(let u of w.units)u.cd=9};run(t,w,400,shots);let cost=500-foot.hp,hc=500-horse.hp;q(cost>=RT_BELT.stake*RT_BELT.ditch.wide*.6&&cost<=RT_BELT.stake*RT_BELT.ditch.wide*1.4&&hc>cost*1.4&&def.hp===500,'the stakes cost '+[cost,hc,500-def.hp]);
+    // A ram stops at the edge until its crossing is filled, helpers make it quicker, and everyone walks over it afterwards.
+    const ram=async(kind,help)=>{({t,w}=await open({t:{[kind]:true,engines:1}}));w.ai=false;w.structures=w.structures.filter(g=>g.kind==='gate');let e=w.units.find(u=>u.engine==='ram'),men=w.units.filter(u=>u.side===0&&u.kind==='soldier').slice(0,help),g=rtNearestStructure(w,e),rest=[w.units.find(u=>u.kind==='hero'&&u.side===0),w.units.find(u=>u.side===1&&u.type===0)];rest.forEach((u,n)=>{u.stance='stand';u.stanceManual=true;u.y=2;u.x=n?w.siege.x+i*20:3});w.units=[e,...men,...rest];e.x=w.belt.far-i*6;e.y=g.y;for(let [n,u] of men.entries()){u.x=w.belt.far-i*(1.2+n*1.7);u.y=g.y+2.8;u.stance='stand';u.stanceManual=true}let at={};run(t,w,1200,()=>{for(let v of w.events)if(v.tick===w.tick&&(v.kind==='fill'||v.kind==='filled'))at[v.kind]=w.tick;if(at.fill&&!at.filled&&(e.x-w.belt.far)*i+e.r>.3)at.early=true;return !(at.filled&&(e.x-w.belt.near)*i>0)});return {at,e,secs:(at.filled-at.fill)*RT_TICK}};
+    for(let kind of ['ditch','moat']){let r=await ram(kind,0);q(!r.at.early&&Math.abs(r.secs-RT_BELT[kind].fill)<1.5&&r.e.over&&(r.e.x-w.belt.near)*i>0,'a ram at the '+kind+': '+JSON.stringify([r.at,r.secs,r.e.x]));let z=w.zones.find(z=>z.kind==='fill');q(z&&rtSpeedAt(w,z.x+z.w/2,z.y+z.h/2)>.9&&rtSpeedAt(w,z.x+z.w/2,z.y+z.h+3)<.7,'the crossing does not carry')}
+    let alone=(await ram('moat',0)).secs,helped=(await ram('moat',3)).secs;q(helped<alone*.8,'help does not count: '+[alone,helped]);
+    // Snow freezes the moat: no slowing, no filling, and the ditch stays a ditch. Wading men can't hide from arrows; the wet bank is bad for ladders.
+    sky='snow';({t,w}=await open({t:{moat:true}}));q(w.belt.frozen&&!w.zones.some(z=>z.kind==='moat')&&rtBeltSoft(w)===1,'ice slows');({t,w}=await open({t:{ditch:true}}));q(!w.belt.frozen,'a frozen ditch');sky='clear';
+    ({t,w}=await open({t:{moat:true}}));let u=w.units.find(u=>u.side===0&&u.kind==='soldier');u.hp=u.maxHp=500;u.x=w.belt.near-i;u.y=20;rtApplyHit(w,null,u,10,'shot');q(u.hp===rtR3(500-10*RT_BELT.wet),'an arrow in the water: '+u.hp);q(rtBeltSoft(w)>1,'the bank is firm');
+    // A second gate stands behind the first, however that fell, and once only. A battle goes back to it in the state it was in.
+    ({t,w}=await open({t:{innerGate:true}}));let g=rtStructures(w).find(g=>g.kind==='gate'),full=g.hp;rtSiegeBatter(w,g,full+5);q(!g.open&&g.second&&!g.inner&&g.hp===rtR3(full*RT_BELT.inner)&&w.obstacles.some(o=>o.gid===g.id)&&w.events.some(e=>e.kind==='gateFalls'),'the second gate: '+JSON.stringify(g));rtSiegeBack(w,t);let again=rtStructures(rtWorldFrom(t)).find(v=>v.id===g.id);q(again.second&&!again.inner&&Math.abs(again.hp-g.hp)<=RT_SIEGE.gateScale,'after a pause: '+JSON.stringify(again));rtSiegeOpen(w,g);q(g.open&&!w.obstacles.some(o=>o.gid===g.id),'a third gate');
+    // Whole sieges with everything, both ways round: they end, the crews get over, a saved one goes on the same, and drawing changes nothing.
+    let filled=0,over=0,fell=0;for(let seed=1;seed<=3;seed++){({t,w}=await open({t:{moat:seed%2===1,ditch:seed%2===0,innerGate:true,ladders:2,siegeTowers:1,engines:2,oil:1}},seed));let copy=null;run(t,w,4500,()=>{for(let e of w.events)if(e.tick===w.tick){if(e.kind==='filled')filled++;if(e.kind==='over')over++;if(e.kind==='gateFalls')fell++}if(w.tick===330)copy=JSON.parse(JSON.stringify(w))});q(rtOutcome(w)!=null,'siege '+seed+' does not end');if(seed===1&&copy){let end=Math.min(w.tick,900),x=JSON.parse(JSON.stringify(copy));t.rt=copy;run(t,copy,end);t.rt=x;run(t,x,end);q(JSON.stringify(x)===JSON.stringify(copy),'a saved siege went on differently')}}
+    q(filled>=3&&over>=3,'the crews got over '+filled+' times, '+over+' climbed');info.push('3 sieges: '+filled+' crossings, '+over+' over the wall, '+fell+' first gates fell');
+    S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),R=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v)),home=A.loc;R.loc=neighbors(home)[0];S.p[home].b[0]=3;hm.fixtureRoster(A,roster([0,1,2]));hm.fixtureRoster(R,roster([0,0,0,1,1,5,5,2,2]));S.defenseQueue=[{target:home,armyId:R.id}];resolveDefense('fight');t=S.tactical;Object.assign(t,{moat:true,innerGate:true,ladders:2,siegeTowers:1,engines:1});t.playerPlan=stewardPlan(t);w=t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;w.paused=true;renderTactical();await hm.wait(50);q((w.belt.far-w.siege.x)*w.siege.inside<0&&w.siege.side===0,'your moat is on the wrong side');rtCameraFit();let st=rtCamState(t);for(let stop of [2,150,300,420,700]){run(t,w,stop);w.paused=true;st.cam.s=st.s0*1.5;st.cam.x=w.belt.far;st.cam.y=w.H/2;rtClampCamera(w,st.cam);let snap=JSON.stringify(w);rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing changed the world at '+stop)}
+    return {bad,info}});
+  await saveShot(page,'castle-defenses.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});await ctx.close();console.log('    '+res.info.join('; '));
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
+  return 'ditch, moat and second gate: where they lie, stakes, crossings, ice, arrows on the water, a gate behind the gate, for you and against you';
+});
+
 // ---------- Backlog #18, ticket 28. Battle balance and speed ----------
 check('real-time balance', async () => {
   const {ctx,page,problems}=await openGame();
@@ -2015,7 +2162,7 @@ check('single-fighter combat rules', async () => {
     let original=u.n;const hpDamage=(t,a,b)=>battleDamageWeight(t,b,damage(t,a,b,{uncapped:true}));
     u.n=u.max;let full=hpDamage(t,u,v),fullPower=tacticalPower(u,t),fullSize=fighterAttackSize(t,u);
     u.n=u.max*.5;let half=hpDamage(t,u,v),halfPower=tacticalPower(u,t);
-    check(near(fullSize,unitSize[u.type]*u.max/100*FIGHTER_DAMAGE_SCALE)&&near(fighterAttackSize(t,u),fullSize*.8),'half-health fighter should have 80% attack size');
+    check(near(fullSize,unitSize[u.type]*u.max/TROOP_HEALTH[u.type]*FIGHTER_DAMAGE_SCALE)&&near(fighterAttackSize(t,u),fullSize*.8),'half-health fighter should have 80% attack size');
     check(near(halfPower,Math.max(2,Math.min(24,fullSize*.8*.38))*(.75+battleMorale(u)*.0025))&&halfPower<fullPower,'threat/strength estimator did not use the fighter formula');
     check(Math.abs(half-full*.8)<=1.6,'actual half-health damage '+half+' vs full '+full+' not near 80%');
     u.n=u.max*.01;
@@ -2040,6 +2187,8 @@ check('single-fighter combat rules', async () => {
 
 check('single-fighter balance: twenty seeded pairs', async()=>{
   const {ctx,page,problems}=await openGame();
+  // It was taken when every troop's most was 100 health and shots were weaker, so that table is put back here: only the rule itself is compared.
+  await page.evaluate(()=>{TROOP_HEALTH.fill(100);RT_TUNING.shotScale=[0,0,.7,0,.7,0,0]});
   // The fights here were recorded when the snow lay in the north. The weather over them stays as it was then, so only the fighting is compared.
   await page.evaluate(()=>{battleClimate=t=>{let y=geom.centers[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
   const res=await page.evaluate(async()=>{
@@ -2099,12 +2248,12 @@ check('regiments add up', async () => {
     const near = (a,b) => Math.abs(a-b)<1e-7;
     // Exercise every helper independently, without changing the campaign's armies or garrisons.
     const a={regiments:legacyRosterFromWeights([95,0,0,0,0,0,0],[24,0,0,0,0,0,0])},b={...regimentEmpty(),b:[]};
-    let rs=regimentsOf(a),[first,second,last]=rs;
-    check(rs.length===3&&first.hp===100&&second.hp===100&&near(last.hp,37.5)&&rs.every(r=>r.xp===24),'old import split or veteran XP');
+    let rs=regimentsOf(a),[first,second,last]=rs,H=TROOP_HEALTH[0];
+    check(rs.length===3&&first.hp===H&&second.hp===H&&near(last.hp,H*.375)&&rs.every(r=>r.xp===24),'old import split or veteran XP');
     let ids=regimentIds(rs).join(',');check(regimentIds(regimentsOf(a)).join(',')===ids,'read replaced IDs');
-    regimentHeal(a,last.id,62.5);let extra=regimentAdd(a,0,100,25,24);
-    check(last.hp===100&&extra.hp===25&&regimentCount(a)===4,'explicit heal and new soldier');
-    regimentCasualties(a,0,15);check(!regimentsOf(a).includes(extra)&&near(first.hp,87.5)&&second.hp===100&&last.hp===100,'most-wounded-first casualty behavior');
+    regimentHeal(a,last.id,H*.625);let extra=regimentAdd(a,0,H,H/4,24);
+    check(last.hp===H&&extra.hp===H/4&&regimentCount(a)===4,'explicit heal and new soldier');
+    regimentCasualties(a,0,15);check(!regimentsOf(a).includes(extra)&&near(first.hp,H*.875)&&second.hp===H&&last.hp===H,'most-wounded-first casualty behavior');
     setVeteranValue(a,0,45);check(regimentsOf(a).every(r=>r.xp===45),'explicit veteran XP change');
     let r=regimentAdd(a,1,120,90,30);check(r&&r.maxHp===120&&r.hp===90&&r.xp===30,'regimentAdd');
     regimentHeal(a,r.id,100);check(r.hp===120,'regimentHeal cap');
@@ -2305,6 +2454,8 @@ const AI_BASELINE_RECORDER = `(async () => {
 const AI_BASELINE_FILE = path.join(root, 'tests', 'fixtures', 'battle-ai-baseline.json');
 check('enemy AI unchanged', async () => {
   const { ctx, page, problems } = await openGame();
+  // It was taken when every troop's most was 100 health and shots were weaker, so that table is put back here: only the rule itself is compared.
+  await page.evaluate(()=>{TROOP_HEALTH.fill(100);RT_TUNING.shotScale=[0,0,.7,0,.7,0,0]});
   // The fights here were recorded when the snow lay in the north. The weather over them stays as it was then, so only the fighting is compared.
   await page.evaluate(()=>{battleClimate=t=>{let y=geom.centers[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
   // The recorded rival army IDs include Raven at Redwater in layout 7. Pin that historical
@@ -3698,7 +3849,7 @@ check('regiment recruitment bonuses', async () => {
     let offer=recruitRegimentSpec(q,3),holder={...regimentEmpty(),owner:q.owner};
     let purse=S.rivalTreasury[q.owner];
     rivalRecruitHealth(holder,q,unitNames.map((_,k)=>k===3?recruitHealth(k,weightFromHealth(offer.maxHp,k))*2:0));
-    check(regimentCount(holder)===2&&regimentsOf(holder).every(r=>Math.abs(r.maxHp-offer.maxHp*(specialOf(r)?(specialOf(r).rule==='plate'?SPECIAL_RULES.plateHealth:SPECIAL_RULES.health):1))<=1&&r.hp===r.maxHp),'rival full typed orders did not use the same enlarged max HP');
+    check(regimentCount(holder)===2&&regimentsOf(holder).every(r=>{/* orders share out rounding of at most half a step of the old order sizes, before a special unit multiplies it */let step=recruitHealth(3,.5)+.5,more=specialOf(r)?(specialOf(r).rule==='plate'?SPECIAL_RULES.plateHealth:SPECIAL_RULES.health):1;return Math.abs(r.maxHp-offer.maxHp*more)<=step*more&&r.hp===r.maxHp}),'rival full typed orders did not use the same enlarged max HP: '+offer.maxHp+' against '+regimentsOf(holder).map(r=>r.maxHp+(specialOf(r)?' special':'')));
     // A rival's house special is the only troop with more health than the order, and is paid for on top of it.
     let elites=specialCount(regimentsOf(holder));check(S.rivalTreasury[q.owner]===purse-elites*unitCosts[3],'a rival special unit was not paid for');
     return {bad};
@@ -4113,7 +4264,7 @@ check('recruiting and pay by regiment', async () => {
     let before=new Set(regimentsOf(p).map(r=>r.id)),sizes=[],amounts=[],gold=S.gold;
     for(let j=0;j<3;j++){
       if(j===2)p.b[5]=3;
-      let n=recruitAmount(p,k),maxHp=Math.round(100*n/unitSize[k]);sizes.push(maxHp);amounts.push(n);
+      let n=recruitAmount(p,k),maxHp=Math.round(TROOP_HEALTH[k]*n/unitSize[k]);sizes.push(maxHp);amounts.push(n);
       check(recruitAllowed(p,k),'order '+j+' unavailable');recruit(k);
       let job=p.training[j];check(job?.i===k&&job.left===2&&job.regiment?.type===k&&job.regiment.maxHp===maxHp,'queue order '+j);
     }
@@ -4127,11 +4278,11 @@ check('recruiting and pay by regiment', async () => {
     let trained=regimentsOf(p).filter(r=>r.type===k&&!before.has(r.id));
     check(p.training.length===0&&trained.length===3,'expected three completed soldiers, got '+trained.length);
     check(trained.every((r,j)=>r.hp===sizes[j]&&r.maxHp===sizes[j]),'trained sizes/health '+JSON.stringify(trained));
-    for(let r of trained) check(near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/100),'wrong soldier pay');
+    for(let r of trained) check(near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/TROOP_HEALTH[k]),'wrong soldier pay');
     if(trained.length){
       let r=trained[0],maxHp=r.maxHp,pay=upkeep(p),harvest=food(p);
       regimentDamage(p,r.id,r.hp/2);
-      check(r.maxHp===maxHp&&near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/100)&&near(regimentFood(r),unitSize[k]*r.hp/1200),'wounded soldier not priced by current HP');
+      check(r.maxHp===maxHp&&near(regimentPay(r),unitSize[k]*unitPay[k]*.65*r.hp/TROOP_HEALTH[k])&&near(regimentFood(r),unitSize[k]*r.hp/TROOP_HEALTH[k]/12),'wounded soldier not priced by current HP');
       check(upkeep(p)<pay&&food(p)>harvest,'wounded garrison did not cost less pay and food');
       regimentHeal(p,r.id,maxHp);check(upkeep(p)===pay&&food(p)===harvest,'healed garrison did not restore pay and food');
       let a={owner:0,loc:sel,...regimentEmpty()},field=regimentAdd(a,k,100),fieldPay=armyPay(a),rations=armyRations(a);
@@ -4140,7 +4291,7 @@ check('recruiting and pay by regiment', async () => {
     // Rival batches share the order/completion path, retaining a separate regiment for each order.
     let rival=S.p.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.b[0]>0),holder={...regimentEmpty()},n=recruitAmount(rival,k);
     rivalRecruitHealth(holder,rival,unitNames.map((_,i)=>i===k?recruitHealth(k,n*2+7):0));
-    check(holder.regiments.length===3&&holder.regiments.every(r=>r.hp===r.maxHp)&&holder.regiments[2].maxHp===Math.round(700/unitSize[k]),'rival typed orders not kept separate');
+    check(holder.regiments.length===3&&holder.regiments.every(r=>r.hp===r.maxHp)&&holder.regiments[2].maxHp===Math.round(TROOP_HEALTH[k]*7/unitSize[k]),'rival typed orders not kept separate');
     // Recruit repeated fractional-HP orders without changing the paid soldier total or
     // creating extra regiments. The AI's flat payroll uses whole soldiers at current HP.
     let repeat={...regimentEmpty()};
@@ -4159,6 +4310,114 @@ check('recruiting and pay by regiment', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return 'three Cavalry orders '+res.amounts.join('/')+' soldiers, '+res.sizes.join('/')+' max HP';
+});
+
+// ---------- Backlog #24. Every troop type has its own max health ----------
+check('max health by troop type', async () => {
+  const { ctx, page, problems } = await openGame({}, { classic: false });
+  const res = await page.evaluate(async () => {
+    await hm.newCampaign(0);const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},near=(a,b)=>Math.abs(a-b)<1e-6,K=unitNames.map((_,k)=>k),H=TROOP_HEALTH;
+    q(H.length===7&&new Set(H).size===7&&!H.includes(100),'the types do not all differ: '+H);
+    let line=[0,1,5,6].map(k=>H[k]);q(H.indexOf(Math.max(...H))===3&&Math.max(H[2],H[4])<Math.min(...line),'cavalry is not the toughest, or mages and archers not the frailest');
+    // A plain new troop starts at his type's health, and a whole troop costs what it always did.
+    let p=S.p[playerCapital()];
+    for(let k of K){let holder=regimentEmpty(),r=regimentAdd(holder,k);q(r.hp===H[k]&&r.maxHp===H[k],unitNames[k]+' starts at '+r.hp+'/'+r.maxHp);
+      q(near(regimentPay(r),unitSize[k]*unitPay[k]*.65)&&near(regimentFood(r),unitSize[k]/12)&&near(regimentWeight(r),unitSize[k])&&weightFromHealth(recruitHealth(k,unitSize[k]),k)===unitSize[k],unitNames[k]+' costs something else to keep');
+      let spec=recruitRegimentSpec(p,k),share=spec.maxHp/H[k];q(share>=.99&&near(Math.round(share*unitSize[k]),weightFromHealth(spec.maxHp,k)),unitNames[k]+' recruit size '+spec.maxHp);
+      q(campaignRecruitCard(p,k).includes(campaignHP(spec.maxHp)+' max HP'),'the card hides the health of '+unitNames[k])}
+    // Rivals raise the same troops.
+    let rp=S.p.find((v,i)=>v.owner>0&&v.owner<NEUTRAL&&isCapital(i));for(let k of [2,3]){let holder={...regimentEmpty(),owner:rp.owner},spec=recruitRegimentSpec(rp,k);rivalRecruitHealth(holder,rp,K.map(j=>j===k?spec.maxHp:0));q(regimentCount(holder)===1&&(regimentsOf(holder)[0].special!=null||Math.abs(regimentsOf(holder)[0].maxHp-spec.maxHp)<=1),'a rival '+unitNames[k]+' has '+regimentsOf(holder).map(r=>r.maxHp))}
+    // The same blow takes the same health off a type whatever his most is, so more health lasts longer.
+    let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),i=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL)??neighbors(a.loc)[0];a.mp=9;a.supply=100;hm.fixtureRoster(a,[1,1,1,1,1,1,1].map((n,k)=>n*unitSize[k]));sel=a.loc;selectedArmy=a.id;S.p[i].b[0]=0;startTactical(i);await hm.wait(200);
+    let t=S.tactical;if(!t)return {bad:[...bad,'no battle']};let foe=t.units.find(u=>u.side===1&&bpRegimentUnit(t,u)),man=t.units.find(u=>u.side===0&&u.type===3);
+    q(man.max===H[3]&&man.n===H[3],'the rider deploys with '+man.n+'/'+man.max);let d1=damage(t,foe,man,{uncapped:true});man.max*=2;man.n*=2;let d2=damage(t,foe,man,{uncapped:true});man.max/=2;man.n/=2;q(near(d1,d2),'a blow grows with the health of whoever it hits ('+d1+', '+d2+')');
+    for(let k of K){let u={side:0,type:k,n:H[k],max:H[k],regimentId:'r1'};q(near(fighterAttackSize(t,u),unitSize[k]*FIGHTER_DAMAGE_SCALE),unitNames[k]+' hits harder or softer for his health')}
+    // An older save: the same campaign with every troop on the old scale of 100, one of them in training, one in prison, and the battle under way.
+    if(t.deploying)beginEngagement();await hm.wait(200);man.n=man.max*.4;let ru=t.rt?.units.find(u=>u.id===man.id);if(ru)ru.hp=ru.maxHp*.4;
+    p.training=[recruitHealthOrder({type:2,maxHp:H[2]},2)];S.prisoners.push({id:991,kind:'troop',by:0,house:1,name:'Battle mage',type:4,hp:H[4]/2,maxHp:H[4],xp:0,special:null,i:playerCapital(),turn:S.turn,until:null,job:'hold'});
+    let old=JSON.parse(JSON.stringify(S)),back=(r,k,keys)=>{for(let key of keys)if(Number.isFinite(r[key]))r[key]*=100/H[k]};
+    for(let h of [...old.p,...old.armies,...old.p.map(p=>p.reserve).filter(Boolean),...(old.troopTransfers||[]).filter(Boolean)])for(let r of h.regiments||[])back(r,r.type,['hp','maxHp']);
+    for(let p of old.p)for(let j of p.training||[])if(j.regiment)back(j.regiment,j.regiment.type,['hp','maxHp']);for(let v of old.prisoners)if(v.kind==='troop')back(v,v.type,['hp','maxHp']);
+    let fighters=new Set(old.tactical.units.filter(u=>u.regimentId&&!u.hero&&!u.brigandLeader).map(u=>u.id));for(let u of old.tactical.units)if(fighters.has(u.id)){back(u,u.type,['n','max','regimentStartHp']);for(let m of u.regimentMembers||[])back(m,u.type,['hp','max'])}
+    for(let u of old.tactical.rt?.units||[])if(fighters.has(u.id))back(u,u.type,['hp','maxHp']);delete old.troopHealth;
+    return {bad,raw:JSON.stringify(old),man:man.id,hero:t.units.filter(u=>!fighters.has(u.id)).map(u=>[u.id,u.n,u.max]),pay:S.armies.filter(v=>v.owner===0).reduce((n,v)=>n+armyPay(v),0),rt:!!ru};
+  });
+  if(res.raw)await saveShot(page,'troop-health-battle.png',problems);
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(res.rt,'the battle did not run in real time');
+  const later=await openGame({'metal-v1':res.raw,'metal-v1-house-0':res.raw},{classic:false});
+  const again=await later.page.evaluate(async f=>{
+    const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},near=(a,b)=>Math.abs(a-b)<.01,H=TROOP_HEALTH,all=()=>regimentHolders().flatMap(h=>h.regiments||[]),t=S.tactical;
+    q(JSON.stringify(S.troopHealth)===JSON.stringify(H),'the save does not remember the new table');q(!!t,'the battle is gone');if(!t)return {bad};
+    let u=t.units.find(u=>u.id===f.man),r=t.rt.units.find(u=>u.id===f.man);q(u&&r&&near(u.max,H[3])&&near(r.maxHp,H[3])&&r.hp<=H[3]*.41&&r.hp>0,'the hurt rider of the old battle has '+r?.hp+'/'+r?.maxHp);
+    q(f.hero.every(([id,n,max])=>t.units.find(u=>u.id===id)?.max===max),'a lord or a captain changed');
+    let v=S.prisoners.find(q=>q.id===991);q(v&&near(v.maxHp,H[4])&&near(v.hp,H[4]/2),'the prisoner has '+v?.hp+'/'+v?.maxHp);
+    let j=S.p[playerCapital()].training[0];q(j&&near(recruitOrderRegiment(j).maxHp,H[2]),'the archer in training has '+j?.regiment?.maxHp);
+    q(Math.abs(S.armies.filter(v=>v.owner===0).reduce((n,v)=>n+armyPay(v),0)-f.pay)<.5,'the army costs something else: '+f.pay+', now '+S.armies.filter(v=>v.owner===0).reduce((n,v)=>n+armyPay(v),0));q(all().every(r=>r.hp<=r.maxHp+1e-9),'more health than the most');
+    let one=JSON.stringify(all());migrate();q(JSON.stringify(all())===one,'loading twice changes health twice');
+    q(!hm.regimentProblems().length,hm.regimentProblems().slice(0,3).join(', '));S.tactical=null;for(let d of document.querySelectorAll('dialog[open]'))d.close();
+    sel=playerCapital();S.gold=5000;S.p[sel].training=[];S.p[sel].b=S.p[sel].b.map((n,k)=>k===3?4:k<7?Math.max(n,2):n);return {bad};
+  },{man:res.man,hero:res.hero,pay:res.pay});
+  // The Choose troops screen on phones (Mark's screenshot, Dec 25): no text on top of a portrait, and only whole health.
+  for(const width of [360,393,430]){await later.page.setViewportSize({width,height:852});
+    const row=await later.page.evaluate(async()=>{let bad=[],lord=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),home=S.p[lord.loc],hide=document.getElementById('hideOrrin')||document.head.appendChild(Object.assign(document.createElement('style'),{id:'hideOrrin',textContent:'#advisorCard,#advisorFeatureDrawer,#advisorStrip{display:none!important}'}));
+      clearRegimentRoster(lord);clearRegimentRoster(home);for(let [h,k,f] of [[lord,0,1],[lord,3,.5],[home,2,.375],[home,5,.004]])regimentAdd(h,k,TROOP_HEALTH[k],TROOP_HEALTH[k]*f,0);home.owner=0;home.occupiedUntil=0;openRetinue('Mark');await hm.wait(350);
+      let cards=[...document.querySelectorAll('#panel .campaignRegimentCard,#drawerExtra .campaignRegimentCard')];if(cards.length!==4)bad.push(cards.length+' troop rows');
+      const look=(cards,where)=>{for(let card of cards){let img=card.querySelector('img').getBoundingClientRect(),box=card.getBoundingClientRect();for(let e of card.querySelectorAll('strong,.regimentHP span,.regimentHealthBar')){let r=e.getBoundingClientRect();if(r.width&&r.left<img.right+2)bad.push(where+': '+(e.textContent||'the health bar')+' starts '+Math.round(img.right-r.left)+' px inside the portrait');if(r.right>box.right+1)bad.push(where+': '+(e.textContent||'the health bar')+' runs out of the row')}
+        let hp=card.querySelector('.regimentHP span').textContent;if(!/^[1-9][0-9,]* \/ [1-9][0-9,]* HP$/.test(hp))bad.push(where+': health reads '+hp)}};
+      look(cards,'Choose troops');cards[0]?.scrollIntoView({block:'center'});await hm.wait(150);window.hmLook=look;window.hmBad=bad;return bad});
+    again.bad.push(...row.map(m=>width+' px, '+m));if(width===393)await saveShot(later.page,'choose-troops.png',later.problems);
+    const other=await later.page.evaluate(async()=>{hmBad.length=0;let lord=S.armies.find(a=>a.owner===0&&a.commander==='Mark');for(let tab of ['CastleLegions','Army']){sel=lord.loc;selectedArmy=lord.id;openPanel(tab);await hm.wait(300);hmLook([...document.querySelectorAll('.campaignRegimentCard')].filter(e=>e.getBoundingClientRect().width),tab)}return hmBad});
+    again.bad.push(...other.map(m=>width+' px, '+m))}
+  await later.page.setViewportSize({width:430,height:900});
+  await later.page.evaluate(async()=>{let hide=document.createElement('style');hide.textContent='#advisorCard,#advisorFeatureDrawer,#advisorStrip{display:none!important}';document.head.append(hide);render();openPanel('Settlement');await hm.wait(300);let c=document.querySelector('.recruitmentRoster');c?.scrollIntoView({block:'start'});await hm.wait(700)}).catch(e=>again.bad.push('recruit screen: '+e.message));
+  await saveShot(later.page,'troop-health-recruit.png',later.problems);
+  await later.page.evaluate(async()=>{let c=[...document.querySelectorAll('.recruitmentRoster .recruitmentRow')].at(3);c?.scrollIntoView({block:'start'});await hm.wait(500)});
+  await saveShot(later.page,'troop-health-recruit-2.png',later.problems);
+  await later.ctx.close();expect(!later.problems.length,later.problems.join(' | '));expect(!again.bad.length,again.bad.join(' | '));
+  return 'seven types, upkeep as before, old save and battle carried over';
+});
+
+// ---------- Backlog #24. Drag a troop between the garrison and a lord's army (Mark, Dec 25), with real touches ----------
+check('drag troops between garrison and army', async () => {
+  const { ctx, page, problems } = await openGame({}, { classic: false }), bad = [], q = (ok, m) => { if (!ok) bad.push(m) };
+  await page.setViewportSize({ width: 393, height: 852 });
+  const cdp = await ctx.newCDPSession(page);await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] }), wait = ms => page.waitForTimeout(ms);
+  const glide = async (a, b, n = 8, ms = 16) => { for (let k = 1; k <= n; k++) { await touch('touchMove', a.x + (b.x - a.x) * k / n, a.y + (b.y - a.y) * k / n); await wait(ms) } };
+  await page.evaluate(async () => {
+    await hm.newCampaign(0);document.head.appendChild(Object.assign(document.createElement('style'), { textContent: '#advisorCard,#advisorFeatureDrawer,#advisorStrip{display:none!important}' }));
+    window.fill = (mine, home) => { let lord = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), p = S.p[lord.loc]; clearRegimentRoster(lord); clearRegimentRoster(p); lord.mp = 2; for (let k of mine) regimentAdd(lord, k); for (let k of home) regimentAdd(p, k); openRetinue('Mark'); document.getElementById('campaignDrawer').scrollTop = 0; return retinueDraft.ids.length };
+    window.mine = () => retinueDraft.ids.length;window.spot = (side, n = 0) => { let el = side === 'lord' || side === 'castle' ? document.querySelectorAll('[data-pocket="' + side + '"] [data-drag-troop]')[n] : document.querySelector(side); el.scrollIntoView({ block: 'nearest' }); let r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: el.dataset?.dragTroop } };
+    window.box = side => { let r = document.querySelector('[data-pocket="' + side + '"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + 24 } };
+  });
+  const state = () => page.evaluate(() => ({ n: retinueDraft?.ids.length, ids: retinueDraft?.ids, on: !!troopDrag?.on, busy: !!troopDrag, top: document.getElementById('campaignDrawer').scrollTop, ghosts: document.querySelectorAll('.legionGhost').length, over: document.querySelector('.legionHover')?.dataset.pocket, open: document.querySelector('.legionDrop')?.dataset.pocket, notice: !!document.querySelector('#hmNoticeDialog')?.open }));
+  // 1. Hold a garrison troop, then carry him up to the lord.
+  q(await page.evaluate(() => fill([0], [1, 2])) === 1, 'the army does not start with one troop');await wait(300);
+  let a = await page.evaluate(() => spot('castle', 0)), b = await page.evaluate(() => box('lord'));
+  await touch('touchStart', a.x, a.y);await wait(420);let s = await state();q(s.on && s.ghosts === 1 && s.open === 'lord', 'a held troop is not picked up ' + JSON.stringify(s));
+  await glide(a, b);s = await state();q(s.over === 'lord', 'the army box does not light up');await saveShot(page, 'drag-troop.png', problems);await touch('touchEnd');await wait(120);s = await state();
+  q(s.n === 2 && s.ids.includes(a.id) && !s.busy && !s.ghosts && !s.over && !s.open, 'the held troop did not join the army ' + JSON.stringify(s));
+  // 2. Pull one of the lord's troops sideways and carry him down, with no hold.
+  a = await page.evaluate(() => spot('lord', 0));b = await page.evaluate(() => box('castle'));await touch('touchStart', a.x, a.y);let c = { x: a.x + 30, y: a.y + 2 };await glide(a, c, 3);s = await state();q(s.on, 'a sideways pull does not pick the troop up');await glide(c, b);await touch('touchEnd');await wait(120);s = await state();
+  q(s.n === 1 && !s.ids.includes(a.id), 'the pulled troop did not return to the garrison');
+  // 3. A swipe over the troops scrolls the page and moves nobody.
+  await page.evaluate(() => fill([0], [1, 2, 5, 6, 0, 1, 2, 5]));await wait(200);a = await page.evaluate(() => spot('castle', 0));let from = (await state()).top;await touch('touchStart', a.x, a.y);await glide(a, { x: a.x + 4, y: a.y - 220 }, 10);s = await state();await touch('touchEnd');await wait(300);let after = await state();
+  q(!s.on && after.top > from + 60, 'a swipe over a troop does not scroll the page (' + from + ' to ' + after.top + ')');q(after.n === 1 && !after.busy && !after.ghosts, 'a swipe moved a troop');
+  // 4. The page follows a troop held near the top edge, up to the army box.
+  await page.evaluate(() => { let d = document.getElementById('campaignDrawer'); d.scrollTop = d.scrollHeight });await wait(200);a = await page.evaluate(() => { let l = [...document.querySelectorAll('[data-pocket="castle"] [data-drag-troop]')].at(-1), r = l.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, id: l.dataset.dragTroop } });from = (await state()).top;
+  await touch('touchStart', a.x, a.y);await wait(420);let edge = { x: a.x, y: await page.evaluate(() => document.querySelector('.drawerTop').getBoundingClientRect().bottom + 20) };await glide(a, edge);
+  for (let k = 0; k < 60 && (await state()).over !== 'lord'; k++) await wait(50);
+  s = await state();q(s.top < from - 100 && s.over === 'lord', 'the page does not follow a troop held at the edge (' + from + ' to ' + s.top + ', over ' + s.over + ')');await touch('touchEnd');await wait(120);s = await state();q(s.ids.includes(a.id), 'the troop carried past the edge did not join');
+  // 5. Dropped on his own box or lifted from a button, nothing happens.
+  await page.evaluate(() => fill([0], [1, 2]));await wait(200);a = await page.evaluate(() => spot('castle', 0));await touch('touchStart', a.x, a.y);await wait(420);await glide(a, { x: a.x + 10, y: a.y + 30 });await touch('touchEnd');await wait(100);s = await state();q(s.n === 1 && !s.ghosts, 'a troop dropped where he came from moved');
+  a = await page.evaluate(() => spot('[data-pocket="castle"] .reserveRow button'));await touch('touchStart', a.x, a.y);await wait(420);s = await state();q(!s.busy, 'holding Assign picks a troop up');await touch('touchEnd');await page.evaluate(() => cancelHelpGesture());
+  // 6. A full army says so, as Assign does.
+  await page.evaluate(() => { let cap = commandRegimentCap('Mark'); fill(Array(cap).fill(0), [0]) });await wait(200);let full = (await state()).n;a = await page.evaluate(() => spot('castle', 0));await touch('touchStart', a.x, a.y);await wait(420);
+  edge = { x: a.x, y: await page.evaluate(() => document.querySelector('.drawerTop').getBoundingClientRect().bottom + 20) };await glide(a, edge);for (let k = 0; k < 60 && (await state()).over !== 'lord'; k++) await wait(50);await touch('touchEnd');await wait(300);s = await state();q(s.n === full && s.notice, 'a full army takes one more, or says nothing ' + JSON.stringify(s));await page.evaluate(() => hm.confirm());
+  // 7. The mouse and the buttons still work.
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });await page.evaluate(() => fill([0], [1, 2]));await wait(200);a = await page.evaluate(() => spot('castle', 1));b = await page.evaluate(() => box('lord'));await page.mouse.move(a.x, a.y);await page.mouse.down();await page.mouse.move(b.x, b.y, { steps: 8 });await page.mouse.up();await wait(100);s = await state();q(s.ids.includes(a.id) && !s.ghosts, 'the mouse does not carry a troop');
+  await page.evaluate(() => document.querySelector('[data-pocket="castle"] .reserveRow button').click());q((await state()).n === 3, 'Assign no longer assigns');
+  await ctx.close();expect(!problems.length, problems.join(' | '));expect(!bad.length, bad.join(' | '));return 'hold and pull, both ways, scrolling left alone, the edge, the limit, mouse and buttons';
 });
 
 // ---------- BP-07. Seasonal healing, permanent losses and recovery retinues ----------
@@ -4195,17 +4454,17 @@ check('regiment seasonal healing', async () => {
     lord.recoverUntil=S.turn;S.sieges.push({target:castle,armyId:-1});
     // Existing safe-return search can pick another site; use a surviving empty army to test the blocked site.
     S.armies.push(a);recoverLordContingent(lord,0);check(regimentCount(a)===0&&lord.recoveryContingentPending,'besieged recovery granted');S.sieges.pop();
-    S.armies=S.armies.filter(b=>b!==a);recoverLordContingent(lord,0);a=lordArmy('Mark');let rs=regimentsOf(a);check(rs.length===1&&rs[0].hp===50&&rs[0].maxHp===100&&rs[0].type===recoveryContingentType(0),'player recovery was not one half-health house soldier');
+    S.armies=S.armies.filter(b=>b!==a);recoverLordContingent(lord,0);a=lordArmy('Mark');let rs=regimentsOf(a);check(rs.length===1&&rs[0].hp===TROOP_HEALTH[rs[0].type]/2&&rs[0].maxHp===TROOP_HEALTH[rs[0].type]&&rs[0].type===recoveryContingentType(0),'player recovery was not one half-health house soldier');
     let id=rs[0]?.id;recoverLordContingent(lord,0);check(regimentCount(a)===1&&regimentsOf(a)[0].id===id,'repeat recovery duplicated a soldier');
-    regimentDamage(a,id,45);lord.recoveryContingentPending=true;recoverLordContingent(lord,0);check(regimentCount(a)===1&&regimentsOf(a)[0].hp===5&&!lord.recoveryContingentPending,'surviving wounded lord received an extra soldier');
+    regimentDamage(a,id,regimentsOf(a)[0].hp-5);lord.recoveryContingentPending=true;recoverLordContingent(lord,0);check(regimentCount(a)===1&&regimentsOf(a)[0].hp===5&&!lord.recoveryContingentPending,'surviving wounded lord received an extra soldier');
     let rival=S.armies.find(b=>b.owner>0&&b.owner<NEUTRAL&&b.lordId&&recoverySafeProvince(b.loc,b.owner)),l=rival&&rivalLordFor(rival);
     if(!l)bad.push('no safe rival lord for recovery test');else{for(let q of regimentsOf(rival).slice())regimentRemove(rival,q.id);l.recoveryContingentPending=true;l.recoverUntil=S.turn;l.capturedUntil=S.turn+1;recoverLordContingent(l,rival.owner);check(regimentCount(rival)===0,'captured rival received a recovery soldier');l.capturedUntil=0;recoverLordContingent(l,rival.owner);
-      let r=regimentsOf(rival);check(r.length===1&&r[0].hp===50&&r[0].maxHp===100&&r[0].type===recoveryContingentType(rival.owner),'rival recovery differs from player');}
+      let r=regimentsOf(rival);check(r.length===1&&r[0].hp===TROOP_HEALTH[r[0].type]/2&&r[0].maxHp===TROOP_HEALTH[r[0].type]&&r[0].type===recoveryContingentType(rival.owner),'rival recovery differs from player');}
     // A new recovery regiment does not also receive the healing for the season that just ended.
     for(let q of regimentsOf(a).slice())regimentRemove(a,q.id);S.armies=S.armies.filter(b=>b!==a);
     lord.recoveryContingentPending=true;lord.recoverUntil=S.turn+1;lord.home=castle;
     errors=await hm.seasons(1);let returned=lordArmy('Mark');
-    check(!errors.length&&returned&&regimentCount(returned)===1&&regimentsOf(returned)[0].hp===50,'new recovery soldier gained same-season healing');
+    check(!errors.length&&returned&&regimentCount(returned)===1&&regimentsOf(returned)[0].hp===TROOP_HEALTH[regimentsOf(returned)[0].type]/2,'new recovery soldier gained same-season healing');
     bad.push(...hm.regimentProblems().slice(0,10));return bad;
   });
   await ctx.close();
@@ -4229,8 +4488,8 @@ check('army strength from regiments', async () => {
     }
     let mean=samples.reduce((v,x)=>v+x.delta,0)/Math.max(1,samples.length);q(mean<=1,'mean strength change '+mean.toFixed(3)+'% is over 1%');
     // Two regiments of the same type with different XP: verify each factor rather than the old average.
-    let a={...regimentEmpty(),owner:0},k=0,r=regimentAdd(a,k,100,24,80),s=regimentAdd(a,k,100,96,10),dead=r.id,alive=s.id;
-    let expected=[r,s].reduce((v,x)=>v+cultureUnitPower(0,k)*unitSize[k]*x.hp/100*veteranAttack(x.xp)/Math.sqrt(veteranArmor(x.xp)),0);
+    let a={...regimentEmpty(),owner:0},k=0,H=TROOP_HEALTH[k],r=regimentAdd(a,k,H,H*.24,80),s=regimentAdd(a,k,H,H*.96,10),dead=r.id,alive=s.id;
+    let expected=[r,s].reduce((v,x)=>v+cultureUnitPower(0,k)*unitSize[k]*x.hp/TROOP_HEALTH[k]*veteranAttack(x.xp)/Math.sqrt(veteranArmor(x.xp)),0);
     q(Math.abs(armyStrength(a)-expected)<1e-7,'individual XP strength wrong');
     // Ticket 25 removed ticket 8's temporary guard: armyPower now uses each regiment's own health and veterancy, not the pooled old figure.
     q(typeof balancedArmyStrength==='undefined','the temporary strength guard is still there');
@@ -4339,19 +4598,19 @@ check('AI regiment decisions', async () => {
     await hm.newCampaign(0);
     const bad=[], test=(ok,msg)=>{if(!ok)bad.push(msg)};
     let a=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer), p=S.p[a.loc];
-    clearRegimentRoster(a); let r=regimentAdd(a,0,100,100,10);
+    clearRegimentRoster(a); let H=TROOP_HEALTH[0],r=regimentAdd(a,0,H,H,10);
     a.supply=a.morale=100; a.mp=2; delete a.campaignRestUntil;
     test(aiRegimentMass(a)===1&&rivalPrepared(a),'healthy standard soldier is ready');
-    regimentDamage(a,r.id,50);
+    regimentDamage(a,r.id,H/2);
     test(aiRegimentMass(a)===.5&&!rivalPrepared(a),'half-health soldier is not a full fighting force');
     let oldIds=regimentIds(regimentsOf(a));
     aiRecruitMass(a,p,a.owner,1,rivalLordFor(a));
     test(oldIds.every(id=>regimentsOf(a).some(r=>r.id===id))&&regimentsOf(a).length>oldIds.length,'AI recruitment did not create new soldier IDs');
-    test(regimentsOf(a).find(v=>v.id===r.id)?.hp===50,'recruitment healed a wounded soldier');
+    test(regimentsOf(a).find(v=>v.id===r.id)?.hp===H/2,'recruitment healed a wounded soldier');
     test(regimentsOf(a).filter(v=>!oldIds.includes(v.id)).every(v=>v.hp===v.maxHp),'new AI recruits are not full health');
     // Officer cap and type slots use the same whole-regiment move and preserve health and XP.
-    clearRegimentRoster(p); let keep=regimentAdd(p,0,100,100,0), give=regimentAdd(p,0,100,68,33);
-    p.b[0]=0; for(let j=0;j<3;j++)regimentAdd(p,0,100,100,0); let officer={...regimentEmpty(),owner:a.owner,loc:a.loc,aiOfficer:{officer:true,officerRank:0}};
+    clearRegimentRoster(p); let keep=regimentAdd(p,0,H,H,0), give=regimentAdd(p,0,H,68,33);
+    p.b[0]=0; for(let j=0;j<3;j++)regimentAdd(p,0,H,H,0); let officer={...regimentEmpty(),owner:a.owner,loc:a.loc,aiOfficer:{officer:true,officerRank:0}};
     fillOfficerRegiments(officer,p,officer.aiOfficer);
     test(regimentCount(officer)>0&&regimentCount(officer)<=officerRankInfo(officer.aiOfficer).regiments,'AI officer exceeded soldier limit');
     let all=[...regimentsOf(p),...regimentsOf(officer)];
@@ -4567,9 +4826,10 @@ check('wizard advisor pointing walk-through', async () => {
     let taps = 0, seen = new Set(), actions=new Set(),bad=[];
     for (; taps < 120 && !advisorState().complete; taps++) {
       let p = document.getElementById('advisorPointer');
-      for (let k = 0; k < 24 && p.hidden && !advisorState().complete; k++) await hm.wait(500);
+      for (let k = 0; k < 90 && p.hidden && !advisorState().complete; k++) await hm.wait(500); // the watch buttons rest while a round of the old grid battle plays at 1×, which can take half a minute
       if (advisorState().complete) break;
-      if (p.hidden) return { bad: ['Orrin stopped pointing at ' + step()], taps };
+      if (p.hidden) { let b=[...document.querySelectorAll('#battleWatchBar button')].find(b=>/bpSetSpeed\(4/.test(b.getAttribute('onclick')||'')),r=b?.getBoundingClientRect(),over=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+        return { bad: ['Orrin stopped pointing at ' + step()+(S.tactical?' (round '+S.tactical.round+', '+(bpWatch.running?'running':'stopped')+(r?', button at '+Math.round(r.left)+','+Math.round(r.top)+' of '+innerWidth+'x'+innerHeight+' under '+(over?.id||over?.className||over?.tagName):', no such button')+')':'')], taps, stuck:true }; }
       let now = step(); seen.add(card().querySelector('.advisorHead strong')?.textContent);
       let x = parseFloat(p.style.left), y = parseFloat(p.style.top), e = document.elementsFromPoint(x, y).find(v => !v.closest('#advisorPointer'));
       if (e === c) { mapTap(x, y); if (/Double-tap/.test(now)) { await hm.wait(80); mapTap(x, y); } }
@@ -4587,6 +4847,7 @@ check('wizard advisor pointing walk-through', async () => {
     for(let title of ['Choose a battle plan','Give a soldier a job','Begin the battle','Change the watch speed','Give your lord an order','Read the battle recap'])if(!seen.has(title))bad.push('lesson was skipped: '+title);
     return { bad, taps, lessons: seen.size, actions:[...actions] };
   });
+  if(res.stuck)await saveShot(page,'orrin-stuck.png',problems);
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
@@ -4940,7 +5201,7 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
       let regiments = hm.regimentProblems(), changedCounts=[];
       // Historical fixture columns are import evidence only. Compare their equivalent type HP
       // to the imported roster; a fixture already containing IDs retains those IDs/HP.
-      const same=(prior,now)=>{if(!now)return false;if(prior.regiments)return JSON.stringify(prior.regiments)===JSON.stringify(now.regiments);let expected=(prior.units||[]).map((n,k)=>recruitHealth(k,n)),got=regimentTypeHealth(now);return expected.every((hp,k)=>Math.abs(hp-got[k])<1e-7)};
+      const same=(prior,now)=>{if(!now)return false;if(prior.regiments)return prior.regiments.length===now.regiments.length&&prior.regiments.every((r,j)=>{/* the same troop, moved from the old 100 to his type's health with the same share left */let n=now.regiments[j],most=old.troopHealth?r.maxHp:r.maxHp*TROOP_HEALTH[r.type]/100;return n.id===r.id&&n.type===r.type&&n.xp===r.xp&&(n.special??null)===(r.special??null)&&Math.abs(n.maxHp-most)<=.5&&Math.abs(n.hp/n.maxHp-r.hp/r.maxHp)<1e-6});let expected=(prior.units||[]).map((n,k)=>recruitHealth(k,n)),got=regimentTypeHealth(now);return expected.every((hp,k)=>Math.abs(hp-got[k])<1e-7)};
       for(let [i,p] of old.p.entries())if(!same(p,S.p[i]))changedCounts.push(p.name);
       for(let a of old.armies)if(!same(a,S.armies.find(b=>b.id===a.id)))changedCounts.push(a.name+' ('+a.id+')');
       let errs = await hm.seasons(1);
@@ -5196,19 +5457,78 @@ check('battle figure sheets', async () => {
   for(const n of ['swordsman','spearman','archer','cavalry','mage','axeman','maceman'])for(const tier of [0,1,2])q(idx.sheets.includes('troop-'+n+'-'+tier),'no battle sheet for the '+n+' in armor '+tier);
   q(new Set(Object.values(idx.lords)).size===keys.length,'two lords share a battle sheet');
   const onDisk=fs.readdirSync(path.join(dir,'sheets')).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort();q(JSON.stringify(onDisk)===JSON.stringify([...idx.sheets].sort()),'index.js does not list exactly the sheets on disk; run tools/battle-art/bake.mjs');
+  // Visual ticket 9: each ordinary troop has four heads on a sheet of their own, in step with the body's pictures.
+  const headFiles=(at,id,j,h)=>{if(!/^troop-/.test(id)){q(!j.heads,id+' has heads it should not have');return 0}let n=0;for(const x of ['-heads','-heads-house']){const f=path.join(at,id+x+'.webp');if(!fs.existsSync(f)){q(false,id+' has no '+x.slice(1)+' sheet; run tools/battle-art/bake.mjs');continue}const b=fs.readFileSync(f);h.update(b);n+=b.length}
+   q(n<700*1024,id+' heads are '+Math.round(n/1024)+' KB (limit 700)');q(j.heads?.length===4&&j.heads.every(l=>l.length===j.frames.length&&l.filter(Boolean).length>l.length*.8&&l.every(c=>!c||c.length===6&&c[0]+c[2]<=j.w)),id+' lacks one of its four heads');return n};
   const h=createHash('sha1');
-  for(const id of onDisk){const im=fs.readFileSync(path.join(dir,'sheets',id+'.webp')),raw=fs.readFileSync(path.join(dir,'sheets',id+'.json')),j=JSON.parse(raw),mask=path.join(dir,'sheets',id+'-house.webp');if(/^(troop|brigand|officer)-|^captive/.test(id)){if(!fs.existsSync(mask)){q(false,id+' has no house colour mask');continue}const mk=fs.readFileSync(mask);h.update(mk);bytes+=mk.length}h.update(im).update(raw);bytes+=im.length;
+  for(const id of onDisk){const im=fs.readFileSync(path.join(dir,'sheets',id+'.webp')),raw=fs.readFileSync(path.join(dir,'sheets',id+'.json')),j=JSON.parse(raw),mask=path.join(dir,'sheets',id+'-house.webp');if(/^(troop|brigand|officer)-|^captive/.test(id)){if(!fs.existsSync(mask)){q(false,id+' has no house colour mask');continue}const mk=fs.readFileSync(mask);h.update(mk);bytes+=mk.length}bytes+=headFiles(path.join(dir,'sheets'),id,j,h);h.update(im).update(raw);bytes+=im.length;
     q(im.length<700*1024,id+' is '+Math.round(im.length/1024)+' KB (limit 700)');const held=id.startsWith('captive');q(j.dirs===5&&j.frames.length===(held?65:115),id+' has '+j.frames.length+' pictures, not '+(held?65:115));
     q(held?j.moves.idle?.[1]===2&&j.moves.walk?.[1]===8&&j.moves.fall?.[1]===3:j.moves.walk?.[1]===8&&j.moves.attack?.[1]===6&&j.moves.fall?.[1]===6&&j.moves.idle?.[1]===2&&j.moves.hit?.[1]===1,id+' lacks a move');
     q(j.frames.every(f=>f.length===6&&f[2]>4&&f[3]>4&&f[0]>=0&&f[1]>=0&&f[0]+f[2]<=j.w&&f[1]+f[3]<=j.h),id+' has a picture outside its sheet')}
   q(h.digest('hex').slice(0,8)===idx.v,'index.js has an old version mark; run tools/battle-art/bake.mjs so phones fetch the new pictures');
   // The close-up sheets show the same pictures as the ordinary ones, only larger.
   {const near=path.join(dir,'close'),ids=fs.existsSync(near)?fs.readdirSync(near).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort():[],hc=createHash('sha1');q(JSON.stringify(ids)===JSON.stringify(idx.close?.sheets||[]),'index.js does not list exactly the close-up sheets on disk; run tools/battle-art/bake.mjs');
-   for(const id of ids){const mask=path.join(near,id+'-house.webp'),im=fs.readFileSync(path.join(near,id+'.webp')),raw=fs.readFileSync(path.join(near,id+'.json')),j=JSON.parse(raw);if(fs.existsSync(mask))hc.update(fs.readFileSync(mask));else q(!/^(troop|brigand|officer)-/.test(id),id+' has no close-up house colour mask');hc.update(im).update(raw);q(onDisk.includes(id),id+' has only a close-up sheet');q(im.length<1300*1024,id+' close up is '+Math.round(im.length/1024)+' KB (limit 1300)');const base=JSON.parse(fs.readFileSync(path.join(dir,'sheets',id+'.json')));q(j.ppm>base.ppm&&j.frames.length===base.frames.length&&JSON.stringify(j.moves)===JSON.stringify(base.moves),id+' close up does not match its ordinary sheet')}
+   for(const id of ids){const mask=path.join(near,id+'-house.webp'),im=fs.readFileSync(path.join(near,id+'.webp')),raw=fs.readFileSync(path.join(near,id+'.json')),j=JSON.parse(raw);if(fs.existsSync(mask))hc.update(fs.readFileSync(mask));else q(!/^(troop|brigand|officer)-/.test(id),id+' has no close-up house colour mask');headFiles(near,id,j,hc);hc.update(im).update(raw);q(onDisk.includes(id),id+' has only a close-up sheet');q(im.length<1300*1024,id+' close up is '+Math.round(im.length/1024)+' KB (limit 1300)');const base=JSON.parse(fs.readFileSync(path.join(dir,'sheets',id+'.json')));q(j.ppm>base.ppm&&j.frames.length===base.frames.length&&JSON.stringify(j.moves)===JSON.stringify(base.moves),id+' close up does not match its ordinary sheet')}
    if(ids.length)q(hc.digest('hex').slice(0,8)===idx.close.v,'the close-up sheets have an old version mark; run tools/battle-art/bake.mjs')}
   const {checkModel}=await import('../tools/battle-art/check-model.mjs'),models=path.join(dir,'models');let seen=0;
   if(fs.existsSync(models))for(const g of fs.readdirSync(models))if(!['scenery','castles'].includes(g)&&fs.statSync(path.join(models,g)).isDirectory())for(const f of fs.readdirSync(path.join(models,g)))if(f.endsWith('.glb')){seen++;for(const m of checkModel(path.join(models,g,f)))q(false,g+'/'+f+': '+m)}
   expect(!bad.length,bad.join(' | '));return keys.length+' lords, '+onDisk.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB in all, '+seen+' other models checked';
+});
+// Visual ticket 2: the six native civilian source models and their shared humanoid rig.
+check('townsfolk models',async()=>{
+ const {checkModel}=await import('../tools/battle-art/check-model.mjs'),model=path.join(root,'assets/battle3d/models'),dir=path.join(model,'folk'),names=['farmer','goodwife','pedlar','shepherd','friar','miller'];
+ const read=f=>{let b=fs.readFileSync(f);return JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)))};
+ const rig=j=>{let ids=j.skins[0].joints,parents=new Map(j.nodes.flatMap((n,i)=>(n.children||[]).map(k=>[k,i])));return ids.map(i=>{let n=j.nodes[i],p=parents.get(i);return [n.name,ids.includes(p)?j.nodes[p].name:null,n.translation||[0,0,0],n.rotation||[0,0,0,1],n.scale||[1,1,1],n.matrix||null]})};
+ const durations=j=>Object.fromEntries(j.animations.map(a=>[a.name,Math.max(...a.samplers.map(s=>j.accessors[s.input].max[0]))]));
+ const shared=read(path.join(model,'troops','swordsman.glb')),rest=JSON.stringify(rig(shared)),times=[durations(shared),durations(read(path.join(model,'troops','captive.glb')))],rows=[];
+ expect(names.every(n=>fs.existsSync(path.join(dir,n+'.glb'))),'missing one of the six civilian GLBs');
+ for(let name of names){let f=path.join(dir,name+'.glb'),bad=checkModel(f),j=read(f),tri=j.nodes.reduce((n,m)=>n+(m.mesh==null?0:j.meshes[m.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0),bytes=fs.statSync(f).size;
+  expect(!bad.length,name+': '+bad.join(' | '));expect(JSON.stringify(rig(j))===rest,name+' changed the shared ordered rest rig');const d=durations(j);expect(Object.keys(d).length===2&&times.some(t=>['Idle','Walk'].every(c=>Math.abs(d[c]-t[c])<1e-6)),name+' changed the shared movement duration');
+  expect(tri>0&&tri<=12000&&bytes<=300000,name+' exceeds the small civilian budget');rows.push(name+' '+bytes+' B / '+tri+' tris');
+ }
+ return rows.join(', ');
+});
+// Gear ticket 2: the seven native source models, not yet the new picture sheets.
+check('troop gear models', async()=>{
+ const {checkModel,checkTroopGear,GEAR_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),sizes=[];
+ for(const [name,base] of Object.entries(GEAR_BASE)){
+  const f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);
+  expect(!bad.length,name+': '+bad.join(' | '));
+  const tri=(j.nodes||[]).reduce((v,n)=>v+(n.mesh==null?0:j.meshes[n.mesh].primitives.reduce((x,p)=>x+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  expect(b.length<=base[0]+600000&&tri<=base[1]+20000,name+' exceeds the exact added gear budget');
+  // Negative controls: merely adding an empty gear label, or hiding the original
+  // held weapon for all plain tiers, cannot pass the checker.
+  let missing=structuredClone(j);for(let n of missing.nodes)if(/^GearA(?![a-z])/.test(n.name||''))n.name=(n.name||'').replace(/^GearA/,'GearB');
+  expect(checkTroopGear(missing,name,b.length,tri).some(x=>x.includes('no visible GearA')),name+' accepts missing A');
+  missing=structuredClone(j);for(let n of missing.nodes)if(/^GearB(?![a-z])/.test(n.name||''))n.name=(n.name||'').replace(/^GearB/,'GearA');
+  expect(checkTroopGear(missing,name,b.length,tri).some(x=>x.includes('no visible GearB')),name+' accepts missing B');
+  missing=structuredClone(j);const prop=missing.nodes.find(n=>(n.name||'').replace(/^NoGear[AB]? /,'')===base[2]);expect(prop,name+' has no original weapon node');prop.name='GearA '+base[2];
+  expect(checkTroopGear(missing,name,b.length,tri).some(x=>x.includes('retain the original weapon')),name+' accepts a missing plain weapon');
+  expect(checkTroopGear(j,name,base[0]+600001,tri).some(x=>x.includes('bytes')),name+' accepts excess bytes');
+  expect(checkTroopGear(j,name,b.length,base[1]+20001).some(x=>x.includes('triangles')),name+' accepts excess triangles');
+  sizes.push(name+' +'+(b.length-base[0])+' B / +'+(tri-base[1])+' tris');
+ }
+ return sizes.join(', ');
+});
+// Visual ticket 6: all four native head looks at each original armor tier.
+check('troop head models',async()=>{
+ const {checkModel,checkTroopHeads,HEAD_BASE}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/troops'),rows=[];
+ for(let [name,base] of Object.entries(HEAD_BASE)){
+  let f=path.join(dir,name+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);
+  expect(!bad.length,name+': '+bad.join(' | '));const tri=j.nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  expect(b.length<=base[0]+250000&&tri<=base[1]+6000,name+' exceeds the exact post-gear added-head budget');
+  // Removing a look, or its tier-specific headwear, cannot pass on the strength of a name alone.
+  let missing=structuredClone(j);for(let n of missing.nodes)if(/^(?:Tier[012] )?Look3 /.test(n.name||''))n.name=n.name.replace('Look3','Look2');
+  expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('Look3 lacks a complete head core')),name+' accepts missing Look3');
+  missing=structuredClone(j);for(let n of missing.nodes)if(/^Tier2 Look1 /.test(n.name||''))n.name=n.name.replace('Tier2','Tier1');
+  expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('Tier2 Look1 lacks headwear')),name+' accepts missing tier headwear');
+  missing=structuredClone(j);let gear=missing.nodes.find(n=>/^GearA/.test(n.name||''));expect(!!gear,name+' no retained gear');gear.name+=' Look2';
+  expect(checkTroopHeads(missing,name,b.length,tri).some(x=>x.includes('gear cannot carry a Look tag')),name+' accepts a gear Look tag');
+  expect(checkTroopHeads(j,name,base[0]+250001,tri).some(x=>x.includes('bytes')),name+' accepts excess added bytes');
+  expect(checkTroopHeads(j,name,b.length,base[1]+6001).some(x=>x.includes('triangles')),name+' accepts excess added triangles');
+  rows.push(name+' +'+(b.length-base[0])+' B / +'+(tri-base[1])+' tris');
+ }
+ return '84 complete tier/look combinations; '+rows.join(', ');
 });
 // House art, tickets 12, 14 and 16: scenery, siege engines, castles, towns, outlaws and officers.
 check('still pictures', async () => {
@@ -5657,6 +5977,16 @@ check('weather on the campaign', async () => {
   }finally{await ctx.close()}
 });
 
+// Visual ticket 4: native source scenery only. Stock picture baking and scene drawing are separate tickets.
+check('victory prop models',async()=>{
+ const {checkModel,VICTORY_PROP_LIMITS}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery'),rows=[];
+ for(let [name,[maxTri,maxBytes]] of Object.entries(VICTORY_PROP_LIMITS)){
+  const f=path.join(dir,name+'.glb'),bad=checkModel(f),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));
+  expect(!bad.length,name+': '+bad.join(' | '));let tri=j.nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  expect(tri>0&&tri<=maxTri&&b.length<=maxBytes,name+' exceeds the individual scenery budget');rows.push(name+' '+b.length+' B / '+tri+' tris');
+ }
+ return rows.join(', ');
+});
 check('ladder and siege tower models', async () => {
   const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery');
   const read=n=>{const f=path.join(dir,n+'.glb'),b=fs.readFileSync(f),bad=checkModel(f);expect(!bad.length,n+': '+bad.join(' | '));return JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)))};
@@ -5666,7 +5996,8 @@ check('ladder and siege tower models', async () => {
   let broken=read('siege-tower-broken');expect(broken.nodes.some(o=>/Detached broken wheel/.test(o.name||''))&&broken.nodes.some(o=>/Charred/.test(o.name||'')),'broken tower lacks its wreck silhouette');
   for(const n of ['wall-walk','wall-walk-stair']){let j=read(n),names=j.nodes.map(x=>x.name||'');expect(names.some(x=>x==='Continuous walkway surface at four metres')&&names.some(x=>x==='Front battlement merlon'),'wall has no continuous walk or battlements');expect(names.some(x=>x==='Interior wooden stair vignette tread')===(n==='wall-walk-stair'),n+' interior stair variant differs')}
   for(const n of ['oil-cauldron','gate-gallery','oil-kettle']){let j=read(n),names=j.nodes.map(o=>o.name||'');if(n==='gate-gallery')expect(names.includes('Weathered gallery plank')&&names.includes('Low plank screen')&&names.includes('Decorative sloped timber silhouette'),'gallery visual parts missing');else expect(names.includes('OilSurface'),n+' missing separate oil surface');if(n==='oil-kettle')expect(names.includes('Hoop handle silhouette')&&names.includes('Wooden grip accent'),'kettle handle details missing');if(n==='oil-cauldron')expect(names.includes('Small stylized iron fire bowl')&&names.includes('CauldronVisual'),'cauldron visual parts missing')}
-  return 'nine decorative scene models; ladder orientations, static budgets, four animated wheels, one-second bridge and cauldron visual poses, HouseCloth banner, broken tower, wall walk, gallery and kettle';
+  for(const n of ['ditch-stakes','ditch-stakes-b','moat-edge','moat-edge-b','crossing','crossing-half','gate-inner-closed','gate-inner-broken']){let j=read(n),names=j.nodes.map(o=>o.name||'');let has=v=>names.some(n=>n.includes(v));if(n.startsWith('ditch'))expect(names.filter(v=>v==='Irregular low earth lip').length===2&&has('Broken decorative stake')&&has('Pale cut tip graphic'),'ditch graphic lacks its two earth lips and cut silhouettes');else if(n.startsWith('moat'))expect(has('Continuous rough limestone edge block')&&has('Soft moss patch')&&has('Short stylized reed leaf'),'moat edge lacks limestone, moss or reeds');else if(n.startsWith('crossing'))expect(has('Ragged earth-and-brushwood graphic')&&has('Rough visible top plank'),'crossing lacks graphic brushwood and planks');else if(n.endsWith('closed'))expect(has('Open iron portcullis vertical bar')&&has('Low stone frame inner pier'),'inner gate lacks iron bars and stone frame');else expect(has('Collapsed torn portcullis visual')&&has('Bent torn iron silhouette'),'broken gate lacks torn visual bars')}
+  return 'seventeen decorative scene models; ladder, siege tower, oil props, modular ditch and moat edges, complete and half crossing, intact and broken inner gate';
 });
 
 // Feature ticket 12: siege works on the campaign.
@@ -5701,6 +6032,40 @@ check('siege works', async () => {
   }finally{await ctx.close()}
 });
 
+// Visual ticket 8: native market models and grazing patches only; the current map remains unchanged.
+check('market and livestock models', async()=>{
+ const {checkModel}=await import('../tools/battle-art/check-model.mjs'),dir=path.join(root,'assets/battle3d/models/scenery'),life=path.join(root,'assets/campaign-life'),farm=path.join(root,'assets/battle3d/still/campaign-farms'),sizes=[];
+ for(let k=1;k<=3;k++){const f=path.join(dir,'market-stall-'+k+'.glb'),bad=checkModel(f),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),tri=j.nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);expect(!bad.length,k+': '+bad.join(' | '));expect(tri>0&&tri<=6000&&b.length<=150000,'market '+k+' exceeds budget');sizes.push(k+': '+b.length+' B / '+tri+' tris')}
+ const metaFile=path.join(life,'livestock.json'),atlas=path.join(life,'livestock.webp'),source=path.join(root,'tools/battle-art/bake-livestock.py'),meta=JSON.parse(fs.readFileSync(metaFile)),base=JSON.parse(fs.readFileSync(farm+'.json')),sha=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+ expect(fs.existsSync(source)&&fs.statSync(atlas).size+fs.statSync(metaFile).size+fs.statSync(source).size<=120000,'livestock atlas/metadata/source exceed 120 KB');
+ expect(meta.v===1&&meta.image==='livestock.webp'&&meta.w===600&&meta.h===312&&meta.imageSha256===sha(atlas),'livestock atlas identity or size metadata mismatch');
+ expect(meta.baseSheet==='campaign-farms'&&meta.baseSheetSha256===sha(farm+'.webp')&&meta.baseMetaSha256===sha(farm+'.json'),'farm pictures changed; livestock must be rebaked');
+ const names=['green-0','green-1','autumn-0','autumn-1','snow-0','snow-1'],durations=[1360,680,1360,680],crops=new Set();
+ expect(Object.keys(meta.variants).length===names.length&&meta.durationMs===4080,'six season/view variants and timing required');
+ for(let [col,id] of names.entries()){let v=meta.variants[id];expect(!!v&&JSON.stringify(v.base)===JSON.stringify(base.pics[id]),id+' base bounds/origin changed');let expected=col%2?[232,64,100,104]:[210,140,100,104];expect(JSON.stringify(v.dest)===JSON.stringify(expected)&&v.dest[0]+v.dest[2]<=v.base[2]&&v.dest[1]+v.dest[3]<=v.base[3],id+' crop destination out of original farm');expect(v.frames.length===4&&v.frames.every((f,i)=>f.ms===durations[i])&&v.frames[0].src===null,id+' invalid frame loop');
+  for(let i=1;i<4;i++){let f=v.frames[i].src;expect(JSON.stringify(f)===JSON.stringify([100*col,104*(i-1),100,104]),id+' invalid/nonaligned source crop '+i);crops.add(f.join(','))}
+ }
+ expect(crops.size===18,'18 distinct actual animated crop views required');
+ const {ctx,page,problems}=await openGame();
+ try{
+  let proof=await page.evaluate(async({meta,base})=>{
+   let src=new Image(),sheet=new Image();src.src='./assets/battle3d/still/campaign-farms.webp';sheet.src='./assets/campaign-life/livestock.webp';await Promise.all([src.decode(),sheet.decode()]);
+   let invalid=[],changed=0,n=0;
+   if(src.naturalWidth!==base.w||src.naturalHeight!==base.h||sheet.naturalWidth!==meta.w||sheet.naturalHeight!==meta.h)invalid.push('decoded atlas dimensions mismatch');
+   for(let [id,v] of Object.entries(meta.variants)){const [x,y,w,h]=v.base,[dx,dy,dw,dh]=v.dest,cv=document.createElement('canvas');cv.width=w;cv.height=h;let g=cv.getContext('2d',{willReadFrequently:true}),baseline,last=null;
+    for(let [i,f] of v.frames.entries()){g.clearRect(0,0,w,h);g.drawImage(src,x,y,w,h,0,0,w,h);if(f.src)g.drawImage(sheet,...f.src,dx,dy,dw,dh);let pix=g.getImageData(0,0,w,h).data,delta=0,againstLast=0;
+     if(i===0)baseline=pix;else for(let k=0;k<pix.length;k+=4){let X=k/4%w,Y=Math.floor(k/4/w),diff=Math.max(Math.abs(pix[k]-baseline[k]),Math.abs(pix[k+1]-baseline[k+1]),Math.abs(pix[k+2]-baseline[k+2]),Math.abs(pix[k+3]-baseline[k+3]));if(diff>25)delta++;
+      if(diff&&(X<dx||X>=dx+dw||Y<dy||Y>=dy+dh))invalid.push(id+' changed outside patch');if(pix[k+3]!==baseline[k+3])invalid.push(id+' alpha changed');
+      if(last&&Math.max(Math.abs(pix[k]-last[k]),Math.abs(pix[k+1]-last[k+1]),Math.abs(pix[k+2]-last[k+2]))>25)againstLast++;
+     }
+     if(i&&(delta<25||againstLast<10))invalid.push(id+' non-moving frame '+i);if(i)changed+=delta;last=pix;n++;
+    }
+   }return {invalid:[...new Set(invalid)],changed,n}
+  },{meta,base});
+  expect(!problems.length,problems.join(' | '));expect(!proof.invalid.length&&proof.n===24,proof.invalid.join(' | '));
+  return sizes.join(', ')+'; 18 crops, 24 native browser composites, '+proof.changed+' changed animal pixels, exact frame anchor/alpha/outside patch; 4080 ms loop';
+ }finally{await ctx.close()}
+});
 check('campaign barn and livestock farms', async () => {
   const root3=path.join(root,'assets/battle3d/models/scenery'),{checkModel}=await import('../tools/battle-art/check-model.mjs');
   for(const season of ['green','autumn','snow']){let f=path.join(root3,'farmstead-'+season+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);expect(!bad.length,bad.join(' | '));
@@ -5959,6 +6324,36 @@ check('goal signs', async () => {
   return 'three goals at three zooms, fixed 26px, side colour and half fade, 44px edge focus and 84px setup/live at 430/390, five persisted one-time lessons (including first affordable siege), direct resume hides immediately, report signs and old saves; draw cost '+costs.join(', ');
 });
 
+// Gear ticket 6: province-owned defense orders and the actual campaign/battle entry points.
+check('castle works', async () => {
+ const {ctx,page,problems}=await openGame(undefined,{classic:false});
+ try{
+  const init=await page.evaluate(async()=>{await hm.newCampaign(0);document.getElementById('advisorToggle')?.click();let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},i=playerCapital(),p=S.p[i];p.b[0]=1;delete p.works;delete p.workDue;delete S.castleWorkLast;sel=i;S.gold=2000;openPanel('Settlement');const row=k=>document.querySelector('.siegeWorkRow[data-castle-work='+k+']'),button=k=>row(k)?.querySelector('button');
+   q(JSON.stringify(castleWorkLoad(p))===JSON.stringify({ditch:false,moat:false,innerGate:false}),'old defaults');q(JSON.stringify(castleWorkLoad({works:{ditch:true,moat:true,inner:true}}))===JSON.stringify({ditch:false,moat:true,innerGate:true}),'mutually-exclusive boolean load');q(button('ditch')?.disabled&&row('ditch').innerText.includes('Requires castle level 2')&&button('moat').disabled&&button('inner').disabled,'castle levels not enforced');q([...document.querySelectorAll('.castleWorks button')].every(b=>b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44),'buttons under 44px');
+   p.b[0]=2;S.gold=179;render();q(button('ditch').disabled&&row('ditch').innerText.includes('Not enough gold'),'gold block missing');buyCastleWork(i,'ditch');q(!p.workDue&&S.gold===179,'disabled order charged gold');S.gold=2000;render();button('ditch').click();q(S.gold===1820&&p.workDue?.kind==='ditch'&&p.workDue.left===1&&p.workDue.by===0,'ditch order/cost');p.b[0]=3;render();q(button('inner').disabled&&row('inner').innerText.includes('Another work'),'parallel work not blocked');
+   let r=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL);S.sieges=[{armyId:r.id,target:i,seasons:0,engines:0}];let g=S.gold;castleWorksSeason();render();q(p.workDue?.left===1&&!p.works?.ditch&&button('moat').disabled&&row('moat').innerText.includes('siege'),'siege fails to pause');buyCastleWork(i,'moat');q(S.gold===g,'siege charged for new order');return {bad,i}});
+  await page.locator('.castleWorks').evaluate(el=>el.scrollIntoView({block:'center'}));await saveShot(page,'castle-works-paused.png',problems);
+  const moat=await page.evaluate(()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},i=playerCapital(),p=S.p[i];S.sieges=[];castleWorksSeason();render();q(p.works?.ditch&&!p.workDue&&castleWorksFactor(i)===1.05,'ditch did not complete next season');let row=document.querySelector('.siegeWorkRow[data-castle-work=moat]');q(row.innerText.includes('330 G')&&row.innerText.includes('Freezes in snow'),'moat discount/snow line');let g=S.gold;row.querySelector('button').click();q(S.gold===g-330&&p.workDue?.kind==='moat'&&p.workDue.left===2,'moat upgrade price');castleWorksSeason();q(p.workDue?.left===1&&p.works.ditch&&!p.works.moat,'moat completed early');save();return {bad}});
+  await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.evaluate(HELPERS);
+  const complete=await page.evaluate(()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},i=playerCapital(),p=S.p[i];q(p.workDue?.left===1&&p.works?.ditch,'save lost current order');castleWorksSeason();q(p.works?.moat&&!p.works.ditch&&!p.workDue,'moat did not replace ditch');q(castleWorkPrice({works:{}},'moat')===450,'plain moat price');sel=i;openPanel('Settlement');let g=S.gold,button=document.querySelector('.siegeWorkRow[data-castle-work=inner] button');button.click();q(S.gold===g-320&&p.workDue?.left===2,'second gate price/time');castleWorksSeason();q(p.workDue?.left===1&&!p.works.inner,'second gate completed early');
+   // The common ownership capture sync is called by real conquests, surrenders and rival victories.
+   p.owner=1;towerCaptureSync(i);q(p.works.moat&&!p.workDue,'capture did not keep finished work/drop unfinished');p.owner=0;towerCaptureSync(i);q(!p.workDue,'recapture resurrected an order');S.gold=1000;render();document.querySelector('.siegeWorkRow[data-castle-work=inner] button').click();castleWorksSeason();castleWorksSeason();render();q(p.works.inner&&p.works.moat&&Math.abs(castleWorksFactor(i)-1.1*1.08)<1e-9,'second gate/factor wrong');q(!/\b(soldiers?|regiments?)\b/i.test(document.querySelector('.castleWorks').innerText),'old troop wording');return {bad}});
+  await page.locator('.castleWorks').evaluate(el=>el.scrollIntoView({block:'center'}));await saveShot(page,'castle-works-completed.png',problems);
+  const attack=await page.evaluate(()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=-1,loc=-1;a.mp=9;a.supply=100;a.morale=100;for(let i=0;i<S.p.length&&target<0;i++)if(isCapital(i)&&S.p[i].owner!==0&&!protectedHouse(S.p[i].owner))for(let j of neighbors(i)){a.loc=j;if(moveCost(j,i,a)<99){target=i;loc=j;break}}q(target>=0,'no attack fixture');if(target<0)return {bad};let p=S.p[target];a.loc=loc;S.p[loc].owner=0;p.b[0]=3;p.works={moat:true,inner:true};hm.fixtureRoster(p,[100,100,0,0,0,0,0]);sel=loc;selectedArmy=a.id;closePanel();showInvasion(target);q(document.getElementById('invasion').open&&document.getElementById('invasion').innerText.includes('The castle has a moat and a second gate.'),'attack card words');return {bad,target}});
+  await saveShot(page,'castle-works-attack.png',problems);
+  const siege=await page.evaluate(()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},a=currentArmy();document.getElementById('laySiegeBtn').click();let z=armySiege(a);q(!!z&&siegeControls(a).includes('The castle has a moat and a second gate.'),'siege card words');if(!z)return {bad};openPanel('Army');return {bad}});
+  await page.locator('#panel .siegeWorksList').scrollIntoViewIfNeeded();await saveShot(page,'castle-works-siege.png',problems);
+  const defense=await page.evaluate(async()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},a=currentArmy(),z=armySiege(a);a.mp=9;a.supply=100;a.morale=100;siegeAction(a.id,'assault');q(S.tactical?.moat===true&&S.tactical?.innerGate===true&&S.tactical?.ditch===false,'actual attacking battle flags');S.tactical=null;closeDialog('tactical');await hm.newCampaign(0);let home=playerCapital(),p=S.p[home],r=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!v.aiOfficer&&!v.outlawHost);p.b[0]=3;p.works={ditch:true,inner:true};a=S.armies.find(a=>a.owner===0&&a.commander==='Mark');a.loc=home;r.loc=neighbors(home)[0];S.defenseQueue=[{armyId:r.id,target:home}];showDefense();q(document.getElementById('defensePrompt').open&&document.getElementById('defensePrompt').innerText.includes('The castle has a spiked ditch and a second gate.'),'defense card words');return {bad,home}});
+  await saveShot(page,'castle-works-defense.png',problems);
+  const rest=await page.evaluate(async()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};resolveDefense('fight');q(S.tactical?.ditch===true&&S.tactical?.innerGate===true&&S.tactical?.moat===false,'defending battle flags');S.tactical=null;closeDialog('tactical');S.defenseQueue=[];let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),r=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!v.aiOfficer&&!v.outlawHost),home=playerCapital();S.defenseQueue=[{armyId:r.id,target:home,intercept:true,intended:home,guardId:a.id}];resolveDefense('fight');q(S.tactical?.ditch===false&&S.tactical?.moat===false&&S.tactical?.innerGate===false,'open intercept brought castle works');S.tactical=null;closeDialog('tactical');S.defenseQueue=[];q(JSON.stringify(castleWorkLoad(null))===JSON.stringify({ditch:false,moat:false,innerGate:false}),'open battle flags');
+   await hm.newCampaign(0);a=S.armies.find(a=>a.owner===0&&a.commander==='Mark');let target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL&&raidGuardPlan(i).reserveCount>0&&raidGuardPlan(i).ids.length>0);if(target==null)target=neighbors(a.loc).find(i=>!protectedHouse(S.p[i].owner)&&S.p[i].owner!==0&&raidGuardPlan(i).reserveCount>0&&raidGuardPlan(i).ids.length>0);if(target==null){target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);if(target!=null){regimentAdd(S.p[target],0);regimentAdd(S.p[target],1)}}q(target!=null,'no raid fixture');if(target!=null){S.p[target].extraCastle=true;S.p[target].b[0]=3;S.p[target].works={moat:true,inner:true};sel=a.loc;selectedArmy=a.id;a.mp=9;a.supply=100;a.morale=100;startTactical(target,true);q(S.tactical?.raid===true&&S.tactical.ditch===false&&S.tactical.moat===false&&S.tactical.innerGate===false,'raid brought castle defenses');S.tactical=null;closeDialog('tactical')}
+   await hm.newCampaign(0);let h=1,cap=wagonCapital(h),front=S.p.findIndex((p,i)=>isCapital(i)&&i!==cap&&neighbors(i).some(j=>S.p[j].owner===0));q(front>=0,'no frontier fixture');if(front<0)return {bad};let fp=S.p[front];fp.owner=h;fp.b[0]=3;S.p[cap].b[0]=3;for(let i=0;i<S.p.length;i++)if(S.p[i].owner===h&&i!==front&&i!==cap)S.p[i].b[0]=1;S.relations[h]='War';S.pacts[h]=0;S.rivalTreasury.fill(0);S.castleWorkLast={};S.rivalTreasury[h]=1099;castleWorksSeason();castleWorksRivalOrders();q(!fp.workDue&&S.rivalTreasury[h]===1099,'rival below threshold ordered');S.rivalTreasury[h]=1100;let turn=S.turn;castleWorksSeason();castleWorksRivalOrders();let due=fp.workDue;q(due?.by===h&&S.castleWorkLast[h]===turn&&S.rivalTreasury[h]===1100-castleWorkPrice(fp,due.kind),'rival frontier/price wrong');q(S.p.filter(p=>p.workDue?.by===h).length===1,'rival parallel orders');for(let k=1;k<=5;k++){S.turn=turn+k;S.rivalTreasury[h]=2000;castleWorksSeason();castleWorksRivalOrders();q(S.castleWorkLast[h]===turn,'rival 6 season limit broken')}S.turn=turn+6;S.rivalTreasury[h]=2000;S.relations[h]='Neutral';S.rivalWars={};castleWorksSeason();castleWorksRivalOrders();q(S.p[cap].workDue?.by===h&&S.castleWorkLast[h]===turn+6,'peace-time capital fallback/cooldown wrong');return {bad}});
+  await page.evaluate(async()=>{await hm.newCampaign(0);S.p[playerCapital()].b[0]=2;for(let p of S.p){delete p.works;delete p.workDue}delete S.castleWorkLast;save()});await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.evaluate(HELPERS);
+  const old=await page.evaluate(()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},i=playerCapital(),p=S.p[i];q(JSON.stringify(castleWorkLoad(p))===JSON.stringify({ditch:false,moat:false,innerGate:false})&&!p.workDue,'old saved province did not load empty');S.gold=300;sel=i;openPanel('Settlement');document.querySelector('.siegeWorkRow[data-castle-work=ditch] button').click();q(p.workDue?.left===1&&S.gold===120,'old save cannot order work');return bad});
+  let bad=[...init.bad,...moat.bad,...complete.bad,...attack.bad,...siege.bad,...defense.bad,...rest.bad,...old];expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));return '180/450/330/320 gold, levels/timers, siege pause, capture and save/load, factors and actual battle flags, rival budget/cooldown, five 430×900 screens';
+ }finally{await ctx.close()}
+});
+
 // ---------- Visual improvements (VISUALS.md) ----------
 // A real-time battle ready to look at: a field, or a castle attack with a chosen level, stopped before the first blow.
 const VISUAL_BATTLE = `hm.look=async({castle=0,terrain='plains',climate='temperate',light='day'}={})=>{localStorage.setItem('hm-realtime','1');window.battleSky=()=>({weather:'clear',light});await hm.newCampaign(0);const roster=list=>{let c=unitNames.map(()=>0);for(let j of list)c[j]+=unitSize[j];return c};
@@ -6026,6 +6421,7 @@ check('visuals: victory scene', async () => {
     const auto = await page.evaluate(async () => { for (let d of document.querySelectorAll('dialog[open]')) d.close(); await hm.newCampaign(0); let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), R = S.armies.find(v => v.owner > 0 && v.owner < NEUTRAL && !battleOfficer(v)), target = neighbors(A.loc).find(i => S.p[i].terrain !== 'mountain'); A.mp = 9; A.supply = 100; A.morale = 100; let c = unitNames.map(() => 0); for (let j of [3, 3, 2, 1, 0]) c[j] += unitSize[j]; hm.fixtureRoster(A, c); sel = A.loc; selectedArmy = A.id; S.p[target].owner = R.owner; S.p[target].b[0] = 1; hm.fixtureRoster(S.p[target], unitNames.map((_, j) => j ? 0 : unitSize[0])); moveArmy(target); let won = battleReport?.victory; save(); let stored = Object.values(localStorage).join('').includes('victoryPlan'); render(); showBattleReport(); await hm.wait(900); return { won, stored } });
     expect(auto.won && !auto.stored, 'auto-resolve ' + JSON.stringify(auto)); let v = await look(); expect(v.shown && v.shades > 40, 'auto-resolved win: ' + JSON.stringify(v));
     const shut = await page.evaluate(async () => { document.getElementById('battleResult').close(); await hm.wait(300); let n = 0, real = victoryDraw; window.victoryDraw = (...a) => { n++; return real(...a) }; await hm.wait(300); window.victoryDraw = real; return n }); expect(shut === 0, 'the scene keeps drawing behind the map');
+    const props = await page.evaluate(() => ['standard-0', 'standard-7', 'arms-0', 'arms-1', 'drum', 'horn'].filter(n => !stillPic('victory', n, '#884422'))); expect(!props.length, 'victory pictures missing: ' + props.join(', '));
     // Every figure the game can send in has its cheer, or is left out rather than breaking the scene.
     const kinds = await page.evaluate(() => { let joy = hmBattle3d.cheer?.sheets || [], none = []; for (let k = 0; k < unitNames.length; k++) for (let tier = 0; tier < 3; tier++) { let id = rt3dTroopId(k, tier, colors[0]); if (id && !joy.includes(id.split('@')[0])) none.push(id) } return none }); expect(!kinds.length, 'no cheer for ' + kinds.join(', '));
     expect(!problems.length, problems.join(' | ')); return seen.join(', ') + ' and an auto-resolved win';
@@ -6043,7 +6439,7 @@ check('visuals: living map', async () => {
       let state = JSON.stringify(S), t = performance.now(); for (let k = 0; k < 40; k++) mapLifeDraw(); let ms = (performance.now() - t) / 40; q(JSON.stringify(S) === state, 'the living map changed the campaign'); q(ms < 8, ms.toFixed(1) + ' ms a frame');
       const runs = async () => { let n = 0, real = mapLifeDraw; window.mapLifeDraw = (...a) => { n++; return real(...a) }; await hm.wait(500); window.mapLifeDraw = real; return n };
       let live = await runs(); q(live >= 1 && live <= 12, live + ' pictures in half a second');
-      let d = document.getElementById('battleResult'); d.showModal(); await hm.wait(120); q(!mapLifeAwake() && !mapLifeTimer, 'it moves behind a window'); d.close(); await hm.wait(1700); q(await runs() > 0, 'it never wakes after a window closes');
+      let d = document.getElementById('battleResult'); d.showModal(); for (let k = 0; k < 20 && mapLifeTimer; k++) await hm.wait(80); q(!mapLifeAwake() && !mapLifeTimer, 'it moves behind a window'); d.close(); await hm.wait(1700); q(await runs() > 0, 'it never wakes after a window closes');
       let touched = mapLifeTouched; mapLifeTouched = -1e9; await hm.wait(120); q(!mapLifeAwake() && !mapLifeTimer, 'it moves on an idle phone'); mapLifeTouched = touched; window.dispatchEvent(new Event('pointerdown')); await hm.wait(500); q(await runs() > 0, 'a touch does not wake it');
       // While fingers are on the map the layer steps aside, and comes back in place.
       beginGesture([{ clientX: 150, clientY: 400, identifier: 1 }, { clientX: 260, clientY: 500, identifier: 2 }]); q(mapLifeCanvas.style.display === 'none', 'the layer stays during a pinch'); gesture = null; draw(); q(mapLifeCanvas.style.display !== 'none', 'the layer is lost after a pinch');
@@ -6052,12 +6448,22 @@ check('visuals: living map', async () => {
       return { bad, ms, counts };
     });
     await page.waitForTimeout(400); await saveShot(page, 'vis-living-map.png', problems);
+    // Markets stand on dry ground clear of roads and borders, one for each level of the Market Square; the painted folk and the grazing animals are the baked ones.
+    const town = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; let shown = 0, full = 0; const keep = S.p.map(p => p.b[2]);
+      setZoom(6); await hm.wait(200); S.p.forEach((p, i) => { p.b[2] = 0; if (marketPlaces(i, drySettlementSite(i), settlementMapScale(i)).length) bad.push(p.name + ' has a stall without a market') });
+      S.p.forEach((p, i) => { p.b[2] = i % 5; let z = settlementMapScale(i), site = drySettlementSite(i), list = marketPlaces(i, site, z); q(list.length <= Math.min(3, i % 5), p.name + ' has ' + list.length + ' stalls'); if (i % 5) { full++; if (list.length) shown++ } for (let s of list) q(pointInPoly(s.x, s.y, geom.polys[i]) && sceneWaterDistance(i, s) > 0 && farmRoadDistance(i, s) > 0, p.name + ' stall is misplaced') }); S.p.forEach((p, i) => { p.b[2] = keep[i] });
+      q(shown > full * .7, 'only ' + shown + ' of ' + full + ' market towns have room for a stall');
+      q(hmBattle3d.folk?.sheets.length === 6 && MAP_LIFE.folk.every(n => hmBattle3d.folk.sheets.includes('folk-' + n)), 'folk sheets'); for (let k = 0; k < 30 && !(herdSheet() && farmArtReady()); k++) await hm.wait(100); q(herdSheet(), 'the livestock never loads');
+      let j = herd.j, pics = 0; for (let [kind, v] of Object.entries(j.variants)) { let f = stillPic('campaign-farms', kind); q(f && f.w === v.base[2] && f.h === v.base[3], kind + ' grazing does not fit its farm'); q(v.dest[0] + v.dest[2] <= f.w && v.dest[1] + v.dest[3] <= f.h, kind + ' grazes outside the farm'); for (let t = 0; t < j.durationMs; t += 340) if (herdFrame(kind, t)) pics++ } q(pics > 20, 'the animals stand still ' + pics);
+      let p = drySettlementSite(playerCapital()); scrollMapTo(p.x, p.y); await hm.wait(300); draw(); q(mapLife.farms.length > 0, 'no farm in view grazes'); return { bad, shown, full };
+    }); expect(!town.bad.length, town.bad.slice(0, 8).join(' | '));
     // Walkers and mills keep off castles; a battle and the reduced motion setting put it all to rest, with the banners still drawn.
-    const still = await page.evaluate(async () => { const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; let seen = [], real = mapFolkDraw; window.mapFolkDraw = (g, p) => { if (mapLife.towns.some(c => Math.hypot((c.x - p.x) / c.rx, (c.y - p.y + p.h * .3) / c.ry) < .9)) seen.push(p.x + ',' + p.y) }; for (let k = 0; k < 30; k++) { mapLifeDraw(); await hm.wait(30) } window.mapFolkDraw = real; q(!seen.length, seen.length + ' walkers inside a town or castle'); return bad }); expect(!still.length, still.join(' | '));
+    const still = await page.evaluate(async () => { const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; let seen = [], real = mapFolkDraw; window.mapFolkDraw = (g, p) => { if (p.still == null && mapLife.towns.some(c => Math.hypot((c.x - p.x) / c.rx, (c.y - p.y + p.h * .3) / c.ry) < .9)) seen.push(p.x + ',' + p.y) }; for (let k = 0; k < 30; k++) { mapLifeDraw(); await hm.wait(30) } window.mapFolkDraw = real; q(!seen.length, seen.length + ' walkers inside a town or castle'); return bad }); expect(!still.length, still.join(' | '));
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const calm = await page.evaluate(async () => { let n = 0, real = mapCastleCloth; window.mapCastleCloth = (...a) => { n++; return real(...a) }; draw(); window.mapCastleCloth = real; return { on: mapLife.on, n, shown: mapLifeCanvas.style.display !== 'none' } }); expect(!calm.on && !calm.shown && calm.n > 0, 'reduced motion ' + JSON.stringify(calm)); await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.evaluate(VISUAL_BATTLE); const war = await page.evaluate(async () => { await hm.look({}); await hm.wait(200); return mapLifeAwake() }); expect(!war, 'the map moves during a battle');
-    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return r.counts.join(', ') + ' roads in use at three zooms, ' + r.ms.toFixed(2) + ' ms a frame';
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return town.shown + ' of ' + town.full + ' markets with stalls, ' + r.counts.join(', ') + ' roads in use at three zooms, ' + r.ms.toFixed(2) + ' ms a frame';
   } finally { await ctx.close() }
 });
 
@@ -6154,6 +6560,61 @@ check('province specialty screens', async () => {
     expect(!old.problems.length,old.problems.join(' | '));
   }finally{await old.ctx.close()}
   return 'five badges and shared card, working/off reason, 430/390 actual taps, live prices/health/time and hold help, separate paid Province focus, once-only Orrin badge pointer and old save';
+});
+
+check('visuals: troop heads', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false });
+  try {
+    await page.evaluate(VISUAL_BATTLE);
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; let t = await hm.look({}), w = t.rt, men = w.units.filter(u => u.kind === 'soldier'); for (let k = 0; k < 60 && !men.every(u => rt3dFor(t, u)); k++) await hm.wait(100); rtDrawFrame(t, 1);
+      q(men.every(u => rt3dFor(t, u)?.hd && rt3dFor(t, u).j.heads.length === 4), 'troops without heads: ' + men.filter(u => !rt3dFor(t, u)?.hd).map(u => rt3dId(t, u)).join(', '));
+      // Every head sits on the body, differs from the others, and is really drawn: the same man with each face gives four pictures.
+      const pic = (sheet, at, look) => { let c = document.createElement('canvas'); c.width = c.height = 220; let g = c.getContext('2d'); g.translate(110, 180); rt3dPut(g, sheet, at, 1, look); let d = g.getImageData(0, 0, 220, 220).data, h = 0, n = 0; for (let k = 0; k < d.length; k += 4) { h = (h * 31 + d[k] + d[k + 1] * 3 + d[k + 2] * 7 + d[k + 3]) >>> 0; if (d[k + 3] > 60) n++ } return { h, n } };
+      for (let u of men) { let s = rt3dFor(t, u); for (let [move, k] of [['idle', 0], ['attack', 3], ['fall', 5]]) for (let d of [0, 1, 2]) { let at = rt3dAt(s, move, k, d), f = s.j.frames[at], seen = new Set([0, 1, 2, 3].map(l => pic(s, at, l).h)); if (move === 'idle') q(seen.size === 4, s.id + ' shows ' + seen.size + ' faces'); for (let l = 0; l < 4; l++) { let h = s.j.heads[l][at]; if (h) q(h[4] - h[2] < f[4] + 14 && h[5] < f[5] + 30 && h[5] - h[3] > f[5] - f[3] - 14, s.id + ' head ' + l + ' is off its body in ' + move) } } }
+      // A face belongs to the man: the same in the next battle and after loading, nothing added to the save, and an army isn't one face.
+      let roster = S.armies.flatMap(a => regimentsOf(a)), before = JSON.stringify(roster.map(troopLook)), saved = JSON.stringify(S), mine = men.filter(u => u.side === 0); q(mine.every(u => { let m = roster.concat(S.p.flatMap(p => regimentsOf(p))).find(r => r.id === u.regimentId); return m && troopLook(m) === troopLook(u) }), 'a man has another face in battle than in the roster');
+      q(new Set(roster.map(troopLook)).size === 4, 'the armies wear ' + new Set(roster.map(troopLook)).size + ' faces'); let share = [0, 1, 2, 3].map(l => roster.filter(r => troopLook(r) === l).length / roster.length); q(Math.min(...share) > .12, 'uneven faces ' + share.map(v => v.toFixed(2))); q(new Set(mine.map(troopLook)).size > 1, 'the whole army has one face');
+      rtDrawFrame(t, 1); q(JSON.stringify(S.armies.flatMap(a => regimentsOf(a)).map(troopLook)) === before && !/"look"/.test(saved), 'faces are stored or changed'); return { bad, men: men.length, share };
+    });
+    await page.evaluate(() => { let t = S.tactical, st = rtCamState(t), m = t.rt.units.filter(u => u.side === 0); st.cam.s = (st.s0 || st.cam.s) * 1.9; st.cam.x = m.reduce((a, u) => a + u.x, 0) / m.length; st.cam.y = m.reduce((a, u) => a + u.y, 0) / m.length; rtClampCamera(t.rt, st.cam); rtDrawFrame(t, 1) }); await page.waitForTimeout(1500); await page.evaluate(() => rtDrawFrame(S.tactical, 1)); await saveShot(page, 'vis-troop-heads.png', problems);
+    expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return r.men + ' men, four faces shared ' + r.share.map(v => Math.round(v * 100) + '%').join(', ');
+  } finally { await ctx.close() }
+});
+// ---------- Rival houses over eight seeded campaigns ----------
+// These limits used to be read off one 60-season campaign. Its largest house ends anywhere from 20 to 41 provinces depending on the seed alone (v0.120.0 passed
+// on its one seed and fails on four of these eight), so the same limits are now held against the average of eight campaigns.
+check('rival campaigns on average', async () => {
+  const seeds = [13, 1013, 2013, 3013, 4013, 5013, 6013, 7013].slice(0, Number(process.env.CAMPAIGNS || 8)), runs = [];
+  const play = async seed => {
+    const { ctx, page, problems } = await openGame();
+    const res = await page.evaluate(async seed => {
+      await hm.newCampaign(0);
+      S.difficulty = 'hard'; for (let h = 1; h < NEUTRAL; h++) S.relations[h] = 'Alliance'; drawAiSeed = () => (S.turn * 7907 + seed) % 99991 + 1; render = () => {};
+      let errs = [], flips = 0, owners = S.p.map(p => p.owner), sides = 0, over25 = 0;
+      for (let k = 0; k < 60; k++) {
+        errs.push(...await hm.seasons(1));
+        S.p.forEach((p, i) => {
+          if (p.owner !== owners[i]) flips++; owners[i] = p.owner;
+          if (p.owner === 0 || (p.b?.[0] || 0) >= 2) return;
+          sides++; if (regimentsOf(p).length + defenders(i).reduce((v, a) => v + regimentCount(a), 0) > 25) over25++;
+        });
+      }
+      let leader = 0; for (let h = 1; h < NEUTRAL; h++) leader = Math.max(leader, S.p.filter(p => p.owner === h).length);
+      return { seed, flips, leader, sides, over25, errs: [...new Set(errs)].slice(0, 3) };
+    }, seed);
+    await ctx.close();
+    expect(!problems.length && !res.errs.length, `campaign ${seed}: ` + [...problems, ...res.errs].join(' | '));
+    return res;
+  };
+  for (let k = 0; k < seeds.length; k += 4) runs.push(...await Promise.all(seeds.slice(k, k + 4).map(play)));
+  const mean = f => runs.reduce((v, r) => v + f(r), 0) / runs.length, flips = mean(r => r.flips), leader = mean(r => r.leader), over = runs.reduce((v, r) => v + r.over25, 0) / Math.max(1, runs.reduce((v, r) => v + r.sides, 0));
+  const each = runs.map(r => `${r.flips}/${r.leader}/${(100 * r.over25 / r.sides).toFixed(2)}%`).join(', ');
+  // Before the conquest doctrine about 280 provinces changed hands and the largest house held about 27.
+  expect(flips >= 300, `only ${flips.toFixed(0)} provinces changed hands on average; the AI houses are not fighting (${each})`);
+  expect(leader >= 32, `the largest house holds only ${leader.toFixed(1)} provinces on average; the AI is not playing to win (${each})`);
+  expect(over < .01, `field-battle defenders went past 25 in ${(100 * over).toFixed(2)}% of province-seasons (${each})`);
+  return `${runs.length} campaigns of 60 seasons: ${flips.toFixed(0)} provinces changed hands, largest house ${leader.toFixed(1)}, defences over 25 in ${(100 * over).toFixed(2)}% (${each})`;
 });
 
 // ---------- run ----------

@@ -168,9 +168,55 @@ Original procedural game art: three compact static `models/scenery/farmstead-{gr
 ### Oil ticket 2 — decorative virtual castle props
 The three original Meshopt game-art models in `models/scenery/` are `oil-cauldron.glb` (blackened iron silhouette, weathered timber, solid stylized Flame detail, separate dark amber Oil disc, native Idle and one-second Attack visual pose), `gate-gallery.glb` (open timber platform aligned to the existing closed gate in game space), and `oil-kettle.glb` (small iron vessel, hoop and wood grip with grip-centered origin and separate Oil disc). Palette follows the existing gate, wall and brazier art. Original procedural decorative meshes only, no imported textures, skeletons, functional engineering, smoke, streams or puddles. Gameplay and the actual picture baking are separate tickets.
 
+### Gear ticket 7 - decorative defensive scenery
+Eight original static Meshopt game-art props in `models/scenery/`: `ditch-stakes{,-b}.glb`, `moat-edge{,-b}.glb`, `crossing.glb`, `crossing-half.glb`, `gate-inner-closed.glb` and `gate-inner-broken.glb`. Original procedural silhouettes only; weathered timber/cutwood, low earth lips, mossy limestone and iron match the existing wall, outer gate and oil cauldron palette. Both repeating scenery pairs share exact 2 m game-space width; crossings and inner gates match the ticket's visual scale and origin. All are static, with no skeleton, imported textures, real functional engineering, ground plate for ditch, water or snow. Game physics, rendering, water/ice and baking remain separate.
+
+
+### Gear ticket 2 — native troop model variants
+
+Seven ordinary troop GLBs (`models/troops/{swordsman,spearman,archer,cavalry,mage,axeman,maceman}.glb`) carry fourteen original decorative fantasy-game gear variants on the existing character rigs. The picture maker selects `GearA …` or `GearB …`, and hides the displaced pieces marked `NoGearA …`, `NoGearB …` or `NoGear …` as appropriate; plain mode shows the original model, weapon, and armor tiers. New gear carries no armor tier of its own. All original model animations remain required. This ticket changes native models only; no picture-sheet or gameplay changes.
+
+The troop-only checker uses the actual pre-gear source model budgets (commit 8402e7d), counting all mesh instances in all tiers and gear variants together: at most 20,000 additional triangles and 600,000 additional bytes per model. The original general character and texture limits still apply; other model groups are unchanged. It also checks visible nonempty A/B mesh geometry and the original hand-attached weapon in plain mode at each of the three tiers. Run `ONLY='troop gear models,battle figure sheets' npm run check` or `node tools/battle-art/check-model.mjs assets/battle3d/models/troops/*.glb`.
+
 ## Cheering pictures (victory scene)
 
 `CHEER=1 node tools/battle-art/bake.mjs` paints every troop, special troop and lord cheering from the front into `assets/battle3d/cheer` (the `cheer` move in `tools/battle-art/moves.js`, two directions, one small sheet a figure) and lists them as the `cheer` book in `index.js`. The game loads only the figures a victory scene shows.
 
+
+### Visual ticket 2 — six native civilian walkers
+
+`models/folk/{farmer,goodwife,pedlar,shepherd,friar,miller}.glb` are original medieval civilian figures with a straw hat and rounded hay fork, headscarf and basket, hood and travel pack, sheepskin and crook, brown habit with clasped hands, and cap with flour sack. No armor, weapons, imported visible meshes, raster textures or scene ground plate. The shared 24-joint humanoid rest hierarchy and original troop Idle (1.8667 s) and Walk (1.3333 s) timing are retained on the farmer, goodwife, pedlar and shepherd. The friar and miller retain the established slower captive Idle (2.1653 s) and Walk (1.96 s) timeline; the two load-carrying arms on the farmer and goodwife are posed to support their implements while walking. Light neutral `HouseCloth*` materials permit the existing picture maker's tint mask and quiet earth colours; other costume materials remain fixed. Meshopt compressed, each at most 12,000 triangles and 300,000 bytes inclusive. Only the new `folk` group has those limits. Original shared CC0-derived project rig attribution remains as documented above. Native source art only; Claude's living-map ticket owns the picture sheets and campaign drawing.
+
+Run `ONLY='townsfolk models,battle figure sheets' npm run check` or `node tools/battle-art/check-model.mjs assets/battle3d/models/folk/*.glb`.
+
+### Visual ticket 4 — decorative victory and wall scenery
+
+Seven original Meshopt, metre-scale Y-up models in `models/scenery/`: a ground-planted `victory-standard.glb` with pale border and twin tails, a blank swallow-tailed `wall-banner.glb`, the decorative `captured-arms.glb` heap, `war-drum.glb` and `war-horn.glb` on stands, and two fallen wall-stone clusters `rubble-1.glb` and `rubble-2.glb`. Original project wall palette and original procedural decorative meshes only, no imported assets or functional mechanisms. The standard's single seamless two-second `Idle` waves the cloth without a skeleton; all other props are static. The standard/wall cloth, captured shields/cloth and drum rim have the appropriate House tint materials; neither banner carries a painted emblem, leaving a clear field for the game's crest. Other parts retain their own palettes. Individual triangle/byte ceilings match VISUALS ticket 4 and are enforced only for these exact files. Ground-centred origin, no skeletons, no added game logic or picture sheets.
+
+Run `ONLY='victory prop models' npm run check` or `node tools/battle-art/check-model.mjs assets/battle3d/models/scenery/{victory-standard,captured-arms,war-drum,war-horn,wall-banner,rubble-1,rubble-2}.glb`.
+
+### Visual ticket 8 — market stalls and animated farm livestock
+
+Three original static Meshopt market stalls in `models/scenery/market-stall-{1,2,3}.glb`, 2.2 m wide and ground-centred Y-up: bread and cheese, pots, and cloth/wool. Worn timber counters, striped HouseCloth awnings and fixed goods, no skeleton or imported scenery. Each is limited to 6,000 triangles and 150,000 bytes; the checker applies these limits only to the three new source models.
+
+`../campaign-life/livestock.webp` and `livestock.json` are compact animated paddock delta patches from the original six `still/campaign-farms` pictures (three seasons × two views); no changes to the farm images or meshes. The new standalone source is `../../tools/battle-art/bake-livestock.py`: it runs the existing still baker in an isolated temporary directory with native farm views, then crops only the original paddock interior and feathers the edges. Run `TOOLS_PATH=<node_modules> CHROME_PATH=<chromium> LANES=1 python tools/battle-art/bake-livestock.py` from the repository root (Pillow/numpy and the existing Three.js/esbuild/Playwright renderer dependencies). The atlas, JSON and source together fit under 120 KB.
+
+Alignment: `variants[season-view].base` equals the exact six-entry original picture bounds and origin. `dest=[dx,dy,100,104]` is crop-local, view 0 at (210,140), view 1 at (232,64). Draw the original farm normally at left,top with map-space W,H. For a frame with non-null `src=[atlasX,atlasY,100,104]`, draw that source crop at `left+dx*W/pic.w, top+dy*H/pic.h, 100*W/pic.w, 104*H/pic.h`; null means no overlay. The loop is standing 1360 ms, lowering 680 ms, grazing 1360 ms, rising 680 ms (4080 ms total). The original picture origin and footprint remain unchanged. A cow lowers its head and a sheep turns and grazes, while feet and all other visible scenery remain in place. The existing game drawing/visibility rules and picture-sheet integration are separate Visual ticket 3; no runtime edits here.
+
+Run `ONLY='market and livestock models,campaign barn and livestock farms' npm run check`.
 ### Specialty ticket 2 - province landmarks
 Five original procedural decorative Meshopt models in `models/scenery/`: `province-iron.glb` (mine mouth and timber headframe), `province-farmland.glb` (tithe barn, windmill, stacked sheaves and loaded hay cart), `province-horses.glb` (round pen, three horses and stable), `province-trade.glb` (merchant hall and awnings) and `province-mountain.glb` (lookout on a rocky crag). Each is ground-centered, static, at most 8 m across and uses one neutral HouseBanner or HouseAwning material for the existing owner-mask system. No external models, textures, paid tools or skeletons. The existing still maker bakes two facings per landmark in `still/campaign-specialties.webp`, mask and metadata. Ordinary farm art is unchanged. Rendering and placement belong to Specialty ticket 3.
+
+## Townsfolk pictures (living map)
+
+`FOLK=1 node tools/battle-art/bake.mjs` paints the six civilians of `models/folk`, standing and walking in five directions, into `assets/battle3d/folk` (the `folk` book in `index.js`). `HouseCloth` takes one of six earth colours in the game.
+
+### Visual ticket 6 — four native heads per ordinary troop
+
+All seven ordinary post-gear troop GLBs now offer four complete heads at each of the existing three armor tiers: `Look0` is the exact original, and `Look1`, `Look2`, `Look3` are original alternate faces, hair and headwear. Each troop type includes a woman as an alternate; faces and silhouettes vary visibly with hair, beard, skin tone and fitted tier headgear. The original head and headwear names gain `Look0`, after `TierN` where present. New head parts follow the same original Head bone (and neck where applicable), with original body, gear, rig, armor tiers, native clips and held visual gear props preserved. No Gear node has a Look tag. For the later head/body sheet split, include all Look-tagged rigid neck and scarf meshes under the neck bone with their selected head; do not bake them into the fixed body. Mage hoods remain distinct, including pushed-back hood and wide hat alternatives.
+
+The strict source-model checker verifies a separate complete head and appropriate tier headwear for all twelve tier/look combinations per model, retains all existing gear/rig/texture checks, and counts all added geometry and bytes against the exact post-gear base 15abf6a (at most 6,000 triangles and 250,000 bytes per model). Original plain and both gear variants with Look0 were compared at all three tiers; native art proof includes large and actual 64-pixel views. This ticket changes native source models only: the picture maker's Look selection and game head-picture integration are Claude's separate Visual ticket 9.
+
+In the picture sheets every ordinary troop has one body and four heads: `<id>.webp` shows him without a head, `<id>-heads.webp` holds the heads (with `<id>-heads-house.webp` for the house's colour), and `heads[look][picture]` in the `.json` is `[x, y, width, height, anchor x, anchor y]`, or 0 where nothing of the head shows. A head is already cut where a shield, arm or horse stands in front of it, so it always goes on top of the body.
+
+Run `ONLY='troop head models,troop gear models,battle figure sheets' npm run check`.

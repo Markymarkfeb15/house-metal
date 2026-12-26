@@ -13,6 +13,14 @@ Every regiment is a persistent fighter with its own type, current/max health and
 
 For a new battle, the steward suggests a plan. Pick another plan if you wish, select individual regiments to assign their jobs, targets and fallback rules, and begin. Your army fights the plan automatically; watch at 1×, 2× or 4×, pause on key moments, or give a limited number of lord orders. Skip to end plays the same simulation faster; Take direct command is still available. The recap shows the turning point, every regiment’s result, health lost and dealt, and orders used. Master Orrin teaches this flow through six battle lessons.
 
+## Max health by troop type
+
+A plain new troop starts at the max health of his type, the one table `TROOP_HEALTH` in `index.html`: cavalry 140, macemen 125, axemen 115, swordsmen 110, spearmen 105, battle mages 95, archers 85. Buildings, horses, crystal, doctrines, house culture and territory bonuses still add their share on top, and special units multiply it.
+
+- **On the campaign** a troop at that health is one whole troop (`recruitHealth`, `weightFromHealth`, `regimentWeight`), so prices, pay, food, army strength, auto-resolve odds and what rivals raise did not change with the numbers. Healing stays 20 health a season, 40 at a castle.
+- **In battle** the same blow takes the same health off a type whatever his most is (`bpHealth`, `battleBlow`), so more health lasts longer. How hard a troop hits does not follow his type's health. To keep the frail types worth their price, archers and battle mages hit harder in real-time battles (`RT_TUNING.shotScale` by type: .85 and .9, was .7 for both).
+- **Saves** remember the table they were written with (`S.troopHealth`; none means the old 100 for everyone). When the table changes, `troopHealthMigration` moves every troop to the new numbers on load and keeps the share of his health he has left: armies, garrisons, reserves, marching troops, training, prisoners and a battle under way.
+
 ## Prisoners
 
 A soldier who is caught running, or beaten below a quarter of his health with no friend near and two enemies on him, yields (`rtYield`): he kneels, out of the fight, and whoever wins the field keeps him. A lord who falls is taken when his side loses, unless his army retreats. `S.prisoners` holds everyone, for every house; the numbers are in `PRISON`. The captor can ransom, exchange or free a lord (freeing brings a truce) and ransom, enlist, work or free troops. If the castle they are kept in falls, they go free. Outlaws keep nobody. The kneeling figure is the sheet `captive` (move `kneel` in `tools/battle-art/moves.js`).
@@ -51,13 +59,35 @@ A castle with walls (level 2 or more) can pour boiling oil (`RT_OIL` holds the b
 - Rivals buy oil when you besiege their castle or stand beside it at war. The attack card and the siege card say how much they have.
 - The same rules hold for auto-resolve.
 
+## Troop gear
+
+The Armory makes gear that changes how a troop type fights (`TROOP_GEAR` and `GEAR_STORE` on the campaign, `RT_GEAR` in battle; the plan is GEAR_AND_DEFENSES.md).
+
+- Every troop type has two pieces and carries one of them, for the whole house: tower shields or greatswords, barbed spears or long pikes, fire or bodkin arrows, war lances or horse armor, storm staffs or ward stones, throwing or great axes, breaching hammers or flanged maces.
+- The best Armory says how many types may have gear, one for each level and all seven at VI. If it is lost, the types armed last put theirs away until it is back.
+- A piece costs twice what that troop costs and is ready next season. Handing gear in is free and frees the place.
+- Rivals arm the type they have most of, one that likes to attack leaning to the first piece of a pair. The attack and defense cards say what the enemy carries. Outlaws have none.
+- Each piece shows in battle, on the march and in the victory scene (sheets `troop-<name>-a-1` to `-b-2`: a for the first piece of a pair, b for the second, then the armor tier). In the models a node called `GearA ...` or `GearB ...` shows only with its piece, and `NoGear...` parts make room for one.
+- In a mirror battle a side with one piece for three of its eight troops ends with about a tenth more health than the other.
+
+## Castle defenses
+
+- A **spiked ditch** or a **moat** along the whole front (`RT_BELT`): attackers cross slowly, stakes wound them for each metre (horses twice as much), and in the water they can't hide from arrows. Behind a moat the bank is soft, so ladders take longer to set up and are pushed over sooner. A ram or a siege tower stops at the edge until its crew has filled a crossing, sooner with troops beside it; then everyone can use it. In snow the moat is frozen and stops nobody.
+- A **second gate** takes the place of the first when that falls or is opened from the inside, nearly as strong, and gives the attackers a little more time.
+- Built on the settlement screen (`CASTLE_WORKS`), one at a time and not during a siege: the ditch 180 G and one season (castle level 2), the moat 450 G and two seasons (level 3, 330 G in place of a ditch), the second gate 320 G and two seasons (level 3). Finished works stay when the castle changes hands. Rivals order one when they hold 1,100 G, at most every six seasons, at a castle on a hostile border first; between rivals the works count as a small factor for the defenders.
+- The pictures come from the models `ditch-stakes`, `moat-edge`, `crossing` and `gate-inner-*` (still sheet `field-belt`); the second gate is painted into the wall's face once the first has fallen.
+- In sixty mixed sieges of a level 3 castle the attackers won 39 without them, 31 against a ditch and 26 against a moat.
+
 ## Castle walls, victory scene, living map and minimap
 
 From Mark's pick of 25 Dec 2026, "I like all of those" (plan in VISUALS.md). These change only what is drawn: no rule, save or battle result depends on them.
 
 - **Castle walls** stand 4.1 m tall in a real-time siege (`RT_WALL`), with a stone or timber face, a shadow, the owner's banners and a flag over each gate. A gate cracks at 66% health, breaks open at 33% and falls in rubble when it goes. The face is painted once and again only when a gate's stage changes. Ladders, siege towers and the oil use the same height.
 - **Victory scene**: a won battle, siege or auto-resolved attack opens its report with your lord and up to twelve of the troops who lived, cheering at dusk under your banner on that land (`victoryShow`). A defeat keeps the plain report. The cheering pictures are in `assets/battle3d/cheer` and are downloaded only when a scene needs them.
+- **Four faces for each ordinary troop** (visual tickets 6 and 9): the picture maker photographs the body once and each head by itself (`<id>-heads.webp`), cut where a shield or arm is in front of it, and the game lays one head over the body (`rt3dPut`). Which one comes from the man's number in the roster (`troopLook`), so he keeps his face for the whole campaign and nothing is added to the save. Every type has a woman among its four.
 - **Living map**: from 170% zoom, townsfolk and shepherds walk the roads, flocks and gulls fly, banners wave, mills turn and chimneys smoke, on a layer of its own above the map (`#mapLifeCanvas`, 18 pictures a second). It rests during battles, behind any window, while your fingers move the map, after two quiet minutes, on a hidden page and when the phone asks for less motion. **Living map: On/Off** in the map options turns it off and is remembered on that device.
+- **Markets and animals** (ChatGPT's models from visual tickets 2, 4 and 8): from 500% zoom a town or castle with a Market Square has one stall for each level, three at most, on dry ground clear of roads, borders and landmarks (`marketPlaces`), with people at it; the cattle and sheep of the painted farms graze. Nothing on the living layer covers a specialty's badge.
+- **Props**: the house's great standard, a heap of the beaten side's shields, a drum and a horn stand in the victory scene (`still/victory`); banners of cloth and heaps of rubble are at the castle walls (`still/siege-rubble`). Until a picture has loaded the game paints a simple one.
 - **Battle minimap**: a small painting of the real field, made once per battle, with gold dots for you and red for the enemy.
 
 ## Campaign land
@@ -98,7 +128,7 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - real-time setup: real-time battles are on for new and loaded games with nothing set; the map options' Classic grid battles choice puts new battles back on the grid (kept for one release), a grid battle already in progress finishes on the grid after a reload, and the world RNG is seeded and repeatable. Checks written for the grid open with Classic grid battles chosen.
 - soldier stats: every regiment is one soldier with Strength, Speed, Skill and Defense by type and a level from his experience; levels replace the old veteran bonus in battle damage, a level 5 swordsman out-hits, out-lasts and out-duels a level 1, and the battle result names soldiers who level up
 - soldier armor: the highest completed Armory supplies every soldier of its own house immediately, affects battle damage and appears in the soldier card; Grand Arsenal still stacks.
-- soldier economy: a level 10 swordsman beats one recruit and loses to five; at most 25 a side take the field however many come; over a seeded 60-season Hard campaign every rival army stays within its lord's limit, every garrison and outlaw camp within its limit, and field-battle defenders go past 25 in under 1% of province-seasons
+- soldier economy: a level 10 swordsman beats one recruit and loses to five; at most 25 a side take the field however many come; over a seeded 60-season Hard campaign every rival army stays within its lord's limit, every garrison and outlaw camp within its limit
 - real-time world: with the setting on, a battle's soldiers and lords become one unit each on a 100 by 75 metre field with their own stats and level, facing the enemy; building it twice gives the same world, 600 engine ticks repeat exactly, world and back leaves every soldier unchanged, and the world survives a reload
 - real-time walking: 20 soldiers ordered across a field with a wood reach their places within 2 m without overlapping more than 0.3 m or walking through trees, a group move keeps its shape, forest, mud and road change speed, a river is crossed at the ford, 6 soldiers sent at one enemy surround him on at least three sides and extra soldiers take his neighbours, hold stops a walker, and two runs with the same seed match exactly
 - real-time fighting: in twenty seeded pairs the stronger army wins about as often in real time as on the grid (within 3), 4 spearmen beat 3 knights, 3 knights beat 4 archers, a level 5 swordsman beats a level 1 in most duels, 10 against 10 lasts 45 to 120 seconds, flank, rear and charge follow angle and run distance, a soldier breaks and runs when his friend falls, and the same battle played twice matches exactly
@@ -134,6 +164,9 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - battle goals: how often each is chosen, holding the bridge for both sides, a rescue with your own captured lord, breaking out, the report, and runners making for the edge they came from
 - climbing the walls: ladders and siege towers for both sides, pushing them down, opening a gate from the inside, orders to go inside, and a battle saved in the middle of a climb;
 - boiling oil: the store and its orders, rivals, a cauldron over each gate with its warning, hot ground, kettles on ladders, dry siege towers, a tap to pour, a battle saved while it tips, and what is used is gone afterwards;
+- troop gear: orders, places and prices, rivals, the warning before a battle, each of the fourteen pieces on its own, and a whole battle with all of them, saved in the middle
+- castle defenses: where ditch and moat lie, what the stakes cost, a ram that waits for its crossing, ice, the second gate, and whole sieges for you and against you
+- castle works: castle defense upgrade orders, level gates, gold and seasonal costs, siege pause, capture persistence, rival priority and cooldown, and battle forecast/defense factors.
 - siege works: campaign ladder and siege tower orders, abstract gold prices, forest discount, seasonal completion, queue limits, siege casualties and rival defense forecasts; old sieges load with empty works.
 - battle figure sheets: every one of the 60 lords has a sheet with 115 pictures (standing, walking, attacking, hit, falling, in five directions), each inside its sheet and under 700 KB; the index matches the files; every new 3D model follows the spec
 - ladder and siege tower models: six original decorative 3D scene props validate the two ladder poses, animated tower and wreck, repeatable wall walks with and without an interior stair, and their own size/triangle limits
@@ -159,6 +192,8 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - battle plan roles: a 'take' job becomes the planner's assault on that square, a reserve waits in place until its round and then takes its plan's job, fallback rules pull a regiment back (once in the log) and 'hold to the last' never does, and the lord commands
 - recruiting and pay by regiment: three orders (including a Stables bonus) produce three full-health regiments, legacy queued orders still train, rival orders use the same helpers, and wounds reduce upkeep and rations in proportion to current regiment health
 - lord regiment cap and whole-regiment movement: limits follow Leadership and officer rank; assignment, reserves, and queued transfers retain each regiment’s identity, health and XP.
+- max health by troop type: seven different numbers, shown on the recruit cards, same pay and food as before for a whole troop, rivals too; a blow takes the same health whatever the most is; the troop rows keep text clear of the portrait at 360, 393 and 430 wide and show whole health; an old save with a real-time battle under way, a troop in training and a prisoner moves to the new numbers once and keeps wounds, lords and pay
+- drag troops between garrison and army: real touches on a 393-wide phone; holding a troop or pulling him sideways picks him up, a swipe still scrolls, the page follows at the edges, a full army shows its notice, and the mouse, Assign and Return work
 - regiment seasonal healing: supplied friendly field and stationed regiments heal 20 HP (40 at castles), capped at max health; no healing while besieged, hostile or unsupplied; destroyed IDs stay gone, and defeated player and rival lords with no survivors get one half-health house regiment.
 - army strength from regiments: 40 army-power comparisons across a seeded 20-season campaign have a mean deviation at most 1% and individual deviation at most 5% from the pooled reference; verify exact individual XP strength and most-wounded-first auto-resolve and garrison losses.
 - regiment auto-resolve entry points: campaign capture creates new local defenders, and field auto-resolve preserves surviving regiment IDs while removing the weakest regiment.
@@ -190,6 +225,7 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - the rival houses spend all their gold, fight to conquer, and stop sparing weak houses or a small player (except on Easy)
 - ending a season no longer waits for the landscape to be repainted
 - a long AI campaign safety check plays 60 seasons and reloads the late-game save
+- rival campaigns on average: over eight seeded 60-season Hard campaigns at least 300 provinces change hands, the largest house ends with at least 32, and field-battle defenders go past 25 in under 1% of province-seasons. One campaign alone swings from 20 to 41 provinces by chance, so the limits are held against the average
 - the AI rerolls its dice each season on Normal and Hard (reloading changes its moves) and stays predictable on Easy
 - the research tree: prerequisites, two projects with Grand council, every tech's effect, and AI houses researching on their own
 - Arcane studies makes your battle mages 25% stronger and faster to train, and leaves enemy mages alone
@@ -214,3 +250,5 @@ The full suite takes several minutes and ends with "All checks passed" or a list
 - Trade wagons: markets dispatch gold-bearing wagons along friendly roads to the capital; guard, locate or raid them from the campaign map and track arrivals in the treasury.
 
 - Battle goals: upright zoom-independent signs, compact objective meters, edge navigation and one-time Orrin lessons make new battle mechanics readable on phones.
+
+- Gear screen: at any friendly completed Armory, make, change, or hand in one house-wide gear choice per troop type. The troop cards name active gear; Master Orrin explains the first completed Armory. Run `ONLY='gear screen' npm run check`.
