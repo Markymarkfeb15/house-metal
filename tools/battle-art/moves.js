@@ -125,6 +125,12 @@ export function battleRig(root,{weapon,style='slash',two=false}={}){
    let off=P().set(0,-p.drop*height,p.push*height).applyQuaternion(root.getWorldQuaternion(Q())),pinv=hips.parent.getWorldQuaternion(Q()).invert();hips.position.copy(hip0).add(off.applyQuaternion(pinv).divideScalar(scale||1));
    root.updateMatrixWorld(true);finish(p,T,move==='fallBack')}}}
 
+// Under a long robe the trousers and knees only poke through the cloth, so they are left out. The shirt between belt and shoulders stays, in the robe's own cloth.
+export function robe(o){let part=m=>m.name+' '+(m.parent?.name||''),long=null;o.traverse(m=>{if(m.isMesh&&/garments/i.test(part(m))&&/robe/i.test(m.material?.name||''))long=m});
+ o.traverse(m=>{if(!m.isMesh)return;if(/trousers|kneecap|boot_cuff|boot_wrap/i.test(m.name.replace(/ /g,'_'))){m.visible=false;return}if(!/garments/i.test(part(m))||!/undershirt/i.test(m.material?.name||''))return;
+  let g=m.geometry,I=g.attributes.skinIndex,W=g.attributes.skinWeight;if(!I||!m.skeleton){m.visible=false;return}let get=['getX','getY','getZ','getW'],leg=i=>{let w=0;for(let f of get)if(/Leg|Foot|Toe/.test(m.skeleton.bones[I[f](i)]?.name||''))w+=W[f](i);return w>.3},ix=g.index?Array.from(g.index.array):Array.from({length:g.attributes.position.count},(_,i)=>i),keep=[];for(let i=0;i<ix.length;i+=3)if(!leg(ix[i])&&!leg(ix[i+1])&&!leg(ix[i+2]))keep.push(ix[i],ix[i+1],ix[i+2]);
+  if(!keep.length){m.visible=false;return}m.geometry=g.clone();m.geometry.setIndex(keep);if(long)m.material=long.material})}
+
 // Troop gear: GearA and GearB parts show with their own piece only; NoGear parts make room for one. fig.gear is 'a', 'b' or nothing.
 // Four heads for each ordinary troop: the parts named Look0 to Look3 (after the tier, where there is one). One is shown at a time; asked again it switches.
 export function showLook(o,k=0){let some=false;o.traverse(n=>{let m=lookOf(n);if(!m)return;some=true;if(!n.userData.tucked){n.userData.tucked=true;tuckHair(n)}});if(some){o.userData.look=k;dress(o)}return some}
