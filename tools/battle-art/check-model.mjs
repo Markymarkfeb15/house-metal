@@ -4,12 +4,110 @@
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';
 export const BONES=['Hips','Spine02','Spine01','Spine','neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightUpLeg','RightLeg','RightFoot','RightToeBase'];
 const LIMIT={bytes:2.5*1024*1024,riderBytes:4*1024*1024,triangles:90000,riderTriangles:140000,texture:1024};
+// Visual ticket 4: seven decorative castle/victory scenery models, all strict per-file ceilings.
+export const VICTORY_PROP_LIMITS=Object.freeze({
+ 'victory-standard':[9000,250000], 'captured-arms':[14000,350000],
+ 'war-drum':[5000,120000], 'war-horn':[4000,100000],
+ 'wall-banner':[2500,80000], 'rubble-1':[4000,120000], 'rubble-2':[4000,120000]
+});
+// Gear ticket 2: measured from the seven unchanged ordinary models at 8402e7d.
+// Each budget includes every mesh instance in all three tiers and both new outfits.
+export const GEAR_BASE=Object.freeze({
+ swordsman:[375472,38044,'Arming sword polished blade'],
+ spearman:[379264,38964,'Spear broad silver leaf'],
+ archer:[459720,31968,'Bow game prop'],
+ cavalry:[827364,82486,'Mounted lance silver blade'],
+ mage:[380564,25312,'Mage visual staff shaft'],
+ axeman:[463648,35272,'Broad bearded axe head'],
+ maceman:[511964,38976,'Mace steel core']
+});
+export function checkTroopGear(j,name,bytes,tri){
+ const base=GEAR_BASE[name];if(!base)return [];
+ let bad=[],nodes=j.nodes||[],roots=j.scenes?.[j.scene??0]?.nodes||[];
+ if(bytes>base[0]+600000)bad.push('gear file adds '+(bytes-base[0])+' bytes (limit 600000)');
+ if(tri>base[1]+20000)bad.push('gear adds '+(tri-base[1])+' triangles (limit 20000)');
+ // Match the actual picture maker: a hidden ancestor also hides all its children.
+ const tag=n=>/^(No)?Gear([AB])?(?![a-z])/.exec(n||'');
+ function visible(gear,tier){
+  const result=[];function walk(i,on,hand,piece,visited){
+   if(visited.has(i)||!nodes[i])return;let n=nodes[i],m=tag(n.name),t=/^Tier(\d)/.exec(n.name||'');
+   if(t)on=on&&Number(t[1])===tier;
+   if(m){let chosen=!!gear&&(!m[2]||m[2]===gear);on=on&&(m[1]?!chosen:chosen);if(!m[1])piece=m[2]||''}
+   if(n.name==='RightHand')hand=true;
+   if(n.mesh!=null&&on&&j.meshes?.[n.mesh]?.primitives?.some(p=>j.accessors?.[p.indices??p.attributes?.POSITION]?.count>=3))result.push({n,hand,piece});
+   const next=new Set(visited);next.add(i);for(let k of n.children||[])walk(k,on,hand,piece,next);
+  }for(let i of roots)walk(i,true,false,'',new Set());return result;
+ }
+ const hasWeapon=items=>items.some(({n,hand})=>hand&&(n.name||'').replace(/^NoGear[AB]? /,'')===base[2]);
+ for(let tier of [0,1,2]){
+  let plain=visible(null,tier),a=visible('A',tier),b=visible('B',tier);
+  if(!hasWeapon(plain))bad.push('plain tier '+tier+' must retain the original weapon on RightHand');
+  if(!a.some(x=>x.piece==='A'))bad.push('tier '+tier+' has no visible GearA mesh');
+  if(!b.some(x=>x.piece==='B'))bad.push('tier '+tier+' has no visible GearB mesh');
+  if(plain.some(x=>x.piece)||a.some(x=>x.piece==='B')||b.some(x=>x.piece==='A'))bad.push('gear visibility overlaps in tier '+tier);
+ }
+ return bad;
+}
+// Visual ticket 6: added head variants measured from the exact post-gear source models.
+// These are separate limits; the existing rig, tier, texture and gear checks still apply.
+export const HEAD_BASE=Object.freeze({
+ swordsman:[422628,40762,'Generic sculpted head'],
+ spearman:[396756,39232,'Generic sculpted head'],
+ archer:[577128,38372,'head'],
+ cavalry:[1160220,95624,'Generic sculpted head'],
+ mage:[498284,30508,'head'],
+ axeman:[532204,37104,'Original stylized anatomical cranial sculpt'],
+ maceman:[580340,41148,'Original stylized anatomical cranial sculpt']
+});
+export function checkTroopHeads(j,name,bytes,tri){
+ const base=HEAD_BASE[name];if(!base)return [];
+ let bad=[],nodes=j.nodes||[],roots=j.scenes?.[j.scene??0]?.nodes||[],parents=new Map(nodes.flatMap((o,i)=>(o.children||[]).map(c=>[c,i])));
+ if(bytes>base[0]+250000)bad.push('head variants add '+(bytes-base[0])+' bytes (limit 250000)');
+ if(tri>base[1]+6000)bad.push('head variants add '+(tri-base[1])+' triangles (limit 6000)');
+ const mark=n=>/^(?:Tier([012]) )?Look([0123])(?: |$)/.exec(n||'');
+ const beneath=(i,bone)=>{let seen=new Set();while(parents.has(i)&&!seen.has(i)){seen.add(i);i=parents.get(i);if(nodes[i]?.name===bone)return true}return false};
+ let used=new Set(),visit=i=>{if(used.has(i)||!nodes[i])return;used.add(i);for(let k of nodes[i].children||[])visit(k)};for(let i of roots)visit(i);
+ let meshes=[];
+ for(let [i,n] of nodes.entries()){
+  let label=n.name||'',m=mark(label),isHead=beneath(i,'Head'),isNeck=beneath(i,'neck');
+  if(/^(?:No)?Gear[AB]?(?![a-z])/.test(label)&&/\bLook[0-3]\b/.test(label))bad.push('gear cannot carry a Look tag: '+label);
+  if(/\bLook[0-9]\b/.test(label)&&!m)bad.push('invalid Look tag order: '+label);
+  if(n.mesh==null)continue;
+  if(isHead&&!m)bad.push('untagged Head mesh: '+label);
+  if(!m)continue;
+  if(!isHead&&!isNeck)bad.push('Look mesh must follow the shared Head or neck: '+label);
+  if(!used.has(i)||!j.meshes?.[n.mesh]?.primitives?.some(p=>j.accessors?.[p.indices??p.attributes?.POSITION]?.count>=3)){bad.push('empty or unreachable Look mesh: '+label);continue}
+  meshes.push({tier:m[1]==null?null:+m[1],look:+m[2],label:label.slice(m[0].length),head:isHead,mesh:n.mesh});
+ }
+ // Require the complete core, and visible headwear in every tier and look; original mage
+ // hood and archer cloth hood span their tiers just as they did before gear.
+ const cores=new Set();
+ for(let look=0;look<4;look++)for(let tier=0;tier<3;tier++){
+  let visible=meshes.filter(m=>m.look===look&&(m.tier==null||m.tier===tier)&&m.head);
+  let core=visible.find(m=>m.tier==null&&(look===0?m.label.trim()===base[2]:/\b(?:face|complete sculpted head)\b/i.test(m.label)&&!/^.*(?:headwear|helmet|hood|hat)/i.test(m.label)));
+  if(!core)bad.push('Tier'+tier+' Look'+look+' lacks a complete head core');else if(tier===0)cores.add(core.mesh);
+  let hat=visible.some(m=>m.tier===tier)||look===0&&(name==='archer'||name==='mage')&&visible.some(m=>m.tier==null&&/hood/i.test(m.label));
+  if(!hat)bad.push('Tier'+tier+' Look'+look+' lacks headwear');
+ }
+ if(cores.size!==4)bad.push('the four looks must have distinct complete head meshes');
+ return bad;
+}
 function imageSize(b){if(b.toString('latin1',1,4)==='PNG')return [b.readUInt32BE(16),b.readUInt32BE(20)];
  if(b.toString('latin1',8,12)==='WEBP'){let k=b.toString('latin1',12,16);if(k==='VP8X')return [1+b.readUIntLE(24,3),1+b.readUIntLE(27,3)];if(k==='VP8 ')return [b.readUInt16LE(26)&16383,b.readUInt16LE(28)&16383];if(k==='VP8L'){let v=b.readUInt32LE(21);return [1+(v&16383),1+(v>>14&16383)]}}
  if(b[0]===255&&b[1]===216)for(let i=2;i<b.length-9;){if(b[i]!==255){i++;continue}let m=b[i+1];if(m>=192&&m<=207&&![196,200,204].includes(m))return [b.readUInt16BE(i+7),b.readUInt16BE(i+5)];i+=2+b.readUInt16BE(i+2)}return null}
 export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{return ['the file cannot be read']}
  if(b.length<20||b.toString('latin1',0,4)!=='glTF')return ['this is not a .glb file'];let n=b.readUInt32LE(12),j;try{j=JSON.parse(b.toString('utf8',20,20+n))}catch{return ['the .glb header is damaged']}let bin=b.subarray(20+n+8);
  let group=path.basename(path.dirname(file)),name=path.basename(file,'.glb');
+ if(group==='scenery'&&/^province-(iron|farmland|horses|trade|mountain)$/.test(name)){
+  if(j.skins?.length||j.animations?.length)bad.push('province landmarks must be static, with no skeleton');
+  let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
+  let tri=(j.meshes||[]).reduce((a,m,i)=>a+(used.get(i)||0)*m.primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0),0);
+  if(!tri||tri>14000)bad.push('province landmark triangles: '+tri+' (limit 14000)');
+  if(b.length>350000)bad.push('province landmark bytes: '+b.length+' (limit 350000)');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('province landmarks must use Meshopt');
+  if(!(j.materials||[]).some(m=>/^House(?:Banner|Awning)/.test(m.name||'')))bad.push('province landmark needs a neutral owner-tint banner or awning');
+  return bad;
+ }
  if(group==='scenery'&&['torch','torch-hand','brazier','dropped-arms'].includes(name)){
   if(j.skins?.length||j.animations?.length)bad.push('this prop must be static, with no skeleton or animation');
   let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
@@ -18,6 +116,15 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   if(b.length>300000)bad.push('prop bytes: '+b.length+' (limit 300000)');
   if(name==='dropped-arms'){if(!(j.materials||[]).some(m=>m.name==='HouseShield'))bad.push('dropped shield needs HouseShield')}
   else if(!(j.materials||[]).some(m=>m.name==='Flame'&&m.emissiveFactor?.some(v=>v>0)))bad.push('the flame needs an emissive material named Flame');
+  return bad;
+ }
+ if(group==='scenery'&&/^(ditch-stakes(?:-b)?|moat-edge(?:-b)?|crossing(?:-half)?|gate-inner-(?:closed|broken))$/.test(name)){
+  const ditch=name.startsWith('ditch'),moat=name.startsWith('moat'),crossing=name.startsWith('crossing'),maxTri=ditch?6000:moat?3000:crossing?8000:15000,maxB=ditch?200000:moat?120000:crossing?250000:400000;
+  if(j.skins?.length||j.animations?.length)bad.push('defense scenery must be static, with no skeleton');
+  let used=new Map();for(let node of j.nodes||[])if(node.mesh!=null)used.set(node.mesh,(used.get(node.mesh)||0)+1);
+  let tri=(j.meshes||[]).reduce((a,m,i)=>a+(used.get(i)||0)*m.primitives.reduce((v,p)=>v+j.accessors[p.indices??p.attributes.POSITION].count/3,0),0);
+  if(!tri||tri>maxTri)bad.push('defense scenery triangles: '+tri+' (limit '+maxTri+')');if(b.length>maxB)bad.push('defense scenery bytes: '+b.length+' (limit '+maxB+')');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('defense scenery must use Meshopt');
   return bad;
  }
  if(group==='scenery'&&['oil-cauldron','gate-gallery','oil-kettle'].includes(name)){
@@ -54,6 +161,38 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   for(const im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('siege scenery texture exceeds '+LIMIT.texture+' px')}
   return bad;
  }
+ if(group==='scenery'&&Object.hasOwn(VICTORY_PROP_LIMITS,name)){
+  const [maxTri,maxBytes]=VICTORY_PROP_LIMITS[name],animated=name==='victory-standard',nodes=j.nodes||[],clips=j.animations||[],materials=j.materials||[];
+  if(j.skins?.length)bad.push('victory scenery must have no skeleton');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('victory scenery must use Meshopt');
+  let tri=nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  if(!tri||tri>maxTri)bad.push('victory prop triangles: '+tri+' (limit '+maxTri+')');
+  if(b.length>maxBytes)bad.push('victory prop bytes: '+b.length+' (limit '+maxBytes+')');
+  if(animated){
+   if(clips.length!==1||clips[0]?.name!=='Idle')bad.push('the standard needs exactly one Idle cloth animation');
+   const clip=clips.find(a=>a.name==='Idle');if(clip){
+    let time=Math.max(...clip.samplers.map(s=>j.accessors[s.input].max?.[0]??0));
+    if(Math.abs(time-2)>.001||!clip.channels?.length)bad.push('standard Idle must animate for two seconds');
+   }
+  }else if(clips.length)bad.push('this victory prop must be static');
+  let painted=materials.filter(m=>/^House/.test(m.name||'')&&nodes.some(n=>n.mesh!=null&&j.meshes[n.mesh].primitives.some(p=>materials[p.material]===m)));
+  let expected=name==='captured-arms'?[/^HouseEnamel/,/^HouseCloth/]:name==='war-drum'?[/^HouseRim/]:name==='victory-standard'||name==='wall-banner'?[/^HouseCloth/]:[];
+  if(expected.some(t=>!painted.some(m=>t.test(m.name)))||painted.some(m=>!expected.some(t=>t.test(m.name))))bad.push('victory prop has missing or unexpected house-tint materials');
+  for(const im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('victory prop texture exceeds '+LIMIT.texture+' px')}
+  return bad;
+ }
+ // Visual ticket 8: three source market miniatures, not baked into the game in this ticket.
+ if(group==='scenery'&&/^market-stall-[123]$/.test(name)){
+  if(j.skins?.length||j.animations?.length)bad.push('market stalls must be static with no skeleton');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('market stalls must use Meshopt');
+  let nodes=j.nodes||[],mats=j.materials||[],tri=nodes.reduce((n,o)=>n+(o.mesh==null?0:j.meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  if(!tri||tri>6000)bad.push('market triangles: '+tri+' (limit 6000)');
+  if(b.length>150000)bad.push('market bytes: '+b.length+' (limit 150000)');
+  let painted=mats.filter(m=>/^House/.test(m.name||'')&&nodes.some(n=>n.mesh!=null&&j.meshes[n.mesh].primitives.some(p=>mats[p.material]===m)));
+  if(!painted.length||painted.some(m=>!/^HouseCloth/.test(m.name||'')))bad.push('market stalls need a visible HouseCloth awning tint, not other tinted parts');
+  for(const im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('market texture exceeds '+LIMIT.texture+' px')}
+  return bad;
+ }
  if(group==='scenery'){if(j.skins?.length&&!['catapult','ram','scorpion'].includes(name))bad.push('scenery has a skeleton; it should be plain meshes');if(b.length>LIMIT.bytes)bad.push('the file is '+(b.length/1048576).toFixed(1)+' MB (limit 2.5)');return bad}
  // Ticket 14 architecture is static, not a character: enforce its own limits and required groups.
  if(group==='castles'){
@@ -81,6 +220,24 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
  if(b.length>maxB*tiers)bad.push('the file is '+(b.length/1048576).toFixed(1)+' MB (limit '+(maxB*tiers/1048576).toFixed(1)+')');
  for(let im of j.images||[]){if(im.uri){bad.push('a texture is outside the file: '+im.uri.slice(0,40));continue}let v=j.bufferViews[im.bufferView],s=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(s&&Math.max(...s)>LIMIT.texture)bad.push('the texture '+(im.name||'')+' is '+s.join(' by ')+' (limit '+LIMIT.texture+')')}
  if(group==='troops'){if(!(j.materials||[]).some(m=>/^House/.test(m.name||'')))bad.push('no material name starts with House, so it cannot take house colours');if(!captive)for(let k of [0,1,2])if(!(j.nodes||[]).some(o=>new RegExp('^Tier'+k).test(o.name||'')))bad.push('no node name starts with Tier'+k+', so that armor tier shows nothing')}
+ // Visual ticket 2: civilian scenery shares the ordinary humanoid rig and exact two movement clips.
+ // Only this folder has the small civilian budgets; every existing model group keeps its limits.
+ if(group==='folk'){
+  if(!['farmer','goodwife','pedlar','shepherd','friar','miller'].includes(name))bad.push('folk filename is not one of the six town walkers');
+  if(!tri||tri>12000)bad.push('folk triangles: '+tri+' (limit 12000)');
+  if(b.length>300000)bad.push('folk bytes: '+b.length+' (limit 300000)');
+  if(joints.size!==24||(j.skins||[]).some(s=>s.joints.length!==24))bad.push('folk need the shared 24-joint humanoid rig');
+  if(clips.length!==2||!['Idle','Walk'].every(c=>clips.includes(c)))bad.push('folk need exactly Idle and Walk');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('folk must use Meshopt');
+  const mats=(j.materials||[]).filter(m=>/^House/.test(m.name||''));
+  let cloth=mats.filter(m=>/^HouseCloth/.test(m.name||'')&&(j.nodes||[]).some(n=>n.mesh!=null&&j.meshes[n.mesh].primitives.some(p=>j.materials[p.material]===m)));
+  if(!cloth.length||cloth.length!==mats.length)bad.push('folk need visible neutral HouseCloth, not house armor or other tint targets');
+  for(let m of cloth){let rgb=(m.pbrMetallicRoughness?.baseColorFactor||[1,1,1]).slice(0,3);// Neutral undyed linen may be a lightly warm beige (linear RGB), not just gray.
+   if(Math.max(...rgb)-Math.min(...rgb)>.25||Math.min(...rgb)<.25)bad.push('HouseCloth must be light neutral cloth');}
+  if((j.nodes||[]).some(n=>n.mesh!=null&&(/^(?:Tier|Gear|NoGear|Weapon)/i.test(n.name||'')||/\b(?:sword|shield|helmet|armor|armour|dagger|spear|mace|warhammer|scabbard|breastplate|pauldron|gauntlet)\b/i.test(n.name||''))))bad.push('folk must not carry arms or wear armor');
+ }
+ if(group==='troops')bad.push(...checkTroopGear(j,name,b.length,tri));
+ if(group==='troops')bad.push(...checkTroopHeads(j,name,b.length,tri));
  if(captive){
   if(!(j.materials||[]).some(m=>/^HouseCloth/.test(m.name||'')))bad.push('the coat needs HouseCloth');
   if((j.nodes||[]).some(n=>/^Tier|weapon|shield/i.test(n.name||'')&&n.mesh!=null))bad.push('a captive must not have armor tiers, a weapon or shield');
