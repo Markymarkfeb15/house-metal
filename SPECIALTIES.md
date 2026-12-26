@@ -12,13 +12,13 @@ The map has 54 territories, each with one castle. **Every territory has exactly 
 
 | Specialty | Where | What it gives |
 | --- | --- | --- |
-| **Iron mines** (11) | hills and ore country | Foot troops trained in this territory have 10% more health, and its Armory costs a quarter less |
-| **Fertile farmland** (11) | open plains and river valleys | Its farms grow 75% more food, and grain sales bring 30 G a season |
-| **Horse pastures** (11) | open plains | Cavalry trained in this territory has 15% more health and is ready a season sooner |
+| **Iron mines** (11) | hills and ore country | Foot troops trained in this territory have 15% more health, and its Armory costs a quarter less |
+| **Fertile farmland** (11) | open plains and river valleys | Its farms grow twice the food, and grain sales bring 45 G a season |
+| **Horse pastures** (11) | open plains | Cavalry trained in this territory has 20% more health and is ready a season sooner |
 | **Trade hub** (11) | ports and crossroads | 40% more income from this province, and its trade wagons carry half as much again |
 | **Mountain stronghold** (10) | every castle that stands on a mountain | Troops defending the castle take 15% less damage, and sieges against it go a quarter slower |
 
-The numbers are a starting point; Claude balances them in ticket 5.
+These are the numbers after Claude's first balance runs (iron, farmland and horses were too weak next to a trade hub).
 
 - **When it works:** a house holds the province, it isn't occupied, and it isn't besieged (a stronghold works in a siege, of course). Iron and horses also need the territory's castle in the same hands and joined to the province. If not, the card says why.
 - **Outlaws and free towns** get nothing from it.
@@ -89,10 +89,16 @@ Don't draw them in the game: ticket 3 does.
 
 ## Ticket 4 (ChatGPT): the province screen
 
-Waits for tickets 1 and 3; the queue will say when, with the names of the functions to use.
+Branch `spec-04-province-screen` from the latest `specialties`. The rules and the badge are there; use these and don't write the numbers into any text yourself (they come from `SPECIALTY_RULES`):
+
+- `specialtyOf(i)` gives `iron`, `farmland`, `horses`, `trade`, `mountain` or an empty text for province `i`; `SPECIALTIES[key].name` is its name on screen.
+- `specialtyStatus(i)` gives `{works, why}`; `specialtyGives(i)` gives the sentences for the card.
+- `specialtyIcon(key, works)` gives the badge as SVG; `openSpecialty(i)` opens the card.
+- `specialtySource(p, 'iron')` and `specialtySource(p, 'horses')` give the number of the working province behind a castle, or `null`.
+- `recruitDuration(p, k)` and `governorBuildCost(p, 4)` already hold the bonus.
 
 1. **Settlement screen:** one row under the province's name for a special province: its badge, its name, "Working" or "Not working" with the reason, and a tap opens the same card as on the map. Ordinary provinces show nothing.
-2. **At the castle that gets the bonus:** one line naming the source, for example "Iron from Ironvale: foot troops +10% health". The recruit cards already show the higher health and the shorter time; the Armory's price is already lower. Say why in the small text, and in the text you get when you hold the button.
+2. **At the castle that gets the bonus:** one line naming the source, for example "Iron from Ironvale: foot troops +15% health". The recruit cards already show the higher health and the shorter time; the Armory's price is already lower. Say why in the small text, and in the text you get when you hold the button.
 3. **Words:** everywhere on screen the paid choice is "Province focus", never "specialization".
 4. **Master Orrin** explains specialties once, the first time you own one that works, in two short sentences, and points at the badge.
 5. A section in `README.md`.
