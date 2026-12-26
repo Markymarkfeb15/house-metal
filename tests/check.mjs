@@ -5550,11 +5550,11 @@ check('named troop armor models',async()=>{
   expect(checkTroopVet(j,name,base.bytes+220001,tri,bin).bad.some(x=>x.includes('bytes')),name+' accepts excess rank bytes');
   expect(checkTroopVet(j,name,b.length,base.tri+6001,bin).bad.some(x=>x.includes('triangles')),name+' accepts excess rank triangles');
   const corrupt=Buffer.from(bin);corrupt[0]^=1;expect(checkTroopVet(j,name,b.length,tri,corrupt).bad.some(x=>x.includes('changed original')),name+' accepts changed original compressed bytes');
-  if(['swordsman','spearman','archer'].includes(name)){
-   changed=structuredClone(j);changed.nodes.find(n=>/^Tier2 Look3 Vet helmet /.test(n.name||'')).name='Tier2 Look3 Ornament';
+  if(['swordsman','spearman','archer','cavalry','axeman','maceman','mage'].includes(name)){
+   changed=structuredClone(j);changed.nodes.find(n=>/^Tier2 Look3 Vet (?:helmet|circlet) /.test(n.name||'')).name='Tier2 Look3 Ornament';
    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier2 Look3 Vet needs fitted')),name+' accepts a missing named helmet');
-   changed=structuredClone(j);changed.nodes.find(n=>/^GearB Vet /.test(n.name||'')).name='GearB Ornament';
-   expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('GearB Vet needs a finer virtual weapon')),name+' accepts a missing named great sword');
+   changed=structuredClone(j);let gearTag=name==='cavalry'?'GearA':'GearB';changed.nodes.find(n=>(n.name||'').startsWith(gearTag+' Vet ')).name=gearTag+' Ornament';
+   expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes(gearTag+' Vet needs a finer virtual weapon')),name+' accepts a missing named gear variant');
    changed=structuredClone(j);changed.nodes.find(n=>/^Tier0 Vet gilded bracer/.test(n.name||'')).name='Tier0 Vet gilded pauldron';
    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('ordinary shoulders')),name+' accepts gilded shoulders');
   }
