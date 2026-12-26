@@ -194,8 +194,102 @@ export const SPECIAL_VET_BASE=Object.freeze({
  "vein":{"bytes":422912,"tri":27658,"counts":{"nodes":114,"meshes":85,"materials":22,"accessors":382,"bufferViews":269},"bin":273820,"buffer":273818,"jsonHash":"1f23d0257cc9e658726e34e24194963ee3e3a356aedc3d9d093947896cd63558","binHash":"988d601903cd75037755d951e48cd286b2f0e53a2c8c240f4d9a5063c44dc3a6"},
  "wolf":{"bytes":655740,"tri":60574,"counts":{"nodes":94,"meshes":65,"materials":32,"accessors":407,"bufferViews":258},"bin":507632,"buffer":507632,"jsonHash":"c5630691aad6075cd795e18c276a068b671de2dd282d228528e90a0b526d0790","binHash":"ae463fa455f032d840e119026fa3af5c515cd5a595f7c40e98b17adab0eb40f6"},
 });
+// Rank ticket 10c: each fixed-colour unit retains its exact previously approved
+// non-shoulder overlays and uses reachable, class-specific head and visual prop additions.
+const REFINED_SPECIAL=Object.freeze({
+ "metal":{
+  "retained":"bc1e02638ead18a7b828e8b30162d079b2daed9183985a1207953149827cfc2d",
+  "head":6,
+  "weapon":4,
+  "dual":false
+ },
+ "crimson":{
+  "retained":"04935b836f6f6804d108e4cefc5580c37456b3a2345174483718bdb62c552f5a",
+  "head":8,
+  "weapon":2,
+  "dual":false
+ },
+ "raven":{
+  "retained":"dbed681a815f85823b0fecb28fbbc3a1c7f49cd7af9774cb1e65dd38cc72129e",
+  "head":5,
+  "weapon":3,
+  "dual":false
+ },
+ "frost":{
+  "retained":"491063cd649fd3f9dc2e53a74d61d999b6986f6dd7b0d3ba2986aeb2a9392e15",
+  "head":5,
+  "weapon":3,
+  "dual":false
+ },
+ "thorn":{
+  "retained":"a53d788e9992e54783cb529c9d9622d645a96813b445ad1fb42ecf80e645f1c6",
+  "head":2,
+  "weapon":3,
+  "dual":false
+ },
+ "sun":{
+  "retained":"3a42ce685ad9a527a6a128b1846c0dd235bda327fbcb600503e67968effbcc25",
+  "head":8,
+  "weapon":3,
+  "dual":false
+ },
+ "dragon":{
+  "retained":"644d362aa2163755ec98cf207b5f31d894c903737b5316b9a7ecd19e61645e0e",
+  "head":4,
+  "weapon":4,
+  "dual":false
+ },
+ "moon":{
+  "retained":"00a4e3407303e182db028ad206058e7df29bb6c3a76f3f57f0ec6034e82abf55",
+  "head":4,
+  "weapon":4,
+  "dual":false
+ },
+ "wolf":{
+  "retained":"e8d7ee23c44fbe6c7076d5c1458ea459a206e6479eb6e325d93fe81e03cd49b1",
+  "head":2,
+  "weapon":6,
+  "dual":true
+ },
+ "crown":{
+  "retained":"869a4a2d1de52b7136b643d2a706f2f46b988d0505ff9dac037b25c222a1b50a",
+  "head":9,
+  "weapon":4,
+  "dual":false
+ },
+ "stone":{
+  "retained":"8b80355a1cdf048c104270d5ea842a56943e76bed4ef809e74d1e114445713b3",
+  "head":1,
+  "weapon":1,
+  "dual":false
+ },
+ "char":{
+  "retained":"5571a5ba34d97e52a43700a5f65170b50b956a7869f82430f32454df121ef4f4",
+  "head":1,
+  "weapon":1,
+  "dual":false
+ },
+ "ashborne":{
+  "retained":"86341c3e087971aaf6474d616cd10af3f7d868043ec770ee11424075b46d1838",
+  "head":1,
+  "weapon":2,
+  "dual":true
+ },
+ "vein":{
+  "retained":"877bf9c4319efe366388113d6b31ae2c31fb8d868e481b2dd882ad48c92a990e",
+  "head":1,
+  "weapon":1,
+  "dual":false
+ },
+ "shade":{
+  "retained":"07967ea72b99a880e2455d5d7b29f708c30a2652a45772c39436a925ba092b6d",
+  "head":1,
+  "weapon":2,
+  "dual":true
+ }
+});
 export function checkSpecialVet(j,name,bytes,tri,bin){
- const base=SPECIAL_VET_BASE[name],nodes=j.nodes||[];
+ const base=SPECIAL_VET_BASE[name],refined=REFINED_SPECIAL[name],nodes=j.nodes||[];
  if(!base)return [];
  const bad=[],hash=b=>createHash('sha256').update(b).digest('hex'),count=base.counts.nodes,original=JSON.parse(JSON.stringify(j)),added=nodes.filter(n=>/^Vet /.test(n.name||''));
  if(!added.length)bad.push('named house unit armor missing all Vet parts');
@@ -213,15 +307,30 @@ export function checkSpecialVet(j,name,bytes,tri,bin){
   let n=nodes[i],m=/^Vet (.+)$/.exec(n.name||'');
   if(!m||!reachable.has(i))bad.push('every added house armor node must be a reachable Vet part: '+n.name);
   if(!m)continue;
-  let at=i,anc=new Set();while(parents.has(at)&&!anc.has(at)){anc.add(at);at=parents.get(at);if(nodes[at]?.name==='Head')bad.push('named armor cannot attach to the head: '+n.name)}
+  let at=i,anc=new Set(),ancestry=[];while(parents.has(at)&&!anc.has(at)){anc.add(at);at=parents.get(at);ancestry.push(nodes[at]?.name)}
+  const helmet=/^helmet /.test(m[1]),weapon=/^weapon /.test(m[1]);
+  if(helmet?!ancestry.includes('Head'):ancestry.includes('Head'))bad.push('named helmet must attach to Head; other parts cannot: '+n.name);
+  if(weapon&&!ancestry.includes('RightHand')&&!(refined?.dual&&ancestry.includes('LeftHand')))bad.push('named virtual prop must follow original hand bone: '+n.name);
   if(n.mesh==null)continue;
   if(n.mesh<base.counts.meshes)bad.push('named armor cannot relabel an original mesh: '+n.name);
   const ps=j.meshes?.[n.mesh]?.primitives||[],t=ps.reduce((v,p)=>v+(j.accessors[p.indices??p.attributes?.POSITION]?.count||0)/3,0);newTri+=t;
-  if(!t)bad.push('empty named armor part: '+n.name);seen.push({label:m[1],ps});
+  if(!t)bad.push('empty named armor part: '+n.name);seen.push({label:m[1],ps,ancestry});
  }
  if(added.length!==nodes.length-count||newTri!==tri-base.tri)bad.push('named house unit armor growth must consist entirely of new Vet meshes');
  const has=re=>seen.some(x=>re.test(x.label));
- if(!has(/pauldron|shoulder|mantle/i))bad.push('Vet needs gilded shoulders or mantle');
+ if(has(/pauldron|shoulder|mantle/i))bad.push('named house unit must retain original shoulders and mantle');
+ if(refined){
+  const head=seen.filter(x=>/^helmet /.test(x.label)),weapon=seen.filter(x=>/^weapon /.test(x.label)),gold=x=>x.flatMap(y=>y.ps).some(p=>/gold|gilt/i.test(j.materials[p.material]?.name||''));
+  if(head.length!==refined.head||!gold(head))bad.push('Vet needs exact finer helmet or hood with gold trim');
+  if(weapon.length!==refined.weapon||!gold(weapon))bad.push('Vet needs exact finer decorative weapon with gold trim');
+  if(refined.dual&&(!weapon.some(x=>x.ancestry.includes('RightHand'))||!weapon.some(x=>x.ancestry.includes('LeftHand'))))bad.push('Vet dual weapon must cover both original hand props');
+  const retained=createHash('sha256'),append=o=>retained.update(JSON.stringify(o));
+  for(const [i,n] of nodes.entries())if(/^Vet /.test(n.name||'')&&!/^Vet (?:helmet|weapon) /.test(n.name)&&!/pauldron|shoulder|mantle/i.test(n.name)){
+   const {mesh,...part}=n;append([part,nodes[parents.get(i)]?.name]);
+   for(const p of j.meshes[mesh]?.primitives||[]){append([p.mode,j.materials[p.material]]);for(const [k,a] of Object.entries({...p.attributes,indices:p.indices})){const {bufferView,...acc}=j.accessors[a],v=j.bufferViews[bufferView];append([k,acc]);retained.update(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));}}
+  }
+  if(retained.digest('hex')!==refined.retained)bad.push(name+' changed retained fixed-colour cape, collar, laurel, bracers, buckle or saddle fringe');
+ }
  if(!has(/collar|gorget/i))bad.push('Vet needs gilded collar');
  if(!has(/laurel/i))bad.push('Vet needs chest laurel');
  if(!has(/bracer/i)||!has(/buckle/i))bad.push('Vet needs gilded bracers and buckle');

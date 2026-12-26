@@ -5589,6 +5589,12 @@ check('named house unit armor models',async()=>{
   expect(checkSpecialVet(j,name,base.bytes+150001,tri,bin).some(x=>x.includes('bytes')),name+' accepts excess bytes');
   expect(checkSpecialVet(j,name,b.length,base.tri+4001,bin).some(x=>x.includes('triangles')),name+' accepts excess triangles');
   const corrupt=Buffer.from(bin);corrupt[0]^=1;expect(checkSpecialVet(j,name,b.length,tri,corrupt).some(x=>x.includes('changed original')),name+' accepts changed original compressed bytes');
+  changed=structuredClone(j);changed.nodes.find(n=>/^Vet helmet /.test(n.name||'')).name='Vet decoration';
+  expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('exact finer helmet')),name+' accepts missing named head overlay');
+  changed=structuredClone(j);changed.nodes.find(n=>/^Vet weapon /.test(n.name||'')).name='Vet decoration';
+  expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('exact finer decorative weapon')),name+' accepts missing named prop overlay');
+  changed=structuredClone(j);changed.nodes.find(n=>/^Vet gilded bracer /.test(n.name||'')).name='Vet gilded shoulder';
+  expect(checkSpecialVet(changed,name,b.length,tri,bin).some(x=>x.includes('original shoulders')),name+' accepts old gilded shoulders');
   rows.push(name+' +'+(b.length-base.bytes)+' B / +'+(tri-base.tri)+' tris');
  }
  return rows.join(', ')+'; exact original fixed-colour data and negative controls';
