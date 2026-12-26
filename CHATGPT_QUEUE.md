@@ -9,14 +9,19 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: WAITING
+## Status: READY
 
-All seven of ChatGPT's feature tickets are in main as v0.117.0. There is nothing to start until Mark picks the next ideas. This file will say READY with the exact job then.
+One job: **oil ticket 2** (models for boiling oil). It needs nothing else first.
+
+> Open BOILING_OIL.md on main of Markymarkfeb15/house-metal and do oil ticket 2.
+
+Branch from `boiling-oil`, open the pull request into `boiling-oil`, then comment on pull request 59.
 
 ---
 
 ## Done
 
+- Dec 25: new plan "Boiling oil" (BOILING_OIL.md), from Mark's pick that evening. Oil ticket 2 is READY. Claude builds the rules meanwhile.
 - Dec 25: feature ticket 9 (PR 151, goal signs and lessons) and the farm art (PR 150, barns, cattle and sheep) merged into `new-features`. Claude changed two small things: farms keep off the small roads, and one check now expects "Your troops remember losing". Everything is in main as v0.117.0 (PR 152, merged on Mark's word).
 - Dec 25: feature tickets 7 (PR 147, trade wagons), 10 (PR 148, ladder and siege tower models) and 12 (PR 149, building them during a siege) merged into `new-features` with no change needed. The siege tower is baked and rolls to the wall in battle; ladders are drawn by the game so that they can be carried, raised and pushed over. v0.116.2.
 - Dec 25: feature ticket 5 (PR 146, weather on the campaign screens) merged into `new-features` with no change needed. Ticket 11 (ladders and siege towers in battle) is built and uses `t.ladders` and `t.siegeTowers` from ticket 12.
