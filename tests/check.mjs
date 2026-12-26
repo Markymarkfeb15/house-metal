@@ -5564,6 +5564,9 @@ check('named troop armor models',async()=>{
    if(name==='axeman'||name==='maceman'){
     changed=structuredClone(j);changed.nodes.find(n=>n.name==='Tier0 Look0 Vet fitted rear mail neck curtain').name='Tier0 Look0 Ornament';
     expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier0 Look0 Vet needs fitted')),name+' accepts a missing named mail curtain');
+    changed=structuredClone(j);const curtain=changed.nodes.find(n=>n.name==='Tier0 Look0 Vet fitted rear mail neck curtain');
+    for(const p of changed.meshes[curtain.mesh].primitives)p.material=changed.materials.findIndex(m=>m.name==='Vet engraved steel recess');
+    expect(checkTroopVet(changed,name,b.length,tri,bin).bad.some(x=>x.includes('Tier0 Look0 Vet needs fitted')),name+' accepts an incorrect dark mail curtain material');
    }
   }
   rows.push(name+' +'+(b.length-base.bytes)+' B / +'+(tri-base.tri)+' tris');
