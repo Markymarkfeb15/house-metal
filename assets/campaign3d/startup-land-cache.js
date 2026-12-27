@@ -18,7 +18,7 @@ function overviewLandOpen(){if(overviewLandDB)return overviewLandDB;overviewLand
 function overviewLandCodeKey(){if(overviewLandCodeHash)return overviewLandCodeHash;try{if(typeof indexedDB==='undefined'||!globalThis.crypto?.subtle)return null;let source=document.currentScript?.textContent;if(!source||source.length>6*1024*1024||!overviewLandHelperFingerprint)return null;
  // Include the loaded helper's actual executable function text, too. This prevents
  // same-version stale cache hits even if a helper is changed without updating its URL.
- let helper=[overviewLandSize,overviewLandSignature,overviewLandDigest,overviewLandOpen,overviewLandCodeKey,overviewLandKey,overviewLandGet,overviewLandCanvas,overviewLandRecord,overviewLandRead,overviewLandBlob,overviewLandPut,overviewLandIdle,overviewLandPaint,scheduleOverviewLandWrite,finishStartupMap].map(f=>Function.prototype.toString.call(f)).join('\n');
+ let helper=[overviewLandSize,overviewLandSignature,overviewLandDigest,overviewLandOpen,overviewLandCodeKey,overviewLandKey,overviewLandGet,overviewLandCanvas,overviewLandRecord,overviewLandRead,overviewLandWarmPair,overviewLandBlob,overviewLandPut,overviewLandIdle,overviewLandPaint,scheduleOverviewLandWrite,finishStartupMap].map(f=>Function.prototype.toString.call(f)).join('\n');
  overviewLandCodeHash=overviewLandDigest(overviewLandHelperFingerprint+';'+helper+';'+source).catch(()=>null);return overviewLandCodeHash}catch(e){return null}}
 async function overviewLandKey(signature){let code=await overviewLandCodeKey();return code&&signature?overviewLandDigest(code+';'+signature):null}
 function overviewLandGet(db){return new Promise(resolve=>{try{let r=db.transaction('art','readonly').objectStore('art').get('overview');r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>resolve(null)}catch(e){resolve(null)}})}
@@ -47,9 +47,28 @@ function scheduleOverviewLandWrite(hidden=false){if(startupOverview||S.tactical|
  if(hidden||document.hidden){once();return}
  // Wait for the changed season's visible frame, then make one layer at a time in idle.
  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(overviewLandWrite!==once)return;if(typeof requestIdleCallback==='function')requestIdleCallback(once,{timeout:3000});else setTimeout(once,300)}))}
+// A verified warm row can be decoding right at the ordinary 600ms deadline.
+ // Starting the synchronous terrain fallback at that instant can block the
+ // bitmap callbacks themselves. Give only that validated warm record a short
+ // asynchronous idle grace (never more than an additional 450ms). Missing or
+ // invalid rows still take the existing immediate cold path. A real interaction
+ // or hidden page cancels the wait so input does not pay the extra grace.
+function overviewLandWarmPair(decoding){return new Promise(resolve=>{
+ let settled=false,first=null,minimum=null,cap=null,idle=null;
+ const eligible=()=>startupOverview&&mapZoom===1&&!document.hidden;
+ const input=()=>finish(null),hidden=()=>{if(document.hidden)finish(null)};
+ const finish=pair=>{if(settled)return;settled=true;for(let id of [first,minimum,cap])if(id!==null)clearTimeout(id);if(idle!==null&&typeof cancelIdleCallback==='function')cancelIdleCallback(idle);for(let name of ['pointerdown','touchstart','wheel','keydown'])window.removeEventListener(name,input,true);document.removeEventListener('visibilitychange',hidden);resolve(pair&&eligible()?pair:null)};
+ if(!eligible()){finish(null);return}
+ for(let name of ['pointerdown','touchstart','wheel','keydown'])window.addEventListener(name,input,{capture:true,passive:true});document.addEventListener('visibilitychange',hidden);
+ decoding.then(finish,()=>finish(null));
+ first=setTimeout(()=>{if(!eligible()){finish(null);return}
+  minimum=setTimeout(()=>{if(!eligible()){finish(null);return}if(typeof requestIdleCallback==='function')idle=requestIdleCallback(()=>finish(null),{timeout:300});else finish(null)},120);
+  cap=setTimeout(()=>finish(null),450)
+ },600)
+})}
 function finishStartupMap(signature,reading){if(signature!==overviewLandSignature()){signature=overviewLandSignature();reading=overviewLandRecord(signature)}
  // Start decoding a matching record as soon as its read completes, in parallel with
  // the first overview presentation, rather than waiting two more animation frames.
  let decoding=reading.then(overviewLandRead);
- requestAnimationFrame(()=>requestAnimationFrame(async()=>{let wait=ms=>new Promise(resolve=>setTimeout(()=>resolve(null),ms));let record=await Promise.race([reading,wait(300)]),pair=record?await Promise.race([decoding,wait(600)]):null;if(!startupOverview)return;let valid=mapZoom===1&&pair&&pair.signature===overviewLandSignature()&&pair.under.width===c.width&&pair.under.height===c.height;startupOverview=false;if(valid){let geo=mapGeoKey(),k=landKeys();landUnder={key:k.under,geo,canvas:pair.under};landOver={key:k.over,geo,canvas:pair.over};overviewLandHit=true;overviewLandAttempted=pair.signature;overviewLandSaved=true}mapFrameCache=null;draw();scheduleOverviewLandWrite()}))}
+ requestAnimationFrame(()=>requestAnimationFrame(async()=>{let wait=ms=>new Promise(resolve=>setTimeout(()=>resolve(null),ms));let record=await Promise.race([reading,wait(300)]),pair=record?await overviewLandWarmPair(decoding):null;if(!startupOverview)return;let valid=mapZoom===1&&pair&&pair.signature===overviewLandSignature()&&pair.under.width===c.width&&pair.under.height===c.height;startupOverview=false;if(valid){let geo=mapGeoKey(),k=landKeys();landUnder={key:k.under,geo,canvas:pair.under};landOver={key:k.over,geo,canvas:pair.over};overviewLandHit=true;overviewLandAttempted=pair.signature;overviewLandSaved=true}mapFrameCache=null;draw();scheduleOverviewLandWrite()}))}
 

@@ -1,0 +1,45 @@
+{
+  "reference": "Independently measured pre-speed native road and scenery algorithms with the approved distinct castle-campus geography and 15% smaller swept civic reservations, not the optimized output.",
+  "referenceCommit": "9b5a0fca7b8ccdb20f44d8749128e76e92e1c956",
+  "referenceTree": "b4fb6925a792dec1401baa771b329d2efca39693",
+  "referencePlanSHA256": "39b802d40b862095324ae2ddfaa9ee9650b06a7127a449d0fe82cd05e8f0744a",
+  "referenceHarnessSHA256": "9ef8882825e8689a9586ceb0453f95d3b66938133259c1911a017831e32f2ed4",
+  "historicalFixtureSHA256": "87ff51f55e45d35b3e49f984124bee49314e14d304de5ce7698ff015f269125e",
+  "cases": {
+    "new": {
+      "road": "a30245d7b475baa5eba054f992dd52bde5e8dccb6ff11bdf72f5b56cfb27b732",
+      "sites": "653f6e8030d717498b8e67d503244535d4d00e3a9bb3fd4f778ae23c8489fd0b",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.104.29-house0.json.gz": {
+      "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
+      "sites": "7d5143faa25add556bfdbe81659cd6ef826d1c192e961fac5930dc15adc0cc14",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.104.29-house12.json.gz": {
+      "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
+      "sites": "7d5143faa25add556bfdbe81659cd6ef826d1c192e961fac5930dc15adc0cc14",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.104.30-house13.json.gz": {
+      "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
+      "sites": "7d5143faa25add556bfdbe81659cd6ef826d1c192e961fac5930dc15adc0cc14",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.104.34-house0.json.gz": {
+      "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
+      "sites": "7d5143faa25add556bfdbe81659cd6ef826d1c192e961fac5930dc15adc0cc14",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.104.34-house14.json.gz": {
+      "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
+      "sites": "7d5143faa25add556bfdbe81659cd6ef826d1c192e961fac5930dc15adc0cc14",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.114.0-layout7-house0.json.gz": {
+      "road": "a30245d7b475baa5eba054f992dd52bde5e8dccb6ff11bdf72f5b56cfb27b732",
+      "sites": "653f6e8030d717498b8e67d503244535d4d00e3a9bb3fd4f778ae23c8489fd0b",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    }
+  }
+}

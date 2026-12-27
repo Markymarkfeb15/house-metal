@@ -180,6 +180,9 @@ function drawHmTracks(){if(mapZoom<2.6)return;ctx.save();ctx.lineCap='round';ctx
 const HM_CRAG={seats:{Bluecross:1},w:598,h:690,ox:23,oy:38.12,ppu:13,pics:{}};
 function hmCragSeat(i){return hmLandNew&&!!HM_CRAG.seats[S.p[i]?.name]&&S.p[i].terrain==='mountain'}
 function hmCragPic(cold){let k=cold?'crag-castle-snow':'crag-castle',q=HM_CRAG.pics[k];if(!q){q=HM_CRAG.pics[k]={im:new Image,ready:false};q.im.onload=()=>{q.ready=true;if(typeof hmPaperScene!=='undefined'&&hmPaperScene)hmPaperScene.art=-1;if(!S.tactical)queueMapDraw()};q.im.src='./assets/campaign3d/'+k+'.webp'}return q.ready?q.im:null}
+// Its roads meet at the gate and go round the rock.
+function hmCragGate(i){let c=drySettlementSite(i);return {x:c.x-1,y:c.y+3.4}}
+globalThis.hmDistrictRoadBoxes=(halls=>i=>{if(!hmCragSeat(i))return halls(i);let c=drySettlementSite(i);return [{l:c.x-16,r:c.x+16,t:c.y-31,b:c.y+1.6}]})(hmDistrictRoadBoxes);
 function drawHmCrag(i,site,z){let im=hmCragPic(landscapeSeason()===3||climateAt(i)==='tundra');if(!im)return false;let q=HM_CRAG,k=.95*Math.pow(z/.30,.55),x=site.x,y=site.y-3*k;ctx.save();ctx.translate(x,y);ctx.scale(k,k);
  let g;ctx.save();ctx.translate(9,-3);ctx.scale(20,9);g=ctx.createRadialGradient(0,0,.1,0,0,1);g.addColorStop(0,'#1c2c3466');g.addColorStop(.6,'#1c2c342e');g.addColorStop(1,'#1c2c3400');ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
  ctx.imageSmoothingQuality='high';ctx.drawImage(im,-q.ox,-q.oy,q.w/q.ppu,q.h/q.ppu);ctx.restore();return true}

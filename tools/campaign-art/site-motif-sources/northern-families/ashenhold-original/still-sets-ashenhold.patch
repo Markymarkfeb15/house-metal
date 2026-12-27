@@ -1,0 +1,13 @@
+diff --git a/tools/battle-art/still-sets.mjs b/tools/battle-art/still-sets.mjs
+index 9618fce..4275f26 100644
+--- a/tools/battle-art/still-sets.mjs
++++ b/tools/battle-art/still-sets.mjs
+@@ -51,6 +51,8 @@ export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f))
+  for(let h of HOUSES){let kinds=['stables-long','magetower-rooftop'].filter(kind=>have('scenery/civic-hall-'+h+'-'+kind+'.glb'));if(!kinds.length)continue;
+   sets.push({id:'castle-campaign-civic-special-'+h,width:768,ppm:24,rich:1.28,expose:.84,files:kinds.map(kind=>({id:'civic-hall-'+h+'-'+kind,file:DIR+'scenery/civic-hall-'+h+'-'+kind+'.glb',views:Array.from({length:6},(_,i)=>[-24,66].map((turn,r)=>({name:kind+'-'+(i+1)+'-'+r,civicTier:i+1,turn}))).flat()}))})
+  }
++ // Castle-local native civic motif: location-fixed house-material geometry, six independent completed tiers.
++ {let site='ashenhold',kinds=['armory','stables','magetower','barracks'].filter(k=>have('scenery/civic-hall-site-'+site+'-'+k+'.glb'));if(kinds.length)sets.push({id:'castle-campaign-civic-site-'+site+'-halls',width:768,ppm:24,rich:1.28,expose:.84,files:kinds.map(kind=>({id:'civic-hall-site-'+site+'-'+kind,file:DIR+'scenery/civic-hall-site-'+site+'-'+kind+'.glb',views:Array.from({length:6},(_,i)=>[-24,66].map((turn,r)=>({name:kind+'-'+(i+1)+'-'+r,civicTier:i+1,turn}))).flat()}))})}
+  // The hall of each castle again, larger, for the courtyard of a siege.
+  for(let h of HOUSES){let f='castles/castle-'+h+'.glb';if(have(f))sets.push({id:'keep-'+h,ppm:46,rich:1.28,expose:.84,files:[{id:'keep-'+h,file:DIR+f,views:[{name:'1',stage:1,turn:-24}]}]})}
+  for(let s of TOWN_STYLES){let files=[1,2,3].filter(k=>have('castles/town-'+s+'-'+k+'.glb')).map(k=>({id:'town-'+s+'-'+k,file:DIR+'castles/town-'+s+'-'+k+'.glb',views:[{name:String(k),turn:-24}]}));if(files.length)sets.push({id:'town-'+s,ppm:13,rich:1.28,expose:.9,files})}
