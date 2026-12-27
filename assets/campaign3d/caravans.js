@@ -2,6 +2,9 @@
 // The pictures (caravans-stand.webp, caravans-walk.webp) show both in 24 directions from the map's own angle, made by tools/campaign-art/caravans.c.
 // Looks only: routes, gold, raids and taps are the trade wagon rules in index.html. Mapped here: S.wagons, wagonMotion (who moved this season), wagonHits (taps).
 const CARAVAN={dir:'./assets/campaign3d/caravans-',from:1.8,wagon:3,cart:2,gap:7.9,stride:1.55,cadence:2.1,pace:95,kept:140},caravanSheets={},caravanPics=new Map();
+let caravanLosses=0;
+// A phone short of memory can empty pictures behind the game's back. They are quick to make again, so they are, whenever the map has lost any or you come back to it.
+document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)caravanPics.clear()});
 let caravanLines={geo:null,map:new Map()};
 // The ground the caravans take up: the townsfolk step aside there.
 let caravanRoom=[],caravanStill=[];
@@ -33,7 +36,7 @@ function caravanPlain(g,p){if(p.kind!=='wagon')return;g.save();g.translate(p.x,p
 function caravanCoin(g,p){if(p.owner!==0||p.alpha<.5)return;let u=MAPW/Math.max(1,c.clientWidth),r=Math.min(6,3.9+mapZoom*.16)*u,x=p.x,y=p.y-(p.top||3*p.m)-r*.9;g.save();g.fillStyle='#2a2116';g.beginPath();g.arc(x,y,r*1.16,0,6.3);g.fill();g.fillStyle='#b8862b';g.beginPath();g.arc(x,y,r,0,6.3);g.fill();g.fillStyle='#f0cd68';g.beginPath();g.arc(x-r*.05,y-r*.07,r*.86,0,6.3);g.fill();g.fillStyle='#5b431c';g.font='bold '+r*1.35+'px Georgia';g.textAlign='center';g.textBaseline='middle';g.fillText('G',x,y+r*.06);g.restore()}
 function caravanShow(g,list,more){let room=list.map(p=>({x:p.x,y:p.y-p.m*.6,rx:p.m*(p.kind==='wagon'?4.6:3.2),ry:p.m*(p.kind==='wagon'?3.6:2.8)}));caravanRoom=more?caravanStill.concat(room):caravanStill=room;list.sort((a,b)=>a.y-b.y);for(let p of list)caravanPaint(g,p);for(let p of list)if(p.kind==='wagon')caravanCoin(g,p)}
 // With the map's other figures. A caravan that moved this season is handed to the living layer, which rolls it along its road without painting the map again.
-function drawWagons(){wagonHits=[];if(mapZoom<CARAVAN.from||startupOverview){wagonMotion.clear();return}let m=caravanMetre(),list=[];if(wagonMotion.size)caravanSheet('walk');
+function drawWagons(){wagonHits=[];if(caravanLosses!==hmPictureLosses){caravanLosses=hmPictureLosses;caravanPics.clear()}if(mapZoom<CARAVAN.from||startupOverview){wagonMotion.clear();return}let m=caravanMetre(),list=[];if(wagonMotion.size)caravanSheet('walk');
  for(let w of S.wagons||[]){let i=wagonProvince(w),move=wagonMotion.get(w.id);if(!visible(i)||!inView(i)&&!move?.path.some(inView)){wagonMotion.delete(w.id);continue}let rest=caravanRest(w.path,w.at,m),hit={id:w.id,x:0,y:0};
   if(move){let trip=mapFigureStill()?null:caravanTrip(w,move,rest,m);if(!trip)wagonMotion.delete(w.id);else if(mapLife.on){(mapLife.wagons||=[]).push({w,move,hit});let q=caravanPose(trip.line,trip.d,CARAVAN.wagon*m);hit.x=q.x;hit.y=q.y;wagonHits.push(hit);continue}else if(!document.querySelector('dialog[open]')){move.started??=performance.now();if(performance.now()-move.started>=trip.ms)wagonMotion.delete(w.id);else{let parts=caravanParts(w,trip.line,trip.d,m,true,{step:trip.step});Object.assign(hit,{x:parts[0].x,y:parts[0].y});wagonHits.push(hit);list.push(...parts.filter(wagonClear));continue}}}
   if(!rest)continue;let parts=caravanParts(w,rest.line,rest.d,m,rest.both);Object.assign(hit,{x:parts[0].x,y:parts[0].y});wagonHits.push(hit);list.push(...parts)}
