@@ -9923,7 +9923,7 @@ function campaignCastleArt(p,province){let house=CASTLE_STILL[actualHouseId(p.ow
 const EXPANDED_DISTRICT_PLAN_FINGERPRINT="d13aedbb7dfed1840ebe18e3774843cfed781ae9fcec789851c450dc8ede7725";
 const DISTRICT_REFLOW_FINGERPRINT="0d8c42613343728e43d8bc6bda07451290a880c36cad0a58331e4b94222f2443";
 const WORLD_EXPANSION_FINGERPRINT="ed10d39274bc54e927139b5263a95158618300f1af54611f09b0356f76414c8a";
-const CIVIC_ART_FINGERPRINT="a9150900e2d88ecb7b03cce9c1bc58b0d1b27065e124cd0ed48e7717eab6ecfb"; // exact external civic helpers and native sheets for the disposable startup cache
+const CIVIC_ART_FINGERPRINT="2310318bf28f559e72c576782e0e4bc8ded897eb6afadeae7bdd95e86df8f6c4"; // exact external civic helpers and native sheets for the disposable startup cache
 function castleStill(g,p,province,detail){let art=campaignCastleArt(p,province),{base,variant,stage,tint,k}=art,id=variant,pic=stillPic(id,stage,tint);if(!pic){id=base;pic=stillPic(base,stage,tint)}if(!pic)return false;
  // Preserve the original ground reservation even if an ornamental roof changes
  // the cropped sprite's silhouette. The old metadata is always available.
