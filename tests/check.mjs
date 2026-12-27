@@ -8191,6 +8191,22 @@ check('speed: road and scenery geometry',async()=>{
 // Ticket 4: the entire campaign save stays identical, including save revision
 // and timestamps (the same deterministic clock is used in both controls).
 // CLARITY.md C1 (v0.128.0). The player's own news first, nothing lost, other houses folded away.
+// Mark, 27 Dec 2026: "Why can't Reuben get across the water?" A part-used movement bar must look part-used, and a refused crossing says why.
+check('lord crossing the water', async () => {
+  const {ctx,page,problems}=await openGame({},{mobile:true});
+  try{for(const mp of [1.75,2]){
+    const at=await page.evaluate(async mp=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());await hm.newCampaign(0);if(advisorState().on)toggleAdvisor();
+      let o=S.p.findIndex((q,i)=>neighbors(i).some(j=>seaCrossing(i,j))),g=neighbors(o).find(j=>seaCrossing(o,j)),R=S.armies.find(a=>a.owner===0&&a.regiments.length),E=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.outlawHost);
+      S.p[o].owner=0;S.p[g].owner=E.owner;for(let a of S.armies)if(a!==R&&a!==E&&(a.loc===o||a.loc===g))a.loc=E.loc;R.loc=o;E.loc=g;R.attachedTo=E.attachedTo=null;delete R.pos;delete E.pos;R.mp=mp;R.supply=100;R.morale=90;
+      mapSelectArmy(R.id);let bars=[0,1].map(j=>mpBar(R,j)),block=armyMovementBlock(R,g);showMovementBlock(R,g,block);if(!block)fieldAttack(E.id);await hm.wait(300);let n=document.getElementById('movementNotice'),r=n.getBoundingClientRect();
+      return {bars,block,cost:moveCost(o,g,R),shown:!n.hidden&&r.width>0&&r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight,text:n.innerText,attack:document.getElementById('fieldPrompt').open}},mp);
+    expect(at.cost===2,'a crossing costs '+at.cost);
+    if(mp<2){expect(at.bars.join()==='1,0.75','the bars of a lord with 1.75 are '+at.bars);expect(at.block?.code==='mp'&&at.shown&&/requires 2 MP; 1.75 MP remains/.test(at.text)&&/whole season/.test(at.text),'the reason is not shown: '+at.text);expect(!at.attack,'an attack opened without the movement for it')}
+    else{expect(at.bars.join()==='1,1','full movement does not fill the bars');expect(!at.block&&!at.shown&&at.attack,'the attack across the water does not open '+JSON.stringify(at))}}
+  expect(!problems.length,problems.join(' | '));return 'a part-used bar shows it, the reason is on screen, and with full movement the attack opens';
+  }finally{await ctx.close()}
+});
+
 check('season report', async()=>{
  const {ctx,page,problems}=await openGame();try{
   await page.setViewportSize({width:430,height:873});
