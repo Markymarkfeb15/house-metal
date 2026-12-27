@@ -335,3 +335,6 @@ The full suite takes several minutes and ends with "All checks passed" or a list
 - Battle goals: upright zoom-independent signs, compact objective meters, edge navigation and one-time Orrin lessons make new battle mechanics readable on phones.
 
 - Gear screen: at any friendly completed Armory, make, change, or hand in one house-wide gear choice per troop type. The troop cards name active gear; Master Orrin explains the first completed Armory. Run `ONLY='gear screen' npm run check`.
+
+### Settlement management (Clarity C3)
+Province management separates construction, recruitment, defenses and land information into sticky Build, Recruit, Defend and Land tabs. The part stays selected while browsing provinces; a fresh castle opens Build. Recruit cards expand for detail; these are presentation changes only, with no new save fields, costs or rules.
