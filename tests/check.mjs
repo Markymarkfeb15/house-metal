@@ -7521,7 +7521,7 @@ check('trade caravans', async () => {
       for (let [dx, dy, n] of [[100, 0, 0], [0, -100, 6], [-100, 0, 12], [0, 100, 18], [100, -60, 3], [-100, 60, 15]]) q(caravanPose(line(dx, dy), 50, 10).n === n, 'heading ' + [dx, dy] + ' shows picture ' + caravanPose(line(dx, dy), 50, 10).n);
       let tint = o => { let p = caravanPic('stand', 'wagon', 0, o, false), d = p.cv.getContext('2d').getImageData(0, 0, p.cv.width, p.cv.height).data, s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) s[j] += d[i + j] * d[i + 3] / 255; return s.map(Math.round).join() };
       q(new Set([0, 1, 3, 4, 5].map(tint)).size === 5, 'houses share a colour');
-      let rest = caravanRest([3, 0], 0, m), parts = rest && caravanParts(S.wagons[0], rest.line, rest.d, m); q(parts?.length === 2 && parts[0].kind === 'wagon' && parts[1].kind === 'cart', 'wagon and cart'); q(wagonHits.length === 1 && Math.hypot(wagonHits[0].x - parts[0].x, wagonHits[0].y - parts[0].y) < .01, 'the tap spot is not on the wagon');
+      let rest = caravanRest([3, 0], 0, m), parts = rest && caravanParts(S.wagons[0], rest.line, rest.d, m, rest.both); q(parts?.length === 2 && parts[0].kind === 'wagon' && parts[1].kind === 'cart', 'wagon and cart'); q(wagonHits.length === 1 && Math.hypot(wagonHits[0].x - parts[0].x, wagonHits[0].y - parts[0].y) < .01, 'the tap spot is not on the wagon');
       return bad });
     expect(!start.length, start.join(' | ')); await page.waitForTimeout(300); await saveShot(page, 'caravan.png', problems);
     const walk = await page.evaluate(async () => {
