@@ -8064,6 +8064,94 @@ check('speed: road and scenery geometry',async()=>{
  return rows.length+' exact geometry cases';
 });
 
+// Ticket 4: the entire campaign save stays identical, including save revision
+// and timestamps (the same deterministic clock is used in both controls).
+check('speed: exact season replay and work',async()=>{
+ const expected=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','speed04-v1259-season-hashes.json'))).houses;
+ const helper=fs.readFileSync(path.join(root,'assets','campaign3d','season-speed.js')),digest=createHash('sha256').update(helper).digest(),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ expect(html.includes('season-speed.js?sha256='+digest.toString('hex')+'" integrity="sha256-'+digest.toString('base64')+'"'),'season helper fingerprint mismatch');
+ const hash=x=>createHash('sha256').update(x).digest('hex'),out=[];
+ for(let h of [0,10,11]){const {ctx,page,problems}=await openGame(undefined,{older:true});try{
+  let r=await page.evaluate(async h=>{
+   let die=12345;drawAiSeed=()=>difficultyMod().noise?(die=die*48271%2147483647)%99991+1:0;
+   Math.random=battleRandom(12345+h);Date.now=()=>1700000000000+(S?.turn||0)*1000;
+   await hm.newCampaign(h);clearInterval(worldTimer);S.difficulty='hard';
+   for(let g=1;g<NEUTRAL;g++)S.relations[g]='Alliance';
+   render=()=>{};for(let k of Object.keys(hmSeasonWork))hmSeasonWork[k]=k==='enabled'?true:0;
+   let initial=JSON.stringify(S),states=[],errs=[];
+   try{for(let k=0;k<24;k++){errs.push(...await hm.seasons(1));states.push(JSON.stringify(S))}}
+   finally{hmSeasonWork.enabled=false}
+   return {initial,states,errs,turn:S.turn,work:{...hmSeasonWork},clean:hmSeasonReading===null&&hmSeasonRoster===null&&hmSeasonActive===0}
+  },h);
+  let e=expected[h],w=r.work,b=e.baselineWork;
+  expect(!r.errs.length&&r.turn===24&&r.clean,'season replay did not finish or retained a planning cache: '+h+' '+r.errs.join(' | '));
+  expect(hash(r.initial)===e.initial,'house '+h+' initial save changed');
+  r.states.forEach((state,i)=>expect(hash(state)===e.turnHashes[i],'house '+h+' season '+(i+1)+' complete save changed: '+hash(state)));
+  expect(Buffer.byteLength(r.states.at(-1))===e.bytes,'house '+h+' exact save length changed');
+  // These compare counted expensive operations against the recorded latest
+  // unoptimized branch, not timing; positive counts prevent a skipped check.
+  expect(w.lordPasses>0&&w.lordPasses<b.ensureRivalLords*.15&&w.lordHits>w.lordLookups*.8,'lord initialization work regressed: '+JSON.stringify(w));
+  expect(w.massBuilds>0&&w.massBuilds<b.aiRegimentMass*.15,'regiment-health work regressed: '+JSON.stringify(w));
+  expect(w.routeBuilds>0&&w.routeBuilds<b.rivalRoute*.4,'route search work regressed: '+JSON.stringify(w));
+  expect(w.atBuilds>0&&w.atBuilds<b.armiesAt*.2&&w.passBuilds>0&&w.passBuilds<b.mountainPassNetwork*.2,'army or mountain lookup work regressed: '+JSON.stringify(w));
+  expect(!problems.length,problems.join(' | '));console.log('SEASON WORK',h,JSON.stringify(w));out.push(h+': '+e.bytes+'B');
+ }finally{await ctx.close()}}
+ return '72 complete per-season save hashes from v0.125.9 and counted work guards; '+out.join(', ')
+});
+check('speed: end season and fresh planning after mutations',async()=>{
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:true});
+ try{
+  await page.evaluate(async()=>{await hm.newCampaign(0);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close())});
+  let start=await page.evaluate(()=>S.turn);
+  for(let k=0;k<4&&await page.evaluate(t=>S.turn===t,start);k++){
+   if(await page.locator('#warCouncil[open] .warActions button').count())await page.locator('#warCouncil[open] .warActions button').first().tap();
+   else if(await page.locator('#defensePrompt[open] button').count())await page.locator('#defensePrompt[open] button').filter({hasText:'Auto-resolve'}).tap();
+   else await page.getByRole('button',{name:'End season'}).tap()
+  }
+  await page.waitForFunction(t=>S.turn===t+1,start,{timeout:90000});
+  await page.waitForFunction(()=>document.querySelector('#seasonReport')?.open,null,{timeout:60000});
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('metal-v1-house-'+S.playerHouse)).turn===S.turn),'end-season did not persist');
+  await saveShot(page,'speed04-end-season-report.png',problems);
+  await page.locator('#seasonReport[open] button').tap();
+  const r=await page.evaluate(()=>{
+   const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+   let a,target;for(let v of S.armies){if(!(v.owner>0&&v.owner<NEUTRAL)||v.aiOfficer||v.outlawHost||armySiege(v)||aiRegimentMass(v)<.5)continue;
+    let j=neighbors(v.loc).find(i=>S.p[i].owner===v.owner&&!siegeAt(i)&&!armiesAt(i).some(b=>b.owner!==v.owner)&&moveCost(v.loc,i,v)<=2);if(j!==undefined){a=v;target=j;break}}
+   if(!a)return {bad:['no legal rival march available']};
+   let old=a.loc; a.mp=9;
+   const checkView=()=>hmSeasonRead(()=>{
+    let mass=aiRegimentMass(a),raw=aiRegimentTypes(a).reduce((v,n)=>v+n*AI_REGIMENT_BASE,0)/AI_REGIMENT_BASE;
+    q(mass===raw,'army mass was stale');q(armyPower(a)===hmRawArmyPower(a,null),'army power was stale');
+    for(let i of [old,target,a.loc]){
+     q(JSON.stringify(armiesAt(i).map(v=>v.id))===JSON.stringify(S.armies.filter(v=>v.loc===i).map(v=>v.id)),'army location was stale');
+     q(rivalThreat(i,a.owner)===hmRawRivalThreat(i,a.owner),'threat was stale');
+     q(rivalNeed(i,a.owner,a)===hmRawRivalNeed(i,a.owner,a),'need was stale')
+    }
+    for(let i=0;i<S.p.length;i++)if(S.p[i].owner===a.owner){
+     q(JSON.stringify(rivalRoute(a,i))===JSON.stringify(hmRawRivalRoute(a,i)),'route mismatch '+a.loc+' to '+i);
+    }
+    for(let j of neighbors(a.loc))q(moveCost(a.loc,j,a)===hmRawMoveCost(a.loc,j,a,false),'move cost was stale');
+    q(mountainPassNetwork().key===hmRawMountainPassNetwork().key,'mountain network was stale');
+    return {mass,loc:a.loc,power:armyPower(a),terrain:mountainPassNetwork().key}
+   });
+   hmSeasonRun(()=>{
+    let before=checkView();q(rivalMarch(a,[target],'Reinforcing',target)&&a.loc===target,'actual rival march failed');
+    let after=checkView();q(after.loc!==before.loc,'army relocation was not seen');
+    // Same casualty writer used by real AI battles, without a fresh season.
+    armyLoss(a,Math.max(1,Math.floor(after.mass*AI_REGIMENT_BASE/3)));
+    let wounded=checkView();q(wounded.mass<after.mass&&wounded.power<after.power,'combat loss did not invalidate health/power');
+    let terrain=S.p[old].terrain;S.p[old].terrain=terrain==='mountain'?'plains':'mountain';
+    let changed=checkView();q(changed.terrain!==wounded.terrain,'changed terrain did not invalidate pass network');S.p[old].terrain=terrain;
+    let lord=rivalLordFor(a);if(lord){let attack=lord.attack;lord.attack++;q(rivalLordFor(a).attack===attack+1,'lord growth used a stale copy');lord.attack=attack;let roster=S.rivalLords;S.rivalLords={...roster,[a.lordId]:{...lord,attack:attack+2}};q(rivalLordFor(a)===S.rivalLords[a.lordId]&&rivalLordFor(a).attack===attack+2,'replaced lord roster used a stale record');S.rivalLords=roster}
+   });
+   q(hmSeasonActive===0&&hmSeasonReading===null&&hmSeasonRoster===null,'season cache escaped its scope');
+   return {bad,old,target}
+  });
+  expect(!r.bad.length,r.bad.join(' | '));expect(!problems.length,problems.join(' | '));
+  return 'real 430px End season tap + saved report; exact paths and current army health, location, terrain and lord growth after same-turn mutations'
+ }finally{await ctx.close()}
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
