@@ -123,6 +123,22 @@ check('startup cache helper source fingerprint', async () => {
   return bytes.length+' bytes, exact versioned SHA-256';
 });
 
+check('battle flat sprite cache fingerprint and budget', async()=>{
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),bytes=fs.readFileSync(path.join(root,'assets/battle3d/flat-sprite-cache.js')),digest=createHash('sha256').update(bytes).digest();
+  expect(html.includes('flat-sprite-cache.js?sha256='+digest.toString('hex')+'" integrity="sha256-'+digest.toString('base64')+'"'),'flat sprite helper fingerprint does not match exact source');
+  const {ctx,page,problems}=await openGame(null,{classic:false});try{
+    const r=await page.evaluate(async()=>{
+      const cache=globalThis.hmFlatSprites;if(!cache)return {bad:['optional sprite cache missing']};const bad=[],q=(ok,why)=>{if(!ok)bad.push(why)};const store=new Map(),s=rt3dLoad('troop-swordsman-1@'+colors[0],{},store);
+      for(let k=0;k<500&&!s.ready&&!s.failed;k++)await new Promise(r=>setTimeout(r,20));if(!s.ready)return {bad:['ordinary troop sheet failed native load']};
+      const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');let a=rt3dAt(s,'idle',0,0),v=cache.get(s,a,0);q(!!v&&cache.get(s,a,0)===v,'same frame was not reused');q(cache.get(s,a,1)!==v,'different face shared stale crop');q(cache.get({...s},a,0)!==v,'different atlas identity shared stale crop');
+      g.translate(128,170);rt3dPut(g,s,a,1,0,null);let before=g.getImageData(0,0,256,256).data;g.clearRect(-128,-170,256,256);g.drawImage(v.cv,v.x,v.y);let after=g.getImageData(0,0,256,256).data,diff=0;for(let i=0;i<before.length;i++)diff+=Math.abs(before[i]-after[i]);q(diff/before.length<.02,'native composite does not match body/head at source resolution');
+      cache.clear();let src=document.createElement('canvas');src.width=src.height=800;let f=[0,0,800,800,400,400],frames=Array(7).fill(f),fake={im:src,hd:src,j:{frames,heads:[frames]}},old=cache.get(fake,0,0);for(let n=1;n<7;n++)cache.get(fake,n,0);let info=cache.stats();q(info.bytes<=info.cap&&info.cap===12*1024*1024&&info.evictions>0&&old.cv.width===0&&src.width===800,'cache exceeds cap or evicts source instead of crop');cache.clear();q(cache.stats().bytes===0,'cache clear did not release memory');return {bad,info,nativeMean:diff/before.length};
+    });expect(!problems.length,problems.join(' | '));expect(!r.bad.length,r.bad.join(' | '));console.log('    native composite source mean '+r.nativeMean+', cap '+r.info.cap+', evictions '+r.info.evictions);
+  }finally{await ctx.close()}
+  const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});try{const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.route('**/flat-sprite-cache.js?*',r=>r.abort());await p.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await p.goto(URL_BASE,{waitUntil:'load',timeout:120000});await p.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await p.evaluate(HELPERS);const r=await p.evaluate(async()=>{await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),i=neighbors(A.loc).find(v=>S.p[v].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(200);let t=S.tactical,w=rtPreview(t);w.paused=true;renderTactical();await hm.wait(250);return {missing:!globalThis.hmFlatSprites,render:rtDrawFrame(t,1)}});expect(r.missing&&r.render>0&&!errors.length,'optional helper failure broke original drawing '+JSON.stringify({r,errors}));}finally{await c.close()}
+  return 'source fingerprint, original art identity, native-resolution parity, 12 MiB LRU release and optional-load fallback';
+});
+
 // ---------- 2. Game loads ----------
 check('game loads without errors', async () => {
   const { ctx, page, problems } = await openGame();
