@@ -1350,10 +1350,10 @@ check('real-time motion', async () => {
       try{rtDrawUnit=function(g,t,u,cam,pos,m){order.push(u.state==='dead');return draw(g,t,u,cam,pos,m)};rtDrawFrame(t,1)}finally{rtDrawUnit=draw}
       q(order.length>2&&order.slice(0,2).every(Boolean)&&order.slice(2).every(v=>!v),'dead figures were not drawn below the living');
       q(snapshot===JSON.stringify(w),'drawing changed the real-time world');
-      let b=document.getElementById('rtBloodToggle'),menu=b?.closest('details');q(!!menu&&!b.hidden,'Blood switch missing from battle View');
-      if(b&&menu){menu.open=true;q(b.getBoundingClientRect().height>=44,'Blood switch must be a 44px tap target');if(!rtBloodOn)b.click();rtDrawFrame(t,1);let withBlood=el.toDataURL();
+      let b=document.getElementById('rtBloodToggle'),menu=b?.closest('#rtMenu');q(!!menu&&!b.hidden,'Blood switch missing from the battle menu');
+      if(b&&menu){menu.hidden=false;q(b.getBoundingClientRect().height>=44,'Blood switch must be a 44px tap target');if(!rtBloodOn)b.click();rtDrawFrame(t,1);let withBlood=el.toDataURL();
         b.click();rtDrawFrame(t,1);q(!rtBloodOn&&b.getAttribute('aria-pressed')==='false'&&localStorage.getItem('hm-rt-blood')==='off','Blood switch did not turn off and persist');
-        q(withBlood!==el.toDataURL(),'Blood off did not change the rendered splashes');b.click();menu.open=false;rtDrawFrame(t,1)}
+        q(withBlood!==el.toDataURL(),'Blood off did not change the rendered splashes');b.click();menu.hidden=true;rtDrawFrame(t,1)}
       q(snapshot===JSON.stringify(w),'visual option mutated combat state');
       return {bad};
     });
@@ -1895,9 +1895,9 @@ check('real-time balance', async () => {
     q(gap>=20&&strongerWon/gap>=.7,'the stronger army won '+strongerWon+' of '+gap+' uneven battles');
     // Every troop type has a job: each lands blows, and archers and mages do it from range.
     byType.forEach((b,k)=>{if(b.n)q(b.hits>0,unitNames[k]+' never hit anyone');if(b.n&&[2,4].includes(k))q(b.ranged>=b.hits*.8,unitNames[k]+' fought hand to hand')});
-    // Levels and armor matter: the same army against itself (the player's side, with Mark leading, usually wins), with the enemy's soldiers
+    // Levels and armor matter: your eight against the enemy's ten of the same mix (close enough that either side can win), with the enemy's soldiers
     // made level 6 veterans, or the enemy house given the best Armory, the enemy wins clearly more of 20 battles.
-    let enemyWins=(seed,how)=>{let t=battle(seed,roster(8,seed%7),roster(8,seed%7),'plains',(a,b)=>{if(how==='armor')for(let p of S.p)if(p.owner===b.owner){p.b[4]=6;break}});if(how==='vets')t.units.filter(u=>u.side===1&&!u.hero).forEach(u=>u.veteranXP=SOLDIER_LEVEL_XP[5]);return rtOutcome(play(t))===1?1:0};
+    let enemyWins=(seed,how)=>{let t=battle(seed,roster(8,seed%7),roster(10,seed%7),'plains',(a,b)=>{if(how==='armor')for(let p of S.p)if(p.owner===b.owner){p.b[4]=6;break}});if(how==='vets')t.units.filter(u=>u.side===1&&!u.hero).forEach(u=>u.veteranXP=SOLDIER_LEVEL_XP[5]);return rtOutcome(play(t))===1?1:0};
     let base0=0,vets=0,armored=0;for(let seed=201;seed<=220;seed++){base0+=enemyWins(seed,null);vets+=enemyWins(seed,'vets');armored+=enemyWins(seed,'armor')}
     q(vets>=base0+6,'level 6 veterans won '+vets+' of 20 for the enemy (without: '+base0+')');q(armored>=base0+4,'the best Armory won '+armored+' of 20 for the enemy (without: '+base0+')');
     // A battle never stalls: both sides holding their ground far apart, the enemy gives up its ground after a quiet spell and the battle ends.
@@ -2635,6 +2635,50 @@ check('regiments add up', async () => {
   return '20 seasons, helper operations and exact save/reload';
 });
 
+// ---------- Backlog #16, ticket 16. The enemy's battle AI must not change while the planner learns to plan for either side ----------
+// AI_BASELINE_RECORDER plays 12 set battles (raids on brigands, defences and a castle assault) with the player standing still,
+// and records every move, strike and end-of-round position. tests/fixtures/battle-ai-baseline.json holds the record made before
+// the planner was changed. To make a new record on purpose (only when combat rules change on purpose): RECORD_AI_BASELINE=1 ONLY='enemy AI unchanged' npm run check
+const AI_BASELINE_RECORDER = `(async () => {
+  // Plays 12 set battles with the player standing still and records every move, strike, rally and brace each round.
+  const real = { move: animateBattleMove, strike: animateBattleStrike, motion: battleMotionAvailable, delay: battleDelay };
+  let log = null, t0 = Date.now();
+  animateBattleMove = async (t, u, x, y) => { let r = await real.move(t, u, x, y); log?.push('r' + t.round + ' ' + u.id + ' move ' + x + ',' + y); return r };
+  animateBattleStrike = async (t, u, v) => { log?.push('r' + t.round + ' ' + u.id + ' hits ' + v.id); return real.strike(t, u, v) };
+  battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
+  const setups = [
+    [0, 'raid', 15, 146], [0, 'raid', 17, 146], [0, 'raid', 17, 117], [0, 'raid', 18, 87], [0, 'raid', 18, 138],
+    [11, 'raid', 17, 172], [13, 'raid', 18, 214], [14, 'raid', 18, 216], [14, 'raid', 15, 215],
+    [0, 'defend', 0, 1], [11, 'defend', 0, 2], [0, 'assault', 0, 0]
+  ];
+  const battles = [];
+  let house = null, base = null;
+  try {
+    for (const [h, kind, armyId, target] of setups) {
+      if (house !== h) { await hm.newCampaign(h); house = h; base = JSON.stringify(S); }
+      S = JSON.parse(base); S.tactical = null;
+      let A = S.armies.find(a => a.owner === 0 && (kind === 'raid' ? a.id === armyId : a.commander)), name = h + ' ' + kind + ' ' + target;
+      if (kind === 'raid') { A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); }
+      else {
+        let rivals = S.armies.filter(a => a.owner > 0 && a.owner !== NEUTRAL && forceWeight(a) >= 40 && !protectedHouse(a.owner));
+        if (kind === 'defend') { let B = rivals.find(a => a.id === target); B.loc = neighbors(A.loc).find(i => S.p[i].owner !== 0) ?? neighbors(A.loc)[0]; S.defenseQueue = [{ target: A.loc, armyId: B.id }]; resolveDefense('fight'); }
+        else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp); }
+      }
+      let t = S.tactical;
+      if (!t) { battles.push({ name, error: 'no battle' }); continue }
+      t.planMode = 'manual'; // the player stands still; their officers act as they always have
+      renderTactical();
+      log = [];
+      const snap = () => log.push('end r' + t.round + ' ' + t.units.map(u => u.id + ':' + u.x + ',' + u.y + ':' + u.n + (u.routed ? 'R' : '') + (u.braced ? 'B' : '')).join(' '));
+      let guard = 0;
+      while (S.tactical === t && t.round <= 15 && guard++ < 40) { let r = t.round, d = t.deploying; await enemyTurn(); if (S.tactical === t && !d && t.round === r) { log.push('stuck at round ' + r); break } if (S.tactical === t) snap(); }
+      battles.push({ name, units: [0, 1].map(s => t.units.filter(u => u.side === s).length), rounds: t.round, ended: S.tactical !== t, log });
+      log = null; S.tactical = null; try { closeDialog('tactical') } catch (e) {}
+    }
+  } finally { animateBattleMove = real.move; animateBattleStrike = real.strike; battleMotionAvailable = real.motion; battleDelay = real.delay; }
+  return { battles, ms: Date.now() - t0 };
+})()`;
+const AI_BASELINE_FILE = path.join(root, 'tests', 'fixtures', 'battle-ai-baseline.json');
 check('enemy AI unchanged', async () => {
   const { ctx, page, problems } = await openGame();
   // It was taken when every troop's most was 100 health and shots were weaker, so that table is put back here: only the rule itself is compared.
@@ -6208,7 +6252,7 @@ check('house special units', async () => {
       let st=as(bow,'stone');q(rtStat(2,'interval',{...st,still:4})<rtStat(2,'interval',{...st,still:0}),'Stoneward Archers: rooted');
       let arm={...P,kind:'soldier',armor:6,stats:P.stats.map((v,k)=>k===3?v+6:v)};q(rtStatEdge(as(P,'char'),arm)>rtStatEdge(none(P),arm)&&rtStatEdge(as(bow,'vein'),arm)>rtStatEdge(none(bow),arm),'Cinder Mauls and Copperhand Crossbows: armor');
       q(rtSpecialDamage(as(bow,'vein'),P)===R.bolt&&rtStat(2,'interval',as(bow,'vein'))>rtStat(2,'interval',none(bow)),'Copperhand Crossbows: bolt');
-      let sh=at(as(P,'ashborne'),'s',40,1),eye=at(none(P),'y',20);sh.veiled=true;ww=W(sh,eye);q(rtNearestEnemy(ww,eye,60)===null&&rtStanceEnemy(ww,eye)===null&&!rtEnemiesInSight(ww,eye).length&&rtHidden(ww,sh),'Shadowblades: seen from afar');sh.x=26;q(rtNearestEnemy(ww,eye,60)===sh&&!rtHidden(ww,sh)&&rtSpecialDamage(sh,eye)===R.veil,'Shadowblades: not seen close by');rtSpecialHit(ww,sh,eye,5,'melee');q(!sh.veiled&&rtSpecialDamage(sh,eye)===1,'Shadowblades: still veiled after striking');
+      let sh=at(as(P,'ashborne'),'s',40,1),eye=at(none(P),'y',20);sh.veiled=true;ww=W(sh,eye);q(rtNearestEnemy(ww,eye,60)===null&&rtReachEnemy(ww,eye)===null&&!rtEnemiesInSight(ww,eye).length&&rtHidden(ww,sh),'Shadowblades: seen from afar');sh.x=26;q(rtNearestEnemy(ww,eye,60)===sh&&!rtHidden(ww,sh)&&rtSpecialDamage(sh,eye)===R.veil,'Shadowblades: not seen close by');rtSpecialHit(ww,sh,eye,5,'melee');q(!sh.veiled&&rtSpecialDamage(sh,eye)===1,'Shadowblades: still veiled after striking');
       let fist=at(as(P,'shade'),'i',20),foe=at(none(P),'o',21,1);foe.cd=0;ww=W(fist,foe);rtSpecialHit(ww,fist,foe,5,'melee');rtSpecialHit(ww,fist,foe,5,'melee');let two=!!foe.stunUntil;rtSpecialHit(ww,fist,foe,5,'melee');q(!two&&foe.stunUntil>ww.tick&&foe.cd>=R.stun,'Iron Fist Brawlers: stun');
       // The Royal Blades keep the men around them from running.
       let army=S.tactical;const nerve=on=>{let W2=JSON.parse(JSON.stringify(w));W2.paused=false;let us=W2.units.filter(u=>u.side===0&&u.kind==='soldier');for(let u of us){u.x=30;u.y=30+us.indexOf(u);u.special=undefined;u.resolve=1;u.state='idle'}us[0].resolve=100;if(on)us[0].special=9;W2.hasSpecial=on;W2.tick=100;rtMorale(W2);return us.filter(u=>u.state!=='flee').length};q(nerve(true)>nerve(false),'Royal Blades: steady ('+nerve(true)+' against '+nerve(false)+')');
@@ -6376,7 +6420,7 @@ check('weather and night', async () => {
       q(base.range===rtBowRange(w,A)&&base.hit===rtHitChance(A)&&rtNearestEnemy(w,A)===B,'a clear day changes something');
       set('rain');q(Math.abs(rtRangeAt(w,A,B)-base.range*.85)<.01,'rain: range '+rtRangeAt(w,A,B));q(Math.abs(base.hit-rtHitChance(A,rtSkyHit(w,B))-.08)<1e-6,'rain does not spoil the aim');q(rtStat(3,'speed',H)<base.horse&&rtStat(0,'speed',B)===base.foot,'rain should slow horses only');
       set('snow');q(rtStat(0,'speed',B)<base.foot&&rtStat(3,'speed',H)/base.horse<rtStat(0,'speed',B)/base.foot,'snow should slow all, horses most');
-      set('mist');q(rtRangeAt(w,A,B)===18&&!rtNearestEnemy(w,A)&&!rtEnemiesInSight(w,A).length&&!rtStanceEnemy(w,A),'mist: an enemy 25 m off is still seen or shot at');B.x=36;q(rtNearestEnemy(w,A)===B&&rtStanceEnemy(w,A)===B,'mist hides an enemy 16 m off');B.x=45;
+      set('mist');q(rtRangeAt(w,A,B)===18&&!rtNearestEnemy(w,A)&&!rtEnemiesInSight(w,A).length&&!rtReachEnemy(w,A),'mist: an enemy 25 m off is still seen or shot at');B.x=36;q(rtNearestEnemy(w,A)===B&&rtReachEnemy(w,A)===B,'mist hides an enemy 16 m off');B.x=45;
       set('','night');q(rtRangeAt(w,A,B)===16&&!rtNearestEnemy(w,A),'night: a dark enemy 25 m off is seen');B.torch=true;rtRelight(w);q(B.lit&&rtNearestEnemy(w,A)===B&&rtRangeAt(w,A,B)>=25&&rtSkyHit(w,B)===0,'night: the man with the torch is not seen');B.hp=0;B.state='dead';let C=mk('c',1,0,46,30);w.units.push(C);rtRelight(w);q(!C.lit,'a fallen man still lights his friends');
       set('','dusk');B.hp=100;B.state='idle';w.units.pop();q(rtRangeAt(w,A,B)===base.range&&rtHitChance(A,rtSkyHit(w,B))===base.hit&&rtStat(0,'speed',B)===base.foot,'the evening should be looks only');
       // The card on the attack screen names the sky and lets you come at night; the battle, and auto-resolve, are then fought at night.
@@ -6406,7 +6450,7 @@ check('lord duels', async () => {
   const {ctx,page,problems}=await openGame();
   try{
     const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok&&bad.length<14)bad.push(m)};globalThis.hmGridBattles=false;localStorage.removeItem('hm-duel-view');bpWatch.pauseMode='never';
-      const begin=async seed=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null;await hm.newCampaign(0);let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;hm.fixtureRoster(a,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));hm.fixtureRoster(b,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));sel=a.loc;selectedArmy=a.id;S.p[target].owner=4;S.p[target].terrain='plains';S.p[target].b[0]=0;startTactical(target);let t=S.tactical;t.seed=seed;beginEngagement();await hm.confirm();let w=t.rt;w.paused=true;return t};
+      const begin=async seed=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null;await hm.newCampaign(0);let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;hm.fixtureRoster(a,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));hm.fixtureRoster(b,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));sel=a.loc;selectedArmy=a.id;S.p[target].owner=4;S.p[target].terrain='plains';S.p[target].b[0]=0;startTactical(target);let t=S.tactical;t.seed=seed;beginEngagement();await hm.confirm();let w=t.rt;w.paused=true;/* the view keeps to the fight unless Follow is off; here only the duel may move it */rtCamState(t).follow=false;return t};
       const lords=w=>[0,1].map(s=>w.units.find(u=>u.lord&&u.side===s)),meet=w=>{let [A,B]=lords(w);A.x=48.6;A.y=36;B.x=51.4;B.y=36;A.face=0;B.face=Math.PI;rtOrder(w,[A.id],{kind:'attack',targetId:B.id});rtOrder(w,[B.id],{kind:'attack',targetId:A.id},{ai:true});return [A,B]},step=(w,t,n=1)=>{for(let i=0;i<n;i++){w.paused=false;rtStep(w,t)}w.paused=true};
       let t=await begin(5),w=t.rt,ls=lords(w);q(ls[0]?.hero==='Mark'&&ls[1]&&ls[1].id===t.rivalCommandId,'the two lords are not marked');
       let [A,B]=meet(w),n=0;while(!w.duel&&n++<60)step(w,t);q(w.duel&&A.duel===B.id&&B.duel===A.id,'no duel when the lords meet');q(w.events.some(e=>e.kind==='duel'),'the start is not told');
