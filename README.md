@@ -29,6 +29,8 @@ The map used to draw everything again for every tap, drag, march step and drift 
 
 Road and scenery geometry use exact polygon edge bands, conservative distance bounds and stable route search. `ONLY="speed: road and scenery geometry" npm run check` verifies unchanged v0.125.9 road/scenery/sea fingerprints for a new game and every historical save, and bounds the actual geometry work.
 
+Season planning reuses exact calculations only while their campaign inputs are unchanged: a read-only planning view is discarded before marching, fighting or recruiting, and the initialized lord roster is looked up live for that season. `ONLY="speed: exact season replay,speed: end season" npm run check` compares the complete saved state of every one of 24 seasons for Metal, Stone and Char against v0.125.9, counts work, and checks a real End season tap and same-turn invalidation.
+
 ### Sharp at every zoom (v0.125.9)
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
