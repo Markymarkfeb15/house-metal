@@ -1914,6 +1914,56 @@ check('real-time auto-resolve', async () => {
   return 'auto-resolve plays the real-time battle: same winner, tick, health and experience as a live battle with no orders; 20 against 20 in '+Math.min(...res.timings)+' ms';
 });
 
+// ---------- Mark, Dec 27. An accepted bounty is a tougher fight: 10% at the lowest danger, 5% more for each level above ----------
+check('accepted bounties fight tougher', async () => {
+  const {ctx,page,problems}=await openGame(null,{classic:false});
+  const res=await page.evaluate(async()=>{
+    await hm.newCampaign(0);const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},near=(a,b,e=.002)=>Math.abs(a-b)<=e;
+    const roster=types=>unitNames.map((_,k)=>types.filter(v=>v===k).length*unitSize[k]),close=()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null};
+    // One of six fights, ready to start. The enemy's troops are hurt unevenly, so shares of health can be compared.
+    const scene=(kind,level=0,status='active')=>{close();S=JSON.parse(base);localStorage.setItem('hm-realtime',kind==='grid'?'0':'1');bpSetPauseMode('never');let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL),p=S.p[target],rival=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&v.lordId&&!v.aiOfficer&&!v.outlawHost),b={id:991,status,difficulty:level,threat:50,reward:123,xp:14,offeredTurn:S.turn,...(status==='active'?{acceptedTurn:S.turn,expires:S.turn+8}:{})},foe=rival;
+      a.mp=9;a.supply=100;sel=home;selectedArmy=a.id;hm.fixtureRoster(a,roster([0,1,0,2,5,3]));p.b[0]=0;ensureRivalLords();
+      if(kind==='raid'||kind==='outlaw'){foe=p;hm.fixtureRoster(p,roster([0,1,2,5,0,0]));Object.assign(b,{key:'outlaw:'+target,kind:'outlaw',province:target,name:outlawCommander(target).name})}
+      else{declareWar(rival.owner);rival.attachedTo=null;hm.fixtureRoster(rival,roster([0,1,2,5]));rival.loc=target;Object.assign(b,{key:'lord:'+rival.lordId,kind:'rival',lordId:rival.lordId,name:rivalLordFor(rival).name,house:rival.owner});
+        if(kind==='siege'){p.owner=rival.owner;p.b[0]=2;hm.fixtureRoster(p,roster([1,2]))}if(kind==='defense'){a.loc=home;S.defenseQueue=[{armyId:rival.id,target:home}]}}
+      regimentsOf(foe).forEach((r,i)=>{if(i%2)r.hp=r.maxHp*(.4+i*.07)});S.bounties=[b];
+      return {a,b,foe,target,home,start:()=>{if(kind==='field'||kind==='grid'){fieldTarget=rival.id;resolveField('fight')}else if(kind==='defense')resolveDefense('fight');else startTactical(target,kind==='raid');return S.tactical}}};
+    const enemy=t=>t.units.filter(u=>u.side===1).map(u=>({id:u.id,n:u.n,max:u.max})),mine=t=>JSON.stringify(t.units.filter(u=>u.side===0).map(u=>[u.id,u.n,u.max]));
+    for(let kind of ['field','grid','defense','siege','raid','outlaw']){
+      let o=scene(kind,0,'offered'),plain=o.start();if(!plain){bad.push(kind+': no battle opened');continue}let before=enemy(plain),ours=mine(plain);q(before.length&&!plain.bountyEdge,kind+': an offered bounty already counts');
+      for(let level of kind==='field'?[0,1,2,3,4]:[4]){let f=[1.1,1.15,1.2,1.25,1.3][level];o=scene(kind,level);let regs=JSON.stringify(regimentsOf(o.foe)),t=o.start(),now=enemy(t);
+        q(now.length===before.length&&now.every((u,i)=>near(u.max,before[i].max*f)&&near(u.n,before[i].n*f)),kind+' level '+(level+1)+': enemy health is not '+f+' times');q(mine(t)===ours,kind+': the player changed too');
+        q(JSON.stringify(regimentsOf(o.foe))===regs,kind+': the campaign troops changed at the start');
+        if(t.rt){q(t.rt.units.filter(u=>u.side===1&&u.kind!=='engine').every(r=>{let u=t.units.find(v=>v.id===r.id);return r.hp===u.n&&r.maxHp===u.max}),kind+': the battlefield does not show the extra health');
+          // The same blow, with and without the bounty.
+          if(level===4){let hit=t=>{let w=t.rt,men=side=>w.units.filter(u=>u.side===side&&u.kind!=='engine'),s=rtSyncIn(w,t),sum=(x,y)=>men(x).reduce((n,a)=>n+men(y).reduce((m,b)=>m+rtHitDamage(w,t,a,b),0),0),d=[sum(1,0),sum(0,1)];rtSyncOut(s);return d},hard=hit(t);let soft=hit(scene(kind,4,'offered').start());q(Math.abs(hard[0]/soft[0]-1.3)<.04,kind+': the target hits '+(hard[0]/soft[0]).toFixed(3)+' times as hard, not 1.3');q(hard[1]===soft[1],kind+': the player hits differently')}}
+      }
+      // Leaving at once hands back exactly the troops that came.
+      o=scene(kind,3);let regs=JSON.stringify(regimentsOf(o.foe).map(r=>[r.id,r.hp,r.maxHp])),t=o.start();beginEngagement();finishTactical(false,true);q(JSON.stringify(regimentsOf(o.foe).map(r=>[r.id,r.hp,r.maxHp]))===regs,kind+': leaving a battle healed or hurt the target');
+      q(!JSON.stringify(S).includes('"tough"'),kind+': the extra strength stayed in the campaign');
+      // A blow that takes a third of a target's battle health takes a third of his real health, and pays as it would without the bounty.
+      let paid=[];for(let status of ['offered','active']){o=scene(kind,4,status);t=o.start();beginEngagement();let u=t.units.find(v=>v.side===1&&bpRegimentUnit(t,v)&&!v.waiting&&!v.regimentMembers),r=regimentById(u.regimentId),hp=r.hp,was=u.n,w=t.rt?.units.find(v=>v.id===u.id);u.n=rtR3(was*2/3);if(w)w.hp=u.n;battleEarnGold(t,0,u,was,was-u.n,null);paid.push(battleGoldEarned(t));finishTactical(false,true);let left=regimentById(r.id);q(left&&near(left.hp,hp*2/3,.01),kind+' '+status+': health after the battle is '+left?.hp+', not '+hp*2/3)}
+      q(paid[0]===paid[1],kind+': battle gold differs: '+paid)}
+    // Who does not get it.
+    let o=scene('field',2);o.b.conquestBounty=true;q(!bountyEdge([o.foe]),'a conqueror nobody selected got the bonus');o=scene('field',2);o.b.expires=S.turn;q(!bountyEdge([o.foe]),'an elapsed bounty still counts');
+    o=scene('field',2);q(!bountyEdge(S.armies.filter(a=>a!==o.foe))&&!bountyEdge(S.p),'other armies or towns got the bonus');q(bountyEdge([o.foe]).pct===20,'level 3 is not 20%');
+    o=scene('raid',4);S.p[o.target].raidCaptain={turn:S.turn,hp:0,max:30};q(!o.start().bountyEdge,'a raid without the target got the bonus');
+    // Old reckoning, danger, pay, and the officers' estimate.
+    o=scene('siege',4,'offered');let risk=JSON.stringify(bountyRisk(o.b));o.b.status='active';o.b.expires=S.turn+8;q(JSON.stringify(bountyRisk(o.b))===risk,'the extra strength changed the danger rating');
+    let power=armyPower,need=status=>{let lo=1,hi=1e5;for(let k=0;k<16;k++){let mid=Math.sqrt(lo*hi),o=scene('siege',4,status);armyPower=v=>v===o.a?mid:0;moveArmy(o.target)?hi=mid:lo=mid}return hi};try{let k=need('active')/need('offered');q(near(k,1.3,.01),'the old reckoning asks for '+k+' times the army, not 1.3')}finally{armyPower=power}
+    // The whole way through: accept, read the card, save in battle, load, resolve.
+    o=scene('field',2,'offered');rateBounty(o.b);let level=o.b.difficulty,pct=10+5*level;closePanel();openRoyalPanel('Bounties');setBountyBoardView('available');let card=()=>[...document.querySelectorAll('.bountyEdge')].map(e=>e.textContent).join('|');q(card().includes(pct+'% stronger once accepted'),'the offer does not show the bonus: '+card());let pay=[o.b.reward,o.b.xp,o.b.difficulty].join();
+    q(acceptBounty(991),'the bounty was not accepted');setBountyBoardView('active');q(card().includes(pct+'% stronger while this bounty is active'),'the accepted card does not show the bonus: '+card());q([o.b.reward,o.b.xp,o.b.difficulty].join()===pay,'accepting changed the pay or danger');
+    o.b.conquestBounty=true;setBountyBoardView('active');q(!card(),'a conqueror card promises a bonus');delete o.b.conquestBounty;closePanel();
+    selectedArmy=o.a.id;fieldAttack(o.foe.id);let prompt=document.querySelector('#fieldPrompt p').textContent;q(prompt.includes('fight '+pct+'% stronger'),'the battle prompt does not warn: '+prompt);resolveField('fight');beginEngagement();save();
+    S=JSON.parse(JSON.stringify(S));migrate();let t=S.tactical;q(t.bountyEdge?.pct===pct&&t.units.some(u=>u.tough),'the bonus was lost in the save');q(regimentsOf(S.armies.find(a=>a.id===o.foe.id)).every(r=>r.hp<=r.maxHp),'a saved troop is over his maximum');close();
+    // Auto-resolve plays the same tougher battle and settles into ordinary health.
+    o=scene('field',4);let max=new Map(regimentsOf(o.foe).map(r=>[r.id,r.maxHp]));fieldTarget=o.foe.id;await resolveField('auto');q(!S.tactical,'auto-resolve did not finish');q(regimentsOf(o.foe).every(r=>r.maxHp===max.get(r.id)&&r.hp<=r.maxHp+1e-6),'auto-resolve left a troop above his real health');
+    close();S=JSON.parse(base);return bad});
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+  return 'targets of accepted bounties have 10 to 30% more health and hit that much harder in field battles, defenses, sieges, raids and outlaw lands, on both battle screens; wounds, pay and danger stay as they were';
+});
+
 // ---------- Backlog #18, ticket 22. Formations and stances ----------
 // ---------- Backlog #18, ticket 25. The actual real-time deployment canvas ----------
 // ---------- Backlog #18, ticket 24. Actual special campaign battles and the original reward settlement ----------
