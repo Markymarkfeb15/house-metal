@@ -4765,6 +4765,106 @@ check('wizard advisor', async () => {
   expect(!res.bad.length && !res2.bad.length, [...res.bad, ...res2.bad].join(' | '));
 });
 
+// ---------- v0.130.0. Lords' own powers in real-time battles ----------
+// Every specialty and mastery of every lord does something you can measure, for your lord and for a rival's, and counts for his quests.
+check('lord powers', async () => {
+  const {ctx,page,problems}=await openGame({},{mobile:true,classic:false});
+  try{const res=await page.evaluate(async()=>{
+    const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},near=(a,b,e=.02)=>Math.abs(a-b)<=e,seen=new Set();
+    await hm.newCampaign(0);if(advisorState().on)toggleAdvisor();const base=JSON.stringify(S);
+    // A bare field: the lord at (40,40) facing east, his friends behind him, foes in front, nobody moving. side 1 makes him a rival's lord.
+    // The battle is opened once for each side and copied for every test.
+    const kinds={Mark:5,Hannah:4,Braxton:0,Reuben:5},kindOf=n=>expansionLordProfiles[n]?.type??kinds[n]??0,opened=[];
+    const open=async()=>{let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),B=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost),g=neighbors(A.loc)[0];
+      for(let X of [A,B])hm.fixtureRoster(X,[0,1,2,3,4,5,6].map(k=>2*unitSize[k]));A.mp=5;B.loc=g;B.attachedTo=null;S.p[g].owner=B.owner;S.p[g].b[0]=0;sel=A.loc;selectedArmy=A.id;startTactical(g);await hm.confirm();let t=S.tactical;beginEngagement();await hm.confirm();let w=t.rt;rivalCommandRegiment(t,lordRivalBattleArmy(t));
+      Object.assign(w,{paused:true,ai:false,obstacles:[],zones:[],light:'day',weather:'clear'});w.units=w.units.filter(u=>u.kind!=='engine');return JSON.stringify(S)};
+    S=JSON.parse(base);const field=await open();
+    // The powers' own share of a blow, before whole numbers round it.
+    const factor=f=>{let real=hmPowers.mods,x=null;hmPowers.mods=(...a)=>{let m=real(...a);x=m.factor;return m};try{f()}finally{hmPowers.mods=real}return x};
+    const arena=async(name,path,side=0,level=7)=>{S=JSON.parse(field);let t=S.tactical,w=t.rt,g;
+      if(side===0){let h=S.heroes[name]={...structuredClone(S.heroes.Mark),name,level,masteryPath:path,xp:0,quests:{}};questInit(h);S.armies.find(a=>a.id===t.armyId).commander=name;g=t.units.find(u=>u.hero);g.hero=name}else{let B=S.armies.find(a=>a.id===t.enemyArmyId)||lordRivalBattleArmy(t),l=S.rivalLords[B.lordId];Object.assign(l,{name,level,masteryPath:path,quests:{},house:houses.findIndex((_,i)=>actualHouseId(i)===(expansionLordProfiles[name]?.house??0))});g=t.units.find(u=>u.id===t.rivalCommandId)}
+      const L=w.units.find(u=>u.id===g.id);g.type=L.type=kindOf(name);delete L.gear;delete g.special;delete L.special;if(side===0)L.hero=name;if(lordBattleRecord(t,g)?.name!==name)throw Error(name+' is not on the field, side '+side);
+      const foes=w.units.filter(u=>u.side!==side&&u.kind==='soldier'&&!u.lord),mates=w.units.filter(u=>u.side===side&&u!==L&&u.kind==='soldier'&&!u.lord),pick=(list,type)=>{let i=list.findIndex(u=>u.type===type);if(i<0)throw Error(name+': nobody of type '+type);return list.splice(i,1)[0]};
+      for(let [i,u] of w.units.entries()){Object.assign(u,{x:3+i*1.5,y:u.side?w.H-2:2,vx:0,vy:0,spd:0,ran:0,order:null,targetId:null,path:null,cd:99,state:'idle',resolve:80,face:0});delete u.pw}
+      const put=(u,x,y,face=0)=>Object.assign(u,{x,y,face});put(L,40,40);const v=put(pick(foes,0),41.8,40,Math.PI);
+      const step=(n=1)=>{for(let i=0;i<n;i++){w.paused=false;for(let u of w.units)u.cd=99;rtStep(w,t)}};step();
+      const on=f=>{let s=rtSyncIn(w,t);try{return f()}finally{rtSyncOut(s)}};
+      return {t,w,L,v,g,foes,mates,pick,put,step,hit:(a,b,n,kind='melee')=>on(()=>rtApplyHit(w,a,b,n,kind)),blow:(a,b)=>on(()=>rtHitDamage(w,t,a,b)),dmg:(a,b)=>factor(()=>on(()=>rtHitDamage(w,t,a,b))),rate:(a,b,f)=>{let x=factor(()=>on(()=>rtHitDamage(w,t,a,b)));f();return factor(()=>on(()=>rtHitDamage(w,t,a,b)))/x},said:k=>w.events.some(e=>e.kind==='power'&&e.name===k&&e.id===L.id)}};
+    const T=(name,path)=>{seen.add(name+'/'+path);seen.add(name)},lost=u=>u.maxHp-u.hp,both=[0,1];
+    // Fix the dice where a test needs one answer.
+    const dice=async(v,f)=>{let real=rtRand;rtRand=()=>v;try{return await f()}finally{rtRand=real}};
+    let a,x,y,z;
+    for(let s of both){const who=s?' (rival)':'';
+      // Hannah: lightning, hex and ward; Sanctuary.
+      a=await arena('Hannah','Stormcaller',s);T('Hannah','Stormcaller');x=a.put(a.pick(a.foes,1),42.5,42);y=a.put(a.pick(a.foes,5),60,60);z=a.put(a.pick(a.mates,0),39,43);let h0=x.hp,y0=y.hp;a.hit(a.L,a.v,10,'shot');q(near(h0-x.hp,4.8),'Stormcaller'+who+' splash '+(h0-x.hp)+', not 4.8');q(y.hp===y0,'Stormcaller'+who+' reached 25 m');q(a.v.pw.hex>a.w.tick,'no hex'+who);q(z.pw?.ward>a.w.tick,'no ward'+who);q(a.said('Stormcaller'),'no word for Stormcaller'+who);q(a.w.events.some(e=>e.kind==='spark'),'no lightning'+who);
+      a.v.pw.hex=0;q(near(a.rate(a.v,z,()=>{a.v.pw.hex=a.w.tick+9}),.9),'hex'+who+' does not weaken by a tenth');z.pw.ward=0;q(near(a.rate(a.v,z,()=>{z.pw.ward=a.w.tick+9}),.95),'ward'+who);a.step(85);q(!(z.pw.ward>a.w.tick),'the ward'+who+' never ends');
+      a=await arena('Hannah','Sanctuary',s);T('Hannah','Sanctuary');z=a.put(a.pick(a.mates,0),39,43);q(near(a.rate(a.v,z,()=>{a.L.x=5}),1/.86,.03),'Sanctuary'+who);
+      // Nyra: healing, curse, Blood Price.
+      a=await arena('Nyra','Siphon',s);T('Nyra','Siphon');a.L.hp=20;a.hit(a.L,a.v,10,'shot');q(near(a.L.hp,24),'Siphon'+who+' healed to '+a.L.hp);h0=a.v.hp;a.step(120);q(near(h0-a.v.hp,2,.15),'Blood curse'+who+' took '+(h0-a.v.hp)+', not 2');
+      a=await arena('Nyra','BloodPrice',s);T('Nyra','BloodPrice');h0=a.dmg(a.L,a.v);y0=a.L.hp;a.L.lastAct=a.w.tick;a.step();q(near(y0-a.L.hp,a.L.maxHp*.05),'Blood Price'+who+' cost '+(y0-a.L.hp));q(near(a.dmg(a.L,a.v)/h0,1.35,.03),'Blood Price'+who);
+      // Garrick: last stand, Death's Door, Rearguard.
+      a=await arena('Garrick','DeathsDoor',s);T('Garrick','DeathsDoor');h0=a.dmg(a.L,a.v);a.hit(a.v,a.L,500);q(a.L.hp===1&&a.L.state!=='dead','Deathless'+who+' left '+a.L.hp);a.hit(a.v,a.L,500);q(a.L.hp===1,'he falls at once'+who);q(near(a.dmg(a.L,a.v)/h0,1.35),'Death’s Door'+who);a.step(32);a.hit(a.v,a.L,500);q(a.L.state==='dead','Garrick'+who+' never falls');
+      a=await arena('Garrick','Rearguard',s);T('Garrick','Rearguard');z=a.put(a.pick(a.mates,0),41.8,41.6);h0=a.v.hp;a.hit(a.v,z,5);x=h0-a.v.hp;q(x>1,'Rearguard'+who+' struck for '+x);a.hit(a.v,z,5);q(near(h0-a.v.hp,x),'Rearguard'+who+' struck twice at once');
+      // Kyle: the mark, Raven's Reach, Ghost Step.
+      a=await arena('Kyle','RavensReach',s);T('Kyle','RavensReach');z=a.put(a.pick(a.mates,0),41.8,41.6);h0=a.dmg(z,a.v);await dice(.9,()=>a.hit(a.L,a.v,5));q(near(a.dmg(z,a.v)/h0,1.15,.03),"Raven's Mark"+who);a.L.hp=10;a.hit(z,a.v,900);q(near(a.L.hp,10+a.L.maxHp*.15,.1),"Raven's Reach"+who+' healed to '+a.L.hp);
+      a=await arena('Kyle','GhostStep',s);T('Kyle','GhostStep');h0=a.L.hp;await dice(.1,()=>a.hit(a.v,a.L,5));q(a.L.hp===h0,'Ghost Step'+who+' did not dodge');await dice(.13,()=>a.hit(a.v,a.L,5));q(a.L.hp===h0-5,'Ghost Step'+who+' dodges too often');
+      // Blows that go past the man struck.
+      a=await arena('Granite','Earthshaker',s);T('Granite','Earthshaker');x=a.put(a.pick(a.foes,1),42.5,42);h0=x.hp;a.hit(a.L,a.v,10);q(near(h0-x.hp,3),'Earthshaker'+who+' '+(h0-x.hp));z=a.put(a.pick(a.mates,5),41.8,41.5);h0=a.blow(z,a.v);q(a.v.pw.stagger>a.w.tick,'Stone Fists do not stagger'+who);a.v.pw.stagger=0;q(h0/a.blow(z,a.v)>1.06,'a staggered man'+who+' is not hurt more');
+      a=await arena('Granite','Colossus',s);T('Granite','Colossus');h0=a.dmg(a.L,a.v);a.put(a.pick(a.foes,1),45,42);a.put(a.pick(a.foes,5),45,38);q(near(a.dmg(a.L,a.v)/h0,1.22,.03),'Colossus'+who);
+      a=await arena('Tavian Stoneward','Skewer',s);T('Tavian Stoneward','Skewer');x=a.put(a.pick(a.foes,1),44,40);h0=x.hp;a.hit(a.L,a.v,10);q(near(h0-x.hp,5),'Skewer'+who+' '+(h0-x.hp));
+      a=await arena('Tavian Stoneward','Impaler',s);T('Tavian Stoneward','Impaler');q(near(a.rate(a.L,a.v,()=>{a.v.ran=6}),1.3,.03),'Impaler'+who);z=a.put(a.pick(a.mates,0),41.8,42,0);x=a.put(a.pick(a.foes,1),43.6,42,Math.PI);q(near(a.rate(x,z,()=>{a.L.x=20}),1/.85,.03),'Iron Guard'+who);
+      a=await arena('Ollo Stonejaw','SmashThrough',s);T('Ollo Stonejaw','SmashThrough');x=a.put(a.pick(a.foes,1),41.8,43);h0=x.hp;a.hit(a.L,a.v,10);q(near(h0-x.hp,1.5),'Earthquake Slam'+who+' '+(h0-x.hp));q(near(a.v.x,43.3),'Smash Through'+who+' left him at '+a.v.x);
+      a=await arena('Ollo Stonejaw','Bully',s);T('Ollo Stonejaw','Bully');q(near(a.rate(a.L,a.v,()=>{a.v.hp=a.v.maxHp*.8}),1.3,.03),'Bully'+who);
+      a=await arena('Ashley Lindsay','Volley',s);T('Ashley Lindsay','Volley');a.put(a.v,60,40);x=a.put(a.pick(a.foes,1),61,42);h0=x.hp;a.hit(a.L,a.v,10,'shot');q(near(h0-x.hp,3),'Volley'+who+' '+(h0-x.hp));
+      a=await arena('Ashley Lindsay','SteadyAim',s);T('Ashley Lindsay','SteadyAim');q(near(a.rate(a.L,a.v,()=>{a.L.pw={moved:a.w.tick}}),1/1.15,.02),'Steady Aim'+who);
+      // Tyler: Hammerfall free and blocked, the daze, Ravager.
+      a=await arena('Tyler','Hammerfall',s);T('Tyler','Hammerfall');await dice(.1,()=>a.hit(a.L,a.v,10));q(near(a.v.x,43.3),'Hammerfall'+who+' left him at '+a.v.x);q(a.v.stunUntil>a.w.tick,'the mace does not daze'+who);a.put(a.v,41.8,40);a.put(a.pick(a.foes,1),43.6,40);a.step(31);h0=a.v.hp;await dice(.9,()=>a.hit(a.L,a.v,10));q(near(h0-a.v.hp,13)&&near(a.v.x,41.8,.05),'Hammerfall blocked'+who+' '+(h0-a.v.hp));
+      a=await arena('Tyler','Ravager',s);T('Tyler','Ravager');await dice(.9,()=>a.hit(a.L,a.v,10));h0=a.v.hp;a.step(120);q(near(h0-a.v.hp,2,.15),'Ravager'+who+' '+(h0-a.v.hp));h0=a.dmg(a.L,a.v);a.w.tick=510;q(a.dmg(a.L,a.v)/h0>1.05,'Warborn'+who+' does not grow');
+      // Fenrik, Veyra, Alicia, Austin.
+      a=await arena('Fenrik Nightveil','Feast',s);T('Fenrik Nightveil','Feast');h0=a.dmg(a.L,a.v);for(let i=0;i<30;i++)a.hit(a.L,a.v,.1);q(near(a.dmg(a.L,a.v)/h0,1.25,.03),'Feral Rage'+who);a.L.hp=10;a.hit(a.L,a.v,900);q(near(a.L.hp,10+a.L.maxHp*.2,.1),'Feast'+who+' healed to '+a.L.hp);
+      a=await arena('Fenrik Nightveil','SavageInstinct',s);T('Fenrik Nightveil','SavageInstinct');h0=a.v.hp;await dice(.19,()=>a.hit(a.L,a.v,10));q(near(h0-a.v.hp,15),'Savage Instinct'+who+' '+(h0-a.v.hp));
+      a=await arena('Veyra Sable','PoisonTip',s);T('Veyra Sable','PoisonTip');a.put(a.v,60,40);a.hit(a.L,a.v,10,'shot');q(hmPowers.pinned(a.w,a.v),'no Pinning Shot'+who);a.v.order={kind:'move',x:80,y:40};a.v.path=[{x:80,y:40}];h0=a.v.hp;a.step(30);q(near(a.v.x,60,.2),'a pinned man'+who+' walked to '+a.v.x);a.step(90);q(a.v.x>61,'the pin'+who+' never ends');q(near(h0-a.v.hp,3,.2),'Poison Tip'+who+' '+(h0-a.v.hp));
+      a=await arena('Veyra Sable','LongSight',s);T('Veyra Sable','LongSight');q(near(rtBowRange(a.w,a.L)-RT_RANGE[2],9),'Long Sight'+who+' reaches '+rtBowRange(a.w,a.L));
+      a=await arena('Alicia','RapidFire',s);T('Alicia','RapidFire');a.put(a.v,60,40);h0=a.v.hp;a.hit(a.L,a.v,10,'shot');a.hit(a.L,a.v,10,'shot');q(near(h0-a.v.hp,27),'Rapid Fire'+who+' '+(h0-a.v.hp));
+      a=await arena('Alicia','EagleEye',s);T('Alicia','EagleEye');q(near(rtBowRange(a.w,a.L)-RT_RANGE[2],4),'Eagle Eye'+who);h0=a.dmg(a.L,a.v);a.put(a.v,60,40);q(a.dmg(a.L,a.v)/h0>1.28,'Deadeye'+who+' '+a.dmg(a.L,a.v)/h0);
+      a=await arena('Austin Lindsay','Feint',s);T('Austin Lindsay','Feint');q(near(a.rate(a.L,a.v,()=>{a.v.lastAct=a.w.tick}),1.15,.03),'Cheap Shot'+who);h0=a.dmg(a.v,a.L);await dice(.9,()=>a.hit(a.L,a.v,1));q(near(a.dmg(a.v,a.L)/h0,.88,.02),'Feint'+who);
+      a=await arena('Austin Lindsay','Backstab',s);T('Austin Lindsay','Backstab');h0=a.dmg(a.L,a.v);a.v.face=0;q(near(a.dmg(a.L,a.v)/h0,1.3,.03),'Backstab'+who);
+      // Counterblows: Braxton, Dorian, Gerald.
+      for(let [n,path,f] of [['Braxton','BloodDebt',.6*1.2],['Dorian Blackknife','Riposte',.5*1.1*1.35],['Gerald Whitlock','OldGuard',.6],['Tavian Stoneward','Impaler',.5]]){a=await arena(n,path,s);T(n,path);h0=a.blow(a.L,a.v);y0=a.v.hp;a.hit(a.v,a.L,5);q(near((y0-a.v.hp)/h0,f,.06),n+who+' answers with '+((y0-a.v.hp)/h0).toFixed(2)+' of a blow, not '+f.toFixed(2));y0=a.v.hp;a.hit(a.v,a.L,5);q(a.v.hp===y0,n+who+' answers twice at once');if(n==='Braxton'){q(a.L.pw.debt===2,'Blood Debt'+who+' '+a.L.pw.debt);q(near(a.rate(a.L,a.v,()=>{a.L.pw.debt=0}),1/1.28),'Blood Debt'+who+' damage')}if(n==='Gerald Whitlock'){h0=a.dmg(a.v,a.L);a.put(a.pick(a.mates,0),39,42);a.put(a.pick(a.mates,1),39,38);q(near(a.dmg(a.v,a.L)/h0,.72,.03),'Old Guard'+who)}}
+      a=await arena('Braxton','IronChampion',s);T('Braxton','IronChampion');q(near(a.rate(a.L,a.v,()=>{a.v.lord=true}),1.4,.03),'Iron Champion'+who);
+      a=await arena('Dorian Blackknife','BountyHunter',s);T('Dorian Blackknife','BountyHunter');
+      a=await arena('Gerald Whitlock','SteadyHand',s);T('Gerald Whitlock','SteadyHand');z=a.put(a.pick(a.mates,0),41.8,42);q(near(a.rate(z,a.v,()=>{a.L.x=10}),1/1.14,.03),'Steady Hand'+who);
+      // First blows, flanks and company.
+      for(let [n,path] of [['Reuben','FirstBlood'],['Glenn Pearce','Haymaker']]){a=await arena(n,path,s);T(n,path);h0=a.dmg(a.L,a.v);await dice(.9,()=>a.hit(a.L,a.v,1));q(near(a.dmg(a.L,a.v)/h0,1/1.4,.03),n+who+': every blow counts as his first')}
+      a=await arena('Glenn Pearce','Combo',s);T('Glenn Pearce','Combo');h0=a.v.hp;await dice(.19,()=>a.hit(a.L,a.v,10));q(near(h0-a.v.hp,15),'Combo'+who+' '+(h0-a.v.hp));q(near(a.rate(a.v,a.L,()=>{a.v.x=60}),1/.85),'Iron Chin'+who);
+      a=await arena('Reuben','Marauder',s);T('Reuben','Marauder');h0=a.dmg(a.L,a.v);a.v.face=0;q(near(a.dmg(a.L,a.v)/h0,1.3,.03),'Marauder'+who);
+      a=await arena('Jeff','KingsBlade',s);T('Jeff','KingsBlade');q(near(a.rate(a.L,a.v,()=>{a.put(a.pick(a.mates,0),39,42)}),1.3,.03),'King’s Blade'+who);h0=a.v.hp;await dice(.15,()=>a.hit(a.L,a.v,10));q(near(h0-a.v.hp,15),'the Longsword'+who+' lands no heavy blow');
+      a=await arena('Jeff','LionsPride',s);T('Jeff','LionsPride');z=a.put(a.pick(a.mates,0),41.8,42);x=a.put(a.pick(a.foes,1),43.6,42,Math.PI);h0=a.dmg(z,x);await dice(.9,()=>a.hit(a.L,a.v,900));q(near(a.dmg(z,x)/h0,1.14,.03),'Lion’s Pride'+who);
+      a=await arena('Mark','WarMarshal',s);T('Mark','WarMarshal');z=a.put(a.pick(a.mates,0),41.8,42);y=a.put(a.pick(a.mates,5),41.8,38);h0=a.dmg(z,a.v);a.hit(z,a.v,1);q(near(a.dmg(z,a.v),h0,.02*h0),'War Marshal'+who+' counts one man as two');a.hit(y,a.v,1);q(near(a.dmg(z,a.v)/h0,1.16,.03),'War Marshal'+who);z.lastAct=y.lastAct=a.w.tick;h0=a.dmg(a.L,a.v);z.lastAct=y.lastAct=-1e6;q(near(h0/a.dmg(a.L,a.v),1.08,.02),'Warlord'+who);
+      a=await arena('Mark','Vanguard',s);T('Mark','Vanguard');z=a.put(a.pick(a.mates,5),41.8,42);q(near(a.rate(z,a.v,()=>{a.L.x=10}),1/1.14,.03),'Iron Vanguard'+who);
+      a=await arena('Dale Pearce','LanceCharge',s);T('Dale Pearce','LanceCharge');q(near(a.rate(a.L,a.v,()=>{a.L.ran=9}),1.3,.03),'Lance Charge'+who);
+      a=await arena('Dale Pearce','RideDown',s);T('Dale Pearce','RideDown');x=a.put(a.pick(a.foes,2),41.8,42,Math.PI);h0=a.dmg(a.L,x);let rl=lordBattleRecord(a.t,a.g);rl.masteryPath='LanceCharge';q(near(h0/a.dmg(a.L,x),1.3,.03),'Ride Down'+who);
+      a=await arena('Vorrak Ironskull','OverheadSmash',s);T('Vorrak Ironskull','OverheadSmash');q(near(a.rate(a.L,a.v,()=>{a.L.pw={moved:a.w.tick}}),1/1.35,.03),'Overhead Smash'+who);
+      a=await arena('Vorrak Ironskull','Executioner',s);T('Vorrak Ironskull','Executioner');q(near(a.rate(a.L,a.v,()=>{a.v.hp=a.v.maxHp*.2}),1.35,.03),'Executioner'+who);
+      a=await arena('Mordren Hollow','LongMemory',s);T('Mordren Hollow','LongMemory');h0=a.dmg(a.L,a.v);a.hit(a.v,a.L,1);q(near(a.dmg(a.L,a.v)/h0,1.15,.03),'Unfinished Business'+who);q(near(a.rate(a.L,a.v,()=>{a.L.pw.moved=a.w.tick}),1/1.1,.02),'Grave Stillness'+who);
+      a=await arena('Mordren Hollow','EldersCounsel',s);T('Mordren Hollow','EldersCounsel');z=a.put(a.pick(a.mates,0),41.8,42);x=a.put(a.pick(a.foes,1),43.6,42,Math.PI);q(near(a.rate(x,z,()=>{a.L.x=10}),1/.85,.03),'Graveward'+who);
+      a=await arena('Kai Pearce','FastHands',s);T('Kai Pearce','FastHands');h0=a.v.hp;await dice(.14,()=>a.hit(a.L,a.v,10));q(near(h0-a.v.hp,15),'Fast Hands'+who+' '+(h0-a.v.hp));
+      a=await arena('Kai Pearce','TagTeam',s);T('Kai Pearce','TagTeam');q(near(a.rate(a.L,a.v,()=>{a.v.pw={tag:a.w.tick+20}}),1.3,.03),'Tag Team'+who)}
+    for(let [n,sp] of Object.entries(lordSpecialties))for(let k of Object.keys(sp.paths))q(seen.has(n+'/'+k),n+' '+k+' is not tested');
+    // Below level 3 a lord has only his specialty; a plain soldier sets nothing off.
+    a=await arena('Hannah','Stormcaller',0,2);x=a.put(a.pick(a.foes,1),42.5,42);let h0=x.hp;a.hit(a.L,a.v,10,'shot');q(near(h0-x.hp,1.8),'at level 2 only the staff splashes: '+(h0-x.hp));z=a.put(a.pick(a.mates,0),41.8,42);let e0=a.w.events.length;let seed=a.w.rngState;a.hit(z,a.v,5);q(a.w.rngState===seed&&!a.w.events.slice(e0).some(e=>e.kind==='power'),'a plain soldier used a power or the dice');
+    // Quests hear about it: hits, last blows and marks.
+    a=await arena('Alicia','EagleEye',0);a.put(a.v,70,40);questInit(S.heroes.Alicia);a.hit(a.L,a.v,10,'shot');let p1=S.heroes.Alicia.quests.A.p;q(p1>0,'a long shot does not count for The Far Shot');a.t.officerAuto=true;a.hit(a.L,a.v,10,'shot');q(S.heroes.Alicia.quests.A.p===p1,'an auto-resolved battle counts blows');
+    a=await arena('Kyle','RavensReach',0);await dice(.9,()=>{a.hit(a.L,a.v,1);a.hit(a.L,a.v,1)});q(S.heroes.Kyle.quests.A.p===1,'marking one enemy counted '+S.heroes.Kyle.quests.A.p);
+    a=await arena('Dorian Blackknife','BountyHunter',0,7,(A,B)=>{});S.heroes['Dorian Blackknife'].quests.A.s=1;x=a.w.units.find(u=>u.side===1&&a.t.units.find(g=>g.id===u.id&&lordBattleRecord(a.t,g))||u.side===1&&u.lord);a.put(x,41.8,42);let gold=a.t.combatGoldTicks||0;a.hit(a.L,x,900);rtBattleRewards(a.w,a.t);q((a.t.combatGoldTicks||0)-gold>=36,'Bounty Hunter paid '+((a.t.combatGoldTicks||0)-gold)+' half gold');
+    // A saved battle keeps every state, and plays on the same.
+    a=await arena('Nyra','Siphon',1);a.hit(a.L,a.v,20,'shot');let one=JSON.stringify(S);const run=()=>{S=JSON.parse(one);let t=S.tactical;t.rt.ai=true;for(let u of t.rt.units)u.cd=0;for(let i=0;i<300;i++){t.rt.paused=false;rtStep(t.rt,t)}return JSON.stringify(t.rt)};let r1=run(),r2=run();q(r1===r2,'the same battle plays out differently after loading');q(/wounds|hex|pw/.test(one),'the state is not in the save');
+    // What you see: his power's name, and the signs on whoever it struck.
+    a=await arena('Hannah','Stormcaller',0);document.querySelectorAll('dialog[open]').forEach(d=>{if(d.id!=='tactical')d.close()});a.put(a.pick(a.foes,1),42.5,42);a.put(a.pick(a.foes,5),43,38.5);a.put(a.pick(a.mates,0),38.5,42);a.hit(a.L,a.v,12,'shot');a.hit(a.L,a.v,12,'shot');renderTactical();rtDrawFrame(a.t,1);let st=rtCamState(a.t);st.follow=false;st.goal=null;Object.assign(st.cam,{x:41,y:40,s:26});let g=CanvasRenderingContext2D.prototype,real=g.fillText,said=[];g.fillText=function(s,...r){said.push(String(s));return real.call(this,s,...r)};let world=JSON.stringify(a.w);try{rtDrawFrame(a.t,1)}finally{g.fillText=real}q(JSON.stringify(a.w)===world,'drawing changed the battle');q(said.includes('Stormcaller')&&said.includes('✦'),'the field shows '+said.join(','));
+    return bad});
+   expect(!res.length,res.length+': '+res.slice(0,24).join(' | '));await saveShot(page,'lord-powers.png',problems);expect(!problems.length,problems.join(' | '));return 'all 24 lords, both paths, yours and theirs; quests, bounty gold, saves and what the field shows'}finally{await ctx.close()}
+});
+
 // ---------- v0.129.0. The battle screen: the field fills the phone, the view keeps to the fight, no battle orders ----------
 // Mark, 27 Dec 2026: "I want to be able to tell who the enemy leader is".
 check('enemy leader', async () => {

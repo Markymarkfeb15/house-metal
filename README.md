@@ -109,6 +109,10 @@ The enemy's leader wears a crown and his name over his head and has a crown on t
 
 Mark took battle orders out on 27 December 2026: battle plans, jobs and fallback rules, the lord's Rally, Charge and Hold fast, stances and formations, for rivals too. Also gone is the "Classic grid battles" choice. What stays: attack orders before the battle, tap to move and attack, duels and their styles, boiling oil and Retreat. `battleOrdersMigration()` cleans a save with a battle under way. The old grid engine is still in the file for its own checks (`globalThis.hmGridBattles`) and nothing in the game reaches it.
 
+## Lords' powers in battle (v0.130.0)
+
+Every lord's specialty and masteries work in real-time battles, for your lords and for rivals', with one rule each in metres and seconds (`assets/battle3d/lord-powers.js`, `hmPowers`; check `lord powers`). The name of a power rises over the lord who uses it, and small signs show who is pinned, marked, cursed, staggered or wounded. Lords' quests count hits, last blows and marks in these battles again. What did nothing before, the rules and the balance runs are in [LORD_POWERS.md](LORD_POWERS.md).
+
 ## Max health by troop type
 
 A plain new troop starts at the max health of his type, the one table `TROOP_HEALTH` in `index.html`: cavalry 140, macemen 125, axemen 115, swordsmen 110, spearmen 105, battle mages 95, archers 85. Buildings, horses, crystal, doctrines, house culture and territory bonuses still add their share on top, and special units multiply it.
