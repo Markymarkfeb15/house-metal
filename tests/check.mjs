@@ -53,8 +53,8 @@ async function saveShot(page, name, problems) {
 }
 // Real-time battles are the default since ticket 30. Checks written for the grid open the game with the map options'
 // Classic grid battles choice already made (real-time checks turn it off themselves); { classic: false } opens it as a new player sees it.
-async function openGame(seed, { classic = true } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 430, height: 900 } });
+async function openGame(seed, { classic = true, mobile = null } = {}) {
+  const ctx = await browser.newContext(mobile?{viewport:mobile,isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:"reduce"}:{viewport:{width:430,height:900}});
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
   if (classic) await ctx.addInitScript(() => { try { if (localStorage.getItem('hm-realtime') === null) localStorage.setItem('hm-realtime', '0') } catch {} });
   const page = await ctx.newPage();
@@ -121,6 +121,22 @@ check('startup cache helper source fingerprint', async () => {
   expect(key&&key[1]===digest.toString('hex'),'startup cache helper SHA does not match its script URL');
   expect(html.includes('startup-land-cache.js?sha256='+digest.toString('hex')+'" integrity="sha256-'+digest.toString('base64')+'"'),'startup helper integrity does not match the exact file');
   return bytes.length+' bytes, exact versioned SHA-256';
+});
+
+check('battle flat sprite cache fingerprint and budget', async()=>{
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),bytes=fs.readFileSync(path.join(root,'assets/battle3d/flat-sprite-cache.js')),digest=createHash('sha256').update(bytes).digest();
+  expect(html.includes('flat-sprite-cache.js?sha256='+digest.toString('hex')+'" integrity="sha256-'+digest.toString('base64')+'"'),'flat sprite helper fingerprint does not match exact source');
+  const {ctx,page,problems}=await openGame(null,{classic:false});try{
+    const r=await page.evaluate(async()=>{
+      const cache=globalThis.hmFlatSprites;if(!cache)return {bad:['optional sprite cache missing']};const bad=[],q=(ok,why)=>{if(!ok)bad.push(why)};const store=new Map(),s=rt3dLoad('troop-swordsman-1@'+colors[0],{},store);
+      for(let k=0;k<500&&!s.ready&&!s.failed;k++)await new Promise(r=>setTimeout(r,20));if(!s.ready)return {bad:['ordinary troop sheet failed native load']};
+      const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');let a=rt3dAt(s,'idle',0,0),v=cache.get(s,a,0);q(!!v&&cache.get(s,a,0)===v,'same frame was not reused');q(cache.get(s,a,1)!==v,'different face shared stale crop');q(cache.get({...s},a,0)!==v,'different atlas identity shared stale crop');
+      g.translate(128,170);rt3dPut(g,s,a,1,0,null);let before=g.getImageData(0,0,256,256).data;g.clearRect(-128,-170,256,256);g.drawImage(v.cv,v.x,v.y);let after=g.getImageData(0,0,256,256).data,diff=0;for(let i=0;i<before.length;i++)diff+=Math.abs(before[i]-after[i]);q(diff/before.length<.02,'native composite does not match body/head at source resolution');
+      cache.clear();let src=document.createElement('canvas');src.width=src.height=800;let f=[0,0,800,800,400,400],frames=Array(7).fill(f),fake={im:src,hd:src,j:{frames,heads:[frames]}},old=cache.get(fake,0,0);for(let n=1;n<7;n++)cache.get(fake,n,0);let info=cache.stats();q(info.bytes<=info.cap&&info.cap===12*1024*1024&&info.evictions>0&&old.cv.width===0&&src.width===800,'cache exceeds cap or evicts source instead of crop');cache.clear();q(cache.stats().bytes===0,'cache clear did not release memory');return {bad,info,nativeMean:diff/before.length};
+    });expect(!problems.length,problems.join(' | '));expect(!r.bad.length,r.bad.join(' | '));console.log('    native composite source mean '+r.nativeMean+', cap '+r.info.cap+', evictions '+r.info.evictions);
+  }finally{await ctx.close()}
+  const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});try{const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.route('**/flat-sprite-cache.js?*',r=>r.abort());await p.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await p.goto(URL_BASE,{waitUntil:'load',timeout:120000});await p.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await p.evaluate(HELPERS);const r=await p.evaluate(async()=>{await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),i=neighbors(A.loc).find(v=>S.p[v].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(200);let t=S.tactical,w=rtPreview(t);w.paused=true;renderTactical();await hm.wait(250);return {missing:!globalThis.hmFlatSprites,render:rtDrawFrame(t,1)}});expect(r.missing&&r.render>0&&!errors.length,'optional helper failure broke original drawing '+JSON.stringify({r,errors}));}finally{await c.close()}
+  return 'source fingerprint, original art identity, native-resolution parity, 12 MiB LRU release and optional-load fallback';
 });
 
 // ---------- 2. Game loads ----------
@@ -1254,14 +1270,14 @@ check('real-time feedback', async () => {
   const {ctx,page,problems}=await openGame();
   try{
     const result=await page.evaluate(async()=>{
-      localStorage.setItem('hm-battle-speed','2');localStorage.removeItem('hm-rt-speed');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      localStorage.setItem('hm-battle-speed','2');localStorage.removeItem('hm-rt-speed-v2');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
       const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
       let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
       A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
       q(rtFieldBattle(t),'the outlaw camp next to Mark is not a real-time battle');renderTactical();await hm.wait(100);
       document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);let w=t.rt;if(!w||!t.rtLive)return {bad:['the battle did not start live']};
-      // Real-time battles open at 1x even when the grid was set to 2x, and run at a slower pace.
-      q(w.speed===1,'the battle opened at '+w.speed+'x, not 1x');q(RT_FLOW.pace<1,'the battle pace was not slowed');q(RT_DRAW.art>=1.6,'soldiers are not drawn larger');
+      // Real-time battles open at 1x even when the grid was set to 2x, and retain the original pace at the new half speed.
+      q(w.speed===1,'the battle opened at '+w.speed+'x, not 1x');q(RT_FLOW.pace===.7,'the original half-speed base pace changed');q(RT_DRAW.art>=1.6,'soldiers are not drawn larger');
       // A big Pause on the battlefield pauses and resumes, and the row's button says Pause or Resume.
       let big=document.getElementById('rtPauseBig'),row=document.querySelector('#rtTools .rtPauseBtn');
       q(big&&!big.hidden&&getComputedStyle(big).display!=='none','the big Pause button is not on the battlefield');
@@ -1284,7 +1300,7 @@ check('real-time feedback', async () => {
     await saveShot(page,'rt-feedback.png',problems);
     await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
     expect(!problems.length,problems.join(' | '));expect(!result.bad.length,result.bad.join(' | '));
-    return 'opens at 1x at 70% pace, larger figures, big Pause and Resume, battle gold and level-ups shown';
+    return 'opens at new 1x; original 70% pace retained at half speed, larger figures, big Pause and Resume, battle gold and level-ups shown';
   }finally{await ctx.close()}
 });
 
@@ -2133,7 +2149,7 @@ check('real-time camera', async () => {
 // ---------- Backlog #18, ticket 14. Select and command ----------
 check('real-time commands', async () => {
   const {ctx,page,problems}=await openGame();
-  await page.evaluate(async()=>{localStorage.setItem('hm-battle-speed','1');localStorage.setItem('hm-rt-speed','2');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);rtSetSpeed(0);renderTactical();await hm.wait(150);rtCameraFit()});
+  await page.evaluate(async()=>{localStorage.setItem('hm-battle-speed','1');localStorage.setItem('hm-rt-speed-v2','2');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);rtSetSpeed(0);renderTactical();await hm.wait(150);rtCameraFit()});
   const res=await page.evaluate(async()=>{
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let t=S.tactical,w=t.rt,el=document.getElementById('rtField'),r=el.getBoundingClientRect(),st=rtCamState(t);
     const ev=(type,id,x,y,o={})=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,clientX:r.left+x,clientY:r.top+y,bubbles:true,isPrimary:id===1,pointerType:'touch',...o}));
@@ -2163,7 +2179,7 @@ check('real-time commands', async () => {
     // An empty tap with nothing selected does nothing; a tap on empty ground with a selection never selects an enemy.
     rtSelect(t,[foe.id].filter(()=>false));tap(10,10);q(rtSelection(t).size===0,'an empty tap selected something');
     // Pause, 1x, 2x.
-    btn('1x').click();q(!w.paused&&w.speed===1&&localStorage.getItem('hm-rt-speed')==='1','1x did not set the speed');q(!st.marks.some(m=>m.paused),'flags kept waiting after the battle went on');
+    btn('1x').click();q(!w.paused&&w.speed===1&&localStorage.getItem('hm-rt-speed-v2')==='1','1x did not set the speed');q(!st.marks.some(m=>m.paused),'flags kept waiting after the battle went on');
     btn('2x').click();q(w.speed===2,'2x did not set the speed');let tick=w.tick;await hm.wait(400);q(w.tick>tick,'the battle did not run at 2x');
     btn('Pause').click();q(w.paused,'Pause did not pause');tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused');
     // The ordered soldier reaches and fights his target.
@@ -2172,6 +2188,52 @@ check('real-time commands', async () => {
   await saveShot(page,'rt-commands.png',problems);
   await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
+});
+
+// Battle playback speed is presentation time only. Run every rate from an identical saved battle,
+// stop at the same actual simulation tick, and compare the full world (apart from playback fields).
+check('real-time speed controls', async()=>{
+  const q=expect,ms={width:430,height:900};let seed,startTick;
+  const initial=await openGame(null,{classic:false,mobile:ms});
+  try{
+    const state=await initial.page.evaluate(async()=>{
+      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');localStorage.setItem('hm-battle-speed','4');localStorage.setItem('hm-rt-speed','2');localStorage.removeItem('hm-rt-speed-v2');
+      let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);a.mp=5;sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(200);
+      return {hidden:document.getElementById('rtClock').hidden,deploy:rtDeploying(S.tactical),speed:S.tactical.rt.speed};
+    });
+    q(state.hidden&&state.deploy&&state.speed===1,'speed control shown during deployment or wrong new default');
+    await initial.page.locator('#tactical .battleEndTurn').tap();await initial.page.locator('#rtClock').waitFor({state:'visible'});await initial.page.locator('#rtPauseBig').tap();
+    const fixture=await initial.page.evaluate(()=>{
+      let t=S.tactical,w=t.rt;bpSetPauseMode('never');if(typeof advisorState==='function'&&advisorState().on)toggleAdvisor();
+      // Set up a close fight in this synthetic disposable save, without changing engine rules.
+      for(let side of [0,1]){let i=0;for(let u of w.units.filter(v=>v.side===side&&rtFieldOn(v))){u.x=side?52:48;u.y=18+(i++)*2.5;u.face=side?Math.PI:0;u.path=null;u.slot=null}}
+      rtEngageAll(w);w.paused=true;rtCameraFit();rtDrawFrame(t,1);save();return {seed:Object.fromEntries(Object.keys(localStorage).map(k=>[k,localStorage.getItem(k)])),tick:w.tick};
+    });seed=fixture.seed;startTick=fixture.tick;await saveShot(initial.page,'rt-speed-controls-430.png',initial.problems);q(!initial.problems.length,initial.problems.join(' | '));
+  }finally{await initial.ctx.close()}
+  const observations=[];let reference;
+  for(let speed of [.5,1,2,3]){
+    const size=speed===3?{width:390,height:844}:ms,{ctx,page,problems}=await openGame(seed,{classic:false,mobile:size});
+    try{
+      const ready=await page.evaluate(async()=>{await hm.wait(250);let t=S.tactical;if(!document.getElementById('tactical').open)renderTactical();await hm.wait(200);let w=t.rt,f=document.getElementById('rtField').getBoundingClientRect();return {paused:w.paused,tick:w.tick,buttons:[...document.querySelectorAll('#rtClock button')].map(b=>{let r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {w:r.width,h:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom,hit:b===hit||b.contains(hit)}}),field:{top:f.top,bottom:f.bottom,left:f.left,right:f.right},mini:(()=>{let m=rtMiniRect(w);return {left:f.left+m.x,right:f.left+m.x+m.w,top:f.top+m.y,bottom:f.top+m.y+m.h}})()}});
+      q(ready.paused&&ready.tick===startTick,'reload changed paused battle');q(ready.buttons.length===5&&ready.buttons.every(b=>b.w>=44&&b.h>=44&&b.hit&&b.left>=ready.field.left&&b.right<=ready.field.right&&b.top>=ready.field.top&&b.bottom<=ready.field.bottom&&(b.right<=ready.mini.left||b.left>=ready.mini.right||b.bottom<=ready.mini.top||b.top>=ready.mini.bottom)),'speed controls clipped, obscured or too small at '+size.width+': '+JSON.stringify(ready));
+      // The observer never changes simulation data: it merely halts the UI at the fixed tick boundary.
+      await page.evaluate(({startTick,speed})=>{let w=S.tactical.rt,original=rtStep,target=startTick+24;window.__rateProof=null;let began=0;const set=rtSetSpeed;rtSetSpeed=function(n){if(n===speed)began=performance.now();return set(n)};let frames=0,lastFrame=0,counts=[],crossed=0,missed=0,refreshed=new Set();const ability=rtAbilityRefresh;rtAbilityRefresh=function(...args){if(args[0]?.rt===w)refreshed.add(w.tick);return ability(...args)};const draw=rtDrawFrame;rtDrawFrame=function(...args){if(began&&w.tick<target){counts.push(w.tick-lastFrame);if(Math.floor(w.tick/5)>Math.floor(lastFrame/5)){if(w.tick%5!==0)crossed++;if(!refreshed.has(w.tick))missed++}lastFrame=w.tick;frames++}return draw(...args)};lastFrame=w.tick;
+        rtStep=function(...args){let out=original(...args);if(args[0]===w&&w.tick===target){let elapsed=performance.now()-began;w.paused=true;rtToolsRefresh(S.tactical);let {paused,speed,speedSet,speedScale,...world}=w;window.__rateProof={elapsed,frames,counts,crossed,missed,world:JSON.stringify(world),tick:w.tick,events:w.events.filter(e=>e.tick>startTick&&e.kind==='hit').length,outcome:rtOutcome(w)}}return out};
+      },{startTick,speed});
+      await page.locator('#rtClock [data-speed="'+speed+'"]').tap();if(speed===3)await page.evaluate(()=>{const until=performance.now()+165;while(performance.now()<until){}});await page.waitForFunction(()=>window.__rateProof!==null,null,{timeout:60000});
+      const r=await page.evaluate(()=>window.__rateProof),digest=createHash('sha256').update(r.world).digest('hex');if(reference)q(reference===digest,'different world at equal simulated tick for '+speed+'x');else reference=digest;
+      const theoretical=24/(.7*2*speed/0.1)*1000;
+      q(r.elapsed>=theoretical*.75,'speed ran faster than intended: '+speed+'x '+r.elapsed+'ms');q(Math.max(...r.counts)<=11,'more than 11 ticks per frame');q(r.events>0,'fixture did not exercise actual combat');q(r.missed===0,'a cooldown refresh milestone was skipped');if(speed===3)q(r.crossed>0,'3x delayed-frame fixture failed to cross a cooldown milestone without landing on it');
+      const status=await page.evaluate(()=>({speed:S.tactical.rt.speed,paused:S.tactical.rt.paused,grid:localStorage.getItem('hm-battle-speed'),pressed:document.querySelector('#rtClock [aria-pressed="true"]')?.dataset.speed,device:localStorage.getItem('hm-rt-speed-v2')}));q(status.speed===speed&&status.paused&&status.grid==='4'&&Number(status.pressed)===speed&&Number(status.device)===speed,'bad speed selection, pause indication or grid preference');
+      observations.push({speed,ms:Math.round(r.elapsed),ideal:Math.round(theoretical),ticks:24,max:Math.max(...r.counts),crossed:r.crossed,missed:r.missed,fps:Math.round(r.frames/r.elapsed*1000),hits:r.events,digest});console.log("    "+JSON.stringify(observations.at(-1)));
+      if(speed===3){await saveShot(page,'rt-speed-controls-390.png',problems);await page.evaluate(()=>{save()});await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S?.tactical?.rt);const state=await page.evaluate(()=>({paused:S.tactical.rt.paused,speed:S.tactical.rt.speed,tick:S.tactical.rt.tick}));q(state.paused&&state.speed===3&&state.tick===startTick+24,'speed/reload failed');await page.locator('#rtPauseBig').tap();await page.waitForFunction(t=>S.tactical.rt.tick>t,startTick+24);await page.locator('#rtPauseBig').tap();q(await page.evaluate(()=>S.tactical.rt.paused&&S.tactical.rt.speed===3),'resume changed speed or pause failed')}
+      q(!problems.length,problems.join(' | '));
+    }finally{await ctx.close()}
+  }
+  // Older active saves used 1x=0.7 and 2x=1.4; migration preserves that actual playback rate.
+  const legacy=Object.fromEntries(Object.entries(seed).map(([k,v])=>{if(k.startsWith('metal-v1'))try{let s=JSON.parse(v);if(s.tactical?.rt){delete s.tactical.rt.speedScale;s.tactical.rt.speedSet=true;s.tactical.rt.speed=2;s.tactical.rt.tick=Math.max(1,s.tactical.rt.tick);return [k,JSON.stringify(s)]}}catch{}return [k,v]}));
+  const old=await openGame(legacy,{classic:false,mobile:ms});try{let migrated=await old.page.evaluate(()=>({speed:S.tactical.rt.speed,paused:S.tactical.rt.paused}));q(migrated.speed===1&&migrated.paused,'legacy 2x save not migrated to new 1x');q(!old.problems.length,old.problems.join(' | '))}finally{await old.ctx.close()}
+  console.log('    '+JSON.stringify(observations));return 'four actual speeds, exact combat state at equal tick, visible 44px controls, paused save and legacy migration';
 });
 
 // ---------- Backlog #16, ticket 3. Deploy and settle persistent regiment fighters ----------
