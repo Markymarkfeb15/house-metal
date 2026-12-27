@@ -17,7 +17,7 @@ Each update goes into main only on Mark's own word.
 
 | # | Ticket | Who | Needs |
 | --- | --- | --- | --- |
-| C1 | Season report, battle report | Claude | Nothing |
+| C1 | The season report | Claude | Nothing |
 | C2 | Tax and loyalty, rivals and old saves included | Claude | Nothing |
 | C3 | The settlement screen in four parts | ChatGPT | Nothing |
 | C4 | Winter supply in the snowy south | Claude | Nothing |
