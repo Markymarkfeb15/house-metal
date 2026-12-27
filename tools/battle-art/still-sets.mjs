@@ -22,6 +22,26 @@ export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f))
   let id=n.slice(0,-4),stages=id.startsWith('castle-campaign-start-')?[1]:id.startsWith('castle-campaign-capital-')?[2]:[2,3];
   sets.push({id,width:1,ppm:13,rich:1.28,expose:.84,files:[{id,file:DIR+'castles/'+n,views:stages.map(stage=>({name:String(stage),stage,turn:-24}))}]})
  }
+ // Civic compact courtyards: derive a structural layer, exact original visible ornament
+ // layers and conservative foreground-occlusion masks from the untouched native castle.
+ {let file=path.join(root,'assets/battle3d/civic-compact-layouts.json');if(fs.existsSync(file)){
+   let {layouts}=JSON.parse(fs.readFileSync(file,'utf8'));
+   for(let [original,stages] of Object.entries(layouts)){
+    let id='castle-campaign-civic-'+original.slice('castle-campaign-'.length),views=[];
+    for(let [stage,d] of Object.entries(stages)){
+     let st=+stage,hide=d.slots.map(s=>s.node);
+     views.push({name:stage+'-base',stage:st,turn:-24,civicHide:hide});
+     d.slots.forEach((s,k)=>views.push({name:stage+'-slot-'+k,stage:st,turn:-24,civicSlot:s.node}));
+     d.cells.forEach((c,k)=>views.push({name:c.view,stage:st,turn:-24,civicHide:hide,civicOccluder:c.occluderDepth,civicScreen:c.screen}));
+    }
+    sets.push({id,width:1,ppm:13,rich:1.28,expose:.84,files:[{id,file:DIR+'castles/'+original+'.glb',views}]})
+   }
+ }}
+ // Every civic hall has six native completed building tiers. The compact
+ // view narrows the architecture, keeping its height and animal proportions.
+ for(let h of HOUSES){let kinds=['armory','stables','magetower','barracks'].filter(kind=>have('scenery/civic-hall-'+h+'-'+kind+'.glb'));if(!kinds.length)continue;
+  for(let compact of [false,true])sets.push({id:'castle-campaign-civic-'+(compact?'compact-':'halls-')+h,width:compact?512:768,ppm:24,rich:1.28,expose:.84,files:kinds.map(kind=>({id:'civic-hall-'+h+'-'+kind,file:DIR+'scenery/civic-hall-'+h+'-'+kind+'.glb',views:Array.from({length:6},(_,i)=>(compact?[-24]:[-24,66]).map((turn,r)=>({...{name:kind+'-'+(i+1)+'-'+r,civicTier:i+1,turn},...(compact?{civicCompact:true}:{})}))).flat()}))})
+ }
  // The hall of each castle again, larger, for the courtyard of a siege.
  for(let h of HOUSES){let f='castles/castle-'+h+'.glb';if(have(f))sets.push({id:'keep-'+h,ppm:46,rich:1.28,expose:.84,files:[{id:'keep-'+h,file:DIR+f,views:[{name:'1',stage:1,turn:-24}]}]})}
  for(let s of TOWN_STYLES){let files=[1,2,3].filter(k=>have('castles/town-'+s+'-'+k+'.glb')).map(k=>({id:'town-'+s+'-'+k,file:DIR+'castles/town-'+s+'-'+k+'.glb',views:[{name:String(k),turn:-24}]}));if(files.length)sets.push({id:'town-'+s,ppm:13,rich:1.28,expose:.9,files})}

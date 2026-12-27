@@ -1,0 +1,23 @@
+# Campaign-only civic districts
+
+The production painter consumes completed building levels `p.b[3..6]` (Barracks, Armory, Stables, Mage Tower), not construction jobs or proposed buildings. Levels 1–6 each select native 3D art; zero selects the original architectural ornament/no new civic model. The current owner selects the same castle-native architecture and banner tint. Existing farm/market visuals and regional watchtower/beacon systems are untouched. The province Watch chain does not have new art in this approved four-building rollout.
+
+The original castle and tactical keep GLBs/stills, wall progression, gameplay and tactical castle mechanics remain unchanged. The pre-existing compact native replacement reuses measured original ornamental courtyard land: structural base, unbuilt decoration alpha and per-cell foreground masks are baked from the unchanged original castle model. Split/relocated cells fit the original structural envelope, and all six donor tiers have exact native visibility and uniform scale. Use compact only for an optional newly founded secondary castle outside the fixed territorial sites, or when a specific required native estate art is unavailable.
+
+The final exterior layout uses 54 actual fixed sites, all four roles each. The 15% hall architecture and widened double-walled walk match the approved art; all native owner styles and six completed tiers share a stable geographic anchor. Exact maximum ground/visual hulls reserve space for all future completed levels before decorations are placed. Native wall face contact is straight where possible, with a matching angled double-sided stone walk when a smaller castle stage would otherwise miss its actual wall. Near/front halls paint at correct native depth. Existing roads/paths, markets/farms/vegetation and optional territorial tower placement are presentation-aware; they do not move province/army identities or alter gameplay. The expanded world geometry and source proof are documented in `WORLD-EXPANSION.md`.
+
+The earlier six external / 48 compact layout is preserved only as historical prototype source in `civic-geographic-plans.json` and `hmCivicData.plans`; the current fresh expanded map instead loads `assets/campaign3d/expanded-district-plans.js`. No old campaign coordinate migration is promised. Existing actual tactical keep art remains independent.
+
+## Source and reproduction
+
+- Generate the native donor source and atlases following `CIVIC-HALLS.md`. All house architecture is based on current native castle stonework/roof form/trim; the approved Metal/Frost/Char art stays exact.
+- Compact layout/masks: see `CIVIC-COMPACT.md`. A compact assignment is stable across levels; regenerate via the native assignment source and exact donor sheets. The physical layout and original native castle source are independent of completed state.
+- `civic-geographic-plans.json` contains the vetted fixed plan; `civic-wall-geometry.json` is native source geometry metadata measured from the existing canonical castle surfaces.
+- Offline geographic audit (native browser test environment) outputs actual candidate and visibility details:
+  - `ONLY='civic district geographic planner' CIVIC_PLAN_OUT=/tmp/full.json npm run check`
+  - `ONLY='civic district geographic planner' CIVIC_NARROW_ONLY=1 CIVIC_PLAN_OUT=/tmp/narrow.json npm run check`
+  - merge candidate role arrays by geographic seat ID, then `ONLY='civic district external visibility planner' CIVIC_PLAN_ALL=/tmp/candidates.json CIVIC_VIS_OUT=/tmp/visible.json npm run check`
+  - `ONLY='civic district fixed-anchor candidate audit' CIVIC_VIS_INPUT=/tmp/visible.json CIVIC_PHYSICAL_OUT=/tmp/fixed.json npm run check`
+  - historical original-map candidate recipe; final expanded native all-four plan is documented in `WORLD-EXPANSION.md`. Retain only actual maximum-envelope, all-style/level/zoom safe geographic plans.
+- Run `node tools/campaign-art/refresh-civic-art.mjs` after donor/compact/plan changes. This rebuilds the native still registry and exact SRI URLs, and includes the data and native art fingerprint in the hashed inline startup source. The native art fallback retains the original game castle if a required art sheet is missing. The fixed geometry helper is mandatory campaign source.
+- Test `civic native source and compact coverage`, `civic district all-site geometry and capture`, `civic district starting houses and native style map`, `evolving civic building orders and startup art`, `civic district native preview`, and the existing castle, still registry, fresh-start parity, startup cache, living map, farms, forest and campaign figure checks. Tests run in disposable browser campaigns; physical iPhone Safari is not measured.
