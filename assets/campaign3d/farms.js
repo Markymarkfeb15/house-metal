@@ -34,7 +34,7 @@ function hmFarmFields(i){
  for(let q of open?pool:[]){if(old.length>=want)break;let v=drySettlementSite(i),clear=hmDistrictClearance(i,q);if(clear<8.7*.88+1||Math.hypot(q.x-v.x,q.y-v.y)<10||old.some(o=>Math.hypot(q.x-o.q.x,q.y-o.q.y)<8.7*o.z+6)||specialtyNear(i,q,10)||provinceScenery(i).some(o=>Math.hypot(q.x-o.x,q.y-o.y)<10))continue;
   let z=Math.min(ash?.55:.88,(clear-.45)/8.4,(artRoadDistance(i,q)-.85)/8.4,(provinceClearance(q,geom.polys[i])-.45)/8.4,(sceneWaterDistance(i,q)-.6)/8.4,Math.hypot(q.x-a.x,q.y-a.y)/17);if(z>=.40)old.push({q,z,n:old.length})}
  for(let o of old.slice().sort((a,b)=>b.z-a.z))add(o.q,o.n,5);
- for(let n=0;n<want;n++)for(let reach of [1,4])for(let q of pool){if(sites[n])break;add(q,n,reach)}
+ for(let n=0;n<Math.min(want,2);n++)for(let reach of [1,4])for(let q of pool){if(sites[n])break;add(q,n,reach)}
  sites=sites.filter(Boolean);sites.forEach((q,n)=>{q.n=n});fieldLayoutCache.set(key,sites);return sites;
 }
 function geographicFieldSites(i){let p=S.p[i],level=p.b[1]||0;return hmFarmFields(i).slice(0,['plains','river'].includes(p.terrain)?ashborneTreeProvince(i)?1:Math.min(3,1+Math.max(1,level)+(i%5===0?1:0)):level?1:0)}
