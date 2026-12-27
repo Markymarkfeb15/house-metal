@@ -7439,7 +7439,7 @@ check('visuals: living map', async () => {
       // Moving costs little and saves nothing.
       let state = JSON.stringify(S), t = performance.now(); for (let k = 0; k < 40; k++) mapLifeDraw(); let ms = (performance.now() - t) / 40; q(JSON.stringify(S) === state, 'the living map changed the campaign'); q(ms < 8, ms.toFixed(1) + ' ms a frame');
       const runs = async () => { let n = 0, real = mapLifeDraw; window.mapLifeDraw = (...a) => { n++; return real(...a) }; await hm.wait(500); window.mapLifeDraw = real; return n };
-      let live = await runs(); q(live >= 1 && live <= 12, live + ' pictures in half a second');
+      await hmPaperSettle(); let live = await runs(); q(live >= 1 && live <= 12, live + ' pictures in half a second');
       let d = document.getElementById('battleResult'); d.showModal(); for (let k = 0; k < 20 && mapLifeTimer; k++) await hm.wait(80); q(!mapLifeAwake() && !mapLifeTimer, 'it moves behind a window'); d.close(); await hm.wait(1700); q(await runs() > 0, 'it never wakes after a window closes');
       let touched = mapLifeTouched; mapLifeTouched = -1e9; for (let k = 0; k < 20 && mapLifeTimer; k++) await hm.wait(80); q(!mapLifeAwake() && !mapLifeTimer, 'it moves on an idle phone'); mapLifeTouched = touched; window.dispatchEvent(new Event('pointerdown')); await hm.wait(500); q(await runs() > 0, 'a touch does not wake it');
       // While fingers are on the map the layer steps aside, and comes back in place.

@@ -74,7 +74,7 @@ function hmPaperGround(g,q,key){let spec=hmPaperWholeSpec(q.zoom),best=hmPaperBe
 // Under the picture lies the whole land, plainly, for a long drag past its edge.
 function hmPaperBackdrop(key){let spec=hmPaperWholeSpec(1),best=hmPaperBest(spec,key),tag=best?best.geo+best.key:'plain'+key,w=Math.round(MAPW*spec.scale),h=Math.round(MAPH*spec.scale);if(hmPaperBack===tag&&c.width===w)return;if(c.width!==w||c.height!==h){c.width=w;c.height=h}hmPaperBack=tag;let g=c.getContext('2d');g.setTransform(spec.scale,0,0,spec.scale,0,0);g.imageSmoothingEnabled=true;if(best)g.drawImage(best.bmp,0,0,MAPW,MAPH);else hmPaperPlain(g)}
 // New art tends to come in bursts: one new scene for each burst.
-let hmPaperLater=0;
+let hmPaperLater=0,hmPaperArtSeen=0,hmPaperArtAt=0;
 function hmPaperSoon(ms){if(!hmPaperLater)hmPaperLater=setTimeout(()=>{hmPaperLater=0;if(!S.tactical)queueMapDraw()},ms)}
 // The scene is painted a slice at a time between frames, on sheets of its own; the last scene stands in, moved and enlarged, until it is done.
 let hmPaperJob=null,hmPaperSlice=0;
@@ -97,7 +97,9 @@ function hmPaperDraw(){let m=hmPaperMetrics();if(!m)return true;let layer=closeV
  if(!hmPaperCovers(q,m))q=hmPaperRegion=hmPaperRoom(m);
  let land=hmPaperLandKey(),key=hmPaperSceneKey(),g=closeViewContext,keep=ctx;hmPaperAsk(q,land);hmPaperBackdrop(land);
  rasterScale=q.sx*q.dpr;frameBounds=q.bounds;closeViewActive=true;
- let scene=hmPaperScene,art=hmPaperArtCount();if(!scene||scene.id!==q.id||scene.key!==key||scene.art!==art&&start-scene.made>350)hmPaperBuild(q,key,art);else if(scene.art!==art)hmPaperSoon(360);
+ let scene=hmPaperScene,art=hmPaperArtCount();if(art!==hmPaperArtSeen){hmPaperArtSeen=art;hmPaperArtAt=start}
+ // Drawings that arrive one after another are painted in together, once no new one has come for a moment.
+ if(!scene||scene.id!==q.id||scene.key!==key||scene.art!==art&&(start-hmPaperArtAt>450||start-scene.made>2500))hmPaperBuild(q,key,art);else if(scene.art!==art)hmPaperSoon(460);
  try{
   if(layer.width!==q.cw||layer.height!==q.ch){layer.width=q.cw;layer.height=q.ch}
   ctx=g;hmPaperFace(g,q);hmPaperGround(g,q,land);
