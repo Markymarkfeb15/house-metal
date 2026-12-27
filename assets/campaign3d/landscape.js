@@ -179,15 +179,21 @@ function hmWind(i,pts,seed){if(!hmLandNew||pts.length>6)return pts;let out=[pts[
 function drawHmTracks(){if(mapZoom<2.6)return;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';let w=Math.max(.30,Math.min(.52,1.7/mapZoom));for(let [k,c,dash] of [[2.0,'#4a3f2a30',null],[1,'#b9a274b8',null],[.45,'#d9c79c88',[w*3.2,w*2.6]]]){ctx.lineWidth=w*k;ctx.strokeStyle=c;ctx.setLineDash(dash||[]);for(let t of mergedRoadGeometry().trackLines){if(!inView(t.i))continue;linePoints(t.pts);ctx.stroke()}}ctx.restore()}
 
 // A castle grown out of its crag (a first try, at one seat): walls on ledges, towers standing in the rock, the gate at the foot.
-const HM_CRAG={seats:{Bluecross:1},w:598,h:690,ox:23,oy:38.12,ppu:13,pics:{}};
+const HM_CRAG={seats:{Bluecross:1},w:598,h:728,ox:23,oy:41.038,ppu:13,roof:{2:[162,329],3:[162,173]},pics:{}};
 function hmCragSeat(i){return hmLandNew&&!!HM_CRAG.seats[S.p[i]?.name]&&S.p[i].terrain==='mountain'}
-function hmCragPic(cold){let k=cold?'crag-castle-snow':'crag-castle',q=HM_CRAG.pics[k];if(!q){q=HM_CRAG.pics[k]={im:new Image,ready:false};q.im.onload=()=>{q.ready=true;if(typeof hmPaperScene!=='undefined'&&hmPaperScene)hmPaperScene.art=-1;if(!S.tactical)queueMapDraw()};q.im.src='./assets/campaign3d/'+k+'.webp'}return q.ready?q.im:null}
+function hmCragImage(name){let q=HM_CRAG.pics[name];if(!q){q=HM_CRAG.pics[name]={im:new Image,ready:false};q.im.onload=()=>{q.ready=true;if(typeof hmPaperScene!=='undefined'&&hmPaperScene)hmPaperScene.art=-1;if(!S.tactical)queueMapDraw()};q.im.src='./assets/campaign3d/'+name+'.webp'}return q.ready?q.im:null}
+// Two wards at first, the great keep on top from castle level 3. The roofs carry the owner's color.
+function hmCragPic(i,cold){let p=S.p[i],stage=(p.b[0]||1)>=3?3:2,name='crag-castle-'+stage+(cold?'-snow':''),color=p.owner===NEUTRAL?'#5b6886':colors[p.owner],key=name+color,done=HM_CRAG.pics[key];if(done)return done;let base=hmCragImage(name),roof=hmCragImage(name+'-roof');if(!base||!roof)return null;
+ let w=roof.width,h=roof.height,a=document.createElement('canvas'),b=document.createElement('canvas');a.width=w;a.height=h;let g=a.getContext('2d');g.fillStyle=castleMix(color,'#ffffff',.10);g.fillRect(0,0,w,h);g.globalCompositeOperation='multiply';g.drawImage(roof,0,0);g.globalCompositeOperation='lighter';g.globalAlpha=.45;g.drawImage(a,0,0);g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(roof,0,0);
+ b.width=HM_CRAG.w;b.height=HM_CRAG.h;g=b.getContext('2d');g.drawImage(base,0,0);g.drawImage(a,...HM_CRAG.roof[stage]);return HM_CRAG.pics[key]=b}
 // Its roads meet at the gate and go round the rock.
 function hmCragGate(i){let c=drySettlementSite(i);return {x:c.x-1,y:c.y+3.4}}
 globalThis.hmDistrictRoadBoxes=(halls=>i=>{if(!hmCragSeat(i))return halls(i);let c=drySettlementSite(i);return [{l:c.x-16,r:c.x+16,t:c.y-31,b:c.y+1.6}]})(hmDistrictRoadBoxes);
-function drawHmCrag(i,site,z){let im=hmCragPic(landscapeSeason()===3||climateAt(i)==='tundra');if(!im)return false;let q=HM_CRAG,k=.95*Math.pow(z/.30,.55),x=site.x,y=site.y-3*k;ctx.save();ctx.translate(x,y);ctx.scale(k,k);
+function drawHmCrag(i,site,z){let im=hmCragPic(i,landscapeSeason()===3||climateAt(i)==='tundra');if(!im)return false;let q=HM_CRAG,k=.95*Math.pow(z/.30,.55),x=site.x,y=site.y-3*k;ctx.save();ctx.translate(x,y);ctx.scale(k,k);
  let g;ctx.save();ctx.translate(9,-3);ctx.scale(20,9);g=ctx.createRadialGradient(0,0,.1,0,0,1);g.addColorStop(0,'#1c2c3466');g.addColorStop(.6,'#1c2c342e');g.addColorStop(1,'#1c2c3400');ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
- ctx.imageSmoothingQuality='high';ctx.drawImage(im,-q.ox,-q.oy,q.w/q.ppu,q.h/q.ppu);ctx.restore();return true}
+ ctx.imageSmoothingQuality='high';ctx.drawImage(im,-q.ox,-q.oy,q.w/q.ppu,q.h/q.ppu);ctx.restore();
+ // The banner flies from the outer tower on the left.
+ let f=Math.min(.83,1.15/mapZoom)*hmOverviewSize();drawTerritoryFlag(i,{x:x-9.2*k+25*z,y:y-6.3*k+20*z-9*f},z);return true}
 
 // Basalt and lava on the volcano, over the light already worked out for the slope.
 function hmLavaColor(out,x,y,light,shade,site){let q=ashborneVolcanoSample(x,y,site);if(q.r>=1||q.z<.2)return;let r=q.r,a=q.a,S=massifSmooth,gap=(m,n)=>Math.abs(Math.atan2(Math.sin(m-n),Math.cos(m-n))),rock=S((1-r)/.22),lit=(.62+.62*Math.max(0,light))*(1-shade*.24),base=[104,95,92];

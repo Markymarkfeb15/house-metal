@@ -1,7 +1,8 @@
 // A castle built into a crag, drawn as one field of heights with materials, the way the campaign's mountains are painted.
-// node rock.mjs out.raw [snow 0..1] [roof r,g,b] [rock r,g,b] -> RGBA raw + size on stdout. Units are campaign map units.
+// node crag-castle.mjs out.raw [snow 0..1] [roof r,g,b] [rock r,g,b] [grass r,g,b] [stage 1..3] -> out.raw and out.raw.roof (only the roofs, as grey shade for the owner's color), RGBA raw + size on stdout. Units are campaign map units.
 import fs from 'node:fs';
-const [out,snowArg='0',roofArg='84,96,122',rockArg='150,152,152',grassArg='112,136,88']=process.argv.slice(2);
+const [out,snowArg='0',roofArg='84,96,122',rockArg='150,152,152',grassArg='112,136,88',stageArg='3']=process.argv.slice(2);
+const STAGE=+stageArg; // 1: the lower ward, 2: the middle ward too, 3: the keep on top
 const SN=+snowArg,ROOF=roofArg.split(',').map(Number),ROCK=rockArg.split(',').map(Number),GRASS=grassArg.split(',').map(Number);
 const K=26,LIFT=.62,U0=-23,U1=23,V0=-27,V1=15,W=(U1-U0)*K,D=(V1-V0)*K; // K samples a unit
 const N=256,T=new Float32Array(N*N);{let s=9241;const r=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<N*N;i++)T[i]=r()}
@@ -15,16 +16,16 @@ const spine=[[[-22,-9,0],[-15,-13,9],[-9,-15,17],[-4,-18,24],[2,-18,31],[7,-16,2
 function crag(u,v){let wu=u+(fb(u*.23+3,v*.23,3)-.5)*5,wv=v+(fb(u*.23+40,v*.23+9,3)-.5)*5,h=0;for(let l of spine)for(let k=1;k<l.length;k++){let [d,t]=seg(wu,wv,l[k-1],l[k]),c=l[k-1][2]+(l[k][2]-l[k-1][2])*t,r=5+c*.42;let q=c*Math.pow(Math.max(0,1-d/r),1.15);if(q>h)h=q}
  return Math.max(0,h*(1+.34*(rid(u*.14,v*.12,2)-.42))+(rid(u*.26+20,v*.20+8,2)-.4)*Math.min(3,h*.34))}
 // Wards: ledges cut into the south face. [center u,v, radius u,v, height]
-const wards=[{c:[-1.2,.6],r:[8.6,4.6],h:3.4},{c:[3.4,-4.8],r:[6.4,3.6],h:9.4},{c:[-1.6,-9.6],r:[5.6,3.3],h:16.2}];
+const wards=[{c:[-1.2,.6],r:[8.6,4.6],h:3.4},{c:[3.4,-4.8],r:[6.4,3.6],h:9.4},{c:[-1.6,-9.6],r:[5.6,3.3],h:16.2}].slice(0,STAGE);
 const inward=(w,u,v)=>{let a=(u-w.c[0])/w.r[0],b=(v-w.c[1])/w.r[1];return Math.pow(Math.pow(Math.abs(a),2.6)+Math.pow(Math.abs(b),2.6),1/2.6)};
 const towers=[]; // u,v,radius,base,height,kind
 const tw=(u,v,r,b,h,k='cone')=>towers.push({u,v,r,b,h,k});
 tw(-2.9,5.0,1.15,1,7.6);tw(.7,5.1,1.15,1,7.6);tw(-9.2,1.2,1.35,1.5,8.6);tw(6.9,2.6,1.25,1.5,7.8,'flat');tw(-6.4,4.1,.95,1.2,6.4,'flat');
-tw(9.4,-4.2,1.35,7,15.2);tw(5.6,-1.5,1.05,6,13.6,'flat');tw(-.4,-1.9,1.2,5,14.4);
-tw(-6.7,-8.6,1.45,12,23.6);tw(-3.2,-6.3,1.0,12,20.6,'flat');tw(2.6,-6.8,1.15,12,21.6);tw(3.6,-10.6,1.2,14,24.6);
+if(STAGE>1){tw(9.4,-4.2,1.35,7,15.2);tw(5.6,-1.5,1.05,6,13.6,'flat');tw(-.4,-1.9,1.2,5,14.4)}
+if(STAGE>2){tw(-6.7,-8.6,1.45,12,23.6);tw(-3.2,-6.3,1.0,12,20.6,'flat');tw(2.6,-6.8,1.15,12,21.6);tw(3.6,-10.6,1.2,14,24.6)}
 const halls=[]; // u,v,half w,half d,base,wall top,ridge height, ridge along u?
 const hall=(u,v,a,b,z,w,g,along=1)=>halls.push({u,v,a,b,z,w,g,along});
-hall(-1.5,-10.6,2.5,1.75,16.2,24.6,2.6);hall(-5.6,.2,1.7,1.1,3.4,5.8,1.4);hall(3.2,1.1,1.5,1.15,3.4,5.5,1.3,0);hall(4.6,-5.6,2.4,1.3,9.4,12.8,1.7);hall(-1.1,2.3,.95,.8,3.4,4.9,1,0);
+if(STAGE>2)hall(-1.5,-10.6,2.5,1.75,16.2,24.6,2.6);hall(-5.6,.2,1.7,1.1,3.4,5.8,1.4);hall(3.2,1.1,1.5,1.15,3.4,5.5,1.3,0);if(STAGE>1)hall(4.6,-5.6,2.4,1.3,9.4,12.8,1.7);hall(-1.1,2.3,.95,.8,3.4,4.9,1,0);
 const path=[[-1.1,14.5],[-1.8,11.4],[.6,9.2],[-1.1,6.6],[-1.1,3.4]];
 const M={rock:0,wall:1,roof:2,path:3,floor:4,flat:5};
 const H=new Float32Array(W*D),mat=new Uint8Array(W*D),id=new Uint8Array(W*D),base=new Float32Array(W*D);
@@ -41,7 +42,7 @@ for(let y=0;y<D;y++)for(let x=0;x<W;x++){let u=U0+(x+.5)/K,v=V0+(y+.5)/K,h=crag(
 // ambient hollow + cast shadow (light from the left and above)
 const L=[-.62,-.30,.72],shade=new Float32Array(W*D);
 for(let y=0;y<D;y+=1)for(let x=0;x<W;x+=1){let h=H[y*W+x],s=0;for(let k=1;k<=16;k++){let d=k*.42*(1+k*.05),X=Math.round(x-d*K*.90),Y=Math.round(y-d*K*.43);if(X<0||Y<0)break;let o=H[Y*W+X]-h-d*.95;if(o>0)s=Math.max(s,Math.min(1,o/1.1))}shade[y*W+x]=s}
-const bw=W,topPad=Math.ceil(34*LIFT*K)+4,bh=D+topPad,px=new Float32Array(bw*bh*4);
+const bw=W,topPad=Math.ceil(34*LIFT*K)+4,bh=D+topPad,px=new Float32Array(bw*bh*4),rf=new Float32Array(bw*bh*2);
 const wallCol=(u,hh,o,nx,rockF)=>{ // stone courses, windows
  let c=[204,197,182],row=Math.floor(hh*2.6),j=((u*1.9+(row&1)*.5)%1+1)%1,e=((hh*2.6)%1+1)%1,mort=(e<.13||j<.09)?.86:1,b=.93+.14*T[((row*37+Math.floor(u*1.9+(row&1)*.5)*17)&65535)];
  let rk=S(.25,.85,rockF);return c.map((v,k)=>(v*mort*b)*(1-rk)+ROCK[k]*(.80+.4*vn(u*2.2,hh*2.2))*rk)};
@@ -49,13 +50,13 @@ for(let x=0;x<W;x++){let last=bh,u=U0+(x+.5)/K;
  for(let y=D-1;y>=0;y--){let i=y*W+x,h=H[i],m=mat[i],o=id[i],v=V0+(y+.5)/K,top=Math.floor(y-h*LIFT*K)+topPad;if(top>=last)continue;
   let front=y<D-1?H[i+W]:0,jump=h-front,rows=last-top,vert=(m===M.wall||m===M.roof||m===M.flat)&&jump>.35&&(o!==(y<D-1?id[i+W]:0)||m===M.wall);
   let gx=(H[y*W+Math.min(W-1,x+2)]-H[y*W+Math.max(0,x-2)])*K/4,gy=(H[Math.min(D-1,y+2)*W+x]-H[Math.max(0,y-2)*W+x])*K/4,l=Math.hypot(gx,gy,1),li=Math.max(0,(-gx*L[0]-gy*L[1]+L[2])/l),sh=shade[i];
-  for(let r=top;r<last;r++){let hh=(y+topPad-r)/(LIFT*K),c,li2=li,a=1;
+  for(let r=top;r<last;r++){let hh=(y+topPad-r)/(LIFT*K),c,li2=li,a=1,roof=0;
    if(vert&&hh<h-.05){ // a face looking south
     let nx=0,arch=false,win=false,rockF=0;
-    if(o>0&&o<40){let q=towers[o-1];nx=Math.max(-1,Math.min(1,(u-q.u)/q.r));let eave=q.k==='cone'?q.h-.1:q.h-.4;if(q.k==='cone'&&hh>eave){c=ROOF.map(z=>z*.72)}else{if(Math.abs(u-q.u)>q.r&&q.k==='cone'){continue}
+    if(o>0&&o<40){let q=towers[o-1];nx=Math.max(-1,Math.min(1,(u-q.u)/q.r));let eave=q.k==='cone'?q.h-.1:q.h-.4;if(q.k==='cone'&&hh>eave){roof=1;c=ROOF.map(z=>z*.72)}else{if(Math.abs(u-q.u)>q.r&&q.k==='cone'){continue}
       let foot=q.b+(fb(u*1.3+o,o*3.1,2)-.5)*2.2;rockF=(foot+1.3-hh)/1.6;win=Math.abs(nx)<.16&&(Math.abs(hh-(q.h-1.7))<.42||Math.abs(hh-(q.h-4.4))<.36)&&rockF<0;if(hh>eave-.45&&q.k!=='cone'&&hh<eave-.1)c=[150,143,130]}}
     else if(o>=100){let w=wards[o-100];rockF=(w.h+.2+(fb(u*1.1+o,hh*.4,3)-.5)*2.6-hh)/1.2;if(o===100){arch=Math.abs(u+1.1)<.85&&hh<w.h+1.2;let al=w.h+.45;arch=Math.abs(u+1.1)<.78&&(hh<al||Math.hypot(u+1.1,hh-al)<.78);if(arch)rockF=0}win=!arch&&rockF<0&&((u*.62%1)+1)%1<.10&&Math.abs(hh-w.h-1.15)<.32;nx=(u-w.c[0])/w.r[0]*.7}
-    else if(o>=40){let q=halls[o-40];if(!q.along){let g=q.w+q.g*(1-Math.abs(u-q.u)/q.a);rockF=0}else if(hh>q.w-.12)c=ROOF.map(z=>z*.72);let ph=((u-q.u)/.78%1+1.5)%1;win=Math.abs(ph-.5)<.17&&(Math.abs(((hh-q.z)%2.3)-1.3)<.45)&&hh<q.w-.4;if(o===40)win=win||false}
+    else if(o>=40){let q=halls[o-40];if(!q.along){let g=q.w+q.g*(1-Math.abs(u-q.u)/q.a);rockF=0}else if(hh>q.w-.12){roof=1;c=ROOF.map(z=>z*.72)}let ph=((u-q.u)/.78%1+1.5)%1;win=Math.abs(ph-.5)<.17&&(Math.abs(((hh-q.z)%2.3)-1.3)<.45)&&hh<q.w-.4;if(o===40)win=win||false}
     c=c||wallCol(u,hh,o,nx,rockF);li2=.80-nx*.36;if(arch){let bar=((u+1.1)*4.2%1+1)%1<.2||((hh*3.1)%1+1)%1<.16;c=bar?[96,74,48]:[40,33,28];li2=.95}if(win){c=[52,52,64];li2=.9}
     let ao=S(0,1.4,hh-front);li2*=.72+.28*ao;li2*=1-sh*.30;if(SN&&rockF>.6)c=c.map((z,k)=>z+([232,238,243][k]-z)*SN*.35*vn(u*2,hh*3));
     c=c.map((z,k)=>z*(.34+.80*li2)+(1-li2)*[4,8,22][k]);
@@ -66,11 +67,12 @@ for(let x=0;x<W;x++){let last=bh,u=U0+(x+.5)/K;
     else if(m===M.path){c=[190,172,136].map(z=>z*(.86+.26*n));a=S(15,11.5,v)}
     else if(m===M.flat){c=[176,168,152].map(z=>z*(.92+.14*n));if(SN)c=c.map((z,k)=>z+([238,243,247][k]-z)*SN*.7)}
     else if(m===M.wall)c=[214,208,194];
-    else{let tile=((h*2.4%1)+1)%1<.16?.86:1;c=ROOF.map((z,k)=>z*tile*(.95+.16*n));if(SN)c=c.map((z,k)=>z+([240,244,248][k]-z)*SN*S(.25,.75,n+.18))}
+    else{roof=1;let tile=((h*2.4%1)+1)%1<.16?.86:1;c=ROOF.map((z,k)=>z*tile*(.95+.16*n));if(SN)c=c.map((z,k)=>z+([240,244,248][k]-z)*SN*S(.25,.75,n+.18))}
     let q=.40+.84*li2;if(m===M.rock){let lt=Math.max(0,(gx*.56+gy*.52+.645)/l),cool=1-Math.min(1,lt*1.45),sun=(.62+.64*lt)*(1-sh*.22);c=c.map((z,k)=>{z*=sun;z+=([84,98,128][k]-z)*cool*(.32+.10*sh);return z+[18,11,-5][k]*Math.max(0,lt-.5)*1.6})}else{q*=1-sh*.36;c=c.map((z,k)=>z*q+(1-Math.min(1,li2*1.3))*[10,16,34][k])}
    }
-   let p=(r*bw+x)*4;px[p]=c[0]*a;px[p+1]=c[1]*a;px[p+2]=c[2]*a;px[p+3]=a}
+   let p=(r*bw+x)*4;px[p]=c[0]*a;px[p+1]=c[1]*a;px[p+2]=c[2]*a;px[p+3]=a;let f=(r*bw+x)*2;rf[f]=roof?(c[0]/ROOF[0]+c[1]/ROOF[1])/2:0;rf[f+1]=roof}
   last=top}}
 // contact shadow to the right of the crag is painted by the map; halve twice for smooth edges
 const q=2,w2=bw/q|0,h2=bh/q|0,buf=Buffer.alloc(w2*h2*4);for(let y=0;y<h2;y++)for(let x=0;x<w2;x++){let s=[0,0,0,0];for(let j=0;j<q;j++)for(let i=0;i<q;i++){let p=((y*q+j)*bw+x*q+i)*4;for(let k=0;k<4;k++)s[k]+=px[p+k]}let o=(y*w2+x)*4,a=s[3];for(let k=0;k<3;k++)buf[o+k]=a?Math.max(0,Math.min(255,s[k]/a)):0;buf[o+3]=a/(q*q)*255}
-fs.writeFileSync(out,buf);console.log(JSON.stringify({w:w2,h:h2,ppu:K/q,ox:-U0,oy:-V0+topPad/K}));
+const rb=Buffer.alloc(w2*h2*4);for(let y=0;y<h2;y++)for(let x=0;x<w2;x++){let s=0,n=0;for(let j=0;j<q;j++)for(let i=0;i<q;i++){let f=((y*q+j)*bw+x*q+i)*2;s+=rf[f]*rf[f+1];n+=rf[f+1]}let o=(y*w2+x)*4,g=n?Math.max(0,Math.min(255,s/n/1.6*255)):0;rb[o]=rb[o+1]=rb[o+2]=g;rb[o+3]=n/(q*q)*255}
+fs.writeFileSync(out,buf);fs.writeFileSync(out+'.roof',rb);console.log(JSON.stringify({w:w2,h:h2,ppu:K/q,ox:-U0,oy:-V0+topPad/K}));
