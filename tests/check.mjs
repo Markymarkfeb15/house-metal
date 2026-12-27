@@ -7923,6 +7923,32 @@ check('signal fire alarm screens', async () => {
   return 'newest, count, dismiss/reopen/new-season raid, 430/390 real tap and hold, no overlap, lit/quiet card, season report, urgent and once-only lesson, old save and direct resume';
 });
 
+check('speed: road and scenery geometry',async()=>{
+ let dir=path.join(root,'tests','fixtures'),cases=[{name:'new'},...fs.readdirSync(dir).filter(f=>f.endsWith('.json.gz')).sort().map(file=>{let fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir,file)))),raw=JSON.stringify(fx.save);return {name:file,seed:{['metal-v1-house-'+fx.house]:raw,'metal-v1':raw}}})];let rows=[],expected=JSON.parse(fs.readFileSync(path.join(dir,'speed02-v1259-road-hashes.json'))).cases;
+ for(let f of cases){
+  const {ctx,page,problems}=await openGame(f.seed,{older:true});
+  try{if(!f.seed)await page.evaluate(()=>hm.newCampaign(0));
+   let r=await page.evaluate(()=>{
+    startupOverview=false;mergedRoadCache=null;seaWaterCache=null;Object.assign(hmRoadGeometryWork,{enabled:true,polyFull:0,polyEdges:0,distanceFull:0,distanceTests:0});
+    for(let cache of [seaLaneCache,hmSeaApproaches,drySiteCache,provinceSceneryCache,localTrailCache,fieldLayoutCache,artRoadCache,detailCache,sceneWaterCache,shoreFitCache])cache.clear();
+    for(let poly of [...geom.polys,...geographicPolys]){clearanceCache.delete(poly);provinceAnchorCache.delete(poly)}
+    let now=performance.now(),g=mergedRoadGeometry(),roadMs=performance.now()-now;
+    now=performance.now();let sites=S.p.map((_,i)=>[drySettlementSite(i),provinceScenery(i),provinceLocalTrails(i),geographicFieldSites(i)]),sceneryMs=performance.now()-now;
+    now=performance.now();let seas=seaLinks.map(([i,j])=>seaLane(i,j)),seaMs=performance.now()-now;
+    const replacer=(_,v)=>v instanceof Map?[...v]:v;
+    return {roadMs,sceneryMs,seaMs,road:JSON.stringify(g,replacer),sites:JSON.stringify(sites,replacer),seas:JSON.stringify(seas,replacer),work:{...hmRoadGeometryWork}}
+   });
+   for(let k of ['road','sites','seas'])r[k]=createHash('sha256').update(r[k]).digest('hex');
+   for(let k of ['road','sites','seas'])expect(r[k]===expected[f.name]?.[k],f.name+' '+k+' fingerprint changed: '+r[k]);
+   expect(r.work.polyFull>0&&r.work.polyEdges<r.work.polyFull*.12,'polygon edge work regressed: '+JSON.stringify(r.work));
+   expect(r.work.distanceFull>0&&r.work.distanceTests<r.work.distanceFull*.5,'distance work regressed: '+JSON.stringify(r.work));
+   expect(!problems.length,problems.join(' | '));rows.push({name:f.name,...r});console.log('GEOMETRY WORK',f.name,JSON.stringify(r.work));
+  }finally{await ctx.close()}
+ }
+
+ return rows.length+' exact geometry cases';
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
