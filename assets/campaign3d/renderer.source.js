@@ -10,8 +10,9 @@ import { BudgetCache } from './cache-policy.mjs';
 // GPU estimates, not browser RSS; at most one additional in-flight decode.
 const LIMITS=Object.freeze({models:6,modelBytes:128*1024*1024,stamps:48,stampBytes:8*1024*1024});
 const manifest=globalThis.hmCampaign3dManifest?.models||{};
+const footData=globalThis.hmCampaign3dManifest?.foot||{};
 let renderer,scene,camera,sun,ambient,fill,floor,loader,failed=false,enabled=true,epoch=0;
-let frame=new Map(),visible=new Map(),blocked=new Set(),active=null,signature='';
+let frame=new Map(),visible=new Map(),blocked=new Set(),active=null,signature='',warming=false,preparing=null;
 const permanentlyFailed=new Set();
 const stamps=new BudgetCache(LIMITS.stamps,LIMITS.stampBytes,stamp=>{
   stamp.cv.width=stamp.cv.height=0;stats.stampEvictions++;
@@ -21,7 +22,37 @@ const models=new BudgetCache(LIMITS.models,LIMITS.modelBytes,(record,key)=>{
   disposeRecord(record);stats.evictions++;
 });
 const vector=new THREE.Vector3(), origin=new THREE.Vector3();
-const stats={renders:0,loaded:new Set(),failed:new Set(),lastGround:{},lastGroundByKey:{},lastMarkerScaleByKey:{},modelLoads:0,evictions:0,stampEvictions:0,staleDrops:0,peakModels:0,peakModelBytes:0,peakStampBytes:0};
+const stats={renders:0,loaded:new Set(),failed:new Set(),lastGround:{},lastGroundByKey:{},lastMarkerScaleByKey:{},modelLoads:0,evictions:0,stampEvictions:0,staleDrops:0,peakModels:0,peakModelBytes:0,peakStampBytes:0,initializations:0,environmentBuilds:0,metadataHits:0,geometryVisits:0,compileCount:0,warmStamps:0,stageMax:{},stageCalls:{}};
+// Yield a real task and, in a visible tab, a paint opportunity. No cold work
+// runs inside endFrame or a synchronous renderLord call.
+const nextFrame=()=>new Promise(resolve=>document.hidden?setTimeout(resolve,0):requestAnimationFrame(()=>setTimeout(resolve,0)));
+function measure(stage,fn){
+  const t=performance.now();try{return fn();}finally{
+    stats.stageCalls[stage]=(stats.stageCalls[stage]||0)+1;
+    stats.stageMax[stage]=Math.max(stats.stageMax[stage]||0,performance.now()-t);
+  }
+}
+async function step(stage,fn){await nextFrame();return measure(stage,fn);}
+function valid(token,key){return token===epoch&&enabled&&!failed&&visible.has(key);}
+// The one extra decoded CPU model is allowed, but do not upload its GPU
+// resources until the same protected LRU policy has room. A provisional
+// model must never appear in residentKeys (or renderLord) before its stamp.
+function reserveGpu(r){
+  let count=models.size+1,bytes=models.bytes+r.bytes;
+  const remove=[];
+  for(const key of models.keys()){
+    if(count<=LIMITS.models&&bytes<=LIMITS.modelBytes)break;
+    if(visible.has(key))continue;
+    // Read the existing cache entry's estimate without changing its recency.
+    remove.push(key);count--;bytes-=models.items.get(key).bytes;
+  }
+  if(count>LIMITS.models||bytes>LIMITS.modelBytes)return false;
+  for(const key of remove)models.delete(key);
+  preparing=r;
+  stats.peakModels=Math.max(stats.peakModels,models.size+1);
+  stats.peakModelBytes=Math.max(stats.peakModelBytes,models.bytes+r.bytes);
+  return true;
+}
 function collectResources(root){
   const geometries=new Set(),materials=new Set(),textures=new Set(),skeletons=new Set(),images=new Set();
   root.traverse(o=>{
@@ -64,10 +95,13 @@ function disposeRecord(r){
 function clearResidents(){models.clear();stamps.clear();}
 function failure(key){permanentlyFailed.add(key);stats.failed.add(key);models.delete(key);}
 
-function init() {
+async function init() {
   if(renderer || failed) return !!renderer&&!failed;
   try{
-    renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true,powerPreference:'low-power'});
+    await nextFrame();
+    measure('context',()=>{renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,premultipliedAlpha:true,preserveDrawingBuffer:true,powerPreference:'low-power'});
+    renderer.debug.checkShaderErrors=false;
+    stats.initializations++;
     renderer.setClearColor(0x000000,0);
     renderer.setPixelRatio(1);
     renderer.setSize(256,256,false);
@@ -78,10 +112,13 @@ function init() {
     renderer.shadowMap.type=THREE.PCFShadowMap;
     renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;epoch++;visible.clear();frame.clear();blocked.clear();clearResidents();});
     // A lost context returns to the original markers for the rest of the session.
-    scene=new THREE.Scene();
-    const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();
-    scene.environment=pmrem.fromScene(room,.04).texture; scene.environmentIntensity=.48;
-    room.dispose(); pmrem.dispose();
+    scene=new THREE.Scene();});
+    await step('environment',()=>{
+      const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment();
+      try{scene.environment=pmrem.fromScene(room,.04).texture; scene.environmentIntensity=.48;stats.environmentBuilds++;}
+      finally{room.dispose();pmrem.dispose();}
+    });
+    await step('lights',()=>{
     camera=new THREE.OrthographicCamera(-2.2,2.2,2.2,-2.2,.05,30);
     camera.position.set(0,5.7,8); camera.lookAt(0,1.15,0);camera.updateMatrixWorld();
     ambient=new THREE.HemisphereLight(0xd3e3ed,0x52594c,.93);
@@ -93,7 +130,10 @@ function init() {
     scene.add(ambient,sun,sun.target,fill);
     floor=new THREE.Mesh(new THREE.PlaneGeometry(7,7),new THREE.ShadowMaterial({color:0x172b27,opacity:.42,depthWrite:false}));
     floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
-    loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    // The exact same Meshopt decoder, but decompression is off the page when
+    // workers are supported. Browsers that disallow blob workers keep the decoder.
+    try{MeshoptDecoder.useWorkers(1);}catch{}
+    loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);});
     return true;
   }catch{failed=true;return false;}
 }
@@ -127,41 +167,153 @@ function positionPose(r,moving,t,yaw){
   }
   scene.updateMatrixWorld(true);
 }
-async function load(key,name,asset){
-  const gltf=await loader.loadAsync(new URL(asset.file,import.meta.url).href);
-  const root=gltf.scene;let group;
+// The generated manifest data contains exactly the original rest bounds and
+// sampled boot vertices. Bind it to the file content and scale so a future
+// edited GLB never uses stale grounding data. Older manifests still work.
+async function readFootData(key,asset,buffer){
+  const data=footData[key];
+  if(!data||!globalThis.crypto?.subtle)return null;
   try{
-  const idle=gltf.animations.find(a=>a.name==='Idle'),walk=gltf.animations.find(a=>a.name==='Walk');
-  if(!idle||!walk)throw Error('Missing lord animation');
-  group=new THREE.Group();group.add(root);scene.add(group);
-  const bounds=new THREE.Box3().setFromObject(root);
-  const sourceHeight=bounds.getSize(vector).y;if(!Number.isFinite(sourceHeight)||sourceHeight<=0)throw Error('Invalid lord bounds');
-  const h=asset.scaleFactor??asset.height/sourceHeight;
-  root.scale.setScalar(h);root.position.y=-bounds.min.y*h;
-  const mixer=new THREE.AnimationMixer(root);mixer.clipAction(idle).play();mixer.setTime(.3);
-  scene.updateMatrixWorld(true);
+    const digest=await crypto.subtle.digest('SHA-256',buffer);
+    const hex=Array.from(new Uint8Array(digest),v=>v.toString(16).padStart(2,'0')).join('');
+    if(hex===data.sha&&data.scale===(asset.scaleFactor??asset.height)&&data.kind===(asset.scaleFactor==null?'height':'factor'))return data;
+  }catch{}
+  return null;
+}
+async function restBounds(root,meshes){
+  root.updateMatrixWorld(true);
+  for(const mesh of meshes){
+    if(!mesh.isSkinnedMesh||mesh.boundingBox!==null)continue;
+    const box=new THREE.Box3(),n=mesh.geometry.attributes.position.count;
+    for(let k=0;k<n;k+=1024)await step('fallbackRest',()=>{
+      for(let i=k;i<Math.min(k+1024,n);i++)box.expandByPoint(mesh.getVertexPosition(i,vector));
+      stats.geometryVisits+=Math.min(1024,n-k);
+    });
+    mesh.boundingBox=box;
+  }
+  return new THREE.Box3().setFromObject(root);
+}
+async function sampleSoles(meshes){
   const feet=[];let minimum=Infinity;
-  root.traverse(mesh=>{
-    if(!mesh.isMesh)return;mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
-    if(!mesh.isSkinnedMesh)return;
-    mesh.skeleton.update();
-    const attr=mesh.geometry.attributes.position;let low=Infinity;
-    for(let i=0;i<attr.count;i++)low=Math.min(low,skinPoint(mesh,i,vector).y);
+  for(const mesh of meshes){
+    if(!mesh.isSkinnedMesh)continue;
+    mesh.skeleton.update();let low=Infinity;
+    const n=mesh.geometry.attributes.position.count;
+    for(let k=0;k<n;k+=1024)await step('fallbackFeet',()=>{
+      for(let i=k;i<Math.min(k+1024,n);i++)low=Math.min(low,skinPoint(mesh,i,vector).y);
+      stats.geometryVisits+=Math.min(1024,n-k);
+    });
     minimum=Math.min(minimum,low);feet.push({mesh,low});
-  });
+  }
   const soles=[];
   for(const {mesh,low} of feet){
     if(low>minimum+.15)continue;
-    const ids=[],attr=mesh.geometry.attributes.position;
-    for(let i=0;i<attr.count;i++)if(skinPoint(mesh,i,vector).y<minimum+.15)ids.push(i);
-    // These are actual posed boot vertices, not a translation guess.
+    const ids=[],n=mesh.geometry.attributes.position.count;
+    for(let k=0;k<n;k+=1024)await step('fallbackFeet',()=>{
+      for(let i=k;i<Math.min(k+1024,n);i++)if(skinPoint(mesh,i,vector).y<minimum+.15)ids.push(i);
+      stats.geometryVisits+=Math.min(1024,n-k);
+    });
     if(ids.length){const stride=Math.max(1,Math.floor(ids.length/220));soles.push({mesh,ids:ids.filter((_,i)=>i%stride===0)});}
   }
-  if(!soles.length)throw Error('Missing skinned boots');
-  group.visible=false;group.removeFromParent();
-  const resources=collectResources(root);
-  return {key,name,group,root,mixer,idle,walk,soles,moving:false,resources,bytes:estimatedBytes(resources)};
+  return soles;
+}
+async function load(key,name,asset){
+  const url=new URL(asset.file,import.meta.url);
+  const buffer=await new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(url.href);
+  const data=await readFootData(key,asset,buffer);
+  await nextFrame();
+  const gltf=await loader.parseAsync(buffer,new URL('.',url).href);
+  const root=gltf.scene;let group;
+  try{
+    const idle=gltf.animations.find(a=>a.name==='Idle'),walk=gltf.animations.find(a=>a.name==='Walk');
+    if(!idle||!walk)throw Error('Missing lord animation');
+    group=new THREE.Group();group.add(root);
+    const meshes=[];
+    root.traverse(mesh=>{if(mesh.isMesh){meshes.push(mesh);mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;}});
+    let cached=data&&data.soles.every(([ix,ids])=>meshes[ix]?.isSkinnedMesh&&ids.length>0&&ids.reduce((a,b)=>a+b,0)<meshes[ix].geometry.attributes.position.count);
+    const bounds=cached?null:await restBounds(root,meshes);
+    const sourceHeight=cached?data.height:bounds.getSize(vector).y;
+    if(!Number.isFinite(sourceHeight)||sourceHeight<=0)throw Error('Invalid lord bounds');
+    const h=asset.scaleFactor??asset.height/sourceHeight;
+    root.scale.setScalar(h);root.position.y=-(cached?data.min:bounds.min.y)*h;
+    const mixer=new THREE.AnimationMixer(root);mixer.clipAction(idle).play();mixer.setTime(.3);
+    group.updateMatrixWorld(true);
+    const soles=cached?data.soles.map(([ix,deltas])=>{
+      let id=0;return {mesh:meshes[ix],ids:deltas.map(d=>id+=d)};
+    }):await sampleSoles(meshes);
+    if(cached)stats.metadataHits++;
+    if(!soles.length)throw Error('Missing skinned boots');
+    group.visible=false;
+    const resources=collectResources(root);
+    return {key,name,group,root,mixer,idle,walk,soles,moving:false,resources,bytes:estimatedBytes(resources)};
   }catch(e){group?.removeFromParent();disposeRoot(root);throw e;}
+}
+function stampRequest(r,{moving=false,phase=0,yaw=-.48,mode='day',zoom=4}={}){
+  const resolution=zoom>=12?384:zoom>=6?256:192;
+  const motionFrame=moving?Math.floor((phase%r.walk.duration)*12):Math.floor((phase%r.idle.duration)*4),heading=moving?Math.round(yaw/(Math.PI/8))*Math.PI/8:-.48;
+  return {resolution,mode,motionFrame,heading,moving,key:r.key+'|'+[resolution,mode,motionFrame,heading,moving].join(':')};
+}
+function drawStamp(r,{resolution,mode,motionFrame,heading,moving}){
+  if(renderer.domElement.width!==resolution)renderer.setSize(resolution,resolution,false);
+  setLight(mode);r.group.visible=true;scene.add(r.group);
+  try{positionPose(r,moving,moving?motionFrame/12:motionFrame/4,heading);renderer.render(scene,camera);}
+  finally{r.group.visible=false;r.group.removeFromParent();}
+}
+function copyStamp(resolution){
+  const cv=document.createElement('canvas');cv.width=cv.height=resolution;
+  cv.getContext('2d').drawImage(renderer.domElement,0,0);
+  origin.set(0,0,0).project(camera);
+  const size=4.4*32,x=(origin.x*.5+.5)*size,y=(.5-origin.y*.5)*size;
+  return {cv,size,x,y};
+}
+function renderStamp(r,request){drawStamp(r,request);return copyStamp(request.resolution);}
+function storeStamp(key,stamp,resolution){
+  stats.renders++;stamps.put(key,stamp,resolution*resolution*4);
+  stats.peakStampBytes=Math.max(stats.peakStampBytes,stamps.bytes);
+}
+async function compileRecord(r){
+  const canvas=renderer.domElement;let lost;
+  const cancelled=new Promise(resolve=>lost=resolve);
+  canvas.addEventListener('webglcontextlost',lost,{once:true});
+  try{return await Promise.race([renderer.compileAsync(r.group,camera,scene),cancelled]);}
+  finally{canvas.removeEventListener('webglcontextlost',lost);}
+}
+async function prepare(r,token){
+  // Compile against the actual light rig without attaching a second visible
+  // character while an existing one is drawn by the map. Upload each texture
+  // separately; shader linking is polled by Three when the driver supports it.
+  for(const texture of r.resources.textures){
+    if(!valid(token,r.key))return null;
+    await step('texture',()=>renderer.initTexture(texture));
+  }
+  if(!valid(token,r.key))return null;
+  await step('compile',()=>{stats.compileCount++;return compileRecord(r);});
+  if(!valid(token,r.key))return null;
+  await nextFrame();
+  if(!valid(token,r.key))return null;
+  const request=stampRequest(r,visible.get(r.key));
+  warming=true;
+  const gl=renderer.getContext();let sync;
+  try{
+    measure('firstDraw',()=>drawStamp(r,request));
+    // The CPU readback of a just-issued WebGL draw can block on GPU work.
+    // Poll a WebGL2 fence asynchronously instead, while the map paints its
+    // existing cached/painted lord stamps. Never wait on the driver in a loop.
+    sync=measure('gpuFence',()=>{const f=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();return f;});
+    if(sync)for(;;){
+      // An obsolete GPU submission still has to finish before any synchronous
+      // hot draw can safely touch this context. Panning does not release the lock.
+      if(failed)return null;
+      await nextFrame();
+      const result=measure('fencePoll',()=>gl.clientWaitSync(sync,0,0));
+      if(result===gl.ALREADY_SIGNALED||result===gl.CONDITION_SATISFIED)break;
+      if(result===gl.WAIT_FAILED)throw Error('Lord GPU fence failed');
+    }
+    if(!valid(token,r.key))return null;
+    const stamp=await step('firstCopy',()=>copyStamp(request.resolution));stats.warmStamps++;
+    return {request,stamp};
+  }finally{if(sync)gl.deleteSync(sync);warming=false;}
+
 }
 // A synchronous map pass submits the actually visible marker identities.
 // Pans replace the queue; obsolete in-flight results are disposed, not retained.
@@ -185,12 +337,20 @@ function pump(){
   const [key,{name,asset,onReady}]=next,token=epoch;active=key;
   (async()=>{
     try{
-      if(!init())throw Error('WebGL not available');
+      if(!await init())throw Error('WebGL not available');
+      if(!valid(token,key))return;
       const r=await load(key,name,asset);stats.modelLoads++;
+      let warm;
+      try{if(valid(token,key)&&r.bytes<=LIMITS.modelBytes&&reserveGpu(r))warm=await prepare(r,token);}
+      catch(e){disposeRecord(r);throw e;}
+      finally{preparing=null;}
+      if(warm&&!valid(token,key)){warm.stamp.cv.width=warm.stamp.cv.height=0;warm=null;}
       if(token!==epoch||failed||!enabled||!visible.has(key)){disposeRecord(r);stats.staleDrops++;}
       else if(r.bytes>LIMITS.modelBytes){disposeRecord(r);failure(key);}
-      else if(!models.put(key,r,r.bytes,new Set(visible.keys()))){disposeRecord(r);blocked.add(key);}
+      else if(!warm||!models.put(key,r,r.bytes,new Set(visible.keys()))){if(warm)warm.stamp.cv.width=warm.stamp.cv.height=0;disposeRecord(r);blocked.add(key);}
       else{
+        storeStamp(warm.request.key,warm.stamp,warm.request.resolution);
+        r.firstStampKey=warm.request.key;
         stats.loaded.add(key);
         stats.peakModels=Math.max(stats.peakModels,models.size);
         stats.peakModelBytes=Math.max(stats.peakModelBytes,models.bytes);
@@ -208,29 +368,19 @@ export function renderLord(g,house,name,{moving=false,phase=0,yaw=-.48,mode='day
   if(failed||!enabled||!asset||!Number.isFinite(scale)||scale<=0)return false;
   // Crowded views keep old markers for overflow instead of thrashing the cache.
   if(!frame.has(modelKey)&&frame.size>=LIMITS.models)return false;
-  frame.set(modelKey,{name,asset,onReady});
+  frame.set(modelKey,{name,asset,onReady,moving,phase,yaw,mode,zoom});
   const r=models.get(modelKey);
   if(!r)return false;
-  let resolution=zoom>=12?384:zoom>=6?256:192;
-  // Limit render work; movement updates in 12 discrete real skeletal poses per second.
-  const motionFrame=moving?Math.floor((phase%r.walk.duration)*12):Math.floor((phase%r.idle.duration)*4),heading=moving?Math.round(yaw/(Math.PI/8))*Math.PI/8:-.48;
-  const key=modelKey+'|'+[resolution,mode,motionFrame,heading,moving].join(':');
+  const request=stampRequest(r,{moving,phase,yaw,mode,zoom}),{key,resolution}=request;
   let stamp=stamps.get(key);
+  // A march may have advanced a frame during compilation. The first live
+  // composite uses the pre-rendered pose instead of issuing another cold draw.
+  if(!stamp&&r.firstStampKey&&r.firstStampKey.split('|').at(-1).startsWith(resolution+':'+mode+':'))stamp=stamps.get(r.firstStampKey);
+  r.firstStampKey=null;
   if(!stamp){
-    try{
-      if(renderer.domElement.width!==resolution)renderer.setSize(resolution,resolution,false);
-      setLight(mode);r.group.visible=true;scene.add(r.group);
-      positionPose(r,moving,moving?motionFrame/12:motionFrame/4,heading);
-      renderer.render(scene,camera);r.group.visible=false;r.group.removeFromParent();
-      const cv=document.createElement('canvas');cv.width=cv.height=resolution;
-      cv.getContext('2d').drawImage(renderer.domElement,0,0);
-      origin.set(0,0,0).project(camera);
-      // 1 m = 32 logical map-marker pixels. All lords share the same conversion.
-      const size=4.4*32,x=(origin.x*.5+.5)*size,y=(.5-origin.y*.5)*size;
-      stamp={cv,size,x,y};stats.renders++;
-      stamps.put(key,stamp,resolution*resolution*4);
-      stats.peakStampBytes=Math.max(stats.peakStampBytes,stamps.bytes);
-    }catch{r.group.visible=false;r.group.removeFromParent();failure(modelKey);return false;}
+    if(warming)return false;
+    try{stamp=renderStamp(r,request);storeStamp(key,stamp,resolution);}
+    catch{failure(modelKey);return false;}
   }
   const t=g.getTransform();stats.lastMarkerScaleByKey[modelKey]=Math.hypot(t.a,t.b);
   g.drawImage(stamp.cv,-stamp.x,-stamp.y,stamp.size,stamp.size);
@@ -244,5 +394,5 @@ export function diagnostics(){
     residentKeys:[...models.keys()],modelBytes:models.bytes,stampCount:stamps.size,stampBytes:stamps.bytes,
     peakModels:stats.peakModels,peakModelBytes:stats.peakModelBytes,peakStampBytes:stats.peakStampBytes,
     visibleKeys:[...visible.keys()],queued:[...visible.keys()].filter(key=>key!==active&&!blocked.has(key)&&!permanentlyFailed.has(key)&&!models.has(key)),
-    active,blocked:[...blocked],limits:{...LIMITS}};
+    active,preparingBytes:preparing?.bytes||0,preparingKey:preparing?.key||null,blocked:[...blocked],limits:{...LIMITS},initializations:stats.initializations,environmentBuilds:stats.environmentBuilds,metadataHits:stats.metadataHits,geometryVisits:stats.geometryVisits,compileCount:stats.compileCount,warmStamps:stats.warmStamps,stageMax:{...stats.stageMax},stageCalls:{...stats.stageCalls}};
 }

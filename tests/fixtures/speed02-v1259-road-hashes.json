@@ -1,0 +1,41 @@
+{
+  "source": "482a42ec603399c14993a10a7f9679dc6f44a70b",
+  "format": "SHA256 of JSON.stringify, Map serialized as ordered entry arrays",
+  "cases": {
+    "new": {
+      "road": "f658e479093dd5dda584f3969df36d525788f4c361340d9033a902886e4ee4e4",
+      "sites": "01511687183485d7ef70a4df684dd7002970f2e0af316596cfaff4a4575a60b4",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.104.29-house0.json.gz": {
+      "road": "3da687510fb086bd1a56b34906701c45a65fffe0dba25802c13882831435fe53",
+      "sites": "9662656bde6aeefbd2fff085c6402e0fe924ece596fe72e68001992bbf3f30b3",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.104.29-house12.json.gz": {
+      "road": "3da687510fb086bd1a56b34906701c45a65fffe0dba25802c13882831435fe53",
+      "sites": "9662656bde6aeefbd2fff085c6402e0fe924ece596fe72e68001992bbf3f30b3",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.104.30-house13.json.gz": {
+      "road": "3da687510fb086bd1a56b34906701c45a65fffe0dba25802c13882831435fe53",
+      "sites": "9662656bde6aeefbd2fff085c6402e0fe924ece596fe72e68001992bbf3f30b3",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.104.34-house0.json.gz": {
+      "road": "3da687510fb086bd1a56b34906701c45a65fffe0dba25802c13882831435fe53",
+      "sites": "9662656bde6aeefbd2fff085c6402e0fe924ece596fe72e68001992bbf3f30b3",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.104.34-house14.json.gz": {
+      "road": "3da687510fb086bd1a56b34906701c45a65fffe0dba25802c13882831435fe53",
+      "sites": "9662656bde6aeefbd2fff085c6402e0fe924ece596fe72e68001992bbf3f30b3",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    },
+    "save-0.114.0-layout7-house0.json.gz": {
+      "road": "f658e479093dd5dda584f3969df36d525788f4c361340d9033a902886e4ee4e4",
+      "sites": "01511687183485d7ef70a4df684dd7002970f2e0af316596cfaff4a4575a60b4",
+      "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
+    }
+  }
+}

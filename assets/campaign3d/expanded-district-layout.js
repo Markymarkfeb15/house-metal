@@ -6,13 +6,13 @@ function hmDistrictPlanData(i){let d=globalThis.hmExpandedDistrictPlans,w=typeof
 // Only procedural decorative height is tapered; province terrain, roads, MP and battle rules remain unchanged.
 let hmTerraceRowsCache=null;function hmDistrictTerraceSlope(i,x,y){let d=globalThis.hmExpandedDistrictPlans;if(!hmTerraceRowsCache||hmTerraceRowsCache.d!==d)hmTerraceRowsCache={d,rows:Object.values(d?.plans||{}).filter(q=>q.terrace)};let rows=i>=0?[hmDistrictPlanData(i)]:hmTerraceRowsCache.rows;let best=1;for(let q of rows){if(!q?.terrace||!q.terraceGround?.length||Math.hypot(x-q.site[0],y-q.site[1])>75||!pointInPoly(x,y,geom.polys[q.i]))continue;for(let b of q.terraceGround){let n=Math.hypot(Math.max(b.l-x,0,x-b.r),Math.max(b.t-y,0,y-b.b));if(n>=4)continue;let t=n/4;best=Math.min(best,t*t*(3-2*t));if(best===0)return 0}}return best}
 function hmDistrictRoles(i){return Object.values(hmDistrictPlanData(i)?.roles||{})}
-function hmDistrictParts(i,key='visual'){return hmDistrictRoles(i).flatMap(p=>(p.parts||[]).map(q=>q[key]).filter(Boolean))}
+const hmDistrictPartCache=new WeakMap();function hmDistrictParts(i,key='visual'){let row=hmDistrictPlanData(i);if(!row)return [];let m=hmDistrictPartCache.get(row);if(!m)hmDistrictPartCache.set(row,m=new Map());if(!m.has(key))m.set(key,Object.values(row.roles).flatMap(p=>(p.parts||[]).map(q=>q[key]).filter(Boolean)));return m.get(key)}
 function hmDistrictClearance(i,q,key='visual'){let d=Infinity;for(let b of hmDistrictParts(i,key))d=Math.min(d,Math.hypot(Math.max(b.l-q.x,0,q.x-b.r),Math.max(b.t-q.y,0,q.y-b.b)));return d}
 function hmDistrictTreeReservations(i){return hmDistrictParts(i).map(b=>({x:(b.l+b.r)/2,y:(b.t+b.b)/2,r:Math.hypot(b.r-b.l,b.b-b.t)/2+.45}))}
 const hmRoadBoxCache=new WeakMap();
-function hmDistrictRoadBoxes(i){let row=hmDistrictPlanData(i);if(!row)return [];if(hmRoadBoxCache.has(row))return hmRoadBoxCache.get(row);let boxes=Object.values(row.roles).flatMap(p=>p.parts.map((v,k)=>{let b=v.ground,hull=k===0?p.hallHull:p.roadHull,poly=hull?.map(([x,y])=>({x,y}));return {l:b.l-.6,r:b.r+.6,t:b.t-.6,b:b.b+.6,poly,pad:.6}}));hmRoadBoxCache.set(row,boxes);return boxes}
-function hmPointInBox(q,b){if(q.x<=b.l||q.x>=b.r||q.y<=b.t||q.y>=b.b)return false;if(!b.poly)return true;return pointInPoly(q.x,q.y,b.poly)||b.poly.some((v,i)=>reliefSegmentDistance(q.x,q.y,v,b.poly[(i+1)%b.poly.length])<b.pad)}
-function hmSegmentBox(a,b,r){let t0=0,t1=1,dx=b.x-a.x,dy=b.y-a.y;for(let [p,d,l,h] of [[a.x,dx,r.l,r.r],[a.y,dy,r.t,r.b]]){if(Math.abs(d)<1e-9){if(p<l||p>h)return false;continue}let u=(l-p)/d,v=(h-p)/d;if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)return false}if(t1<0||t0>1)return false;if(!r.poly)return true;if(hmPointInBox(a,r)||hmPointInBox(b,r))return true;return r.poly.some((v,i)=>{let w=r.poly[(i+1)%r.poly.length];return !!segmentCross(a,b,v,w)||Math.min(reliefSegmentDistance(v.x,v.y,a,b),reliefSegmentDistance(w.x,w.y,a,b),reliefSegmentDistance(a.x,a.y,v,w),reliefSegmentDistance(b.x,b.y,v,w))<r.pad})}
+function hmDistrictRoadBoxes(i){let row=hmDistrictPlanData(i);if(!row)return [];if(hmRoadBoxCache.has(row))return hmRoadBoxCache.get(row);let boxes=Object.values(row.roles).flatMap(p=>p.parts.map((v,k)=>{let b=v.ground,hull=k===0?p.hallHull:p.roadHull,poly=hull?hmRegisterRoadPoly(hull.map(([x,y])=>({x,y}))):undefined;return {l:b.l-.6,r:b.r+.6,t:b.t-.6,b:b.b+.6,poly,pad:.6}}));hmRoadBoxCache.set(row,boxes);return boxes}
+function hmPointInBox(q,b){if(q.x<=b.l||q.x>=b.r||q.y<=b.t||q.y>=b.b)return false;if(!b.poly)return true;return pointInPoly(q.x,q.y,b.poly)||hmRoadMinPath(q.x,q.y,b.poly,true,b.pad)<b.pad}
+function hmSegmentBox(a,b,r){if(Math.max(a.x,b.x)<r.l||Math.min(a.x,b.x)>r.r||Math.max(a.y,b.y)<r.t||Math.min(a.y,b.y)>r.b)return false;let t0=0,t1=1,dx=b.x-a.x,dy=b.y-a.y;for(let [p,d,l,h] of [[a.x,dx,r.l,r.r],[a.y,dy,r.t,r.b]]){if(Math.abs(d)<1e-9){if(p<l||p>h)return false;continue}let u=(l-p)/d,v=(h-p)/d;if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v);if(t0>t1)return false}if(t1<0||t0>1)return false;if(!r.poly)return true;if(hmPointInBox(a,r)||hmPointInBox(b,r))return true;return r.poly.some((v,i)=>{let w=r.poly[(i+1)%r.poly.length];return hmRoadSegmentsNear(a,b,v,w,r.pad)})}
 
 const hmRoadReflowStats={changed:0,failures:[]};
 function hmRoadJunction(i,q,center,gate){let boxes=hmDistrictRoadBoxes(i);if(!boxes.some(b=>hmPointInBox(q,b)))return q;for(let n=1;n<=20;n++){for(let sign of [-1,1]){let t=.05*n*sign,u={x:q.x+(gate.x-center.x)*t,y:q.y+(gate.y-center.y)*t};if(pointInPoly(u.x,u.y,geom.polys[i])&&!boxes.some(b=>hmPointInBox(u,b)))return u}}return center}
@@ -28,14 +28,13 @@ function hmReflowRoad(i,pts,optional=false){
  for(let q of pts.slice(1,-1))add(q);
  for(let r of boxes){for(let x of [r.l-.16,(r.l+r.r)/2,r.r+.16])for(let y of [r.t-.16,(r.t+r.b)/2,r.b+.16])add({x,y});if(r.poly){let c={x:r.poly.reduce((n,p)=>n+p.x,0)/r.poly.length,y:r.poly.reduce((n,p)=>n+p.y,0)/r.poly.length};for(let v of r.poly){let dx=v.x-c.x,dy=v.y-c.y,d=Math.hypot(dx,dy)||1;add({x:v.x+dx/d*.95,y:v.y+dy/d*.95})}}}
  for(let q of provinceAnchorCandidates(i).filter(q=>q.margin>1.1).slice(0,35))add(q);
- function search(){let dist=Array(nodes.length).fill(Infinity),prev=Array(nodes.length).fill(-1),seen=new Set();dist[0]=0;
-  while(seen.size<nodes.length){let n=-1;for(let j=0;j<nodes.length;j++)if(!seen.has(j)&&(n<0||dist[j]<dist[n]))n=j;if(n<0||!Number.isFinite(dist[n]))break;if(n===1){let p=[],j=1;while(j>=0){p.unshift(nodes[j]);j=prev[j]}return p}seen.add(n);for(let j=1;j<nodes.length;j++){if(seen.has(j))continue;let d=dist[n]+Math.hypot(nodes[n].x-nodes[j].x,nodes[n].y-nodes[j].y);if(d<dist[j]&&clear(nodes[n],nodes[j])){dist[j]=d;prev[j]=n}}}return null}
+ function search(){return hmRoadSearch(nodes,1,clear,0,true)}
  let path=search();
  if(!path&&!boxes.some(r=>hmPointInBox(a,r)||hmPointInBox(b,r))){
   // Second pass: distributed polygon-boundary waypoints and a bounded native
   // lattice, not merely the 35 points clustered in the broadest part of land.
-  const rank=q=>Math.min(...pts.slice(1).map((v,j)=>reliefSegmentDistance(q.x,q.y,pts[j],v)));
-  for(let q of provinceAnchorCandidates(i).filter(q=>q.margin>.4).sort((a,b)=>rank(a)-rank(b)).slice(0,100))add(q);
+  const rank=q=>hmRoadMinPath(q.x,q.y,pts);
+  for(let q of provinceAnchorCandidates(i).filter(q=>q.margin>.4).map(q=>({q,d:rank(q)})).sort((a,b)=>a.d-b.d).slice(0,100).map(v=>v.q))add(q);
   for(let q of poly){for(let k=0;k<8;k++){let angle=k*Math.PI/4,v={x:q.x+.9*Math.cos(angle),y:q.y+.9*Math.sin(angle)};if(inside(v)){add(v);break}}if(nodes.length>230)break}
   path=search();
  }
@@ -64,7 +63,7 @@ function hmLandWay(a,b,i){
  let poly=geom.polys[i],inside=(p,q)=>{let l=Math.hypot(q.x-p.x,q.y-p.y),n=Math.max(2,Math.ceil(l/1.2));for(let k=1;k<n;k++){let t=k/n;if(t*l<.6||(1-t)*l<.6)continue;if(!pointInPoly(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t,poly))return false}return true};if(inside(a,b))return [a,b];
  let nodes=[a],n=poly.length;
  function addBorder(step,offsets){for(let k=0;k<n;k+=step){let p=poly[(k+n-1)%n],v=poly[k],q=poly[(k+1)%n],dx=q.x-p.x,dy=q.y-p.y,l=Math.hypot(dx,dy)||1;for(let s of offsets){let c={x:v.x-dy/l*s,y:v.y+dx/l*s};if(pointInPoly(c.x,c.y,poly)){nodes.push(c);break}}}}
- function search(){let list=[...nodes,b],far=list.map(()=>Infinity),from=list.map(()=>-1),done=new Set();far[0]=0;for(;;){let u=-1;for(let k=0;k<list.length;k++)if(!done.has(k)&&far[k]<Infinity&&(u<0||far[k]<far[u]))u=k;if(u<0)return null;if(u===list.length-1)break;done.add(u);for(let k=0;k<list.length;k++){if(done.has(k))continue;let d=far[u]+Math.hypot(list[k].x-list[u].x,list[k].y-list[u].y)+.4;if(d<far[k]&&inside(list[u],list[k])){far[k]=d;from[k]=u}}}let way=[];for(let k=list.length-1;k>=0;k=from[k])way.unshift(list[k]);return way}
+ function search(){let list=[...nodes,b];return hmRoadSearch(list,list.length-1,inside,.4)}
  addBorder(Math.max(1,Math.floor(n/44)),[-2.4,2.4]);let way=search();
  if(!way){addBorder(1,[-.8,.8,-1.6,1.6,-2.4,2.4,-4,4]);for(let q of provinceAnchorCandidates(i).filter(q=>q.margin>.5).slice(0,60))nodes.push(q);way=search()}
  if(!way)return [a,b];let soft=sampleWaterCurve(way);return soft.every((p,k)=>!k||k===soft.length-1||pointInPoly(p.x,p.y,poly))&&soft.slice(1).every((p,k)=>inside(soft[k],p))?soft:way

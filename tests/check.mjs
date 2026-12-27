@@ -53,10 +53,13 @@ async function saveShot(page, name, problems) {
 }
 // Real-time battles are the default since ticket 30. Checks written for the grid open the game with the map options'
 // Classic grid battles choice already made (real-time checks turn it off themselves); { classic: false } opens it as a new player sees it.
-async function openGame(seed, { classic = true, mobile = null } = {}) {
+// The map paints its land in a worker. { older: true } is the map as a browser without the means for that draws it.
+const olderMap = ctx => ctx.addInitScript(() => { try { localStorage.setItem('hm-map-painter', 'off') } catch {} });
+async function openGame(seed, { classic = true, mobile = null, older = false } = {}) {
   const ctx = await browser.newContext(mobile?{viewport:mobile===true?{width:430,height:900}:mobile,isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:"reduce"}:{viewport:{width:430,height:900}});
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
   if (classic) await ctx.addInitScript(() => { try { if (localStorage.getItem('hm-realtime') === null) localStorage.setItem('hm-realtime', '0') } catch {} });
+  if (older) await olderMap(ctx);
   const page = await ctx.newPage();
   const problems = [];
   page.on('pageerror', e => problems.push('Page error: ' + e.message));
@@ -139,6 +142,73 @@ check('battle flat sprite cache fingerprint and budget', async()=>{
   return 'source fingerprint, original art identity, native-resolution parity, 12 MiB LRU release and optional-load fallback';
 });
 
+// ---------- 1b. Speed: the map's painter ----------
+const settled = page => page.evaluate(() => hmPaperSettle(60000));
+check('speed: the map keeps its finished picture', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 } });
+  try {
+    await page.evaluate(async () => { await hm.newCampaign(0); closePanel(); });
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }, out = [];
+      q(hmPaperOn(), 'the painter is off: ' + hmPaperStats.failed); let land = 0, own = { paintLandUnder, paintLandOver, drawLiveRelief };
+      for (const n in own) globalThis[n] = function (...a) { land++; return own[n].apply(this, a) };
+      for (const z of [1, 2, 3.2, 6]) {
+        setZoom(z); let at = drySettlementSite(playerCapital()); scrollMapTo(at.x, at.y); q(await hmPaperSettle(60000), 'the picture at ' + z + ' never came');
+        let was = { ...hmPaperStats }; for (let k = 0; k < 6; k++) { sel = neighbors(playerCapital())[k % 2]; draw() } sel = playerCapital();
+        let a = S.armies.find(a => a.owner === 0), from = geom.centers[a.loc], to = geom.centers[neighbors(a.loc)[0]];
+        for (let k = 0; k <= 6; k++) { marchAnimation = { id: a.id, x: from.x + (to.x - from.x) * k / 6, y: from.y + (to.y - from.y) * k / 6, points: [from, to] }; draw() } marchAnimation = null;
+        mapwrap.scrollLeft += 24; mapwrap.scrollTop += 24; await hm.wait(120); draw(); await hm.wait(60);
+        q(hmPaperStats.scenes === was.scenes && !hmPaperJob, 'a tap, a march or a short drag at ' + z + ' painted the scene again'); q(hmPaperStats.land === was.land && !hmPaperBusy, 'a tap, a march or a short drag at ' + z + ' painted the land again');
+        let far = hmPaperRegion; if (z > 1) { mapwrap.scrollTop -= 700; await hm.wait(80); q(hmPaperRegion !== far, 'a long drag at ' + z + ' kept the old picture'); }
+        out.push(z + ': ' + was.scenes);
+      }
+      q(!land, 'the page painted the landscape itself ' + land + ' times'); Object.assign(globalThis, own);
+      // A change of owner or a new building is a new scene; a season is new land.
+      setZoom(2); await hmPaperSettle(60000); let was = { ...hmPaperStats }, i = playerCapital(), key = hmPaperLandKey(); S.p[i].b[1]++; draw(); await hmPaperSettle(60000); q(hmPaperStats.scenes > was.scenes && hmPaperStats.land > was.land, 'a new building left the old picture');
+      was = { ...hmPaperStats }; S.turn++; draw(); await hmPaperSettle(60000); q(hmPaperStats.land > was.land && hmPaperBest(hmPaperWholeSpec(mapZoom), hmPaperLandKey()).key === hmPaperLandKey(), 'a new season left the old land'); q(key !== hmPaperLandKey(), 'the land key did not change');
+      return { bad, out, stats: { ...hmPaperStats, saved: 0 } };
+    });
+    expect(!r.bad.length, r.bad.join('; ')); expect(!problems.length, problems.join('; '));
+    return 'scenes at each zoom ' + r.out.join(', ') + '; ' + r.stats.land + ' land pictures, all painted by the worker';
+  } finally { await ctx.close() }
+});
+
+// The painters may read only what the keys and the worker's copy hold; anything else would leave an old picture standing.
+check('speed: the painters read nothing unannounced', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: true });
+  try {
+    const r = await page.evaluate(async () => {
+      await hm.newCampaign(0); closePanel(); const real = S, bad = new Set(), land = 'turn startLayoutVersion playerHouse towers p p[].name p[].owner p[].terrain p[].b p[].pop p[].extraCastle p[].outlaw p[].resource'.split(' '), more = 'fleets sieges'.split(' ');
+      const watch = allowed => { const wrap = (v, at) => v && typeof v === 'object' ? new Proxy(v, { get(t, k) { const x = t[k]; if (typeof k !== 'string' || typeof x === 'function') return typeof x === 'function' ? x.bind(t) : x; const here = /^[0-9]+$/.test(k) ? at + '[]' : at ? at + '.' + k : k; if (Object.hasOwn(t, k) && k !== 'length') { let path = here.replace(/^towers.*|^fleets.*|^sieges.*/, m => m.split(/[.[]/)[0]).replace(/\.b\[\]$/, '.b'); if (path !== 'p[]' && !allowed.includes(path)) bad.add(path) } return wrap(x, here) } }) : v; return wrap(real, '') };
+      for (const z of [1, 3.2, 6, 9]) { setZoom(z); await hmPaperSettle(60000); for (const m of [woodlandLayoutCache, scatteredTreeArtCache, liveReliefCache]) m?.clear?.(); const keep = { ctx, frameBounds, mapLife }, cv = document.createElement('canvas'); cv.width = cv.height = 64;
+        try { ctx = cv.getContext('2d'); frameBounds = hmPaperRegion.bounds; S = watch(land); paintLandUnder(); drawOwnershipTint(); paintLandOver(); if (hmCloseLand()) { drawCloseGroundDetail(); geographicFields(true); drawNaturalOutcrops(true); drawGeographicRidges(true); reliefWoodlands(true) }
+          S = watch([...land, ...more]); mapLifeBegin(); for (const s of hmPaperSteps(hmPaperRegion)) s.paint() } finally { S = real; ({ ctx, frameBounds, mapLife } = keep) } }
+      return [...bad];
+    });
+    expect(!r.length, 'read but not in the keys: ' + r.join(', ')); expect(!problems.length, problems.join('; ')); return 'land and scene read only what their keys hold';
+  } finally { await ctx.close() }
+});
+
+check('speed: the map without its painter', async () => {
+  for (const how of ['missing', 'broken', 'address']) {
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 760 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }), page = await ctx.newPage(), problems = []; page.on('pageerror', e => problems.push(e.message));
+    try {
+      await page.route('**/map-painter-worker.js*', r => how === 'missing' ? r.fulfill({ status: 404, body: '' }) : how === 'broken' ? r.fulfill({ contentType: 'text/javascript', body: 'throw Error("no")' }) : r.continue());
+      await page.goto(URL_BASE + (how === 'address' ? '?map=older' : ''), { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => typeof hmPaperOn === 'function' && !hmPaperOn() && !startupOverview && !!mapFrameCache?.canvas, null, { timeout: 90000 });
+      const r = await page.evaluate(async () => { setZoom(3); draw(); await new Promise(z => setTimeout(z, 200)); return { zoom: mapZoom, armies: armyHits.length } }); expect(r.zoom === 3 && r.armies > 0, how + ': the older map is not whole'); expect(!problems.length, how + ': ' + problems.join('; '));
+    } finally { await ctx.close() }
+  }
+  return 'worker missing, worker broken and ?map=older all fall back to the older drawing';
+});
+
+check('speed: looking for a new version costs little', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    const r = await page.evaluate(async () => { let real = fetch, read = 0, cancelled = false; globalThis.fetch = async (u, o) => { if (!String(u).includes('_check')) return real(u, o); let body = new ReadableStream({ pull(c) { read++; c.enqueue(new TextEncoder().encode(read === 1 ? '<!doctype html><html><head><meta name="house-metal-version" content="' + document.querySelector('meta[name="house-metal-version"]').content + '">' : ' '.repeat(16384))); if (read > 200) c.close() }, cancel() { cancelled = true } }); return new Response(body) }; dispatchEvent(new Event('online')); await hm.wait(600); globalThis.fetch = real; return { read, cancelled } });
+    expect(r.read > 0 && r.read < 6 && r.cancelled, 'the check read ' + r.read + ' pieces of the page'); expect(!problems.length, problems.join('; ')); return 'reads the first lines of the page and stops';
+  } finally { await ctx.close() }
+});
+
 // ---------- 2. Game loads ----------
 check('game loads without errors', async () => {
   const { ctx, page, problems } = await openGame();
@@ -151,7 +221,7 @@ check('game loads without errors', async () => {
 // The external cache helper is optional render art, not a gameplay dependency.
 check('startup cache helper unavailable falls back', async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
-  const page=await ctx.newPage(),errors=[];let blocked=false;page.on('pageerror',e=>errors.push(e.message));
+  await olderMap(ctx);const page=await ctx.newPage(),errors=[];let blocked=false;page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/assets/campaign3d/startup-land-cache.js?**',r=>{blocked=true;return r.abort()});
   try{
     await page.goto(URL_BASE,{waitUntil:'load',timeout:180000});
@@ -430,7 +500,7 @@ check('long AI campaign', async () => {
 
 // ---------- 4c. Ending a season does not wait for the landscape to be repainted ----------
 check('landscape repaints after the season', async () => {
-  const { ctx, page, problems } = await openGame();
+  const { ctx, page, problems } = await openGame(undefined, { older: true });
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0); S.difficulty = 'easy'; render(); await hm.wait(1500);
     let paints = 0;
@@ -462,7 +532,7 @@ check('landscape repaints after the season', async () => {
 // A season played zoomed in must warm the exact new opening picture, not the old season or the close-up.
 check('startup terrain cache after a zoomed season', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-  const problems = [], page = await ctx.newPage();
+  await olderMap(ctx); const problems = [], page = await ctx.newPage();
   const listen = p => { p.on('pageerror', e => problems.push(e.message)); p.on('dialog', d => { problems.push('native dialog ' + d.type()); d.dismiss() }); };
   const ready = async p => { await p.goto(URL_BASE, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !startupOverview && !!mapFrameCache?.canvas, null, { timeout: 180000 }); };
   const snapshot = async p => {
@@ -5293,7 +5363,7 @@ check('local nobility and progressive governors', async () => {
 
 // DEV-037: the western Ashenhold ridge is visual only and visible at every map LOD.
 check('Ashenhold western ridge and haunted groves', async () => {
-  const {ctx,page,problems}=await openGame();
+  const {ctx,page,problems}=await openGame(undefined,{older:true});
   const result=await page.evaluate(() => {
     const bad=[],expect=(v,m)=>{if(!v)bad.push(m)},before=JSON.stringify(S.p),cap=geom.centers[ASHBORNE_SEAT],poly=geom.polys[ASHBORNE_SEAT];
     expect(S.p.length===232,'province count changed');
@@ -5349,7 +5419,7 @@ check('Ashenhold western ridge and haunted groves', async () => {
 
 // Campaign edge room is screen-space, available at both overview and maximum zoom.
 check('campaign map edge padding and camera anchors', async () => {
-  const {ctx,page,problems}=await openGame();
+  const {ctx,page,problems}=await openGame(undefined,{older:true});
   const result=await page.evaluate(() => {
     const bad=[],expect=(v,m)=>{if(!v)bad.push(m)},report=[];
     const before=JSON.stringify(S.p), originalSel=sel;
@@ -5513,6 +5583,71 @@ check('campaign 3D canonical manifest and bounded cache policy', async () => {
   return Object.keys(manifest.models).length+' real uniquely keyed GLBs, simulated 60-key eviction/byte limits';
 });
 
+// Count the cold work, not the speed of the CI machine. The first map pass
+// must only enqueue, and publish the resident only after compilation and a
+// real stamp; no runtime vertex scans for any shipped asset.
+check('campaign 3D cold loading stages and grounded manifest', async () => {
+  const dir=path.join(root,'assets/campaign3d'),box={};
+  vm.runInNewContext(fs.readFileSync(path.join(dir,'manifest.js'),'utf8'),box);
+  const manifest=box.hmCampaign3dManifest;
+  for(const [key,asset] of Object.entries(manifest.models)){
+    const f=manifest.foot[key],hash=createHash('sha256').update(fs.readFileSync(path.join(dir,asset.file))).digest('hex');
+    expect(f?.sha===hash&&f.scale===(asset.scaleFactor??asset.height)&&f.kind===(asset.scaleFactor==null?'height':'factor')&&f.height>0&&Number.isFinite(f.min)&&f.soles.length,key+' stale/missing boot sample');
+  }
+  const {ctx,page,problems}=await openGame(undefined,{mobile:true});
+  try{
+    const a=await page.evaluate(async()=>{
+      let gl=document.createElement('canvas').getContext('webgl2');
+      if(!gl)return null;
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      const captured=[],real=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){const c=real.call(this,type,...args);if(type==='webgl2'&&c)captured.push(c);return c;};
+      try{
+        setZoom(1);draw();
+        const r=await import('./assets/campaign3d/renderer.js?cold-stage-check'),cv=document.createElement('canvas');
+        cv.width=cv.height=256;const g=cv.getContext('2d');g.translate(128,172);
+        const before=JSON.stringify(S);let finish;const ready=new Promise(resolve=>finish=resolve);
+        const config={zoom:8,phase:.3,onReady:finish};
+        r.beginFrame();const first=r.renderLord(g,0,'Mark',config);r.endFrame();const submitted=r.diagnostics();
+        await Promise.race([ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('cold stage timeout')),90000))]);
+        const loaded=r.diagnostics();
+        r.beginFrame();const shown=r.renderLord(g,0,'Mark',config);r.endFrame();const composited=r.diagnostics();
+        const pixels=g.getImageData(0,0,256,256).data.some((v,i)=>i%4===3&&v>0);
+        // Hold the real WebGL fence in TIMEOUT for two polls so a pan while
+        // a cold draw is in-flight is deterministic, not a machine-speed race.
+        const device=captured[0],poll=device.clientWaitSync.bind(device);let staleReady=0,locked,stale;
+        const until=async test=>{const stop=performance.now()+90000;while(!test()){if(performance.now()>stop)throw Error('pending GPU stage timeout');await new Promise(resolve=>setTimeout(resolve,16));}};
+        device.clientWaitSync=()=>device.TIMEOUT_EXPIRED;
+        try{
+          r.beginFrame();r.renderLord(g,0,'Hannah',{...config,onReady:()=>staleReady++});r.endFrame();
+          await until(()=>r.diagnostics().stageCalls.firstDraw===2);
+          const pending=r.diagnostics(),n=pending.stageCalls.fencePoll||0;
+          if(pending.preparingKey!=='0:Hannah'||pending.modelBytes+pending.preparingBytes>pending.limits.modelBytes||pending.residentKeys.length+1>pending.limits.models)throw Error('GPU reservation exceeded budget');
+          r.beginFrame();r.renderLord(g,0,'Mark',config);r.endFrame();
+          await until(()=>(r.diagnostics().stageCalls.fencePoll||0)>=n+2||!r.diagnostics().active);
+          r.beginFrame();locked=!r.renderLord(g,0,'Mark',{...config,phase:.8});r.endFrame();
+        }finally{device.clientWaitSync=poll;}
+        await until(()=>!r.diagnostics().active);
+        stale=r.diagnostics();
+        device.getExtension('WEBGL_lose_context')?.loseContext();
+        await new Promise(resolve=>setTimeout(resolve,100));
+        r.beginFrame();const lost=r.renderLord(g,0,'Mark',config);r.endFrame();const after=r.diagnostics();
+        return {first,submitted,loaded,shown,composited,pixels,locked,stale,staleReady,lost,after,same:before===JSON.stringify(S)};
+      }finally{HTMLCanvasElement.prototype.getContext=real;}
+    });
+    if(!a)return 'all 60 manifest hashes checked; WebGL unavailable';
+    const {submitted,loaded,composited,after}=a;
+    expect(!a.first&&!submitted.residentKeys.length&&!Object.keys(submitted.stageCalls).length,'cold work inside map pass');
+    expect(loaded.initializations===1&&loaded.environmentBuilds===1&&loaded.metadataHits===1&&loaded.geometryVisits===0&&loaded.compileCount===1&&loaded.warmStamps===1,'cold work count '+JSON.stringify(loaded));
+    expect(a.shown&&a.pixels&&loaded.residentKeys.includes('0:Mark')&&loaded.renders===composited.renders,'first draw was not prepared before readiness');
+    expect(Math.abs(composited.lastGroundByKey['0:Mark']-.006)<.02,'grounding changed');
+    expect(a.locked&&!a.stale.residentKeys.includes('0:Hannah')&&!a.stale.preparingBytes&&a.stale.staleDrops===1&&a.staleReady===0,'panning released an unresolved GPU fence or retained stale model');
+    expect(!a.lost&&!after.available&&!after.residentKeys.length&&!after.stampCount&&a.same,'context loss, disposal or save fallback changed');
+    expect(!problems.length,problems.join(' | '));
+    return '60 exact file hashes, no cold work in submit, one prepared stamp, no vertex scans, grounded real pixels, pan keeps unresolved GPU fence locked, context-loss fallback and same save';
+  }finally{await ctx.close();}
+});
+
 check('campaign 3D Metal and Char lazy residency on mobile', async () => {
   const {ctx,page,problems}=await openGame();await page.emulateMedia({reducedMotion:'reduce'});
   try{
@@ -5667,7 +5802,7 @@ check('campaign 3D full sixty canonical identities and decoded assets', async ()
     if(!supported)return '60 canonical identities matched, WebGL unavailable';
     const before=await page.evaluate(async()=>{
       setZoom(1);draw();
-      window.rosterRenderer=await import('./assets/campaign3d/renderer.js?v=3');
+      window.rosterRenderer=await import('./assets/campaign3d/renderer.js?v=4');
       window.rosterCanvas=document.createElement('canvas');rosterCanvas.width=rosterCanvas.height=256;
       return JSON.stringify(S);
     });
@@ -6088,7 +6223,7 @@ check('civic district native preview',async()=>{
 
 check('evolving civic building orders and startup art', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-  const problems = [], page = await ctx.newPage();
+  await olderMap(ctx); const problems = [], page = await ctx.newPage();
   const listen = p => { p.on('pageerror', e => problems.push(e.message)); p.on('dialog', d => { problems.push('native dialog ' + d.type()); d.dismiss() }); };
   const ready = async p => { await p.goto(URL_BASE, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !startupOverview && !!mapFrameCache?.canvas, null, { timeout: 180000 }); };
   const snapshot = async p => {
@@ -6181,7 +6316,7 @@ check('civic external art source fingerprints',async()=>{
  for(let [name,key] of [['world-geometry','WORLD_EXPANSION_FINGERPRINT'],['expanded-district-layout','DISTRICT_REFLOW_FINGERPRINT'],['expanded-district-plans','EXPANDED_DISTRICT_PLAN_FINGERPRINT']]){let f='assets/campaign3d/'+name+'.js',d=createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest();expect(html.includes(f+'?sha256='+d.toString('hex')+'" integrity="sha256-'+d.toString('base64')+'"')&&html.includes('const '+key+'="'+d.toString('hex')+'"'),'expanded world source fingerprint mismatch '+f)}expect(Buffer.byteLength(html)<3e6,'inline game size guard');return files.length+' exact content-addressed helpers + every native still-art registry byte fingerprinted';
 });
 check('civic district starting houses and native style map',async()=>{
- const {ctx,page,problems}=await openGame(undefined,{mobile:true});try{
+ const {ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{
  const counts=await page.evaluate(async()=>{
   let out=[];for(let h of PLAYABLE_HOUSES){await hm.newCampaign(h.id??h);clearInterval(worldTimer);startupOverview=false;setZoom(6);let sites=S.p.map((p,i)=>({p,i})).filter(v=>isCapital(v.i)),active=sites.filter(v=>CIVIC_ROLES.some(r=>civicLevel(v.p,r)>0)),ext=active.filter(v=>{return civicPlans(v.i,v.p).some(a=>civicLevel(v.p,a.role)>0)});out.push({player:S.playerHouse,sites:sites.length,active:active.length,external:ext.length,compact:active.length-ext.length})}
   await hm.newCampaign(0);clearInterval(worldTimer);startupOverview=false;return out
@@ -6268,7 +6403,7 @@ check('civic district all-site geometry and capture',async()=>{
  }finally{await ctx.close()}
 });
 check('expanded civic estate and existing territorial tower',async()=>{
- const {ctx,page,problems}=await openGame(undefined,{mobile:true});try{
+ const {ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{
  const setup=await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);let i=playerCapital(),p=S.p[i];for(let k=0;k<=6;k++)p.b[k]=6;S.gold=1e6;sel=i;selectedArmy=null;march=false;document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();openPanel('Settlement');let q=towerQuote(i,'build',0);return {i,price:q.price,blocked:q.blocked,gold:S.gold,sig:overviewLandSignature()}});
  expect(!setup.blocked,'existing tower build unavailable');let b=page.locator('.towerNetworkPanel button').filter({hasText:'Build tower'}).first();await b.scrollIntoViewIfNeeded();expect(await b.isEnabled(),'actual existing tower button disabled');await b.tap();
  let r=await page.evaluate(async setup=>{let i=setup.i,q=towerAt(i),bad=[];if(!q||q.i!==i||S.gold!==setup.gold-setup.price||!q.job)bad.push('actual tower build did not spend or queue unchanged');towerSeason();for(let L=2;L<=4;L++){let quote=towerQuote(i,'upgrade',0),gold=S.gold;if(quote.blocked||!towerStart(i,'upgrade',0)){bad.push('tower upgrade unavailable '+L);break}if(S.gold!==gold-quote.price)bad.push('tower price changed');for(let k=0;k<quote.left;k++)towerSeason()}
@@ -6280,7 +6415,7 @@ check('expanded civic estate and existing territorial tower',async()=>{
  }finally{await ctx.close()}
 });
 check('civic district all-site actual native visibility',async()=>{
- const {verifyExpandedCivicVisibility}=await import('./expanded-civic-geometry.mjs'),{ctx,page,problems}=await openGame(undefined,{mobile:true});try{
+ const {verifyExpandedCivicVisibility}=await import('./expanded-civic-geometry.mjs'),{ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{
  await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
  const r=await page.evaluate(verifyExpandedCivicVisibility);if(process.env.CIVIC_VISIBILITY_OUT)fs.writeFileSync(process.env.CIVIC_VISIBILITY_OUT,JSON.stringify(r,null,2));
  expect(r.unchanged&&r.results.length===432,'not all 216 native halls drawn at both 600%/1000%');expect(!r.errors.length,JSON.stringify(r.errors).slice(0,3500));expect(!problems.length,problems.join(' | '));return '432 actual native hall alpha comparisons, minimum visible fraction '+Math.min(...r.results.map(q=>q.fraction)).toFixed(3);
@@ -6541,7 +6676,7 @@ check('battle effects', async () => {
 });
 
 check('campaign land', async () => {
-  const {ctx,page,problems}=await openGame();
+  const {ctx,page,problems}=await openGame(undefined, { older: true });
   try{
     const res=await page.evaluate(async()=>{
       await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};await hm.wait(300);
@@ -6813,7 +6948,7 @@ check('weather on the campaign', async () => {
     await page.emulateMedia({reducedMotion:'reduce'});
     const map=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};closePanel();S.turn=3;setZoom(2);scrollMapTo(MAPW/2,MAPH*.7);await hm.wait(300);draw();let list=campaignWeatherSites();q(list.length===12&&list.every((s,j)=>j===0||list[j-1].d<=s.d),'weather sites are not bounded/nearest: '+list.length);let v=viewportMetrics(),x0=v.offsetX/v.sx,y0=v.offsetY/v.sy,x1=x0+v.width/v.sx,y1=y0+v.height/v.sy,mx=(x0+x1)/2,my=(y0+y1)/2,expected=S.p.map((p,i)=>({i,b:provinceBounds[i],c:geom.centers[i],sky:battleSky({target:i,terrain:p.terrain})})).filter(x=>x.b.x1>=x0&&x.b.x0<=x1&&x.b.y1>=y0&&x.b.y0<=y1&&x.sky.weather!=='clear').sort((a,b)=>(((a.c.x-mx)*v.sx)**2+((a.c.y-my)*v.sy)**2)-(((b.c.x-mx)*v.sx)**2+((b.c.y-my)*v.sy)**2)||a.i-b.i).slice(0,12);q(list.map(x=>x.i).join(',')===expected.map(x=>x.i).join(','),'not the 12 nearest visible weather provinces');q(list.every(x=>campaignProvinceSky(x.i).weather===x.weather),'overlay uses wrong forecast');let cv=document.createElement('canvas');cv.width=MAPW;cv.height=MAPH;let g=cv.getContext('2d',{willReadFrequently:true}),drawn=()=>{let old=ctx;ctx=g;g.clearRect(0,0,cv.width,cv.height);let n=drawCampaignWeather();ctx=old;return {n,rgba:g.getImageData(0,0,cv.width,cv.height).data}};let first=drawn();await hm.wait(1050);let second=drawn();q(first.n>0&&first.rgba.some((v,i)=>i%4===3&&v>10),'no overlay pixels');q(first.rgba.every((v,i)=>v===second.rgba[i]),'reduced motion changed the overlay');toggleMapDetail();let off=drawn();q(!off.n&&!off.rgba.some(v=>v),'Detail off still paints weather');toggleMapDetail();let oldZoom=mapZoom;mapZoom=1.7;q(!drawn().n,'weather below zoom 1.8');mapZoom=oldZoom;
       // Inspect actual map draw order: all these foreground layers are called after weather.
-      setZoom(4);scrollMapTo(MAPW/2,MAPH*.7);await hm.wait(200);let seq=[],names=['drawCampaignWeather','drawRoads','reliefVillage','settlementCaption','drawMapHeroes','drawArmyMarkers'],saved={};for(let name of names){saved[name]=window[name];window[name]=(...args)=>{seq.push(name);return saved[name](...args)}};draw();for(let name of names)window[name]=saved[name];q(names.slice(1).every(n=>seq.indexOf(n)>seq.indexOf('drawCampaignWeather')),'foreground covered: '+seq.slice(0,10));
+      setZoom(4);scrollMapTo(MAPW/2,MAPH*.7);await hm.wait(200);let seq=[],names=['drawCampaignWeather','drawRoads','reliefVillage','settlementCaption','drawMapHeroes','drawArmyMarkers'],saved={};for(let name of names){saved[name]=window[name];window[name]=(...args)=>{seq.push(name);return saved[name](...args)}};let show=hmPaperShow;hmPaperShow=(...args)=>{seq.push('scene');return show(...args)};await hmPaperSettle();q(seq.includes('drawRoads')||hmPaperScene,'no scene');seq.length=0;draw();hmPaperShow=show;for(let name of names)window[name]=saved[name];q(['scene','settlementCaption','drawMapHeroes','drawArmyMarkers'].every(n=>seq.indexOf(n)>seq.indexOf('drawCampaignWeather'))&&seq.indexOf('drawCampaignWeather')>=0,'foreground covered: '+seq.slice(0,10));
       // Draw overhead on the real map context, with all visible weather paintings warm. Force a small readback to include paint work.
       setZoom(2);scrollMapTo(MAPW/2,MAPH*.7);await hm.wait(200);let old=ctx;ctx=c.getContext('2d');ctx.getImageData(0,0,1,1);let coldTimes=[],prewarm=[];for(let k=0;k<5;k++){campaignWeatherAnchors.clear();campaignWeatherPaints.clear();let t=performance.now();campaignWeatherWarm();prewarm.push(performance.now()-t);t=performance.now();drawCampaignWeather();ctx.getImageData(0,0,1,1);coldTimes.push(performance.now()-t)}coldTimes.sort((a,b)=>a-b);prewarm.sort((a,b)=>a-b);let cold=coldTimes[2],prep=prewarm[2];q(cold<=4,'first weather frame adds '+cold.toFixed(2)+' ms');let times=[];for(let k=0;k<5;k++){let t=performance.now();for(let j=0;j<20;j++)drawCampaignWeather();ctx.getImageData(0,0,1,1);times.push((performance.now()-t)/20)}ctx=old;times.sort((a,b)=>a-b);let ms=times[2];q(ms<=4,'weather adds '+ms.toFixed(2)+' ms per frame');
       return {bad,ms,cold,prep,sites:list.length,pixels:first.rgba.reduce((n,v,i)=>n+(i%4===3&&v>10),0)}});
@@ -6991,7 +7126,7 @@ check('campaign barn and livestock farms', async () => {
   const root3=path.join(root,'assets/battle3d/models/scenery'),{checkModel}=await import('../tools/battle-art/check-model.mjs');
   for(const season of ['green','autumn','snow']){let f=path.join(root3,'farmstead-'+season+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);expect(!bad.length,bad.join(' | '));
     let names=j.nodes.map(n=>n.name||'');expect(!j.skins?.length&&!j.animations?.length&&b.length<400000,season+' farm must be a small static model');expect(names.some(n=>/Weathered medieval timber barn/.test(n))&&names.filter(n=>/^Recognizable cattle silhouette/.test(n)).length===3&&names.filter(n=>/^Recognizable sheep silhouette/.test(n)).length===3&&names.some(n=>/^Low split rail fence/.test(n)),season+' missing barn, fence or livestock');}
-  const {ctx,page,problems}=await openGame();
+  const {ctx,page,problems}=await openGame(undefined, { older: true });
   try{
     const res=await page.evaluate(async()=>{
       await hm.newCampaign(0);let intro=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='I know the realm'&&b.getBoundingClientRect().width);if(intro)intro.click();closePanel();const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};setZoom(4.1);
@@ -7419,9 +7554,9 @@ check('visuals: living map', async () => {
       // Moving costs little and saves nothing.
       let state = JSON.stringify(S), t = performance.now(); for (let k = 0; k < 40; k++) mapLifeDraw(); let ms = (performance.now() - t) / 40; q(JSON.stringify(S) === state, 'the living map changed the campaign'); q(ms < 8, ms.toFixed(1) + ' ms a frame');
       const runs = async () => { let n = 0, real = mapLifeDraw; window.mapLifeDraw = (...a) => { n++; return real(...a) }; await hm.wait(500); window.mapLifeDraw = real; return n };
-      let live = await runs(); q(live >= 1 && live <= 12, live + ' pictures in half a second');
+      await hmPaperSettle(); await hm.wait(300); let live = await runs(); q(live >= 1 && live <= 12, live + ' pictures in half a second at rest');
       let d = document.getElementById('battleResult'); d.showModal(); for (let k = 0; k < 20 && mapLifeTimer; k++) await hm.wait(80); q(!mapLifeAwake() && !mapLifeTimer, 'it moves behind a window'); d.close(); await hm.wait(1700); q(await runs() > 0, 'it never wakes after a window closes');
-      let touched = mapLifeTouched; mapLifeTouched = -1e9; await hm.wait(120); q(!mapLifeAwake() && !mapLifeTimer, 'it moves on an idle phone'); mapLifeTouched = touched; window.dispatchEvent(new Event('pointerdown')); await hm.wait(500); q(await runs() > 0, 'a touch does not wake it');
+      let touched = mapLifeTouched; mapLifeTouched = -1e9; for (let k = 0; k < 20 && mapLifeTimer; k++) await hm.wait(80); q(!mapLifeAwake() && !mapLifeTimer, 'it moves on an idle phone'); mapLifeTouched = touched; window.dispatchEvent(new Event('pointerdown')); await hm.wait(500); q(await runs() > 0, 'a touch does not wake it');
       // While fingers are on the map the layer steps aside, and comes back in place.
       beginGesture([{ clientX: 150, clientY: 400, identifier: 1 }, { clientX: 260, clientY: 500, identifier: 2 }]); q(mapLifeCanvas.style.display === 'none', 'the layer stays during a pinch'); gesture = null; draw(); q(mapLifeCanvas.style.display !== 'none', 'the layer is lost after a pinch');
       // The switch in the map options, remembered.
@@ -7442,7 +7577,7 @@ check('visuals: living map', async () => {
     // Walkers and mills keep off castles; a battle and the reduced motion setting put it all to rest, with the banners still drawn.
     const still = await page.evaluate(async () => { const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; let seen = [], real = mapFolkDraw; window.mapFolkDraw = (g, p) => { if (p.still == null && mapLife.towns.some(c => Math.hypot((c.x - p.x) / c.rx, (c.y - p.y + p.h * .3) / c.ry) < .9)) seen.push(p.x + ',' + p.y) }; for (let k = 0; k < 30; k++) { mapLifeDraw(); await hm.wait(30) } window.mapFolkDraw = real; q(!seen.length, seen.length + ' walkers inside a town or castle'); return bad }); expect(!still.length, still.join(' | '));
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const calm = await page.evaluate(async () => { let n = 0, real = mapCastleCloth; window.mapCastleCloth = (...a) => { n++; return real(...a) }; draw(); window.mapCastleCloth = real; return { on: mapLife.on, n, shown: mapLifeCanvas.style.display !== 'none' } }); expect(!calm.on && !calm.shown && calm.n > 0, 'reduced motion ' + JSON.stringify(calm)); await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const calm = await page.evaluate(async () => { let n = 0, real = mapCastleCloth; window.mapCastleCloth = (...a) => { n++; return real(...a) }; await hmPaperSettle(); window.mapCastleCloth = real; return { on: mapLife.on, n, shown: mapLifeCanvas.style.display !== 'none' } }); expect(!calm.on && !calm.shown && calm.n > 0, 'reduced motion ' + JSON.stringify(calm)); await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.evaluate(VISUAL_BATTLE); const war = await page.evaluate(async () => { await hm.look({}); await hm.wait(200); return mapLifeAwake() }); expect(!war, 'the map moves during a battle');
     expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return town.shown + ' of ' + town.full + ' markets with stalls, ' + r.counts.join(', ') + ' roads in use at three zooms, ' + r.ms.toFixed(2) + ' ms a frame';
   } finally { await ctx.close() }
@@ -7901,6 +8036,32 @@ check('signal fire alarm screens', async () => {
     expect(!old.problems.length,old.problems.join(' | '));
   }finally{await old.ctx.close()}
   return 'newest, count, dismiss/reopen/new-season raid, 430/390 real tap and hold, no overlap, lit/quiet card, season report, urgent and once-only lesson, old save and direct resume';
+});
+
+check('speed: road and scenery geometry',async()=>{
+ let dir=path.join(root,'tests','fixtures'),cases=[{name:'new'},...fs.readdirSync(dir).filter(f=>f.endsWith('.json.gz')).sort().map(file=>{let fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir,file)))),raw=JSON.stringify(fx.save);return {name:file,seed:{['metal-v1-house-'+fx.house]:raw,'metal-v1':raw}}})];let rows=[],expected=JSON.parse(fs.readFileSync(path.join(dir,'speed02-v1259-road-hashes.json'))).cases;
+ for(let f of cases){
+  const {ctx,page,problems}=await openGame(f.seed,{older:true});
+  try{if(!f.seed)await page.evaluate(()=>hm.newCampaign(0));
+   let r=await page.evaluate(()=>{
+    startupOverview=false;mergedRoadCache=null;seaWaterCache=null;Object.assign(hmRoadGeometryWork,{enabled:true,polyFull:0,polyEdges:0,distanceFull:0,distanceTests:0});
+    for(let cache of [seaLaneCache,hmSeaApproaches,drySiteCache,provinceSceneryCache,localTrailCache,fieldLayoutCache,artRoadCache,detailCache,sceneWaterCache,shoreFitCache])cache.clear();
+    for(let poly of [...geom.polys,...geographicPolys]){clearanceCache.delete(poly);provinceAnchorCache.delete(poly)}
+    let now=performance.now(),g=mergedRoadGeometry(),roadMs=performance.now()-now;
+    now=performance.now();let sites=S.p.map((_,i)=>[drySettlementSite(i),provinceScenery(i),provinceLocalTrails(i),geographicFieldSites(i)]),sceneryMs=performance.now()-now;
+    now=performance.now();let seas=seaLinks.map(([i,j])=>seaLane(i,j)),seaMs=performance.now()-now;
+    const replacer=(_,v)=>v instanceof Map?[...v]:v;
+    return {roadMs,sceneryMs,seaMs,road:JSON.stringify(g,replacer),sites:JSON.stringify(sites,replacer),seas:JSON.stringify(seas,replacer),work:{...hmRoadGeometryWork}}
+   });
+   for(let k of ['road','sites','seas'])r[k]=createHash('sha256').update(r[k]).digest('hex');
+   for(let k of ['road','sites','seas'])expect(r[k]===expected[f.name]?.[k],f.name+' '+k+' fingerprint changed: '+r[k]);
+   expect(r.work.polyFull>0&&r.work.polyEdges<r.work.polyFull*.12,'polygon edge work regressed: '+JSON.stringify(r.work));
+   expect(r.work.distanceFull>0&&r.work.distanceTests<r.work.distanceFull*.5,'distance work regressed: '+JSON.stringify(r.work));
+   expect(!problems.length,problems.join(' | '));rows.push({name:f.name,...r});console.log('GEOMETRY WORK',f.name,JSON.stringify(r.work));
+  }finally{await ctx.close()}
+ }
+
+ return rows.length+' exact geometry cases';
 });
 
 // ---------- run ----------
