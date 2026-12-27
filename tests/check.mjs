@@ -2140,6 +2140,60 @@ check('real-time deployment', async () => {
   },setup);
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!setup.bad.length,setup.bad.join(' | '));expect(!rest.bad.length,rest.bad.join(' | '));
 });
+// ---------- Attack orders before the battle (Mark, 27 Dec 2026): tap yours, then an enemy, while setting up ----------
+check('attack orders before the battle', async () => {
+  const {ctx,page,problems}=await openGame();
+  await page.setViewportSize({width:390,height:844});
+  const setup=await page.evaluate(async()=>{
+    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpSetPauseMode('never');const roster=types=>unitNames.map((_,k)=>types.filter(v=>v===k).length*unitSize[k]);
+    let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);a.mp=9;a.supply=100;sel=home;selectedArmy=a.id;hm.fixtureRoster(a,roster([0,0,1,2,3]));hm.fixtureRoster(S.p[target],roster([0,1,2,5]));startTactical(target);await hm.wait(220);
+    let t=S.tactical,w=t.rt,el=document.getElementById('rtField'),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};q(rtDeploying(t),'setup did not open');if(!w)return {bad};
+    const ev=(type,p)=>{let r=el.getBoundingClientRect();el.dispatchEvent(new PointerEvent(type,{pointerId:1,clientX:r.left+p.x,clientY:r.top+p.y,bubbles:true,isPrimary:true,pointerType:'touch'}))},tap=u=>{let p=rtScreenOf(t,u);ev('pointerdown',p);ev('pointerup',p)},hint=()=>document.getElementById('rtDeployHint').textContent,look=()=>document.getElementById('rtAimLook'),undo=()=>document.getElementById('rtAimClear');
+    let mine=w.units.filter(v=>v.side===0&&v.kind==='soldier'&&rtFieldOn(v)),lord=w.units.find(v=>v.side===0&&v.kind==='hero'),foes=w.units.filter(v=>v.side===1&&rtFieldOn(v));q(mine.length===5&&lord&&foes.length>=3,'fixture armies are wrong');
+    // Stand well apart, so every tap means one figure.
+    mine.forEach((u,i)=>{let b=rtDeployBounds(w,t);u.x=(b.x0+b.x1)/2;u.y=8+i*11});lord.x=(rtDeployBounds(w,t).x0+rtDeployBounds(w,t).x1)/2+(rtDeployBounds(w,t).x0===0?-6:6);lord.y=37;foes.forEach((v,i)=>{v.x=rtDeployBounds(w,t).x0===0?80:20;v.y=8+i*11});rtCameraFit();
+    tap(foes[0]);q(w.units.every(u=>u.aim==null)&&/tap/i.test(hint()),'an enemy tapped with nobody selected gave an order');
+    tap(mine[0]);tap(foes[1]);q(mine[0].aim===foes[1].id,'tapping an enemy during setup gave no attack order');q(/attacks/.test(hint()),'the order is not told: '+hint());q(rtSelection(t).has(mine[0].id),'the troop lost its selection');
+    tap(foes[2]);q(mine[0].aim===foes[2].id,'another enemy did not change the target');tap(foes[2]);q(mine[0].aim==null,'the same enemy again did not undo the order');
+    // Several on one enemy, and the lord.
+    rtSelect(t,[mine[1].id,mine[2].id,lord.id]);tap(foes[0]);q([mine[1],mine[2],lord].every(u=>u.aim===foes[0].id),'a group with its lord did not get one target');tap(mine[3]);tap(foes[1]);q(mine[3].aim===foes[1].id&&mine[4].aim==null,'orders went to the wrong troops');
+    // Dragging to another place keeps the order, and the picture shows it.
+    let u=mine[3],from=rtScreenOf(t,u),b=rtDeployBounds(w,t),spot=null;for(let d of [3,-3,5,-5,7,-7])if(!spot&&rtDeployAllowed(w,t,u,{x:u.x+d,y:u.y},w.units.filter(v=>v!==u&&rtFieldOn(v))))spot={x:u.x+d,y:u.y};q(!!spot,'no clear ground beside him');if(spot){let to=rtToScreen(spot.x,spot.y,rtCamState(t).cam),x=u.x;ev('pointerdown',from);ev('pointermove',to);ev('pointerup',to);q(Math.abs(u.x-x)>1&&u.aim===foes[1].id,'dragging a troop lost its order')}
+    rtDeselect();const pixels=()=>{rtDrawFrame(t,1);let p=rtScreenOf(t,foes[0]),d=el.width/el.clientWidth,g=el.getContext('2d').getImageData((p.x-24)*d,(p.y-6)*d,48*d,34*d).data,n=0;for(let i=0;i<g.length;i+=4)if(g[i]>100&&g[i]<150&&g[i+1]<50&&g[i+2]<40)n++;return n},shown=pixels(),keep=w.units.map(v=>v.aim);w.units.forEach(v=>delete v.aim);let plain=pixels();w.units.forEach((v,i)=>{if(keep[i]!=null)v.aim=keep[i]});q(shown>plain+100,'a target has no mark on the field ('+shown+' against '+plain+')');
+    // The buttons: big enough for a thumb, the enemy comes into view, undo takes the selected ones first.
+    rtToolsRefresh(t);q([look(),undo()].every(n=>n?.getBoundingClientRect().height>=44),'the new buttons are too small');rtCamState(t).cam=null;rtDrawFrame(t,1);look().click();q(foes.every(v=>{let p=rtScreenOf(t,v),z=rtViewSize();return p.x>0&&p.y>0&&p.x<z.cw&&p.y<z.ch}),'Show enemy does not show them all');look().click();q(mine.every(v=>{let p=rtScreenOf(t,v),z=rtViewSize();return p.x>0&&p.y>0&&p.x<z.cw&&p.y<z.ch}),'Show my army does not come back');
+    rtSelect(t,[mine[1].id]);undo().click();q(mine[1].aim==null&&mine[2].aim===foes[0].id,'undo did not take back only the selected order');rtDeselect();
+    // A veiled enemy can't be picked or seen through an order.
+    foes[2].veiled=true;rtCameraFit();rtSelect(t,[mine[4].id]);tap(foes[2]);q(mine[4].aim!==foes[2].id,'an unseen enemy took an order');delete foes[2].veiled;delete mine[4].aim;
+    q(w.tick===0&&w.units.every(v=>!v.order&&!v.byPlayer),'setup issued a live order');rtDeselect();save();return {bad,aims:JSON.stringify(w.units.map(v=>v.aim??null))};
+  });
+  await saveShot(page,'attack-orders-setup.png',problems);
+  await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));await page.evaluate(HELPERS);
+  const rest=await page.evaluate(async aims=>{
+    let t=S.tactical,w=t?.rt,bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};if(!w)return {bad:['the setup did not load']};if(!document.getElementById('tactical').open)renderTactical();await hm.wait(150);
+    q(rtDeploying(t)&&JSON.stringify(w.units.map(v=>v.aim??null))===aims,'orders were lost in a reload');
+    let auto=await runBattleSim(t,{steward:true,keep:true,auto:true,now:true});q(rtDeploying(t)&&w.units.every(v=>!v.order),'auto-resolve touched the setup');const before=JSON.stringify(t);
+    const step=(n=1)=>{for(let i=0;i<n;i++){w.paused=false;rtStep(w,t)}},byId=id=>w.units.find(v=>v.id===id),snap=w=>JSON.stringify(w.units.map(v=>[v.id,v.hp,v.xp,v.state==='dead',!!v.left]));
+    document.querySelector('#tactical .battleEndTurn').click();let given=w.units.filter(v=>v.aim!=null);q(given.length===3&&given.every(v=>v.byPlayer&&v.order?.kind==='attack'&&v.order.targetId===v.aim),'Begin did not turn the orders into attacks');q(document.getElementById('rtAimLook').style.display==='none'&&document.getElementById('rtAimClear').style.display==='none','setup buttons stayed in the battle');
+    while(w.tick<3000&&rtOutcome(w)==null)step();q(auto?.realTime&&auto.battle.rt.tick===w.tick&&snap(auto.battle.rt)===snap(w),'auto-resolve does not fight the same battle');
+    // A target that falls: back to his job. A new order from you: the first one is forgotten.
+    t=S.tactical=JSON.parse(before);w=t.rt;let [a,b]=w.units.filter(v=>v.aim!=null&&v.kind==='soldier');t.playerPlan.jobs[a.id]={job:'hold',target:{space:'metres',x:a.x,y:a.y},round:null,byHand:true};beginEngagement();step(5);let foe=byId(a.aim);
+    rtOrder(w,[b.id],{kind:'move',x:b.x+1,y:b.y});q(b.aim==null&&b.order?.kind==='move','a new order did not replace the first one');foe.hp=0;foe.state='dead';step(41);q(a.aim==null&&!a.byPlayer&&a.ai?.role==='guard','he did not go back to his job when his enemy fell: '+JSON.stringify([a.aim,a.byPlayer,a.ai]));
+    // The same with no battle plan at all: he goes on to another enemy.
+    t=S.tactical=JSON.parse(before);w=t.rt;a=w.units.find(v=>v.aim!=null&&v.kind==='soldier');beginEngagement();t.playerPlan=null;foe=byId(a.aim);foe.hp=0;foe.state='dead';step(41);q(a.aim==null&&!a.byPlayer&&a.order?.kind==='attack'&&rtFieldOn(byId(a.order.targetId)),'without a plan he stands idle when his enemy falls: '+JSON.stringify(a.order));
+    // His enemy in somebody else's duel: he fights by the plan and returns to him afterwards.
+    t=S.tactical=JSON.parse(before);w=t.rt;w.ai=false;a=w.units.find(v=>v.aim!=null&&v.kind==='soldier');beginEngagement();foe=byId(a.aim);foe.duel='safe';w.tick=39;step();q(!a.byPlayer&&a.aim===foe.id,'he waits for an enemy nobody may touch');foe.duel=null;w.tick=59;step();q(a.byPlayer&&a.order?.targetId===foe.id,'he forgot his enemy after the duel');
+    // Castles, from both sides: a shut gate between them means the plan first, and the order as soon as the way is open.
+    S.tactical=null;closeDialog('tactical');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let base=JSON.stringify(S);
+    for(let defensive of [false,true]){S=JSON.parse(base);let A=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=A.loc,near=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);A.mp=9;A.supply=100;sel=home;selectedArmy=A.id;
+      if(defensive){let rival=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v));rival.loc=near;S.p[home].b[0]=3;S.defenseQueue=[{target:home,armyId:rival.id}];resolveDefense('fight')}else{S.p[near].b[0]=3;startTactical(near)}await hm.wait(140);
+      t=S.tactical;w=t?.rt;q(rtDeploying(t)&&w?.siege,'no castle setup');if(!w?.siege)continue;let who=defensive?'defender':'attacker',u=w.units.find(v=>v.side===0&&v.kind==='soldier'&&!rtStat(v.type,'range',v)&&rtFieldOn(v)),v=w.units.find(v=>v.side===1&&v.kind!=='engine'&&rtFieldOn(v)&&rtInside(w,v)!==rtInside(w,u));if(!u||!v){bad.push(who+': nobody to order');continue}
+      rtSelect(t,[u.id]);hmAims.tap(t,v);beginEngagement();q(u.aim===v.id&&!u.byPlayer,who+': ordered through a shut gate');step(21);q(u.aim===v.id&&!u.byPlayer&&u.order,who+': does nothing while the gate is shut');for(let g of rtStructures(w).filter(g=>g.kind==='gate')){g.inner=0;rtSiegeOpen(w,g)}v.hp=v.maxHp=1e5;step(20);q(u.byPlayer&&u.order?.kind==='attack'&&u.order.targetId===v.id,who+': the order did not start when the gate opened');
+      S.tactical=null;closeDialog('tactical')}
+    return {bad};
+  },setup.aims);
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!setup.bad.length,setup.bad.join(' | '));expect(!rest.bad.length,rest.bad.join(' | '));
+});
 check('real-time stances', async () => {
   const {ctx,page,problems}=await openGame();
   try{
@@ -2348,7 +2402,7 @@ check('real-time speed controls', async()=>{
       await page.evaluate(({startTick,speed})=>{let w=S.tactical.rt,original=rtStep,target=startTick+24;window.__rateProof=null;let began=0;const set=rtSetSpeed;rtSetSpeed=function(n){if(n===speed)began=performance.now();return set(n)};let frames=0,lastFrame=0,counts=[],crossed=0,missed=0,refreshed=new Set();const ability=rtAbilityRefresh;rtAbilityRefresh=function(...args){if(args[0]?.rt===w)refreshed.add(w.tick);return ability(...args)};const draw=rtDrawFrame;rtDrawFrame=function(...args){if(began&&w.tick<target){counts.push(w.tick-lastFrame);if(Math.floor(w.tick/5)>Math.floor(lastFrame/5)){if(w.tick%5!==0)crossed++;if(!refreshed.has(w.tick))missed++}lastFrame=w.tick;frames++}return draw(...args)};lastFrame=w.tick;
         rtStep=function(...args){let out=original(...args);if(args[0]===w&&w.tick===target){let elapsed=performance.now()-began;w.paused=true;rtToolsRefresh(S.tactical);let {paused,speed,speedSet,speedScale,...world}=w;window.__rateProof={elapsed,frames,counts,crossed,missed,world:JSON.stringify(world),tick:w.tick,events:w.events.filter(e=>e.tick>startTick&&e.kind==='hit').length,outcome:rtOutcome(w)}}return out};
       },{startTick,speed});
-      await page.locator('#rtClock [data-speed="'+speed+'"]').tap();if(speed===3)await page.evaluate(()=>{const until=performance.now()+165;while(performance.now()<until){}});await page.waitForFunction(()=>window.__rateProof!==null,null,{timeout:60000});
+      await page.locator('#rtClock [data-speed="'+speed+'"]').tap();if(speed===3)await page.evaluate(()=>{/* Three late frames: a single one lands exactly on a milestone one time in five. */let left=3;const late=()=>{const until=performance.now()+165;while(performance.now()<until){}if(--left)requestAnimationFrame(()=>requestAnimationFrame(late))};late()});await page.waitForFunction(()=>window.__rateProof!==null,null,{timeout:60000});
       const r=await page.evaluate(()=>window.__rateProof),digest=createHash('sha256').update(r.world).digest('hex');if(reference)q(reference===digest,'different world at equal simulated tick for '+speed+'x');else reference=digest;
       const theoretical=24/(.7*2*speed/0.1)*1000;
       q(r.elapsed>=theoretical*.75,'speed ran faster than intended: '+speed+'x '+r.elapsed+'ms');q(Math.max(...r.counts)<=11,'more than 11 ticks per frame');q(r.events>0,'fixture did not exercise actual combat');q(r.missed===0,'a cooldown refresh milestone was skipped');if(speed===3)q(r.crossed>0,'3x delayed-frame fixture failed to cross a cooldown milestone without landing on it');

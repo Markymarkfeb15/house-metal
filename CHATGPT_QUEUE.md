@@ -9,7 +9,21 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: WAITING
+## Status: READY
+
+One job: **ticket C3, the settlement screen in four parts**, just below.
+
+### Clearer campaign, simpler battles
+
+Mark, Dec 27: "How can we improve what we already have?" He picked four things and wants battle orders, formations and stances removed. The plan is [CLARITY.md on the branch campaign-clarity](https://github.com/Markymarkfeb15/house-metal/blob/campaign-clarity/CLARITY.md), kept by a seventh Claude thread.
+
+**READY, ticket C3 (settlement screen):** do exactly this:
+
+> Open CLARITY.md on the branch `campaign-clarity`. Do "Ticket C3: the settlement screen in four parts", with "Rules for every ticket". Work on the branch `clarity-03-settlement`, made from `campaign-clarity`, and open a pull request into `campaign-clarity`, never into main. When it is ready, comment on pull request 59, for example "Clarity ticket C3 is ready: PR 201".
+
+**WAITING:** ticket B3 (Orrin's battle lessons without orders). Its text comes when Claude has taken the orders out.
+
+**While this runs:** the season report, taxes, loyalty and the whole battle screen belong to Claude.
 
 ### Speed
 
