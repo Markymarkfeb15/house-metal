@@ -27,7 +27,7 @@ const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number);
 const ONLY = (process.env.ONLY || '').split(',').map(s => s.trim()).filter(Boolean);
 
 // ---------- static file server for the repo ----------
-const types = { '.html': 'text/html', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.js': 'text/javascript', '.mjs': 'text/javascript' };
+const types = { '.html': 'text/html', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.js': 'text/javascript', '.mjs': 'text/javascript' };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p === '/') p = '/index.html';
@@ -88,6 +88,76 @@ const HELPERS = `window.hm={
 const checks = [];
 const check = (name, fn) => checks.push({ name, fn });
 function expect(cond, msg) { if (!cond) throw new Error(msg); }
+
+check('settlement parts', async()=>{
+ const result=[];
+ for(const mobile of [{width:430,height:873},{width:390,height:664}]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile,classic:false});
+  try{
+   await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());castleOverview(playerCapital())});
+   const active=()=>page.locator('.settlementTabs button[aria-selected="true"]').innerText(),tap=part=>page.locator('[data-settlement-tab="'+part+'"]').tap();
+   expect(await active()==='Build','fresh castle not Build');
+   const before=await page.evaluate(()=>JSON.stringify(S));
+   let lengths={};
+   for(const part of ['Build','Recruit','Defend','Land']){
+    await tap(part);
+    const r=await page.evaluate(part=>{
+     let d=document.getElementById('campaignDrawer'),s=d.querySelector('[data-settlement-part="'+part+'"]'),rect=s.getBoundingClientRect(),tabs=d.querySelector('.settlementTabs'),tr=tabs.getBoundingClientRect(),row=s.querySelector('.provinceBuilding,.recruitmentRow'),rr=row?.getBoundingClientRect();
+     let visible=[...d.querySelectorAll('[data-settlement-part]')].filter(x=>!x.hidden&&x.getBoundingClientRect().height>0).map(x=>x.dataset.settlementPart);
+     let buttons=[...tabs.querySelectorAll('button')].map(b=>[b.getBoundingClientRect().width,b.getBoundingClientRect().height]);
+     let overflow=[...s.querySelectorAll('*')].filter(x=>{let r=x.getBoundingClientRect();return r.width>0&&r.right>innerWidth+1});
+     let o=[...s.querySelectorAll('.recruitmentRow')].filter(x=>x.querySelector('.settlementRecruitToggle')), ordinary=o.length?o.at(-1).getBoundingClientRect().bottom-o[0].getBoundingClientRect().top:0;
+     return {visible,buttons,overflow:overflow.length,scroll:d.scrollTop,width:d.scrollWidth,client:d.clientWidth,pageWidth:document.documentElement.scrollWidth,length:d.scrollHeight/d.clientHeight,first:rr&&rr.top>=tr.bottom&&rr.bottom<=innerHeight+1,ordinary,ordinaryCount:o.length,summary:[...d.querySelectorAll('.settlementQuick>div')].map(x=>x.querySelector('small').innerText)};
+    },part);
+    expect(r.visible.join()===part&&await active()===part,'one visible part '+part);
+    expect(r.buttons.every(([w,h])=>w>=44&&h>=44),'tab below 44px '+JSON.stringify(r.buttons));
+    expect(r.width<=r.client+1&&r.pageWidth<=mobile.width+1&&!r.overflow,'horizontal overflow '+part);
+    expect(r.summary.join()==='Net income,Food,Garrison,Work','summary missing');
+    expect(r.scroll===0,'tap did not reset scroll');
+    if(part==='Build'||part==='Recruit')expect(r.first,'first card not on screen '+part);
+    if(part==='Recruit')expect(r.ordinaryCount===7&&r.ordinary<=mobile.height*2,'ordinary recruit rows exceed two screens');
+    lengths[part]=Number(r.length.toFixed(2));
+    await saveShot(page,'clarity-c3-'+mobile.width+'-'+part.toLowerCase()+'.png',problems);
+   }
+   expect(await page.evaluate(()=>JSON.stringify(S))===before,'tabs changed save');
+   await tap('Recruit');
+   const toggle=page.locator('.settlementRecruitToggle').first(),detail=page.locator('.settlementRecruitDetail').first();
+   expect(!(await detail.isVisible()),'detail initially visible');await toggle.tap();expect(await detail.isVisible()&&await toggle.getAttribute('aria-expanded')==='true','tap did not expand recruit details');await toggle.tap();expect(!(await detail.isVisible()),'tap did not collapse recruit details');
+   expect(await page.evaluate(()=>JSON.stringify(S))===before,'recruit detail changed save');
+   const sticky=await page.evaluate(async()=>{let d=document.getElementById('campaignDrawer');d.scrollTop=650;await hm.wait(80);let t=d.querySelector('.settlementTabs'),r=t.getBoundingClientRect(),b=d.querySelector('.drawerTop').getBoundingClientRect();return {top:r.top,bottom:r.bottom,header:b.bottom,scroll:d.scrollTop,hit:t.contains(document.elementFromPoint(r.left+20,r.top+20))}});
+   expect(sticky.scroll>400&&sticky.top>=sticky.header-2&&sticky.bottom<mobile.height&&sticky.hit,'sticky row not hit-visible '+JSON.stringify(sticky));
+   let province=await page.evaluate(()=>sel);await page.locator('#nextProvinceDrawer').tap();expect(await active()==='Recruit'&&await page.evaluate(()=>sel)!==province,'province arrow lost part');
+   let seat=await page.evaluate(()=>{let i=S.p.findIndex((p,i)=>own(p)&&!isCapital(i));if(i<0)throw Error('no village');castleOverview(i);return territoryOf(i).seat});
+   expect(await active()==='Build','fresh village not Build');await tap('Recruit');
+   const link=page.locator('.settlementCastleLink');expect(await link.isVisible()&&await link.evaluate(e=>e.getBoundingClientRect().height>=44),'village castle link missing');await link.tap();
+   expect(await page.evaluate(()=>sel)===seat&&await active()==='Recruit','village castle link lost part or location');
+   for(const owner of [1,await page.evaluate(()=>NEUTRAL)]){
+    await page.evaluate(owner=>{let i=S.p.findIndex(p=>p.owner===owner);if(i<0)throw Error('missing owner '+owner);castleOverview(i)},owner);
+    expect((await page.locator('.settlementTabs button').allTextContents()).join()==='Defend,Land'&&await active()==='Defend','rival/neutral parts wrong');await tap('Land');expect(await active()==='Land','rival/neutral Land not open');
+   }
+   await page.evaluate(()=>castleOverview(playerCapital()));expect(await active()==='Build','fresh castle failed reset');
+   // Native touch on real building and troop count, exact existing rule effects.
+   const quote=await page.evaluate(()=>{let p=S.p[sel],btn=document.querySelector('.provinceBuilding .buildAction:not([disabled])');if(!btn)throw Error('no build available');let i=Number(btn.getAttribute('onclick').match(/\d+/)[0]);return {i,gold:S.gold,jobs:p.jobs.length,cost:governorBuildCost(p,i)}});
+   const build=page.locator('.buildAction[onclick="build('+quote.i+')"]');await build.tap();expect(await page.evaluate(q=>S.gold===q.gold-q.cost&&S.p[sel].jobs.length===q.jobs+1,quote),'actual Build tap failed');
+   await tap('Recruit');const recruit=await page.evaluate(()=>({gold:S.gold,training:S.p[sel].training.length,cost:unitCosts[0]}));await page.locator('.recruitmentRoster button[data-recruit="1"]').first().tap();expect(await page.evaluate(q=>S.gold===q.gold-q.cost&&S.p[sel].training.length===q.training+1,recruit),'actual Recruit tap failed');
+   const turn=await page.evaluate(()=>S.turn);await page.locator('#campaignDrawer .drawerTop>button:last-of-type').tap();await page.locator('header>button').tap();
+   await page.waitForFunction(t=>S.turn>t||document.querySelector('#warCouncil[open],#defenseDialog[open]'),turn,{timeout:30000});
+   expect(await page.evaluate(t=>S.turn>t,turn),'actual End season tap did not advance');
+   expect(!problems.length,problems.join(' | '));result.push(mobile.width+'×'+mobile.height+' '+JSON.stringify(lengths));
+  }finally{await ctx.close()}
+ }
+ // Real Orrin lesson starts at castle, then points to visible Build and Recruit buttons.
+ const {ctx,page,problems}=await openGame(null,{mobile:{width:430,height:873},classic:true});
+ try{
+  await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);await hm.wait(300)});
+  await page.getByRole('button',{name:'Begin lessons',exact:true}).tap();
+  await page.evaluate(()=>castleOverview(playerCapital()));
+  const pointer=async(part,pattern)=>{await page.waitForFunction(({part,pattern})=>{let p=document.getElementById('advisorPointer');if(!p||p.hidden)return false;let r=p.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.closest('button');return hit&&hit.closest('[data-settlement-part]')?.dataset.settlementPart===part&&hit.getAttribute('onclick')?.startsWith(pattern)}, {part,pattern},{timeout:25000});};
+  await pointer('Build','build(');let pos=await page.locator('#advisorPointer').boundingBox();await page.touchscreen.tap(pos.x+pos.width/2,pos.y+pos.height/2);await pointer('Recruit','recruit(');
+  expect(!problems.length,problems.join(' | '));
+ }finally{await ctx.close()}
+ return result.join('; ')+'; seven compact rows, sticky native tabs, exact save, real actions, visible Orrin targets';
+});
 
 // ---------- 1. Static source checks (no browser) ----------
 check('version numbers match', async () => {
@@ -1621,7 +1691,7 @@ check('boiling oil', async () => {
     const run=(t,w,max,each)=>{while(w.tick<max&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);if(each&&each()===false)break}};
     // The store: one pour of its own with walls, more by order up to the castle's level, next season, also under siege.
     let i=S.p.findIndex((p,k)=>p.owner===0&&isCapital(k)),p=S.p[i];p.b[0]=1;q(castleOil(p)===0&&!oilPanel(i)&&!orderOil(i),'a castle without walls keeps oil');p.b[0]=3;delete p.oil;q(castleOil(p)===1&&oilCap(p)===3,'an old save\u2019s castle has '+castleOil(p)+' of '+oilCap(p));
-    S.gold=OIL_STORE.gold-1;q(oilOrderBlock(i)==='Not enough gold','oil on credit');S.gold=1000;sel=i;selectedArmy=null;openPanel('Settlement');let btn=()=>document.querySelector('.oilStore button');q(btn()&&!btn().disabled&&btn().getBoundingClientRect().height>=44,'no button to buy oil');btn()?.click();btn()?.click();q(S.gold===1000-2*OIL_STORE.gold&&castleOil(p)===1&&oilComing(p)===2,'two orders: '+[S.gold,castleOil(p),oilComing(p)]);q(btn()?.disabled&&/full/.test(document.querySelector('.oilStore').innerText),'more oil than the castle holds');q(!/soldier|regiment/i.test(document.querySelector('.oilStore').innerText),'campaign wording');
+    S.gold=OIL_STORE.gold-1;q(oilOrderBlock(i)==='Not enough gold','oil on credit');S.gold=1000;sel=i;selectedArmy=null;openPanel('Settlement');hmSettlementShow('Defend');let btn=()=>document.querySelector('.oilStore button');q(btn()&&!btn().disabled&&btn().getBoundingClientRect().height>=44,'no button to buy oil');btn()?.click();btn()?.click();q(S.gold===1000-2*OIL_STORE.gold&&castleOil(p)===1&&oilComing(p)===2,'two orders: '+[S.gold,castleOil(p),oilComing(p)]);q(btn()?.disabled&&/full/.test(document.querySelector('.oilStore').innerText),'more oil than the castle holds');q(!/soldier|regiment/i.test(document.querySelector('.oilStore').innerText),'campaign wording');
     oilSeason();q(castleOil(p)===3&&!oilComing(p),'the orders did not come');p.oil=0;oilSeason();q(castleOil(p)===1,'an empty cauldron is not filled again');p.oil=0;S.sieges=[{armyId:-1,target:i,seasons:0,engines:0}];oilSeason();q(castleOil(p)===0,'a besieged castle got oil for nothing');q(orderOil(i),'no orders under siege');oilSeason();q(castleOil(p)===1,'an order under siege did not come');S.sieges=[];
     orderOil(i);p.owner=1;oilSeason();q(castleOil(p)===1,'the new owner got the old one\u2019s order');p.owner=0;
     // A rival you besiege buys within its treasury and its limit.
@@ -1662,16 +1732,16 @@ check('gear screen', async()=>{
   await page.evaluate(async()=>{
    await hm.newCampaign(0);for(let p of S.p)if(p.owner===0)p.b[4]=0;
    S.gear={};for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';S.gold=6000;sel=playerCapital();selectedArmy=null;let p=S.p[sel];p.b=[3,1,1,2,0,0,0,0];p.jobs=[];p.training=[];
-   save();openPanel('Settlement');await hm.wait(200);
+   save();openPanel('Settlement');hmSettlementShow('Recruit');await hm.wait(200);
   });
   await page.getByRole('button',{name:'I know the realm',exact:true}).click({timeout:3000}).catch(()=>{});
   expect(await page.locator('.troopGearPanel').count()===0,'gear shown without an Armory');
   // Finish a genuine first Armory construction, then read the once-only lesson on screen.
-  await page.evaluate(()=>{closePanel();openPanel('Settlement')});
+  await page.evaluate(()=>{closePanel();openPanel('Settlement');hmSettlementShow('Build')});
   let buildBtn=page.locator('#panel button[onclick="build(4)"]');expect(await buildBtn.count()===1,'no Armory build button');
   await buildBtn.evaluate(b=>b.scrollIntoView({block:'center'}));expect(await buildBtn.isEnabled(),'first Armory cannot be built');await buildBtn.click();
   expect(await page.evaluate(()=>S.p[sel].jobs.some(j=>j.i===4)&&!S.p[sel].b[4]),'first Armory did not start');
-  const finish=await page.evaluate(async()=>{let e=await hm.seasons(1);sel=playerCapital();openPanel('Settlement');await hm.wait(700);return {errors:e,level:S.p[sel].b[4],seen:advisorState().featureSeen.gear,queued:advisorState().featurePending.includes('gear')}});
+  const finish=await page.evaluate(async()=>{let e=await hm.seasons(1);sel=playerCapital();openPanel('Settlement');hmSettlementShow('Recruit');await hm.wait(700);return {errors:e,level:S.p[sel].b[4],seen:advisorState().featureSeen.gear,queued:advisorState().featurePending.includes('gear')}});
   expect(!finish.errors.length&&finish.level===1,'Armory did not finish '+JSON.stringify(finish));
   const continueSeason=async()=>{let report=page.locator('#seasonReport[open] form button');if(await report.count())await report.click();await page.waitForTimeout(250)};await continueSeason();
   // The lesson must actually be visible, not merely stored in featureSeen.
@@ -1700,7 +1770,7 @@ check('gear screen', async()=>{
   expect(await tower.textContent()==='Ready next season'&&await tower.isDisabled()&&await great.isDisabled(),'pending states wrong');
   expect(await pike.isDisabled()&&(await page.locator('[data-gear-key="pike"] .gearReason').textContent()).includes('higher Armory'),'slot limit reason absent');
   await scroll(tower);await saveShot(page,'gear03-pending-430.png',problems);
-  await page.evaluate(async()=>{await hm.seasons(1);sel=playerCapital();openPanel('Settlement');S.gold=6000;render();});await continueSeason();
+  await page.evaluate(async()=>{await hm.seasons(1);sel=playerCapital();openPanel('Settlement');hmSettlementShow('Recruit');S.gold=6000;render();});await continueSeason();
   expect(await tower.textContent()==='In use'&&await tower.isDisabled()&&await great.textContent()==='Change'&&await great.isEnabled(),'completion and Change states wrong');
   const tags=await page.evaluate(()=>{let r={id:'r-gear-test',type:0,hp:100,maxHp:100,xp:0};return [campaignRegimentCard(r,0),campaignRegimentCard(r,0,true),soldierCardStats(0,0,0)].every(x=>x.includes('Gear · Tower shields'))});
   expect(tags,'gear missing from regular/compact troop cards or stats');
@@ -1708,7 +1778,7 @@ check('gear screen', async()=>{
   await page.evaluate(()=>{S.gold=6000;render()});await scroll(great);let before=await page.evaluate(()=>S.gold);await great.click();
   expect(await page.evaluate(g=>S.gold===g-gearCost(0)&&gearComing(0,0)?.key==='great'&&gearOf(0,0)?.key==='tower',before),'Change charged wrong price or replaced immediately');
   const hand=page.locator('[data-gear-type="0"] .gearHandIn');expect(await hand.isDisabled()&&(await page.locator('[data-gear-type="0"] .gearHandReason').textContent()).includes('being made'),'pending change hand-in reason absent');
-  await page.evaluate(async()=>{await hm.seasons(1);sel=playerCapital();openPanel('Settlement');S.gold=6000;render()});await continueSeason();
+  await page.evaluate(async()=>{await hm.seasons(1);sel=playerCapital();openPanel('Settlement');hmSettlementShow('Recruit');S.gold=6000;render()});await continueSeason();
   expect(await great.textContent()==='In use'&&await hand.isEnabled()&&await hand.evaluate(b=>b.getBoundingClientRect().height>=44),'completed gear or hand in wrong');
   await scroll(hand);await saveShot(page,'gear03-equipped-430.png',problems);
   before=await page.evaluate(()=>S.gold);await hand.click();expect(await page.evaluate(g=>S.gold===g&&!gearOf(0,0)&&gearUsed(0)===0,before),'Hand in not free or did not free slot');expect(await pike.isEnabled(),'freed slot still blocked');
@@ -1717,7 +1787,7 @@ check('gear screen', async()=>{
   await scroll(page.locator('.troopGearPanel h3'));await saveShot(page,'gear03-panel-390.png',problems);
   expect(await page.evaluate(()=>document.querySelector('.troopGearSummary').innerText.includes('Armory III · gear for 3 troop types · 2 chosen')&&[...document.querySelectorAll('.gearAction,.gearHandIn')].every(b=>{let r=b.getBoundingClientRect();return r.height>=44&&r.width>=44&&r.left>=0&&r.right<=innerWidth})),'390px controls overflow or under 44px');
   await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof advisorState==='function');await page.evaluate(HELPERS);
-  expect(await page.evaluate(async()=>{sel=playerCapital();openPanel('Settlement');await hm.wait(500);return gearOf(0,1)?.key==='pike'&&gearOf(0,2)?.key==='fire'&&advisorState().featureSeen.gear&&!advisorState().featurePending.includes('gear')&&!document.querySelector('#advisorFeatureDrawer:not([hidden])')?.innerText.includes('Choose troop gear')}),'saved gear or once-only lesson lost on reload');
+  expect(await page.evaluate(async()=>{sel=playerCapital();openPanel('Settlement');hmSettlementShow('Recruit');await hm.wait(500);return gearOf(0,1)?.key==='pike'&&gearOf(0,2)?.key==='fire'&&advisorState().featureSeen.gear&&!advisorState().featurePending.includes('gear')&&!document.querySelector('#advisorFeatureDrawer:not([hidden])')?.innerText.includes('Choose troop gear')}),'saved gear or once-only lesson lost on reload');
   // A rival Armory does not show the player's controls; neither does an owned village without one.
   expect(await page.evaluate(()=>{let i=S.p.findIndex(q=>q.owner>0&&q.owner<NEUTRAL);S.p[i].b[4]=2;return !troopGearPanel(S.p[i])}),'rival Armory shows buy controls');
   expect(!problems.length,problems.join(' | '));return '14 original card illustrations, seven rows, Make / Change / Hand in taps, once-only lesson, exact gear labels & prices, 430 and 390px';
@@ -3746,7 +3816,7 @@ check('territory panel lists the castle last', async () => {
     await hm.newCampaign(0); try { toggleAdvisor() } catch {}
     let bad = [], cap = playerCapital(), t = territoryOf(cap);
     for (const i of [cap, t.members.find(k => k !== t.seat)]) {
-      castleOverview(i); await hm.wait(250);
+      castleOverview(i);hmSettlementShow('Land'); await hm.wait(250);
       let b = [...document.querySelectorAll('#campaignDrawer .territoryTabs button')];
       if (b.length !== t.members.length) bad.push('territory buttons missing');
       let last = b.at(-1);
@@ -3794,7 +3864,7 @@ check('soldier screens', async () => {
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
     let cap=playerCapital(),p=S.p[cap];sel=cap;selectedArmy=null;p.training=[];p.b[3]=Math.max(p.b[3],4);S.gold=5000;
     // Recruiting one swordsman costs today's price, takes today's time and adds one soldier in training.
-    openPanel('Settlement');let row=[...document.querySelectorAll('.recruitmentRoster .recruitmentRow')][0],buttons=row?[...row.querySelectorAll('button[data-recruit]')]:[];
+    openPanel('Settlement');hmSettlementShow('Recruit');let row=[...document.querySelectorAll('.recruitmentRoster .recruitmentRow')][0],buttons=row?[...row.querySelectorAll('button[data-recruit]')]:[];
     q(buttons.map(b=>b.dataset.recruit).join()==='1,2,3','the recruit row needs buttons for 1, 2 and 3');
     let gold=S.gold,spec=recruitRegimentSpec(p,0),time=recruitDuration(p,0);buttons[0]?.click();
     q(S.gold===gold-unitCosts[0]&&p.training.length===1&&p.training[0].left===time&&p.training[0].regiment.maxHp===spec.maxHp,'one swordsman did not cost one price and one training slot');
@@ -3809,7 +3879,7 @@ check('soldier screens', async () => {
     // The army card counts soldiers against the limit.
     let head=[...document.querySelectorAll('#panel .lordSectionLabel')].find(x=>x.textContent.startsWith('Troops in command'))?.querySelector('span')?.textContent||'';q(head.startsWith(regimentCount(a)+' / '+commandRegimentCap('Mark')+' troops'),'army card does not show soldiers against the limit: '+head);
     // No player-facing text says regiment.
-    let seen=[];for(let open of [()=>openPanel('Army'),()=>{sel=cap;selectedArmy=null;openPanel('Settlement')},()=>openPanel('CastleLegions'),()=>openExtra('armies'),()=>openRetinue('Mark'),()=>openRoyalPanel('Heroes')]){try{open()}catch(e){bad.push('screen failed: '+e.message)}for(let el of document.querySelectorAll('#panel,#drawerExtra')){let t=el.textContent+' '+[...el.querySelectorAll('[aria-label],[title]')].map(x=>(x.getAttribute('aria-label')||'')+' '+(x.getAttribute('title')||'')).join(' ');let m=t.match(/.{0,30}\bregiments?\b.{0,30}/i);if(m)seen.push(m[0])}}
+    let seen=[];for(let open of [()=>openPanel('Army'),()=>{sel=cap;selectedArmy=null;openPanel('Settlement');hmSettlementShow('Recruit')},()=>openPanel('CastleLegions'),()=>openExtra('armies'),()=>openRetinue('Mark'),()=>openRoyalPanel('Heroes')]){try{open()}catch(e){bad.push('screen failed: '+e.message)}for(let el of document.querySelectorAll('#panel,#drawerExtra')){let t=el.textContent+' '+[...el.querySelectorAll('[aria-label],[title]')].map(x=>(x.getAttribute('aria-label')||'')+' '+(x.getAttribute('title')||'')).join(' ');let m=t.match(/.{0,30}\bregiments?\b.{0,30}/i);if(m)seen.push(m[0])}}
     q(!seen.length,'regiment wording: '+seen.slice(0,3).join(' | '));
     return {bad};
   });
@@ -4199,7 +4269,7 @@ check('max health by troop type', async () => {
     const other=await later.page.evaluate(async()=>{hmBad.length=0;let lord=S.armies.find(a=>a.owner===0&&a.commander==='Mark');for(let tab of ['CastleLegions','Army']){sel=lord.loc;selectedArmy=lord.id;openPanel(tab);await hm.wait(300);hmLook([...document.querySelectorAll('.campaignRegimentCard')].filter(e=>e.getBoundingClientRect().width),tab)}return hmBad});
     again.bad.push(...other.map(m=>width+' px, '+m))}
   await later.page.setViewportSize({width:430,height:900});
-  await later.page.evaluate(async()=>{let hide=document.createElement('style');hide.textContent='#advisorCard,#advisorFeatureDrawer,#advisorStrip{display:none!important}';document.head.append(hide);render();openPanel('Settlement');await hm.wait(300);let c=document.querySelector('.recruitmentRoster');c?.scrollIntoView({block:'start'});await hm.wait(700)}).catch(e=>again.bad.push('recruit screen: '+e.message));
+  await later.page.evaluate(async()=>{let hide=document.createElement('style');hide.textContent='#advisorCard,#advisorFeatureDrawer,#advisorStrip{display:none!important}';document.head.append(hide);render();openPanel('Settlement');hmSettlementShow('Recruit');await hm.wait(300);let c=document.querySelector('.recruitmentRoster');c?.scrollIntoView({block:'start'});await hm.wait(700)}).catch(e=>again.bad.push('recruit screen: '+e.message));
   await saveShot(later.page,'troop-health-recruit.png',later.problems);
   await later.page.evaluate(async()=>{let c=[...document.querySelectorAll('.recruitmentRoster .recruitmentRow')].at(3);c?.scrollIntoView({block:'start'});await hm.wait(500)});
   await saveShot(later.page,'troop-health-recruit-2.png',later.problems);
@@ -4568,7 +4638,7 @@ check('campaign screens show soldiers', async () => {
   check(JSON.stringify(army.actual)===JSON.stringify(army.expected)&&army.bars&&Number(army.wound)<100,'army cards must retain each actual ID, wounded HP and health bar');
   await page.locator('#panel .lordPocketRoster').scrollIntoViewIfNeeded();await saveShot(page,'bp12-army.png',problems);
   await page.evaluate(()=>openExtra('armies'));bad.push(...await validate('#drawerExtra',['troops','HP','Lv']));check(await page.locator('#drawerExtra .armyCardRegiment').count()>0,'army list no individual soldier cards');await page.locator('#drawerExtra .armyRosterRow').first().scrollIntoViewIfNeeded();await saveShot(page,'bp12-army-roster.png',problems);
-  await page.evaluate(()=>{closePanel();sel=playerCapital();selectedArmy=null;openPanel('Settlement')});
+  await page.evaluate(()=>{closePanel();sel=playerCapital();selectedArmy=null;openPanel('Settlement');hmSettlementShow('Recruit')});
   bad.push(...await validate('#panel',['Settlement garrison','Recruit troops','HP']));
   let province=await page.evaluate(()=>{let p=S.p[sel],cards=[...document.querySelectorAll('#panel .campaignRosterList [data-regiment-id]')];return {actual:cards.map(x=>x.dataset.regimentId),expected:regimentsOf(p).map(r=>r.id),offers:[...document.querySelectorAll('.recruitmentRoster button[data-recruit="1"]')].map((b,k)=>({label:b.getAttribute('aria-label'),required:campaignRecruitLabel(p,k),cost:unitCosts[k]}))}});
   check(province.expected.every(id=>province.actual.includes(id)),'missing actual garrison soldier');
@@ -5903,7 +5973,7 @@ check('civic district all-site geometry and capture',async()=>{
 });
 check('expanded civic estate and existing territorial tower',async()=>{
  const {ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{
- const setup=await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);let i=playerCapital(),p=S.p[i];for(let k=0;k<=6;k++)p.b[k]=6;S.gold=1e6;sel=i;selectedArmy=null;march=false;document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();openPanel('Settlement');let q=towerQuote(i,'build',0);return {i,price:q.price,blocked:q.blocked,gold:S.gold,sig:overviewLandSignature()}});
+ const setup=await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);let i=playerCapital(),p=S.p[i];for(let k=0;k<=6;k++)p.b[k]=6;S.gold=1e6;sel=i;selectedArmy=null;march=false;document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();openPanel('Settlement');hmSettlementShow('Defend');let q=towerQuote(i,'build',0);return {i,price:q.price,blocked:q.blocked,gold:S.gold,sig:overviewLandSignature()}});
  expect(!setup.blocked,'existing tower build unavailable');let b=page.locator('.towerNetworkPanel button').filter({hasText:'Build tower'}).first();await b.scrollIntoViewIfNeeded();expect(await b.isEnabled(),'actual existing tower button disabled');await b.tap();
  let r=await page.evaluate(async setup=>{let i=setup.i,q=towerAt(i),bad=[];if(!q||q.i!==i||S.gold!==setup.gold-setup.price||!q.job)bad.push('actual tower build did not spend or queue unchanged');towerSeason();for(let L=2;L<=4;L++){let quote=towerQuote(i,'upgrade',0),gold=S.gold;if(quote.blocked||!towerStart(i,'upgrade',0)){bad.push('tower upgrade unavailable '+L);break}if(S.gold!==gold-quote.price)bad.push('tower price changed');for(let k=0;k<quote.left;k++)towerSeason()}
   q=towerAt(i);if(q?.level!==4||!towerOperational(q))bad.push('max tower no longer operational');let before=JSON.stringify(S),factor=towerAutoFactor(i),movement=neighbors(i).map(j=>moveCost(i,j,null)),anchor=towerMapPoint(i,.25);
@@ -6428,7 +6498,7 @@ check('weather on the campaign', async () => {
       // Use actual invasion screen, not a mocked card, with a nearby reachable rainy province.
       let rain=null;for(let y=0;y<4&&!rain;y++)for(let i=0;i<S.p.length&&!rain;i++){S.turn=start+y;if(S.p[i].owner!==NEUTRAL||defenseWeight(i)<=0||battleSky({target:i,terrain:S.p[i].terrain}).weather!=='rain')continue;let loc=neighbors(i).find(j=>S.p[j].owner===0);if(loc!=null){a.loc=loc;a.mp=9;if(armyPath(a,i))rain={i,loc}}}
       if(!rain){for(let y=0;y<4&&!rain;y++)for(let i=0;i<S.p.length&&!rain;i++){S.turn=start+y;if(S.p[i].owner!==NEUTRAL||defenseWeight(i)<=0||battleSky({target:i,terrain:S.p[i].terrain}).weather!=='rain')continue;let loc=neighbors(i)[0];a.loc=loc;a.mp=9;if(armyPath(a,i))rain={i,loc}}}
-      q(rain,'no rainy attack example');if(rain){sel=rain.i;selectedArmy=null;openPanel('Settlement');let province=document.querySelector('#panel .skyProvince');q(province?.dataset.weather==='rain','actual nearby province card has no rain sign');closePanel();sel=rain.loc;selectedArmy=a.id;let foe=S.armies.find(b=>b.owner>0&&b.owner<NEUTRAL&&!b.aiOfficer&&!b.outlawHost),prior=foe.loc;foe.loc=rain.i;S.relations[foe.owner]='War';S.pacts[foe.owner]=0;fieldAttack(foe.id);let field=document.getElementById('fieldPrompt');q(field.open&&matches(field.querySelector('.skyCard'),battleSky({target:rain.i,terrain:S.p[rain.i].terrain,field:true}))&&!/soldier/i.test(field.innerText),'actual field prompt has wrong forecast or wording');closeDialog('fieldPrompt');foe.loc=prior;showInvasion(rain.i);let el=document.querySelector('#invasion .skyCard');q(document.getElementById('invasion').open&&el?.dataset.weather==='rain','rain attack prompt is missing');q([...el.querySelectorAll('.skySign')].every(e=>Math.abs(e.getBoundingClientRect().height-28)<.1),'weather signs not 28px');let b=el.querySelector('.skyNight');if(b)q(b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44,'night control under 44px');q(!/soldier/i.test(document.getElementById('invasion').innerText),'campaign attack says soldier')}
+      q(rain,'no rainy attack example');if(rain){sel=rain.i;selectedArmy=null;openPanel('Settlement');hmSettlementShow('Defend');let province=document.querySelector('#panel .skyProvince');q(province?.dataset.weather==='rain','actual nearby province card has no rain sign');closePanel();sel=rain.loc;selectedArmy=a.id;let foe=S.armies.find(b=>b.owner>0&&b.owner<NEUTRAL&&!b.aiOfficer&&!b.outlawHost),prior=foe.loc;foe.loc=rain.i;S.relations[foe.owner]='War';S.pacts[foe.owner]=0;fieldAttack(foe.id);let field=document.getElementById('fieldPrompt');q(field.open&&matches(field.querySelector('.skyCard'),battleSky({target:rain.i,terrain:S.p[rain.i].terrain,field:true}))&&!/soldier/i.test(field.innerText),'actual field prompt has wrong forecast or wording');closeDialog('fieldPrompt');foe.loc=prior;showInvasion(rain.i);let el=document.querySelector('#invasion .skyCard');q(document.getElementById('invasion').open&&el?.dataset.weather==='rain','rain attack prompt is missing');q([...el.querySelectorAll('.skySign')].every(e=>Math.abs(e.getBoundingClientRect().height-28)<.1),'weather signs not 28px');let b=el.querySelector('.skyNight');if(b)q(b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44,'night control under 44px');q(!/soldier/i.test(document.getElementById('invasion').innerText),'campaign attack says soldier')}
       return {bad,n,seen:[...seen],rain,turn:S.turn}});
     await saveShot(page,'campaign-weather-attack-rain.png',problems);
     const defense=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};closeDialog('invasion');let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost),target=a.loc,start=S.turn;S.p[target].owner=0;
@@ -6943,14 +7013,14 @@ check('goal signs', async () => {
 check('castle works', async () => {
  const {ctx,page,problems}=await openGame(undefined,{classic:false});
  try{
-  const init=await page.evaluate(async()=>{await hm.newCampaign(0);document.getElementById('advisorToggle')?.click();let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},i=playerCapital(),p=S.p[i];p.b[0]=1;delete p.works;delete p.workDue;delete S.castleWorkLast;sel=i;S.gold=2000;openPanel('Settlement');const row=k=>document.querySelector('.siegeWorkRow[data-castle-work='+k+']'),button=k=>row(k)?.querySelector('button');
+  const init=await page.evaluate(async()=>{await hm.newCampaign(0);document.getElementById('advisorToggle')?.click();let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},i=playerCapital(),p=S.p[i];p.b[0]=1;delete p.works;delete p.workDue;delete S.castleWorkLast;sel=i;S.gold=2000;openPanel('Settlement');hmSettlementShow('Defend');const row=k=>document.querySelector('.siegeWorkRow[data-castle-work='+k+']'),button=k=>row(k)?.querySelector('button');
    q(JSON.stringify(castleWorkLoad(p))===JSON.stringify({ditch:false,moat:false,innerGate:false}),'old defaults');q(JSON.stringify(castleWorkLoad({works:{ditch:true,moat:true,inner:true}}))===JSON.stringify({ditch:false,moat:true,innerGate:true}),'mutually-exclusive boolean load');q(button('ditch')?.disabled&&row('ditch').innerText.includes('Requires castle level 2')&&button('moat').disabled&&button('inner').disabled,'castle levels not enforced');q([...document.querySelectorAll('.castleWorks button')].every(b=>b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44),'buttons under 44px');
    p.b[0]=2;S.gold=179;render();q(button('ditch').disabled&&row('ditch').innerText.includes('Not enough gold'),'gold block missing');buyCastleWork(i,'ditch');q(!p.workDue&&S.gold===179,'disabled order charged gold');S.gold=2000;render();button('ditch').click();q(S.gold===1820&&p.workDue?.kind==='ditch'&&p.workDue.left===1&&p.workDue.by===0,'ditch order/cost');p.b[0]=3;render();q(button('inner').disabled&&row('inner').innerText.includes('Another work'),'parallel work not blocked');
    let r=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL);S.sieges=[{armyId:r.id,target:i,seasons:0,engines:0}];let g=S.gold;castleWorksSeason();render();q(p.workDue?.left===1&&!p.works?.ditch&&button('moat').disabled&&row('moat').innerText.includes('siege'),'siege fails to pause');buyCastleWork(i,'moat');q(S.gold===g,'siege charged for new order');return {bad,i}});
   await page.locator('.castleWorks').evaluate(el=>el.scrollIntoView({block:'center'}));await saveShot(page,'castle-works-paused.png',problems);
   const moat=await page.evaluate(()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},i=playerCapital(),p=S.p[i];S.sieges=[];castleWorksSeason();render();q(p.works?.ditch&&!p.workDue&&castleWorksFactor(i)===1.05,'ditch did not complete next season');let row=document.querySelector('.siegeWorkRow[data-castle-work=moat]');q(row.innerText.includes('330 G')&&row.innerText.includes('Freezes in snow'),'moat discount/snow line');let g=S.gold;row.querySelector('button').click();q(S.gold===g-330&&p.workDue?.kind==='moat'&&p.workDue.left===2,'moat upgrade price');castleWorksSeason();q(p.workDue?.left===1&&p.works.ditch&&!p.works.moat,'moat completed early');save();return {bad}});
   await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.evaluate(HELPERS);
-  const complete=await page.evaluate(()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},i=playerCapital(),p=S.p[i];q(p.workDue?.left===1&&p.works?.ditch,'save lost current order');castleWorksSeason();q(p.works?.moat&&!p.works.ditch&&!p.workDue,'moat did not replace ditch');q(castleWorkPrice({works:{}},'moat')===450,'plain moat price');sel=i;openPanel('Settlement');let g=S.gold,button=document.querySelector('.siegeWorkRow[data-castle-work=inner] button');button.click();q(S.gold===g-320&&p.workDue?.left===2,'second gate price/time');castleWorksSeason();q(p.workDue?.left===1&&!p.works.inner,'second gate completed early');
+  const complete=await page.evaluate(()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},i=playerCapital(),p=S.p[i];q(p.workDue?.left===1&&p.works?.ditch,'save lost current order');castleWorksSeason();q(p.works?.moat&&!p.works.ditch&&!p.workDue,'moat did not replace ditch');q(castleWorkPrice({works:{}},'moat')===450,'plain moat price');sel=i;openPanel('Settlement');hmSettlementShow('Defend');let g=S.gold,button=document.querySelector('.siegeWorkRow[data-castle-work=inner] button');button.click();q(S.gold===g-320&&p.workDue?.left===2,'second gate price/time');castleWorksSeason();q(p.workDue?.left===1&&!p.works.inner,'second gate completed early');
    // The common ownership capture sync is called by real conquests, surrenders and rival victories.
    p.owner=1;towerCaptureSync(i);q(p.works.moat&&!p.workDue,'capture did not keep finished work/drop unfinished');p.owner=0;towerCaptureSync(i);q(!p.workDue,'recapture resurrected an order');S.gold=1000;render();document.querySelector('.siegeWorkRow[data-castle-work=inner] button').click();castleWorksSeason();castleWorksSeason();render();q(p.works.inner&&p.works.moat&&Math.abs(castleWorksFactor(i)-1.1*1.08)<1e-9,'second gate/factor wrong');q(!/\b(soldiers?|regiments?)\b/i.test(document.querySelector('.castleWorks').innerText),'old troop wording');return {bad}});
   await page.locator('.castleWorks').evaluate(el=>el.scrollIntoView({block:'center'}));await saveShot(page,'castle-works-completed.png',problems);
@@ -6964,7 +7034,7 @@ check('castle works', async () => {
    await hm.newCampaign(0);a=S.armies.find(a=>a.owner===0&&a.commander==='Mark');let target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL&&raidGuardPlan(i).reserveCount>0&&raidGuardPlan(i).ids.length>0);if(target==null)target=neighbors(a.loc).find(i=>!protectedHouse(S.p[i].owner)&&S.p[i].owner!==0&&raidGuardPlan(i).reserveCount>0&&raidGuardPlan(i).ids.length>0);if(target==null){target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);if(target!=null){regimentAdd(S.p[target],0);regimentAdd(S.p[target],1)}}q(target!=null,'no raid fixture');if(target!=null){S.p[target].extraCastle=true;S.p[target].b[0]=3;S.p[target].works={moat:true,inner:true};sel=a.loc;selectedArmy=a.id;a.mp=9;a.supply=100;a.morale=100;startTactical(target,true);q(S.tactical?.raid===true&&S.tactical.ditch===false&&S.tactical.moat===false&&S.tactical.innerGate===false,'raid brought castle defenses');S.tactical=null;closeDialog('tactical')}
    await hm.newCampaign(0);let h=1,cap=wagonCapital(h),front=S.p.findIndex((p,i)=>isCapital(i)&&i!==cap&&neighbors(i).some(j=>S.p[j].owner===0));q(front>=0,'no frontier fixture');if(front<0)return {bad};let fp=S.p[front];fp.owner=h;fp.b[0]=3;S.p[cap].b[0]=3;for(let i=0;i<S.p.length;i++)if(S.p[i].owner===h&&i!==front&&i!==cap)S.p[i].b[0]=1;S.relations[h]='War';S.pacts[h]=0;S.rivalTreasury.fill(0);S.castleWorkLast={};S.rivalTreasury[h]=1099;castleWorksSeason();castleWorksRivalOrders();q(!fp.workDue&&S.rivalTreasury[h]===1099,'rival below threshold ordered');S.rivalTreasury[h]=1100;let turn=S.turn;castleWorksSeason();castleWorksRivalOrders();let due=fp.workDue;q(due?.by===h&&S.castleWorkLast[h]===turn&&S.rivalTreasury[h]===1100-castleWorkPrice(fp,due.kind),'rival frontier/price wrong');q(S.p.filter(p=>p.workDue?.by===h).length===1,'rival parallel orders');for(let k=1;k<=5;k++){S.turn=turn+k;S.rivalTreasury[h]=2000;castleWorksSeason();castleWorksRivalOrders();q(S.castleWorkLast[h]===turn,'rival 6 season limit broken')}S.turn=turn+6;S.rivalTreasury[h]=2000;S.relations[h]='Neutral';S.rivalWars={};castleWorksSeason();castleWorksRivalOrders();q(S.p[cap].workDue?.by===h&&S.castleWorkLast[h]===turn+6,'peace-time capital fallback/cooldown wrong');return {bad}});
   await page.evaluate(async()=>{await hm.newCampaign(0);S.p[playerCapital()].b[0]=2;for(let p of S.p){delete p.works;delete p.workDue}delete S.castleWorkLast;save()});await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.evaluate(HELPERS);
-  const old=await page.evaluate(()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},i=playerCapital(),p=S.p[i];q(JSON.stringify(castleWorkLoad(p))===JSON.stringify({ditch:false,moat:false,innerGate:false})&&!p.workDue,'old saved province did not load empty');S.gold=300;sel=i;openPanel('Settlement');document.querySelector('.siegeWorkRow[data-castle-work=ditch] button').click();q(p.workDue?.left===1&&S.gold===120,'old save cannot order work');return bad});
+  const old=await page.evaluate(()=>{let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},i=playerCapital(),p=S.p[i];q(JSON.stringify(castleWorkLoad(p))===JSON.stringify({ditch:false,moat:false,innerGate:false})&&!p.workDue,'old saved province did not load empty');S.gold=300;sel=i;openPanel('Settlement');hmSettlementShow('Defend');document.querySelector('.siegeWorkRow[data-castle-work=ditch] button').click();q(p.workDue?.left===1&&S.gold===120,'old save cannot order work');return bad});
   let bad=[...init.bad,...moat.bad,...complete.bad,...attack.bad,...siege.bad,...defense.bad,...rest.bad,...old];expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));return '180/450/330/320 gold, levels/timers, siege pause, capture and save/load, factors and actual battle flags, rival budget/cooldown, five 430×900 screens';
  }finally{await ctx.close()}
 });
@@ -7104,7 +7174,7 @@ check('province specialty screens', async () => {
     // Open the same card by actual Settlement button and compare it to the map-card function.
     for(let width of [430,390]){
       await page.setViewportSize({width,height:900});
-      let chosen=await page.evaluate(()=>{castleOverview(sel);let i=sel,b=document.querySelector('.provinceLandBadge'),r=b.getBoundingClientRect();return {i,name:SPECIALTIES[specialtyOf(i)].name,h:r.height,w:r.width,t:b.innerText}});
+      let chosen=await page.evaluate(()=>{castleOverview(sel);hmSettlementShow('Land');let i=sel,b=document.querySelector('.provinceLandBadge'),r=b.getBoundingClientRect();return {i,name:SPECIALTIES[specialtyOf(i)].name,h:r.height,w:r.width,t:b.innerText}});
       expect(chosen.i===home&&chosen.h>=44&&chosen.w<=width&&chosen.t.includes(chosen.name)&&/Working/.test(chosen.t),'working row '+width+' '+JSON.stringify(chosen));
       await page.locator('.provinceLandBadge').click();
       let card=await page.evaluate(()=>{let d=document.getElementById('specialtyDialog'),text=document.getElementById('specialtyCard').innerText;return {open:d.open,text,expected:specialtyGives(sel).every(v=>text.includes(v)),wide:d.scrollWidth<=d.clientWidth+1}});
@@ -7120,10 +7190,10 @@ check('province specialty screens', async () => {
     }
     await page.setViewportSize({width:430,height:900});
     // All five exact names, badges, statuses and shared benefit sentences.
-    const all=await page.evaluate(()=>{let rows=[];for(let key of Object.keys(SPECIALTIES)){let i=specialtyProvinces().find(i=>specialtyOf(i)===key);castleOverview(i);let b=document.querySelector('.provinceLandBadge'),st=specialtyStatus(i);openSpecialty(i);let card=document.getElementById('specialtyCard').innerText;rows.push({key,correct:b.innerText.includes(SPECIALTIES[key].name)&&!!b.querySelector('svg')&&b.innerText.includes(st.works?'Working':'Not working')&&(!st.why||b.innerText.includes(st.why))&&specialtyGives(i).every(t=>card.includes(t))});closeDialog('specialtyDialog')}let ordinary=S.p.findIndex((p,i)=>!specialtyOf(i));castleOverview(ordinary);return {rows,ordinary:!document.querySelector('.provinceLandBadge')}});
+    const all=await page.evaluate(()=>{let rows=[];for(let key of Object.keys(SPECIALTIES)){let i=specialtyProvinces().find(i=>specialtyOf(i)===key);castleOverview(i);hmSettlementShow('Land');let b=document.querySelector('.provinceLandBadge'),st=specialtyStatus(i);openSpecialty(i);let card=document.getElementById('specialtyCard').innerText;rows.push({key,correct:b.innerText.includes(SPECIALTIES[key].name)&&!!b.querySelector('svg')&&b.innerText.includes(st.works?'Working':'Not working')&&(!st.why||b.innerText.includes(st.why))&&specialtyGives(i).every(t=>card.includes(t))});closeDialog('specialtyDialog')}let ordinary=S.p.findIndex((p,i)=>!specialtyOf(i));castleOverview(ordinary);return {rows,ordinary:!document.querySelector('.provinceLandBadge')}});
     expect(all.ordinary&&all.rows.every(r=>r.correct),'all five rows or ordinary row '+JSON.stringify(all));
     // Create a working iron/horse territory with a real suitable castle, never change the bonus table.
-    const setup=key=>page.evaluate(key=>{let i=specialtyProvinces().find(i=>specialtyOf(i)===key),t=territoryOf(i);for(let j of t.members){S.p[j].owner=0;S.p[j].occupiedUntil=0}let p=S.p[t.seat];p.b=[5,3,3,3,1,3,3,1];p.jobs=[];p.training=[];S.gold=100000;S.sieges=[];castleOverview(t.seat);document.getElementById('campaignDrawer').scrollTop=0;let k=key==='iron'?0:3,R=SPECIALTY_RULES,src=S.p[i].name;return {source:specialtySource(p,key),i,cap:t.seat,k,src,health:campaignHP(recruitRegimentSpec(p,k).maxHp),price:governorBuildCost(p,4).toLocaleString('en-US'),time:recruitDuration(p,k),pct:key==='iron'?R.foot:R.horse,armory:Math.round((1-R.armory)*100)}},key);
+    const setup=key=>page.evaluate(key=>{let i=specialtyProvinces().find(i=>specialtyOf(i)===key),t=territoryOf(i);for(let j of t.members){S.p[j].owner=0;S.p[j].occupiedUntil=0}let p=S.p[t.seat];p.b=[5,3,3,3,1,3,3,1];p.jobs=[];p.training=[];S.gold=100000;S.sieges=[];castleOverview(t.seat);hmSettlementShow('Land');document.getElementById('campaignDrawer').scrollTop=0;let k=key==='iron'?0:3,R=SPECIALTY_RULES,src=S.p[i].name;return {source:specialtySource(p,key),i,cap:t.seat,k,src,health:campaignHP(recruitRegimentSpec(p,k).maxHp),price:governorBuildCost(p,4).toLocaleString('en-US'),time:recruitDuration(p,k),pct:key==='iron'?R.foot:R.horse,armory:Math.round((1-R.armory)*100)}},key);
     const hold=async(selector,needle,name)=>{
       let b=page.locator(selector).first();await b.scrollIntoViewIfNeeded();await b.evaluate(e=>e.scrollIntoView({block:'center'}));let r=await b.boundingBox();
       expect(r&&r.height>=44,'small or missing '+selector+' '+JSON.stringify(r));await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.waitForTimeout(660);
@@ -7134,14 +7204,14 @@ check('province specialty screens', async () => {
       let x=await setup(key),needle=(key==='iron'?'Iron':'Horses')+' from '+x.src;
       expect(x.source===x.i&&await page.locator('.provinceLandSourceNote').innerText().then(t=>t.includes(needle)&&t.includes('+'+x.pct+'% health')),'castle source '+key);
       await saveShot(page,'spec04-'+key+'-castle.png',problems);
-      let row=page.locator('.recruitmentRow').filter({has:page.locator('button[onclick="recruit('+x.k+')"]')});
+      await page.locator('[data-settlement-tab="Recruit"]').click();let row=page.locator('.recruitmentRow').filter({has:page.locator('button[onclick="recruit('+x.k+')"]')});await row.locator('.settlementRecruitToggle').click();
       expect(await row.innerText().then(t=>t.includes(needle)&&t.includes(x.health+' max HP')&&(key!=='horses'||t.includes(x.time+' season'))),'recruit source '+key);
       await row.evaluate(e=>e.scrollIntoView({block:'center'}));await saveShot(page,'spec04-'+key+'-recruit.png',problems);
       let before=await page.evaluate(()=>JSON.stringify([S.gold,S.p[sel].training,S.p[sel].jobs]));
       await hold('button[onclick="recruit('+x.k+')"]',needle,'spec04-'+key+'-hold.png');
       expect(await page.evaluate(()=>JSON.stringify([S.gold,S.p[sel].training,S.p[sel].jobs]))===before,'hold recruited troops');
       if(key==='iron'){
-        let armory=page.locator('.provinceBuilding').filter({has:page.locator('button[onclick="build(4)"]')});
+        await page.locator('[data-settlement-tab="Build"]').click();let armory=page.locator('.provinceBuilding').filter({has:page.locator('button[onclick="build(4)"]')});
         expect(await armory.innerText().then(t=>t.includes(x.price+' G')&&t.includes(needle)&&t.includes(x.armory+'% less')),'Armory price/source');
         await armory.evaluate(e=>e.scrollIntoView({block:'center'}));await saveShot(page,'spec04-armory.png',problems);
         await hold('button[onclick="build(4)"]',needle,'spec04-armory-hold.png');
@@ -7151,7 +7221,7 @@ check('province specialty screens', async () => {
       expect(!(await page.locator('.provinceLandSourceNote').count())&&!(await row.locator('.provinceLandSource').count()),'source persisted while not working '+key);
     }
     // Paid focus stays separate. Real hold then click; exact 250 gold charge and unchanged land key.
-    await page.evaluate(()=>{let i=specialtyProvinces().find(i=>specialtyOf(i)==='iron');for(let j of territoryOf(i).members){S.p[j].owner=0;S.p[j].occupiedUntil=0}castleOverview(i);S.gold=1000;S.p[i].specialization='';render()});
+    await page.evaluate(()=>{let i=specialtyProvinces().find(i=>specialtyOf(i)==='iron');for(let j of territoryOf(i).members){S.p[j].owner=0;S.p[j].occupiedUntil=0}castleOverview(i);hmSettlementShow('Land');S.gold=1000;S.p[i].specialization='';render()});
     await page.locator('summary').filter({hasText:'Province focus'}).click();
     await page.locator('#provinceFocus + .hmPickerTrigger').click();
     expect(await page.locator('#hmPickerTitle').innerText()==='Province focus','focus picker name');
@@ -7358,7 +7428,7 @@ check('named veterans: campaign screens', async () => {
       await page.evaluate(f=>{sel=f.loc;selectedArmy=f.army;openPanel('Army')},fixture);
       let reserve=page.locator('#panel .reservePanel').filter({hasText:'Reserves ·'});q(await reserve.innerText().then(t=>t.includes(more.r.name)&&t.includes(first.name)),'reserve summary names');
       let take=reserve.locator('.reserveRow').filter({hasText:more.r.name}).getByRole('button',{name:'Take',exact:true});await tap(take,'Take named reserve');q(await page.locator('dialog[open] .namedVeteranName').innerText()===more.r.name,'reserve picker lost name');await shot('reserve-picker');await tap(page.locator('dialog[open] [data-cancel]'),'Cancel reserve picker');
-      await page.evaluate(f=>{castleOverview(f.loc)},fixture);
+      await page.evaluate(f=>{castleOverview(f.loc)},fixture);await page.locator('[data-settlement-tab="Recruit"]').click();
       let transferOpen=page.locator('#panel .transferOpen');await tap(transferOpen,'Transfer troops');
       q(await page.locator('#troopTransferDialog .namedVeteranName').allTextContents().then(a=>a.includes(more.g.name)),'transfer garrison hides name');
       await tap(page.locator('#troopTransferDialog .transferSource button').filter({hasText:'Reserves'}),'Transfer source reserves');
@@ -7608,7 +7678,7 @@ check('taxes and loyalty', async()=>{
    S=JSON.parse(home);let a=S.armies.find(a=>a.owner===0),frost=S.armies.find(a=>a.owner===3),south=S.p.findIndex((x,i)=>climateAt(i)==='tundra'&&x.owner===NEUTRAL&&neighbors(i).every(j=>S.p[j].owner===NEUTRAL)),north=S.p.findIndex((x,i)=>geographicCenters[i].y<LAND_ZONE.gold&&x.owner===NEUTRAL&&neighbors(i).every(j=>S.p[j].owner===NEUTRAL)),at=(army,i,turn)=>{army.loc=i;S.turn=turn;return campaignSupply(army).delta};
    q(at(a,south,3)===at(a,south,0)-10,'winter in the south '+at(a,south,3));q(at(a,north,3)===at(a,north,0),'winter in the north '+at(a,north,3));q(at(frost,south,3)===at(frost,south,0),'winter for House Frost '+at(frost,south,3));S=JSON.parse(home);render();return bad});
   expect(!rules.length,rules.join(' | '));
-  await page.evaluate(()=>castleOverview(0));const panel=page.locator('#campaignDrawer .taxPanel');await panel.scrollIntoViewIfNeeded();
+  await page.evaluate(()=>castleOverview(0));await page.locator('[data-settlement-tab="Land"]').click();const panel=page.locator('#campaignDrawer .taxPanel');await panel.scrollIntoViewIfNeeded();
   const shown=await panel.locator('.taxChoices b').allInnerTexts(),real=await page.evaluate(()=>[0,1,2].map(k=>{let was=S.tax;S.tax=k;let n=net();S.tax=was;return n}));expect(shown.every((t,k)=>Number(t.replace(' G','').replace(',','').replace('−','-'))===real[k]),'tax panel shows '+shown+' for '+real);
   await panel.locator('[data-tax="2"]').click();expect(await page.evaluate(()=>S.tax===2&&document.querySelector('.taxPanel [data-tax="2"]').getAttribute('aria-checked')==='true'),'a tap does not set the tax');
   for(const width of [430,390]){await page.setViewportSize({width,height:width===430?873:664});await panel.scrollIntoViewIfNeeded();expect(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&[...e.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44)),'tax panel too wide at '+width);await saveShot(page,'clarity-taxes-'+width+'.png',problems)}
