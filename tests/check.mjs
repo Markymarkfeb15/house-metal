@@ -51,14 +51,15 @@ async function saveShot(page, name, problems) {
     if (process.env.GITHUB_ACTIONS) console.log('SCREENSHOT ' + name.replace(/\.png$/, '.jpg') + ' ' + (await page.screenshot({ type: 'jpeg', quality: 70 })).toString('base64'));
   } catch (e) { problems.push('screenshot ' + name + ': ' + e.message) }
 }
-// Real-time battles are the default since ticket 30. Checks written for the grid open the game with the map options'
-// Classic grid battles choice already made (real-time checks turn it off themselves); { classic: false } opens it as a new player sees it.
+// Every battle is fought in real time. Checks of the old grid battles' code open the game with hmGridBattles set, which nothing in the game
+// does (real-time checks turn it off themselves); { classic: false } opens it as a player sees it.
 // The map paints its land in a worker. { older: true } is the map as a browser without the means for that draws it.
 const olderMap = ctx => ctx.addInitScript(() => { try { localStorage.setItem('hm-map-painter', 'off') } catch {} });
 async function openGame(seed, { classic = true, mobile = null, older = false } = {}) {
   const ctx = await browser.newContext(mobile?{viewport:mobile===true?{width:430,height:900}:mobile,isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:"reduce"}:{viewport:{width:430,height:900}});
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
-  if (classic) await ctx.addInitScript(() => { try { if (localStorage.getItem('hm-realtime') === null) localStorage.setItem('hm-realtime', '0') } catch {} });
+  // The choice lasts through a reload of the page.
+  if (classic) await ctx.addInitScript(() => { Object.defineProperty(globalThis, 'hmGridBattles', { get: () => sessionStorage.getItem('hm-grid') !== '0', set: v => sessionStorage.setItem('hm-grid', v ? '1' : '0') }) });
   if (older) await olderMap(ctx);
   const page = await ctx.newPage();
   const problems = [];
@@ -138,7 +139,7 @@ check('battle flat sprite cache fingerprint and budget', async()=>{
       cache.clear();let src=document.createElement('canvas');src.width=src.height=800;let f=[0,0,800,800,400,400],frames=Array(7).fill(f),fake={im:src,hd:src,j:{frames,heads:[frames]}},old=cache.get(fake,0,0);for(let n=1;n<7;n++)cache.get(fake,n,0);let info=cache.stats();q(info.bytes<=info.cap&&info.cap===12*1024*1024&&info.evictions>0&&old.cv.width===0&&src.width===800,'cache exceeds cap or evicts source instead of crop');cache.clear();q(cache.stats().bytes===0,'cache clear did not release memory');return {bad,info,nativeMean:diff/before.length};
     });expect(!problems.length,problems.join(' | '));expect(!r.bad.length,r.bad.join(' | '));console.log('    native composite source mean '+r.nativeMean+', cap '+r.info.cap+', evictions '+r.info.evictions);
   }finally{await ctx.close()}
-  const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});try{const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.route('**/flat-sprite-cache.js?*',r=>r.abort());await p.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await p.goto(URL_BASE,{waitUntil:'load',timeout:120000});await p.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await p.evaluate(HELPERS);const r=await p.evaluate(async()=>{await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),i=neighbors(A.loc).find(v=>S.p[v].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(200);let t=S.tactical,w=rtPreview(t);w.paused=true;renderTactical();await hm.wait(250);return {missing:!globalThis.hmFlatSprites,render:rtDrawFrame(t,1)}});expect(r.missing&&r.render>0&&!errors.length,'optional helper failure broke original drawing '+JSON.stringify({r,errors}));}finally{await c.close()}
+  const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});try{const p=await c.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.route('**/flat-sprite-cache.js?*',r=>r.abort());await p.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());await p.goto(URL_BASE,{waitUntil:'load',timeout:120000});await p.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await p.evaluate(HELPERS);const r=await p.evaluate(async()=>{await hm.newCampaign(0);globalThis.hmGridBattles=false;let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),i=neighbors(A.loc).find(v=>S.p[v].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(200);let t=S.tactical,w=rtPreview(t);w.paused=true;renderTactical();await hm.wait(250);return {missing:!globalThis.hmFlatSprites,render:rtDrawFrame(t,1)}});expect(r.missing&&r.render>0&&!errors.length,'optional helper failure broke original drawing '+JSON.stringify({r,errors}));}finally{await c.close()}
   return 'source fingerprint, original art identity, native-resolution parity, 12 MiB LRU release and optional-load fallback';
 });
 
@@ -761,7 +762,7 @@ check('battle plans', async () => {
   expect(!res.bad.length, res.bad.join(' | '));
 });
 
-// ---------- Backlog #18, tickets 1 and 30. Real-time battles are the default; Classic grid battles stays a choice ----------
+// ---------- Backlog #18, tickets 1 and 30. Every battle is fought in real time ----------
 check('real-time setup', async () => {
   const { ctx, page, problems } = await openGame(null, { classic: false });
   const res = await page.evaluate(async () => {
@@ -770,37 +771,26 @@ check('real-time setup', async () => {
     const expect = (ok,msg) => {if(!ok)bad.push(msg)};
     const start = () => {let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);if(target===undefined)return null;a.mp=5;sel=a.loc;selectedArmy=a.id;startTactical(target);return S.tactical};
     // A new player has real-time battles with nothing set.
-    expect(rtEnabled() && localStorage.getItem('hm-realtime')===null,'real-time battles are not on by default');
-    document.getElementById('mapOptionsToggle').click();
-    const button=document.getElementById('realtimeToggle');
-    expect(/^Classic grid battles: Off$/.test(button.textContent)&&button.getAttribute('aria-pressed')==='false'&&button.getBoundingClientRect().height>=44,'Classic grid battles choice label or hit target');
+    expect(rtEnabled() &&!document.getElementById('realtimeToggle'),'battles are not real-time, or the old grid switch is back');
     let t=start();
     expect(t?.rtVersion===1&&rtBattle(t)&&t.scenarioReady&&t.units.every(u=>Number.isFinite(u.x)&&Number.isFinite(u.y)),'a default battle is not real-time or its setup broke');
     S.tactical=null;closeDialog('tactical');await hm.newCampaign(0);
-    // Classic grid battles: new battles play on the grid.
-    button.click();
-    expect(!rtEnabled()&&localStorage.getItem('hm-realtime')==='0'&&button.textContent==='Classic grid battles: On'&&button.getAttribute('aria-pressed')==='true','the classic choice did not persist');
-    let old=start();
-    if(!old)return {bad:['no classic battle']};
-    expect(!('rtVersion' in old)&&!rtBattle(old),'a classic battle was made real-time');
-    // A grid battle already in progress stays on the grid when real time is turned back on.
-    S.tactical=null;closeDialog('tactical');button.click();
-    expect(rtEnabled()&&localStorage.getItem('hm-realtime')==='1'&&button.textContent==='Classic grid battles: Off','turning classic off did not persist');
-    battleSetup(old);
-    expect(!('rtVersion' in old)&&!rtBattle(old),'an in-progress grid battle was changed');
-    S.tactical=old;save();
+    // A battle saved on the old grid, half fought.
+    globalThis.hmGridBattles=true;let old=start();if(!old)return {bad:['no grid battle to save']};
+    expect(!rtBattle(old),'the grid battle for the old save is real-time');old.planMode='plan';old.playerPlan={planId:'hold',jobs:{},fallback:{}};beginEngagement();let hurt=old.units.find(u=>u.side===0&&!u.hero);hurt.n=Math.round(hurt.n*.4);old.round=4;save();const health=old.units.map(u=>[u.id,u.n]);
     const w=rtNewWorld(42);
     expect(JSON.stringify(w)===JSON.stringify({v:1,tick:0,seed:42,rngState:42,W:100,H:75,paused:false,speed:1,units:[],shots:[],events:[],obstacles:[],zones:[]}),'world default fields are wrong');
     const seq=seed=>{let world=rtNewWorld(seed);return Array.from({length:20},()=>rtRand(world))};
     const a=seq(42),b=seq(42),c=seq(43);
     expect(a.every((x,i)=>x===b[i]&&x>=0&&x<1)&&a.some((x,i)=>x!==c[i]),'seeded random sequence is not repeatable or different seeds collide');
-    return {bad};
+    return {bad,health};
   });
-  // After a reload the saved grid battle still finishes on the grid, and the next battle is real-time.
+  // After a reload it is set up again in real time, with the health everyone had left and without the plan, and it can be fought to the end.
   await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));
-  const reload=await page.evaluate(()=>{let t=S.tactical,grid=!!t&&!rtBattle(t)&&!('rtVersion' in t);return grid&&rtEnabled()});
+  const reload=await page.evaluate(async health=>{let t=S.tactical;if(!t||!rtBattle(t))return 'the old battle is not real-time';if(!document.getElementById('tactical').open)renderTactical();if(!rtDeploying(t)||t.playerPlan)return 'the old battle was not set up again: '+[t.deploying,!!t.playerPlan];
+    if(JSON.stringify(t.units.map(u=>[u.id,u.n]))!==JSON.stringify(health))return 'health changed';document.querySelector('.battleEndTurn').click();let w=t.rt;while(w.tick<3000&&rtOutcome(w)==null){w.paused=false;rtStep(w,t)}return rtOutcome(w)==null?'it never ended':''},res.health);
   await ctx.close();
-  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(reload,'the in-progress grid battle or the setting changed after a reload');
+  expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(!reload,'an old grid battle after a reload: '+reload);
 });
 
 // ---------- Backlog #18, ticket 2. Every regiment is one soldier with stats and a level ----------
@@ -931,7 +921,7 @@ check('soldier economy', async () => {
 check('real-time world', async () => {
   const {ctx,page,problems}=await openGame();
   const res=await page.evaluate(async()=>{
-    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+    await hm.newCampaign(0);globalThis.hmGridBattles=false;
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
     let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
     if(target===undefined)return {bad:['no unclaimed neighbor']};
@@ -1076,7 +1066,7 @@ check('real-time AI', async () => {
     const battle=(seed,wa,wb,terrain='plains')=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;
       let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
-      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.rtVersion=1;return t};
     // Fifty seeded battles with no orders from the player: all end within 240 seconds, nobody stands idle for 30 seconds with an enemy in sight,
     // and archers and mages never close in for melee.
     let ended=0,longest=0,worst=0,who='',slotted=0,wins=0;
@@ -1087,20 +1077,15 @@ check('real-time AI', async () => {
     q(ended===50,'only '+ended+' of 50 battles ended within 240 seconds');
     q(worst*RT_TICK<=30,'a unit stood still '+(worst*RT_TICK).toFixed(1)+' s with an enemy in sight ('+who+')');
     q(slotted===0,'archers or mages walked in to melee');
-    // Roles: the enemy's roles come from tacticalTeamPlan, the player's from his battle plan.
+    // Roles: the enemy's roles come from tacticalTeamPlan, the player's from what each man is.
     let t=battle(7,roster(7,0),roster(7,2)),w=rtPreview(t);rtRun(w,21,t);
     q(w.units.filter(u=>u.side===1).every(u=>u.ai&&u.ai.role),'enemy units have no role');
-    q(w.units.filter(u=>u.side===0&&u.kind==='soldier').every(u=>u.ai?.role===rtJobRole(w,t,u).role),'player units do not follow their plan jobs');
+    q(w.units.filter(u=>u.side===0&&u.kind==='soldier').every(u=>u.ai?.role===(rtStat(u.type,'range',u)?'support':u.type===3?'flank':'front')),'your men do not know their work');
     q(w.units.some(u=>u.side===0&&u.kind==='hero'&&u.ai?.role==='command'),'the lord has no command role');
     // A player's order is kept until done; then the soldier fights whatever is near.
     t=battle(8,roster(6,0),roster(6,2));w=rtPreview(t);let mine=w.units.find(u=>u.side===0&&u.kind==='soldier'&&!rtStat(u.type,'range',u));rtOrder(w,[mine.id],{kind:'move',x:mine.x,y:mine.y<37?6:69});
     rtRun(w,40,t);q(mine.order?.kind==='move'||Math.abs(mine.y-(mine.y<37?6:69))<3,'the AI overrode the player\u2019s order');
     rtRun(w,400,t);q(!mine.byPlayer&&(mine.order?.kind==='attack'||mine.state==='dead'),'after the order the soldier did not go back to fighting');
-    // A guard holding ground does not wander more than its leash.
-    t=battle(9,roster(5,0),roster(6,2));let g=bpPlanUnits(t).find(u=>BP_MELEE.includes(u.type)&&u.type!==3),spot={x:2,y:Math.floor(battleHeight(t)/2)};t.playerPlan.jobs[g.id]={job:'hold',target:spot,round:null,byHand:true};w=rtPreview(t);
-    let gu=w.units.find(u=>u.id===g.id),gp=rtTileToMetres(w,t,spot);/* his place lies in the enemy's path: strong enough to get there */gu.hp=gu.maxHp=600;let far=0,there=false;for(let k=0;k<900&&rtOutcome(w)==null;k++){gu.resolve=100;rtStep(w,t);let d=Math.hypot(gu.x-gp.x,gu.y-gp.y);if(d<=3)there=true;if(rtFieldOn(gu)&&there)far=Math.max(far,d)}
-    q(there,'the guard never reached his ground');
-    q(far<=RT_AI.guardLeash+4,'a guard wandered '+far.toFixed(1)+' m from his ground');
     // A badly hurt soldier far from his friends does not charge alone.
     t=battle(10,roster(4,0),roster(4,2));w=rtPreview(t);let hurt=w.units.find(u=>u.side===0&&u.kind==='soldier'&&!rtStat(u.type,'range',u));hurt.hp=hurt.maxHp*.2;hurt.x=50;hurt.y=37;for(let v of w.units)if(v.side===0&&v!==hurt){v.x=8;v.y=37+(w.units.indexOf(v)%5)*2}for(let v of w.units)if(v.side===1){v.x=92}
     rtRun(w,21,t);q(!(hurt.order?.kind==='attack'),'a hurt soldier alone charged the enemy');
@@ -1119,12 +1104,12 @@ check('real-time drawing', async () => {
     await hm.newCampaign(0);
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
     // With the setting off the grid shows as before.
-    localStorage.setItem('hm-realtime','0');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);
+    globalThis.hmGridBattles=true;let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);
     let field=document.getElementById('rtField'),pan=document.getElementById('battlePan');
     q(field&&field.hidden&&!pan.hidden&&getComputedStyle(pan).display!=='none'&&document.querySelectorAll('#battleGrid > *').length>0,'with the setting off the grid is not shown as before');
     S.tactical=null;closeDialog('tactical');
     // With the setting on and a real-time world, the canvas replaces the grid.
-    localStorage.setItem('hm-realtime','1');A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);let t=S.tactical,w=rtPreview(t);
+    globalThis.hmGridBattles=false;A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);let t=S.tactical,w=rtPreview(t);
     w.zones.push({kind:'forest',x:44,y:20,w:16,h:20},{kind:'road',x:0,y:58,w:100,h:4});for(let i=0;i<8;i++)w.obstacles.push({kind:i%4===3?'rock':i%3?'tree':'bush',x:46+(i%4)*4,y:24+Math.floor(i/4)*9,r:i%4===3?1:.6});
     renderTactical();await hm.wait(300);
     q(!field.hidden&&getComputedStyle(field).display!=='none'&&field.clientWidth>200&&field.clientHeight>150,'the battlefield canvas is not shown');
@@ -1145,40 +1130,6 @@ check('real-time drawing', async () => {
   console.log('    '+timing.units+' units drawn at '+timing.fps.toFixed(0)+' frames a second ('+timing.ms.toFixed(1)+' ms a frame)');
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
   expect(timing.units>=50&&timing.fps>55,'50 units draw at only '+timing.fps.toFixed(0)+' frames a second');
-});
-
-// ---------- Backlog #18, ticket 21. Lord abilities ----------
-check('real-time abilities', async () => {
-  const {ctx,page,problems}=await openGame();
-  const res=await page.evaluate(async()=>{
-    await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};localStorage.setItem('hm-realtime','1');
-    let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
-    let t=S.tactical,w=rtPreview(t);w.paused=true;t.rtAbilityPreview=true;renderTactical();await hm.wait(100);
-    let lord=rtSideLord(w,0),mine=w.units.filter(u=>u.side===0&&u.kind==='soldier'),foes=w.units.filter(u=>u.side===1&&u.kind==='soldier');
-    q(lord&&mine.length>=2&&foes.length>=1,'the battle has no lord, soldiers or enemies');if(!lord||mine.length<2||!foes.length)return bad;
-    q(!document.getElementById('rtAbilities').hidden&&document.querySelectorAll('#rtAbilities button').length===4,'the four ability buttons are not shown');
-    lord.x=40;lord.y=37;mine.forEach((u,i)=>{u.x=36+i*1.6;u.y=40;u.state='idle'});foes.forEach((u,i)=>{u.x=80+i*2;u.y=37});
-    // Rally brings a fleeing soldier back and lifts everyone near the lord; then it waits out its cooldown.
-    let f=mine[0];f.state='flee';f.order={kind:'flee'};f.resolve=10;let r1=mine[1].resolve=50;
-    q(rtUseAbility('rally'),'Rally did not fire');q(f.state!=='flee'&&f.resolve>=RT_TUNING.rallyAt,'Rally did not bring the fleeing soldier back');q(mine[1].resolve>r1,'Rally did not lift resolve');
-    q(!rtUseAbility('rally'),'Rally fired again at once');let cd=rtAbilityCooldown(t,'rally');q(cd>0&&rtAbilityLeft(t,'rally')===cd,'Rally cooldown not set');
-    let tick0=w.tick;w.tick=tick0+cd-1;q(!rtAbilityReady(t,'rally'),'Rally ready too soon');w.tick=tick0+cd;q(rtAbilityReady(t,'rally'),'Rally not ready after its cooldown');w.tick=tick0;
-    // Charge: the selected soldiers run at the enemy faster and hit harder, until it runs out.
-    rtSelect(t,[mine[0].id,mine[1].id]);let base=rtStat(mine[0].type,'speed',mine[0]);
-    q(rtUseAbility('charge'),'Charge did not fire');q(mine[0].charging&&mine[0].order?.kind==='attack','Charge did not send the soldier at the enemy');
-    q(rtStat(mine[0].type,'speed',mine[0])>base*1.2,'Charge did not speed the soldier up');let foe=foes.find(v=>v.type!==1)||foes[0];if(foe.type!==1)q(rtChargeFactor(w,mine[0],foe)===RT_TUNING.charge,'Charge gives no bonus');
-    for(let k=0;k<Math.round(RT_ABILITY.charge.secs/RT_TICK);k++){w.tick++;rtAbilityTick(w)}q(!mine[0].charging,'Charge did not run out');q(!rtUseAbility('charge'),'Charge fired during its cooldown');
-    // Hold fast: the selected soldiers stand and take less damage for 15 seconds.
-    rtSelect(t,[mine[1].id]);q(rtUseAbility('hold'),'Hold fast did not fire');let h=mine[1];q(h.order?.kind==='hold','Hold fast did not hold');
-    let hp=h.hp=h.maxHp;rtApplyHit(w,foe,h,10,'melee');q(Math.abs(hp-h.hp-10*RT_ABILITY.hold.dmg)<.01,'Hold fast did not cut the damage ('+(hp-h.hp)+')');
-    w.tick+=Math.round(RT_ABILITY.hold.secs/RT_TICK);rtAbilityTick(w);hp=h.hp;rtApplyHit(w,foe,h,10,'melee');q(Math.abs(hp-h.hp-10)<.01,'Hold fast did not run out');
-    // Sound the retreat does what Retreat does.
-    let real=retreatTactical,called=0;retreatTactical=()=>{called++};try{q(rtUseAbility('retreat')&&called===1,'Sound the retreat did not retreat')}finally{retreatTactical=real}
-    // Higher Leadership shortens the cooldowns.
-    let hero=S.heroes[lord.hero],keep=hero.stats[4],at=n=>{hero.stats[4]=keep+(n-heroStats(hero)[4]);return rtAbilityCooldown(t,'rally')};
-    let c1=at(1),c5=at(5);hero.stats[4]=keep;q(bpLordLeadership(t,t.units.find(u=>u.side===0&&u.hero))>0,'no lord Leadership');q(c5<c1,'Leadership 5 cooldown '+c5+' is not shorter than Leadership 1 cooldown '+c1);
-    return bad});
-  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));
 });
 
 // ---------- Backlog #18, ticket 18. Siege engines as units ----------
@@ -1204,7 +1155,7 @@ check('real-time engines', async () => {
     // Engines take orders like soldiers.
     let cat5=rtEngineUnit(null,0,'catapult',20,37,0,6);w=world(cat5);rtOrder(w,[cat5.id],{kind:'move',x:30,y:30});rtRun(w,200);q(Math.hypot(cat5.x-30,cat5.y-30)<3,'an ordered catapult did not move');
     // A siege army's engines enter the field as rams and catapults; field battles bring none.
-    localStorage.setItem('hm-realtime','1');let A=S.armies.find(x=>x.owner===0&&x.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
+    globalThis.hmGridBattles=false;let A=S.armies.find(x=>x.owner===0&&x.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
     t.engines=3;t.castle=0;q(!rtWorldFrom(t).units.some(u=>u.kind==='engine'),'engines joined a field battle');t.castle=2;let ws=rtWorldFrom(t),en=ws.units.filter(u=>u.kind==='engine');
     q(en.filter(u=>u.engine==='ram').length===2&&en.filter(u=>u.engine==='catapult').length===1,'3 engines did not enter as 2 rams and 1 catapult');
     // Drawn among the soldiers.
@@ -1220,7 +1171,7 @@ check('real-time engines', async () => {
 check('real-time battle flow', async () => {
   const {ctx,page,problems}=await openGame();
   const first=await page.evaluate(async()=>{
-    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');localStorage.setItem('hm-battle-speed','1');
+    await hm.newCampaign(0);globalThis.hmGridBattles=false;localStorage.setItem('hm-battle-speed','1');
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},info=[];let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),home=A.loc;
     const open=async i=>{A.loc=home;A.mp=9;A.supply=100;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(150);return S.tactical};
     const close=()=>{S.tactical=null;closeDialog('tactical')};
@@ -1280,7 +1231,7 @@ check('real-time sprites', async () => {
     u={id:'0-1',state:'walk',vx:1.2,vy:0};let walks=new Set();for(w.tick=0;w.tick<10;w.tick++)walks.add(rtSpriteFrame(w,u));q(walks.size===4,'walking does not use all four steps');
     u={id:'0-1',state:'fight',lastAct:100,vx:0,vy:0};w.tick=100;q(rtSpriteFrame(w,u)==='atk1','a strike does not show');
     // A battle drawn with soldiers facing, walking, striking and fallen.
-    localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);let t=S.tactical,rw=rtPreview(t);rw.paused=true;
+    globalThis.hmGridBattles=false;let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);let t=S.tactical,rw=rtPreview(t);rw.paused=true;
     let mine=rw.units.filter(u=>u.side===0&&u.kind==='soldier'),them=rw.units.filter(u=>u.side===1);
     mine.forEach((u,i)=>{u.x=44+i*3;u.y=36+(i%2)*3;u.face=[0,Math.PI/2,-Math.PI/2,Math.PI][i%4];if(i===1){u.vx=1.2}});them.forEach((u,i)=>{u.x=52+i*3;u.y=37+(i%2)*3;u.face=Math.PI});if(them[0]){them[0].lastAct=rw.tick}if(them[1]){them[1].state='dead';them[1].deadTick=rw.tick-20}
     renderTactical();await hm.wait(200);let st=rtCamState(t);rtZoomAt(t,2.5,document.getElementById('rtField').clientWidth/2,document.getElementById('rtField').clientHeight/2);let c=rtToScreen(48,37,st.cam);rtPanBy(t,document.getElementById('rtField').clientWidth/2-c.x,document.getElementById('rtField').clientHeight/2-c.y);rtDrawFrame(t,1);
@@ -1295,7 +1246,7 @@ check('real-time motion', async () => {
   const {ctx,page,problems}=await openGame();
   try{
     const result=await page.evaluate(async()=>{
-      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      await hm.newCampaign(0);globalThis.hmGridBattles=false;
       const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
       let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
       A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
@@ -1348,7 +1299,7 @@ check('real-time feedback', async () => {
   const {ctx,page,problems}=await openGame();
   try{
     const result=await page.evaluate(async()=>{
-      localStorage.setItem('hm-battle-speed','2');localStorage.removeItem('hm-rt-speed-v2');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      localStorage.setItem('hm-battle-speed','2');localStorage.removeItem('hm-rt-speed-v2');await hm.newCampaign(0);globalThis.hmGridBattles=false;
       const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
       let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
       A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
@@ -1356,12 +1307,11 @@ check('real-time feedback', async () => {
       document.querySelector('#tactical .battleEndTurn').click();await hm.wait(300);let w=t.rt;if(!w||!t.rtLive)return {bad:['the battle did not start live']};
       // Real-time battles open at 1x even when the grid was set to 2x, and retain the original pace at the new half speed.
       q(w.speed===1,'the battle opened at '+w.speed+'x, not 1x');q(RT_FLOW.pace===.7,'the original half-speed base pace changed');q(RT_DRAW.art>=1.6,'soldiers are not drawn larger');
-      // A big Pause on the battlefield pauses and resumes, and the row's button says Pause or Resume.
-      let big=document.getElementById('rtPauseBig'),row=document.querySelector('#rtTools .rtPauseBtn');
+      // A big Pause on the battlefield pauses and resumes.
+      let big=document.getElementById('rtPauseBig');
       q(big&&!big.hidden&&getComputedStyle(big).display!=='none','the big Pause button is not on the battlefield');
       let r=big?.getBoundingClientRect(),f=document.getElementById('rtField').getBoundingClientRect();q(r&&r.height>=44&&r.width>=44,'the big Pause button is smaller than a 44px tap');q(r&&r.top>=f.top-1&&r.left>=f.left-1&&r.bottom<=f.bottom+1,'the big Pause button is not over the battlefield');
-      q(row&&row.textContent==='Pause','the Pause button in the row does not say Pause');
-      big.click();q(w.paused&&big.textContent==='Resume'&&row.textContent==='Resume','Pause did not pause or did not change to Resume');let tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused');
+      big.click();q(w.paused&&big.textContent==='Resume'&&document.querySelectorAll('.rtPauseBtn').length===0,'Pause did not pause or did not change to Resume');let tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused');
       big.click();q(!w.paused&&big.textContent==='Pause','Resume did not resume');rtSetSpeed(0);
       // Hurting an enemy pays battle gold, shows +N G over him and in the bar; a level-up of yours is counted.
       let foe=w.units.find(u=>u.side===1&&u.kind==='soldier'&&rtFieldOn(u)),me=w.units.find(u=>u.side===0&&u.kind==='soldier'&&rtFieldOn(u));
@@ -1387,7 +1337,7 @@ check('real-time animation', async () => {
   const {ctx,page,problems}=await openGame();
   try{
     const result=await page.evaluate(async()=>{
-      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      await hm.newCampaign(0);globalThis.hmGridBattles=false;const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
       let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
       let t=S.tactical,w=rtPreview(t);w.paused=true;w.tick=100;let me=w.units.find(u=>u.side===0&&u.kind==='soldier'),lord=w.units.find(u=>u.side===0&&u.kind==='hero');if(!me||!lord)return {bad:['no soldier or lord']};
       const at=(u,c)=>rtAnimPose(w,u,c);
@@ -1422,7 +1372,7 @@ check('real-time shots', async () => {
   const {ctx,page,problems}=await openGame();
   try{
     const res=await page.evaluate(async()=>{
-      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      await hm.newCampaign(0);globalThis.hmGridBattles=false;
       const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
       let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
       A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
@@ -1482,12 +1432,12 @@ check('map ideas: snow in the south, winding rivers, courtyards, mountains, clos
   const {ctx,page,problems}=await openGame();
   try{
     const res=await page.evaluate(async()=>{
-      const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+      const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};await hm.newCampaign(0);globalThis.hmGridBattles=false;
       // Idea 1. The land is cold in the south, golden in the north and burnt on the Ashborne islands.
       let kinds={};for(let i=0;i<S.p.length;i++){let k=climateAt(i),y=geographicCenters[i].y;(kinds[k]??=[]).push(y)}
       q(kinds.tundra?.length>10&&Math.min(...kinds.tundra)>600,'snow lies outside the south');q(kinds.drylands?.length>3&&Math.max(...kinds.drylands)<400,'golden plains lie outside the north');q(kinds.ashland?.length===LAND_ZONE.ash.length,'the Ashborne islands are not ash');
       let south=geographicCenters.findIndex(c=>c.y>LAND_ZONE.snow+20),north=geographicCenters.findIndex(c=>c.y<150);q(battleClimate({target:south})==='northern'&&battleClimate({target:north})!=='northern','the battle weather does not follow the snow');
-      const start=async(o={})=>{S.tactical=null;try{closeDialog('tactical')}catch{}await hm.newCampaign(0);const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c};let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL)??neighbors(A.loc)[0];if(o.river)S.p[target].terrain='river';if(o.castle)S.p[target].b[0]=o.castle;A.mp=9;hm.fixtureRoster(A,roster([0,0,1,1,6,5,2]));sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(50);let t=S.tactical;if(!t)return null;if(o.terrain)t.terrain=o.terrain;if(o.seed)t.seed=o.seed;t.engines=o.castle?3:0;t.playerPlan=t.playerPlan||stewardPlan(t);t.rt=null;let w=rtPreview(t);w.paused=true;renderTactical();return t};
+      const start=async(o={})=>{S.tactical=null;try{closeDialog('tactical')}catch{}await hm.newCampaign(0);const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c};let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL)??neighbors(A.loc)[0];if(o.river)S.p[target].terrain='river';if(o.castle)S.p[target].b[0]=o.castle;A.mp=9;hm.fixtureRoster(A,roster([0,0,1,1,6,5,2]));sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(50);let t=S.tactical;if(!t)return null;if(o.terrain)t.terrain=o.terrain;if(o.seed)t.seed=o.seed;t.engines=o.castle?3:0;t.rt=null;let w=rtPreview(t);w.paused=true;renderTactical();return t};
       // Idea 3. The river bends, every way across is a stone bridge, and nobody can stand in deep water on the way over it.
       let bends=[];for(let seed of [5,11,23]){let t=await start({river:true,seed}),w=t?.rt;if(!w?.river){bad.push('no river for seed '+seed);continue}let xs=w.river.x;bends.push(Math.max(...xs)-Math.min(...xs));let b=rtBridges(w);q(b.length>=1,'no bridge for seed '+seed);
         for(let z of b){let mid=z.y+z.h/2;for(let x=z.x-1;x<=z.x+z.w+1;x+=.5)q(!rtWater(w,x,mid),'deep water on the bridge at '+x.toFixed(1)+' for seed '+seed)}
@@ -1518,7 +1468,7 @@ check('real-time battlefield art', async () => {
     const shots=[];
     for(const terr of ['plains','forest','river']){
       const r=await page.evaluate(async(terr)=>{
-        await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(terr+': '+msg)};
+        await hm.newCampaign(0);globalThis.hmGridBattles=false;const bad=[],q=(ok,msg)=>{if(!ok)bad.push(terr+': '+msg)};
         let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].terrain=terr;A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
         let t=S.tactical;if(!t)return {bad:[terr+': no battle']};let w=rtPreview(t);w.paused=true;
         q(JSON.stringify(rtWorldFrom(t).decor)===JSON.stringify(w.decor),'the layout is not the same when built twice');
@@ -1552,7 +1502,7 @@ check('real-time terrain', async () => {
     const results=[];
     for(const terr of ['plains','forest','mountain','river']){
       const result=await page.evaluate(async terr=>{
-        await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(terr+': '+msg)};
+        await hm.newCampaign(0);globalThis.hmGridBattles=false;const bad=[],q=(ok,msg)=>{if(!ok)bad.push(terr+': '+msg)};
         let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].terrain=terr;A.mp=Math.max(9,moveCost(A.loc,target)+1);sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);
         let t=S.tactical;if(!t)return {bad:[terr+': no battle']};let w=rtPreview(t);w.paused=true;
         q(w.obstacles.length>0&&w.obstacles.every(o=>w.decor.some(d=>d.solid&&d.x===o.x&&d.y===o.y&&d.r===o.r)),'painted scenery and collisions do not match');
@@ -1585,10 +1535,10 @@ check('real-time terrain', async () => {
 check('real-time siege', async () => {
   const {ctx,page,problems}=await openGame();
   const res=await page.evaluate(async()=>{
-    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},info=[];
+    await hm.newCampaign(0);globalThis.hmGridBattles=false;const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},info=[];
     const roster=list=>{let counts=unitNames.map(()=>0);for(let k of list)counts[k]+=unitSize[k];return counts};
     const open=async(castle,engines,mine,seed)=>{S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=castle;A.mp=9;hm.fixtureRoster(A,roster(mine));S.battleSerial=seed;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(50);
-      let t=S.tactical;t.engines=engines;t.seed=seed;t.playerPlan=t.playerPlan||stewardPlan(t);return t};
+      let t=S.tactical;t.engines=engines;t.seed=seed;return t};
     const fight=(t,w)=>{let breachTick=null,inside=0,gates=rtStructures(w).filter(g=>g.kind==='gate');while(w.tick<3000&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);if(breachTick==null&&gates.some(g=>g.open))breachTick=w.tick;if(breachTick==null)inside+=w.units.filter(u=>u.side!==w.siege.side&&rtFieldOn(u)&&rtInside(w,u)).length}return {breachTick,inside,out:rtOutcome(w)}};
     // A walled castle is fought in real time: the wall is solid along the grid's wall column, each gate has the grid's health, and nobody starts in the wall.
     let t=await open(2,2,[0,0,1,1,6,0],5);q(rtFieldBattle(t),'a siege does not go real-time');q(/Break a gate/.test(scenarioMissionText(t)),'the siege objective line does not say to break a gate');
@@ -1626,10 +1576,10 @@ check('real-time siege', async () => {
 check('climbing the walls', async () => {
   const {ctx,page,problems}=await openGame();
   const res=await page.evaluate(async()=>{
-    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');battleSky=()=>({weather:'clear',light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    await hm.newCampaign(0);globalThis.hmGridBattles=false;battleSky=()=>({weather:'clear',light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
     const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c};
     const open=async(o,seed=1)=>{S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=o.castle??2;A.mp=9;hm.fixtureRoster(A,roster(o.mine||[0,0,0,1,1,5,5,2,2]));hm.fixtureRoster(S.p[target],roster(o.theirs||[0,0,1,1,2,2]));S.battleSerial=seed;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);
-      let t=S.tactical;t.ladders=o.ladders||0;t.siegeTowers=o.towers||0;t.engines=0;t.oil=0;t.seed=seed*77;t.playerPlan=stewardPlan(t);let w=t.rt=rtWorldFrom(t);t.rtLive=true;return {t,w}};
+      let t=S.tactical;t.ladders=o.ladders||0;t.siegeTowers=o.towers||0;t.engines=0;t.oil=0;t.seed=seed*77;let w=t.rt=rtWorldFrom(t);t.rtLive=true;return {t,w}};
     const run=(t,w,max,each)=>{while(w.tick<max&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);if(each&&each()===false)break}};
     const foot=w=>w.units.filter(u=>u.side===w.climb.side&&u.kind==='soldier'&&!rtStat(u.type,'range',u)&&u.type!==3);
     // Only what was brought, within the limits, at places clear of the gates.
@@ -1664,10 +1614,10 @@ check('climbing the walls', async () => {
 check('boiling oil', async () => {
   const {ctx,page,problems}=await openGame();
   const res=await page.evaluate(async()=>{
-    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');battleSky=()=>({weather:'clear',light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    await hm.newCampaign(0);globalThis.hmGridBattles=false;battleSky=()=>({weather:'clear',light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
     const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c};
     const open=async(o,seed=1)=>{S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=o.castle??3;if(o.store!=null)S.p[target].oil=o.store;A.mp=9;hm.fixtureRoster(A,roster(o.mine||[0,0,0,1,1,5,5,2,2]));hm.fixtureRoster(S.p[target],roster(o.theirs||[0,0,1,1,2,2]));S.battleSerial=seed;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);
-      let t=S.tactical;t.ladders=o.ladders||0;t.siegeTowers=o.towers||0;t.engines=o.engines||0;if('oil' in o)t.oil=o.oil;t.seed=seed*77;t.playerPlan=stewardPlan(t);let w=t.rt=rtWorldFrom(t);t.rtLive=true;return {t,w,target}};
+      let t=S.tactical;t.ladders=o.ladders||0;t.siegeTowers=o.towers||0;t.engines=o.engines||0;if('oil' in o)t.oil=o.oil;t.seed=seed*77;let w=t.rt=rtWorldFrom(t);t.rtLive=true;return {t,w,target}};
     const run=(t,w,max,each)=>{while(w.tick<max&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);if(each&&each()===false)break}};
     // The store: one pour of its own with walls, more by order up to the castle's level, next season, also under siege.
     let i=S.p.findIndex((p,k)=>p.owner===0&&isCapital(k)),p=S.p[i];p.b[0]=1;q(castleOil(p)===0&&!oilPanel(i)&&!orderOil(i),'a castle without walls keeps oil');p.b[0]=3;delete p.oil;q(castleOil(p)===1&&oilCap(p)===3,'an old save\u2019s castle has '+castleOil(p)+' of '+oilCap(p));
@@ -1696,7 +1646,7 @@ check('boiling oil', async () => {
     // Saved while it tips, the battle goes on just the same.
     ({t,w}=await open({oil:2},2));run(t,w,2000,()=>!w.oil.pots.some(v=>v.tip!=null));let copy=JSON.parse(JSON.stringify(w));q(copy.oil.pots.some(v=>v.tip!=null),'it never tipped');run(t,w,w.tick+200);t.rt=copy;run(t,copy,w.tick);q(JSON.stringify([copy.units.map(u=>[u.id,u.x,u.y,u.hp]),copy.oil])===JSON.stringify([w.units.map(u=>[u.id,u.x,u.y,u.hp]),w.oil]),'a saved battle went on differently');
     // Your own castle: the card says what you have, a tap on the cauldron tips it, and drawing changes nothing.
-    S=JSON.parse(base);A=S.armies.find(a=>a.owner===0&&a.commander==='Mark');let R=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v)),home=A.loc;R.loc=neighbors(home)[0];S.p[home].b[0]=3;S.p[home].oil=2;hm.fixtureRoster(A,roster([0,1,2]));hm.fixtureRoster(R,roster([0,0,0,1,1,5,5,2,2]));S.defenseQueue=[{target:home,armyId:R.id}];showDefense();q(/You have boiling oil for 2 pours/.test(document.getElementById('defensePrompt').innerText),'the defense card does not name the oil');resolveDefense('fight');t=S.tactical;q(t.oil===2,'your oil did not reach the battle');t.ladders=2;t.playerPlan=stewardPlan(t);w=t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;w.paused=true;renderTactical();await hm.wait(50);q(w.oil.side===0,'your oil is on their side');
+    S=JSON.parse(base);A=S.armies.find(a=>a.owner===0&&a.commander==='Mark');let R=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v)),home=A.loc;R.loc=neighbors(home)[0];S.p[home].b[0]=3;S.p[home].oil=2;hm.fixtureRoster(A,roster([0,1,2]));hm.fixtureRoster(R,roster([0,0,0,1,1,5,5,2,2]));S.defenseQueue=[{target:home,armyId:R.id}];showDefense();q(/You have boiling oil for 2 pours/.test(document.getElementById('defensePrompt').innerText),'the defense card does not name the oil');resolveDefense('fight');t=S.tactical;q(t.oil===2,'your oil did not reach the battle');t.ladders=2;w=t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;w.paused=true;renderTactical();await hm.wait(50);q(w.oil.side===0,'your oil is on their side');
     rtCameraFit();let st=rtCamState(t);pot=w.oil.pots[0];const at=()=>rtOilPotAt(w,pot,rtCamState(t).cam);rtFieldTap(t,at());q(pot.tip==null&&w.oil.left===2,'cold oil was poured');w.tick=pot.at;rtFieldTap(t,at());q(pot.tip!=null,'a tap did not tip the cauldron');
     let shot=null;for(let stop of [2,8,16,40,120,300,500]){run(t,w,Math.max(w.tick+1,pot.at-Math.round(RT_OIL.heat/RT_TICK)+stop));w.paused=true;st.cam.s=st.s0*1.5;st.cam.x=w.siege.x;st.cam.y=pot.y;rtClampCamera(w,st.cam);let snap=JSON.stringify(w);rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing changed the world at '+stop)}
     return {bad,info}});
@@ -1776,7 +1726,7 @@ check('gear screen', async()=>{
 check('troop gear', async () => {
   const {ctx,page,problems}=await openGame();
   const res=await page.evaluate(async()=>{
-    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');battleSky=()=>({weather:'clear',light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    await hm.newCampaign(0);globalThis.hmGridBattles=false;battleSky=()=>({weather:'clear',light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
     const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c},armory=(h,n)=>{let done=false;for(let p of S.p)if(p.owner===h){p.b[4]=done?0:n;done=true}};
     // The table: two pieces for each type, plain words, and numbers for every one.
     q(TROOP_GEAR.length===7&&TROOP_GEAR.every(g=>g.length===2)&&new Set(TROOP_GEAR.flat().map(g=>g.key)).size===14,'not two pieces for each type');q(!TROOP_GEAR.flat().some(g=>/soldier|regiment/i.test(g.name+g.text)),'campaign wording');
@@ -1790,9 +1740,9 @@ check('troop gear', async () => {
     S=JSON.parse(base);let h=1;S.turn=GEAR_STORE.rivalFrom+(GEAR_STORE.rivalFrom+h)%GEAR_STORE.rivalEvery;for(let k=1;k<NEUTRAL;k++)S.rivalTreasury[k]=0;armory(h,1);S.rivalTreasury[h]=GEAR_STORE.rivalGold-1;gearSeason();q(!S.gear?.[h],'a poor rival bought gear');S.rivalTreasury[h]=2000;gearSeason();let due=S.gear?.[h]?.due[0],n=unitNames.map(()=>0);for(let r of campaignHouseRegiments(h))n[r.type]++;q(due&&n[due.type]===Math.max(...n)&&S.rivalTreasury[h]===2000-gearCost(due.type),'the rival armed '+JSON.stringify(due));gearSeason();q(gearOf(h,due.type)?.key===due.key&&S.gear[h].due.length===0,'the rival has too much gear');
     let A=S.armies.find(a=>a.owner===h);A&&hm.fixtureRoster(A,roster([due.type,due.type]));q(!A||gearWarning(h,[A])===' They carry '+gearOf(h,due.type).name.toLowerCase()+'.'&&gearWarning(NEUTRAL,[A])==='','the warning: '+gearWarning(h,[A]));
     // Into battle: every troop of the type has it, lords and outlaws don't.
-    S=JSON.parse(base);armory(0,6);S.gear={0:{order:[0,2],have:{0:'tower',2:'fire'},due:[]}};A=S.armies.find(a=>a.owner===0&&a.commander==='Mark');let target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=1;A.mp=9;hm.fixtureRoster(A,roster([0,0,1,2]));hm.fixtureRoster(S.p[target],roster([0,2]));sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);let t=S.tactical;t.playerPlan=stewardPlan(t);let W=rtWorldFrom(t);q(W.hasGear&&W.units.every(u=>(u.gear||null)===(u.side===0&&u.kind==='soldier'?{0:'tower',2:'fire'}[u.type]||null:null)),'the wrong ones carry gear');
+    S=JSON.parse(base);armory(0,6);S.gear={0:{order:[0,2],have:{0:'tower',2:'fire'},due:[]}};A=S.armies.find(a=>a.owner===0&&a.commander==='Mark');let target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=1;A.mp=9;hm.fixtureRoster(A,roster([0,0,1,2]));hm.fixtureRoster(S.p[target],roster([0,2]));sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);let t=S.tactical;let W=rtWorldFrom(t);q(W.hasGear&&W.units.every(u=>(u.gear||null)===(u.side===0&&u.kind==='soldier'?{0:'tower',2:'fire'}[u.type]||null:null)),'the wrong ones carry gear');
     // One rule at a time, on two men or three.
-    const man=(id,side,type,x,y,gear)=>({id,side,kind:'soldier',type,hero:null,level:1,stats:SOLDIER_BASE_STATS[type].slice(),hp:100,maxHp:100,xp:0,resolve:80,x,y,r:RT_RADIUS[type],face:side?Math.PI:0,vx:0,vy:0,state:'idle',order:null,targetId:null,path:null,spd:0,slot:null,ran:0,armor:0,cd:0,formation:'line',stance:'defensive',...(gear?{gear}:{})}),field=(...us)=>{let w=rtNewWorld(7);w.fight=true;w.units=us;w.hasGear=true;return w};
+    const man=(id,side,type,x,y,gear)=>({id,side,kind:'soldier',type,hero:null,level:1,stats:SOLDIER_BASE_STATS[type].slice(),hp:100,maxHp:100,xp:0,resolve:80,x,y,r:RT_RADIUS[type],face:side?Math.PI:0,vx:0,vy:0,state:'idle',order:null,targetId:null,path:null,spd:0,slot:null,ran:0,armor:0,cd:0,...(gear?{gear}:{})}),field=(...us)=>{let w=rtNewWorld(7);w.fight=true;w.units=us;w.hasGear=true;return w};
     const lost=(w,a,b,dmg,kind)=>{let hp=b.hp;rtApplyHit(w,a,b,dmg,kind);return Math.round((hp-b.hp)*100)/100};
     let w,a,b,c;for(let [gear,type,shot] of [['tower',0,RT_GEAR.tower],['great',0,RT_GEAR.bare],['barding',3,RT_GEAR.barding]]){a=man('a',0,2,10,10);b=man('b',1,type,20,10,gear);w=field(a,b);let hit=lost(w,a,b,10,'shot');q(Math.abs(hit-10*shot)<.01,gear+' against an arrow: '+hit);q(lost(w,man('m',0,4,10,10),b,10,'shot')===10,gear+' stops magic');q(lost(w,a,b,10,'melee')===10,gear+' against a blow')}
     b=man('b',1,0,20,10);c=man('c',1,4,20,10+RT_GEAR.wardReach-1,'ward');w=field(a=man('a',0,2,10,10),b,c);q(lost(w,a,b,10,'shot')===10*RT_GEAR.ward,'ward stones');c.y+=2;q(lost(w,a,b,10,'shot')===10,'ward stones too far');
@@ -1809,7 +1759,7 @@ check('troop gear', async () => {
     a=man('a',0,1,10,10,'pike');b=man('b',1,0,10+.8+.8+RT_TUNING.reach+.5,10);b.stance='stand';b.cd=99;w=field(a,b);a.targetId='b';rtCombat(w,null);q(b.hp<100,'the pike is no longer');a.gear=null;a.cd=0;hp=b.hp;rtCombat(w,null);q(b.hp===hp,'a spear is as long as a pike');
     a=man('a',0,5,10,10,'throw');b=man('b',1,0,17,10);w=field(a,b);a.targetId='b';rtCombat(w,null);q(w.shots.length===1&&w.shots[0].kind==='axe'&&a.throwAt>w.tick,'no axe thrown');a.cd=0;rtCombat(w,null);q(w.shots.length===1,'a second axe at once');b.x=11.7;a.throwAt=0;a.cd=0;rtCombat(w,null);q(w.shots.length===1&&b.hp<100,'he throws at arm\u2019s length');
     // A whole battle with every piece on the field: repeatable, saved in the middle, and drawing changes nothing.
-    S=JSON.parse(base);armory(0,6);S.gear={0:{order:[0,1,2,3,4,5,6],have:{0:'tower',1:'barbed',2:'fire',3:'lance',4:'storm',5:'throw',6:'breach'},due:[]}};A=S.armies.find(a=>a.owner===0&&a.commander==='Mark');target=neighbors(A.loc)[0];let B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost);h=B.owner;armory(h,6);S.gear[h]={order:[0,1,2,3,4,5,6],have:{0:'great',1:'pike',2:'bodkin',3:'barding',4:'ward',5:'sweep',6:'flanged'},due:[]};B.loc=target;B.attachedTo=null;A.mp=5;hm.fixtureRoster(A,roster([0,1,2,3,4,5,6]));hm.fixtureRoster(B,roster([0,1,2,3,4,5,6]));S.p[target].owner=h;S.p[target].b[0]=0;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);t=S.tactical;t.quest=null;t.playerPlan=stewardPlan(t);w=t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;renderTactical();
+    S=JSON.parse(base);armory(0,6);S.gear={0:{order:[0,1,2,3,4,5,6],have:{0:'tower',1:'barbed',2:'fire',3:'lance',4:'storm',5:'throw',6:'breach'},due:[]}};A=S.armies.find(a=>a.owner===0&&a.commander==='Mark');target=neighbors(A.loc)[0];let B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost);h=B.owner;armory(h,6);S.gear[h]={order:[0,1,2,3,4,5,6],have:{0:'great',1:'pike',2:'bodkin',3:'barding',4:'ward',5:'sweep',6:'flanged'},due:[]};B.loc=target;B.attachedTo=null;A.mp=5;hm.fixtureRoster(A,roster([0,1,2,3,4,5,6]));hm.fixtureRoster(B,roster([0,1,2,3,4,5,6]));S.p[target].owner=h;S.p[target].b[0]=0;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);t=S.tactical;t.quest=null;w=t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;renderTactical();
     q(new Set(w.units.map(u=>u.gear).filter(Boolean)).size>=13,'missing on the field: '+[...new Set(w.units.map(u=>u.gear))].join(' '));let copy=null,seen=new Set(),first=JSON.stringify(w);for(let k=0;k<1500&&rtOutcome(w)==null;k++){w.paused=false;rtStep(w,t);for(let e of w.events)if(e.tick===w.tick)seen.add(e.kind==='hit'?e.how:e.kind);if(k===250)copy=JSON.parse(JSON.stringify(w));if(k%90===0){w.paused=true;let was=JSON.stringify(w);rtDrawFrame(t,1);q(was===JSON.stringify(w),'drawing changed the world at '+k)}}
     w.paused=true;let end=w.tick;t.rt=copy;while(copy.tick<end){copy.paused=false;rtStep(copy,t)}q(JSON.stringify(copy.units.map(u=>[u.id,u.x,u.y,u.hp]))===JSON.stringify(w.units.map(u=>[u.id,u.x,u.y,u.hp])),'a saved battle went on differently');// One fight need not show every effect, so up to four more of the same with other dice are played until all have been seen.
     const all=()=>['bleed','burn','spark','sweep'].every(k=>seen.has(k));for(let seed=1;seed<=4&&!all();seed++){let v=JSON.parse(first);v.seed=v.rngState=seed*7919;t.rt=v;for(let k=0;k<1500&&rtOutcome(v)==null;k++){v.paused=false;rtStep(v,t);for(let e of v.events)if(e.tick===v.tick)seen.add(e.kind==='hit'?e.how:e.kind)}}t.rt=w;
@@ -1823,9 +1773,9 @@ check('troop gear', async () => {
 check('castle defenses', async () => {
   const {ctx,page,problems}=await openGame();
   const res=await page.evaluate(async()=>{
-    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let sky='clear';battleSky=()=>({weather:sky,light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+    await hm.newCampaign(0);globalThis.hmGridBattles=false;let sky='clear';battleSky=()=>({weather:sky,light:'day'});const base=JSON.stringify(S),bad=[],info=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
     const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c};
-    const open=async(o,seed=1)=>{S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=o.castle??3;A.mp=9;hm.fixtureRoster(A,roster(o.mine||[0,0,0,1,1,5,5,2,2]));hm.fixtureRoster(S.p[target],roster(o.theirs||[0,0,1,1,2,2]));S.battleSerial=seed;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);let t=S.tactical;Object.assign(t,{ladders:0,siegeTowers:0,engines:0,oil:0,ditch:false,moat:false,innerGate:false},o.t);t.seed=seed*77;t.playerPlan=stewardPlan(t);let w=t.rt=rtWorldFrom(t);t.rtLive=true;return {t,w}};
+    const open=async(o,seed=1)=>{S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[target].b[0]=o.castle??3;A.mp=9;hm.fixtureRoster(A,roster(o.mine||[0,0,0,1,1,5,5,2,2]));hm.fixtureRoster(S.p[target],roster(o.theirs||[0,0,1,1,2,2]));S.battleSerial=seed;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(20);let t=S.tactical;Object.assign(t,{ladders:0,siegeTowers:0,engines:0,oil:0,ditch:false,moat:false,innerGate:false},o.t);t.seed=seed*77;let w=t.rt=rtWorldFrom(t);t.rtLive=true;return {t,w}};
     const run=(t,w,max,each)=>{while(w.tick<max&&rtOutcome(w)==null){w.paused=false;rtStep(w,t);if(each&&each()===false)break}};
     // Nothing without the works, at an open settlement, or in a battle that began before; the moat goes before the ditch.
     let {t,w}=await open({});q(!w.belt&&!w.zones.some(z=>['moat','ditch'].includes(z.kind))&&rtStructures(w).every(g=>!g.inner),'defenses nobody built');({t,w}=await open({castle:1,t:{ditch:true,innerGate:true}}));q(!w.belt,'a ditch without walls');({t,w}=await open({t:{ditch:true,moat:true}}));q(w.belt.kind==='moat','both ditch and moat');
@@ -1836,7 +1786,7 @@ check('castle defenses', async () => {
     ({t,w}=await open({mine:[0,3,1],t:{ditch:true}}));w.ai=false;let us=w.units.filter(u=>u.side===0&&u.kind==='soldier'),def=w.units.find(u=>u.side===1&&u.kind==='soldier'),foot=us.find(u=>u.type===0),horse=us.find(u=>u.type===3);w.units=[foot,horse,def];let i=w.siege.inside;for(let [n,u] of w.units.entries()){u.hp=u.maxHp=500;u.x=w.belt.far-i*3;u.y=20+n*8;u.order=null;u.targetId=null;u.stats=[1,4,1,5];rtOrder(w,[u.id],{kind:'move',x:w.belt.near+i*2,y:u.y})}
     w.structures=w.structures.filter(g=>g.kind==='gate');let shots=()=>{for(let u of w.units)u.cd=9};run(t,w,400,shots);let cost=500-foot.hp,hc=500-horse.hp;q(cost>=RT_BELT.stake*RT_BELT.ditch.wide*.6&&cost<=RT_BELT.stake*RT_BELT.ditch.wide*1.4&&hc>cost*1.4&&def.hp===500,'the stakes cost '+[cost,hc,500-def.hp]);
     // A ram stops at the edge until its crossing is filled, helpers make it quicker, and everyone walks over it afterwards.
-    const ram=async(kind,help)=>{({t,w}=await open({t:{[kind]:true,engines:1}}));w.ai=false;w.structures=w.structures.filter(g=>g.kind==='gate');let e=w.units.find(u=>u.engine==='ram'),men=w.units.filter(u=>u.side===0&&u.kind==='soldier').slice(0,help),g=rtNearestStructure(w,e),rest=[w.units.find(u=>u.kind==='hero'&&u.side===0),w.units.find(u=>u.side===1&&u.type===0)];rest.forEach((u,n)=>{u.stance='stand';u.stanceManual=true;u.y=2;u.x=n?w.siege.x+i*20:3});w.units=[e,...men,...rest];e.x=w.belt.far-i*6;e.y=g.y;for(let [n,u] of men.entries()){u.x=w.belt.far-i*(1.2+n*1.7);u.y=g.y+2.8;u.stance='stand';u.stanceManual=true}let at={};run(t,w,1200,()=>{for(let v of w.events)if(v.tick===w.tick&&(v.kind==='fill'||v.kind==='filled'))at[v.kind]=w.tick;if(at.fill&&!at.filled&&(e.x-w.belt.far)*i+e.r>.3)at.early=true;return !(at.filled&&(e.x-w.belt.near)*i>0)});return {at,e,secs:(at.filled-at.fill)*RT_TICK}};
+    const ram=async(kind,help)=>{({t,w}=await open({t:{[kind]:true,engines:1}}));w.ai=false;w.structures=w.structures.filter(g=>g.kind==='gate');let e=w.units.find(u=>u.engine==='ram'),men=w.units.filter(u=>u.side===0&&u.kind==='soldier').slice(0,help),g=rtNearestStructure(w,e),rest=[w.units.find(u=>u.kind==='hero'&&u.side===0),w.units.find(u=>u.side===1&&u.type===0)];rest.forEach((u,n)=>{u.y=2;u.x=n?w.siege.x+i*20:3});w.units=[e,...men,...rest];e.x=w.belt.far-i*6;e.y=g.y;for(let [n,u] of men.entries()){u.x=w.belt.far-i*(1.2+n*1.7);u.y=g.y+2.8}let at={};run(t,w,1200,()=>{for(let v of w.events)if(v.tick===w.tick&&(v.kind==='fill'||v.kind==='filled'))at[v.kind]=w.tick;if(at.fill&&!at.filled&&(e.x-w.belt.far)*i+e.r>.3)at.early=true;return !(at.filled&&(e.x-w.belt.near)*i>0)});return {at,e,secs:(at.filled-at.fill)*RT_TICK}};
     for(let kind of ['ditch','moat']){let r=await ram(kind,0);q(!r.at.early&&Math.abs(r.secs-RT_BELT[kind].fill)<1.5&&r.e.over&&(r.e.x-w.belt.near)*i>0,'a ram at the '+kind+': '+JSON.stringify([r.at,r.secs,r.e.x]));let z=w.zones.find(z=>z.kind==='fill');q(z&&rtSpeedAt(w,z.x+z.w/2,z.y+z.h/2)>.9&&rtSpeedAt(w,z.x+z.w/2,z.y+z.h+3)<.7,'the crossing does not carry')}
     let alone=(await ram('moat',0)).secs,helped=(await ram('moat',3)).secs;q(helped<alone*.8,'help does not count: '+[alone,helped]);
     // Snow freezes the moat: no slowing, no filling, and the ditch stays a ditch. Wading men can't hide from arrows; the wet bank is bad for ladders.
@@ -1847,7 +1797,7 @@ check('castle defenses', async () => {
     // Whole sieges with everything, both ways round: they end, the crews get over, a saved one goes on the same, and drawing changes nothing.
     let filled=0,over=0,fell=0;for(let seed=1;seed<=3;seed++){({t,w}=await open({t:{moat:seed%2===1,ditch:seed%2===0,innerGate:true,ladders:2,siegeTowers:1,engines:2,oil:1}},seed));let copy=null;run(t,w,4500,()=>{for(let e of w.events)if(e.tick===w.tick){if(e.kind==='filled')filled++;if(e.kind==='over')over++;if(e.kind==='gateFalls')fell++}if(w.tick===330)copy=JSON.parse(JSON.stringify(w))});q(rtOutcome(w)!=null,'siege '+seed+' does not end');if(seed===1&&copy){let end=Math.min(w.tick,900),x=JSON.parse(JSON.stringify(copy));t.rt=copy;run(t,copy,end);t.rt=x;run(t,x,end);q(JSON.stringify(x)===JSON.stringify(copy),'a saved siege went on differently')}}
     q(filled>=3&&over>=3,'the crews got over '+filled+' times, '+over+' climbed');info.push('3 sieges: '+filled+' crossings, '+over+' over the wall, '+fell+' first gates fell');
-    S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),R=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v)),home=A.loc;R.loc=neighbors(home)[0];S.p[home].b[0]=3;hm.fixtureRoster(A,roster([0,1,2]));hm.fixtureRoster(R,roster([0,0,0,1,1,5,5,2,2]));S.defenseQueue=[{target:home,armyId:R.id}];resolveDefense('fight');t=S.tactical;Object.assign(t,{moat:true,innerGate:true,ladders:2,siegeTowers:1,engines:1});t.playerPlan=stewardPlan(t);w=t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;w.paused=true;renderTactical();await hm.wait(50);q((w.belt.far-w.siege.x)*w.siege.inside<0&&w.siege.side===0,'your moat is on the wrong side');rtCameraFit();let st=rtCamState(t);for(let stop of [2,150,300,420,700]){run(t,w,stop);w.paused=true;st.cam.s=st.s0*1.5;st.cam.x=w.belt.far;st.cam.y=w.H/2;rtClampCamera(w,st.cam);let snap=JSON.stringify(w);rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing changed the world at '+stop)}
+    S=JSON.parse(base);let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),R=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v)),home=A.loc;R.loc=neighbors(home)[0];S.p[home].b[0]=3;hm.fixtureRoster(A,roster([0,1,2]));hm.fixtureRoster(R,roster([0,0,0,1,1,5,5,2,2]));S.defenseQueue=[{target:home,armyId:R.id}];resolveDefense('fight');t=S.tactical;Object.assign(t,{moat:true,innerGate:true,ladders:2,siegeTowers:1,engines:1});w=t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;w.paused=true;renderTactical();await hm.wait(50);q((w.belt.far-w.siege.x)*w.siege.inside<0&&w.siege.side===0,'your moat is on the wrong side');rtCameraFit();let st=rtCamState(t);for(let stop of [2,150,300,420,700]){run(t,w,stop);w.paused=true;st.cam.s=st.s0*1.5;st.cam.x=w.belt.far;st.cam.y=w.H/2;rtClampCamera(w,st.cam);let snap=JSON.stringify(w);rtDrawFrame(t,1);q(snap===JSON.stringify(w),'drawing changed the world at '+stop)}
     return {bad,info}});
   await saveShot(page,'castle-defenses.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});await ctx.close();console.log('    '+res.info.join('; '));
   expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));
@@ -1863,7 +1813,7 @@ check('real-time balance', async () => {
     const battle=(seed,wa,wb,terrain='plains',prep=null)=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;if(prep)prep(a,b);
       let t=S.tactical={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
-      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.playerPlan=stewardPlan(t);t.rtVersion=1;return t};
+      offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.rtVersion=1;return t};
     const play=t=>{let w=rtPreview(t);while(w.tick<3000&&rtOutcome(w)==null)rtStep(w,t);return w};
     // 100 seeded battles of about 10 against 10: how long they last, and how often the stronger army wins.
     let secs=[],gap=0,strongerWon=0,byType=unitNames.map(()=>({hits:0,ranged:0,n:0}));
@@ -1881,7 +1831,7 @@ check('real-time balance', async () => {
     let base0=0,vets=0,armored=0;for(let seed=201;seed<=220;seed++){base0+=enemyWins(seed,null);vets+=enemyWins(seed,'vets');armored+=enemyWins(seed,'armor')}
     q(vets>=base0+6,'level 6 veterans won '+vets+' of 20 for the enemy (without: '+base0+')');q(armored>=base0+4,'the best Armory won '+armored+' of 20 for the enemy (without: '+base0+')');
     // A battle never stalls: both sides holding their ground far apart, the enemy gives up its ground after a quiet spell and the battle ends.
-    let stall=battle(301,roster(5,1),roster(5,4),'plains'),sw=rtPreview(stall);for(let u of sw.units){u.y=u.side?sw.H-6:6;u.stance='defensive';u.stanceManual=true;u.stanceAnchor={x:u.x,y:u.y};u.order={kind:'hold'};u.byPlayer=u.side===0}
+    let stall=battle(301,roster(5,1),roster(5,4),'plains'),sw=rtPreview(stall);for(let u of sw.units){u.y=u.side?sw.H-6:6;u.order={kind:'hold'};u.byPlayer=true}
     while(sw.tick<3000&&rtOutcome(sw)==null)rtStep(sw,stall);let stallSecs=sw.tick*RT_TICK;q(rtOutcome(sw)!=null,'a battle where both sides hold back never ended');q(sw.lullBroken,'the enemy never gave up its ground in a stalled battle');
     S=JSON.parse(base);S.tactical=null;
     return {bad,median,inside,strongerWon,gap,base0,vets,armored,stallSecs,types:byType.map((b,k)=>unitNames[k]+' '+b.hits).join(', ')};
@@ -1896,7 +1846,7 @@ check('real-time balance', async () => {
 check('real-time speed', async () => {
   const {ctx,page,problems}=await openGame();
   try{
-    const n=await page.evaluate(async()=>{await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
+    const n=await page.evaluate(async()=>{await hm.newCampaign(0);globalThis.hmGridBattles=false;
       let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);
       let t=S.tactical,w=rtPreview(t);
       // 25 a side, every troop type, so swings, arrows, spells, bodies and gold are all on screen.
@@ -1912,7 +1862,7 @@ check('real-time speed', async () => {
     // Let the armies close, then count frames for four seconds and time each frame's own work (moving the battle on and drawing it).
     const m=await page.evaluate(async()=>{await hm.wait(4000);let w=S.tactical.rt,live=w.units.filter(u=>u.kind!=='engine'&&!u.dead&&u.hp>0).length;
       // Time what the battle loop calls while the frames are counted, so a slow frame names its cause.
-      let cost={},names=['rtStep','rtDrawFrame','rtDrawUnit','rtDrawTree','rtDrawProp','rtDrawShots','rtDrawMinimap','rtDrawWater','rtArmyRefresh','rtSpecialRefresh','rtAbilityRefresh','rtPresentEvents','rtTrackShots','save'],kept={};
+      let cost={},names=['rtStep','rtDrawFrame','rtDrawUnit','rtDrawTree','rtDrawProp','rtDrawShots','rtDrawMinimap','rtDrawWater','rtArmyRefresh','rtSpecialRefresh','rtPresentEvents','rtTrackShots','save'],kept={};
       for(let n of names){let f=window[n];if(typeof f!=='function')continue;kept[n]=f;cost[n]=0;window[n]=function(...a){let t0=performance.now();try{return f.apply(this,a)}finally{cost[n]+=performance.now()-t0}}}
       let frames=await new Promise(done=>{let f=0,t0=performance.now(),tick=()=>{f++;if(performance.now()-t0>=4000)done(f/((performance.now()-t0)/1000));else requestAnimationFrame(tick)};requestAnimationFrame(tick)});
       for(let n in kept)window[n]=kept[n];let where=Object.entries(cost).sort((a,b)=>b[1]-a[1]).map(([n,v])=>n+' '+(v/4).toFixed(0)+' ms/s').join(', ');
@@ -1941,14 +1891,14 @@ check('real-time auto-resolve', async () => {
     const battle=(seed,wa,wb,terrain='plains')=>{S=JSON.parse(base);let a=S.armies.find(a=>a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost);let target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;
       hm.fixtureRoster(a,wa);hm.fixtureRoster(b,wb);S.battleSerial=seed;
       let t={wide:true,layoutVersion:7,deploying:true,field:true,armyId:a.id,enemyArmyId:b.id,target,origin:a.loc,enemyHouse:houses[b.owner],beforeWeight:forceWeight(a),enemyBeforeWeight:forceWeight(b),round:1,terrain,castle:0,units:[],log:[],seed};
-      S.tactical=t;offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.playerPlan=stewardPlan(t);t.rtVersion=1;t.planVersion=t.planVersion||1;return t};
+      S.tactical=t;offensiveHero(t,a);battleSetup(t);prepareBattleVeterans(t);t.mission={kind:'standard',points:[]};t.quest=null;t.rtVersion=1;t.planVersion=t.planVersion||1;return t};
     const snap=w=>w.units.map(u=>[u.id,Math.round(u.hp*1000)/1000,u.state==='dead'||u.hp<=0?'dead':u.left?'left':'on',u.xp||0,u.level||1].join(':')).join('|');
     // The same seeded battle, auto-resolved on a copy and then played live with no orders, ends the same way: the same winner, on the same tick,
     // with every soldier's health, experience and level the same, and the same health and experience back on the battle's regiments.
     let matched=0,timings=[];
     for(let [seed,na,nb,terrain] of [[11,5,5,'plains'],[12,7,6,'forest'],[13,4,7,'river']]){
       let t=battle(seed,roster(na,seed%7),roster(nb,(seed+3)%7),terrain);
-      let out=await runBattleSim(t,{steward:true,keep:true,auto:true,now:true});
+      let out=await runBattleSim(t,{keep:true,auto:true,now:true});
       q(out&&out.realTime&&out.battle?.rt,'seed '+seed+': auto-resolve did not use the real-time engine');if(!out?.battle?.rt)continue;
       q(t.deploying&&!t.rt,'seed '+seed+': auto-resolve changed the battle it was given');
       S.tactical=t;beginEngagement();let w=t.rt;q(t.rtLive&&w,'seed '+seed+': the live battle did not start');if(!w)continue;
@@ -1962,7 +1912,7 @@ check('real-time auto-resolve', async () => {
       q(out.lost[0]>0||out.lost[1]>0,'seed '+seed+': nobody was hurt');
       if(snap(sw)===snap(w))matched++;S.tactical=null}
     // A 20 against 20 battle resolves quickly enough to keep auto-resolve on the real-time engine (the slow run's limit is 200 ms).
-    for(let seed of [21,22]){let t=battle(seed,roster(19,0),roster(19,3),'plains'),out=await runBattleSim(t,{steward:true,keep:true,auto:true,now:true});
+    for(let seed of [21,22]){let t=battle(seed,roster(19,0),roster(19,3),'plains'),out=await runBattleSim(t,{keep:true,auto:true,now:true});
       let sides=[0,1].map(k=>out?.battle?.rt?.units.filter(u=>u.side===k&&u.kind!=='engine').length||0);
       q(sides[0]>=20&&sides[1]>=19,'the big battle was '+sides.join(' against '));
       q(out?.realTime&&!out.timeout,'the big battle did not finish in real time');timings.push(out?.ms??9999)}
@@ -1991,7 +1941,7 @@ check('accepted bounties fight tougher', async () => {
     await hm.newCampaign(0);const base=JSON.stringify(S),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},near=(a,b,e=.002)=>Math.abs(a-b)<=e;
     const roster=types=>unitNames.map((_,k)=>types.filter(v=>v===k).length*unitSize[k]),close=()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null};
     // One of six fights, ready to start. The enemy's troops are hurt unevenly, so shares of health can be compared.
-    const scene=(kind,level=0,status='active')=>{close();S=JSON.parse(base);localStorage.setItem('hm-realtime',kind==='grid'?'0':'1');bpSetPauseMode('never');let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL),p=S.p[target],rival=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&v.lordId&&!v.aiOfficer&&!v.outlawHost),b={id:991,status,difficulty:level,threat:50,reward:123,xp:14,offeredTurn:S.turn,...(status==='active'?{acceptedTurn:S.turn,expires:S.turn+8}:{})},foe=rival;
+    const scene=(kind,level=0,status='active')=>{close();S=JSON.parse(base);globalThis.hmGridBattles=!!(kind==='grid');bpSetPauseMode('never');let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL),p=S.p[target],rival=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&v.lordId&&!v.aiOfficer&&!v.outlawHost),b={id:991,status,difficulty:level,threat:50,reward:123,xp:14,offeredTurn:S.turn,...(status==='active'?{acceptedTurn:S.turn,expires:S.turn+8}:{})},foe=rival;
       a.mp=9;a.supply=100;sel=home;selectedArmy=a.id;hm.fixtureRoster(a,roster([0,1,0,2,5,3]));p.b[0]=0;ensureRivalLords();
       if(kind==='raid'||kind==='outlaw'){foe=p;hm.fixtureRoster(p,roster([0,1,2,5,0,0]));Object.assign(b,{key:'outlaw:'+target,kind:'outlaw',province:target,name:outlawCommander(target).name})}
       else{declareWar(rival.owner);rival.attachedTo=null;hm.fixtureRoster(rival,roster([0,1,2,5]));rival.loc=target;Object.assign(b,{key:'lord:'+rival.lordId,kind:'rival',lordId:rival.lordId,name:rivalLordFor(rival).name,house:rival.owner});
@@ -2044,7 +1994,7 @@ check('real-time special battles', async () => {
     const roster=types=>unitNames.map((_,k)=>types.filter(v=>v===k).length*unitSize[k]);
     const seedFor=(target,origin,want)=>{for(let serial=1;serial<=8;serial++){let seed=(Math.imul(target+1,73856093)^Math.imul(origin+1,19349663)^Math.imul(S.turn+1,83492791)^Math.imul(serial,2654435761))>>>0;if(seed%8===want){S.battleSerial=serial-1;return}}};
     const close=()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null};
-    const open=(kind,realtime)=>{close();S=JSON.parse(base);localStorage.setItem('hm-realtime',realtime?'1':'0');bpSetPauseMode('never');let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);
+    const open=(kind,realtime)=>{close();S=JSON.parse(base);globalThis.hmGridBattles=!(realtime);bpSetPauseMode('never');let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);
       a.mp=9;a.supply=100;sel=home;selectedArmy=a.id;hm.fixtureRoster(a,roster([0,1,0,2,5,3]));S.p[target].b[0]=0;S.p[target].terrain='plains';
       if(kind==='bounty'||kind==='challenge'){let b=S.armies.find(v=>v.owner!==0&&v.owner!==NEUTRAL&&!v.aiOfficer&&!v.outlawHost);b.loc=target;b.attachedTo=null;hm.fixtureRoster(b,roster([0,1,2,5]));ensureRivalLords();declareWar(b.owner);if(kind==='bounty')S.bounties=[{id:991,key:'lord:'+b.lordId,kind:'lord',lordId:b.lordId,house:b.owner,name:b.commander,status:'active',expires:S.turn+4,reward:123,xp:14}];
         seedFor(target,home,kind==='challenge'?3:0);fieldTarget=b.id;resolveField('fight');}
@@ -2082,7 +2032,7 @@ check('real-time special battles', async () => {
     for(let kind of ['raid','supply','warlord','bounty','challenge']){let g=open(kind,false);if(!g){bad.push(kind+': grid entry failed');continue}let mission=kind==='raid'||kind==='supply'?'supply':kind==='challenge'?'command':'standard';q(g.t.mission.kind===mission,kind+': wrong seeded mission '+g.t.mission.kind);if(g.t.mission.kind!==mission)continue;
       let grid=gridWin(g,kind),live=open(kind,true);if(!live){bad.push(kind+': real-time entry failed');continue}let result=liveWin(live,kind);q(JSON.stringify(grid)===JSON.stringify(result),kind+': rewards differ: '+JSON.stringify(grid)+' vs '+JSON.stringify(result));if(kind==='bounty')q(result?.bountyStatus==='completed'&&result.bounty.some(b=>b[1]===123&&b[2]===14),'bounty not paid exactly');results.push(kind+' '+result?.gold+' G / '+result?.food+' food')}
     // A seeded raid with no orders must play the same saved objectives through the simulator and live engine, without the grid.
-    let auto=open('raid',true);if(auto){let t=auto.t,w=t.rt,before=JSON.stringify(w),sim=await runBattleSim(t,{now:true,keep:true,auto:true,steward:true});q(JSON.stringify(w)===before&&t.deploying,'auto-resolve changed the saved deployment');beginEngagement();while(w.tick<3000&&rtOutcome(w)==null){w.paused=false;rtStep(w,t)}q(sim?.realTime&&!sim.timeout&&sim.battle.rt.tick===w.tick&&sim.winner===rtOutcome(w)&&JSON.stringify(sim.battle.rt.special)===JSON.stringify(w.special),'raid auto/live result or objective differs');close()}
+    let auto=open('raid',true);if(auto){let t=auto.t,w=t.rt,before=JSON.stringify(w),sim=await runBattleSim(t,{now:true,keep:true,auto:true});q(JSON.stringify(w)===before&&t.deploying,'auto-resolve changed the saved deployment');beginEngagement();while(w.tick<3000&&rtOutcome(w)==null){w.paused=false;rtStep(w,t)}q(sim?.realTime&&!sim.timeout&&sim.battle.rt.tick===w.tick&&sim.winner===rtOutcome(w)&&JSON.stringify(sim.battle.rt.special)===JSON.stringify(w.special),'raid auto/live result or objective differs');close()}
     let preview=open('raid',true);if(preview){await hm.wait(320);let t=preview.t,p=t.rt.special.points[0],button=document.querySelector('#battleObjectiveBrief .supplyLocate');q(button?.getBoundingClientRect().height>=44,'supply target button is undersized');button?.click();let cam=rtCamState(t).cam,screen=rtToScreen(p.x,p.y,cam),size=rtViewSize();q(screen.x>=0&&screen.x<=size.cw&&screen.y>=0&&screen.y<=size.ch,'locating a cache did not bring it into view');rtDrawFrame(t,1)}
     return {bad,results};
   });
@@ -2098,7 +2048,7 @@ check('real-time deployment', async () => {
   const {ctx,page,problems}=await openGame();
   await page.setViewportSize({width:430,height:900});
   const setup=await page.evaluate(async()=>{
-    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpSetPauseMode('never');let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);a.mp=9;a.supply=100;sel=home;selectedArmy=a.id;startTactical(target);await hm.wait(220);
+    await hm.newCampaign(0);globalThis.hmGridBattles=false;bpSetPauseMode('never');let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);a.mp=9;a.supply=100;sel=home;selectedArmy=a.id;startTactical(target);await hm.wait(220);
     let t=S.tactical,w=t.rt,el=document.getElementById('rtField'),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
     q(t.deploying&&rtDeploying(t)&&w.paused&&w.tick===0&&!el.hidden&&document.getElementById('battlePan').hidden,'the new battle does not open in stopped canvas deployment');if(!w)return {bad};
     rtCameraFit();let b=rtDeployBounds(w,t),cam=rtCamState(t).cam,rect=el.getBoundingClientRect(),mine=w.units.filter(v=>v.side===0&&v.kind==='soldier'&&rtFieldOn(v)),u=mine[0];
@@ -2111,23 +2061,20 @@ check('real-time deployment', async () => {
     let pair=mine.slice(0,2),ps=pair.map(at),x0=Math.min(...ps.map(p=>p.x))-3,y0=Math.min(...ps.map(p=>p.y))-3,x1=Math.max(...ps.map(p=>p.x))+3,y1=Math.max(...ps.map(p=>p.y))+3;document.querySelector('#rtTools [data-act="box"]').click();drag({x:x0,y:y0},{x:x1,y:y1});let ids=[...rtSelection(t)],group=w.units.filter(v=>ids.includes(v.id));q(group.length>=2,'box did not select multiple soldiers');
     let delta=null;for(let dx=-8;dx<=8&&!delta;dx+=2)for(let dy=-8;dy<=8&&!delta;dy+=2){if(Math.hypot(dx,dy)<3)continue;let others=w.units.filter(v=>!ids.includes(v.id)&&rtFieldOn(v));if(group.every(v=>rtDeployAllowed(w,t,v,{x:v.x+dx,y:v.y+dy},others)))delta={dx,dy}}
     q(!!delta,'no clear group translation');if(delta){let before=group.map(v=>[v.x,v.y]);drag(at(group[0]),screen({x:group[0].x+delta.dx,y:group[0].y+delta.dy}));q(group.every((v,i)=>Math.abs(v.x-before[i][0]-delta.dx)<.002&&Math.abs(v.y-before[i][1]-delta.dy)<.002),'group lost its shape or did not deploy')}
-    // Select a soldier, choose a ground job, then a place in actual canvas, using visible plan buttons.
-    rtSelect(t,[u.id]);let chip=label=>[...document.querySelectorAll('#battlePlanPanel button')].find(b=>b.textContent===label);q(!!chip('Hold this ground'),'soldier job buttons missing');let sizes=[chip('Hold this ground'),document.querySelector('#rtTools [data-act="box"]'),document.querySelector('#tactical .battleEndTurn')].map(n=>n?.getBoundingClientRect().height);q(sizes.every(h=>h>=44),'deployment buttons are smaller than 44px: '+sizes.join(', '));chip('Hold this ground')?.click();rtCameraFit();cam=rtCamState(t).cam;let place={x:u.x+.2,y:u.y+.3};tap(screen(place));let job=t.playerPlan.jobs[u.id];q(job.job==='hold'&&job.target?.space==='metres'&&Math.abs(job.target.x-place.x)<.002,'job target is not a real place');
-    q(!/square/i.test(document.querySelector('#battlePlanPanel .planTarget')?.textContent||''),'a job still asks for a grid square');q(!!chip("Steward's plan"),'steward plan is missing');chip("Steward's plan")?.click();q(bpPlanUnits(t).every(v=>t.playerPlan.jobs[v.id]),'steward did not fill all jobs');
-    let melee=mine.find(v=>BP_MELEE.includes(v.type));if(melee){rtSelect(t,[melee.id]);chip('Take this ground')?.click();rtCameraFit();cam=rtCamState(t).cam;let foe=w.units.find(v=>v.side===1&&rtFieldOn(v));tap(at(foe));q(t.playerPlan.jobs[melee.id]?.target?.id===foe.id,'job cannot target an enemy');}
-    q(w.tick===0&&w.units.every(v=>!v.order),'deployment began combat or issued an order');rtCamState(t).cam=null;rtDrawFrame(t,1);let snapshot=w.units.map(v=>[v.id,v.x,v.y]);save();return {bad,snapshot,plan:JSON.stringify(t.playerPlan)};
+    rtSelect(t,[u.id]);let sizes=[...document.querySelectorAll('#rtTools button,#tactical .battleEndTurn,#rtMenuButton,#tactical .battleRetreat')].filter(n=>n.offsetParent).map(n=>n.getBoundingClientRect().height);q(sizes.length>=8&&sizes.every(h=>h>=44),'deployment buttons are smaller than 44px: '+sizes.join(', '));q(!document.getElementById('battlePlanPanel'),'the battle plans are back');
+    q(w.tick===0&&w.units.every(v=>!v.order),'deployment began combat or issued an order');rtCamState(t).cam=null;rtDrawFrame(t,1);let snapshot=w.units.map(v=>[v.id,v.x,v.y]);save();return {bad,snapshot};
   });
   await saveShot(page,'rt-deployment.png',problems);
   await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));await page.evaluate(HELPERS);
   const rest=await page.evaluate(async first=>{
     let t=S.tactical,w=t?.rt,bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};if(!w)return {bad:['deployment save did not load']};if(!document.getElementById('tactical').open)renderTactical();await hm.wait(150);
-    let sn=()=>JSON.stringify(w.units.map(v=>[v.id,v.x,v.y]));q(rtDeploying(t)&&w.tick===0&&sn()===JSON.stringify(first.snapshot)&&JSON.stringify(t.playerPlan)===first.plan,'deployment did not reload exactly');
-    let saved=sn(),auto=await runBattleSim(t,{steward:true,keep:true,auto:true,now:true});q(sn()===saved&&t.deploying,'auto-resolve mutated deployment');
+    let sn=()=>JSON.stringify(w.units.map(v=>[v.id,v.x,v.y]));q(rtDeploying(t)&&w.tick===0&&sn()===JSON.stringify(first.snapshot)&&!t.playerPlan,'deployment did not reload exactly');
+    let saved=sn(),auto=await runBattleSim(t,{keep:true,auto:true,now:true});q(sn()===saved&&t.deploying,'auto-resolve mutated deployment');
     document.querySelector('#tactical .battleEndTurn').click();q(t.rt===w&&w.tick===0&&sn()===saved&&t.rtLive&&!t.deploying,'Begin did not start from exact deployed positions');
     let snap=w=>JSON.stringify(w.units.map(v=>[v.id,v.hp,v.xp,v.level,v.state==='dead',!!v.left]));while(w.tick<3000&&rtOutcome(w)==null){w.paused=false;rtStep(w,t)}
     q(auto?.realTime&&auto.battle.rt.tick===w.tick&&snap(auto.battle.rt)===snap(w),'hand-set deployment and enemy job differ between auto-resolve and live');
     // Exercise both actual campaign entry paths for a siege and attempt to drag through a gate to the other side.
-    S.tactical=null;closeDialog('tactical');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let base=JSON.stringify(S);
+    S.tactical=null;closeDialog('tactical');await hm.newCampaign(0);globalThis.hmGridBattles=false;let base=JSON.stringify(S);
     for(let defensive of [false,true]){S=JSON.parse(base);let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,neighbor=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);a.mp=9;a.supply=100;sel=home;selectedArmy=a.id;
       if(defensive){let rival=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v));rival.loc=neighbor;S.p[home].b[0]=3;S.defenseQueue=[{target:home,armyId:rival.id}];resolveDefense('fight')}
       else{S.p[neighbor].b[0]=3;startTactical(neighbor)}await hm.wait(140);
@@ -2145,7 +2092,7 @@ check('attack orders before the battle', async () => {
   const {ctx,page,problems}=await openGame();
   await page.setViewportSize({width:390,height:844});
   const setup=await page.evaluate(async()=>{
-    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpSetPauseMode('never');const roster=types=>unitNames.map((_,k)=>types.filter(v=>v===k).length*unitSize[k]);
+    await hm.newCampaign(0);globalThis.hmGridBattles=false;bpSetPauseMode('never');const roster=types=>unitNames.map((_,k)=>types.filter(v=>v===k).length*unitSize[k]);
     let a=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=a.loc,target=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);a.mp=9;a.supply=100;sel=home;selectedArmy=a.id;hm.fixtureRoster(a,roster([0,0,1,2,3]));hm.fixtureRoster(S.p[target],roster([0,1,2,5]));startTactical(target);await hm.wait(220);
     let t=S.tactical,w=t.rt,el=document.getElementById('rtField'),bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};q(rtDeploying(t),'setup did not open');if(!w)return {bad};
     const ev=(type,p)=>{let r=el.getBoundingClientRect();el.dispatchEvent(new PointerEvent(type,{pointerId:1,clientX:r.left+p.x,clientY:r.top+p.y,bubbles:true,isPrimary:true,pointerType:'touch'}))},tap=u=>{let p=rtScreenOf(t,u);ev('pointerdown',p);ev('pointerup',p)},hint=()=>document.getElementById('rtDeployHint').textContent,look=()=>document.getElementById('rtAimLook'),undo=()=>document.getElementById('rtAimClear');
@@ -2172,19 +2119,17 @@ check('attack orders before the battle', async () => {
   const rest=await page.evaluate(async aims=>{
     let t=S.tactical,w=t?.rt,bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};if(!w)return {bad:['the setup did not load']};if(!document.getElementById('tactical').open)renderTactical();await hm.wait(150);
     q(rtDeploying(t)&&JSON.stringify(w.units.map(v=>v.aim??null))===aims,'orders were lost in a reload');
-    let auto=await runBattleSim(t,{steward:true,keep:true,auto:true,now:true});q(rtDeploying(t)&&w.units.every(v=>!v.order),'auto-resolve touched the setup');const before=JSON.stringify(t);
+    let auto=await runBattleSim(t,{keep:true,auto:true,now:true});q(rtDeploying(t)&&w.units.every(v=>!v.order),'auto-resolve touched the setup');const before=JSON.stringify(t);
     const step=(n=1)=>{for(let i=0;i<n;i++){w.paused=false;rtStep(w,t)}},byId=id=>w.units.find(v=>v.id===id),snap=w=>JSON.stringify(w.units.map(v=>[v.id,v.hp,v.xp,v.state==='dead',!!v.left]));
     document.querySelector('#tactical .battleEndTurn').click();let given=w.units.filter(v=>v.aim!=null);q(given.length===3&&given.every(v=>v.byPlayer&&v.order?.kind==='attack'&&v.order.targetId===v.aim),'Begin did not turn the orders into attacks');q(document.getElementById('rtAimLook').style.display==='none'&&document.getElementById('rtAimClear').style.display==='none','setup buttons stayed in the battle');
     while(w.tick<3000&&rtOutcome(w)==null)step();q(auto?.realTime&&auto.battle.rt.tick===w.tick&&snap(auto.battle.rt)===snap(w),'auto-resolve does not fight the same battle');
-    // A target that falls: back to his job. A new order from you: the first one is forgotten.
-    t=S.tactical=JSON.parse(before);w=t.rt;let [a,b]=w.units.filter(v=>v.aim!=null&&v.kind==='soldier');t.playerPlan.jobs[a.id]={job:'hold',target:{space:'metres',x:a.x,y:a.y},round:null,byHand:true};beginEngagement();step(5);let foe=byId(a.aim);
-    rtOrder(w,[b.id],{kind:'move',x:b.x+1,y:b.y});q(b.aim==null&&b.order?.kind==='move','a new order did not replace the first one');foe.hp=0;foe.state='dead';step(41);q(a.aim==null&&!a.byPlayer&&a.ai?.role==='guard','he did not go back to his job when his enemy fell: '+JSON.stringify([a.aim,a.byPlayer,a.ai]));
-    // The same with no battle plan at all: he goes on to another enemy.
-    t=S.tactical=JSON.parse(before);w=t.rt;a=w.units.find(v=>v.aim!=null&&v.kind==='soldier');beginEngagement();t.playerPlan=null;foe=byId(a.aim);foe.hp=0;foe.state='dead';step(41);q(a.aim==null&&!a.byPlayer&&a.order?.kind==='attack'&&rtFieldOn(byId(a.order.targetId)),'without a plan he stands idle when his enemy falls: '+JSON.stringify(a.order));
+    // A target that falls: he picks the next one himself. A new order from you: the first one is forgotten.
+    t=S.tactical=JSON.parse(before);w=t.rt;let [a,b]=w.units.filter(v=>v.aim!=null&&v.kind==='soldier');beginEngagement();step(5);let foe=byId(a.aim);
+    rtOrder(w,[b.id],{kind:'move',x:b.x+1,y:b.y});q(b.aim==null&&b.order?.kind==='move','a new order did not replace the first one');foe.hp=0;foe.state='dead';step(41);q(a.aim==null&&!a.byPlayer&&a.ai?.role&&a.order?.kind==='attack'&&rtFieldOn(byId(a.order.targetId)),'he stands idle when his enemy falls: '+JSON.stringify([a.aim,a.byPlayer,a.ai]));
     // His enemy in somebody else's duel: he fights by the plan and returns to him afterwards.
     t=S.tactical=JSON.parse(before);w=t.rt;w.ai=false;a=w.units.find(v=>v.aim!=null&&v.kind==='soldier');beginEngagement();foe=byId(a.aim);foe.duel='safe';w.tick=39;step();q(!a.byPlayer&&a.aim===foe.id,'he waits for an enemy nobody may touch');foe.duel=null;w.tick=59;step();q(a.byPlayer&&a.order?.targetId===foe.id,'he forgot his enemy after the duel');
     // Castles, from both sides: a shut gate between them means the plan first, and the order as soon as the way is open.
-    S.tactical=null;closeDialog('tactical');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let base=JSON.stringify(S);
+    S.tactical=null;closeDialog('tactical');await hm.newCampaign(0);globalThis.hmGridBattles=false;let base=JSON.stringify(S);
     for(let defensive of [false,true]){S=JSON.parse(base);let A=S.armies.find(v=>v.owner===0&&v.commander==='Mark'),home=A.loc,near=neighbors(home).find(i=>S.p[i].owner===NEUTRAL);A.mp=9;A.supply=100;sel=home;selectedArmy=A.id;
       if(defensive){let rival=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v));rival.loc=near;S.p[home].b[0]=3;S.defenseQueue=[{target:home,armyId:rival.id}];resolveDefense('fight')}else{S.p[near].b[0]=3;startTactical(near)}await hm.wait(140);
       t=S.tactical;w=t?.rt;q(rtDeploying(t)&&w?.siege,'no castle setup');if(!w?.siege)continue;let who=defensive?'defender':'attacker',u=w.units.find(v=>v.side===0&&v.kind==='soldier'&&!rtStat(v.type,'range',v)&&rtFieldOn(v)),v=w.units.find(v=>v.side===1&&v.kind!=='engine'&&rtFieldOn(v)&&rtInside(w,v)!==rtInside(w,u));if(!u||!v){bad.push(who+': nobody to order');continue}
@@ -2194,52 +2139,13 @@ check('attack orders before the battle', async () => {
   },setup.aims);
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!setup.bad.length,setup.bad.join(' | '));expect(!rest.bad.length,rest.bad.join(' | '));
 });
-check('real-time stances', async () => {
-  const {ctx,page,problems}=await openGame();
-  try{
-    const res=await page.evaluate(async()=>{
-      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpSetPauseMode('never');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
-      const mk=(id,side,x,y,type=0)=>({id,side,kind:'soldier',type,hero:null,x,y,r:RT_RADIUS[type],face:side?Math.PI:0,level:1,stats:soldierStats(type,0),hp:1000,maxHp:1000,xp:0,resolve:100,cd:0,state:'idle',order:null,path:null,slot:null,vx:0,vy:0,spd:0,stance:'defensive'});
-      const fight=()=>{let w=rtNewWorld(17);w.fight=true;w.ai=false;return w};
-      // Stand ground is pinned even when another melee unit enters its collision circle and lands blows.
-      let w=fight(),s=mk('s',0,40,37),a=mk('a',1,41.4,37);w.units=[s,a];rtSetStance(w,['s'],'stand');rtOrder(w,['a'],{kind:'attack',targetId:'s'});let x=s.x,y=s.y;rtRun(w,120);
-      q(w.events.some(e=>e.kind==='hit'&&e.id==='s')&&s.hp<s.maxHp,'stand ground was not actually attacked in melee');q(s.x===x&&s.y===y&&s.spd===0,'stand ground moved under melee pressure');q(rtOrder(w,['s'],{kind:'move',x:60,y:37}).length===0,'stand ground accepted a move');
-      w=fight();let ar=mk('ar',0,30,30,2),foe=mk('foe',1,47,30);w.units=[ar,foe];rtSetStance(w,['ar'],'stand');rtOrder(w,['foe'],{kind:'hold'});rtRun(w,30);q(ar.x===30&&ar.y===30&&w.events.some(e=>e.by==='ar'&&(e.kind==='hit'||e.kind==='miss')),'standing archer did not fire without moving');
-      // A deliberate stance change overrides the plan but a new explicit movement order is still understood.
-      w=fight();let idle=mk('idle',0,15,37),near=mk('near',1,16.7,37);w.units=[idle,near];rtRun(w,20);q(idle.stance==='defensive'&&idle.x===15&&w.events.some(e=>e.by==='idle'&&e.kind==='hit'),'default idle defensive did not fight in place');
-      w=fight();let ours=mk('ours',0,15,37),enemy=mk('enemy',1,35,37);w.units=[ours,enemy];rtSetStance(w,['ours'],'defensive');rtOrder(w,['enemy'],{kind:'hold'});rtRun(w,25);q(ours.x===15,'defensive chased a distant foe');rtSetStance(w,['ours'],'aggressive');rtRun(w,50);q(ours.x>18&&ours.targetId==='enemy','aggressive did not chase a visible foe');
-      // A group move preserves a line at the destination (perpendicular to travel); Box and Staggered have distinct spacing.
-      const group=kind=>{let f=rtNewWorld(44);for(let i=0;i<6;i++)f.units.push(mk('g'+i,0,10+Math.floor(i/3)*3,34+(i%3)*3));let ids=f.units.map(u=>u.id);rtSetFormation(f,ids,kind);rtOrder(f,ids,{kind:'move',x:80,y:37});let places=f.units.map(u=>({x:u.order.x,y:u.order.y}));return {f,places}};
-      let line=group('line'),box=group('box'),stagger=group('staggered'),stored=JSON.parse(JSON.stringify(line.f)),orig=JSON.stringify(line.f);
-      q(Math.max(...line.places.map(p=>p.x))-Math.min(...line.places.map(p=>p.x))<.01,'line destinations were not a line');
-      let minGap=pts=>Math.min(...pts.flatMap((p,i)=>pts.slice(i+1).map(v=>Math.hypot(p.x-v.x,p.y-v.y))));q(Math.max(...box.places.map(p=>p.x))-Math.min(...box.places.map(p=>p.x))>1&&minGap(stagger.places)>minGap(box.places)*1.3,'Box or Staggered geometry is wrong');
-      rtRun(line.f,800);rtRun(stored,800);q(line.f.units.every((u,i)=>Math.hypot(u.x-line.places[i].x,u.y-line.places[i].y)<.8),'line did not arrive at its assigned places');q(Math.max(...line.f.units.map(u=>u.x))-Math.min(...line.f.units.map(u=>u.x))<.9,'arriving group lost its line');q(JSON.stringify(line.f)===JSON.stringify(stored)&&orig!==JSON.stringify(line.f),'formation order changed after serialization/replay');
-      // Legacy troop formation effects remain distinct from the newly chosen group shape.
-      let f=rtNewWorld(4),v=mk('v',0,10,10),other=mk('other',0,12,10);v.formation='line';f.units=[v];let speed=rtStat(0,'speed',v);q(rtFormationFactor(f,v,null)===1,'legacy line not balanced');f.units.push(other);q(rtFormationFactor(f,v,null)===.88,'matching adjacent line support missing');f.units.pop();v.formation='shield';q(rtFormationFactor(f,v,null)===.87&&rtStat(0,'speed',v)<speed,'legacy shield defense/movement effect missing');v.formation='column';q(rtFormationFactor(f,v,null)===1.1&&rtStat(0,'speed',v)>speed,'legacy column effect missing');
-      // Real phone UI, actual campaign battle, and persisted unit state.
-      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=Math.max(9,moveCost(A.loc,target)+1);sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;if(!t)return bad.concat('could not start campaign battle');
-      q(getComputedStyle(document.getElementById('rtStanceTools')).display==='none','combat stance tools showed during deployment');t.mission={kind:'standard',points:[],held:0,limit:1,claimed:[]};t.castle=0;renderTactical();document.querySelector('#tactical .battleEndTurn').click();await hm.wait(250);if(!t.rtLive)return bad.concat('live battle did not start');rtSetSpeed(0);rtSelect(t,t.rt.units.filter(u=>u.side===0&&u.kind==='soldier').map(u=>u.id));rtCameraFit();
-      const buttons=[...document.querySelectorAll('#rtStanceTools button')];q(buttons.length===6&&buttons.every(b=>b.getBoundingClientRect().width>=44&&b.getBoundingClientRect().height>=44&&!b.disabled),'stance and formation controls are not six usable 44px buttons');
-      return bad;
-    });
-    await page.locator('#rtStanceTools [data-stance="stand"]').click();
-    expect(await page.evaluate(()=>{let t=S.tactical;return rtStanceSelection(t).every(u=>u.stance==='stand')&&document.querySelector('[data-stance="stand"]').getAttribute('aria-pressed')==='true'}),'Stand ground control did not affect selection');
-    await page.locator('#rtStanceTools [data-stance="defensive"]').click();
-    await page.locator('#rtStanceTools [data-form="line"]').click();
-    expect(await page.evaluate(()=>{let t=S.tactical,w=t.rt,ids=[...rtSelection(t)];rtOrder(w,ids,{kind:'move',x:52,y:37});save();let r=JSON.parse(localStorage.getItem('metal-v1')).tactical.rt;return ids.every(id=>{let u=r.units.find(v=>v.id===id);return u?.stance==='defensive'&&u.stanceManual&&u.groupFormation==='line'&&u.order?.kind==='move'&&u.stanceAnchor})}),'selection stance/line or movement anchor did not persist in a live save');
-    await page.evaluate(()=>document.getElementById('rtStanceTools').scrollIntoView({block:'nearest'}));
-    await saveShot(page,'rt-stances.png',problems);
-    await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
-    expect(!problems.length,problems.join(' | '));expect(!res.length,res.join(' | '));return 'stand ground pinned under melee and shoots; aggressive/defensive behaviour; line arrives, Box/Staggered spread; deterministic save replay and 44px controls';
-  }finally{await ctx.close()}
-});
 
 // ---------- Backlog #18, ticket 19. Sound and the army bar ----------
 check('real-time bar', async () => {
   const {ctx,page,problems}=await openGame();
   try{
     const res=await page.evaluate(async()=>{
-      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpSetPauseMode('never');
+      await hm.newCampaign(0);globalThis.hmGridBattles=false;bpSetPauseMode('never');
       let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);
       A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;
       const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
@@ -2255,7 +2161,7 @@ check('real-time bar', async () => {
       let field=document.getElementById('rtField').getBoundingClientRect(),area=bar.getBoundingClientRect();q(area.top>=field.bottom-1&&area.width<=430,'army bar overlaps the battlefield or overflows the phone');
       q(document.getElementById('battleWatchBar').hidden,'legacy grid watch controls cover the real-time army bar');
       const initial=JSON.stringify(w),strength=rtArmyStrength(t),projected={...t,units:t.units.filter(g=>w.units.some(r=>r.id===g.id&&rtFieldOn(r))).map(g=>{let r=w.units.find(r=>r.id===g.id);return {...g,n:r.hp,max:r.maxHp,resolve:r.resolve,veteranXP:r.kind==='soldier'?r.xp:g.veteranXP}})};
-      q(strength.every((v,i)=>Math.abs(v-bpSideStrength(projected,i))<1e-6&&Number(bar.querySelector('[data-strength="'+i+'"]').textContent)===Math.round(v*10)/10),'both strength bars must use bpSideStrength on current units');
+      q(strength.every((v,i)=>Math.abs(v-bpSideStrength(projected,i))<1e-6&&Number(bar.querySelector('[data-strength="'+i+'"]').textContent)===Math.round(v)),'both strength bars must use bpSideStrength on current units');
       rtArmyRefresh(t);q(initial===JSON.stringify(w),'rendering army cards changed the battle world');
       // Check routing to the EXISTING cues only (no actual audio during automated checks).
       let cue=playWarSound,enabled=warSoundEnabled,calls=[];
@@ -2275,7 +2181,7 @@ check('real-time bar', async () => {
     expect(await page.evaluate(()=>{let t=S.tactical,b=document.querySelector('#rtArmyCards button'),u=rtArmyMembers(t).find(u=>String(u.id)===b.dataset.unit);return rtSelection(t).size===1&&rtSelection(t).has(u.id)&&b.getAttribute('aria-pressed')==='true'}),'tapping a card did not select its soldier');
     await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t),u=rtArmyMembers(t)[0];st.armyTap=null;u.x=t.rt.W*.5;u.y=t.rt.H*.5;st.prev=new Map();rtPanBy(t,80,40)});
     await card.dblclick();
-    expect(await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t),u=rtArmyMembers(t)[0],cam=st.cam;return Math.abs(cam.x-u.x)<1&&Math.abs(cam.y-u.y)<1&&!st.follow}),'double-tapping card did not centre the camera');
+    expect(await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t),u=rtArmyMembers(t)[0],cam=st.cam,want=rtClampCamera(t.rt,{...cam,x:u.x,y:u.y});return Math.abs(cam.x-want.x)<1&&Math.abs(cam.y-want.y)<1&&!st.follow}),'double-tapping card did not centre the camera');
     await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t);st.banner=null;st.bannerQueue=[];rtDrawFrame(t,1);document.getElementById('rtArmyBar').scrollIntoView({block:'nearest'})});
     await saveShot(page,'rt-bar.png',problems);
     await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
@@ -2288,7 +2194,7 @@ check('real-time bar', async () => {
 check('real-time camera', async () => {
   const {ctx,page,problems}=await openGame();
   const open=async()=>page.evaluate(async()=>{
-    await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);t.rt.paused=true;renderTactical();await hm.wait(150)});
+    await hm.newCampaign(0);globalThis.hmGridBattles=false;let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);t.rt.paused=true;renderTactical();await hm.wait(150)});
   const onScreen=(sideOnly)=>page.evaluate(side=>{let t=S.tactical,el=document.getElementById('rtField'),cam=rtCamState(t).cam;return t.rt.units.filter(u=>side==null||u.side===side).every(u=>{let p=rtToScreen(u.x,u.y,cam);return p.x>=0&&p.x<=el.clientWidth&&p.y>=0&&p.y<=el.clientHeight})},sideOnly);
   await open();
   const bad=[];
@@ -2314,11 +2220,10 @@ check('real-time camera', async () => {
     rtZoomAt(t,st.s0*2/st.cam.s,200,300);for(let [dx,dy] of [[5000,5000],[-5000,-5000],[5000,-5000]]){rtPanBy(t,dx,dy);q(inField(),'the view left the field')}rtZoomAt(t,.01,200,300);rtPanBy(t,300,300);q(inField(),'the view left the field when zoomed out');
     // Wheel zooms on a computer.
     let s1=st.cam.s;el.dispatchEvent(new WheelEvent('wheel',{deltaY:-200,clientX:r.left+200,clientY:r.top+300,bubbles:true,cancelable:true}));q(st.cam.s>s1,'the wheel did not zoom');
-    // Fit shows every unit; Follow lord keeps the lord in view until a pan.
-    [...document.querySelectorAll('#rtTools button')].find(b=>b.textContent==='Fit').click();
-    let all=t.rt.units.every(u=>{let p=rtToScreen(u.x,u.y,st.cam);return p.x>=0&&p.x<=el.clientWidth&&p.y>=0&&p.y<=el.clientHeight});q(all,'Fit does not show every unit');
-    [...document.querySelectorAll('#rtTools button')].find(b=>b.textContent==='Follow lord').click();let lord=t.rt.units.find(u=>u.side===0&&u.kind==='hero');lord.x=Math.min(t.rt.W-30,lord.x+15);rtDrawFrame(t,1);
-    q(st.follow&&Math.abs(st.cam.x-lord.x)<1e-6||Math.abs(st.cam.x-rtClampCamera(t.rt,{...st.cam,x:lord.x}).x)<1e-6,'Follow lord does not keep the lord in view');rtPanBy(t,30,0);q(!st.follow,'a pan did not stop following');
+    // Whole field shows every unit; Follow keeps to the fight until a pan (the check of the battle screen goes further).
+    document.getElementById('rtMenuButton').click();[...document.querySelectorAll('#rtMenu button')].find(b=>b.textContent==='Whole field').click();
+    let all=t.rt.units.every(u=>{let p=rtToScreen(u.x,u.y,st.cam);return p.x>=0&&p.x<=el.clientWidth&&p.y>=0&&p.y<=el.clientHeight});q(all,'Whole field does not show every unit');q(document.getElementById('rtMenu').hidden,'the menu stayed open over the field');
+    document.getElementById('rtFollow').click();q(st.follow,'Follow does not follow');rtPanBy(t,30,0);q(!st.follow,'a pan did not stop following');
     // The minimap moves the view.
     rtZoomAt(t,st.s0*2/st.cam.s,200,300);let m=rtMiniRect(t.rt);ev('pointerdown',1,m.x+m.w*.1,m.y+m.h*.5);ev('pointerup',1,m.x+m.w*.1,m.y+m.h*.5);q(st.cam.x<t.rt.W*.4,'tapping the minimap did not move the view');
     rtFieldTap=real;return bad});
@@ -2331,11 +2236,11 @@ check('real-time camera', async () => {
 // ---------- Backlog #18, ticket 14. Select and command ----------
 check('real-time commands', async () => {
   const {ctx,page,problems}=await openGame();
-  await page.evaluate(async()=>{localStorage.setItem('hm-battle-speed','1');localStorage.setItem('hm-rt-speed-v2','2');await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);rtSetSpeed(0);renderTactical();await hm.wait(150);rtCameraFit()});
+  await page.evaluate(async()=>{localStorage.setItem('hm-battle-speed','1');localStorage.setItem('hm-rt-speed-v2','2');await hm.newCampaign(0);globalThis.hmGridBattles=false;let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(150);let t=S.tactical;rtPreview(t);rtSetSpeed(0);renderTactical();await hm.wait(150);rtCameraFit()});
   const res=await page.evaluate(async()=>{
     const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};let t=S.tactical,w=t.rt,el=document.getElementById('rtField'),r=el.getBoundingClientRect(),st=rtCamState(t);
     const ev=(type,id,x,y,o={})=>el.dispatchEvent(new PointerEvent(type,{pointerId:id,clientX:r.left+x,clientY:r.top+y,bubbles:true,isPrimary:id===1,pointerType:'touch',...o}));
-    const tap=(x,y,o)=>{ev('pointerdown',1,x,y,o);ev('pointerup',1,x,y,o)},at=u=>rtScreenOf(t,u),btn=label=>[...document.querySelectorAll('#rtTools button')].find(b=>b.textContent===label||b.getAttribute('aria-label')===label);
+    const tap=(x,y,o)=>{ev('pointerdown',1,x,y,o);ev('pointerup',1,x,y,o)},at=u=>rtScreenOf(t,u),btn=label=>[...document.querySelectorAll('#rtTools button,#rtClock button')].find(b=>b.textContent===label||b.getAttribute('aria-label')===label);
     const mine=w.units.filter(u=>u.side===0&&u.kind==='soldier'),lord=w.units.find(u=>u.side===0&&u.kind==='hero'),foe=w.units.find(u=>u.side===1);
     q(w.speed===2,'the battle did not start at the stored 2x speed');
     // Tap one soldier, a little off his feet: he alone is selected.
@@ -2348,7 +2253,7 @@ check('real-time commands', async () => {
     btn('Select all').click();q(rtSelection(t).size===mine.length+1,'Select all did not take the whole army');
     btn('Select type').click();let types=new Set([...rtSelection(t)].map(id=>w.units.find(u=>u.id===id).type));q(rtSelection(t).size>=1&&types.size>=1&&[...rtSelection(t)].every(id=>w.units.find(u=>u.id===id).kind==='soldier'),'Select type did not pick one kind of soldier');
     btn('Deselect').click();q(rtSelection(t).size===0,'Deselect did not clear');
-    rtSelect(t,[mine[0].id]);btn('Hold').click();q(mine[0].order?.kind==='hold','Hold did not hold');
+    rtSelect(t,[mine[0].id]);q(!btn('Hold'),'the Hold button is back');
     // Double-tap a soldier: every soldier of his type on screen.
     let same=mine.filter(u=>u.type===mine[0].type);rtSelect(t,[]);p=at(mine[0]);tap(p.x,p.y);tap(p.x,p.y);q(rtSelection(t).size===same.length,'double-tap did not select his type');
     // Box: press Box, drag across the army.
@@ -2361,8 +2266,8 @@ check('real-time commands', async () => {
     // An empty tap with nothing selected does nothing; a tap on empty ground with a selection never selects an enemy.
     rtSelect(t,[foe.id].filter(()=>false));tap(10,10);q(rtSelection(t).size===0,'an empty tap selected something');
     // Pause, 1x, 2x.
-    btn('1x').click();q(!w.paused&&w.speed===1&&localStorage.getItem('hm-rt-speed-v2')==='1','1x did not set the speed');q(!st.marks.some(m=>m.paused),'flags kept waiting after the battle went on');
-    btn('2x').click();q(w.speed===2,'2x did not set the speed');let tick=w.tick;await hm.wait(400);q(w.tick>tick,'the battle did not run at 2x');
+    btn('1×').click();q(!w.paused&&w.speed===1&&localStorage.getItem('hm-rt-speed-v2')==='1','1x did not set the speed');q(!st.marks.some(m=>m.paused),'flags kept waiting after the battle went on');
+    btn('2×').click();q(w.speed===2,'2x did not set the speed');let tick=w.tick;await hm.wait(400);q(w.tick>tick,'the battle did not run at 2x');
     btn('Pause').click();q(w.paused,'Pause did not pause');tick=w.tick;await hm.wait(300);q(w.tick===tick,'the battle ran while paused');
     // The ordered soldier reaches and fights his target.
     rtOrder(w,[a.id],{kind:'attack',targetId:foe.id});let d0=Math.hypot(a.x-foe.x,a.y-foe.y);w.paused=false;rtRun(w,60,t);w.paused=true;q(a.state==='dead'||a.targetId===foe.id&&(Math.hypot(a.x-foe.x,a.y-foe.y)<d0-1||foe.hp<foe.maxHp),'the ordered soldier did not go for his target');
@@ -2379,7 +2284,7 @@ check('real-time speed controls', async()=>{
   const initial=await openGame(null,{classic:false,mobile:ms});
   try{
     const state=await initial.page.evaluate(async()=>{
-      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');localStorage.setItem('hm-battle-speed','4');localStorage.setItem('hm-rt-speed','2');localStorage.removeItem('hm-rt-speed-v2');
+      await hm.newCampaign(0);globalThis.hmGridBattles=false;localStorage.setItem('hm-battle-speed','4');localStorage.setItem('hm-rt-speed','2');localStorage.removeItem('hm-rt-speed-v2');
       let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);a.mp=5;sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(200);
       return {hidden:document.getElementById('rtClock').hidden,deploy:rtDeploying(S.tactical),speed:S.tactical.rt.speed};
     });
@@ -2399,15 +2304,15 @@ check('real-time speed controls', async()=>{
       const ready=await page.evaluate(async()=>{await hm.wait(250);let t=S.tactical;if(!document.getElementById('tactical').open)renderTactical();await hm.wait(200);let w=t.rt,f=document.getElementById('rtField').getBoundingClientRect();return {paused:w.paused,tick:w.tick,buttons:[...document.querySelectorAll('#rtClock button')].map(b=>{let r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return {w:r.width,h:r.height,left:r.left,right:r.right,top:r.top,bottom:r.bottom,hit:b===hit||b.contains(hit)}}),field:{top:f.top,bottom:f.bottom,left:f.left,right:f.right},mini:(()=>{let m=rtMiniRect(w);return {left:f.left+m.x,right:f.left+m.x+m.w,top:f.top+m.y,bottom:f.top+m.y+m.h}})()}});
       q(ready.paused&&ready.tick===startTick,'reload changed paused battle');q(ready.buttons.length===5&&ready.buttons.every(b=>b.w>=44&&b.h>=44&&b.hit&&b.left>=ready.field.left&&b.right<=ready.field.right&&b.top>=ready.field.top&&b.bottom<=ready.field.bottom&&(b.right<=ready.mini.left||b.left>=ready.mini.right||b.bottom<=ready.mini.top||b.top>=ready.mini.bottom)),'speed controls clipped, obscured or too small at '+size.width+': '+JSON.stringify(ready));
       // The observer never changes simulation data: it merely halts the UI at the fixed tick boundary.
-      await page.evaluate(({startTick,speed})=>{let w=S.tactical.rt,original=rtStep,target=startTick+24;window.__rateProof=null;let began=0;const set=rtSetSpeed;rtSetSpeed=function(n){if(n===speed)began=performance.now();return set(n)};let frames=0,lastFrame=0,counts=[],crossed=0,missed=0,refreshed=new Set();const ability=rtAbilityRefresh;rtAbilityRefresh=function(...args){if(args[0]?.rt===w)refreshed.add(w.tick);return ability(...args)};const draw=rtDrawFrame;rtDrawFrame=function(...args){if(began&&w.tick<target){counts.push(w.tick-lastFrame);if(Math.floor(w.tick/5)>Math.floor(lastFrame/5)){if(w.tick%5!==0)crossed++;if(!refreshed.has(w.tick))missed++}lastFrame=w.tick;frames++}return draw(...args)};lastFrame=w.tick;
-        rtStep=function(...args){let out=original(...args);if(args[0]===w&&w.tick===target){let elapsed=performance.now()-began;w.paused=true;rtToolsRefresh(S.tactical);let {paused,speed,speedSet,speedScale,...world}=w;window.__rateProof={elapsed,frames,counts,crossed,missed,world:JSON.stringify(world),tick:w.tick,events:w.events.filter(e=>e.tick>startTick&&e.kind==='hit').length,outcome:rtOutcome(w)}}return out};
+      await page.evaluate(({startTick,speed})=>{let w=S.tactical.rt,original=rtStep,target=startTick+24;window.__rateProof=null;let began=0;const set=rtSetSpeed;rtSetSpeed=function(n){if(n===speed)began=performance.now();return set(n)};let frames=0,lastFrame=0,counts=[];const draw=rtDrawFrame;rtDrawFrame=function(...args){if(began&&w.tick<target){counts.push(w.tick-lastFrame);lastFrame=w.tick;frames++}return draw(...args)};lastFrame=w.tick;
+        rtStep=function(...args){let out=original(...args);if(args[0]===w&&w.tick===target){let elapsed=performance.now()-began;w.paused=true;rtToolsRefresh(S.tactical);let {paused,speed,speedSet,speedScale,...world}=w;window.__rateProof={elapsed,frames,counts,world:JSON.stringify(world),tick:w.tick,events:w.events.filter(e=>e.tick>startTick&&e.kind==='hit').length,outcome:rtOutcome(w)}}return out};
       },{startTick,speed});
       await page.locator('#rtClock [data-speed="'+speed+'"]').tap();if(speed===3)await page.evaluate(()=>{/* Three late frames: a single one lands exactly on a milestone one time in five. */let left=3;const late=()=>{const until=performance.now()+165;while(performance.now()<until){}if(--left)requestAnimationFrame(()=>requestAnimationFrame(late))};late()});await page.waitForFunction(()=>window.__rateProof!==null,null,{timeout:60000});
       const r=await page.evaluate(()=>window.__rateProof),digest=createHash('sha256').update(r.world).digest('hex');if(reference)q(reference===digest,'different world at equal simulated tick for '+speed+'x');else reference=digest;
       const theoretical=24/(.7*2*speed/0.1)*1000;
-      q(r.elapsed>=theoretical*.75,'speed ran faster than intended: '+speed+'x '+r.elapsed+'ms');q(Math.max(...r.counts)<=11,'more than 11 ticks per frame');q(r.events>0,'fixture did not exercise actual combat');q(r.missed===0,'a cooldown refresh milestone was skipped');if(speed===3)q(r.crossed>0,'3x delayed-frame fixture failed to cross a cooldown milestone without landing on it');
+      q(r.elapsed>=theoretical*.75,'speed ran faster than intended: '+speed+'x '+r.elapsed+'ms');q(Math.max(...r.counts)<=11,'more than 11 ticks per frame');q(r.events>0,'fixture did not exercise actual combat');
       const status=await page.evaluate(()=>({speed:S.tactical.rt.speed,paused:S.tactical.rt.paused,grid:localStorage.getItem('hm-battle-speed'),pressed:document.querySelector('#rtClock [aria-pressed="true"]')?.dataset.speed,device:localStorage.getItem('hm-rt-speed-v2')}));q(status.speed===speed&&status.paused&&status.grid==='4'&&Number(status.pressed)===speed&&Number(status.device)===speed,'bad speed selection, pause indication or grid preference');
-      observations.push({speed,ms:Math.round(r.elapsed),ideal:Math.round(theoretical),ticks:24,max:Math.max(...r.counts),crossed:r.crossed,missed:r.missed,fps:Math.round(r.frames/r.elapsed*1000),hits:r.events,digest});console.log("    "+JSON.stringify(observations.at(-1)));
+      observations.push({speed,ms:Math.round(r.elapsed),ideal:Math.round(theoretical),ticks:24,max:Math.max(...r.counts),fps:Math.round(r.frames/r.elapsed*1000),hits:r.events,digest});console.log("    "+JSON.stringify(observations.at(-1)));
       if(speed===3){await saveShot(page,'rt-speed-controls-390.png',problems);await page.evaluate(()=>{save()});await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof S==='object'&&S?.tactical?.rt);const state=await page.evaluate(()=>({paused:S.tactical.rt.paused,speed:S.tactical.rt.speed,tick:S.tactical.rt.tick}));q(state.paused&&state.speed===3&&state.tick===startTick+24,'speed/reload failed');await page.locator('#rtPauseBig').tap();await page.waitForFunction(t=>S.tactical.rt.tick>t,startTick+24);await page.locator('#rtPauseBig').tap();q(await page.evaluate(()=>S.tactical.rt.paused&&S.tactical.rt.speed===3),'resume changed speed or pause failed')}
       q(!problems.length,problems.join(' | '));
     }finally{await ctx.close()}
@@ -2660,168 +2565,6 @@ check('regiments add up', async () => {
   return '20 seasons, helper operations and exact save/reload';
 });
 
-// ---------- Backlog #16, ticket 14. Battle plans: plan presets, regiment jobs and the steward's plan ----------
-check('battle plans: steward and plan data', async () => {
-  const { ctx, page, problems } = await openGame();
-  const res = await page.evaluate(async () => {
-    await hm.newCampaign(0);
-    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), bad = [];
-    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
-    if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
-    A.mp = 5; hm.fixtureRoster(A, [80, 45, 35, 0, 0, 40, 0]); hm.fixtureRoster(S.p[target], [40, 45, 35, 0, 0, 40, 0]); sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
-    let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
-    if (!t.playerPlan) return { bad: ['a new battle has no plan'] };
-    let mine = bpPlanUnits(t);
-    for (let u of mine) {
-      let j = t.playerPlan.jobs[u.id];
-      if (!j || !bpJobFits(regimentJobInfo(j.job), u)) bad.push('soldier ' + u.id + ' has no fitting job');
-      if (!FALLBACK_RULES.some(r => r.id === t.playerPlan.fallback[u.id])) bad.push('soldier ' + u.id + ' has no fallback rule');
-    }
-    if (BATTLE_PLANS.some(p => p.text.length >= 60)) bad.push('a plan text is 60 characters or longer');
-    const copy = () => JSON.parse(JSON.stringify(t));
-    const types = (c, side, list) => c.units.filter(u => u.side === side && !u.hero).forEach((u, k) => { u.type = list[k % list.length] });
-    const want = (name, c, id) => { let a = stewardPlan(c), b = stewardPlan(c); if (a.planId !== id) bad.push(name + ': steward picked ' + a.planId + ', expected ' + id); if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(name + ': steward plan is not the same twice') };
-    let c = copy(); c.defensive = true; c.mission = { kind: 'standard', points: [] }; want('defensive battle', c, 'hold');
-    c = copy(); c.field = true; c.mission = { kind: 'standard', points: [] }; types(c, 0, [0, 1]); types(c, 1, [0, 1]); want('field battle', c, 'advance');
-    c = copy(); c.castle = 3; c.mission = { kind: 'keep', points: [] }; want('castle assault', c, 'hold');
-    c = copy(); c.mission = { kind: 'standard', points: [] }; types(c, 0, [3, 0, 1]); types(c, 1, [0]); c.units.filter(u => u.side === 1).forEach(u => { u.n = 1 }); want('army with cavalry', c, 'flank');
-    let cav = stewardPlan(c); if (bpPlanUnits(c).some(u => u.type === 3 && cav.jobs[u.id].job !== 'flank')) bad.push('flank plan: cavalry should sweep a flank');
-    c = copy(); c.mission = { kind: 'standard', points: [] }; types(c, 0, [0, 2, 1]); types(c, 1, [3, 0]); want('army without cavalry', c, 'screen');
-    let sc = stewardPlan(c); if (!bpPlanUnits(c).some(u => u.type === 1 && sc.jobs[u.id].job === 'guardUnit')) bad.push('screen plan: no spearmen guard the archers');
-    c = copy(); let spot = allBattleCells(c).find(p => scenarioPassable(c, p.x, p.y) && !c.units.some(u => u.n > 0 && u.x === p.x && u.y === p.y));
-    c.mission = { kind: 'hold', points: [spot], held: 0, limit: 5, claimed: [] }; types(c, 0, [0, 1]); want('hold mission', c, 'hold');
-    let hp = stewardPlan(c); if (!Object.values(hp.jobs).some(j => j.job === 'hold' && j.target?.x === spot.x && j.target?.y === spot.y)) bad.push('hold mission: no soldier holds the marked point');
-    // validatePlayerPlan: a destroyed regiment loses its job; a target that can't be stood on is repaired.
-    c = copy(); c.playerPlan = stewardPlan(c); let melee = bpPlanUnits(c).filter(u => BP_MELEE.includes(u.type));
-    if (melee.length >= 2) {
-      let [gone, moved] = melee; let bad1 = allBattleCells(c).find(p => !scenarioPassable(c, p.x, p.y)) || { x: -3, y: -3 };
-      c.playerPlan.jobs[moved.id] = { job: 'take', target: { x: bad1.x, y: bad1.y }, round: null, byHand: true };
-      gone.n = 0; validatePlayerPlan(c);
-      if (c.playerPlan.jobs[gone.id]) bad.push('a destroyed soldier kept its job');
-      let j = c.playerPlan.jobs[moved.id]; if (!j || (j.target && !bpTileOk(c, j.target))) bad.push('a target on water, a wall or off the map was kept');
-      if (j?.job !== 'take') bad.push('a job set by hand should wait for a new target, not be replaced');
-      let steward = melee[2]; if (steward) { c.playerPlan.jobs[steward.id] = { job: 'take', target: { x: bad1.x, y: bad1.y }, round: null, byHand: false }; validatePlayerPlan(c); if (c.playerPlan.jobs[steward.id].job === 'take') bad.push('a steward job with a bad target should go back to the plan default') }
-    } else bad.push('not enough melee soldiers for the repair test');
-    // The plan is saved with the battle: change it, save, and the reload must bring back the same plan.
-    t.playerPlan.planId = 'storm'; let first = mine.find(u => BP_MELEE.includes(u.type)); if (first) t.playerPlan.jobs[first.id] = { job: 'reserve', target: null, round: 4, byHand: true };
-    validatePlayerPlan(t); save();
-    return { bad, plan: JSON.stringify(t.playerPlan) };
-  });
-  if (res.plan) {
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
-    const after = await page.evaluate(() => S.tactical?.playerPlan ? JSON.stringify(S.tactical.playerPlan) : null);
-    if (after !== res.plan) res.bad.push('the plan changed after a reload during deployment');
-  }
-  await ctx.close();
-  expect(!problems.length, problems.join(' | '));
-  expect(!res.bad.length, res.bad.join(' | '));
-});
-
-// ---------- Backlog #16, ticket 15. Battle plans: the plan screen during deployment ----------
-check('battle plans: plan screen', async () => {
-  const { ctx, page, problems } = await openGame();
-  const res = await page.evaluate(async () => {
-    await hm.newCampaign(0);
-    let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), bad = [];
-    let target = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL);
-    if (target === undefined) return { bad: ['no unclaimed neighbour to attack'] };
-    hm.setTypeWeight(A,0,Math.max(forceTypeWeights(A)[0],60));hm.setTypeWeight(A,1,Math.max(forceTypeWeights(A)[1],60));
-    A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); await hm.wait(700);
-    let t = S.tactical; if (!t) return { bad: ['battle did not start'] };
-    renderTactical(); await hm.wait(100);
-    const panel = () => document.getElementById('battlePlanPanel');
-    const chip = text => [...panel().querySelectorAll('button')].find(b => b.textContent.trim() === text);
-    if (!panel() || panel().hidden) return { bad: ['the plan panel is not shown during deployment'] };
-    for (const p of BATTLE_PLANS) { let b = chip(p.name); if (!b) { bad.push('no chip for ' + p.name); continue } b.click(); await hm.wait(30); if (t.playerPlan.planId !== p.id) bad.push('picking ' + p.name + ' did not set the plan') }
-    let melee = bpPlanUnits(t).filter(u => [0, 1, 5, 6].includes(u.type));
-    if (melee.length < 3) return { bad: bad.concat(['need 3 melee soldiers, have ' + melee.length]) };
-    let [a, b, c] = melee;
-    // A 'take' job with a square as its target.
-    selectedUnit = a.id; renderTactical(); chip('Take this ground')?.click(); await hm.wait(30);
-    if (t.playerPlan.jobs[a.id]?.job !== 'take') bad.push('the take job was not set');
-    if (bpTargetMode?.unitId !== a.id) bad.push('choosing a take job did not ask for a target');
-    let spot = allBattleCells(t).find(p => bpTileOk(t, p) && !t.zones[0].includes(p.x + ',' + p.y)) || allBattleCells(t).find(p => bpTileOk(t, p));
-    await battleTap(spot.x, spot.y); await hm.wait(30);
-    let ja = t.playerPlan.jobs[a.id]; if (ja?.target?.x !== spot.x || ja?.target?.y !== spot.y) bad.push('tapping a square did not set the take target');
-    // A 'guard a regiment' job with another regiment as its target.
-    selectedUnit = b.id; renderTactical(); chip('Guard a soldier')?.click(); await hm.wait(30);
-    await battleTap(c.x, c.y); await hm.wait(30);
-    if (t.playerPlan.jobs[b.id]?.target?.id !== c.id) bad.push('tapping a soldier did not set the guard target');
-    if (bpTargetMode) bad.push('target mode stayed on after a target was set');
-    // Jobs set by hand survive a change of plan; the map shows arrows and letters.
-    chip('Hold the line')?.click(); await hm.wait(30);
-    if (t.playerPlan.jobs[a.id]?.job !== 'take' || t.playerPlan.jobs[b.id]?.job !== 'guardUnit') bad.push('a new plan replaced jobs set by hand');
-    let overlay = document.querySelector('#battleGrid .planOverlay');
-    if (!overlay) bad.push('no plan overlay on the map');
-    else { if (overlay.querySelectorAll('line.planArrow').length < 2) bad.push('fewer than 2 arrows on the map'); if (overlay.querySelectorAll('.planBadge').length !== bpPlanUnits(t).filter(u => u.x >= 0).length) bad.push('not every soldier has a job letter') }
-    if (document.getElementById('battleGrid').children[0] !== tacticalTile(0, 0) || !tacticalTile(0, 0)?.classList.contains('tile')) bad.push('the overlay disturbed the grid squares');
-    // The steward's plan resets everything; then set the two jobs again for the reload test.
-    let steward = [...panel().querySelectorAll('button')].find(x => x.classList.contains('planSteward')); steward?.click(); await hm.wait(30);
-    if (Object.values(t.playerPlan.jobs).some(j => j.byHand)) bad.push("the steward's plan did not reset jobs set by hand");
-    bpSetJob(a.id, 'take'); await battleTap(spot.x, spot.y); bpSetJob(b.id, 'guardUnit'); await battleTap(c.x, c.y); await hm.wait(30);
-    // A battle without planVersion shows no plan screen.
-    let keep = t.planVersion; delete t.planVersion; renderTactical(); await hm.wait(30);
-    if (!panel().hidden || document.querySelector('#battleGrid .planOverlay')) bad.push('an old battle shows the plan screen');
-    t.planVersion = keep; renderTactical(); save();
-    return { bad, plan: JSON.stringify(t.playerPlan) };
-  });
-  if (res.plan) {
-    await page.reload({ waitUntil: 'load' });
-    await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
-    const after = await page.evaluate(async () => { if (!S.tactical) return null; renderTactical(); await new Promise(r => setTimeout(r, 100)); return { plan: JSON.stringify(S.tactical.playerPlan), arrows: document.querySelectorAll('#battleGrid .planOverlay line.planArrow').length, shown: !document.getElementById('battlePlanPanel').hidden } });
-    if (!after) res.bad.push('the battle was gone after a reload');
-    else { if (after.plan !== res.plan) res.bad.push('the plan changed after a reload'); if (after.arrows < 2) res.bad.push('the arrows were gone after a reload'); if (!after.shown) res.bad.push('the plan panel was gone after a reload') }
-  }
-  await ctx.close();
-  expect(!problems.length, problems.join(' | '));
-  expect(!res.bad.length, res.bad.join(' | '));
-});
-
-// ---------- Backlog #16, ticket 16. The enemy's battle AI must not change while the planner learns to plan for either side ----------
-// AI_BASELINE_RECORDER plays 12 set battles (raids on brigands, defences and a castle assault) with the player standing still,
-// and records every move, strike and end-of-round position. tests/fixtures/battle-ai-baseline.json holds the record made before
-// the planner was changed. To make a new record on purpose (only when combat rules change on purpose): RECORD_AI_BASELINE=1 ONLY='enemy AI unchanged' npm run check
-const AI_BASELINE_RECORDER = `(async () => {
-  // Plays 12 set battles with the player standing still and records every move, strike, rally and brace each round.
-  const real = { move: animateBattleMove, strike: animateBattleStrike, motion: battleMotionAvailable, delay: battleDelay };
-  let log = null, t0 = Date.now();
-  animateBattleMove = async (t, u, x, y) => { let r = await real.move(t, u, x, y); log?.push('r' + t.round + ' ' + u.id + ' move ' + x + ',' + y); return r };
-  animateBattleStrike = async (t, u, v) => { log?.push('r' + t.round + ' ' + u.id + ' hits ' + v.id); return real.strike(t, u, v) };
-  battleMotionAvailable = () => false; battleDelay = () => Promise.resolve();
-  const setups = [
-    [0, 'raid', 15, 146], [0, 'raid', 17, 146], [0, 'raid', 17, 117], [0, 'raid', 18, 87], [0, 'raid', 18, 138],
-    [11, 'raid', 17, 172], [13, 'raid', 18, 214], [14, 'raid', 18, 216], [14, 'raid', 15, 215],
-    [0, 'defend', 0, 1], [11, 'defend', 0, 2], [0, 'assault', 0, 0]
-  ];
-  const battles = [];
-  let house = null, base = null;
-  try {
-    for (const [h, kind, armyId, target] of setups) {
-      if (house !== h) { await hm.newCampaign(h); house = h; base = JSON.stringify(S); }
-      S = JSON.parse(base); S.tactical = null;
-      let A = S.armies.find(a => a.owner === 0 && (kind === 'raid' ? a.id === armyId : a.commander)), name = h + ' ' + kind + ' ' + target;
-      if (kind === 'raid') { A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(target); }
-      else {
-        let rivals = S.armies.filter(a => a.owner > 0 && a.owner !== NEUTRAL && forceWeight(a) >= 40 && !protectedHouse(a.owner));
-        if (kind === 'defend') { let B = rivals.find(a => a.id === target); B.loc = neighbors(A.loc).find(i => S.p[i].owner !== 0) ?? neighbors(A.loc)[0]; S.defenseQueue = [{ target: A.loc, armyId: B.id }]; resolveDefense('fight'); }
-        else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp); }
-      }
-      let t = S.tactical;
-      if (!t) { battles.push({ name, error: 'no battle' }); continue }
-      t.planMode = 'manual'; // the player stands still; their officers act as they always have
-      renderTactical();
-      log = [];
-      const snap = () => log.push('end r' + t.round + ' ' + t.units.map(u => u.id + ':' + u.x + ',' + u.y + ':' + u.n + (u.routed ? 'R' : '') + (u.braced ? 'B' : '')).join(' '));
-      let guard = 0;
-      while (S.tactical === t && t.round <= 15 && guard++ < 40) { let r = t.round, d = t.deploying; await enemyTurn(); if (S.tactical === t && !d && t.round === r) { log.push('stuck at round ' + r); break } if (S.tactical === t) snap(); }
-      battles.push({ name, units: [0, 1].map(s => t.units.filter(u => u.side === s).length), rounds: t.round, ended: S.tactical !== t, log });
-      log = null; S.tactical = null; try { closeDialog('tactical') } catch (e) {}
-    }
-  } finally { animateBattleMove = real.move; animateBattleStrike = real.strike; battleMotionAvailable = real.motion; battleDelay = real.delay; }
-  return { battles, ms: Date.now() - t0 };
-})()`;
-const AI_BASELINE_FILE = path.join(root, 'tests', 'fixtures', 'battle-ai-baseline.json');
 check('enemy AI unchanged', async () => {
   const { ctx, page, problems } = await openGame();
   // It was taken when every troop's most was 100 health and shots were weaker, so that table is put back here: only the rule itself is compared.
@@ -2877,59 +2620,6 @@ check('enemy AI unchanged', async () => {
   return want.length + ' battles, ' + want.reduce((s, b) => s + b.log.length, 0) + ' lines match, ' + Math.round(rec.ms / 1000) + 's';
 });
 
-// ---------- Backlog #16, ticket 17. Battle plans: the player's plan sets each regiment's role for the planner ----------
-check('battle plans: plan roles', async () => {
-  const { ctx, page, problems } = await openGame();
-  const bad = await page.evaluate(async () => {
-    let bad = [];
-    await hm.newCampaign(0);
-    let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); await hm.wait(300);
-    let t = S.tactical; if (!t || !t.playerPlan) return ['plan battle did not start'];
-    beginEngagement();
-    let mine = bpPlanUnits(t), melee = mine.filter(u => BP_MELEE.includes(u.type) && u.type !== 3);
-    // This army may bring fewer than three melee regiments; for this test, make the others swordsmen.
-    for (let u of mine) if (melee.length < 3 && !melee.includes(u)) { u.type = 0; melee.push(u) }
-    if (melee.length < 3) return ['not enough regiments: ' + mine.length];
-    let [taker, waiter, faller] = melee, pl = t.playerPlan;
-    let spot = allBattleCells(t).find(p => scenarioPassable(t, p.x, p.y) && !t.units.some(u => u.n > 0 && u.x === p.x && u.y === p.y) && dist(p, taker) >= 3);
-    pl.jobs[taker.id] = { job: 'take', target: { x: spot.x, y: spot.y }, round: null, byHand: true };
-    pl.jobs[waiter.id] = { job: 'reserve', target: null, round: 3, byHand: true };
-    // A 'take' job is the planner's assault role, with that square as its goal.
-    t.round = 2; let plan = playerTeamPlan(t), r = plan.roles[taker.id];
-    if (r?.role !== 'assault' || r.goal?.x !== spot.x || r.goal?.y !== spot.y) bad.push('take job gave ' + JSON.stringify(r));
-    // A reserve until round 3 waits in round 2, stays where it is, then takes its plan's default job.
-    let w = plan.roles[waiter.id];
-    if (w?.role !== 'reserve' || !w.wait) bad.push('reserve in round 2 gave ' + JSON.stringify(w));
-    if (!alive(t).some(v => v.side === 1 && dist(v, waiter) <= 1)) { let a = tacticalChooseAction(t, waiter, plan); if (!a || a.x !== waiter.x || a.y !== waiter.y || a.targetId) bad.push('a waiting reserve moved or attacked: ' + JSON.stringify(a)) }
-    t.round = 3; plan = playerTeamPlan(t);
-    let want = bpJobRole(t, waiter, bpReserveJob(t, battlePlanInfo(pl.planId), waiter)).role;
-    if (plan.roles[waiter.id]?.role !== want || plan.roles[waiter.id]?.wait) bad.push('reserve in round 3 gave ' + JSON.stringify(plan.roles[waiter.id]) + ', expected ' + want);
-    // Fallback rules: at 40% health, 'half' pulls back once (with one log line) and 'last' never does.
-    let keep = faller.n; faller.n = Math.floor(faller.max * .4); pl.fallback[faller.id] = 'half';
-    let lines = t.log.length; plan = playerTeamPlan(t); playerTeamPlan(t);
-    let f = plan.roles[faller.id];
-    if (f?.role !== 'fallback') bad.push('a soldier at 40% with rule half gave ' + JSON.stringify(f));
-    else if (!f.goal || !scenarioPassable(t, f.goal.x, f.goal.y)) bad.push('fallback has no square to pull back to');
-    let said = t.log.slice(lines).filter(l => l.includes('pull back, as ordered'));
-    if (said.length !== 1 || !said[0].startsWith(unitNames[faller.type])) bad.push('fallback log lines: ' + JSON.stringify(said));
-    if (f?.role === 'fallback' && [...reachable(t, faller).keys()].length > 1) { let a = tacticalChooseAction(t, faller, plan); if (a?.targetId) bad.push('a soldier pulling back chose to attack while it could move') }
-    pl.fallback[faller.id] = 'last'; plan = playerTeamPlan(t);
-    if (plan.roles[faller.id]?.role === 'fallback') bad.push('rule last should never pull back');
-    pl.fallback[faller.id] = 'broken'; faller.n = keep; faller.resolve = 20; plan = playerTeamPlan(t);
-    if (plan.roles[faller.id]?.role !== 'fallback') bad.push('rule broken should pull back a shaken soldier');
-    // The lord commands, and every regiment of the player's has a role.
-    let lord = bpPlanLord(t); if (lord && plan.roles[lord.id]?.role !== 'command') bad.push('the lord should have the command role');
-    for (let u of alive(t).filter(u => u.side === 0)) if (!plan.roles[u.id]) bad.push(u.id + ' has no role');
-    if (tacticalRoleNames.fallback !== 'Pull back') bad.push('tacticalRoleNames has no fallback');
-    S.tactical = null; closeDialog('tactical');
-    return bad;
-  });
-  await ctx.close();
-  expect(!problems.length, problems.join(' | '));
-  expect(!bad.length, bad.join(' | '));
-  return 'take, reserve, fallback and command roles';
-});
-
 // ---------- Backlog #16, ticket 18. Battle plans: your army acts on its own, by the plan ----------
 check('battle plans: your army acts on its own', async () => {
   const { ctx, page, problems } = await openGame();
@@ -2954,7 +2644,7 @@ check('battle plans: your army acts on its own', async () => {
           else { let rp = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); A.loc = neighbors(rp)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(rp) }
         }
         let t = S.tactical; if (!t) { bad.push(current + ': no battle'); continue }
-        if (!bpPlanBattle(t) || !t.playerPlan) { bad.push(current + ': not a plan battle'); continue }
+        if (!bpPlanBattle(t)) { bad.push(current + ': not a plan battle'); continue }
         renderTactical(); let rounds = 0;
         while (S.tactical === t && rounds < 30) {
           rounds++; await bpAutoRound();
@@ -3095,7 +2785,7 @@ check('battle plans: key moments', async () => {
     // 1. Every text stays under 70 characters, even filled with long names.
     const long = { u: 'Veteran Crossbowmen', lord: 'Sir Aldric Ironhand', foe: 'Lady Morwen Blackbriar', v: 'Veteran Crossbowmen', place: 'the high ground', plan: 'Hold the centre and strike the flank' };
     let texts = [];
-    for (let [k, v] of Object.entries(BP_MOMENT_TEXT)) { let fill = k === 'orders' ? { ...long, plan: BATTLE_PLANS.map(p => p.name).sort((a, b) => b.length - a.length)[0] } : long; for (let x of Array.isArray(v) ? v : Object.values(v)) texts.push([x, fill]) }
+    for (let v of Object.values(BP_MOMENT_TEXT)) for (let x of Array.isArray(v) ? v : Object.values(v)) texts.push([x, long]);
     for (let [x, fill] of texts) { let f = bpFill(x, fill); if (f.length >= 70) bad.push('text too long (' + f.length + '): ' + f); if (/\{\w+\}/.test(f)) bad.push('text left a blank: ' + f) }
     log.push(texts.length + ' texts');
     // 2. Each banner, in a set-up battle, with every moment on.
@@ -3115,7 +2805,6 @@ check('battle plans: key moments', async () => {
       expect('firstEnemy', () => { foes[0].n = 0 });
       expect('enemyCommander', () => { t.units.find(u => u.id === t.bpMoments.cmd).n = 0 });
       expect('enemyReserve', () => { t.units.find(u => u.side === 1 && u.n > 0).reserveArrivedRound = t.round });
-      expect('yourReserve', () => { t.playerPlan.jobs[mine[2].id] = { ...t.playerPlan.jobs[mine[2].id], job: 'reserve', round: t.round } });
       expect('objectiveOurs', () => { t.objectives = t.objectives || {}; t.objectives['9,9'] = 0 });
       expect('objectiveTheirs', () => { t.objectives['9,9'] = 1 });
       expect('lordDown', () => { lord.n = 0 });
@@ -3176,9 +2865,7 @@ check('battle plans: key moments', async () => {
       if (shown) bad.push('Skip showed ' + shown + ' banner(s)');
       if (t.bpMoments?.queue?.length) bad.push('Skip left banners waiting');
       if (!t.log.some(l => l === bpFill(BP_MOMENT_TEXT.lordHalf[1], { lord: lord.hero }))) bad.push('Skip did not log the wounded lord');
-      let lines = t.log.filter(l => Object.values(BP_MOMENT_TEXT.log).some(x => new RegExp('^' + x.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\\{|\\\}/g, '').replace(/\{\w+\}/g, '.+') + '$').test(l)));
-      if (!lines.length) bad.push('no job log lines in a whole battle');
-      return { bad, lines: lines.slice(0, 8), moments: t.bpMoments.seen, planChanges: t.log.filter(l => l.startsWith('The enemy changes')).length, rounds: t.round };
+      return { bad, moments: t.bpMoments.seen, planChanges: t.log.filter(l => l.startsWith('The enemy changes')).length, rounds: t.round };
     } finally { bpRenderMomentBanner = real }
   });
   await ctx.close();
@@ -3186,152 +2873,7 @@ check('battle plans: key moments', async () => {
   expect(!first.bad.length, first.bad.join(' | '));
   expect(!second.bad.length, second.bad.join(' | '));
   expect(!third.bad.length, third.bad.join(' | '));
-  return first.log.join(', ') + '; banners: ' + JSON.stringify(first.banner) + ', ' + JSON.stringify(second.banner) + '; skip logged ' + third.moments.length + ' moments and ' + third.lines.length + ' job lines';
-});
-check("battle plans: lord's orders", async () => {
-  const { ctx, page, problems } = await openGame();
-  const shot = name => saveShot(page, name, problems);
-  const a = await page.evaluate(async () => {
-    let bad = [], log = [];
-    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
-    const base = JSON.stringify(S); window.__t21base = base;
-    const start = () => { S = JSON.parse(base); S.tactical = null; try { closeDialog('battleResult') } catch (e) {} let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); let t = S.tactical; renderTactical(); return t };
-    log.push('Leadership now: ' + Object.values(S.heroes).filter(h => !h.officer).map(h => h.name + ' ' + heroStats(h)[4]).join(', '));
-    // 1. The budget: 2 for a starting lord, more with high Leadership, 1 with no lord of yours.
-    let t = start(), lord = bpPlanLord(t), H = S.heroes[lord.hero], extra = heroStats(H)[4] - H.stats[4];
-    const budgetAt = L => { H.stats[4] = L - extra; return bpOrderBudget(t, lord) };
-    if (bpOrderBudget(t, lord) !== 2) bad.push('a starting lord (Leadership ' + bpLordLeadership(t, lord) + ') should have 2 orders, has ' + bpOrderBudget(t, lord));
-    if (budgetAt(6) !== 2) bad.push('Leadership 6 should give 2 orders');
-    if (budgetAt(14) !== 3) bad.push('Leadership 14 should give 3 orders');
-    if (budgetAt(24) !== 4) bad.push('Leadership 24 should give 4 orders');
-    t = start(); t.units = t.units.filter(u => !(u.side === 0 && u.hero)); if (bpOrderState(t).budget !== 1) bad.push('a battle with no lord should have 1 order');
-    // 2. Each order, in a set-up battle.
-    t = start(); beginEngagement(); lord = bpPlanLord(t); let O = bpOrderState(t); O.budget = 9;
-    let mine = bpPlanUnits(t), pl = t.playerPlan;
-    if (mine.length < 3) return { bad: bad.concat(['the test battle needs 3 soldiers']), log };
-    // Send in the reserve.
-    let r = mine[0]; pl.jobs[r.id] = { job: 'reserve', target: null, round: 9, byHand: true };
-    if (playerTeamPlan(t).roles[r.id]?.role !== 'reserve') bad.push('the set-up reserve is not waiting');
-    if (!await bpOrder('reserve')) bad.push('Send in the reserve was refused');
-    if (playerTeamPlan(t).roles[r.id]?.role === 'reserve') bad.push('the reserve still waits after Send in the reserve');
-    if (!t.log.includes(lord.hero + ' sends in the reserve.')) bad.push('Send in the reserve was not logged');
-    // Rally, after the lord has acted this round.
-    let near = mine.slice().sort((a, b) => dist(a, lord) - dist(b, lord))[0];
-    if (dist(near, lord) > 3) bad.push('no soldier within 3 squares of the lord to rally');
-    near.resolve = 10; lord.acted = true; lord.moved = true;
-    if (!await bpOrder('rally')) bad.push('Rally was refused after the lord acted');
-    if (battleMorale(near) <= 10) bad.push('Rally did not lift a shaken soldier');
-    if (!lord.acted) bad.push('Rally changed whether the lord has acted');
-    if (!t.log.includes(lord.hero + ' rallies the army.')) bad.push('Rally was not logged');
-    // Change plan: jobs set by hand stay, the rest take the new plan's jobs.
-    let cur = pl.planId, other = BATTLE_PLANS.find(p => p.id !== cur && p.id === 'flank') || BATTLE_PLANS.find(p => p.id !== cur), w = mine[1];
-    pl.jobs[w.id] = { job: 'hold', target: { x: w.x, y: w.y }, round: null, byHand: true };
-    if (!await bpOrder('plan', other.id)) bad.push('Change plan was refused');
-    if (pl.planId !== other.id) bad.push('the plan did not change');
-    if (pl.jobs[w.id]?.job !== 'hold' || !pl.jobs[w.id]?.byHand) bad.push('a job set by hand did not stay');
-    for (let u of mine.filter(u => !pl.jobs[u.id]?.byHand)) if (pl.jobs[u.id]?.job !== bpDefaultJob(t, other, u).job) bad.push(battleUnitName(u) + ' did not take the new plan\'s job');
-    if (!t.log.includes(lord.hero + ' changes the plan: ' + other.name + '.')) bad.push('Change plan was not logged');
-    if (await bpOrder('plan', other.id)) bad.push('changing to the same plan was allowed');
-    // Charge: no fallback, everyone attacks the enemy commander or the focus, this round and the next.
-    let f = mine[2]; pl.fallback[f.id] = 'broken'; f.resolve = 5;
-    if (playerTeamPlan(t).roles[f.id]?.role !== 'fallback') bad.push('the shaken soldier should fall back before the charge');
-    if (!await bpOrder('charge')) bad.push('Charge was refused');
-    let plan = playerTeamPlan(t), cmd = battleUnitCommand(t, 1), goal = cmd && cmd.n > 0 && !cmd.waiting ? cmd.id : plan.focusId;
-    for (let u of bpPlanUnits(t)) { let ro = plan.roles[u.id]; if (ro?.role !== 'assault' || ro.goal?.id !== goal) { bad.push(battleUnitName(u) + ' is not charging the commander: ' + JSON.stringify(ro)); break } }
-    t.round++; if (!bpChargeActive(t)) bad.push('the charge should last into the next round'); t.round++;
-    if (bpChargeActive(t)) bad.push('the charge should end after two rounds');
-    if (playerTeamPlan(t).roles[f.id]?.role !== 'fallback') bad.push('the fallback rule did not come back after the charge'); t.round -= 2;
-    if (!t.log.includes(lord.hero + ' orders a charge!')) bad.push('Charge was not logged');
-    // The budget runs out, and the buttons show it.
-    if (O.used.length !== 4) bad.push('4 orders should be counted, found ' + O.used.length);
-    O.budget = 4; renderTactical();
-    if (bpOrdersLeft(t) !== 0 || await bpOrder('charge')) bad.push('an order was allowed with none left');
-    let bar = document.getElementById('battleWatchBar');
-    if (!bar.textContent.includes('Orders 0/4')) bad.push('the watch controls do not show Orders 0/4');
-    if (![...bar.querySelectorAll('button')].find(b => b.textContent === 'Rally')?.disabled) bad.push('Rally is not greyed out with no orders left');
-    // No more orders once the lord is struck down.
-    t = start(); beginEngagement(); bpOrderState(t); lord = bpPlanLord(t); lord.n = 0; renderTactical();
-    if (bpOrdersLeft(t) !== 0) bad.push('orders are still allowed after the lord fell');
-    if (!document.getElementById('battleWatchBar').textContent.includes('Your lord has fallen')) bad.push('the watch controls do not say the lord has fallen');
-    // Sound the retreat ends the battle as a withdrawal, with no confirm.
-    let outcome = null, realFinish = finishTactical, asked = 0, realGate = hmConfirmGate;
-    finishTactical = (v, wd) => { outcome = { victory: !!v, withdraw: !!wd }; return realFinish(v, wd) }; hmConfirmGate = (...a) => { asked++; return realGate(...a) };
-    try {
-      t = start(); bpSetPauseMode('never'); bpSetSpeed(4); document.querySelector('.battleEndTurn').click(); lord = bpPlanLord(t);
-      if (!await bpOrder('retreat')) bad.push('Sound the retreat was refused');
-      if (S.tactical === t) bad.push('the battle went on after Sound the retreat');
-      if (!outcome || outcome.victory || !outcome.withdraw) bad.push('Sound the retreat did not end as a withdrawal: ' + JSON.stringify(outcome));
-      if (asked) bad.push('Sound the retreat asked for confirmation');
-      if (!t.log.includes(lord.hero + ' sounds the retreat.')) bad.push('Sound the retreat was not logged');
-    } finally { finishTactical = realFinish; hmConfirmGate = realGate; try { closeDialog('battleResult') } catch (e) {} }
-    return { bad, log };
-  });
-  const b = await page.evaluate(async () => {
-    // The plan screen before the battle, for the walk-through.
-    let base = window.__t21base; S = JSON.parse(base); S.tactical = null; let A = S.armies.find(a => a.owner === 0 && a.id === 15); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(146); renderTactical(); const shown = el => { if (!el || el.hidden) return false; for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false; return true };
-    let panel = document.getElementById('battlePlanPanel'); panel?.scrollIntoView({ block: 'center' }); await hm.wait(200);
-    let bad = S.tactical?.deploying ? [] : ['the battle did not open on the plan screen'];
-    if (!shown(panel)) bad.push('the plan panel is hidden from view');
-    return { bad };
-  });
-  if (!b.bad.length) await shot('ticket21-1-plan-screen.png');
-  const c = await page.evaluate(async () => {
-    let bad = [];
-    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
-    // Watch the battle with the order buttons, then a banner with orders on it.
-    let t = S.tactical; bpSetPauseMode('never'); bpSetSpeed(4); document.querySelector('.battleEndTurn').click();
-    let bar = document.getElementById('battleWatchBar');
-    const shown = el => { if (!el || el.hidden) return false; for (let e = el; e; e = e.parentElement) if (getComputedStyle(e).display === 'none') return false; return true };
-    if (!shown(bar)) bad.push('the watch controls are hidden from view');
-    if (!bar.textContent.includes('Orders 2/2')) bad.push('the watch controls do not show Orders 2/2: ' + bar.textContent.slice(0, 160));
-    await waitFor(() => S.tactical !== t || t.round >= 2, 60000);
-    bpWatchPause(); await (bpWatch.loop || Promise.resolve());
-    if (S.tactical !== t) return { bad: bad.concat(['the battle ended before round 2']) };
-    return { bad, round: t.round };
-  });
-  if (!c.bad.length) await shot('ticket21-2-watching-with-orders.png');
-  const d = c.bad.length ? { bad: [] } : await page.evaluate(async () => {
-    let bad = [];
-    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
-    let t = S.tactical; bpSetPauseMode('big'); let lord = bpPlanLord(t); lord.n = lord.max * .4; bpWatchPlay();
-    await waitFor(() => !bpWatch.running || S.tactical !== t, 60000);
-    let b = document.getElementById('battleMomentBanner');
-    if (S.tactical !== t || !b || b.hidden) return { bad: ['no banner for the wounded lord'] };
-    if (![...b.querySelectorAll('button')].some(x => x.textContent === 'Rally')) bad.push('the banner has no order buttons');
-    return { bad };
-  });
-  if (!c.bad.length && !d.bad.length) await shot('ticket21-3-banner-with-orders.png');
-  const e = c.bad.length || d.bad.length ? { bad: [] } : await page.evaluate(async () => {
-    let bad = [];
-    // One order from the banner, then save for the reload.
-    let t = S.tactical, b = document.getElementById('battleMomentBanner');
-    [...b.querySelectorAll('button')].find(x => x.textContent === 'Rally').click(); await hm.wait(100);
-    if (t.bpOrders.used.length !== 1) bad.push('the order from the banner was not counted');
-    if (b.hidden) bad.push('the banner closed after an order; it should wait for Continue');
-    save();
-    return { bad, used: t.bpOrders.used.length };
-  });
-  await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
-  await page.evaluate(HELPERS); // a reload drops the test helpers
-  const f = c.bad.length || d.bad.length ? { bad: [] } : await page.evaluate(async () => {
-    let bad = [];
-    const waitFor = async (cond, ms) => { let t0 = Date.now(); while (!cond() && Date.now() - t0 < ms) await hm.wait(100); return cond() };
-    // After a reload the budget and the order used are still there; then the battle plays out.
-    let t = S.tactical; if (!t) return { bad: ['the battle was not saved'] };
-    renderTactical();
-    if (t.bpOrders?.budget !== 2 || t.bpOrders?.used?.length !== 1) bad.push('the order budget did not survive the reload: ' + JSON.stringify(t.bpOrders));
-    if (!document.getElementById('battleWatchBar').textContent.includes('Orders 1/2')) bad.push('the watch controls do not show Orders 1/2 after the reload');
-    bpSetPauseMode('never'); await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000);
-    if (S.tactical === t) bad.push('the battle did not finish');
-    else if (!document.getElementById('battleResult').open) bad.push('no battle report');
-    return { bad };
-  });
-  if (!f.bad.length && !c.bad.length) await shot('ticket21-4-battle-report.png');
-  await ctx.close();
-  expect(!problems.length, problems.join(' | '));
-  for (const [k, r] of Object.entries({ a, b, c, d, e, f })) expect(!r.bad.length, k + ': ' + r.bad.join(' | '));
-  return a.log.join(', ') + '; budgets 2/3/4 and 1 without a lord; all five orders; the budget survives a reload';
+  return first.log.join(', ') + '; banners: ' + JSON.stringify(first.banner) + ', ' + JSON.stringify(second.banner) + '; skip logged ' + third.moments.length + ' moments';
 });
 check('battle plans: battle recap', async () => {
   const { ctx, page, problems } = await openGame();
@@ -3359,9 +2901,8 @@ check('battle plans: battle recap', async () => {
     if (!d?.open) bad.push('the recap card did not open');
     else {
       if (!document.getElementById('battleResult').open) bad.push('the result screen should wait under the recap');
-      if (!/TURNING POINT/.test(d.textContent) || !/HEALTH LOST/.test(d.textContent) || !/ORDERS USED/.test(d.textContent)) bad.push('the recap card is missing a part');
+      if (!/TURNING POINT/.test(d.textContent) || !/HEALTH LOST/.test(d.textContent)) bad.push('the recap card is missing a part');
       if (d.querySelectorAll('.bpRecapDetails li').length !== jobs) bad.push('Details does not list every soldier');
-      let st = d.querySelector('.bpRecapSteward'); if (!st || st.hidden || !/expected to cost \d+ health/.test(st.textContent) || !Number.isFinite(r.steward)) bad.push('the steward line is missing: ' + (st?.textContent || 'none'));
     }
     log.push(r.regiments.map(g => g.name + ' ' + g.result).join(', ') + '; turning ' + JSON.stringify(r.turning));
     return { bad, log };
@@ -3437,7 +2978,7 @@ check('battle plans: fast battle simulator', async () => {
           let src = have[k++ % have.length], spot = allBattleCells(t).filter(p => scenarioPassable(t, p.x, p.y) && !taken().has(p.x + ',' + p.y)).sort((p, q) => dist(p, src) - dist(q, src))[0];
           if (!spot) break; let u = JSON.parse(JSON.stringify(src)); u.id = side + '-x' + have.length; u.x = spot.x; u.y = spot.y; u.n = u.max; delete u.regimentId; t.units.push(u); have.push(u) }
         return have.length };
-      let n0 = fill(0, mine), n1 = fill(1, theirs); t.playerPlan = null; t.playerPlan = stewardPlan(t); return [t, n0, n1] };
+      let n0 = fill(0, mine), n1 = fill(1, theirs); return [t, n0, n1] };
     for (const [label, mine, theirs] of [['small', 4, 3], ['medium', 8, 8], ['large', 14, 14]]) {
       let ms = [], made;
       for (let k = 0; k < 3; k++) { let [t, n0, n1] = build(mine, theirs); made = n0 + ' vs ' + n1; let r = await runBattleSim(t); if (!r) { bad.push(label + ': no result'); break } ms.push(r.ms) }
@@ -3455,7 +2996,7 @@ check('battle plans: fast battle simulator', async () => {
   return '5 battles match Skip, deterministic, S unchanged; ' + Object.entries(b.out || {}).map(([k, v]) => k + ' ' + v).join(', ');
 });
 
-// ---------- Backlog #16 (ticket 24). Auto-resolve plays the battle through the simulator with the steward's plan ----------
+// ---------- Backlog #16 (ticket 24). Auto-resolve plays the battle through the simulator with no orders ----------
 check('battle plans: auto-resolve uses the simulator', async () => {
   const { ctx, page, problems } = await openGame();
   const a = await page.evaluate(async () => {
@@ -3472,18 +3013,17 @@ check('battle plans: auto-resolve uses the simulator', async () => {
       field: go => { let A = S.armies.find(a => a.owner === 0 && a.commander), B = S.armies.find(b => b.owner > 0 && b.owner !== NEUTRAL && !protectedHouse(b.owner) && !b.outlawHost && forceWeight(b) >= 10 && !battleOfficer(b)); if (!B) return null; A.loc = neighbors(B.loc)[0]; A.mp = 5; sel = A.loc; selectedArmy = A.id; fieldTarget = B.id; return { A, B, target: B.loc, run: () => resolveField(go) } }
     };
     let outcome = null; const realFinish = finishTactical;
-    const spy = () => { outcome = null; finishTactical = (v, w) => { let tt = S.tactical; if (tt && !outcome) outcome = { victory: !!v, withdraw: !!w, round: tt.round, units: units(tt), steward: tt.recap?.steward ?? null, auto: !!tt.autoResolved }; return realFinish(v, w) } };
+    const spy = () => { outcome = null; finishTactical = (v, w) => { let tt = S.tactical; if (tt && !outcome) outcome = { victory: !!v, withdraw: !!w, round: tt.round, units: units(tt), auto: !!tt.autoResolved }; return realFinish(v, w) } };
     for (const [name, make] of Object.entries(setups)) {
-      // 1. Fought with the steward's plan and skipped to the end.
+      // 1. Fought with no orders and skipped to the end.
       S = JSON.parse(base); S.tactical = null; closeAll(); bpAutoSimLimit = 1e9;
       let A = make('fight'); if (!A) { rows.push(name + ': no set-up'); continue }
       A.run(); let t = S.tactical;
       if (!t || !bpPlanBattle(t)) { bad.push(name + ': fight did not start a plan battle'); continue }
-      t.playerPlan = stewardPlan(t); spy();
+      spy();
       try { renderTactical(); document.querySelector('.battleEndTurn').click(); await bpSkipToEnd(); await waitFor(() => S.tactical !== t, 60000) } finally { finishTactical = realFinish }
       let skip = outcome, skipOwner = S.p[A.target].owner, skipRegs = regs(S.armies.find(a => a.id === A.A.id));
       if (!skip) { bad.push(name + ': the skipped battle did not finish'); continue }
-      if (skip.steward == null) bad.push(name + ': the fought battle has no steward forecast');
       closeAll();
       // 2. The same battle auto-resolved.
       S = JSON.parse(base); S.tactical = null; closeAll();
@@ -3494,16 +3034,14 @@ check('battle plans: auto-resolve uses the simulator', async () => {
       if (!auto) { bad.push(name + ': auto-resolve did not finish through the battle finish code'); continue }
       if (!auto.auto) bad.push(name + ': auto-resolve used the formula');
       for (const k of ['victory', 'withdraw', 'round', 'units']) if (auto[k] !== skip[k]) bad.push(name + ': ' + k + ' differs, auto ' + JSON.stringify(auto[k]).slice(0, 160) + ' vs skip ' + JSON.stringify(skip[k]).slice(0, 160));
-      if (auto.steward !== skip.steward) bad.push(name + ': steward line ' + auto.steward + ' vs forecast ' + skip.steward);
       if (S.p[B.target].owner !== skipOwner) bad.push(name + ': province owner differs');
       let autoRegs = regs(S.armies.find(a => a.id === B.A.id));
       if (autoRegs !== skipRegs) bad.push(name + ': soldiers after differ: ' + autoRegs.slice(0, 120) + ' vs ' + skipRegs.slice(0, 120));
       await hm.wait(30);
       let d = document.getElementById('battleRecap'), r = document.getElementById('battleResult');
       if (!d?.open) bad.push(name + ': no recap after auto-resolve');
-      else { let st = d.querySelector('.bpRecapSteward'); if (!st || st.hidden || !/expected to cost \d+ health/.test(st.textContent)) bad.push(name + ': recap has no steward line') }
       if (!r?.open) bad.push(name + ': no result screen after auto-resolve');
-      rows.push(name + ': ' + (auto.withdraw ? 'withdrew' : auto.victory ? 'won' : 'lost') + ' in ' + auto.round + ' rounds, steward ' + auto.steward + ', ' + ms + ' ms');
+      rows.push(name + ': ' + (auto.withdraw ? 'withdrew' : auto.victory ? 'won' : 'lost') + ' in ' + auto.round + ' rounds, ' + ms + ' ms');
       closeAll();
       // 3. Over the time limit, the formula decides it and the battle still ends.
       S = JSON.parse(base); S.tactical = null; closeAll(); bpAutoSimLimit = -1;
@@ -3520,80 +3058,6 @@ check('battle plans: auto-resolve uses the simulator', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!a.bad.length, a.bad.join(' | '));
   return a.log.join('; ');
-});
-
-// ---------- Backlog #16 (ticket 25). Balance: every plan and the steward's plan in 30 seeded set-ups, played by the simulator ----------
-check('battle plan balance', async () => {
-  const { ctx, page, problems } = await openGame();
-  const a = await page.evaluate(async () => {
-    let bad = [], rows = [], data = [];
-    await hm.newCampaign(0); try { closeDialog('battleResult') } catch (e) {}
-    const base = JSON.stringify(S);
-    const closeAll = () => { for (const id of ['battleResult', 'battleRecap', 'tactical', 'fieldPrompt', 'defensePrompt']) try { closeDialog(id) } catch (e) {} };
-    const fill = (h, types) => { clearRegimentRoster(h); for (const k of types) regimentAdd(h, k, 100, 100, 10) };
-    const comps = {
-      even: [[0, 0, 1, 1], [0, 0, 1, 1]],
-      archers: [[0, 1, 2, 2], [0, 0, 1, 5]],
-      cavalry: [[0, 1, 3, 3], [1, 1, 2, 0]],
-      mixed: [[0, 0, 1, 2, 3, 5], [0, 1, 1, 2, 5, 6]],
-      strong: [[0, 0, 1, 1, 2, 3, 5, 6], [0, 1, 2]],
-      weak: [[0, 1, 2], [0, 0, 1, 1, 2, 5, 6]],
-      spears: [[1, 1, 1, 2, 2], [3, 3, 3, 0, 0]],
-      big: [[0, 0, 1, 1, 2, 2, 3, 5, 6, 6], [0, 0, 1, 1, 2, 2, 3, 5, 5, 6]]
-    };
-    const only = { spears: ['field', 'assault', 'castle'], big: ['field', 'assault', 'castle'] };
-    const lordArmyOf = () => S.armies.find(a => a.owner === 0 && a.commander === 'Mark') || S.armies.find(a => a.owner === 0 && a.commander);
-    const rivalArmy = () => S.armies.find(b => b.owner > 0 && b.owner !== NEUTRAL && !protectedHouse(b.owner) && !b.outlawHost && !battleOfficer(b) && b.lordId);
-    const kinds = {
-      field: (mine, theirs) => { let A = lordArmyOf(), B = rivalArmy(); if (!A || !B) return null; let i = neighbors(A.loc).find(j => !seaCrossing(A.loc, j)); if (i === undefined) return null; B.loc = i; S.p[i].owner = B.owner; S.relations[B.owner] = 'War'; A.mp = 5; A.supply = 100; A.morale = 100; B.morale = 100; B.supply = 100; fill(A, mine); fill(B, theirs); sel = A.loc; selectedArmy = A.id; fieldAttack(B.id); if (fieldTarget !== B.id) return null; resolveField('fight'); return S.tactical },
-      assault: (mine, theirs, castle) => { let A = lordArmyOf(), i = S.p.findIndex(p => p.owner > 0 && p.owner !== NEUTRAL && !protectedHouse(p.owner)); if (!A || i < 0) return null; let p = S.p[i]; p.b[0] = castle; S.armies = S.armies.filter(x => x.loc !== i || x.owner === 0); A.loc = neighbors(i)[0]; A.mp = 5; A.supply = 100; A.morale = 100; fill(A, mine); fill(p, theirs); p.reserve = null; sel = A.loc; selectedArmy = A.id; startTactical(i); return S.tactical },
-      castle: (mine, theirs) => kinds.assault(mine, theirs, 2),
-      defence: (mine, theirs) => { let A = lordArmyOf(), B = rivalArmy(); if (!A || !B) return null; let P = A.loc; if (S.p[P].owner !== 0) return null; let i = neighbors(P).find(j => !seaCrossing(P, j)); if (i === undefined) return null; B.loc = i; S.p[i].owner = B.owner; S.relations[B.owner] = 'War'; S.armies = S.armies.filter(x => x.loc !== P || x === A); fill(A, mine); clearRegimentRoster(S.p[P]); fill(B, theirs); S.defenseQueue = [{ armyId: B.id, target: P }]; resolveDefense('fight'); return S.tactical }
-    };
-    const plans = BATTLE_PLANS.map(p => p.id);
-    let serial = 0;
-    for (const kind of Object.keys(kinds)) for (const [cname, [mine, theirs]] of Object.entries(comps)) {
-      if (only[cname] && !only[cname].includes(kind)) continue;
-      let name = kind + ' ' + cname;
-      S = JSON.parse(base); S.tactical = null; closeAll(); S.battleSerial = 100 + serial++;
-      let t = null;
-      try { t = kinds[kind](mine, theirs, 0) } catch (e) { bad.push(name + ': set-up threw ' + e.message); continue }
-      if (!t || !bpPlanBattle(t) || !t.deploying) { rows.push(name + ': no plan battle'); continue }
-      let ratio = bpSideStrength(t, 0) / Math.max(1e-9, bpSideStrength(t, 1)), res = {};
-      for (const id of [...plans, 'steward']) {
-        t.playerPlan = stewardPlan(t); if (id !== 'steward') bpApplyPlan(t, id);
-        let out = await runBattleSim(t, { keep: true });
-        let st = out.battle.planStats || { sanity: {} }, silly = Object.values(st.sanity || {}).reduce((a, b) => a + b, 0);
-        res[id] = { win: out.winner === 0, withdraw: out.withdraw, lost: out.lost[0], dealt: out.lost[1], rounds: out.rounds, silly, ms: out.ms };
-      }
-      data.push({ name, kind, comp: cname, ratio: Math.round(ratio * 100) / 100, res });
-      closeAll(); S.tactical = null;
-    }
-    // Summary
-    let better = 0, bestIds = new Set(), sillySum = 0, battles = 0, twice = 0, twiceWins = 0;
-    for (const d of data) {
-      let ids = plans.slice().sort((a, b) => (d.res[b].win - d.res[a].win) || (d.res[a].lost - d.res[b].lost));
-      d.best = ids[0]; bestIds.add(ids[0]);
-      if (d.res[ids[0]].lost < d.res.steward.lost || (d.res[ids[0]].win && !d.res.steward.win)) better++;
-      for (const id of [...plans, 'steward']) { sillySum += d.res[id].silly; battles++; if (d.ratio >= 2) { twice++; if (d.res[id].win) twiceWins++ } }
-      rows.push(d.name + ' x' + d.ratio + ': steward ' + (d.res.steward.win ? 'won' : 'lost') + ' -' + Math.round(d.res.steward.lost) + '; best ' + d.best + ' ' + (d.res[d.best].win ? 'won' : 'lost') + ' -' + Math.round(d.res[d.best].lost) + '; ' + plans.map(id => id + (d.res[id].win ? 'W' : 'L') + Math.round(d.res[id].lost)).join(' '));
-    }
-    let summary = { setups: data.length, betterThanSteward: better, bestPlans: [...bestIds], sillyPerBattle: battles ? Math.round(sillySum / battles * 100) / 100 : null, twiceBattles: twice, twiceWinRate: twice ? Math.round(twiceWins / twice * 100) : null };
-    S = JSON.parse(base); S.tactical = null; closeAll();
-    return { bad, summary, rows };
-  });
-  await ctx.close();
-  console.log('    balance: ' + JSON.stringify(a.summary));
-  for (const r of a.rows) console.log('    ' + r);
-  expect(!problems.length, problems.join(' | '));
-  expect(!a.bad.length, a.bad.join(' | '));
-  const m = a.summary;
-  expect(m.setups === 30, 'expected 30 set-ups, built ' + m.setups);
-  expect(m.sillyPerBattle <= 2, 'silly moves per battle ' + m.sillyPerBattle + ' (limit 2)');
-  expect(m.twiceBattles > 0 && m.twiceWinRate >= 80, 'an army with twice the strength won ' + m.twiceWinRate + '% (limit 80%)');
-  expect(m.bestPlans.length > 1, 'one plan is best everywhere: ' + m.bestPlans.join(', '));
-  expect(m.betterThanSteward * 2 > m.setups, 'the best plan beat the steward in only ' + m.betterThanSteward + ' of ' + m.setups + ' set-ups');
-  return m.setups + ' set-ups; best plan beats the steward in ' + m.betterThanSteward + '; best plans ' + m.bestPlans.join('/') + '; ' + m.sillyPerBattle + ' silly moves a battle; twice the strength wins ' + m.twiceWinRate + '%';
 });
 
 // ---------- Backlog #16 (ticket 26). Lord trait moments: grudge, upper hand and sworn comrades, for your lord and a rival lord ----------
@@ -3615,7 +3079,7 @@ check('battle plans: lord trait moments', async () => {
       mark.rivalries = {}; L.feuds = {}; mark.bonds = {};
       setup({ mark, L, key });
       sel = A.loc; selectedArmy = A.id; fieldAttack(B.id); if (fieldTarget !== B.id) return null; resolveField('fight');
-      let t = S.tactical; if (!t || !bpPlanBattle(t)) return null; t.playerPlan = stewardPlan(t); return { t, mark, L, A, B };
+      let t = S.tactical; if (!t || !bpPlanBattle(t)) return null; return { t, mark, L, A, B };
     };
     const play = async t => { renderTactical(); document.querySelector('.battleEndTurn').click(); await bpSkipToEnd(); let t0 = Date.now(); while (S.tactical === t && Date.now() - t0 < 60000) await hm.wait(50); closeAll() };
     // 1. Your grudge: the banner once, and your lord goes for the old enemy.
@@ -3631,12 +3095,6 @@ check('battle plans: lord trait moments', async () => {
       if (count(t, line) !== 1) bad.push('your grudge banner showed ' + count(t, line) + ' times');
       log.push('grudge: ' + (t.traitMoments.grudge[0].done ? 'charged' : 'not reached'));
     }
-    // 1b. An order holds your lord back.
-    r = start(({ mark, L, key }) => { mark.rivalries[key] = { name: L.name, wins: 0, losses: 2 } });
-    if (r) { let { t } = r; beginEngagement(); t.planMode = 'plan'; bpScanMoments(t); let ok = await bpOrder('holdBack'), lord = bpPlanLord(t), plan = playerTeamPlan(t);
-      if (!ok) bad.push('Hold back was refused'); if (plan.roles[lord.id]?.job === 'grudge') bad.push('your lord still charges after Hold back');
-      if (!t.log.includes('Mark holds back from the old enemy.')) bad.push('Hold back was not logged'); if (!bpOrderBlock(t, 'holdBack')) bad.push('Hold back is still offered');
-      S.tactical = null; closeAll() }
     // 2. A rival lord's grudge against Mark.
     r = start(({ mark, L }) => { L.feuds['hero:Mark'] = { name: 'Mark', wins: 0, losses: 2 } });
     if (!r) bad.push('no rival grudge set-up'); else {
@@ -5168,62 +4626,49 @@ check('wizard advisor', async () => {
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length && !res2.bad.length, [...res.bad, ...res2.bad].join(' | '));
-  // A fresh wizard starts the new battle tutorial, not direct command. Turning
-  // the advisor off and on retains a plan already picked.
-  const fresh=await openGame();
-  const battle=await fresh.page.evaluate(async()=>{
-    await hm.newCampaign(0);await hm.wait(200);
-    [...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='Begin lessons').click();
-    let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL),bad=[];
-    a.mp=5;sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(300);
-    const title=()=>document.querySelector('#advisorBattleCard .advisorHead strong')?.textContent;
-    if(title()!=='Choose a battle plan')bad.push('first battle lesson: '+title());
-    let plan=S.tactical.playerPlan.planId,chip=[...document.querySelectorAll('#battlePlanPanel button')].find(b=>b.getAttribute('onclick')==="bpSetPlan('"+plan+"')");
-    chip?.click();await hm.wait(200);if(title()!=='Give a soldier a job'||!advisorState().steps['b-plan'])bad.push('plan lesson did not complete by picking the plan: '+title());
-    toggleAdvisor();await hm.wait(100);if(!document.getElementById('advisorBattleCard').hidden)bad.push('advisor visible when off in battle');
-    toggleAdvisor();await hm.wait(100);if(title()!=='Give a soldier a job')bad.push('battle lesson progress lost when toggling');
-    return bad;
-  });
-  await fresh.ctx.close();expect(!fresh.problems.length,fresh.problems.join(' | '));expect(!battle.length,battle.join(' | '));
 });
 
-// ---------- DEV-042. Tapping only where Orrin points finishes every lesson, including the first battle ----------
-check('wizard advisor pointing walk-through', async () => {
-  const { ctx, page, problems } = await openGame();
+// ---------- v0.129.0. The battle screen: the field fills the phone, the view keeps to the fight, no battle orders ----------
+check('battle screen', async () => {
+  const { ctx, page, problems } = await openGame(null, { classic: false, mobile: { width: 430, height: 873 } });
   const res = await page.evaluate(async () => {
-    await hm.newCampaign(0); await hm.wait(300);
-    const card = () => S.tactical ? document.getElementById('advisorBattleCard') : document.getElementById('battleRecap')?.open ? document.getElementById('advisorRecapCard')||document.getElementById('advisorCard') : document.getElementById('advisorCard');
-    const step = () => card().querySelector('.advisorHead strong')?.textContent + ': ' + (card().querySelector('.advisorStep')?.textContent || '-');
-    [...document.querySelectorAll('#advisorCard button')].find(b => b.textContent === 'Begin lessons').click(); await hm.wait(600);
-    let taps = 0, seen = new Set(), actions=new Set(),bad=[];
-    for (; taps < 120 && !advisorState().complete; taps++) {
-      let p = document.getElementById('advisorPointer');
-      for (let k = 0; k < 90 && p.hidden && !advisorState().complete; k++) await hm.wait(500); // the watch buttons rest while a round of the old grid battle plays at 1×, which can take half a minute
-      if (advisorState().complete) break;
-      if (p.hidden) { let b=[...document.querySelectorAll('#battleWatchBar button')].find(b=>/bpSetSpeed\(4/.test(b.getAttribute('onclick')||'')),r=b?.getBoundingClientRect(),over=r&&document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
-        return { bad: ['Orrin stopped pointing at ' + step()+(S.tactical?' (round '+S.tactical.round+', '+(bpWatch.running?'running':'stopped')+(r?', button at '+Math.round(r.left)+','+Math.round(r.top)+' of '+innerWidth+'x'+innerHeight+' under '+(over?.id||over?.className||over?.tagName):', no such button')+')':'')], taps, stuck:true }; }
-      let now = step(); seen.add(card().querySelector('.advisorHead strong')?.textContent);
-      let x = parseFloat(p.style.left), y = parseFloat(p.style.top), e = document.elementsFromPoint(x, y).find(v => !v.closest('#advisorPointer'));
-      if (e === c) { mapTap(x, y); if (/Double-tap/.test(now)) { await hm.wait(80); mapTap(x, y); } }
-      else if (e.closest('.tile')) { let i = [...document.getElementById('battleGrid').children].indexOf(e.closest('.tile')), w = battleWidth(S.tactical); await battleTap(i % w, Math.floor(i / w)); }
-      else {let button=e.closest('button')||e,call=button.getAttribute('onclick')||'';let recap=document.getElementById('battleRecap')?.open;
-        if(call.startsWith('bpSetPlan('))actions.add('plan');
-        if(call.startsWith('bpSetJob('))actions.add('job');
-        if(button.classList.contains('battleEndTurn')&&S.tactical?.deploying){actions.add('begin');button.click();if(!bpPlanActive(S.tactical)||!bpWatch.running)bad.push('Begin forced direct command instead of watch mode');}
-        else {if(call.startsWith('bpSetSpeed('))actions.add('speed');if(call.startsWith('bpOrder(')&&!button.disabled)actions.add('order');if(recap&&call==="closeDialog('battleRecap')"){actions.add('recap');if(advisorState().complete||advisorState().steps['b-recap'])bad.push('recap was marked complete before the player read it');}button.click();}
-      }
-      await hm.wait(S.tactical ? 1100 : 800);
-    }
-    if(!advisorState().complete)bad.push('lessons not finished after '+taps+' taps, at '+step());
-    for(let action of ['plan','job','begin','speed','order','recap'])if(!actions.has(action))bad.push('Orrin did not point to a real '+action+' action');
-    for(let title of ['Choose a battle plan','Give a soldier a job','Begin the battle','Change the watch speed','Give your lord an order','Read the battle recap'])if(!seen.has(title))bad.push('lesson was skipped: '+title);
-    return { bad, taps, lessons: seen.size, actions:[...actions] };
+    const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }, info = [], shown = e => e.offsetParent && e.getBoundingClientRect().height > 0;
+    const fits = (where, root = '#tactical') => { const all = [...document.querySelectorAll(root + ' button')].filter(b => shown(b) && !b.closest('#rtArmyCards') && !b.closest('#advisorBattleCard')); for (const b of all) { const r = b.getBoundingClientRect(); q(r.height >= 44 && r.width >= 44 || b.id === 'advisorBattleAvatar', where + ': ' + b.textContent.trim() + ' is ' + Math.round(r.width) + ' x ' + Math.round(r.height)); q(r.left >= -.5 && r.right <= innerWidth + .5 && r.top >= -.5 && r.bottom <= innerHeight + .5, where + ': ' + b.textContent.trim() + ' is off the screen'); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); q(b.contains(e), where + ': ' + b.textContent.trim() + ' is covered by ' + (e?.id || e?.className || e?.tagName)) } return all.map(b => b.textContent.trim()) };
+    const share = () => document.getElementById('rtField').getBoundingClientRect().height / innerHeight;
+    const open = async (castle, mine, theirs) => { S.tactical = null; try { closeDialog('tactical') } catch { } await hm.newCampaign(0); let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), i = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL); for (let k of mine) regimentAdd(A, k, 130, 130, 20); for (let k of theirs) regimentAdd(S.p[i], k, 130, 130, 20); if (castle) S.p[i].b[0] = castle; A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(i); await hm.wait(700); return S.tactical };
+    if (advisorState().on) toggleAdvisor();
+    // Setting up.
+    let t = await open(0, [0, 1, 2, 3, 2, 5, 1], [0, 1, 2, 5, 0, 1, 2, 5]), setup = fits('setting up'); q(share() >= .6, 'setting up, the field has only ' + Math.round(share() * 100) + '% of the screen');
+    q(['Retreat', 'Select all', 'Select type', 'Box', 'Show enemy', 'Begin battle ›'].every(n => setup.includes(n)), 'missing while setting up: ' + setup.join(', '));
+    // A longer hint must not make the field jump.
+    const h0 = document.getElementById('rtField').clientHeight; rtSelect(t, [t.rt.units.find(u => u.side === 0 && u.kind === 'soldier').id]); q(document.getElementById('rtField').clientHeight === h0, 'the field changed its height with the hint'); rtSelect(t, []);
+    document.querySelector('.battleEndTurn').click(); await hm.wait(400);
+    // Fighting: the field gets most of the screen, and nothing of the old orders is left.
+    let live = fits('fighting'); info.push('field ' + Math.round(share() * 100) + '% of the screen'); q(share() >= .72, 'the field has only ' + Math.round(share() * 100) + '% of the screen'); q(['Pause', '½×', '1×', '2×', '3×', 'Select all', 'Select type', 'Box', 'Deselect', 'Follow', 'Retreat'].every(n => live.includes(n)) && live.length === 12, 'buttons while fighting: ' + live.join(', '));
+    q(!/hold fast|rally|charge|stance|formation|battle plan|steward|fallback/i.test(document.getElementById('tactical').innerText), 'the screen still speaks of battle orders'); q(document.getElementById('tactical').scrollHeight <= innerHeight + 1, 'the battle screen scrolls');
+    document.getElementById('rtMenuButton').click(); fits('menu open', '#rtMenu'); q(!document.getElementById('rtMenu').hidden && document.getElementById('rtMenuSky').textContent.length > 5, 'the menu has no weather'); document.getElementById('rtField').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, bubbles: true, clientX: 200, clientY: 500 })); document.getElementById('rtField').dispatchEvent(new PointerEvent('pointercancel', { pointerId: 9, bubbles: true })); q(document.getElementById('rtMenu').hidden, 'a tap beside the menu does not close it');
+    // The view keeps to the fight, in the open and at a castle. Simulated at three frames a second of battle time.
+    const watch = async (t, secs, name) => { const w = t.rt, st = rtCamState(t); st.touchAt = -1e9; let seen = 0, looks = 0, real = performance.now.bind(performance), shift = 0; performance.now = () => real() + shift; try { while (w.tick < secs * 10 && rtOutcome(w) == null) { w.paused = false; rtStep(w, t); shift += 70; w.paused = false; rtDrawFrame(t, 1); if (w.tick % 10 === 0) { let fight = w.units.filter(u => rtFieldOn(u) && u.kind !== 'engine' && !rtHidden(w, u) && (u.state === 'fight' && !rtStat(u.type, 'range', u) || u.climb)), { cw, ch } = rtViewSize(); if (fight.length) { looks++; let n = fight.filter(u => { let p = rtToScreen(u.x, u.y, st.cam); return p.x > 0 && p.x < cw && p.y > 0 && p.y < ch }).length; seen += n / fight.length } } } } finally { performance.now = real } q(looks > 5, name + ': hardly any fighting to look at'); info.push(name + ': ' + Math.round(seen / Math.max(1, looks) * 100) + '% of those who fight hand to hand are in view'); q(seen / looks >= .75, name + ': only ' + Math.round(seen / looks * 100) + '% of those who fight hand to hand are in view') };
+    await watch(t, 60, 'open field');
+    // A drag takes the view, Follow gives it back.
+    let st = rtCamState(t); if (S.tactical === t && rtOutcome(t.rt) == null) { rtPanBy(t, 60, 0); let x = st.cam.x; for (let k = 0; k < 20; k++) { rtStep(t.rt, t); rtDrawFrame(t, 1) } q(!st.follow && st.cam.x === x, 'the view moves on after a drag'); q(document.getElementById('rtFollow').getAttribute('aria-pressed') === 'false', 'Follow still looks pressed'); document.getElementById('rtFollow').click(); q(st.follow && document.getElementById('rtFollow').getAttribute('aria-pressed') === 'true', 'Follow does not take the view back') }
+    t.rt.paused = true; t = await open(2, [0, 1, 2, 3, 2, 6, 1, 0], [0, 1, 2, 5]); document.querySelector('.battleEndTurn').click(); await hm.wait(200); await watch(t, 80, 'castle'); t.rt.paused = true;
+    return { bad, info };
   });
-  if(res.stuck)await saveShot(page,'orrin-stuck.png',problems);
-  await ctx.close();
-  expect(!problems.length, problems.join(' | '));
-  expect(!res.bad.length, res.bad.join(' | '));
-  return `${res.taps} taps, ${res.lessons} lessons; actual battle actions ${res.actions.join('/')}`;
+  await saveShot(page, 'battle-screen-430.png', problems);
+  for (const [width, height] of [[390, 664], [844, 390]]) { await page.setViewportSize({ width, height }); await page.waitForTimeout(400); const f = await page.evaluate(() => { const out = [...document.querySelectorAll('#tactical button')].filter(b => b.offsetParent && !b.closest('#rtArmyCards')).filter(b => { const r = b.getBoundingClientRect(); return r.right > innerWidth + .5 || r.bottom > innerHeight + .5 || r.height < 43.5 }).map(b => b.textContent.trim()); return { out, h: document.getElementById('rtField').getBoundingClientRect().height / innerHeight } }); if (f.out.length) res.bad.push(width + ' x ' + height + ': off the screen or small: ' + f.out.join(', ')); if (f.h < (height > 500 ? .6 : .4)) res.bad.push(width + ' x ' + height + ': the field has ' + Math.round(f.h * 100) + '%') }
+  await ctx.close(); expect(!problems.length, problems.join(' | ')); expect(!res.bad.length, res.bad.join(' | ')); return res.info.join('; ');
+});
+
+// A battle saved with a plan, a stance, Hold fast and formations goes on without them; everyone who stood still is free again.
+check('battle saved with orders', async () => {
+  const { ctx, page, problems } = await openGame(null, { classic: false });
+  const bad = await page.evaluate(async () => {
+    const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.newCampaign(0); let A = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), i = neighbors(A.loc).find(i => S.p[i].owner === NEUTRAL); for (let k of [0, 1, 2]) regimentAdd(A, k, 130, 130, 20); A.mp = 5; sel = A.loc; selectedArmy = A.id; startTactical(i); await hm.wait(100); document.querySelector('.battleEndTurn').click(); let t = S.tactical, w = t.rt; w.paused = false; rtRun(w, 30, t); w.paused = true;
+    t.playerPlan = { planId: 'hold', jobs: {}, fallback: {} }; t.bpOrders = { used: [] }; w.abil = { hold: 900 }; for (let u of w.units) Object.assign(u, { stance: 'defensive', stanceManual: false, groupFormation: null, formation: 'line', job: null }); let mine = w.units.filter(u => u.side === 0); Object.assign(mine[0], { stance: 'stand', stanceManual: true, order: { kind: 'hold' } }); Object.assign(mine[1], { holdUntil: 1e6, order: { kind: 'hold' }, byPlayer: true }); mine[2].groupFormation = 'box'; const before = JSON.stringify(w.units.map(u => [u.id, u.hp, u.x, u.y]));
+    migrate(); q(JSON.stringify(w.units.map(u => [u.id, u.hp, u.x, u.y])) === before, 'places or health changed'); q(!t.playerPlan && !t.bpOrders && !w.abil && w.units.every(u => !['stance', 'stanceManual', 'holdUntil', 'groupFormation', 'formation', 'job'].some(k => k in u)), 'old orders are still in the save'); q(mine.slice(0, 2).every(u => !u.order && !u.byPlayer), 'those who stood still are not free');
+    while (w.tick < 3000 && rtOutcome(w) == null) { w.paused = false; rtStep(w, t) } q(rtOutcome(w) != null, 'the battle never ended'); return bad });
+  await ctx.close(); expect(!problems.length, problems.join(' | ')); expect(!bad.length, bad.join(' | '));
 });
 
 // ---------- Backlog #18, ticket 27. Actual Orrin real-time tutorial, using its pointer and controls ----------
@@ -5234,10 +4679,10 @@ check('real-time lessons', async () => {
     const screen=(t,p)=>{let el=document.getElementById('rtField'),r=el.getBoundingClientRect(),v=rtToScreen(p.x,p.y,rtCamState(t).cam);return {x:r.left+v.x*r.width/el.clientWidth,y:r.top+v.y*r.height/el.clientHeight}};
     const gesture=(p,z=p)=>{let el=document.getElementById('rtField');let ev=(type,a)=>el.dispatchEvent(new PointerEvent(type,{pointerId:1,clientX:a.x,clientY:a.y,bubbles:true,isPrimary:true,pointerType:'touch'}));ev('pointerdown',p);if(z!==p)ev('pointermove',z);ev('pointerup',z)};
     let taps=prior.taps||0;
-    if(!prior.taps){await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');await hm.wait(300);[...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='Begin lessons').click();await hm.wait(600)}
+    if(!prior.taps){await hm.newCampaign(0);globalThis.hmGridBattles=false;await hm.wait(300);[...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='Begin lessons').click();await hm.wait(600)}
     while(taps<150&&!advisorState().complete){
       let p=pointer(),t=S.tactical,now=title();
-      if(now==='Finish and read the battle report'&&t?.rt&&!t.rt.paused){bpSetPauseMode('never');let w=t.rt;for(let n=0;n<3000&&rtOutcome(w)==null;n++)rtStep(w,t);if(rtOutcome(w)==null){bad.push('the tutored real-time battle did not end: '+w.units.filter(u=>rtFieldOn(u)).map(u=>u.side+':'+(u.hero||u.type)+' '+u.state+' '+(u.stance||'-')+' '+(u.order?.kind||'-')+' hp'+Math.round(u.hp)+' @'+Math.round(u.x)+','+Math.round(u.y)).join('; '));break}await hm.wait(1700);continue}
+      if(now==='Finish and read the battle report'&&t?.rt&&!t.rt.paused){bpSetPauseMode('never');let w=t.rt;for(let n=0;n<3000&&rtOutcome(w)==null;n++)rtStep(w,t);if(rtOutcome(w)==null){bad.push('the tutored real-time battle did not end: '+w.units.filter(u=>rtFieldOn(u)).map(u=>u.side+':'+(u.hero||u.type)+' '+u.state+' '+(u.order?.kind||'-')+' hp'+Math.round(u.hp)+' @'+Math.round(u.x)+','+Math.round(u.y)).join('; '));break}await hm.wait(1700);continue}
       for(let k=0;k<24&&p.hidden&&!advisorState().complete;k++){await hm.wait(300);t=S.tactical;now=title();if(now==='Finish and read the battle report'&&t?.rt&&!t.rt.paused)break}
       if(advisorState().complete)break;if(p.hidden&&now==='Finish and read the battle report'&&t?.rt&&!t.rt.paused)continue;
       if(p.hidden){bad.push('Orrin stopped pointing at '+now+': '+step());break}
@@ -5250,8 +4695,8 @@ check('real-time lessons', async () => {
           let b=rtDeployBounds(w,t),dest=null,mini=rtMiniRect(w);for(let x=b.x0+3;x<b.x1-3&&!dest;x+=2)for(let y=b.y0+3;y<b.y1-3&&!dest;y+=2){let v={x:x+.13,y:y+.27},z=screen(t,v),p2=rtToScreen(v.x,v.y,rtCamState(t).cam);if(Math.hypot(pos.x-z.x,pos.y-z.y)>16&&z.x>r.left+5&&z.x<r.right-5&&z.y>r.top+5&&z.y<r.bottom-5&&!(p2.x>=mini.x&&p2.x<=mini.x+mini.w&&p2.y>=mini.y&&p2.y<=mini.y+mini.h)&&rtDeployAllowed(w,t,u,v,w.units.filter(o=>o!==u&&rtFieldOn(o))))dest=z}
           if(!dest){bad.push('no valid clear spot to drag to');break}gesture(pos,dest);actions.add('deploy')
         }else if(rtCamState(t).boxMode){let pair=w.units.filter(u=>u.side===0&&u.kind!=='engine'&&rtFieldOn(u)&&u.state!=='flee').slice(0,2),end=screen(t,{x:Math.min(w.W,Math.max(...pair.map(v=>v.x))+2),y:Math.min(w.H,Math.max(...pair.map(v=>v.y))+2)});gesture(pos,end);actions.add('box')
-        }else{let u=rtUnitAt(t,local,v=>v.side===0&&rtFieldOn(v)),enemy=rtUnitAt(t,local,v=>v.side===1),ground=!rtUnitAt(t,local);if(now==='Select one soldier'){q(!!u&&Math.hypot(screen(t,u).x-pos.x,screen(t,u).y-pos.y)<3,'single-soldier pointer not on soldier');actions.add('select')}gesture(pos);if(now==='Command an attack'&&enemy)actions.add('attack');if(now==='Use the terrain'&&ground)actions.add('terrain')}
-      }else if(e){let b=e.closest('button')||e,call=b.getAttribute('onclick')||'';if(b.dataset.advisorStats)actions.add('stats');if(call.startsWith('recruit('))actions.add('recruit');if(call.startsWith('bpSetPlan('))actions.add('plan');if(b.classList.contains('battleEndTurn'))actions.add('begin');if(call==='rtTogglePause()'&&!t?.rt?.paused)actions.add('pause');if(call.startsWith('rtChooseStance('))actions.add('stance');if(call.startsWith('rtChooseFormation('))actions.add('formation');if(call.startsWith('rtUseAbility('))actions.add('ability');if(now==='Sieges and raids'&&b.textContent==='Understood')actions.add('special');if(document.getElementById('battleResult')?.open&&now==='Finish and read the battle report')actions.add('recap');b.click()}
+        }else{let u=rtUnitAt(t,local,v=>v.side===0&&rtFieldOn(v)),enemy=rtUnitAt(t,local,v=>v.side===1),ground=!rtUnitAt(t,local);if(now==='Select one soldier'){q(!!u&&Math.hypot(screen(t,u).x-pos.x,screen(t,u).y-pos.y)<3,'single-soldier pointer not on soldier');actions.add('select')}gesture(pos);if(now==='Choose who they attack'&&enemy)actions.add('aim');if(now==='Command an attack'&&enemy)actions.add('attack');if(now==='Use the terrain'&&ground)actions.add('terrain')}
+      }else if(e){let b=e.closest('button')||e,call=b.getAttribute('onclick')||'';if(b.dataset.advisorStats)actions.add('stats');if(call.startsWith('recruit('))actions.add('recruit');if(call.startsWith('hmAims')||b.id==='rtAimLook')actions.add('look');if(b.classList.contains('battleEndTurn'))actions.add('begin');if(call==='rtTogglePause()'&&!t?.rt?.paused)actions.add('pause');if(now==='Sieges and raids'&&b.textContent==='Understood')actions.add('special');if(document.getElementById('battleResult')?.open&&now==='Finish and read the battle report')actions.add('recap');b.click()}
       else{bad.push('pointer target was absent: '+now);break}
       taps++;await hm.wait(S.tactical?350:600);
       // Reproduce the mobile scroll race: after recruiting, a player scrolls the stats
@@ -5271,8 +4716,8 @@ check('real-time lessons', async () => {
   await saveShot(page,'rt-lesson-paused.png',problems);await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>typeof advisorState==='function');await page.evaluate(HELPERS);
   const reload=await page.evaluate(async x=>{await hm.wait(400);return JSON.stringify(advisorState().steps)===x.steps&&S.tactical?.rt?.paused&&advisorState().on},first);
   const last=await run(false,first);
-  const expected=['recruit','stats-scroll','stats','deploy','select','plan','box','begin','pause','stance','formation','attack','ability','terrain','special','recap'];for(let a of expected)if(!last.actions.includes(a))last.bad.push('lesson lacked actual '+a+' action');
-  for(let key of ['rt-stats','rt-deploy','rt-select','rt-plan','rt-box','rt-begin','rt-pause','rt-stance','rt-formation','rt-attack','rt-ability','rt-terrain','rt-special','rt-recap','battle'])if(!JSON.parse(last.steps||'{}')[key])last.bad.push('missing saved lesson '+key);
+  const expected=['recruit','stats-scroll','stats','deploy','select','aim','box','begin','pause','attack','terrain','special','recap'];for(let a of expected)if(!last.actions.includes(a))last.bad.push('lesson lacked actual '+a+' action');
+  for(let key of ['rt-stats','rt-deploy','rt-select','rt-aim','rt-box','rt-begin','rt-pause','rt-attack','rt-terrain','rt-special','rt-recap','battle'])if(!JSON.parse(last.steps||'{}')[key])last.bad.push('missing saved lesson '+key);
   const leak=await page.evaluate(()=>!S.advisor&&!JSON.stringify(S).includes('Master Orrin'));
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(reload,'paused tutorial progress did not survive reload');expect(leak,'advisor state leaked into campaign save');expect(!last.bad.length,last.bad.join(' | '));return last.taps+' genuine taps and gestures; '+last.seen.length+' lessons; '+last.actions.join('/');
 });
@@ -6539,7 +5984,7 @@ check('still pictures', async () => {
   const {ctx,page,problems}=await openGame();
   try{
     const res=await page.evaluate(async()=>{
-      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},ready=async(...ids)=>{for(let k=0;k<200&&!ids.every(i=>stillSheet(i));k++)await hm.wait(40);return ids.every(i=>stillSheet(i))};
+      await hm.newCampaign(0);globalThis.hmGridBattles=false;const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},ready=async(...ids)=>{for(let k=0;k<200&&!ids.every(i=>stillSheet(i));k++)await hm.wait(40);return ids.every(i=>stillSheet(i))};
       // Castles and towns: every house has its own castle in three sizes and a town style, and the map draws them.
       q(await ready(...CASTLE_STILL.map(h=>'castle-'+h),'castle-free',...new Set(TOWN_STILL.map(s=>'town-'+s))),'a castle or town picture does not load');q(new Set(CASTLE_STILL).size===15,'two houses share a castle');
       let i=playerCapital(),p=S.p[i],cv=document.createElement('canvas');cv.width=190;cv.height=174;let g=cv.getContext('2d',{willReadFrequently:true}),area=lvl=>{p.b[0]=lvl;g.clearRect(0,0,190,174);g.save();g.translate(95,120);reliefVillage(g,p,true,false,true,i);g.restore();let d=g.getImageData(0,0,190,174).data,n=0;for(let k=3;k<d.length;k+=4)if(d[k]>40)n++;return n},keep=p.b[0],a1=area(3),a2=area(5);p.b[0]=keep;q(a1>3000&&a2>a1*1.05,'a castle does not grow with its level ('+a1+', '+a2+')');
@@ -6604,7 +6049,7 @@ check('battle figures in a battle', async () => {
   const {ctx,page,problems}=await openGame();const asked=[];page.on('request',r=>{const m=/battle3d\/sheets\/(.+)\.webp/.exec(r.url());if(m)asked.push(m[1])});
   try{
     const res=await page.evaluate(async()=>{
-      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      await hm.newCampaign(0);globalThis.hmGridBattles=false;const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
       let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost&&S.rivalLords?.[a.lordId]?.name),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;S.p[target].owner=b.owner;S.p[target].castle=0;sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(100);
       let t=S.tactical,w=rtPreview(t);w.paused=true;renderTactical();const mine=w.units.find(u=>u.kind==='hero'),foe=w.units.find(u=>u.side===1&&rt3dId(t,u)),plain=w.units.find(u=>u.kind==='soldier'&&u.side===0);
       if(!mine||!foe||!plain)return {bad:['no lord on both sides of the battle']};
@@ -6676,7 +6121,7 @@ check('house special units', async () => {
       let cap=S.p.findIndex((x,i)=>x.owner===1&&isCapital(i)),rp=S.p[cap],hs=houseSpecial(1);rp.b[3]=3;S.rivalTreasury[1]=5000;let n=0;for(let k=0;k<40;k++){let r=regimentAdd(rp,hs.type,100);if(rivalSpecialTraining(rp,rp,r))n++}q(n>0&&specialHouseCount(1)===specialHouseCap(1)&&S.rivalTreasury[1]===5000-n*unitCosts[hs.type],'rivals do not train theirs ('+n+' of '+specialHouseCap(1)+', '+S.rivalTreasury[1]+' G left)');q(rp.regiments.filter(r=>r.special!=null).every(r=>r.special===actualHouseId(1)&&r.type===hs.type),'a rival trained someone else\u2019s unit');
       // In battle he is the same man with one more in every stat, and brings his unit with him.
       S.relations[1]='War';let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===1&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;S.p[target].owner=1;S.p[target].castle=0;let z=()=>unitNames.map(()=>0),ra=z(),rb=z();ra[5]=4*unitSize[5];ra[1]=2*unitSize[1];rb[3]=3*unitSize[3];rb[2]=3*unitSize[2];hm.fixtureRoster(a,ra);hm.fixtureRoster(b,rb);let mine=a.regiments.find(r=>r.type===5);mine.special=0;b.regiments.find(r=>r.type===3).special=1;
-      localStorage.setItem('hm-realtime','1');sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(100);let t=S.tactical,w=rtPreview(t);w.paused=true;let g=w.units.find(u=>u.special===0),c=w.units.find(u=>u.special===1),plainAxe=w.units.find(u=>u.side===0&&u.type===5&&u.special==null),spear=w.units.find(u=>u.side===0&&u.type===1),bow=w.units.find(u=>u.side===1&&u.type===2);
+      globalThis.hmGridBattles=false;sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(100);let t=S.tactical,w=rtPreview(t);w.paused=true;let g=w.units.find(u=>u.special===0),c=w.units.find(u=>u.special===1),plainAxe=w.units.find(u=>u.side===0&&u.type===5&&u.special==null),spear=w.units.find(u=>u.side===0&&u.type===1),bow=w.units.find(u=>u.side===1&&u.type===2);
       if(!g||!c||!plainAxe||!spear||!bow)return {bad:[...bad,'the special units are not on the field']};q(rt3dId(t,g)==='special-metal'&&rt3dId(t,c)==='special-crimson','a special unit fights in an ordinary man\u2019s clothes: '+rt3dId(t,g)+', '+rt3dId(t,c));for(let x of HOUSE_SPECIAL)q(hmBattle3d.sheets.includes('special-'+x.key),x.name+' have no figure of their own');for(let h of hmBattle3d.sheets.filter(n=>n.startsWith('special-')))q(HOUSE_SPECIAL.some(x=>['special-'+x.key,'special-'+x.key+'-vet'].includes(h)),h+' belongs to no house');q(g.stats.every((v,k)=>v===plainAxe.stats[k]+1),'his stats are not one higher');q(w.hasSpecial&&rtArmyName(g)==='★ Iron Guard','he is not named on the field');
       // Every rule, one by one, on copies of two men.
       const as=(u,key,o={})=>{let i=HOUSE_SPECIAL.findIndex(s=>s.key===key);return {...u,special:i,type:HOUSE_SPECIAL[i].type,...o}},P=plainAxe,E={...bow,x:P.x+5,y:P.y},none=x=>({...x,special:undefined});
@@ -6709,7 +6154,7 @@ check('battle effects', async () => {
   const {ctx,page,problems}=await openGame();
   try{
     const res=await page.evaluate(async()=>{
-      await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
+      await hm.newCampaign(0);globalThis.hmGridBattles=false;const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
       let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;S.p[target].owner=b.owner;S.p[target].castle=0;hm.fixtureRoster(a,[2,2,2,2,1,1,1].map((n,i)=>n*unitSize[i]));sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(100);
       let t=S.tactical,w=rtPreview(t);w.paused=true;renderTactical();rtDrawFrame(t,1);let st=rtCamState(t),el=document.getElementById('rtField'),g=el.getContext('2d'),dpr=el.width/el.clientWidth;
       let by=k=>w.units.find(u=>u.side===0&&u.kind==='soldier'&&u.type===k),[sw,sp,bow,mage,axe]=[0,1,2,4,5].map(by),foe=w.units.find(u=>u.side===1&&u.kind==='soldier');if(!sw||!sp||!bow||!mage||!axe||!foe)return {bad:['the test army is not complete']};
@@ -6851,7 +6296,7 @@ check('prisoners on the campaign', async () => {
 check('weather and night', async () => {
   const {ctx,page,problems}=await openGame();
   try{
-    const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};localStorage.setItem('hm-realtime','1');await hm.newCampaign(0);
+    const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};globalThis.hmGridBattles=false;await hm.newCampaign(0);
       // How often each comes, over every province and two years.
       let n=0,night=0,dusk=0,raid=0,turn=S.turn,seen=new Set(),coldRain=0;for(let y=0;y<8;y++){S.turn=turn+y;for(let i=0;i<S.p.length;i++){let t={target:i,terrain:S.p[i].terrain},s=battleSky(t);n++;night+=s.light==='night';dusk+=s.light==='dusk';raid+=battleSky({...t,defensive:true}).light==='night';seen.add(s.weather);if(s.weather==='rain'&&battleClimate(t)==='northern'&&S.turn%4===3)coldRain++;q(JSON.stringify(s)===JSON.stringify(battleSky(t)),'the sky changes when asked twice')}}S.turn=turn;
       q(night/n>.1&&night/n<.2,'night battles: '+(night/n*100).toFixed(0)+'%');q(dusk/n>.12&&dusk/n<.35,'evening battles: '+(dusk/n*100).toFixed(0)+'%');q(raid>night,'rivals come at night no more often than you');q(['clear','rain','snow','mist'].every(k=>seen.has(k)),'weather seen: '+[...seen]);q(!coldRain,'rain in the frozen south in winter');
@@ -6868,7 +6313,7 @@ check('weather and night', async () => {
       let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL&&battleSky({target:i,terrain:S.p[i].terrain}).light!=='night')??neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);a.mp=9;sel=a.loc;selectedArmy=a.id;showInvasion(target);
       let card=document.querySelector('#invasion .skyCard'),b=card?.querySelector('button');q(card&&card.textContent.length>10,'no weather line on the attack card');q(b,'no choice to attack at night');
       if(b){b.click();q(card.dataset.light==='night'&&/Night/.test(card.textContent),'the card does not turn to night');card.querySelector('button').click();q(card.dataset.light!=='night','it can not be turned back');card.querySelector('button').click();q(card.querySelector('button').getBoundingClientRect().height>=43,'the button is too small to tap')}
-      resolveInvasion('fight');let t=S.tactical;q(t?.light==='night','the night march was lost');t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();await hm.wait(100);w=t.rt;q(w?.light==='night','the battle is not fought at night');
+      resolveInvasion('fight');let t=S.tactical;q(t?.light==='night','the night march was lost');beginEngagement();await hm.confirm();await hm.wait(100);w=t.rt;q(w?.light==='night','the battle is not fought at night');
       for(let side of [0,1]){let men=w.units.filter(u=>u.side===side&&u.kind!=='engine'),torch=men.filter(u=>u.torch).length;q(torch>=Math.ceil(men.filter(u=>u.kind!=='hero').length/4)&&torch<men.length||men.length<3,'side '+side+': '+torch+' torches for '+men.length)}q(w.units.filter(u=>u.kind==='hero').every(u=>u.torch),'a lord without a light');
       w.paused=true;let sim=await runBattleSim(t,{keep:true,maxSeconds:240});q(sim?.battle?.rt?.light==='night'&&sim.winner!=null,'auto-resolve does not fight at night');
       // The same seed gives the same night battle.
@@ -6890,8 +6335,8 @@ check('weather and night', async () => {
 check('lord duels', async () => {
   const {ctx,page,problems}=await openGame();
   try{
-    const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok&&bad.length<14)bad.push(m)};localStorage.setItem('hm-realtime','1');localStorage.removeItem('hm-duel-view');bpWatch.pauseMode='never';
-      const begin=async seed=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null;await hm.newCampaign(0);let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;hm.fixtureRoster(a,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));hm.fixtureRoster(b,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));sel=a.loc;selectedArmy=a.id;S.p[target].owner=4;S.p[target].terrain='plains';S.p[target].b[0]=0;startTactical(target);let t=S.tactical;t.seed=seed;t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();let w=t.rt;w.paused=true;return t};
+    const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok&&bad.length<14)bad.push(m)};globalThis.hmGridBattles=false;localStorage.removeItem('hm-duel-view');bpWatch.pauseMode='never';
+      const begin=async seed=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null;await hm.newCampaign(0);let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;hm.fixtureRoster(a,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));hm.fixtureRoster(b,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));sel=a.loc;selectedArmy=a.id;S.p[target].owner=4;S.p[target].terrain='plains';S.p[target].b[0]=0;startTactical(target);let t=S.tactical;t.seed=seed;beginEngagement();await hm.confirm();let w=t.rt;w.paused=true;return t};
       const lords=w=>[0,1].map(s=>w.units.find(u=>u.lord&&u.side===s)),meet=w=>{let [A,B]=lords(w);A.x=48.6;A.y=36;B.x=51.4;B.y=36;A.face=0;B.face=Math.PI;rtOrder(w,[A.id],{kind:'attack',targetId:B.id});rtOrder(w,[B.id],{kind:'attack',targetId:A.id},{ai:true});return [A,B]},step=(w,t,n=1)=>{for(let i=0;i<n;i++){w.paused=false;rtStep(w,t)}w.paused=true};
       let t=await begin(5),w=t.rt,ls=lords(w);q(ls[0]?.hero==='Mark'&&ls[1]&&ls[1].id===t.rivalCommandId,'the two lords are not marked');
       let [A,B]=meet(w),n=0;while(!w.duel&&n++<60)step(w,t);q(w.duel&&A.duel===B.id&&B.duel===A.id,'no duel when the lords meet');q(w.events.some(e=>e.kind==='duel'),'the start is not told');
@@ -6921,10 +6366,10 @@ check('lord duels', async () => {
 check('battle goals', async () => {
   const {ctx,page,problems}=await openGame();
   try{
-    const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok&&bad.length<14)bad.push(m)};localStorage.setItem('hm-realtime','1');bpWatch.pauseMode='never';
+    const res=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok&&bad.length<14)bad.push(m)};globalThis.hmGridBattles=false;bpWatch.pauseMode='never';
       const field=async(kind,opt={})=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null;if(!opt.keep)await hm.newCampaign(0);S.battleSerial=opt.serial||1;let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;a.mapPos=b.mapPos=null;S.heroes.Mark.recoverUntil=0;
         hm.fixtureRoster(a,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));hm.fixtureRoster(b,(opt.big?[3,3,2,1,0,1,1]:[2,2,1,1,0,1,0]).map((n,i)=>n*unitSize[i]));S.p[target].owner=4;S.p[target].terrain=kind==='bridge'?'river':'plains';S.p[target].b[0]=0;for(let i of neighbors(target))if(i!==a.loc){S.p[i].owner=4;break}S.relations[4]='War';opt.before?.();sel=a.loc;selectedArmy=a.id;
-        let real=battleQuest;if(kind)battleQuest=t=>{real(t);if(t.quest?.kind!==kind)t.quest={kind,who:[],type:0};return t.quest};fieldTarget=b.id;resolveField('fight');battleQuest=real;let t=S.tactical;if(!t)return null;t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();if(t.rt)t.rt.paused=true;return {t,w:t.rt,a,b}},step=(w,t,n=1)=>{for(let i=0;i<n&&rtOutcome(w)==null;i++){w.paused=false;rtStep(w,t)}w.paused=true},away=(w,side,keep=()=>false)=>{for(let u of w.units)if(u.side===side&&!keep(u)&&!u.held){u.x=side?w.W-3:3;u.y=side?w.H-3:3;u.order={kind:'hold'};u.byPlayer=true;u.targetId=null}};
+        let real=battleQuest;if(kind)battleQuest=t=>{real(t);if(t.quest?.kind!==kind)t.quest={kind,who:[],type:0};return t.quest};fieldTarget=b.id;resolveField('fight');battleQuest=real;let t=S.tactical;if(!t)return null;beginEngagement();await hm.confirm();if(t.rt)t.rt.paused=true;return {t,w:t.rt,a,b}},step=(w,t,n=1)=>{for(let i=0;i<n&&rtOutcome(w)==null;i++){w.paused=false;rtStep(w,t)}w.paused=true},away=(w,side,keep=()=>false)=>{for(let u of w.units)if(u.side===side&&!keep(u)&&!u.held){u.x=side?w.W-3:3;u.y=side?w.H-3:3;u.order={kind:'hold'};u.byPlayer=true;u.targetId=null}};
       // Which goal is chosen, over many battles; a battle that has no goal of its own kind stays plain.
       let seen={};for(let k=0;k<400;k++){let t={rtVersion:1,seed:k*7919+13,castle:0,field:true,terrain:k%2?'river':'plains',beforeWeight:100,enemyBeforeWeight:k%3?100:180,mission:{kind:'standard'},units:[{side:0,hero:'Mark'},{side:0},{side:0},{side:0},{side:1}]};battleQuest(t);let n=t.quest?.kind||'none';seen[n]=(seen[n]||0)+1;if(n==='bridge')q(t.terrain==='river','a bridge goal without a river');if(n==='out')q(t.enemyBeforeWeight>=145,'a break-out against an even army')}q(seen.bridge>60&&seen.out>40&&seen.rescue>15&&seen.none>80,'goals chosen: '+JSON.stringify(seen));
       q(!battleQuest({rtVersion:1,seed:1,castle:3,mission:{kind:'keep'},units:[]})&&!battleQuest({rtVersion:1,seed:1,raid:true,castle:0,mission:{kind:'supply'},units:[]}),'a siege or a raid got a second goal');
@@ -7434,7 +6879,7 @@ check('trade wagons', async () => {
 check('goal signs', async () => {
   let {ctx,page,problems}=await openGame(undefined,{classic:false}),costs=[];
   try{
-    await page.evaluate(async()=>{await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');bpWatch.pauseMode='never';document.querySelectorAll('dialog[open]').forEach(d=>d.close());let b=[...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='I know the realm');b?.click()});
+    await page.evaluate(async()=>{await hm.newCampaign(0);globalThis.hmGridBattles=false;bpWatch.pauseMode='never';document.querySelectorAll('dialog[open]').forEach(d=>d.close());let b=[...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='I know the realm');b?.click()});
     const field=kind=>page.evaluate(kind=>{
       for(let d of document.querySelectorAll('dialog[open]'))d.close();S.tactical=null;let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost),target=neighbors(a.loc)[0];a.mp=5;b.loc=target;b.attachedTo=null;S.heroes.Mark.recoverUntil=0;S.relations[4]='War';S.p[target].owner=4;S.p[target].b[0]=0;S.p[target].terrain=kind==='bridge'?'river':'plains';sel=a.loc;selectedArmy=a.id;
       hm.fixtureRoster(a,[2,2,1,1,0,1,0].map((n,i)=>n*unitSize[i]));hm.fixtureRoster(b,[3,3,2,1,0,1,1].map((n,i)=>n*unitSize[i]));
@@ -7464,7 +6909,7 @@ check('goal signs', async () => {
       expect(await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t),v=rtToScreen(rtGoalPoint(t.rt.quest).x,rtGoalPoint(t.rt.quest).y,st.cam),e=document.getElementById('rtField');return v.x>=0&&v.x<=e.clientWidth&&v.y>=0&&v.y<=e.clientHeight&&!st.goalEdge}),kind+' edge tap did not focus');
       for(let width of [430,390]){await page.setViewportSize({width,height:900});await page.waitForTimeout(200);let size=await page.evaluate(()=>{let e=document.getElementById('battleObjectiveBrief'),b=e.querySelector('.goalLocate');return {h:e.getBoundingClientRect().height,button:b?.getBoundingClientRect().height,txt:e.innerText,setup:S.tactical.deploying}});expect(size.setup&&size.h<=84&&size.button>=44&&size.txt.includes('or beat their whole army'),kind+' setup size '+width+' '+JSON.stringify(size));if(width===430)await saveShot(page,'nf09-'+kind+'-setup.png',problems)}
       if(kind==='out'){await page.emulateMedia({reducedMotion:'reduce'});let reduced=await page.evaluate(()=>{let t=S.tactical,st=rtCamState(t),old=rtGoalIcon,colors=[];st.cam.s=st.sFit;rtQuestFocus();rtGoalIcon=function(g,k,x,y,c){colors.push(c);return old.apply(this,arguments)};try{rtDrawFrame(t,1)}finally{rtGoalIcon=old}return {colors,still:!rtAirMoves()}});expect(reduced.still&&reduced.colors.length>=2&&reduced.colors.every(c=>c==='#bdf7bb'),'reduced-motion arrows not all lit '+JSON.stringify(reduced));await page.emulateMedia({reducedMotion:'no-preference'})}
-      await page.setViewportSize({width:430,height:900});await page.evaluate(async()=>{let t=S.tactical;t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();if(t.rt&&!t.rt.paused)rtTogglePause();rtToolsRefresh(t);rtSpecialRefresh(t);rtQuestFocus()});await page.waitForTimeout(200);let live=await page.evaluate(()=>({h:document.getElementById('battleObjectiveBrief').getBoundingClientRect().height,live:rtLive(S.tactical)}));expect(live.live&&live.h<=84,kind+' live objective '+JSON.stringify(live));await saveShot(page,'nf09-'+kind+'-live.png',problems);await page.setViewportSize({width:390,height:900});await page.waitForTimeout(150);expect(await page.locator('#battleObjectiveBrief').evaluate(e=>e.getBoundingClientRect().height<=84),kind+' live objective exceeds 84 at 390');await page.setViewportSize({width:430,height:900});await page.waitForTimeout(1100);
+      await page.setViewportSize({width:430,height:900});await page.evaluate(async()=>{let t=S.tactical;beginEngagement();await hm.confirm();if(t.rt&&!t.rt.paused)rtTogglePause();rtToolsRefresh(t);rtSpecialRefresh(t);rtQuestFocus()});await page.waitForTimeout(200);let live=await page.evaluate(()=>({h:document.getElementById('battleObjectiveBrief').getBoundingClientRect().height,live:rtLive(S.tactical)}));expect(live.live&&live.h<=84,kind+' live objective '+JSON.stringify(live));await saveShot(page,'nf09-'+kind+'-live.png',problems);await page.setViewportSize({width:390,height:900});await page.waitForTimeout(150);expect(await page.locator('#battleObjectiveBrief').evaluate(e=>e.getBoundingClientRect().height<=84),kind+' live objective exceeds 84 at 390');await page.setViewportSize({width:430,height:900});await page.waitForTimeout(1100);
       // Mark goal's first lesson as read before moving to next field, retain other pending lessons.
       for(let i=0;i<5;i++){let title=await page.evaluate(()=>document.querySelector('#advisorBattleCard:not([hidden]) .advisorHead strong')?.textContent);if(!['Take prisoners','Weather and night','Lord duels','Battle goals'].includes(title))break;await saveShot(page,'nf09-lesson-'+title.replace(/ /g,'-').toLowerCase()+'.png',problems);await page.evaluate(()=>[...document.querySelectorAll('#advisorBattleCard button')].find(b=>b.textContent==='Understood')?.click());}
     }
@@ -7526,9 +6971,9 @@ check('castle works', async () => {
 
 // ---------- Visual improvements (VISUALS.md) ----------
 // A real-time battle ready to look at: a field, or a castle attack with a chosen level, stopped before the first blow.
-const VISUAL_BATTLE = `hm.look=async({castle=0,terrain='plains',climate='temperate',light='day'}={})=>{localStorage.setItem('hm-realtime','1');window.battleSky=()=>({weather:'clear',light});await hm.newCampaign(0);const roster=list=>{let c=unitNames.map(()=>0);for(let j of list)c[j]+=unitSize[j];return c};
+const VISUAL_BATTLE = `hm.look=async({castle=0,terrain='plains',climate='temperate',light='day'}={})=>{globalThis.hmGridBattles=false;window.battleSky=()=>({weather:'clear',light});await hm.newCampaign(0);const roster=list=>{let c=unitNames.map(()=>0);for(let j of list)c[j]+=unitSize[j];return c};
  let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),R=S.armies.find(v=>v.owner>0&&v.owner<NEUTRAL&&!battleOfficer(v)),target=neighbors(A.loc).find(i=>S.p[i].owner!==0);A.mp=9;S.p[target].owner=R.owner;S.p[target].terrain=terrain;S.p[target].b[0]=castle||1;if(!castle)window.climateAt=()=>climate;hm.fixtureRoster(A,roster([0,0,1,2,5,6,3,4]));hm.fixtureRoster(S.p[target],roster([0,1,2]));S.battleSerial=9;sel=A.loc;selectedArmy=A.id;startTactical(target);
- let t=S.tactical;if(castle){t.ladders=2;t.oil=1;t.seed=9;t.playerPlan=stewardPlan(t)}else{t.castle=0;t.terrain=terrain}t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;t.rt.paused=true;if(!castle&&t.rt.art)t.rt.art.climate=climate;renderTactical();document.querySelectorAll('.advisorCard,#advisor').forEach(e=>e.remove());return t}`;
+ let t=S.tactical;if(castle){t.ladders=2;t.oil=1;t.seed=9;}else{t.castle=0;t.terrain=terrain}t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;t.rt.paused=true;if(!castle&&t.rt.art)t.rt.art.climate=climate;renderTactical();document.querySelectorAll('.advisorCard,#advisor').forEach(e=>e.remove());return t}`;
 check('visuals: painted battle minimap', async () => {
   const { ctx, page, problems } = await openGame(undefined, { classic: false });
   try {
@@ -7756,7 +7201,7 @@ check('named veterans: rules', async () => {
   const { ctx, page, problems } = await openGame();
   try {
     const r = await page.evaluate(async () => {
-      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; localStorage.setItem('hm-realtime', '1'); await hm.newCampaign(0);
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; globalThis.hmGridBattles = false; await hm.newCampaign(0);
       q(!/"(fights|vet)"/.test(JSON.stringify(S)), 'a new campaign already counts battles');
       let a = S.armies.find(a => a.owner === 0 && a.commander === 'Mark'), h = { win: true, i: 0, attack: true, castle: true };
       // Two battles bring nothing, the third a name and 10% more health; a fourth changes neither.
@@ -8083,7 +7528,7 @@ check('signal fire alarm screens', async () => {
   const old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw,'metal-advisor-v1':advisor},{classic:false});
   try{
     expect(!(await old.page.locator('#beaconAlarmStrip').isVisible()),'old peaceful save has strip');
-    const result=await old.page.evaluate(async()=>{let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);if(target===undefined)throw Error('no old battle fixture');a.mp=9;sel=a.loc;selectedArmy=a.id;startTactical(target);let t=S.tactical;if(!t?.rt)throw Error('not real-time');let i=aiLands(0).find(i=>beaconStands(i));beaconMark(i,NEUTRAL);advisorObserveBattle(t);t.playerPlan=stewardPlan(t);beginEngagement();await hm.confirm();rtSetSpeed(1);await hm.wait(300);return {live:rtLive(t),seen:advisorState().featureSeen['signal-fires'],title:document.querySelector('#advisorBattleCard:not([hidden]) .advisorHead strong')?.textContent}});
+    const result=await old.page.evaluate(async()=>{let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);if(target===undefined)throw Error('no old battle fixture');a.mp=9;sel=a.loc;selectedArmy=a.id;startTactical(target);let t=S.tactical;if(!t?.rt)throw Error('not real-time');let i=aiLands(0).find(i=>beaconStands(i));beaconMark(i,NEUTRAL);advisorObserveBattle(t);beginEngagement();await hm.confirm();rtSetSpeed(1);await hm.wait(300);return {live:rtLive(t),seen:advisorState().featureSeen['signal-fires'],title:document.querySelector('#advisorBattleCard:not([hidden]) .advisorHead strong')?.textContent}});
     expect(result.live&&!result.seen&&result.title!=='Signal fires','campaign lesson covers resumed battle '+JSON.stringify(result));
     await old.page.evaluate(()=>{S.tactical=null;for(let d of document.querySelectorAll('dialog[open]'))d.close();closePanel();render()});await old.page.waitForTimeout(950);
     expect(await old.page.locator('#beaconAlarmStrip').isVisible()&&await old.page.evaluate(()=>advisorState().featureSeen['signal-fires']||advisorState().featurePending.includes('signal-fires')),'old campaign alarm/lesson missing after battle');
