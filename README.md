@@ -23,6 +23,9 @@ Broad layered oaks, tall narrow pines, copper and yellow-green maples, and dense
 ### Varied small villages (PR 183, v0.125.8)
 Small villages have three, four, five or six houses or a split group, in all seven building styles. The layout belongs to the place, so it stays the same when the owner changes. Larger towns, village levels, income and saves are unchanged.
 
+### Sharp at every zoom (v0.125.9)
+Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
+
 ## Faster repeat campaign openings
 
 The detailed overview keeps one disposable, lossless pair of terrain layers on the device (maximum 10 MiB). Ownership colours, castles, lords and living details are still painted fresh. Playing a season while zoomed in prepares that season's overview in idle time without moving the visible map; reopening the same campaign can reuse it. Changed land, buildings, map preferences or game code invalidate the picture. A first visit, rapidly closed page, unavailable storage or unreadable picture still draws the full map normally. No campaign save is changed. The native phone-sized regression plays a season at 483% zoom and checks that the reopened terrain pixels match an independent fresh render.

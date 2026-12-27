@@ -7700,6 +7700,22 @@ check('named veterans: campaign screens', async () => {
   return '430 and 390px · '+taps+' genuine reachable taps · '+shots+' screenshots · cards, picks, roll, prisoners, once-only lesson and reload';
 });
 
+// Names and armies went blurry between 286% and 450% when the campaign world grew (v0.125.7): the sharp close view started too late.
+check('visuals: the map is sharp at every zoom', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 430, height: 900 } });
+  try {
+    const r = await page.evaluate(async () => {
+      const bad = [], out = [], saved = JSON.stringify(S), dpr = Math.min(2, devicePixelRatio || 1); closePanel(); startupOverview = false; let site = drySettlementSite(playerCapital());
+      for (const z of [1, 1.3, 1.69, 2.2, 2.6, 2.7, 2.86, 3.71, 4.4, 4.83, 6, 10]) { setZoom(z); scrollMapTo(site.x, site.y); draw(); await hm.wait(80); draw();
+        const close = document.getElementById('closeViewCanvas'), top = close && close.style.display !== 'none' ? close : c, d = top.width / top.getBoundingClientRect().width; out.push(Math.round(z * 100) + '% ' + d.toFixed(1));
+        if (d < Math.min(1.05, dpr)) bad.push('at ' + Math.round(z * 100) + '% the map has only ' + d.toFixed(2) + ' painted pixels for each screen point') }
+      if (JSON.stringify(S) !== saved) bad.push('zooming changed the campaign'); return { bad, out };
+    });
+    expect(!r.bad.length, r.bad.join('; ')); expect(!problems.length, problems.join('; '));
+    return 'painted pixels per screen point: ' + r.out.join(', ');
+  } finally { await ctx.close() }
+});
+
 check('visuals: fuller forests', async () => {
   const { ctx, page, problems } = await openGame();
   try {
