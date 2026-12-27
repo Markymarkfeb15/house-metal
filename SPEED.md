@@ -1,5 +1,7 @@
 # Speed
 
+**Done, 27 Dec:** tickets 1 to 3 are live as v0.126.2 and ticket 4 as v0.126.3. Ticket 5 needed no work beyond a quicker battle start: 40 fighters ran at 60 frames a second in our test browser. It opens again if big battles stutter on Mark's iPhone.
+
 Mark, 27 Dec: "We need speed improvements big time". Asked where he feels it most on his iPhone: "The map". Kept by the sixth Claude thread. The work happens on the branch `speed` (made from v0.125.9); pull requests go into `speed`, never into main. Main waits for Mark's own yes.
 
 ## Rules for every ticket
