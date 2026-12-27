@@ -17,7 +17,7 @@ function hmCameraBoost(z){return 1+(WORLD_EXPANSION-1)*Math.max(0,Math.min(1,(z-
 // move to the sharp close layer once the big picture has about one painted pixel for each screen point;
 // the land itself is painted live a little later, because that costs more.
 function hmCloseView(z=mapZoom){return z*hmCameraBoost(z)>=4.5}
-function hmCloseLand(z=mapZoom){return z*hmCameraBoost(z)>=6.3}
+function hmCloseLand(z=mapZoom){return z*hmCameraBoost(z)>=4.5}
 function hmWorldRasterScale(z){let dpr=typeof window==='undefined'?1:Math.min(2,window.devicePixelRatio||1),target=Math.min(hmCloseLand(z)?2:3,Math.max(1,Math.ceil(baseMapWidth()*z*dpr/710)));return target/WORLD_EXPANSION}
 // Each control point is [world x, world y, ridge elevation, cross-slope width].
 const MASSIF_BOUNDS=hmWorldBounds({x0:300,y0:590,x1:483,y1:775}),MASSIF_DRAW_BOUNDS=hmWorldBounds({x0:300,y0:540,x1:483,y1:775});

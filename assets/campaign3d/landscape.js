@@ -43,8 +43,10 @@ function hmLandField(){
   for(let o=0;o<c;o++){let j=order[o],r=recv[j];if(r===-1){z[j]+=.4;continue}let f=HM_LAND.cut*Math.sqrt(area[j]*s*s)/run[j];z[j]=(z[j]+HM_LAND.rise*up[j]+f*(r<0?0:z[r]))/(1+f)}
  }
  // No crest rises more than its own distance from the valley: nothing leans over a road behind it.
- let out=new Float32Array(n),top=0,crags=S.p.map((p,i)=>i).filter(hmCragSeat).map(drySettlementSite);for(let j=0;j<m;j++){let d=far[cells[j]],cap=d*1.3+.6,h=z[j];for(let c of crags){let x=cells[j]%W*s-c.x,y=(cells[j]/W|0)*s-c.y+13,r=Math.hypot(x/34,y/16);if(r<1)h=Math.max(h,26*Math.pow(1-r,1.2)*(.7+.6*hmLandNoise(x/7+50,y/7+50)))}h*=(.10+.90*massifSmooth(d/11));h=h<cap*.55?h:cap*(1-.45*Math.exp(-(h/cap-.55)/.45));out[cells[j]]=h;if(h>top)top=h}
- return hmLandFieldCache={key,s,W,H,z:out,far,room,land,mask,top,ms:Math.round(performance.now()-t0),cells:m}
+ let fire=ashborneVolcanoSite();let out=new Float32Array(n),top=0,crags=S.p.map((p,i)=>i).filter(hmCragSeat).map(drySettlementSite);for(let j=0;j<m;j++){let d=far[cells[j]],cap=d*1.3+.6,h=z[j];for(let c of crags){let x=cells[j]%W*s-c.x,y=(cells[j]/W|0)*s-c.y+13,r=Math.hypot(x/34,y/16);if(r<1)h=Math.max(h,26*Math.pow(1-r,1.2)*(.7+.6*hmLandNoise(x/7+50,y/7+50)))}h*=(.10+.90*massifSmooth(d/11));h=h<cap*.55?h:cap*(1-.45*Math.exp(-(h/cap-.55)/.45));out[cells[j]]=h;if(h>top)top=h}
+ // The volcano stands on its own: a steep cone with a crater, its flanks cut by the same kind of gullies.
+ {let R=40*WORLD_EXPANSION,vx=fire.x,vy=fire.y;for(let y=Math.floor((vy-R)/s);y<=(vy+R)/s;y++)for(let x=Math.floor((vx-R)/s);x<=(vx+R)/s;x++){let k=y*W+x;if(!land[k]||land[k]<203||land[k]>227)continue;let q=ashborneVolcanoSample(x*s,y*s,fire);if(q.z<=0)continue;let g=1+.34*(reliefNoiseAt(q.a*9+Math.sin(q.r*7)*.6+200,q.r*5+40)-.5)*massifSmooth((q.r-.24)/.2)+.10*(hmLandNoise(x*s/6,y*s/6)-.5),h=q.z*.80*g;if(h>out[k])out[k]=h;if(h>top)top=h}}
+ return hmLandFieldCache={key,s,W,H,z:out,far,room,land,mask,fire,hot:(42*WORLD_EXPANSION)**2,top,ms:Math.round(performance.now()-t0),cells:m}
 }
 // Metal's massif without the square shelves that used to be cut for its castles.
 function hmMassifShape(x,y){let keep=globalThis.hmDistrictTerraceSlope;globalThis.hmDistrictTerraceSlope=()=>1;try{return massifHeight(x,y)}finally{globalThis.hmDistrictTerraceSlope=keep}}
@@ -81,7 +83,7 @@ function hmLandTile(tx,ty,ppu,season){
    else{let sx=(z[i+1]-z[i-1])*ppu*.5,sy=(z[i+W]-z[i-W])*ppu*.5,l=Math.sqrt(sx*sx+sy*sy+1),light=(-sx*lx-sy*ly+lz)/l;
     // Hollows lie darker than crests.
     let w=Math.max(1,Math.round(2.4*ppu)),hollow=(z[i-Math.min(w,x)]+z[i+Math.min(w,W-1-x)]+z[Math.max(0,y-w)*W+x]+z[Math.min(H-1,y+w)*W+x])/4-h;
-    hmLandColor(rgb,tone,gx0+x/ppu,gy0+y/ppu,h,Math.sqrt(sx*sx+sy*sy),light,shade,hollow,rib[i],season);a=alpha+dim;r=(rgb[0]*alpha+34*dim)/a;gg=(rgb[1]*alpha+50*dim)/a;b=(rgb[2]*alpha+62*dim)/a}
+    hmLandColor(rgb,tone,gx0+x/ppu,gy0+y/ppu,h,Math.sqrt(sx*sx+sy*sy),light,shade,hollow,rib[i],season);let vx=gx0+x/ppu-F.fire.x,vy=gy0+y/ppu-F.fire.y;if(vx*vx+vy*vy<F.hot)hmLavaColor(rgb,gx0+x/ppu,gy0+y/ppu,light,shade,F.fire);a=alpha+dim;r=(rgb[0]*alpha+34*dim)/a;gg=(rgb[1]*alpha+50*dim)/a;b=(rgb[2]*alpha+62*dim)/a}
    for(let yy=Math.max(0,top);yy<bottom&&yy<N;yy++){let o=(yy*N+x-L)*4;d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=a*255;if(ink&&alpha>.3)ink[yy*N+x-L]=y}any=true;if(top<last)last=top}}
  // The storybook style draws the crests with a dark line wherever a slope hides what lies behind it.
  if(ink)for(let x=0;x<N;x++)for(let y=1;y<N;y++){let a=ink[y*N+x],b=ink[(y-1)*N+x];if(a<0)continue;let gap=(b<0?6:(a-b)/ppu)-2.4;if(gap<=0)continue;let k=Math.min(.78,gap*.3);for(let j=0,w=Math.max(1,Math.round(ppu*.34));j<w&&y+j<N;j++){let o=((y+j)*N+x)*4,q=k*(1-j/w*.5);d[o]+=(30-d[o])*q;d[o+1]+=(34-d[o+1])*q;d[o+2]+=(48-d[o+2])*q}}
@@ -143,13 +145,13 @@ function hmWoods(i,season){
 // One picture for each kind, shape and size on screen, drawn once.
 function hmTreePic(t,scale){let px=t.z*scale,size=Math.max(.05,Math.pow(1.19,Math.ceil(Math.log(px)/Math.log(1.19)))),key=t.kind+':'+t.seed+':'+(t.cold?1:0)+':'+size.toFixed(3),pic=HM_WOOD.pics.get(key);if(pic)return pic;
  let cv=document.createElement('canvas');cv.width=Math.ceil(62*size);cv.height=Math.ceil(80*size);let g=cv.getContext('2d');
+ // Each tree stands on its own soft shade; together they make a forest floor.
+ if(size>=.45)g.drawImage(hmGroveShade(),(31-16.5)*size,(55-12.6)*size,40*size,28*size);
  if(size<.45){let big=hmTreePic({...t,z:.9/scale},scale);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(big.cv,0,0,62*size,80*size)}else{g.scale(size,size);g.translate(31,55);let live=closeViewActive;closeViewActive=false;try{reliefTree(g,t.seed,t.cold,t.kind,false)}finally{closeViewActive=live}}
  pic={cv,k:size};if(HM_WOOD.pics.size>1500)HM_WOOD.pics.clear();HM_WOOD.pics.set(key,pic);return pic}
 function drawHmWoods(onlyVisible){let season=landscapeSeason(),b=frameBounds,m=typeof ctx.getTransform==='function'?ctx.getTransform():null,scale=m?Math.hypot(m.a,m.b):rasterScale,all=[];
  for(let i=0;i<S.p.length;i++){if(onlyVisible&&!inView(i)||ashborneTreeProvince(i))continue;for(let t of hmWoods(i,season))if(!b||t.x>b.x0-4&&t.x<b.x1+4&&t.y>b.y0-2&&t.y<b.y1+8)all.push(t)}
- // Forest floor first: groves stand on their own shade.
- ctx.save();ctx.imageSmoothingEnabled=true;let shade=hmGroveShade();for(let t of all){let w=t.z*30;ctx.drawImage(shade,t.x-w*.55,t.y-w*.42,w*1.35,w*.95)}
- all.sort((a,b)=>a.at-b.at);for(let t of all){let q=hmTreePic(t,scale),z=t.z/q.k;ctx.drawImage(q.cv,t.x-31*t.z,t.y-55*t.z,q.cv.width*z,q.cv.height*z)}ctx.restore();return all.length}
+ ctx.save();ctx.imageSmoothingEnabled=true;all.sort((a,b)=>a.at-b.at);for(let t of all){let q=hmTreePic(t,scale),z=t.z/q.k;ctx.drawImage(q.cv,t.x-31*t.z,t.y-55*t.z,q.cv.width*z,q.cv.height*z)}ctx.restore();return all.length}
 let hmGrovePic=null;function hmGroveShade(){if(hmGrovePic)return hmGrovePic;let cv=document.createElement('canvas');cv.width=cv.height=48;let g=cv.getContext('2d'),q=g.createRadialGradient(24,24,2,24,24,24);q.addColorStop(0,'#22422e66');q.addColorStop(.6,'#28483238');q.addColorStop(1,'#2a4a3400');g.fillStyle=q;g.fillRect(0,0,48,48);return hmGrovePic=cv}
 
 // Open land: low swells, tufts and patches of grass, in one tile sharp enough for the closest view.
@@ -186,3 +188,11 @@ globalThis.hmDistrictRoadBoxes=(halls=>i=>{if(!hmCragSeat(i))return halls(i);let
 function drawHmCrag(i,site,z){let im=hmCragPic(landscapeSeason()===3||climateAt(i)==='tundra');if(!im)return false;let q=HM_CRAG,k=.95*Math.pow(z/.30,.55),x=site.x,y=site.y-3*k;ctx.save();ctx.translate(x,y);ctx.scale(k,k);
  let g;ctx.save();ctx.translate(9,-3);ctx.scale(20,9);g=ctx.createRadialGradient(0,0,.1,0,0,1);g.addColorStop(0,'#1c2c3466');g.addColorStop(.6,'#1c2c342e');g.addColorStop(1,'#1c2c3400');ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
  ctx.imageSmoothingQuality='high';ctx.drawImage(im,-q.ox,-q.oy,q.w/q.ppu,q.h/q.ppu);ctx.restore();return true}
+
+// Basalt and lava on the volcano, over the light already worked out for the slope.
+function hmLavaColor(out,x,y,light,shade,site){let q=ashborneVolcanoSample(x,y,site);if(q.r>=1||q.z<.2)return;let r=q.r,a=q.a,S=massifSmooth,gap=(m,n)=>Math.abs(Math.atan2(Math.sin(m-n),Math.cos(m-n))),rock=S((1-r)/.22),lit=(.62+.62*Math.max(0,light))*(1-shade*.24),base=[104,95,92];
+ for(let k=0;k<3;k++)out[k]+=(base[k]*lit+[4,2,8][k]*(1-light)-out[k])*rock;
+ let A=gap(a,.92+.23*Math.sin(r*11)),B=gap(a,2.42+.17*Math.cos(r*13)),wa=.050/Math.max(.35,r*1.5),run=Math.max(S((wa+.02-A)/.045)*S((.84-r)/.10),S((wa+.005-B)/.04)*S((.66-r)/.13)),pool=S((.150-r)/.03),glow=Math.max(S((.30-r)/.16)*.55,S((wa+.10-Math.min(A,B))/.12)*S((.86-r)/.12)*.42);
+ let n=reliefNoiseAt(x*2.2,y*2.2),hot=pool?[255,150+70*n,46+40*n]:[236-24*n,96+66*n,26];for(let k=0;k<3;k++){out[k]+=([176,62,26][k]-out[k])*glow*.6;let f=pool||(r<.23?0:run);f*=.86+.14*n;out[k]+=(hot[k]-out[k])*Math.min(1,f)}}
+// Paths stop where the volcano begins.
+function hmOnVolcano(p){let q=hmLandNew&&hmLandFieldCache?.fire||ashborneVolcanoSite();return hmLandNew&&ashborneVolcanoSample(p.x,p.y,q).z>26}
