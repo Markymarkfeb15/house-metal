@@ -13,7 +13,12 @@ function hmWorldBounds(b){let ps=[];for(let j=0;j<=16;j++){let t=j/16,x=b.x0+(b.
 function hmWorldChain(points,closed=false){let out=[],n=closed?points.length:points.length-1;for(let i=0;i<n;i++){let a=points[i],b=points[(i+1)%points.length];out.push(hmWorldPoint(a));if(!WORLD_WIDEN||Math.max(a.x,b.x)<218||Math.min(a.x,b.x)>226||Math.max(a.y,b.y)<950||Math.min(a.y,b.y)>955)continue;let steps=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/.12));for(let j=1;j<steps;j++){let t=j/steps;out.push(hmWorldPoint({x:Number((a.x+(b.x-a.x)*t).toFixed(9)),y:Number((a.y+(b.y-a.y)*t).toFixed(9))}))}}if(!closed&&points.length)out.push(hmWorldPoint(points[points.length-1]));return out}
 function hmExpandWorld(g){let original=g.centers.map(p=>({...p}));g.polys=g.polys.map(poly=>hmWorldChain(poly,true));g.centers=g.centers.map(hmWorldPoint);g.edges=g.edges.map(e=>{let points=hmWorldChain(e.points);return {...e,points,length:points.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-points[i].x,p.y-points[i].y),0)}});g.coast=g.edges.filter(e=>e.owners.length===1);return original}
 function hmCameraBoost(z){return 1+(WORLD_EXPANSION-1)*Math.max(0,Math.min(1,(z-1)/3.5))}
-function hmWorldRasterScale(z){let dpr=typeof window==='undefined'?1:Math.min(2,window.devicePixelRatio||1),target=Math.min(z>=4.5?2:3,Math.max(1,Math.ceil(baseMapWidth()*z*dpr/710)));return target/WORLD_EXPANSION}
+// The camera boost makes the land on screen much larger than the zoom says. Names, armies and castles
+// move to the sharp close layer once the big picture has about one painted pixel for each screen point;
+// the land itself is painted live a little later, because that costs more.
+function hmCloseView(z=mapZoom){return z*hmCameraBoost(z)>=4.5}
+function hmCloseLand(z=mapZoom){return z*hmCameraBoost(z)>=6.3}
+function hmWorldRasterScale(z){let dpr=typeof window==='undefined'?1:Math.min(2,window.devicePixelRatio||1),target=Math.min(hmCloseLand(z)?2:3,Math.max(1,Math.ceil(baseMapWidth()*z*dpr/710)));return target/WORLD_EXPANSION}
 // Each control point is [world x, world y, ridge elevation, cross-slope width].
 const MASSIF_BOUNDS=hmWorldBounds({x0:300,y0:590,x1:483,y1:775}),MASSIF_DRAW_BOUNDS=hmWorldBounds({x0:300,y0:540,x1:483,y1:775});
 const massifRidges=[
@@ -40,10 +45,10 @@ function massifFaceColor(f,winter){return landscapeStoneColor(f,[142,146,143],wi
 // preserves the original native per-world-unit detail while the overview
 // remains one bounded raster, rather than allocating a 2.5x-wide mountain.
 const hmReliefWindows=new Map();
-function hmReliefWindow(kind,b,step,fn){if(mapZoom<4.5||!frameBounds)return null;let q=frameBounds,unit=step*20,edge=(v,o,up)=>o+(up?Math.ceil((v-o)/unit):Math.floor((v-o)/unit))*unit,r={x0:Math.max(b.x0,edge(q.x0-8,b.x0,false)),x1:Math.min(b.x1,edge(q.x1+8,b.x0,true)),y0:Math.max(b.y0,edge(q.y0-8,b.y0,false)),y1:Math.min(b.y1,edge(q.y1+48,b.y0,true))};if(r.x1<=r.x0||r.y1<=r.y0)return null;let key=kind+':'+Object.values(r).map(v=>v.toFixed(3)).join(':'),grid=hmReliefWindows.get(key);if(!grid){grid=reliefGrid(r,step,fn);hmReliefWindows.set(key,grid);while(hmReliefWindows.size>12)hmReliefWindows.delete(hmReliefWindows.keys().next().value)}return {key,grid}}
+function hmReliefWindow(kind,b,step,fn){if(!hmCloseLand()||!frameBounds)return null;if(mapZoom<4.5)step*=2;let q=frameBounds,unit=step*20,edge=(v,o,up)=>o+(up?Math.ceil((v-o)/unit):Math.floor((v-o)/unit))*unit,r={x0:Math.max(b.x0,edge(q.x0-8,b.x0,false)),x1:Math.min(b.x1,edge(q.x1+8,b.x0,true)),y0:Math.max(b.y0,edge(q.y0-8,b.y0,false)),y1:Math.min(b.y1,edge(q.y1+48,b.y0,true))};if(r.x1<=r.x0||r.y1<=r.y0)return null;let key=kind+':'+step+':'+Object.values(r).map(v=>v.toFixed(3)).join(':'),grid=hmReliefWindows.get(key);if(!grid){grid=reliefGrid(r,step,fn);hmReliefWindows.set(key,grid);while(hmReliefWindows.size>12)hmReliefWindows.delete(hmReliefWindows.keys().next().value)}return {key,grid}}
 let massifGrid=null;
 function drawMetalMassif(){
- let b=MASSIF_DRAW_BOUNDS,winter=landscapeSeason()===3,ppu=Math.min(6,reliefDetail());if(mapZoom>=4.5&&frameBounds&&(frameBounds.x1<b.x0||frameBounds.x0>b.x1||frameBounds.y1<b.y0||frameBounds.y0>b.y1))return;
+ let b=MASSIF_DRAW_BOUNDS,winter=landscapeSeason()===3,ppu=Math.min(6,reliefDetail());if(hmCloseLand()&&frameBounds&&(frameBounds.x1<b.x0||frameBounds.x0>b.x1||frameBounds.y1<b.y0||frameBounds.y0>b.y1))return;
  ctx.save();ctx.beginPath();for(let i=0;i<geom.polys.length;i++){let p=provinceBounds[i];if(p.x1<b.x0||p.x0>b.x1||p.y1<b.y0||p.y0>b.y1)continue;geom.polys[i].forEach((q,k)=>k?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));ctx.closePath()}ctx.clip();
  let tile=hmReliefWindow('massif',MASSIF_BOUNDS,1.4,massifHeight);if(tile)drawReliefPicture(reliefPicture(tile.key+':'+ppu+':'+winter,ppu,tile.grid,f=>massifFaceColor(f,winter),4));else{massifGrid=massifGrid||reliefGrid(MASSIF_BOUNDS,1.4*WORLD_EXPANSION,massifHeight);drawReliefPicture(reliefPicture('massif:'+ppu+':'+winter,ppu,massifGrid,f=>massifFaceColor(f,winter),4))}
  ctx.restore();
