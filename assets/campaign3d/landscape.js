@@ -9,7 +9,10 @@ const hmLandNew=HM_LAND.style!=='old';
 let hmLandFieldCache=null;
 const hmLandNoise=(x,y)=>reliefNoiseAt(x*8,y*8); // one bump for each unit given
 function hmLandKeyOf(){return S.p.map(p=>p.terrain[0]).join('')+':'+S.startLayoutVersion}
-function hmLandField(){
+// Sizes of castles and scenery follow the zoom; the ground and its trees are laid out once, at one fixed zoom.
+function hmSteady(f){let z=mapZoom,o=startupOverview;mapZoom=6;startupOverview=false;try{return f()}finally{mapZoom=z;startupOverview=o}}
+function hmLandField(){return hmLandFieldCache?.key===hmLandKeyOf()?hmLandFieldCache:hmSteady(hmLandFieldMake)}
+function hmLandFieldMake(){
  let key=hmLandKeyOf();if(hmLandFieldCache?.key===key)return hmLandFieldCache;
  let t0=performance.now(),s=HM_LAND.step,W=Math.ceil(MAPW/s)+1,H=Math.ceil(MAPH/s)+1,n=W*H,mask=new Uint8Array(n);
  // Where rock may stand: the mountain provinces, House Metal's massif and the western ridge.
@@ -126,7 +129,8 @@ function hmTreeKind(x,y,seed,terrain,season,h){
  if(q<.62)return autumn?'autumn':'oak';if(q<.80)return autumn?'maple-autumn':'maple';return 'beech'}
 // All the trees of one province, the same at every zoom.
 function hmWoods(i,season){
- let key=[hmLandKeyOf().length,S.startLayoutVersion,i,season,S.p[i].b.join('.'),towerAt(i)?1:0].join(':'),kept=HM_WOOD.kept.get(key);if(kept)return kept;
+ let key=[hmLandKeyOf().length,S.startLayoutVersion,i,season,S.p[i].b.join('.'),towerAt(i)?1:0].join(':'),kept=HM_WOOD.kept.get(key);if(kept)return kept;return hmSteady(()=>hmWoodsMake(i,season,key))}
+function hmWoodsMake(i,season,key){
  let F=hmLandField(),b=provinceBounds[i],c=HM_WOOD.cell,terrain=S.p[i].terrain,cl=climateAt(i),out=[],keep=sceneTreeReservations(i).filter(q=>q.r<40),wood=terrain==='forest',ash=cl==='ashland',sites=drySettlementSite(i);
  for(let v=Math.floor(b.y0/c);v<=b.y1/c;v++)for(let u=Math.floor(b.x0/c);u<=b.x1/c;u++){
   let seed=u*7919+v*104729&0xfffffff,x=(u+.12+jx(seed,31)*.76)*c,y=(v+.12+jx(seed,37)*.76)*c,X=Math.round(x/F.s),Y=Math.round(y/F.s),k=Y*F.W+X;if(F.land[k]!==i+1)continue;
