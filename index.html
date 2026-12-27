@@ -4697,6 +4697,7 @@ function musterOutlawHost(i){
  let player=S.p[target].owner===0;if(player&&outlawHosts().some(a=>a.outlawTargetOwner===0))return false;
  let k=kingdomState();if(player&&S.turn-(k.lastOutlawInvasion??-8)<3)return false;
  let picked=plan.map(q=>({base:S.p[q.i],rs:aiRegimentFit(S.p[q.i],q.n)}));if(!picked.some(q=>q.rs.length))return false;
+ {let room=aiArmyCap({owner:NEUTRAL,outlawHost:true});for(let q of picked){if(q.rs.length>room)q.rs=q.rs.slice().sort((x,y)=>y.hp-x.hp).slice(0,Math.max(0,room));room-=q.rs.length}}
  if(c.rank==='Lieutenant')c.rank='Captain';if(o.tier>=3)c.rank='Warlord';
  let id=S.nextArmy++,a={id,owner:NEUTRAL,loc:i,name:plan.length>1?'Brigand coalition':'Brigand host',commander:c.name,customCrest:'✦',outlawHost:true,outlawOrigin:i,outlawTarget:target,outlawTargetOwner:S.p[target].owner,outlawDue:S.turn+1,outlawSources:plan.map(q=>q.i),outlawLeader:{...c},outlawTier:o.tier,culture:brigandCulture(i),...regimentEmpty(),morale:87,supply:100,xp:c.xp||0,mp:0,castleStationed:false,aiIntent:'Mustering invasion',aiTarget:target};
  for(let q of picked)regimentMoveAll(q.base,a,q.rs);count=forceWeight(a);S.armies.push(a);for(let j of a.outlawSources){let q=outlawInfo(j);q.hostId=id;delete q.target;delete q.warnAt;q.cooldown=S.turn+3}
