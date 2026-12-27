@@ -51,6 +51,8 @@ Numbering starts over at 1. Archived requests DEV-001–050 keep their IDs (they
 | 39 | Implemented v0.126.2 and v0.126.3 (requested 2026-12-27: "We need speed improvements big time") | **Speed, part one: the map.** The landscape is painted by a worker, finished pictures of the map are kept, and only what moves is drawn again. Plan and next parts: SPEED.md |
 | 40 | Implemented v0.127.0 (approved by Mark 2026-12-27: "Merge attack orders"; requested 2026-12-27: "I want to be able to give orders for who everyone’s attacking prior to the battle starting") | **Attack orders before the battle.** During setup, tap your troops or a lord, then an enemy; arrows show every order, and each can be changed or undone. Carried out from Begin, kept in the save, used by auto-resolve; the plan takes over when the enemy falls or can't be reached yet. Notes in README. |
 
+| 40 | Built as v0.127.1; awaiting production release approval (design approved by Mark 2026-12-27: “Awesome! Do everyone’s like that.”) | **Unique castle sites and matching civic architecture.** All 54 established seats have unmistakable original native structures and matching six-tier civic districts. Shared paved, walled streets link distinct roles; selected long stables and rooftop mage towers; resized districts preserve safe land/road/terrain fit, capture tint, construction and economy. Larger surrounding farm/village/figure/scenery art. Released speed optimizations and all canonical game rules unchanged. |
+
 ## Completed requests (archive, DEV-001–050)
 
 | ID | Status | Requested upgrade |
