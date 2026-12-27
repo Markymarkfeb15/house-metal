@@ -220,3 +220,21 @@ The strict source-model checker verifies a separate complete head and appropriat
 In the picture sheets every ordinary troop has one body and four heads: `<id>.webp` shows him without a head, `<id>-heads.webp` holds the heads (with `<id>-heads-house.webp` for the house's colour), and `heads[look][picture]` in the `.json` is `[x, y, width, height, anchor x, anchor y]`, or 0 where nothing of the head shows. A head is already cut where a shield, arm or horse stands in front of it, so it always goes on top of the body.
 
 Run `ONLY='troop head models,troop gear models,battle figure sheets' npm run check`.
+
+### Veteran ticket 2 — unlit campaign signal beacons
+
+Three original, purely decorative medieval-game hilltop models in `models/scenery/`: `beacon-timber.glb` (four braced wooden legs, platform, small ladder and tall crossed firewood), `beacon-stone.glb` (round dressed stone tower, open iron basket and wood stack), and `beacon-cairn.glb` (rough stepped stones, snow drifts, broad bowl and wood stack). All are grounded, metre-scale Y-up, approximately 6.326 × 6.154 m across, static, Meshopt-compressed, and unlit. The small blank `HousePennant` is the only owner-tinted material. The original procedural game artwork uses no external meshes or textures and contains no flames, smoke, lighting effect or functional engineering.
+
+The empty scene-root `Fire` is at the centre of the woodpile's top, in model-space metres (x, y, z), measured from the ground-centred origin:
+
+| Beacon | Fire x | Fire height y | Fire z | Native sprite-local Fire point, facing 0 / facing 1 (pixels) |
+|---|---:|---:|---:|---|
+| timber | +0.070 | 7.699 | 0 | (121.37, 30.74) / (125.37, 31.48) |
+| stone | +0.050 | 7.960 | 0 | (120.69, 31.84) / (124.69, 30.94) |
+| cairn | -0.050 | 7.905 | 0 | (117.31, 30.55) / (120.31, 29.46) |
+
+`still/campaign-beacons.webp`, its companion mask, metadata and the regenerated still registry contain the six native views, two upright facings (-24°, +24°) per model at 37 px/m. To place a game flame with the existing picture anchor `ox,oy`, project the Fire marker with `X = ox + ppm*(cos(a)*x + sin(a)*z)`, `Y = oy + ppm*(0.6*(-sin(a)*x + cos(a)*z) - 0.8*y)`, where `a` is that facing's angle. These are local to the trimmed crop, not atlas coordinates. For a normal scaled still, apply its existing `k` scale and origin convention. The game owns visibility, placement, the animation and the alarm in Veteran ticket 5.
+
+Source: `TOOLS_PATH=<node_modules> node tools/battle-art/make-beacons.mjs`, then `TOOLS_PATH=<node_modules> CHROME_PATH=<chromium> LANES=1 node tools/battle-art/still.mjs campaign-beacons`. The scoped checker enforces three static props, grounded 6–7 m hilltops, 7–9 m empty Fire markers at the woodpile's exact top, <=10,000 triangles and <=300 KB per model, one owner tint, no flame mesh or emissive effects. Combined native still/mask must be <160 KB.
+
+Run `ONLY='campaign beacon models and stills' npm run check` or `node tools/battle-art/check-model.mjs assets/battle3d/models/scenery/beacon-{timber,stone,cairn}.glb`.
