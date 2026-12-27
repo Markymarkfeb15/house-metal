@@ -55,7 +55,7 @@ async function saveShot(page, name, problems) {
 // Classic grid battles choice already made (real-time checks turn it off themselves); { classic: false } opens it as a new player sees it.
 // The map paints its land in a worker. { older: true } is the map as a browser without the means for that draws it.
 const olderMap = ctx => ctx.addInitScript(() => { try { localStorage.setItem('hm-map-painter', 'off') } catch {} });
-async function openGame(seed, { classic = true, mobile = null, older = false } = {}) {
+async function openGame(seed, { classic = true, mobile = null, older = false, before = null } = {}) {
   const ctx = await browser.newContext(mobile?{viewport:mobile===true?{width:430,height:900}:mobile,isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:"reduce"}:{viewport:{width:430,height:900}});
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
   if (classic) await ctx.addInitScript(() => { try { if (localStorage.getItem('hm-realtime') === null) localStorage.setItem('hm-realtime', '0') } catch {} });
@@ -66,6 +66,7 @@ async function openGame(seed, { classic = true, mobile = null, older = false } =
   page.on('response', r => { if (r.status() >= 400 && new URL(r.url()).hostname === '127.0.0.1') problems.push('Missing file ' + r.status() + ': ' + new URL(r.url()).pathname); });
   page.on('dialog', d => { problems.push('Native browser dialog: ' + d.type() + ' "' + d.message().slice(0, 80) + '"'); d.dismiss(); });
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  if (before) await before(page);
   await page.goto(URL_BASE, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p), null, { timeout: 60000 });
   await page.evaluate(HELPERS);
@@ -186,6 +187,35 @@ check('speed: the painters read nothing unannounced', async () => {
       return [...bad];
     });
     expect(!r.length, 'read but not in the keys: ' + r.join(', ')); expect(!problems.length, problems.join('; ')); return 'land and scene read only what their keys hold';
+  } finally { await ctx.close() }
+});
+
+// An iPhone short of memory emptied the pictures the land's painter keeps: the sea turned green and the snow and gold went (Dec 27, v0.127.1).
+check('visuals: the sea stays blue when a phone empties kept pictures', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 }, before: async page => page.route('**/map-painter-worker.js*', async r => {
+    const real = await r.fetch(); r.fulfill({ contentType: 'text/javascript', body: await real.text() + `
+addEventListener('message',({data:m})=>{if(!m.testEmpty)return;for(let cv of [oceanFieldCache,swellTile,groundRollTile,regionalShadeCache?.canvas,landWashPic?.cv])if(cv)cv.getContext('2d').clearRect(0,0,cv.width,cv.height);
+ let P=OffscreenCanvasRenderingContext2D.prototype,d=Object.getOwnPropertyDescriptor(P,'fillStyle');Object.defineProperty(P,'fillStyle',{configurable:true,get:d.get,set(v){if(v instanceof CanvasPattern)return;d.set.call(this,v)}})});` });
+  }) });
+  try {
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.newCampaign(0); closePanel(); q(hmPaperOn(), 'the painter is off'); setZoom(1);
+      const look = () => { let cv = document.createElement('canvas'); cv.width = 355; cv.height = 500; let g = cv.getContext('2d', { willReadFrequently: true }), b = hmPaperWhole.get(hmPaperWholeSpec(1).geo)?.bmp; if (!b) return null; g.drawImage(b, 0, 0, 355, 500); return g.getImageData(0, 0, 355, 500).data }, gap = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) n = Math.max(n, Math.abs(a[i] - b[i])); return n };
+      const season = async turn => { S.turn = turn; draw(); q(await hmPaperSettle(60000), 'the picture of turn ' + turn + ' never came'); return look() };
+      S.turn = 1; hmPaperWhole.clear(); const first = await season(1); q(hmPaperRenewed === 0, 'a sound picture was thrown away ' + hmPaperRenewed + ' times'); await season(2); q(hmPaperRenewed === 0, 'a sound second picture was thrown away');
+      hmPaperWorker.postMessage({ testEmpty: true }); const again = await season(5); q(hmPaperRenewed === 1, 'emptied pictures went unnoticed: new painters ' + hmPaperRenewed); q(hmPaperOn() && hmSeaSound(hmPaperBest(hmPaperWholeSpec(1), hmPaperLandKey()).bmp), 'the sea is not blue'); q(again && gap(first, again) < 3, 'the land differs from a fresh one by ' + (again && gap(first, again)));
+      // A green sea is known for what it is, and is not kept: neither from the store nor after a visit to another app.
+      const green = document.createElement('canvas'); green.width = 1420; green.height = 2000; const g = green.getContext('2d'); g.fillStyle = 'rgb(137,154,111)'; g.fillRect(0, 0, 1420, 2000); q(!hmSeaSound(green), 'a green sea passed for a blue one'); g.clearRect(0, 0, 1420, 2000); q(!hmSeaSound(green), 'an empty picture passed for a blue sea');
+      for (const turn of [0, 1, 2, 3]) { await season(turn); q(hmSeaSound(hmPaperWhole.get(hmPaperWholeSpec(1).geo).bmp), 'a sound sea of season ' + turn + ' was refused') }
+      g.fillStyle = 'rgb(137,154,111)'; g.fillRect(0, 0, 1420, 2000); hmPaperWhole.get(hmPaperWholeSpec(1).geo).bmp = await createImageBitmap(green); hmPaperWake(); await hmPaperSettle(60000); q(hmSeaSound(hmPaperWhole.get(hmPaperWholeSpec(1).geo)?.bmp || green), 'a lost picture stayed after coming back');
+      // The page's own pictures, castles among them, are painted afresh too. An unhurt set is left alone.
+      setZoom(6); await hmPaperSettle(60000); q(hmHoldPictures(), 'unhurt pictures were thrown away'); const n = stillPics.size; q(n > 0, 'no castle pictures to try'); for (const v of stillPics.values()) v.cv.getContext('2d').clearRect(0, 0, v.w, v.h); hmPictureWitness.getContext('2d').clearRect(0, 0, 64, 64); q(!hmHoldPictures() && !stillPics.size && !castleModels.size, 'emptied castle pictures were kept');
+      // Drawn by the page itself, for a browser without the painter.
+      const keep = ctx, cv = document.createElement('canvas'), zoom = mapZoom, scale = rasterScale; cv.width = 1420; cv.height = 2000; mapZoom = 1; rasterScale = .8; for (let k = 0; k < 2; k++) { ctx = cv.getContext('2d'); ctx.setTransform(.8, 0, 0, .8, 0, 0); if (k) for (const c of [oceanFieldCache, swellTile, groundRollTile, regionalShadeCache.canvas, landWashPic.cv]) c.getContext('2d').clearRect(0, 0, c.width, c.height); const was = hmPictureLosses; paintLandUnder(); q(hmPictureLosses === was + k, 'the older drawing noticed ' + (hmPictureLosses - was) + ' losses instead of ' + k); q(hmSeaSound(cv), 'the older drawing painted no blue sea') } ctx = keep; mapZoom = zoom; rasterScale = scale; const t = performance.now(); for (let k = 0; k < 10; k++) hmHoldPictures();
+      return { bad, ms: (performance.now() - t) / 10, spots: hmDeepWater().length };
+    });
+    expect(!r.bad.length, r.bad.join('; ')); expect(r.spots >= 4, 'only ' + r.spots + ' places in open water'); expect(!problems.length, problems.join('; '));
+    return 'emptied pictures bring a new painter and the same land; a green sea is neither shown again nor stored; a look costs ' + r.ms.toFixed(1) + ' ms';
   } finally { await ctx.close() }
 });
 

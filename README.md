@@ -35,6 +35,10 @@ Season planning reuses exact calculations only while their campaign inputs are u
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
 
+### A map that notices lost pictures (v0.127.2)
+
+A phone short of memory can empty pictures the map keeps. On an iPhone that turned the sea green and took the snow and gold off the land. The map now looks at its kept pictures before it paints, starts its painter afresh when one is empty, and only shows or stores a land picture whose open water is blue. Your campaign was never affected.
+
 ### Individual castle architecture and matching living districts (v0.127.1)
 Each of the 54 established castle sites has its own original native three-dimensional architecture, with three cumulative visual construction stages at the existing core scale: long line fortresses, H-plan wings, courtyard rings, stepped rock citadels, prominent gatehouses and towers. The structure belongs to its place; capture changes the existing heraldry, not the actual architecture. Roof and stone styles are matched to each geographic house, with natural slate faceting for rocky seats. Every neutral starting castle has a complete fenced or walled settlement with several buildings and grows into its individual developed shape; Marshgate begins with its finished crossing and paired halls.
 
