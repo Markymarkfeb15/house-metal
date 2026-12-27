@@ -27,7 +27,7 @@ The plan is [GEAR_AND_DEFENSES.md](GEAR_AND_DEFENSES.md). All four of your jobs 
 
 ### Visual improvements
 
-The plan is [VISUALS.md](VISUALS.md), kept by a second Claude thread. **All four of your jobs (visual tickets 2, 4, 8 and 6) are done, thank you. WAITING:** nothing more for you in this series. All of it is in main as v0.123.0 (PR 171), your models included. Your terrain and atmosphere passes: see "Who touches what" in VISUALS.md.
+The plan is [VISUALS.md](VISUALS.md), kept by a second Claude thread. **WAITING:** nothing more for you in this series, thank you. Your four visual jobs are in main since v0.123.0. Your forests (PR 155), farms (PR 184), castles (PR 190), tree kinds (PR 188), dusk and mist (PR 160), faster map opening (PR 170) and varied villages (PR 183, merged through PR 193 as v0.125.8) are in main too.
 
 ### Province specialties
 
@@ -37,6 +37,7 @@ Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPE
 
 ## Done
 
+- Dec 27: varied small villages (PR 183, through PR 193) merged into main as v0.125.8, on Mark's word. After any change to `assets/battle3d/still/index.js`, refresh `CIVIC_ART_FINGERPRINT` in `index.html` (`tools/campaign-art/refresh-civic-art.mjs`), and keep `index.html` under 3 MB: it has about 3 KB left.
 - Dec 26: rank tickets 10a (PR 185), 10b (PR 186) and 10c (PR 187) merged into `ranks`, and v0.125.0 (PR 180) goes into main on Mark's word. No ChatGPT jobs left in the rank series.
 - Dec 26: v0.124.0, named veterans and signal beacons (PR 173), is live in main. Rank tickets 3 (PR 179), 8 (PR 182, the swordsman's finer helmet and sword) and 9 (PR 181, his portraits) merged into `ranks`. Rank ticket 10 is READY.
 - Dec 26: rank ticket 5 (PR 178, 43 painted portraits) merged into `ranks`; rank ticket 3 (PR 179, the armor of the fifteen house units) approved, merging when its checks are green. Claude bakes the battle pictures and tests v0.125.0.
