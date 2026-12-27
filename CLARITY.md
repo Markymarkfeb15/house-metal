@@ -21,9 +21,9 @@ Each update goes into main only on Mark's own word.
 | C2 | Tax and loyalty, rivals and old saves included | Claude | Nothing |
 | C3 | The settlement screen in four parts | ChatGPT | Nothing |
 | C4 | Winter supply in the snowy south | Claude | Nothing |
-| B1 | The battle screen | Claude | `attack-orders` |
-| B2 | Taking out the battle orders | Claude | `attack-orders` |
-| B3 | Orrin's battle lessons and the help texts, rewritten for battles without orders | ChatGPT | B1 and B2 |
+| B1 | The battle screen (built, in `battle-screen`) | Claude | `attack-orders` |
+| B2 | Taking out the battle orders (built, in `battle-screen`) | Claude | `attack-orders` |
+| B3 | Orrin's battle lessons and the help texts, rewritten for battles without orders (done by Claude with B2) | Claude | B1 and B2 |
 
 ## Rules for every ticket
 
@@ -58,7 +58,3 @@ Each update goes into main only on Mark's own word.
 **Check to add:** `settlement parts`: at both sizes, every part opens in one tap, Recruit's first card and Build's first card are on screen without scrolling, no part is wider than the screen, the row stays in view after scrolling, Orrin's build and recruit lessons still point at a visible button, and a real tap on each of Build, Recruit and End season works.
 
 **Send with the pull request:** a picture of each part at 430 x 873, and the length of each part in screens.
-
-## Ticket B3: battle lessons and help without orders (ChatGPT)
-
-Waits for B1 and B2. The full text comes when they are in `battle-screen`.

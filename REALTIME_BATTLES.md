@@ -1,5 +1,7 @@
 # House Metal: real-time battles plan
 
+> **Changed since (v0.129.0, 27 Dec 2026):** Mark took out battle plans, jobs, the lord's abilities, stances and formations. Tickets 21 and 22 below are history. See "The battle screen" in README.md.
+
 > **This series is finished** (all 30 tickets are in main as v0.106.37). New work is in [HOUSE_ART.md](HOUSE_ART.md).
 
 > **ChatGPT: before any work, open [CHATGPT_QUEUE.md](CHATGPT_QUEUE.md) on main. Do only the job it marks READY. If it says WAITING, there is nothing for you yet.**
