@@ -8799,7 +8799,7 @@ function drawDetailedLord(g,owner,name,x,y,variant,officer,rivalProfile=null){
  const canonicalName=rivalProfile?.name||name,visualScale=detailedLordDrawScale(owner);
  let marchingRival=owner!==0&&marchAnimation&&rivalProfile?.id&&S.armies.some(a=>a.id===marchAnimation.id&&a.owner===owner&&a.lordId===rivalProfile.id);
  let anim=(owner===0&&marchAnimation?.id===variant||marchingRival)?marchAnimation:owner===0&&heroJourney?.name===canonicalName?heroJourney:null;
- let phase=mapZoom>=8&&!matchMedia('(prefers-reduced-motion: reduce)').matches?performance.now()/1000:.3,yaw=-.48;
+ let phase=mapZoom>=8&&!hmPaperPainting()&&!matchMedia('(prefers-reduced-motion: reduce)').matches?performance.now()/1000:.3,yaw=-.48;
  if(anim){
   let m=detailedLordMotion.get(anim),now=performance.now();
   if(!m){m={x:anim.x,y:anim.y,t:now,yaw:-.48};detailedLordMotion.set(anim,m)}

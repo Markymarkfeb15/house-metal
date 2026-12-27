@@ -12,6 +12,8 @@ let hmPaperWhole=new Map(),hmPaperView=null,hmPaperRegion=null,hmPaperScene=null
 const hmPaperPossible=(()=>{try{return typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&!!OffscreenCanvas.prototype.transferToImageBitmap&&typeof createImageBitmap==='function'&&typeof DOMMatrix==='function'&&!!new OffscreenCanvas(1,1).getContext('2d')&&localStorage.getItem('hm-map-painter')!=='off'&&!/[?&]map=older\b/.test(location.search)}catch(e){return false}})();
 const hmPaperPage=document.currentScript?.src||location.href;
 function hmPaperOn(){return hmPaperPossible&&!hmPaperDead}
+// While a picture is on its way every arrival redraws the lords: they hold one pose until the map is finished, instead of being lit anew each time.
+function hmPaperPainting(){return hmPaperOn()&&!!(hmPaperJob||hmPaperBusy||hmPaperWant)}
 // The worker runs the very script this page runs, so both always paint alike.
 // Called by the first line of the game's script, so that the worker reads it while the page does.
 function hmPaperStart(){if(!hmPaperOn()||hmPaperWorker)return;try{let all=[...document.querySelectorAll('script')],game=document.currentScript?.textContent||'',cut=game.indexOf('\ninstallHousePickers();');if(cut<0)throw Error('no start-up line');
