@@ -5583,6 +5583,71 @@ check('campaign 3D canonical manifest and bounded cache policy', async () => {
   return Object.keys(manifest.models).length+' real uniquely keyed GLBs, simulated 60-key eviction/byte limits';
 });
 
+// Count the cold work, not the speed of the CI machine. The first map pass
+// must only enqueue, and publish the resident only after compilation and a
+// real stamp; no runtime vertex scans for any shipped asset.
+check('campaign 3D cold loading stages and grounded manifest', async () => {
+  const dir=path.join(root,'assets/campaign3d'),box={};
+  vm.runInNewContext(fs.readFileSync(path.join(dir,'manifest.js'),'utf8'),box);
+  const manifest=box.hmCampaign3dManifest;
+  for(const [key,asset] of Object.entries(manifest.models)){
+    const f=manifest.foot[key],hash=createHash('sha256').update(fs.readFileSync(path.join(dir,asset.file))).digest('hex');
+    expect(f?.sha===hash&&f.scale===(asset.scaleFactor??asset.height)&&f.kind===(asset.scaleFactor==null?'height':'factor')&&f.height>0&&Number.isFinite(f.min)&&f.soles.length,key+' stale/missing boot sample');
+  }
+  const {ctx,page,problems}=await openGame(undefined,{mobile:true});
+  try{
+    const a=await page.evaluate(async()=>{
+      let gl=document.createElement('canvas').getContext('webgl2');
+      if(!gl)return null;
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      const captured=[],real=HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){const c=real.call(this,type,...args);if(type==='webgl2'&&c)captured.push(c);return c;};
+      try{
+        setZoom(1);draw();
+        const r=await import('./assets/campaign3d/renderer.js?cold-stage-check'),cv=document.createElement('canvas');
+        cv.width=cv.height=256;const g=cv.getContext('2d');g.translate(128,172);
+        const before=JSON.stringify(S);let finish;const ready=new Promise(resolve=>finish=resolve);
+        const config={zoom:8,phase:.3,onReady:finish};
+        r.beginFrame();const first=r.renderLord(g,0,'Mark',config);r.endFrame();const submitted=r.diagnostics();
+        await Promise.race([ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('cold stage timeout')),90000))]);
+        const loaded=r.diagnostics();
+        r.beginFrame();const shown=r.renderLord(g,0,'Mark',config);r.endFrame();const composited=r.diagnostics();
+        const pixels=g.getImageData(0,0,256,256).data.some((v,i)=>i%4===3&&v>0);
+        // Hold the real WebGL fence in TIMEOUT for two polls so a pan while
+        // a cold draw is in-flight is deterministic, not a machine-speed race.
+        const device=captured[0],poll=device.clientWaitSync.bind(device);let staleReady=0,locked,stale;
+        const until=async test=>{const stop=performance.now()+90000;while(!test()){if(performance.now()>stop)throw Error('pending GPU stage timeout');await new Promise(resolve=>setTimeout(resolve,16));}};
+        device.clientWaitSync=()=>device.TIMEOUT_EXPIRED;
+        try{
+          r.beginFrame();r.renderLord(g,0,'Hannah',{...config,onReady:()=>staleReady++});r.endFrame();
+          await until(()=>r.diagnostics().stageCalls.firstDraw===2);
+          const pending=r.diagnostics(),n=pending.stageCalls.fencePoll||0;
+          if(pending.preparingKey!=='0:Hannah'||pending.modelBytes+pending.preparingBytes>pending.limits.modelBytes||pending.residentKeys.length+1>pending.limits.models)throw Error('GPU reservation exceeded budget');
+          r.beginFrame();r.renderLord(g,0,'Mark',config);r.endFrame();
+          await until(()=>(r.diagnostics().stageCalls.fencePoll||0)>=n+2||!r.diagnostics().active);
+          r.beginFrame();locked=!r.renderLord(g,0,'Mark',{...config,phase:.8});r.endFrame();
+        }finally{device.clientWaitSync=poll;}
+        await until(()=>!r.diagnostics().active);
+        stale=r.diagnostics();
+        device.getExtension('WEBGL_lose_context')?.loseContext();
+        await new Promise(resolve=>setTimeout(resolve,100));
+        r.beginFrame();const lost=r.renderLord(g,0,'Mark',config);r.endFrame();const after=r.diagnostics();
+        return {first,submitted,loaded,shown,composited,pixels,locked,stale,staleReady,lost,after,same:before===JSON.stringify(S)};
+      }finally{HTMLCanvasElement.prototype.getContext=real;}
+    });
+    if(!a)return 'all 60 manifest hashes checked; WebGL unavailable';
+    const {submitted,loaded,composited,after}=a;
+    expect(!a.first&&!submitted.residentKeys.length&&!Object.keys(submitted.stageCalls).length,'cold work inside map pass');
+    expect(loaded.initializations===1&&loaded.environmentBuilds===1&&loaded.metadataHits===1&&loaded.geometryVisits===0&&loaded.compileCount===1&&loaded.warmStamps===1,'cold work count '+JSON.stringify(loaded));
+    expect(a.shown&&a.pixels&&loaded.residentKeys.includes('0:Mark')&&loaded.renders===composited.renders,'first draw was not prepared before readiness');
+    expect(Math.abs(composited.lastGroundByKey['0:Mark']-.006)<.02,'grounding changed');
+    expect(a.locked&&!a.stale.residentKeys.includes('0:Hannah')&&!a.stale.preparingBytes&&a.stale.staleDrops===1&&a.staleReady===0,'panning released an unresolved GPU fence or retained stale model');
+    expect(!a.lost&&!after.available&&!after.residentKeys.length&&!after.stampCount&&a.same,'context loss, disposal or save fallback changed');
+    expect(!problems.length,problems.join(' | '));
+    return '60 exact file hashes, no cold work in submit, one prepared stamp, no vertex scans, grounded real pixels, pan keeps unresolved GPU fence locked, context-loss fallback and same save';
+  }finally{await ctx.close();}
+});
+
 check('campaign 3D Metal and Char lazy residency on mobile', async () => {
   const {ctx,page,problems}=await openGame();await page.emulateMedia({reducedMotion:'reduce'});
   try{
