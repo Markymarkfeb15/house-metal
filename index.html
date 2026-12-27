@@ -8810,6 +8810,8 @@ function drawDetailedLord(g,owner,name,x,y,variant,officer,rivalProfile=null){
  return drawMapLord(g,detailedLordIdentity(owner,name,rivalProfile),x,y,visualScale,anim?Math.floor(phase*4)%4+(Math.sin(yaw)>0?4:0):null);
 }
 function drawLiveLord(g,house,canonicalName,x,y,visualScale,moving,phase,yaw){
+ // Under a moving finger the small picture stands in: loading and lighting a live lord can wait.
+ if(gesture?.moved||gesture?.kind==='pinch')return false;
  if(!detailedLordRenderer){
   if(!detailedLordLoading){
    detailedLordLoading=true;
