@@ -8210,7 +8210,10 @@ check('season report', async()=>{
   for(const [width,height] of [[430,873],[390,664]]){await page.setViewportSize({width,height});await page.waitForTimeout(150);
    const fit=await page.evaluate(()=>{let d=document.getElementById('seasonReport');if(!d.open)showSeasonReport();let r=d.getBoundingClientRect(),b=d.querySelector('form button').getBoundingClientRect(),n=d.querySelector('.seasonNews');return {in:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,button:b.bottom<=innerHeight&&b.height>=44,wide:n.scrollWidth<=n.clientWidth+1,top:n.scrollTop===0,folded:!d.querySelector('.newsRealm')?.open}});
    expect(Object.values(fit).every(Boolean),'report at '+width+'x'+height+' '+JSON.stringify(fit));await saveShot(page,'clarity-season-report-'+width+'.png',problems)}
-  const line=page.locator('#seasonReport button.newsLine').first();expect((await line.boundingBox()).height>=44,'a news line is hard to tap');await line.click();await page.waitForTimeout(300);
+  const line=page.locator('#seasonReport button.newsLine').first();expect((await line.boundingBox()).height>=44,'a news line is hard to tap');
+  // A rival may have fought for one of your places this season: its result opens over the report, and you close it first.
+  const fought=page.locator('#battleResult[open] form button');if(await fought.count()){await fought.click();await page.waitForTimeout(200)}
+  await line.click();await page.waitForTimeout(300);
   expect(await page.evaluate(()=>!document.getElementById('seasonReport').open&&mapZoom>=3.5&&inView(sel)),'a news line does not show its place on the map');
   expect(!problems.length,problems.join(' | '));return 'own news first, nothing lost, places open on the map'
  }finally{await ctx.close()}
