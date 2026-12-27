@@ -13,10 +13,12 @@ const hmPaperPossible=(()=>{try{return typeof Worker==='function'&&typeof Offscr
 const hmPaperPage=document.currentScript?.src||location.href;
 function hmPaperOn(){return hmPaperPossible&&!hmPaperDead}
 // The worker runs the very script this page runs, so both always paint alike.
-function hmPaperStart(){if(!hmPaperOn()||hmPaperWorker)return;try{let all=[...document.querySelectorAll('script')],game=all.find(s=>!s.src&&s.textContent.includes('function drawStaticLandscape'))?.textContent||'',cut=game.indexOf('\ninstallHousePickers();');if(cut<0)throw Error('no start-up line');
+// Called by the first line of the game's script, so that the worker reads it while the page does.
+function hmPaperStart(){if(!hmPaperOn()||hmPaperWorker)return;try{let all=[...document.querySelectorAll('script')],game=document.currentScript?.textContent||'',cut=game.indexOf('\ninstallHousePickers();');if(cut<0)throw Error('no start-up line');
  let v=new URL(hmPaperPage).search;hmPaperWorker=new Worker(new URL('map-painter-worker.js'+v,hmPaperPage));
  hmPaperWorker.onerror=e=>{e.preventDefault?.();hmPaperStop(e.message||'worker error')};hmPaperWorker.onmessage=e=>hmPaperArrived(e.data);
- hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!/startup-land-cache|flat-sprite-cache|map-painter|renderer/.test(s.src)).map(s=>s.src),game:game.slice(0,cut)})}catch(e){hmPaperStop(String(e))}}
+ hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!/startup-land-cache|flat-sprite-cache|map-painter|renderer/.test(s.src)).map(s=>s.src),game:game.slice(0,cut)});
+ let mark=game.length;for(let i=0;i<game.length;i+=61)mark=(mark*31+game.charCodeAt(i))|0;hmPaperStats.mark=mark}catch(e){hmPaperStop(String(e))}}
 // Anything wrong: the older drawing takes over for the rest of the visit.
 function hmPaperStop(why){if(hmPaperDead)return;hmPaperDead=true;hmPaperStats.failed=why;try{hmPaperWorker?.terminate()}catch(e){}hmPaperWorker=hmPaperBusy=hmPaperWant=hmPaperView=hmPaperRegion=hmPaperScene=hmPaperJob=null;hmPaperWhole.clear();mapFrameCache=null;hideCloseView();if(!S.tactical)queueMapDraw()}
 // What the land is painted from. Test 'speed: ...' checks that the painters read nothing else of the campaign.
@@ -41,9 +43,11 @@ function hmPaperAsk(q,key){let spec=hmPaperWholeSpec(q.zoom),job=null;
  if(!spec.live){let have=hmPaperWhole.get(spec.geo);if(have?.key!==key)job={kind:'whole',want:spec.geo+'|'+key}}
  else{let v=hmPaperView;if(!v||v.key!==key||v.zoom!==q.zoom||v.q.id!==q.id)job={kind:'view',want:q.id+'|'+q.zoom+'|'+key,q}}
  if(!job){hmPaperWant=null;return}
- if(hmPaperBusy?.want===job.want)return;Object.assign(job,{key,spec,zoom:q.zoom,modes:[mapDetailMode,atmosphereMode],screen:{w:mapwrap.clientWidth,h:mapwrap.clientHeight,dpr:window.devicePixelRatio||1},state:hmPaperState()});hmPaperWant=job;hmPaperSend()}
-function hmPaperSend(){if(!hmPaperReady||hmPaperBusy||!hmPaperWant)return;hmPaperBusy=hmPaperWant;hmPaperWant=null;hmPaperBusy.id=++hmPaperSerial;hmPaperBusy.t=performance.now();hmPaperWorker.postMessage({paint:hmPaperBusy})}
+ if(hmPaperBusy?.want===job.want)return;Object.assign(job,{key,spec,early:job.kind==='whole'&&!hmPaperWhole.size,zoom:q.zoom,modes:[mapDetailMode,atmosphereMode],screen:{w:mapwrap.clientWidth,h:mapwrap.clientHeight,dpr:window.devicePixelRatio||1},state:hmPaperState()});hmPaperWant=job;hmPaperSend()}
+let hmPaperHold=false;
+function hmPaperSend(){if(!hmPaperWorker||hmPaperHold||hmPaperBusy||!hmPaperWant)return;hmPaperBusy=hmPaperWant;hmPaperWant=null;hmPaperBusy.id=++hmPaperSerial;hmPaperBusy.t=performance.now();hmPaperWorker.postMessage({paint:hmPaperBusy})}
 function hmPaperArrived(m){if(hmPaperDead){m.picture?.close?.();return}if(m.failed){hmPaperStop(m.failed);return}
+ if(m.kept){try{localStorage.setItem('hm-map-paper',m.kept)}catch(e){}return}
  if(m.ready){hmPaperReady=true;hmPaperStats.boot=Math.round(performance.now());hmPaperSend();return}
  let job=hmPaperBusy;if(!job||m.id!==job.id){m.picture?.close?.();return}
  if(!hmPaperStats.land&&hmPaperBlank(m.picture)){hmPaperStop('blank picture');return}
@@ -108,10 +112,12 @@ let hmPaperNear=0;
 function hmPaperScrolled(){if(!hmPaperOn()||!closeViewActive||S.tactical||hmPaperNear)return;hmPaperNear=requestAnimationFrame(()=>{hmPaperNear=0;if(S.tactical||gesture?.kind==='pinch')return;let m=hmPaperMetrics();if(m&&!hmPaperCovers(hmPaperRegion,m))draw()})}
 // The picture of the whole land is kept between visits. It is art only: never a save, and thrown away with a new version.
 function hmPaperStore(){return new Promise((ok,no)=>{let q=indexedDB.open(HM_PAPER.store,1);q.onupgradeneeded=()=>q.result.createObjectStore('art');q.onsuccess=()=>{q.result.onversionchange=()=>q.result.close();ok(q.result)};q.onerror=q.onblocked=()=>no(Error('no store'))})}
-function hmPaperStoreKey(key){return [document.querySelector('meta[name="house-metal-version"]')?.content,document.lastModified,hmPaperWholeSpec(1).geo,key].join('~')}
-function hmPaperSave(key,bmp){if(typeof indexedDB==='undefined'||hmPaperStats.saved===key)return;hmPaperStats.saved=key;let id=hmPaperStoreKey(key);
- createImageBitmap(bmp).then(copy=>hmPaperWorker?.postMessage({keep:{store:HM_PAPER.store,id,picture:copy}},[copy])).catch(()=>{})}
-async function hmPaperRecall(){try{let key=hmPaperLandKey(),id=hmPaperStoreKey(key),db=await hmPaperStore(),row=await new Promise(ok=>{let q=db.transaction('art','readonly').objectStore('art').get('overview');q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)});db.close();if(!row||row.id!==id||!row.blob)return false;let bmp=await createImageBitmap(row.blob),geo=hmPaperWholeSpec(1).geo;if(hmPaperDead||hmPaperWhole.get(geo)?.key===key)return false;hmPaperKeep(geo,key,bmp);hmPaperStats.recalled=Math.round(performance.now());hmPaperStats.saved=key;if(hmPaperWant?.want===geo+'|'+key)hmPaperWant=null;if(!S.tactical)queueMapDraw();return true}catch(e){return false}}
+function hmPaperStoreKey(key){return [document.querySelector('meta[name="house-metal-version"]')?.content,hmPaperStats.mark,hmPaperWholeSpec(1).geo,key].join('~')}
+function hmPaperSave(key,bmp){if(typeof indexedDB==='undefined'||hmPaperStats.saved===key)return;hmPaperStats.saved=key;let id=hmPaperStoreKey(key),note=hmPaperNote(id);
+ createImageBitmap(bmp).then(copy=>hmPaperWorker?.postMessage({keep:{store:HM_PAPER.store,id,picture:copy,note}},[copy])).catch(()=>{})}
+// A short note beside it says at once whether there is a picture worth waiting for.
+async function hmPaperRecall(){try{let key=hmPaperLandKey(),id=hmPaperStoreKey(key);if(localStorage.getItem('hm-map-paper')!==hmPaperNote(id))return false;hmPaperHold=true;let db=await hmPaperStore(),row=await new Promise(ok=>{let q=db.transaction('art','readonly').objectStore('art').get('overview');q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)});db.close();if(!row||row.id!==id||!row.blob)return false;let bmp=await createImageBitmap(row.blob),geo=hmPaperWholeSpec(1).geo;if(hmPaperDead||hmPaperWhole.get(geo)?.key===key)return false;hmPaperKeep(geo,key,bmp);hmPaperStats.recalled=Math.round(performance.now());hmPaperStats.saved=key;if(hmPaperWant?.want===geo+'|'+key)hmPaperWant=null;if(!S.tactical)queueMapDraw();return true}catch(e){return false}finally{hmPaperHold=false;hmPaperSend()}}
+function hmPaperNote(id){let n=id.length;for(let i=0;i<id.length;i++)n=(n*31+id.charCodeAt(i))|0;return String(n)}
 
 // The campaign's layers, for both ways of drawing. Under the highlights:
 function drawCampaignUnder(){drawSeaCrossings(!!march);drawNavies();if(!startupOverview){drawConnectedRivers();drawRoads();drawGeographicBridges();drawGeographicFalls()}terrainLight();drawBorders()}

@@ -7,7 +7,7 @@ const nothing=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':k
 let waiting=0,arrived=[];
 globalThis.Image=class{constructor(){this.complete=false;this.naturalWidth=this.naturalHeight=this.width=this.height=0;this.onload=this.onerror=null;this.job=null;this.at=''}
  get src(){return this.at}
- set src(v){this.at=v;waiting++;this.job=fetch(new URL(v,paperBase)).then(r=>{if(!r.ok)throw Error('missing '+v);return r.blob()}).then(b=>createImageBitmap(b)).then(b=>{this.bitmap=b;this.width=this.naturalWidth=b.width;this.height=this.naturalHeight=b.height;this.complete=true});
+ set src(v){this.at=v;if(/map-lords/.test(v))return;waiting++;this.job=fetch(new URL(v,paperBase)).then(r=>{if(!r.ok)throw Error('missing '+v);return r.blob()}).then(b=>createImageBitmap(b)).then(b=>{this.bitmap=b;this.width=this.naturalWidth=b.width;this.height=this.naturalHeight=b.height;this.complete=true});
   this.job.then(()=>this.onload?.({target:this}),()=>{this.complete=true;this.onerror?.({target:this})}).finally(()=>{waiting--;setTimeout(()=>{if(!waiting)for(let f of arrived.splice(0))f()},0)})}
  decode(){return this.job||Promise.reject(Error('no source'))}
  addEventListener(k,f){this['on'+k]=f}};
@@ -29,7 +29,7 @@ const soon=setTimeout;globalThis.setInterval=()=>0;
 onmessage=async({data:m})=>{
  if(m.boot){try{paperBase=m.base;const later=globalThis.setTimeout;globalThis.setTimeout=()=>0;try{importScripts(...m.scripts);let url=URL.createObjectURL(new Blob([m.game],{type:'text/javascript'}));try{importScripts(url)}finally{URL.revokeObjectURL(url)}}finally{globalThis.setTimeout=later}postMessage({ready:true})}catch(e){postMessage({failed:String(e&&e.stack||e)})}return}
  if(m.rest){mapPaperRest();return}
- if(m.keep){mapPaperKeepArt(m.keep).catch(()=>{});return}
+ if(m.keep){mapPaperKeepArt(m.keep).then(()=>postMessage({kept:m.keep.note}),()=>{});return}
  if(m.paint)try{await mapPaperPaint(m.paint)}catch(e){postMessage({id:m.paint.id,failed:String(e&&e.stack||e)})}
 };
 // The painting itself, with the game's own functions. The landscape's layers are kept here from one job to the next.
@@ -40,10 +40,12 @@ function mapPaperOnce(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBound
  if(j.kind==='whole')return mapSheet.transferToImageBitmap();
  let q=j.q,out=new OffscreenCanvas(q.cw,q.ch),view={left:0,top:0,width:q.width,height:q.height,offsetX:q.left,offsetY:q.top,sx:q.sx,sy:q.sy,dpr:q.dpr};paperView={w:q.width,h:q.height};paperMap={x:-q.left,y:-q.top,w:q.w,h:q.h};
  ctx=out.getContext('2d');ctx.setTransform(q.sx*q.dpr,0,0,q.sy*q.dpr,-q.left*q.dpr,-q.top*q.dpr);ctx.imageSmoothingEnabled=true;ctx.drawImage(mapFrameCache.canvas,0,0,MAPW,MAPH);closeViewActive=true;try{drawLiveRelief(view)}finally{closeViewActive=false}return out.transferToImageBitmap()}
-async function mapPaperPaint(j){let picture=mapPaperOnce(j);
+// The very first picture of a visit: sea, ground and mountains, before the woods and all they must keep clear of.
+function mapPaperEarly(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;prepareMapRaster();landUnder=paintLandLayer(landUnder,paintLandUnder,landKeys().under);ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(landUnder.canvas,0,0);ctx.setTransform(rasterScale,0,0,rasterScale,0,0);drawOwnershipTint();if(!hmCloseLand()){drawGeographicRidges();drawMetalMassif();drawAshborneWesternRidge();drawAshborneVolcano()}let early=mapSheet.transferToImageBitmap();postMessage({id:j.id,picture:early,more:true},[early])}
+async function mapPaperPaint(j){if(j.early)mapPaperEarly(j);let picture=mapPaperOnce(j);
  // Pictures the painters asked for while painting (trees, farms, stones) come later: wait for them, then paint what is final.
  for(let k=0;k<4&&waiting;k++){let slow=setTimeout(()=>{if(!picture)return;postMessage({id:j.id,picture,more:true},[picture]);picture=null},1200);await Promise.race([new Promise(z=>arrived.push(z)),new Promise(z=>setTimeout(z,9000))]);clearTimeout(slow);picture?.close();mapFrameCache=landUnder=landOver=liveReliefCache=null;picture=mapPaperOnce(j)}
  postMessage({id:j.id,picture},[picture])}
 async function mapPaperKeepArt({store,id,picture}){let cv=new OffscreenCanvas(picture.width,picture.height);cv.getContext('2d').drawImage(picture,0,0);picture.close();let blob=await cv.convertToBlob({type:'image/webp',quality:.94});
- let db=await new Promise((ok,no)=>{let q=indexedDB.open(store,1);q.onupgradeneeded=()=>q.result.createObjectStore('art');q.onsuccess=()=>ok(q.result);q.onerror=q.onblocked=()=>no(Error('no store'))});let t=db.transaction('art','readwrite');t.objectStore('art').put({id,blob},'overview');await new Promise(z=>{t.oncomplete=t.onerror=t.onabort=z});db.close()}
+ let db=await new Promise((ok,no)=>{let q=indexedDB.open(store,1);q.onupgradeneeded=()=>q.result.createObjectStore('art');q.onsuccess=()=>ok(q.result);q.onerror=q.onblocked=()=>no(Error('no store'))});let t=db.transaction('art','readwrite');t.objectStore('art').put({id,blob},'overview');await new Promise((z,no)=>{t.oncomplete=z;t.onerror=t.onabort=()=>no(Error('not kept'))});db.close()}
 function mapPaperRest(){for(let q of [landUnder,landOver,mapFrameCache,liveReliefCache])if(q?.canvas)q.canvas.width=q.canvas.height=1;landUnder=landOver=mapFrameCache=liveReliefCache=null;for(let v of RELIEF.kept.values()){let cv=v?.canvas||v?.cv||v;if(cv&&'width' in cv)try{cv.width=cv.height=1}catch{}}RELIEF.kept.clear();RELIEF.bytes=0;hmReliefWindows.clear()}

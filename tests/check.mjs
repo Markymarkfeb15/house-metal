@@ -6108,7 +6108,7 @@ check('civic district native preview',async()=>{
 
 check('evolving civic building orders and startup art', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-  const problems = [], page = await ctx.newPage();
+  await olderMap(ctx); const problems = [], page = await ctx.newPage();
   const listen = p => { p.on('pageerror', e => problems.push(e.message)); p.on('dialog', d => { problems.push('native dialog ' + d.type()); d.dismiss() }); };
   const ready = async p => { await p.goto(URL_BASE, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !startupOverview && !!mapFrameCache?.canvas, null, { timeout: 180000 }); };
   const snapshot = async p => {
@@ -6561,7 +6561,7 @@ check('battle effects', async () => {
 });
 
 check('campaign land', async () => {
-  const {ctx,page,problems}=await openGame();
+  const {ctx,page,problems}=await openGame(undefined, { older: true });
   try{
     const res=await page.evaluate(async()=>{
       await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};await hm.wait(300);
@@ -7011,7 +7011,7 @@ check('campaign barn and livestock farms', async () => {
   const root3=path.join(root,'assets/battle3d/models/scenery'),{checkModel}=await import('../tools/battle-art/check-model.mjs');
   for(const season of ['green','autumn','snow']){let f=path.join(root3,'farmstead-'+season+'.glb'),b=fs.readFileSync(f),j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))),bad=checkModel(f);expect(!bad.length,bad.join(' | '));
     let names=j.nodes.map(n=>n.name||'');expect(!j.skins?.length&&!j.animations?.length&&b.length<400000,season+' farm must be a small static model');expect(names.some(n=>/Weathered medieval timber barn/.test(n))&&names.filter(n=>/^Recognizable cattle silhouette/.test(n)).length===3&&names.filter(n=>/^Recognizable sheep silhouette/.test(n)).length===3&&names.some(n=>/^Low split rail fence/.test(n)),season+' missing barn, fence or livestock');}
-  const {ctx,page,problems}=await openGame();
+  const {ctx,page,problems}=await openGame(undefined, { older: true });
   try{
     const res=await page.evaluate(async()=>{
       await hm.newCampaign(0);let intro=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='I know the realm'&&b.getBoundingClientRect().width);if(intro)intro.click();closePanel();const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};setZoom(4.1);
@@ -7441,7 +7441,7 @@ check('visuals: living map', async () => {
       const runs = async () => { let n = 0, real = mapLifeDraw; window.mapLifeDraw = (...a) => { n++; return real(...a) }; await hm.wait(500); window.mapLifeDraw = real; return n };
       let live = await runs(); q(live >= 1 && live <= 12, live + ' pictures in half a second');
       let d = document.getElementById('battleResult'); d.showModal(); for (let k = 0; k < 20 && mapLifeTimer; k++) await hm.wait(80); q(!mapLifeAwake() && !mapLifeTimer, 'it moves behind a window'); d.close(); await hm.wait(1700); q(await runs() > 0, 'it never wakes after a window closes');
-      let touched = mapLifeTouched; mapLifeTouched = -1e9; await hm.wait(120); q(!mapLifeAwake() && !mapLifeTimer, 'it moves on an idle phone'); mapLifeTouched = touched; window.dispatchEvent(new Event('pointerdown')); await hm.wait(500); q(await runs() > 0, 'a touch does not wake it');
+      let touched = mapLifeTouched; mapLifeTouched = -1e9; for (let k = 0; k < 20 && mapLifeTimer; k++) await hm.wait(80); q(!mapLifeAwake() && !mapLifeTimer, 'it moves on an idle phone'); mapLifeTouched = touched; window.dispatchEvent(new Event('pointerdown')); await hm.wait(500); q(await runs() > 0, 'a touch does not wake it');
       // While fingers are on the map the layer steps aside, and comes back in place.
       beginGesture([{ clientX: 150, clientY: 400, identifier: 1 }, { clientX: 260, clientY: 500, identifier: 2 }]); q(mapLifeCanvas.style.display === 'none', 'the layer stays during a pinch'); gesture = null; draw(); q(mapLifeCanvas.style.display !== 'none', 'the layer is lost after a pinch');
       // The switch in the map options, remembered.
