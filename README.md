@@ -23,7 +23,7 @@ Broad layered oaks, tall narrow pines, copper and yellow-green maples, and dense
 ### Varied small villages (PR 183, v0.125.8)
 Small villages have three, four, five or six houses or a split group, in all seven building styles. The layout belongs to the place, so it stays the same when the owner changes. Larger towns, village levels, income and saves are unchanged.
 
-### A painter for the map (v0.126.0)
+### A painter for the map (v0.126.2)
 
 The map used to draw everything again for every tap, drag, march step and drift of weather, and to paint the whole landscape on the page's own thread at each step of detail. `assets/campaign3d/map-painter.js` keeps finished pictures instead: the land (painted by `map-painter-worker.js`, which runs this same game script up to its start-up line), the scene (roads, borders, villages, castles; painted in slices between frames) and, for every frame, only the live part (weather, highlights, names, armies, ships). The pictures reach a little past the screen, so a drag moves a finished map. What each picture depends on is in `hmPaperLandKey` and `hmPaperSceneKey`; the check `speed: the painters read nothing unannounced` fails when a painter starts to read anything else of the campaign. Without a worker, or with `?map=older` in the address, the older drawing takes over. In checks and tools, `await hmPaperSettle()` waits until everything is painted.
 
@@ -37,6 +37,10 @@ The detailed overview keeps one disposable, lossless pair of terrain layers on t
 ## Real-time battle speed (v0.125.6)
 
 The battlefield has a compact tap-friendly speed gauge beside Pause/Resume: ½×, 1×, 2× and 3×. Mark's previous tactical 1× pace is now exactly ½×; new normal speed is twice the old normal speed (2× and 3× are four and six times the old normal speed). Only the wall-clock playback rate changes: the same fixed 0.1-second simulation ticks, combat, AI, objectives, health, rewards and rules are unchanged. The chosen speed is remembered separately from classic grid watch speed; an old in-progress battle keeps its original effective rate and reopens paused. Choosing a rate resumes playback, as before. The minimap stays uncovered, and deployment and classic-grid battles keep their own controls. Actual mobile-viewport tests compare exact combat state at equal ticks for all four rates, pause/reload, and touch targets. Ordinary troop bodies and faces are combined at native atlas resolution in a bounded, optional 12 MiB raster cache to reduce repeated draw calls; mirrored, glowing and named veteran details retain their original drawing behavior, and the game still renders normally if the helper is unavailable.
+
+## Tougher bounty targets (v0.126.1)
+
+A bounty you accept is a harder fight. While it is active, its target and everyone who fights beside them have more health, and hit harder by the same share: 10% at the lowest danger (Routine), then 15, 20, 25 and 30% (Legendary). The danger level is the one you accepted, and the card shows the share before and after. It counts in every battle against you where the target takes part, fought or auto-resolved. It exists only in battle: wounds, the danger rating, bounty pay and battle gold stay as they were, and it ends when the bounty is paid, abandoned or runs out. Conquerors who are wanted without you choosing them get nothing extra. The numbers are `BOUNTY_EDGE` in `index.html`; `bountyToughen` adds the strength when a battle is set up and `bountySoften` takes it off before the result is settled.
 
 ## Named veterans and signal fires
 
