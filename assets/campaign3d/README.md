@@ -1,10 +1,11 @@
 # Detailed, animated campaign lords
 
 This implementation replaces the campaign figurine rendering of all 60 named
-starting lords across the 15 canonical houses at 350% zoom or higher. The world map, flags, select/drag
+starting lords across the 15 canonical houses at every zoom. From 350% up they are the live models; further out,
+and wherever a live model is not ready, they are small pictures of the same models (see below). The world map, flags, select/drag
 hit regions, fog of war, pathfinding, saves, other lords, and tactical battles
-still belong to the existing game. Fit/overview and unavailable WebGL use the
-original figures; the Map Settings **3D lords off** control restores the old
+still belong to the existing game. Unavailable WebGL uses the small
+pictures too; the Map Settings **3D lords off** control restores the old
 figures at all zoom levels. The preference is separate from campaign saves.
 
 Each GLB has its own fully skinned body, gear, Idle and Walk clips, character
@@ -24,6 +25,12 @@ References: [Vibe Assets character](https://vibeassets.io/a/9h7odik5fl),
 [Vibe Assets rig](https://vibeassets.io/a/zpepqtthci), and CC0 mint.gg
 Elf Mage / Realistic Young Woman references. No source photographs are shipped.
 
+Small pictures (v0.124.2): `tools/battle-art/map-lords.mjs` renders each lord with this same renderer and packs
+`map-lords.webp` (standing, identical to the live model), `map-lords-far.webp` (crisper, thin dark edge, for the
+zoomed-out map) and `map-lords-walk.webp` (four steps left, four right). They replace the old figures below 350%,
+while a model loads, and for lords beyond the six live models. No model is loaded below 350%. Run the script again
+after any change to a lord's GLB, the manifest or the renderer's camera and light.
+
 The mobile GLBs retain Meshopt compression, textures and native animations.
 The original four Metal and four Char assets are unchanged; the other 52
 entries complete the named starting roster.
@@ -33,13 +40,13 @@ assets live under models/<house>/<lord>.glb, and Metal's four paths are unchange
 Use height (full rest bounding-box meters, including gear) or the verified
 source-to-mobile scaleFactor. Actual named 3D player and rival lords receive the
 same close-zoom meter-to-map scale; rival hit envelopes grow with their actual
-model, while legacy fallback, flags, labels and officers retain their old scale. Bump the manifest query version for new rows.
+model, while legacy figures, flags, labels and officers retain their old scale. Bump the manifest query version for new rows.
 
 A viewport admits at most six unique models. Global LRU bounds are six models
 and 128 MiB of estimated GPU geometry/decoded textures, plus 48 stamped canvases
 and 8 MiB of pixels. Only one additional load may be in flight. Pans replace the
-queue, obsolete completed loads are disposed, and crowded views keep legacy
-markers instead of thrashing. Eviction disposes geometry, material, texture,
+queue, obsolete completed loads are disposed, and crowded views keep the small
+pictures instead of thrashing. Eviction disposes geometry, material, texture,
 skeleton, ImageBitmap and frame resources; 3D-off releases residents and queued
 loads. Estimates are not process RSS or a physical iPhone benchmark. Three.js (MIT) and meshoptimizer (MIT) are bundled locally
 with their licenses; no CDN, paid service, or runtime build dependency.

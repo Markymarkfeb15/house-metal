@@ -4,9 +4,26 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 
 
 
+## Lords on the campaign map
+
+The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
+
 ## Named veterans and signal fires
 
 Named veterans earn a permanent name by surviving battles, keep it with their experience and wounds, and gain extra maximum health once. Signal fires warn when an enemy crosses the border, including raids, sieges and outlaw incursions. The campaign alarm strip names the newest alarm and counts additional alarms; Show me centres the map on its chain, and dismissing it keeps the same alarms quiet until another lights. Tap a beacon for its owner and current warning, or see the provinces with lit fires in the season report. Orrin explains signal fires on the first alarm. Beacons change no troops, gold or combat bonuses.
+
+## Ranks, and what a name changes
+
+Every troop carries a badge for its level, at the left end of its health bar in battle and beside its level on the campaign screens:
+
+| Level | Rank | Badge |
+| --- | --- | --- |
+| 1, 2 | Recruit | one or two iron studs |
+| 3, 4, 5 | Seasoned | one, two or three bronze chevrons |
+| 6, 7, 8 | Hardened | one, two or three silver chevrons |
+| 9, 10 | Elite | a gold crown, then a crown over a gold bar |
+
+Ranks show what a level already gives and add nothing to it. A troop who earns a name also gets a finer helmet with a crest in the colour of its house, a finer weapon, a gilded collar, a laurel on the breast and a cape in the same colour, over any armor and gear, and a portrait of its own face on every card. Rival houses' named troops get the same in their colours. Campaigns saved before this show it at once.
 
 ## Province specialties and focus
 
@@ -25,6 +42,8 @@ A plain new troop starts at the max health of his type, the one table `TROOP_HEA
 - **On the campaign** a troop at that health is one whole troop (`recruitHealth`, `weightFromHealth`, `regimentWeight`), so prices, pay, food, army strength, auto-resolve odds and what rivals raise did not change with the numbers. Healing stays 20 health a season, 40 at a castle.
 - **In battle** the same blow takes the same health off a type whatever his most is (`bpHealth`, `battleBlow`), so more health lasts longer. How hard a troop hits does not follow his type's health. To keep the frail types worth their price, archers and battle mages hit harder in real-time battles (`RT_TUNING.shotScale` by type: .85 and .9, was .7 for both).
 - **Saves** remember the table they were written with (`S.troopHealth`; none means the old 100 for everyone). When the table changes, `troopHealthMigration` moves every troop to the new numbers on load and keeps the share of his health he has left: armies, garrisons, reserves, marching troops, training, prisoners and a battle under way.
+- **A new campaign** starts with nobody hurt (`wholeOpeningTroops`). The scenario's budgets leave part-health troops, so at the end of setting up, every side gets as many full troops as its health was worth, at least one for every land and army that had any, and each house one more in every army and every land. The part-health troops used to heal into at least that many within a few seasons, which also ate the starting income (Metal's fell from 280 to 93 G in six seasons). All houses start with 19 to 25 troops; unclaimed lands together have as much health as before.
+- **The guard of a land just taken** is whole troops too, at least one (`raiseLocalGuard`), not a few hurt ones. Campaigns begun earlier are left as they are: their hurt troops heal at the usual pace.
 
 ## Prisoners
 
@@ -94,6 +113,7 @@ From Mark's pick of 25 Dec 2026, "I like all of those" (plan in VISUALS.md). The
 - **Fuller forests and rocks** (ChatGPT's terrain pass, PR 155): trees are painted crowns and boughs in many shapes, woods close up into groves, small stands grow between them (`scatterTreeArt`), and mountains, ridges and the volcano share one stone painting (`landscapeStoneColor`). The new trees are only paint: they keep clear of roads, water, towns, stalls and beacons, and the save doesn't know them.
 - **Living map**: from 170% zoom, townsfolk and shepherds walk the roads, flocks and gulls fly, banners wave, mills turn and chimneys smoke, on a layer of its own above the map (`#mapLifeCanvas`, 18 pictures a second). It rests during battles, behind any window, while your fingers move the map, after two quiet minutes, on a hidden page and when the phone asks for less motion. **Living map: On/Off** in the map options turns it off and is remembered on that device.
 - **Markets and animals** (ChatGPT's models from visual tickets 2, 4 and 8): from 500% zoom a town or castle with a Market Square has one stall for each level, three at most, on dry ground clear of roads, borders and landmarks (`marketPlaces`), with people at it; the cattle and sheep of the painted farms graze. Nothing on the living layer covers a specialty's badge.
+- **Farm variety** (PR 184, v0.125.1): twenty native miniature holdings, including original and companion layouts with bare tilled soil, maize, wheat, gardens, cattle, goats and sheep. Barns vary in shape and mixed holdings use separate fenced plots; regional art is seeded and livestock graze only where present. Farm locations, gameplay, production and saves do not change.
 - **Props**: the house's great standard, a heap of the beaten side's shields, a drum and a horn stand in the victory scene (`still/victory`); banners of cloth and heaps of rubble are at the castle walls (`still/siege-rubble`). Until a picture has loaded the game paints a simple one.
 - **Battle minimap**: a small painting of the real field, made once per battle, with gold dots for you and red for the enemy.
 
@@ -157,7 +177,7 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - real-time stances: Stand ground stays pinned under melee and archers still fire; Aggressive chases visible opponents, Defensive guards its ground; a group arrives in Line, Box and Staggered have different spacing, legacy formation effects persist, and selection state survives a save; 44px phone controls and screenshot `tests/out/rt-stances.png`.
 - real-time bar: living soldiers and lords have selectable 44px-plus cards with level and health; double-tap centres the camera, both strength bars follow living health, existing sound cues are limited, and key-moment notices respect the pause setting; screenshot `tests/out/rt-bar.png`.
 - real-time siege: a walled castle is fought in real time with a solid wall and the grid's gates; rams and catapults breach a gate and the attackers win, without engines and with one maceman the castle holds, macemen batter harder, defenders inside get cover, level 4 towers shoot bolts, and drawing leaves the world unchanged; screenshot `tests/out/rt-siege.png`.
-- new campaign native troops and cleanup: all six fresh houses build individual level-one troop rosters directly within command limits, without the old-save converter; verifies removed helpers have no references. Existing old-save checks still load and play each historical fixture.
+- new campaign native troops and cleanup: all six fresh houses build individual level-one troop rosters directly within command limits, without the old-save converter, everybody at the full health of his type and no house far ahead in numbers; verifies removed helpers have no references. Existing old-save checks still load and play each historical fixture.
 - real-time balance: 100 seeded 10 against 10 battles end, most in 45 to 120 seconds, the stronger army wins at least 7 in 10 uneven ones, every troop type lands blows (archers and battle mages from range), and level 6 veterans and the best Armory each win clearly more of 20 mirror battles; a battle where both sides hold back far apart still ends, because the enemy attacks after 45 quiet seconds.
 - real-time speed: 50 soldiers fighting on the canvas with arrows, spells, bodies and water keep 55 frames a second, and each frame's work stays under 18 ms, on a machine slowed to a quarter of a reference computer's speed (the slowdown is 4x on a reference-speed checking machine and less on slower ones, measured by a fixed benchmark).
 - real-time auto-resolve: a seeded battle auto-resolved on a copy and the same battle played live with no orders end on the same tick with the same winner, health, experience and levels; the auto-resolve button keeps the real-time result; two 20 against 20 battles resolve within auto-resolve's time limit.
@@ -199,6 +219,7 @@ GitHub runs the list as four jobs side by side (`PART=1/4` to `PART=4/4`); every
 - battle plan roles: a 'take' job becomes the planner's assault on that square, a reserve waits in place until its round and then takes its plan's job, fallback rules pull a regiment back (once in the log) and 'hold to the last' never does, and the lord commands
 - recruiting and pay by regiment: three orders (including a Stables bonus) produce three full-health regiments, legacy queued orders still train, rival orders use the same helpers, and wounds reduce upkeep and rations in proportion to current regiment health
 - lord regiment cap and whole-regiment movement: limits follow Leadership and officer rank; assignment, reserves, and queued transfers retain each regiment’s identity, health and XP.
+- troops are raised whole: the guard of a land just taken and every trained troop start at full health, for every house; wounds in a save stay
 - max health by troop type: seven different numbers, shown on the recruit cards, same pay and food as before for a whole troop, rivals too; a blow takes the same health whatever the most is; the troop rows keep text clear of the portrait at 360, 393 and 430 wide and show whole health; an old save with a real-time battle under way, a troop in training and a prisoner moves to the new numbers once and keeps wounds, lords and pay
 - drag troops between garrison and army: real touches on a 393-wide phone; holding a troop or pulling him sideways picks him up, a swipe still scrolls, the page follows at the edges, a full army shows its notice, and the mouse, Assign and Return work
 - regiment seasonal healing: supplied friendly field and stationed regiments heal 20 HP (40 at castles), capped at max health; no healing while besieged, hostile or unsupplied; destroyed IDs stay gone, and defeated player and rival lords with no survivors get one half-health house regiment.

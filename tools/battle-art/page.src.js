@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
-import {battleRig,showGear,showLook} from './moves.js';
+import {battleRig,robe,showGear,showLook,showVet} from './moves.js';
 
 export let PPM=52;export const ALL_DIRS=[0,45,90,135,180],CHEER_DIRS=[0,40],WALK=8,ATTACK=[.18,.34,.5,.62,.78,.92],FALL=[0,.22,.45,.68,.84,1],SS=2.5;
 // The battlefield draws depth at .6 of width, so the camera looks down at asin(.6).
@@ -32,10 +32,9 @@ function half(s){let h=document.createElement('canvas');h.width=s.width/2;h.heig
 export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fig.cheer?CHEER_DIRS:ALL_DIRS;renderer.toneMappingExposure=1;
  let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);
  if(fig.weapon)o.traverse(n=>{let m=/^Weapon([A-Z][a-z]+)/.exec(n.name||'');if(m)n.visible=m[1].toLowerCase()===fig.weapon});
- // Under a long robe the trousers and knees only poke through the cloth, so they are left out.
- if(fig.robe)o.traverse(m=>{if(m.isMesh&&(/trousers|kneecap|boot_cuff|boot_wrap/i.test(m.name.replace(/ /g,'_'))||/garments/i.test(m.name+(m.parent?.name||''))&&/undershirt/i.test(m.material?.name||'')))m.visible=false});
+ if(fig.robe)robe(o);
  if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});
- showGear(o,fig.gear);let looks=showLook(o,0)&&fig.looks!==false?4:0;
+ showGear(o,fig.gear);let vet=showVet(o,false);if(fig.vet&&!vet)throw Error(fig.id+' has nothing for a named troop');let helmets=false;o.traverse(n=>{if(/Look\d[ _]+Vet[ _]/.test(n.name||''))helmets=true});let looks=showLook(o,0)&&fig.looks!==false&&(!fig.vet||helmets)?4:0;
  // A prisoner has thrown everything down.
  if(fig.style==='captive')o.traverse(m=>{if(m.isMesh&&!/^hair/i.test(m.name)&&/shield|buckler|boss|rim|strap|rivet|pin|spear|sword|scabbard|headwear|quiver|weapon|haft|blade|shaft|spear|helm/i.test(m.name||'')&&!/boot/i.test(m.name))m.visible=false});
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
@@ -60,18 +59,28 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fi
  let coded=(bare,box)=>swap(m=>{let on=headMesh.has(m);if(on&&bare)return ghost;let pick=x=>code[(isHouse(x)?1:0)+(on?2:0)];return Array.isArray(m.material)?m.material.map(pick):pick(m.material)},true,box),grey=C=>{let q=new ImageData(new Uint8ClampedArray(C.data),px,px),D=q.data;for(let i=0;i<D.length;i+=4)D[i+1]=D[i+2]=D[i];return q};
  let cover=C=>{let D=C.data,n=px*px,h=new Float32Array(n);for(let i=0;i<n;i++)if(D[i*4+3]>=30)h[i]=D[i*4+1]/255;for(let i=px+1;i<n-px-1;i++)if(D[i*4+3]<30){let v=0,w=0;for(let j of [i-1,i+1,i-px,i+px,i-px-1,i-px+1,i+px-1,i+px+1]){let a=D[j*4+3];if(a>=30){v+=D[j*4+1]/255*a;w+=a}}if(w)h[i]=v/w>.5?1:0}return h};
  let bounds=img=>{let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return x1<0?{x0:0,y0:0,w:0,h:0}:{x0,y0,w:x1-x0+1,h:y1-y0+1}};
- // Only the square around his head is worth the work for the other three.
+ // Only the square around his head is worth the work for the other three. Each head casts its own shadow, or the first one's helmet darkens the rest.
  let near=()=>{let c=headBone.getWorldPosition(new THREE.Vector3()).project(camera),R=.62*PPM*SS,size=px*SS,x=Math.max(0,(c.x*.5+.5)*size-R),y=Math.max(0,(c.y*.5+.5)*size-R);return [x,y,Math.min(size-x,R*2),Math.min(size-y,R*2)].map(Math.round)};
- let parts=(img,move,d)=>{let full=img,h0=null,m0=null,box=near();for(let k=0;k<looks;k++){if(k){showLook(o,k);full=edge(lift(snap(true,box),fig.rich))}let C=coded(false,k?box:null),h=cover(C),part=new ImageData(new Uint8ClampedArray(full.data),px,px);if(!k){h0=h;m0=grey(C)}for(let i=0;i<h.length;i++)part.data[i*4+3]*=h[i];heads[k].push({move,d,...bounds(part),img:part,mask:k?grey(C):new ImageData(new Uint8ClampedArray(m0.data),px,px)})}showLook(o,0);
+ let parts=(img,move,d)=>{let full=img,h0=null,m0=null,box=near();for(let k=0;k<looks;k++){if(k){showLook(o,k);full=edge(lift(snap(false,box),fig.rich))}let C=coded(false,k?box:null),h=cover(C),part=new ImageData(new Uint8ClampedArray(full.data),px,px);if(!k){h0=h;m0=grey(C)}for(let i=0;i<h.length;i++)part.data[i*4+3]*=h[i];heads[k].push({move,d,...bounds(part),img:part,mask:k?grey(C):new ImageData(new Uint8ClampedArray(m0.data),px,px)})}showLook(o,0);if(fig.vet)return null;
   let bare=edge(tidy(lift(swap(m=>headMesh.has(m)?ghost:m.material),fig.rich))),bm=grey(coded(true)),out=new ImageData(new Uint8ClampedArray(img.data),px,px);
   for(let i=0;i<h0.length;i++)if(h0[i]>.02)for(let j=0;j<4;j++){out.data[i*4+j]=bare.data[i*4+j];m0.data[i*4+j]=bm.data[i*4+j]}return [out,m0]};
+ // What a named troop wears over the rest: he is photographed without it and with it, and only what differs is kept. The game lays that over his body, under his head.
+ let worn=d=>{let body=()=>edge(tidy(lift(headMesh.size?swap(m=>headMesh.has(m)?ghost:m.material):snap(),fig.rich)));showVet(o,false);let a=body().data,was=fig.mask?coded(true).data:null;showVet(o,true);let img=body(),b=img.data,mask=fig.mask?grey(coded(true)):null,n=px*px,on=new Uint8Array(n),keep=new Uint8Array(n);
+  for(let i=0;i<n;i++){let j=i*4,A=a[j+3],B=b[j+3];if(B>8&&(Math.abs(A-B)>14||Math.abs(a[j]-b[j])+Math.abs(a[j+1]-b[j+1])+Math.abs(a[j+2]-b[j+2])>42||mask&&Math.abs(was[j]-mask.data[j])>60))on[i]=1}
+  for(let i=px+1;i<n-px-1;i++){let c=on[i-1]+on[i+1]+on[i-px]+on[i+px]+on[i-px-1]+on[i-px+1]+on[i+px-1]+on[i+px+1];keep[i]=on[i]?(c>1?1:0):(c>4?1:0)}
+  for(let i=0;i<n;i++)if(!keep[i])b[i*4+3]=0;
+  // A finer helmet comes with his head: the four of them are kept as for the ordinary troop, and take the place of those.
+  if(looks)parts(edge(tidy(lift(snap(),fig.rich))),d[0],d[1]);showVet(o,false);return [img,mask]};
  for(let [move,set] of shots){turn.position.y=0;turn.rotation.y=0;set();turn.updateMatrixWorld(true);turn.position.y=-lowest(o);
-  for(let d=0;d<DIRS.length;d++){turn.rotation.y=DIRS[d]*Math.PI/180;turn.updateMatrixWorld(true);let img=edge(tidy(lift(snap(),fig.rich))),mask=null;
+  for(let d=0;d<DIRS.length;d++){turn.rotation.y=DIRS[d]*Math.PI/180;turn.updateMatrixWorld(true);
+   if(fig.vet){let [img,mask]=worn([move,DIRS[d]]);cells.push({move,d,...bounds(img),img,mask});continue}
+   let img=edge(tidy(lift(snap(),fig.rich))),mask=null;
    if(looks)[img,mask]=parts(img,move,DIRS[d]);else if(fig.mask){let keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(x=>isHouse(x)?white:black):isHouse(m.material)?white:black});let env=scene.environment;mask=snap(true);mats.forEach((m,i)=>{m.material=keep[i]});scene.environment=env}
    let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
    if(x1<0)throw Error(fig.id+' draws nothing in '+move);if(!x0||!y0||x1===px-1||y1===px-1)console.log('EDGE '+fig.id+' '+move+' '+DIRS[d]);
    cells.push({move,d,x0,y0,w:x1-x0+1,h:y1-y0+1,img,mask})}}
  scene.remove(turn);dispose(o);
+ if(!cells.some(c=>c.w))throw Error(fig.id+' draws nothing');
  // Pack by height into rows; frames keep their order in the .json.
  let W=1024*Math.ceil(PPM/52),pack=cells=>{let order=cells.map((c,i)=>i).sort((a,b)=>cells[b].h-cells[a].h),x=0,y=0,row=0;for(let i of order){let c=cells[i];if(x+c.w+1>W){x=0;y+=row+1;row=0}c.x=x;c.y=y;x+=c.w+1;row=Math.max(row,c.h)}return y+row},H=pack(cells);
  let sheet=(pick,list=cells,tall=H)=>{let s=document.createElement('canvas');s.width=W;s.height=tall;let q=s.getContext('2d');for(let c of list){if(!c.w)continue;let part=document.createElement('canvas');part.width=c.w;part.height=c.h;part.getContext('2d').putImageData(pick(c),-c.x0,-c.y0);q.drawImage(part,c.x,c.y)}return s};
@@ -79,7 +88,7 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fi
  let moves={};cells.forEach((c,i)=>{(moves[c.move]??=[i/DIRS.length,0])[1]++});for(let m in moves)moves[m][1]/=DIRS.length;
  let tall=headTop*Math.cos(TILT)*PPM;
  let spot=c=>c.w?[c.x,c.y,c.w,c.h,Math.round(ox-c.x0),Math.round(oy-c.y0)]:0,all=heads.flat(),HH=looks?pack(all):0;
- return {...(looks?{heads:await toB64(sheet(c=>c.img,all,HH),fig.quality||.84),headsMask:await toB64(half(sheet(c=>c.mask,all,HH)),.7)}:{}),json:{v:1,ppm:PPM,...(looks?{heads:heads.map(l=>l.map(spot))}:{}),dirs:DIRS.length,w:W,h:H,tall:Math.round(tall),moves,frames:cells.map(c=>[c.x,c.y,c.w,c.h,Math.round(ox-c.x0),Math.round(oy-c.y0)])},image:await toB64(sheet(c=>c.img),fig.quality||.84),mask:fig.mask?await toB64(fig.halfMask?half(sheet(c=>c.mask)):sheet(c=>c.mask),.7):null}}
+ return {...(looks?{heads:await toB64(sheet(c=>c.img,all,HH),fig.quality||.84),headsMask:await toB64(half(sheet(c=>c.mask,all,HH)),.7)}:{}),json:{v:1,ppm:PPM,...(looks?{heads:heads.map(l=>l.map(spot))}:{}),dirs:DIRS.length,w:W,h:H,tall:Math.round(tall),moves,frames:cells.map(fig.vet?spot:c=>[c.x,c.y,c.w,c.h,Math.round(ox-c.x0),Math.round(oy-c.y0)])},image:await toB64(sheet(c=>c.img),fig.quality||.84),mask:fig.mask?await toB64(fig.halfMask?half(sheet(c=>c.mask)):sheet(c=>c.mask),.7):null}}
 // The models' rocks are smooth and pale. Weathered blotches, grit and a few hairline cracks make them read as stone.
 function stony(img){let D=img.data,R=(i,j)=>{let v=Math.sin(i*127.1+j*311.7)*43758.5;return v-Math.floor(v)},N=(x,y)=>{let i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);return (R(i,j)*(1-a)+R(i+1,j)*a)*(1-b)+(R(i,j+1)*(1-a)+R(i+1,j+1)*a)*b};
  for(let y=0;y<px;y++)for(let x=0;x<px;x++){let i=(y*px+x)*4;if(!D[i+3])continue;let u=x/PPM,v=y/PPM,big=N(u*3.1+9,v*3.7),mid=N(u*9,v*11+4),fine=N(u*31,v*31+7),k=.74+big*.2+mid*.16+fine*.16,c=Math.abs(N(u*4.3+30+mid*.35,v*5.1+2)-.5);if(c<.015&&big>.46)k*=.7+c*18;let lit=(D[i]+D[i+1]+D[i+2])/3,moss=Math.max(0,Math.min(1,(big+mid*.5-.86)*4))*(lit>120?.38:.2);let q=[D[i]*k,D[i+1]*k*.985,D[i+2]*k*.95],m=[96*k,106*k,62*k];for(let j=0;j<3;j++)D[i+j]=Math.max(0,Math.min(255,q[j]+(m[j]-q[j])*moss))}}
@@ -112,4 +121,19 @@ export async function bakeStill(set){if(!renderer)setup();PPM=set.ppm;let cells=
  let order=cells.map((c,i)=>i).sort((a,b)=>cells[b].h-cells[a].h),W=Math.max(set.width||1024,...cells.map(c=>c.w)),x=0,y=0,row=0;for(let i of order){let c=cells[i];if(x+c.w>W){x=0;y+=row+1;row=0}c.x=x;c.y=y;x+=c.w+1;row=Math.max(row,c.h)}let H=y+row;
  let sheet=(pick)=>{let s=document.createElement('canvas');s.width=W;s.height=H;let q=s.getContext('2d');for(let c of cells){let part=document.createElement('canvas');part.width=c.w;part.height=c.h;part.getContext('2d').putImageData(pick(c),-c.x0,-c.y0);q.drawImage(part,c.x,c.y)}return s},toB64=(s,q)=>new Promise(r=>s.toBlob(b=>{let f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)},'image/webp',q));
  return {json:{v:1,ppm:PPM,w:W,h:H,pics:Object.fromEntries(cells.map(c=>[c.name,[c.x,c.y,c.w,c.h,Math.round(c.ox-c.x0),Math.round(c.oy-c.y0)]]))},image:await toB64(sheet(c=>c.img),.86),mask:await toB64(sheet(c=>c.mask),.7)}}
-window.bakeStill=bakeStill;window.bake=bake;window.bakeReady=true;
+// Portraits of named troops: head and shoulders of each figure, a little from the side, at eye level. Same mask and same .json as the still pictures.
+export async function bakeFaces(set){if(!renderer)setup();PPM=set.ppm;let cells=[],N=set.size;
+ for(let fig of set.files){let gltf=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.file),o=gltf.scene,turn=new THREE.Group();turn.add(o);scene.add(turn);renderer.toneMappingExposure=set.expose||1.04;
+  if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});let rig=fig.own?null:battleRig(o,{style:'slash'}),mixer=new THREE.AnimationMixer(o),idle=gltf.animations.find(a=>a.name==='Idle');mixer.clipAction(idle).play();mixer.setTime(.02);rig?.carry(0,true);let head=null,mats=[];o.traverse(m=>{if(m.isBone&&m.name==='Head')head=m;if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;mats.push(m)}});
+  // His hands are out of the picture, and so is what they hold.
+  let named=m=>{let t='';for(let q=m;q&&q!==o;q=q.parent)if(!q.isBone)t+=' '+(q.name||'');return t},held=m=>{for(let q=m.parent;q&&q!==o;q=q.parent)if(q.isBone)return /Hand|ForeArm/i.test(q.name);return false};for(let m of mats)if(!/Vet[ _]|Look\d/.test(named(m))&&(held(m)&&/shield|buckler|boss|rim|strap|rivet|sword|spear|haft|blade|shaft|bow|string|staff|crystal|axe|mace|lance|weapon|grip|pommel|guard|flange|spike|pike/i.test(named(m))||/^(?:Tier\d[ _])?(?:No)?Gear/.test(named(m).trim())))m.visible=false;
+  px=N;renderer.setSize(N*SS,N*SS,false);showVet(o,true);
+  for(let v of fig.views){showLook(o,v.look||0);turn.rotation.y=0;turn.position.set(0,0,0);turn.updateMatrixWorld(true);let h=head.getWorldPosition(new THREE.Vector3());turn.position.set(-h.x,0,-h.z);turn.rotation.y=0;turn.updateMatrixWorld(true);
+   turn.rotation.y=(v.turn??-24)*Math.PI/180;turn.position.set(0,0,0);turn.updateMatrixWorld(true);h=head.getWorldPosition(new THREE.Vector3());let R=v.R||.3,y=h.y+(v.up??-.045),T=.16;Object.assign(camera,{left:-R,right:R,top:R,bottom:-R,near:.1,far:60});camera.position.set(h.x,20*Math.sin(T)+y,h.z+20*Math.cos(T));camera.lookAt(h.x,y,h.z);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+   sun.position.set(-5,6.5,8);Object.assign(sun.shadow.camera,{left:-1.6,right:1.6,top:2.6,bottom:-1.6});sun.shadow.camera.updateProjectionMatrix();
+   let cv=document.createElement('canvas');cv.width=cv.height=N;let g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';let snap=()=>{renderer.render(scene,camera);g.clearRect(0,0,N,N);g.drawImage(renderer.domElement,0,0,N,N);return g.getImageData(0,0,N,N)},flat=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,toneMapped:false}),red=flat(0xff0000),black=flat(0),paint=m=>/^House/.test(m?.name||'')?red:black;
+   let img=lift(snap(),set.rich||1.16),keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(paint):paint(m.material)});let mask=snap();mats.forEach((m,i)=>{m.material=keep[i]});cells.push({name:v.name,img,mask})}
+  scene.remove(turn);dispose(o)}
+ let cols=set.cols||4,W=cols*(N+1),H=Math.ceil(cells.length/cols)*(N+1);cells.forEach((c,i)=>{c.x=i%cols*(N+1);c.y=Math.floor(i/cols)*(N+1)});let sheet=pick=>{let s=document.createElement('canvas');s.width=W;s.height=H;let q=s.getContext('2d');for(let c of cells)q.putImageData(pick(c),c.x,c.y);return s},toB64=(s,q)=>new Promise(r=>s.toBlob(b=>{let f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)},'image/webp',q));
+ return {json:{v:1,ppm:PPM,w:W,h:H,pics:Object.fromEntries(cells.map(c=>[c.name,[c.x,c.y,N,N,N/2,N]]))},image:await toB64(sheet(c=>c.img),.86),mask:await toB64(sheet(c=>c.mask),.72)}}
+window.bakeFaces=bakeFaces;window.bakeStill=bakeStill;window.bake=bake;window.bakeReady=true;
