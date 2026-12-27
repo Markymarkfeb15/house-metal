@@ -5260,27 +5260,41 @@ check('Ashenhold western ridge and haunted groves', async () => {
     expect(peak>20&&peak<45,'ridge height not distinct from the volcano');
     expect(offshore===0,'ridge vertices projected outside Ashenhold');
     expect(ashborneVolcanoSite().x<geom.centers[212].x,'volcano no longer west of Vesperhold');
-    const oldCtx=ctx,oldZoom=mapZoom,oldBounds=frameBounds,drawPixels=[],treeCounts=[];
+    const oldCtx=ctx,oldZoom=mapZoom,oldBounds=frameBounds,oldReliefPicture=reliefPicture,drawPixels=[],tilePixels=[],emptyPixels=[],treeCounts=[];
+    // Sample the original 60 × 100 canonical geographic rectangle at the same
+    // three pixels per canonical unit, mapped into the expanded world. A fixed
+    // pre-expansion transform now samples an unrelated patch of sea.
+    const region=hmWorldBounds({x0:600,y0:140,x1:660,y1:240}),ppu=3/WORLD_EXPANSION;
+    const away={x0:region.x0-(region.x1-region.x0)*2,x1:region.x0-(region.x1-region.x0),y0:region.y0,y1:region.y1};
+    const renderRidge=(level,b,tiled)=>{
+      const canvas=document.createElement('canvas');canvas.width=Math.ceil((b.x1-b.x0)*ppu);canvas.height=Math.ceil((b.y1-b.y0)*ppu);
+      ctx=canvas.getContext('2d');ctx.setTransform(ppu,0,0,ppu,-b.x0*ppu,-b.y0*ppu);mapZoom=level;frameBounds=tiled?b:null;
+      const keys=[];reliefPicture=(key,...args)=>{keys.push(key);return oldReliefPicture(key,...args)};
+      drawAshborneWesternRidge();
+      const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;let n=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>10)n++;
+      return {n,keys};
+    };
     try{
       for(const level of [1,6,12]){
-        const canvas=document.createElement('canvas');canvas.width=180;canvas.height=300;ctx=canvas.getContext('2d');ctx.setTransform(3,0,0,3,-600*3,-140*3);mapZoom=level;frameBounds=null;
-        drawAshborneWesternRidge();
-        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;let n=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>10)n++;
-        drawPixels.push(n);expect(n>500,'ridge not rendered at zoom '+level);
+        const {n}=renderRidge(level,region,false);drawPixels.push(n);expect(n>500,'ridge not rendered at zoom '+level);
+        // At detailed map zooms exercise the native visible-tile renderer, not
+        // just the full relief fallback. Both must clear the original threshold.
+        if(level>1){const tile=renderRidge(level,region,true);tilePixels.push(tile.n);expect(tile.n>500&&tile.keys.some(k=>k.startsWith('west:')&&k.split(':').length===7),'visible ridge tile not rendered at zoom '+level)}
+        const empty=renderRidge(level,away,level>1).n;emptyPixels.push(empty);expect(empty===0,'ridge rendered outside its geographic rectangle at zoom '+level);
       }
       for(const i of [197,198,199,200,201]){
         const trees=ashborneWoodlandLayout(i);treeCounts.push(trees.length);
         expect(trees.length>0&&trees.every(t=>t.kind==='bareoak'||t.kind==='barebirch'),'haunted grove missing at '+i);
         if(i===ASHBORNE_SEAT)expect(trees.every(t=>!ashborneRidgeFootprint(t,.4)&&!ashborneRidgeFootprint({x:t.cx,y:t.cy},.4)),'trees collide with exposed ridge');
       }
-    }finally{ctx=oldCtx;mapZoom=oldZoom;frameBounds=oldBounds}
+    }finally{ctx=oldCtx;mapZoom=oldZoom;frameBounds=oldBounds;reliefPicture=oldReliefPicture}
     expect(JSON.stringify(S.p)===before,'visual ridge changed campaign data');
-    return {bad,peak:Math.round(peak),reports,drawPixels,treeCounts};
+    return {bad,peak:Math.round(peak),reports,drawPixels,tilePixels,emptyPixels,treeCounts};
   });
   await ctx.close();
   expect(!problems.length,problems.join(' | '));
   expect(!result.bad.length,result.bad.join(' | '));
-  return `peak ${result.peak}, mesh triangles ${result.reports.join('/')}, drawn pixels ${result.drawPixels.join('/')}, groves ${result.treeCounts.join('/')}`;
+  return `peak ${result.peak}, mesh triangles ${result.reports.join('/')}, drawn pixels ${result.drawPixels.join('/')}, visible tiles ${result.tilePixels.join('/')}, off-rectangle pixels ${result.emptyPixels.join('/')}, groves ${result.treeCounts.join('/')}`;
 });
 
 // Campaign edge room is screen-space, available at both overview and maximum zoom.
