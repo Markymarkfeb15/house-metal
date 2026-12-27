@@ -9,12 +9,25 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
-### Campaign castle courtyards
+### Campaign castle courtyards (PR 190, v0.125.2)
 Every campaign castle uses original, province-seeded decorative courtyard architecture: level-one territorial castles have alternate 3–6-building arrangements, starting seats have house-specific compounds, and levels 2–3 and 4+ have distinct upgraded layouts. A few variants include small decorative towers. Original wall progression, scale, location, collision reservation, ownership color, gameplay and tactical keep art stay unchanged; captured or upgraded castles choose the correct current owner and stage without a new save field. New atlases are tightly packed and loaded through a bounded campaign-only source cache.
 
 ## Named veterans and signal fires
 
 Named veterans earn a permanent name by surviving battles, keep it with their experience and wounds, and gain extra maximum health once. Signal fires warn when an enemy crosses the border, including raids, sieges and outlaw incursions. The campaign alarm strip names the newest alarm and counts additional alarms; Show me centres the map on its chain, and dismissing it keeps the same alarms quiet until another lights. Tap a beacon for its owner and current warning, or see the provinces with lit fires in the season report. Orrin explains signal fires on the first alarm. Beacons change no troops, gold or combat bonuses.
+
+## Ranks, and what a name changes
+
+Every troop carries a badge for its level, at the left end of its health bar in battle and beside its level on the campaign screens:
+
+| Level | Rank | Badge |
+| --- | --- | --- |
+| 1, 2 | Recruit | one or two iron studs |
+| 3, 4, 5 | Seasoned | one, two or three bronze chevrons |
+| 6, 7, 8 | Hardened | one, two or three silver chevrons |
+| 9, 10 | Elite | a gold crown, then a crown over a gold bar |
+
+Ranks show what a level already gives and add nothing to it. A troop who earns a name also gets a finer helmet with a crest in the colour of its house, a finer weapon, a gilded collar, a laurel on the breast and a cape in the same colour, over any armor and gear, and a portrait of its own face on every card. Rival houses' named troops get the same in their colours. Campaigns saved before this show it at once.
 
 ## Province specialties and focus
 
@@ -104,6 +117,7 @@ From Mark's pick of 25 Dec 2026, "I like all of those" (plan in VISUALS.md). The
 - **Fuller forests and rocks** (ChatGPT's terrain pass, PR 155): trees are painted crowns and boughs in many shapes, woods close up into groves, small stands grow between them (`scatterTreeArt`), and mountains, ridges and the volcano share one stone painting (`landscapeStoneColor`). The new trees are only paint: they keep clear of roads, water, towns, stalls and beacons, and the save doesn't know them.
 - **Living map**: from 170% zoom, townsfolk and shepherds walk the roads, flocks and gulls fly, banners wave, mills turn and chimneys smoke, on a layer of its own above the map (`#mapLifeCanvas`, 18 pictures a second). It rests during battles, behind any window, while your fingers move the map, after two quiet minutes, on a hidden page and when the phone asks for less motion. **Living map: On/Off** in the map options turns it off and is remembered on that device.
 - **Markets and animals** (ChatGPT's models from visual tickets 2, 4 and 8): from 500% zoom a town or castle with a Market Square has one stall for each level, three at most, on dry ground clear of roads, borders and landmarks (`marketPlaces`), with people at it; the cattle and sheep of the painted farms graze. Nothing on the living layer covers a specialty's badge.
+- **Farm variety** (PR 184, v0.125.1): twenty native miniature holdings, including original and companion layouts with bare tilled soil, maize, wheat, gardens, cattle, goats and sheep. Barns vary in shape and mixed holdings use separate fenced plots; regional art is seeded and livestock graze only where present. Farm locations, gameplay, production and saves do not change.
 - **Props**: the house's great standard, a heap of the beaten side's shields, a drum and a horn stand in the victory scene (`still/victory`); banners of cloth and heaps of rubble are at the castle walls (`still/siege-rubble`). Until a picture has loaded the game paints a simple one.
 - **Battle minimap**: a small painting of the real field, made once per battle, with gold dots for you and red for the enemy.
 
