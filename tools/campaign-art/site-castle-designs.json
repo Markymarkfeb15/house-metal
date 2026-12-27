@@ -1,0 +1,920 @@
+[
+  {
+    "i": 0,
+    "name": "Metalhold",
+    "house": "metal",
+    "owner": 0,
+    "art": "castle-campaign-capital-metal",
+    "royal": true,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.3309898,
+      9.519992
+    ],
+    "conceptFamily": "H-wings",
+    "concept": "Twin parallel wings connected by central cross hall; large bear gate and squared towers"
+  },
+  {
+    "i": 5,
+    "name": "Highmere",
+    "house": "crimson",
+    "owner": 1,
+    "art": "castle-campaign-capital-crimson",
+    "royal": true,
+    "terrain": "plains",
+    "region": "frost",
+    "gateTurn": 1,
+    "priorBounds": [
+      11.3582,
+      11.2668
+    ],
+    "conceptFamily": "octagonal-tower",
+    "concept": "Tall dominant octagonal keep, concentric low curtain, narrow side gateway"
+  },
+  {
+    "i": 10,
+    "name": "Stonehold",
+    "house": "stone",
+    "owner": 10,
+    "art": "castle-campaign-capital-stone",
+    "royal": true,
+    "terrain": "forest",
+    "region": "woodland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "terrace",
+    "concept": "Woodland rock terraces; stepped stone hall and tiered square towers"
+  },
+  {
+    "i": 15,
+    "name": "Thornwall",
+    "house": "raven",
+    "owner": 2,
+    "art": "castle-campaign-capital-raven",
+    "royal": true,
+    "terrain": "forest",
+    "region": "woodland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "linear-bastions",
+    "concept": "Long ridge-like transverse curtain, alternating black feather roof halls and three towers"
+  },
+  {
+    "i": 20,
+    "name": "Kingsrest",
+    "house": "thorn",
+    "owner": 4,
+    "art": "castle-campaign-capital-thorn",
+    "royal": true,
+    "terrain": "mountain",
+    "region": "highland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "mountain-stair",
+    "concept": "Cliff-side ascending terraces and terminal fortress tower"
+  },
+  {
+    "i": 25,
+    "name": "Windmere",
+    "house": "sun",
+    "owner": 5,
+    "art": "castle-campaign-capital-sun",
+    "royal": true,
+    "terrain": "mountain",
+    "region": "highland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "sun-temple-court",
+    "concept": "Golden stepped citadel, raised central temple-like keep with wings"
+  },
+  {
+    "i": 30,
+    "name": "Northpass",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-d",
+    "royal": false,
+    "terrain": "river",
+    "region": "wetland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "ring-gatehouse",
+    "concept": "Circular motte/ring curtain opening into prominent twin gatehouse"
+  },
+  {
+    "i": 35,
+    "name": "Elderwood",
+    "house": "moon",
+    "owner": 7,
+    "art": "castle-campaign-capital-moon",
+    "royal": true,
+    "terrain": "river",
+    "region": "wetland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "moon-arcade",
+    "concept": "Crescent-like horseshoe court with paired pale moonlit towers"
+  },
+  {
+    "i": 37,
+    "name": "Marshgate",
+    "house": "moon",
+    "owner": 7,
+    "art": "castle-campaign-start-moon-a",
+    "royal": false,
+    "terrain": "mountain",
+    "region": "highland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "mountain-bridge",
+    "concept": "Split escarpment castle joined by an elevated enclosed crossing"
+  },
+  {
+    "i": 40,
+    "name": "Southwatch",
+    "house": "wolf",
+    "owner": 8,
+    "art": "castle-campaign-capital-wolf",
+    "royal": true,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 1,
+    "priorBounds": [
+      11.809000000000001,
+      11.931
+    ],
+    "conceptFamily": "wolf-hall",
+    "concept": "Massive longitudinal timber-roof great hall with twin stone ward towers"
+  },
+  {
+    "i": 45,
+    "name": "Crowfield",
+    "house": "crown",
+    "owner": 9,
+    "art": "castle-campaign-capital-crown",
+    "royal": true,
+    "terrain": "plains",
+    "region": "lowland",
+    "gateTurn": 1,
+    "priorBounds": [
+      11.809000000000001,
+      11.931
+    ],
+    "conceptFamily": "royal-square",
+    "concept": "Formal four-square palace, centered ceremonial gate and tall rear rooftop"
+  },
+  {
+    "i": 50,
+    "name": "Pinebarrow",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-upgrade-free-a",
+    "royal": false,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "cross-plan",
+    "concept": "Cruciform keep with short four projecting wards and a side annex"
+  },
+  {
+    "i": 51,
+    "name": "Coldwater",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-d",
+    "royal": false,
+    "terrain": "forest",
+    "region": "woodland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "single-tower",
+    "concept": "Tall compact square donjon on a low wooded walled forecourt"
+  },
+  {
+    "i": 54,
+    "name": "Stonebrook",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-e",
+    "royal": false,
+    "terrain": "plains",
+    "region": "lowland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "L-shaped",
+    "concept": "Asymmetric perpendicular great halls around an open square courtyard"
+  },
+  {
+    "i": 57,
+    "name": "Hearthwick",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-c",
+    "royal": false,
+    "terrain": "mountain",
+    "region": "highland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "ridge-linear",
+    "concept": "Long stone fortress along a narrow rocky spine, stepped entry"
+  },
+  {
+    "i": 61,
+    "name": "Brackenfield",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-upgrade-free-a",
+    "royal": false,
+    "terrain": "plains",
+    "region": "lowland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "double-courtyard",
+    "concept": "Two small enclosed yards separated by a broad central rectangular hall"
+  },
+  {
+    "i": 63,
+    "name": "Oldmill",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-d",
+    "royal": false,
+    "terrain": "river",
+    "region": "wetland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "water-gate",
+    "concept": "River gatehouse with tall watchtower and long enclosed bridge-like frontage"
+  },
+  {
+    "i": 64,
+    "name": "Birch Hollow",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-c",
+    "royal": false,
+    "terrain": "plains",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "twin-keep",
+    "concept": "Paired steep-roof square keeps facing a narrow central court"
+  },
+  {
+    "i": 66,
+    "name": "Wildmere",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-a",
+    "royal": false,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "open-U",
+    "concept": "Broad U-shaped ward, prominent low hall at rear and tall entrance towers"
+  },
+  {
+    "i": 68,
+    "name": "Copperhill",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-c",
+    "royal": false,
+    "terrain": "river",
+    "region": "wetland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "zigzag",
+    "concept": "Copper-roof staggered masonry blocks with small linked tower courts"
+  },
+  {
+    "i": 72,
+    "name": "Whitewater",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-upgrade-free-a",
+    "royal": false,
+    "terrain": "forest",
+    "region": "woodland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "linear-waterfront",
+    "concept": "Long transverse walls, three slender towers and central river-facing hall"
+  },
+  {
+    "i": 74,
+    "name": "Glenwatch",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-b",
+    "royal": false,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "tall-gate",
+    "concept": "Monumental gatehouse with rear offset keep and low outer hall"
+  },
+  {
+    "i": 75,
+    "name": "Oakford",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-a",
+    "royal": false,
+    "terrain": "forest",
+    "region": "woodland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "timber-court",
+    "concept": "Forest courtyard with large timber hall, one watch tower and smaller wing"
+  },
+  {
+    "i": 76,
+    "name": "Willowbank",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-c",
+    "royal": false,
+    "terrain": "plains",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "round-tower",
+    "concept": "Circular stone donjon with rectangular enclosed forecourt and steep roofs"
+  },
+  {
+    "i": 81,
+    "name": "Redcliff",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-d",
+    "royal": false,
+    "terrain": "plains",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "four-gables",
+    "concept": "Four projecting steep roof wings surrounding a tall center"
+  },
+  {
+    "i": 84,
+    "name": "Thistledown",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-d",
+    "royal": false,
+    "terrain": "river",
+    "region": "wetland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "H-wings",
+    "concept": "Long low cross-hall links two battlemented wards and corner towers"
+  },
+  {
+    "i": 85,
+    "name": "Briar Glen",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-b",
+    "royal": false,
+    "terrain": "plains",
+    "region": "lowland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "L-shaped",
+    "concept": "Low brick/stone angled wing, prominent octagonal gate tower"
+  },
+  {
+    "i": 89,
+    "name": "Mistvale",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-a",
+    "royal": false,
+    "terrain": "river",
+    "region": "wetland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "gate-bridge",
+    "concept": "Raised castle entry road to broad gatehouse with lower flanking build"
+  },
+  {
+    "i": 90,
+    "name": "Sableford",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-e",
+    "royal": false,
+    "terrain": "plains",
+    "region": "lowland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "double-donjon",
+    "concept": "Two different-height square towers on opposite corners, enclosing hall"
+  },
+  {
+    "i": 92,
+    "name": "Westmere",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-c",
+    "royal": false,
+    "terrain": "forest",
+    "region": "woodland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "courtyard-ring",
+    "concept": "Wide sheltered open central courtyard, four low wooded roof wings"
+  },
+  {
+    "i": 105,
+    "name": "Amberbank",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-upgrade-free-b",
+    "royal": false,
+    "terrain": "plains",
+    "region": "lowland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "formal-arcades",
+    "concept": "Stone arched hall on one flank, tower block and short boundary"
+  },
+  {
+    "i": 110,
+    "name": "Ashenbank",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-d",
+    "royal": false,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "long-front",
+    "concept": "Three separate stone halls in row behind single shared gate curtain"
+  },
+  {
+    "i": 113,
+    "name": "Ashenfield",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-b",
+    "royal": false,
+    "terrain": "forest",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "steep-spire",
+    "concept": "Dominant narrow high spire and short broad hall with forest roofs"
+  },
+  {
+    "i": 117,
+    "name": "Barleydale",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-c",
+    "royal": false,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "farm-court",
+    "concept": "Broad modest gate ward and long gabled hall; low square towers"
+  },
+  {
+    "i": 131,
+    "name": "Bluecross",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-b",
+    "royal": false,
+    "terrain": "mountain",
+    "region": "highland",
+    "gateTurn": 3,
+    "priorBounds": [
+      9.64,
+      14.841000000000001
+    ],
+    "conceptFamily": "cliff-cross",
+    "concept": "Narrow mountain crossing, connected rock-built towers along the long axis"
+  },
+  {
+    "i": 132,
+    "name": "Bluedale",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-e",
+    "royal": false,
+    "terrain": "forest",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "steep-H",
+    "concept": "H-plan steep roof halls, one round tower projecting from corner"
+  },
+  {
+    "i": 150,
+    "name": "Gullwatch",
+    "house": "dragon",
+    "owner": 6,
+    "art": "castle-campaign-capital-dragon",
+    "royal": true,
+    "terrain": "forest",
+    "region": "woodland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "dragon-wing",
+    "concept": "Sharp roof ridges, twin wing courts and visibly dominant dragon keep"
+  },
+  {
+    "i": 153,
+    "name": "Stormhaven",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-d",
+    "royal": false,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "long-tower-line",
+    "concept": "Long line with alternating low hall and high corner lookouts"
+  },
+  {
+    "i": 155,
+    "name": "Breakwater",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-d",
+    "royal": false,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "coastal-bastion",
+    "concept": "Sea-facing long curtain with two tall stone bastions and low open yard"
+  },
+  {
+    "i": 163,
+    "name": "Amber Downs",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-b",
+    "royal": false,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "gate-square",
+    "concept": "Wide rectangular courtyard with front twin gateway and offset donjon"
+  },
+  {
+    "i": 167,
+    "name": "Winterbarrow",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-a",
+    "royal": false,
+    "terrain": "forest",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "frost-ring",
+    "concept": "Round compact stone ward and tall narrow center keep, snow-style roofs"
+  },
+  {
+    "i": 172,
+    "name": "Stormcairn",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-e",
+    "royal": false,
+    "terrain": "mountain",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "snow-terrace",
+    "concept": "Stone fortress climbing tiered rocky platform, stepped towers"
+  },
+  {
+    "i": 174,
+    "name": "Obsidian Pass",
+    "house": "char",
+    "owner": 11,
+    "art": "castle-campaign-capital-char",
+    "royal": true,
+    "terrain": "mountain",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "obsidian-ridge",
+    "concept": "Mountain rock fortress, long dark curtain and staggered tall citadel towers"
+  },
+  {
+    "i": 179,
+    "name": "Charhold",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-e",
+    "royal": false,
+    "terrain": "forest",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "charred-hall",
+    "concept": "Long black-roof hall with intermittent tall lookout and squat tower"
+  },
+  {
+    "i": 186,
+    "name": "Stormrest",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-d",
+    "royal": false,
+    "terrain": "forest",
+    "region": "woodland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "woodland-H",
+    "concept": "Two contrasting long halls crossing single low linking hall"
+  },
+  {
+    "i": 190,
+    "name": "Pearlstrand",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-c",
+    "royal": false,
+    "terrain": "mountain",
+    "region": "highland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "cliff-gate",
+    "concept": "Tall narrow gatehouse set into rocky terraces and small stepped keep"
+  },
+  {
+    "i": 194,
+    "name": "Redwater",
+    "house": "frost",
+    "owner": 3,
+    "art": "castle-campaign-capital-frost",
+    "royal": true,
+    "terrain": "plains",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "frost-linear",
+    "concept": "Long east-west fortress with repeated high pale towers and straight curtain"
+  },
+  {
+    "i": 197,
+    "name": "Ashenhold",
+    "house": "ashborne",
+    "owner": 12,
+    "art": "castle-campaign-capital-ashborne",
+    "royal": true,
+    "terrain": "forest",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "ashborne-tower",
+    "concept": "Dark Gothic tall keep over low sheltered chapel ward, asym tower cluster"
+  },
+  {
+    "i": 202,
+    "name": "Gloamwatch",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-e",
+    "royal": false,
+    "terrain": "forest",
+    "region": "woodland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "offset-watch",
+    "concept": "Two offset tall towers linked by low walls, visibly asym courtyards"
+  },
+  {
+    "i": 207,
+    "name": "Marrowkeep",
+    "house": "vein",
+    "owner": 13,
+    "art": "castle-campaign-capital-vein",
+    "royal": true,
+    "terrain": "mountain",
+    "region": "highland",
+    "gateTurn": 0,
+    "priorBounds": [
+      11.931,
+      11.809000000000001
+    ],
+    "conceptFamily": "mountain-courts",
+    "concept": "Copper-veined rocky stacked courts, stair-step citadel and towers"
+  },
+  {
+    "i": 212,
+    "name": "Saltfang",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-b",
+    "royal": false,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "coast-line",
+    "concept": "Long low coastal curtain with tower endpoints and covered middle hall"
+  },
+  {
+    "i": 217,
+    "name": "Vesperhold",
+    "house": "shade",
+    "owner": 14,
+    "art": "castle-campaign-capital-shade",
+    "royal": true,
+    "terrain": "plains",
+    "region": "south",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "shade-H",
+    "concept": "Two shadowed wings, concealed-like central entry hall and single tall turret"
+  },
+  {
+    "i": 222,
+    "name": "Flintspire",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-d",
+    "royal": false,
+    "terrain": "mountain",
+    "region": "highland",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "flint-spire",
+    "concept": "Tall cliff-top citadel emerging from tiered native stone terrace"
+  },
+  {
+    "i": 227,
+    "name": "Northgale",
+    "house": "free",
+    "owner": 15,
+    "art": "castle-campaign-start-free-c",
+    "royal": false,
+    "terrain": "forest",
+    "region": "frost",
+    "gateTurn": 0,
+    "priorBounds": [
+      14.841000000000001,
+      9.64
+    ],
+    "conceptFamily": "north-watch",
+    "concept": "Narrow northern ward, three tall differing watch towers linked by a low long wall"
+  }
+]

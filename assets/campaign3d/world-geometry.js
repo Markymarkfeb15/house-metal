@@ -140,3 +140,24 @@ function drawAshborneVolcano(){
 function hmGeoDistance(a,b){let p=hmGeoPoint(a),q=hmGeoPoint(b);return Math.hypot(p.x-q.x,p.y-q.y)}
 function hmZoomForSpan(span){let lo=1,hi=4;for(let i=0;i<14;i++){let m=(lo+hi)/2;if(m*hmCameraBoost(m)<span)lo=m;else hi=m}return (lo+hi)/2}
 function hmLineBoxesOverlap(a,b){return Math.max(a.a.x,a.b.x)>=Math.min(b.a.x,b.b.x)&&Math.max(b.a.x,b.b.x)>=Math.min(a.a.x,a.b.x)&&Math.max(a.a.y,a.b.y)>=Math.min(b.a.y,b.b.y)&&Math.max(b.a.y,b.b.y)>=Math.min(a.a.y,a.b.y)}
+
+function hmFigureReadability(){return 1.25}
+function hmGroundReadability(){return 1.5}
+// Existing village anchors and all nearby reservations remain authoritative.
+// Request a larger true world-space settlement only where the additional
+// projected footprint fits clear of the native land, water and other props.
+const hmVillageRoom=new Map();
+function hmVillageReadability(i,z){
+ if(mapZoom<3.2||startupOverview)return z;let p=S.p[i],site=drySettlementSite(i),key=[i,p.b[1]||0,p.b[2]||0,site.x,site.y,towerAt(i)?1:0].join(':'),room=hmVillageRoom.get(key);
+ if(room===undefined){let at={x:site.x,y:site.y-2.4},dist=q=>Math.hypot(q.x-at.x,q.y-at.y);room=Math.min(provinceClearance(at,geom.polys[i]),sceneWaterDistance(i,at))-1.4;
+  for(let q of geographicFieldSites(i))room=Math.min(room,dist(q)-8.7*q.z-.6);
+  for(let q of provinceScenery(i))room=Math.min(room,dist(q)-5.6);
+  for(let q of regionalSites(i))room=Math.min(room,dist(q)-8.2);
+  if(specialtyOf(i))room=Math.min(room,dist(specialtySite(i))-SPECIALTY_MAP.room);
+  room=Math.min(room,dist(beaconSite(i))-4.5);if(towerAt(i))room=Math.min(room,dist(towerMapPoint(i,.25))-8);if(hmVillageRoom.size>=512)hmVillageRoom.clear();hmVillageRoom.set(key,room);
+ }return Math.max(z,Math.min(z*1.5,Math.max(0,room)/32))
+}
+
+// Larger farm art still fits neighboring visual holdings. Each site receives
+// half the real separation at most (with the original 8.4-unit radius bound).
+function hmFarmNeighborScale(i,q){let a=farmSiteCache(i),p=S.p[i],key=(p.b[1]||0)+":"+(p.b[2]||0);if(a.neighborFit?.key!==key){let sites=[...geographicFieldSites(i),...provinceScenery(i).filter(v=>v.type==="farm"),...regionalSites(i).filter(v=>v.kind==="field"||v.kind==="pasture")],fit=new Map();for(let x of sites){let d=Infinity;for(let y of sites)if(x!==y&&Math.hypot(x.x-y.x,x.y-y.y)>.001)d=Math.min(d,Math.hypot(x.x-y.x,x.y-y.y));fit.set(x.x+","+x.y,Math.max(.01,(d-.15)/16.8))}a.neighborFit={key,fit}}return a.neighborFit.fit.get(q.x+","+q.y)??Infinity}

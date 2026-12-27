@@ -50,6 +50,8 @@ Numbering starts over at 1. Archived requests DEV-001–050 keep their IDs (they
 | 38 | Implemented v0.125.9 (requested by Mark 2026-12-27: "Fix the blur and merge") | **Sharp map when half zoomed in.** Names, armies and castles are painted on the sharp close layer from about 265% and the land from about 320%, so nothing is stretched after the world grew 2.5 times. Moving the half zoomed map takes about half the drawing time of v0.125.8. Checked by `visuals: the map is sharp at every zoom`. |
 | 39 | Built as v0.126.2, waits for Mark's yes (requested 2026-12-27: "We need speed improvements big time") | **Speed, part one: the map.** The landscape is painted by a worker, finished pictures of the map are kept, and only what moves is drawn again. Plan and next parts: SPEED.md |
 
+| 40 | Built as v0.126.4; awaiting production release approval (design approved by Mark 2026-12-27: “Awesome! Do everyone’s like that.”) | **Unique castle sites and matching civic architecture.** All 54 established seats have unmistakable original native structures and matching six-tier civic districts. Shared paved, walled streets link distinct roles; selected long stables and rooftop mage towers; resized districts preserve safe land/road/terrain fit, capture tint, construction and economy. Larger surrounding farm/village/figure/scenery art. Released speed optimizations and all canonical game rules unchanged. |
+
 ## Completed requests (archive, DEV-001–050)
 
 | ID | Status | Requested upgrade |
