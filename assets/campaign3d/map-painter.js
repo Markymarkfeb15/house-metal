@@ -18,12 +18,12 @@ function hmPaperStart(){if(!hmPaperOn()||hmPaperWorker)return;try{let all=[...do
  hmPaperWorker.onerror=e=>{e.preventDefault?.();hmPaperStop(e.message||'worker error')};hmPaperWorker.onmessage=e=>hmPaperArrived(e.data);
  hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!/startup-land-cache|flat-sprite-cache|map-painter|renderer/.test(s.src)).map(s=>s.src),game:game.slice(0,cut)})}catch(e){hmPaperStop(String(e))}}
 // Anything wrong: the older drawing takes over for the rest of the visit.
-function hmPaperStop(why){if(hmPaperDead)return;hmPaperDead=true;hmPaperStats.failed=why;try{hmPaperWorker?.terminate()}catch(e){}hmPaperWorker=hmPaperBusy=hmPaperWant=hmPaperView=hmPaperRegion=hmPaperScene=null;hmPaperWhole.clear();mapFrameCache=null;hideCloseView();if(!S.tactical)queueMapDraw()}
+function hmPaperStop(why){if(hmPaperDead)return;hmPaperDead=true;hmPaperStats.failed=why;try{hmPaperWorker?.terminate()}catch(e){}hmPaperWorker=hmPaperBusy=hmPaperWant=hmPaperView=hmPaperRegion=hmPaperScene=hmPaperJob=null;hmPaperWhole.clear();mapFrameCache=null;hideCloseView();if(!S.tactical)queueMapDraw()}
 // What the land is painted from. Test 'speed: ...' checks that the painters read nothing else of the campaign.
 function hmPaperState(){return {turn:S.turn,startLayoutVersion:S.startLayoutVersion,playerHouse:S.playerHouse||0,towers:S.towers||[],p:S.p.map(p=>({name:p.name,owner:p.owner,terrain:p.terrain,b:p.b,pop:p.pop,extraCastle:p.extraCastle,outlaw:p.outlaw,resource:p.resource}))}}
 function hmPaperLandKey(){return [landscapeSeason(),S.startLayoutVersion,S.playerHouse||0,mapMode,mapDetailMode,S.p.map(p=>[p.terrain,p.owner,p.b.join('.'),p.extraCastle?1:0,Math.round((p.pop||0)/60)].join()).join('|'),(S.towers||[]).map(q=>q.i).sort((a,b)=>a-b).join()].join(';')}
 function hmPaperArtCount(){let n=0;for(let v of stillSheets.values())if(v.ready)n++;return n}
-function hmPaperSceneKey(){return [hmPaperLandKey(),atmosphereMode,march?1:0,mapLifeOn()?1:0,hmPaperArtCount(),S.p.map(p=>p.outlaw||'').join(),JSON.stringify([S.towers,S.fleets]),(S.sieges||[]).map(z=>z.target).join()].join('#')}
+function hmPaperSceneKey(){return [hmPaperLandKey(),atmosphereMode,march?1:0,mapLifeOn()?1:0,mapZoom<1.8?territoryOf(sel)?.seat:'',S.p.map(p=>p.outlaw||'').join(),JSON.stringify([S.towers,S.fleets]),(S.sieges||[]).map(z=>z.target).join()].join('#')}
 // Which picture of the whole land this zoom shows, as mapGeoKey tells the older way.
 function hmPaperWholeSpec(z){let live=hmCloseLand(z),tier=live?0:z>=3?1:0;return {scale:hmWorldRasterScale(z),tier,live,geo:hmWorldRasterScale(z).toFixed(3)+':'+tier+':'+(live?1:0)}}
 function hmPaperMetrics(){let r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect();if(!r.width||!r.height||!w.width||!w.height)return null;let left=Math.max(r.left,w.left),top=Math.max(r.top,w.top),right=Math.min(r.right,w.right),bottom=Math.min(r.bottom,w.bottom);if(right<=left||bottom<=top)return null;
@@ -62,20 +62,38 @@ function hmPaperGround(g,q,key){let spec=hmPaperWholeSpec(q.zoom),best=hmPaperBe
  let v=spec.live&&hmPaperView;if(v&&v.key.split(';')[0]===key.split(';')[0]){let a=v.q;g.drawImage(v.bmp,a.left/a.sx,a.top/a.sy,a.width/a.sx,a.height/a.sy)}}
 // Under the picture lies the whole land, plainly, for a long drag past its edge.
 function hmPaperBackdrop(key){let spec=hmPaperWholeSpec(1),best=hmPaperBest(spec,key),tag=best?best.geo+best.key:'plain'+key,w=Math.round(MAPW*spec.scale),h=Math.round(MAPH*spec.scale);if(hmPaperBack===tag&&c.width===w)return;if(c.width!==w||c.height!==h){c.width=w;c.height=h}hmPaperBack=tag;let g=c.getContext('2d');g.setTransform(spec.scale,0,0,spec.scale,0,0);g.imageSmoothingEnabled=true;if(best)g.drawImage(best.bmp,0,0,MAPW,MAPH);else hmPaperPlain(g)}
-function hmPaperBuildScene(q,key){let old=hmPaperScene,under=hmPaperSheet(old?.under,q.cw,q.ch),over=hmPaperSheet(old?.over,q.cw,q.ch),keep=ctx,life=null;hmPaperStats.scenes++;
- try{ctx=under.getContext('2d');hmPaperFace(ctx,q);mapLifeBegin();drawCampaignUnder();ctx=over.getContext('2d');hmPaperFace(ctx,q);if(mapLife.on)mapLife.base=ctx.getTransform().inverse();for(let i=0;i<S.p.length;i++)if(inView(i))campaignProvinceArt(i);drawCampaignOver();life=mapLife}finally{ctx=keep}
- return hmPaperScene={key,id:q.id,under,over,life}}
+// New art tends to come in bursts: one new scene for each burst.
+let hmPaperLater=0;
+function hmPaperSoon(ms){if(!hmPaperLater)hmPaperLater=setTimeout(()=>{hmPaperLater=0;if(!S.tactical)queueMapDraw()},ms)}
+// The scene is painted a slice at a time between frames, on sheets of its own; the last scene stands in, moved and enlarged, until it is done.
+let hmPaperJob=null,hmPaperSlice=0;
+function hmPaperSteps(q){let list=[()=>drawSeaCrossings(!!march),drawNavies,drawConnectedRivers,drawRoads,drawGeographicBridges,drawGeographicFalls,terrainLight,drawBorders].map(paint=>({paint}));for(let i=0;i<S.p.length;i++){let a=provinceBounds[i],b=q.bounds;if(!a||a.x1>=b.x0&&a.x0<=b.x1&&a.y1>=b.y0&&a.y0<=b.y1)list.push({over:1,paint:()=>campaignProvinceArt(i)})}list.push({over:1,paint:drawOffshoreSkerries},{over:1,paint:()=>{if(mapZoom>=2.5)drawHarbors()}});for(let t of S.towers||[])list.push({over:1,paint:()=>drawRegionalTower(t)});return list}
+function hmPaperBuild(q,key,art){if(hmPaperJob?.id===q.id&&hmPaperJob.key===key)return;let old=hmPaperJob;hmPaperJob={key,art,id:q.id,q,at:0,begun:performance.now(),steps:hmPaperSteps(q),under:hmPaperSheet(old?.under,q.cw,q.ch),over:hmPaperSheet(old?.over,q.cw,q.ch),life:null};if(!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)}
+function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.tactical&&!all)return;
+ // The zoom or the view changed since: the next draw asks again.
+ if(job.q!==hmPaperRegion||job.q.zoom!==mapZoom){if(!gesture)queueMapDraw();return}
+ // Short slices; longer ones the longer it takes, so a slow phone gets its scene as well.
+ let start=performance.now(),room=Math.max(9,(start-job.begun)/5),keep={ctx,mapLife,rasterScale,frameBounds,closeViewActive},done=false;
+ try{rasterScale=job.q.sx*job.q.dpr;frameBounds=job.q.bounds;closeViewActive=true;let a=job.under.getContext('2d'),b=job.over.getContext('2d');hmPaperFace(a,job.q);hmPaperFace(b,job.q);if(!job.life){ctx=b;mapLifeBegin();job.life=mapLife}mapLife=job.life;
+  while(job.at<job.steps.length){let s=job.steps[job.at++];ctx=s.over?b:a;s.paint();if(!all&&performance.now()-start>room)break}done=job.at>=job.steps.length}
+ finally{({ctx,mapLife,rasterScale,frameBounds,closeViewActive}=keep)}
+ if(!done){hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
+ hmPaperStats.scenes++;let old=hmPaperScene;hmPaperJob=null;hmPaperScene={key:job.key,art:job.art,id:job.id,q:job.q,made:performance.now(),under:job.under,over:job.over,life:job.life};if(old)old.under.width=old.under.height=old.over.width=old.over.height=0;if(!all&&!S.tactical)draw()}
+// Everything at once, for checks and pictures: the whole scene and the newest land.
+async function hmPaperSettle(ms=20000){let until=performance.now()+ms;draw();while(hmPaperOn()&&performance.now()<until){if(hmPaperJob){cancelAnimationFrame(hmPaperSlice);hmPaperWork(0,true);draw()}if(hmPaperReady&&!hmPaperBusy&&!hmPaperWant&&!hmPaperJob&&hmPaperScene?.art===hmPaperArtCount())return true;await new Promise(z=>setTimeout(z,40));draw()}return !hmPaperOn()}
+function hmPaperShow(g,scene,sheet,q){let a=scene.q;if(a===q){g.setTransform(1,0,0,1,0,0);g.drawImage(sheet,0,0);hmPaperFace(g,q)}else g.drawImage(sheet,a.left/a.sx,a.top/a.sy,a.width/a.sx,a.height/a.sy)}
 function hmPaperDraw(){let m=hmPaperMetrics();if(!m)return false;let layer=closeViewLayer();if(!layer||!closeViewContext)return false;let start=performance.now(),q=hmPaperRegion;hmPaperStats.draws++;
  if(!hmPaperCovers(q,m))q=hmPaperRegion=hmPaperRoom(m);
  let land=hmPaperLandKey(),key=hmPaperSceneKey(),g=closeViewContext,keep=ctx;hmPaperAsk(q,land);hmPaperBackdrop(land);
  rasterScale=q.sx*q.dpr;frameBounds=q.bounds;closeViewActive=true;
- try{let scene=hmPaperScene;if(!scene||scene.id!==q.id||scene.key!==key)scene=hmPaperBuildScene(q,key);
+ let scene=hmPaperScene,art=hmPaperArtCount();if(!scene||scene.id!==q.id||scene.key!==key||scene.art!==art&&start-scene.made>350)hmPaperBuild(q,key,art);else if(scene.art!==art)hmPaperSoon(360);
+ try{
   if(layer.width!==q.cw||layer.height!==q.ch){layer.width=q.cw;layer.height=q.ch}
   ctx=g;hmPaperFace(g,q);hmPaperGround(g,q,land);
-  armyHits=[];mapLifeBegin();if(mapLife.on&&scene.life.on)for(let k of ['flags','smoke','mills','farms','stalls'])mapLife[k]=scene.life[k].slice();
-  drawCampaignWeather();g.setTransform(1,0,0,1,0,0);g.drawImage(scene.under,0,0);hmPaperFace(g,q);
+  armyHits=[];mapLifeBegin();if(mapLife.on&&scene?.life.on)for(let k of ['flags','smoke','mills','farms','stalls'])mapLife[k]=scene.life[k].slice();
+  drawCampaignWeather();if(scene)hmPaperShow(g,scene,scene.under,q);
   let targets=selectedMapHero?new Set(heroTravelTargets(selectedMapHero)):null;for(let i=0;i<S.p.length;i++)if(inView(i))campaignHighlight(i,targets);
-  g.setTransform(1,0,0,1,0,0);g.drawImage(scene.over,0,0);hmPaperFace(g,q);
+  if(scene)hmPaperShow(g,scene,scene.over,q);
   for(let i=0;i<S.p.length;i++)if(inView(i))campaignCaption(i);
   drawCampaignLive()}finally{ctx=keep;frameBounds=null}
  layer.style.display='block';hmPaperPlace();trackMapFrame(start);return true}
@@ -100,3 +118,8 @@ function drawCampaignOver(){drawOffshoreSkerries();if(mapZoom>=2.5)drawHarbors()
 function drawCampaignLive(){let detailed=mapZoom>=1.7;if(mapZoom>=2.5)drawHarborShips();for(const z of S.sieges){if(!visible(z.target)&&S.armies.find(a=>a.id===z.armyId)?.owner!==0)continue;let ctr=geom.centers[z.target];let f=Math.min(1,1.7/mapZoom+.08);ctx.strokeStyle='#d96935';ctx.lineWidth=3*f;ctx.beginPath();ctx.ellipse(ctr.x,ctr.y,24*Math.sqrt(f),18*Math.sqrt(f),0,0,Math.PI*2);ctx.stroke();siegeCampArt(z);label('SIEGE',ctr.x,mapZoom<BEACON.artZoom?ctr.y+18*Math.sqrt(f)+9*f:ctr.y-18*Math.sqrt(f)-9*f,12*f,'#ffca80',75*f)}
  if(march)drawControlZones();landmarkHits=[];if(mapZoom>=5)drawStrategicSites();else siteHits=[];drawMarchLine();routeChevrons(marchAnimation?.points);drawHeroRoute();routeChevrons(heroJourney?.points);drawPlannedMarch();drawOutlawRoutes();drawMapHeroes();drawArmyMarkers();drawSpecialtyBadges();drawBeaconFires();drawWagons();if(!detailed)regionLabels();drawBountyMarkers();drawGeneralDrag();ctx.textBaseline='alphabetic';drawMiniMap();mapScaleBar();mapLifeEnd()}
 function drawCampaignLayers(){let frameStart=typeof performance==='undefined'?0:performance.now();armyHits=[];frameBounds=viewBounds();mapLifeBegin();let targets=selectedMapHero?new Set(heroTravelTargets(selectedMapHero)):null;drawCampaignWeather();drawCampaignUnder();for(let i=0;i<S.p.length;i++)if(inView(i)){campaignHighlight(i,targets);campaignProvinceArt(i);campaignCaption(i)}drawCampaignOver();drawCampaignLive();frameBounds=null;trackMapFrame(frameStart)}
+// Is this point in the open sea, and near the picture? Ships ask for every frame.
+function hmOpenWater(x,y){let b=frameBounds;if(b&&(x<b.x0||x>b.x1||y<b.y0||y>b.y1))return false;for(let i=0;i<geom.polys.length;i++){let q=provinceBounds[i];if(x>=q.x0&&x<=q.x1&&y>=q.y0&&y<=q.y1&&pointInPoly(x,y,geom.polys[i]))return false}return true}
+// The small map's provinces, painted again only when one changes hands.
+let hmMiniPic=null;
+function hmMiniLand(g,m){let key=m.width+':'+m.height+':'+S.p.map(p=>colors[p.owner]).join();if(hmMiniPic?.key!==key){let cv=document.createElement('canvas');cv.width=m.width;cv.height=m.height;let a=cv.getContext('2d');a.scale(m.width/MAPW,m.height/MAPH);for(let i=0;i<geom.polys.length;i++){let poly=geom.polys[i];a.beginPath();a.moveTo(poly[0].x,poly[0].y);for(let k=1;k<poly.length;k++)a.lineTo(poly[k].x,poly[k].y);a.closePath();a.fillStyle=colors[S.p[i].owner];a.fill();a.strokeStyle='#263738';a.lineWidth=4;a.stroke()}hmMiniPic={key,cv}}g.drawImage(hmMiniPic.cv,0,0)}
