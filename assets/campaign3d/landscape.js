@@ -27,6 +27,7 @@ function hmLandFieldMake(){
  for(let r of terrainLandscape().rivers)line(riverShape(r),k=>riverShape(r)[k].w*.35+.6);
  for(let i=0;i<S.p.length;i++){let c=drySettlementSite(i);
   let crag=hmCragSeat(i);low(c.x,crag?c.y+7:c.y-2,crag?5:isCapital(i)?13:7);if(!crag)for(let q of hmDistrictPlanData(i)?.terraceGround||[])for(let x=q.l;x<=q.r;x+=3)for(let y=q.t;y<=q.b;y+=3)low(x,y,3);
+  for(let q of hmFarmFields(i).concat(hmFarmsOf(i)))low(q.x,q.y+1,7.5);
   for(let t of provinceLocalTrails(i))line(t,.6,4.5);if(specialtyOf(i)){let q=specialtySite(i);low(q.x,q.y,5)}}
  let room=far.slice();for(let k=0;k<n;k++){if(!land[k])room[k]=0;if(!mask[k])far[k]=0}
  hmLandDistance(room,W,H);for(let k=0;k<n;k++)room[k]=Math.sqrt(room[k])*s;
