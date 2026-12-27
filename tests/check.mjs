@@ -113,6 +113,16 @@ check('every art file is present and used', async () => {
   return `${refs.size} art files, index.html ${(fs.statSync(path.join(root, 'index.html')).size / 1e6).toFixed(1)} MB`;
 });
 
+check('startup cache helper source fingerprint', async () => {
+  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+  const key=html.match(/assets\/campaign3d\/startup-land-cache\.js\?sha256=([0-9a-f]{64})/);
+  const bytes=fs.readFileSync(path.join(root,'assets/campaign3d/startup-land-cache.js'));
+  const digest=createHash('sha256').update(bytes).digest();
+  expect(key&&key[1]===digest.toString('hex'),'startup cache helper SHA does not match its script URL');
+  expect(html.includes('startup-land-cache.js?sha256='+digest.toString('hex')+'" integrity="sha256-'+digest.toString('base64')+'"'),'startup helper integrity does not match the exact file');
+  return bytes.length+' bytes, exact versioned SHA-256';
+});
+
 // ---------- 2. Game loads ----------
 check('game loads without errors', async () => {
   const { ctx, page, problems } = await openGame();
@@ -120,6 +130,23 @@ check('game loads without errors', async () => {
   await ctx.close();
   expect(!problems.length, problems.join(' | '));
   return `${info.provinces} provinces, ${info.houses} playable houses, ${info.version}`;
+});
+
+// The external cache helper is optional render art, not a gameplay dependency.
+check('startup cache helper unavailable falls back', async()=>{
+  const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+  const page=await ctx.newPage(),errors=[];let blocked=false;page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/assets/campaign3d/startup-land-cache.js?**',r=>{blocked=true;return r.abort()});
+  try{
+    await page.goto(URL_BASE,{waitUntil:'load',timeout:180000});
+    await page.waitForFunction(()=>!startupOverview&&!!mapFrameCache?.canvas&&!!landUnder?.canvas&&!!landOver?.canvas,null,{timeout:180000});
+    const state=await page.evaluate(()=>({helper:typeof overviewLandSignature,zoom:mapZoom,turn:S.turn,provinces:S.p.length}));
+    expect(blocked&&state.helper==='undefined'&&state.zoom===1&&state.provinces===232,'missing cache helper did not fall back to genuine full map');
+    await page.locator('#zoomPlus').tap();
+    await page.waitForFunction(()=>mapZoom>1&&!!mapFrameCache?.canvas,null,{timeout:60000});
+    expect(!errors.length,errors.join(' | '));
+    return 'blocked cache helper; actual complete detailed map and zoom still work';
+  }finally{await ctx.close()}
 });
 
 // ---------- 3. Every playable house starts correctly ----------
@@ -406,6 +433,82 @@ check('landscape repaints after the season', async () => {
   expect(!problems.length, problems.join(' | '));
   expect(!res.bad.length, res.bad.join(' | '));
   return `season ended in ${res.ms} ms`;
+});
+
+// A season played zoomed in must warm the exact new opening picture, not the old season or the close-up.
+check('startup terrain cache after a zoomed season', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  const problems = [], page = await ctx.newPage();
+  const listen = p => { p.on('pageerror', e => problems.push(e.message)); p.on('dialog', d => { problems.push('native dialog ' + d.type()); d.dismiss() }); };
+  const ready = async p => { await p.goto(URL_BASE, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !startupOverview && !!mapFrameCache?.canvas, null, { timeout: 180000 }); };
+  const snapshot = async p => {
+    // Copy the three actual current buffers atomically, before hashing asynchronously.
+    // A still-art image may finish decoding and invalidate mapFrameCache between JS turns.
+    for(let deadline=Date.now()+90000;Date.now()<deadline;){
+      const shot=await p.evaluate(async () => {
+        let layers=[landUnder?.canvas,landOver?.canvas,mapFrameCache?.canvas];
+        if(startupOverview||mapZoom!==1||layers.some(cv=>!cv))return null;
+        let state={turn:S.turn,zoom:mapZoom,hit:overviewLandHit};
+        let pixels=layers.map(cv=>cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data);
+        let hashes=await Promise.all(pixels.map(async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('')));
+        return {...state,under:hashes[0],over:hashes[1],map:hashes[2]};
+      });
+      if(shot)return shot;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    throw Error('actual detailed overview layers were unavailable for exact pixel comparison');
+  };
+  let fresh;
+  try {
+    await ctx.addInitScript(() => { localStorage.setItem('metal-advisor-v1', JSON.stringify({on:false,skipped:true})); });
+    listen(page); await ready(page);
+    await page.waitForFunction(() => overviewLandSaved, null, { timeout: 90000 });
+    const start = await page.evaluate(() => S.turn);
+    for (let i=0;i<6;i++) await page.locator('#zoomPlus').tap();
+    await page.waitForFunction(() => mapZoom >= 4.5 && !gesture, null, {timeout:60000});
+    // Take a genuine game control action. If the campaign requests a council or defense, use the actual displayed buttons.
+    for(let i=0;i<4 && await page.evaluate(t=>S.turn===t,start);i++){
+      if(await page.locator('#warCouncil[open] .warActions button').count())await page.locator('#warCouncil[open] .warActions button').first().tap();
+      else if(await page.locator('#defensePrompt[open] button').count())await page.locator('#defensePrompt[open] button').filter({hasText:'Auto-resolve'}).tap();
+      else await page.getByRole('button',{name:'End season'}).tap();
+    }
+    await page.waitForFunction(t=>S.turn===t+1,start,{timeout:90000});
+    if(await page.locator('#seasonReport[open] button').count())await page.locator('#seasonReport[open] button').tap();
+    const warmStart = Date.now();
+    const zoomed = await page.evaluate(()=>({turn:S.turn,zoom:mapZoom,x:mapwrap.scrollLeft,y:mapwrap.scrollTop,signature:overviewLandSignature()}));
+    expect(zoomed.zoom>=4.5,'season was not played zoomed in');
+    // Playwright versions can treat a Promise returned by waitForFunction as truthy;
+    // explicitly await each async disk lookup until the exact new record is committed.
+    let committed=false;
+    for(let deadline=Date.now()+120000;Date.now()<deadline;){
+      committed=await page.evaluate(async sig=>{let r=await overviewLandRecord(sig);return overviewLandSaved&&!overviewLandBusy&&overviewLandSignature()===sig&&!!r},zoomed.signature);
+      if(committed)break;
+      await new Promise(resolve=>setTimeout(resolve,250));
+    }
+    expect(committed,'zoomed season never committed its exact overview art record');
+    const warmed = await page.evaluate(async()=>{let row=await overviewLandGet(await overviewLandOpen());return {zoom:mapZoom,x:mapwrap.scrollLeft,y:mapwrap.scrollTop,bytes:row.under.size+row.over.size,key:row.key,expectedKey:await overviewLandKey(overviewLandSignature()),signature:overviewLandSignature(),save:{...localStorage}}});
+    expect(warmed.zoom===zoomed.zoom&&warmed.x===zoomed.x&&warmed.y===zoomed.y,'warming changed viewport');
+    expect(warmed.bytes<=10*1024*1024,'overview cache is too large');
+    expect(warmed.key===warmed.expectedKey&&warmed.signature===zoomed.signature,'stored picture was not the actual current-season signature');
+    const warmMs=Date.now()-warmStart,save = warmed.save; await page.close();
+    const reopened = await ctx.newPage(); listen(reopened); const openStart=Date.now();await ready(reopened);const openMs=Date.now()-openStart;
+    const got = await snapshot(reopened);
+    const reopenedKey=await reopened.evaluate(()=>overviewLandKey(overviewLandSignature()));
+    expect(reopenedKey===warmed.key,'current-season key changed unexpectedly on reopening');
+    if(!got.hit){let debug=await reopened.evaluate(async()=>({signature:overviewLandSignature(),key:await overviewLandKey(overviewLandSignature()),rowKey:(await overviewLandGet(await overviewLandOpen()))?.key}));let a=JSON.parse(warmed.signature),b=JSON.parse(debug.signature),changed=a.map((v,i)=>JSON.stringify(v)===JSON.stringify(b[i])?null:i).filter(v=>v!=null);console.log('startup cache diagnostic: '+JSON.stringify({got,changed,stored:warmed.key,expected:debug.key,row:debug.rowKey,openMs,warmMs}));}
+    expect(got.turn===start+1&&got.zoom===1&&got.hit,'reopened page missed the current-season overview disk cache');
+    await saveShot(reopened,'startup-cache-season.png',problems);
+    // New context, same actual campaign save, no disk art: independently repaint the static picture.
+    fresh = await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+    await fresh.addInitScript(items=>{for(const [k,v] of Object.entries(items))localStorage.setItem(k,v)}, save);
+    const clean = await fresh.newPage(); listen(clean);const freshStart=Date.now();await ready(clean);const freshMs=Date.now()-freshStart;
+    const expected = await snapshot(clean);
+    expect(expected.turn===got.turn&&!expected.hit&&got.under===expected.under&&got.over===expected.over&&got.map===expected.map,'cached current-season static pixels differ from fresh');
+    await saveShot(clean,'startup-cache-season-fresh.png',problems);
+    expect(!problems.length,problems.join(' | '));
+    console.log('startup cache verification: '+JSON.stringify({turn:got.turn,zoom:zoomed.zoom,warmMs,openMs,freshMs,bytes:warmed.bytes,under:got.under,over:got.over,map:got.map}));
+    return 'played season '+got.turn+' at '+Math.round(zoomed.zoom*100)+'%, warmed in '+warmMs+' ms, reopened in '+openMs+' ms vs '+freshMs+' ms fresh (three pixel hashes equal, '+warmed.bytes+' bytes)';
+  } finally { await fresh?.close(); await ctx.close() }
 });
 
 // ---------- 5. A battle: deploy, weapons, group move, enemy turn, withdraw ----------

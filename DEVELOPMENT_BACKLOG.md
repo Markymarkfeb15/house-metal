@@ -42,6 +42,7 @@ Numbering starts over at 1. Archived requests DEV-001–050 keep their IDs (they
 | 32 | Implemented v0.125.3 (requested by Mark 2026-12-26) | Campaign tree species: distinct oak, pine, maple and cedar silhouettes and seasonal colors. Existing geographical tree density, positions, clearance and Ashborne variants remain unchanged. PR 188. |
 | 33 | Implemented v0.125.4 (approved direction by Mark 2026-12-26; asked ChatGPT to lead game integration) | Refined campaign dawn and dusk lighting and stationary land-clipped valley mist; softened dusk preserves ownership colours, and open sea fades into its untinted boundary. Pure artwork; weather forecasts, movement, battle outcomes and saves unchanged. PR 160. |
 
+| 34 | Implemented v0.125.5 (requested by Mark 2026-12-26) | Faster repeat campaign openings: keep one bounded detailed overview terrain pair on the device, prepare the new season while zoomed in, repaint ownership and live map layers fresh, invalidate after terrain/buildings/code/preferences change; no game-save or camera changes. First visit or unavailable storage still draws the complete map normally. Native phone-sized season/reopen checks compare exact static pixels. PR 170. |
 
 ## Completed requests (archive, DEV-001–050)
 

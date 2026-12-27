@@ -15,6 +15,10 @@ Every campaign castle uses original, province-seeded decorative courtyard archit
 ### Regional campaign tree species (PR 188, v0.125.3)
 Broad layered oaks, tall narrow pines, copper and yellow-green maples, and dense cool cedars give the existing forest distributions distinct silhouettes. A deterministic maple variant replaces some existing oak choices while retaining every tree placement, size, road/water clearance, the fuller-forest density, and Ashborne bare and white trees. Seasonal colors and existing map cache budgets are preserved.
 
+## Faster repeat campaign openings
+
+The detailed overview keeps one disposable, lossless pair of terrain layers on the device (maximum 10 MiB). Ownership colours, castles, lords and living details are still painted fresh. Playing a season while zoomed in prepares that season's overview in idle time without moving the visible map; reopening the same campaign can reuse it. Changed land, buildings, map preferences or game code invalidate the picture. A first visit, rapidly closed page, unavailable storage or unreadable picture still draws the full map normally. No campaign save is changed. The native phone-sized regression plays a season at 483% zoom and checks that the reopened terrain pixels match an independent fresh render.
+
 ## Named veterans and signal fires
 
 Named veterans earn a permanent name by surviving battles, keep it with their experience and wounds, and gain extra maximum health once. Signal fires warn when an enemy crosses the border, including raids, sieges and outlaw incursions. The campaign alarm strip names the newest alarm and counts additional alarms; Show me centres the map on its chain, and dismissing it keeps the same alarms quiet until another lights. Tap a beacon for its owner and current warning, or see the provinces with lit fires in the season report. Orrin explains signal fires on the first alarm. Beacons change no troops, gold or combat bonuses.
