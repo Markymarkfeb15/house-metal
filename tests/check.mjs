@@ -53,10 +53,13 @@ async function saveShot(page, name, problems) {
 }
 // Real-time battles are the default since ticket 30. Checks written for the grid open the game with the map options'
 // Classic grid battles choice already made (real-time checks turn it off themselves); { classic: false } opens it as a new player sees it.
-async function openGame(seed, { classic = true, mobile = null } = {}) {
+// The map paints its land in a worker. { older: true } is the map as a browser without the means for that draws it.
+const olderMap = ctx => ctx.addInitScript(() => { try { localStorage.setItem('hm-map-painter', 'off') } catch {} });
+async function openGame(seed, { classic = true, mobile = null, older = false } = {}) {
   const ctx = await browser.newContext(mobile?{viewport:mobile===true?{width:430,height:900}:mobile,isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:"reduce"}:{viewport:{width:430,height:900}});
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
   if (classic) await ctx.addInitScript(() => { try { if (localStorage.getItem('hm-realtime') === null) localStorage.setItem('hm-realtime', '0') } catch {} });
+  if (older) await olderMap(ctx);
   const page = await ctx.newPage();
   const problems = [];
   page.on('pageerror', e => problems.push('Page error: ' + e.message));
@@ -139,6 +142,73 @@ check('battle flat sprite cache fingerprint and budget', async()=>{
   return 'source fingerprint, original art identity, native-resolution parity, 12 MiB LRU release and optional-load fallback';
 });
 
+// ---------- 1b. Speed: the map's painter ----------
+const settled = page => page.evaluate(() => hmPaperSettle(60000));
+check('speed: the map keeps its finished picture', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 } });
+  try {
+    await page.evaluate(async () => { await hm.newCampaign(0); closePanel(); });
+    const r = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }, out = [];
+      q(hmPaperOn(), 'the painter is off: ' + hmPaperStats.failed); let land = 0, own = { paintLandUnder, paintLandOver, drawLiveRelief };
+      for (const n in own) globalThis[n] = function (...a) { land++; return own[n].apply(this, a) };
+      for (const z of [1, 2, 3.2, 6]) {
+        setZoom(z); let at = drySettlementSite(playerCapital()); scrollMapTo(at.x, at.y); q(await hmPaperSettle(60000), 'the picture at ' + z + ' never came');
+        let was = { ...hmPaperStats }; for (let k = 0; k < 6; k++) { sel = neighbors(playerCapital())[k % 2]; draw() } sel = playerCapital();
+        let a = S.armies.find(a => a.owner === 0), from = geom.centers[a.loc], to = geom.centers[neighbors(a.loc)[0]];
+        for (let k = 0; k <= 6; k++) { marchAnimation = { id: a.id, x: from.x + (to.x - from.x) * k / 6, y: from.y + (to.y - from.y) * k / 6, points: [from, to] }; draw() } marchAnimation = null;
+        mapwrap.scrollLeft += 24; mapwrap.scrollTop += 24; await hm.wait(120); draw(); await hm.wait(60);
+        q(hmPaperStats.scenes === was.scenes && !hmPaperJob, 'a tap, a march or a short drag at ' + z + ' painted the scene again'); q(hmPaperStats.land === was.land && !hmPaperBusy, 'a tap, a march or a short drag at ' + z + ' painted the land again');
+        let far = hmPaperRegion; if (z > 1) { mapwrap.scrollTop -= 700; await hm.wait(80); q(hmPaperRegion !== far, 'a long drag at ' + z + ' kept the old picture'); }
+        out.push(z + ': ' + was.scenes);
+      }
+      q(!land, 'the page painted the landscape itself ' + land + ' times'); Object.assign(globalThis, own);
+      // A change of owner or a new building is a new scene; a season is new land.
+      setZoom(2); await hmPaperSettle(60000); let was = { ...hmPaperStats }, i = playerCapital(), key = hmPaperLandKey(); S.p[i].b[1]++; draw(); await hmPaperSettle(60000); q(hmPaperStats.scenes > was.scenes && hmPaperStats.land > was.land, 'a new building left the old picture');
+      was = { ...hmPaperStats }; S.turn++; draw(); await hmPaperSettle(60000); q(hmPaperStats.land > was.land && hmPaperBest(hmPaperWholeSpec(mapZoom), hmPaperLandKey()).key === hmPaperLandKey(), 'a new season left the old land'); q(key !== hmPaperLandKey(), 'the land key did not change');
+      return { bad, out, stats: { ...hmPaperStats, saved: 0 } };
+    });
+    expect(!r.bad.length, r.bad.join('; ')); expect(!problems.length, problems.join('; '));
+    return 'scenes at each zoom ' + r.out.join(', ') + '; ' + r.stats.land + ' land pictures, all painted by the worker';
+  } finally { await ctx.close() }
+});
+
+// The painters may read only what the keys and the worker's copy hold; anything else would leave an old picture standing.
+check('speed: the painters read nothing unannounced', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: true });
+  try {
+    const r = await page.evaluate(async () => {
+      await hm.newCampaign(0); closePanel(); const real = S, bad = new Set(), land = 'turn startLayoutVersion playerHouse towers p p[].name p[].owner p[].terrain p[].b p[].pop p[].extraCastle p[].outlaw p[].resource'.split(' '), more = 'fleets sieges'.split(' ');
+      const watch = allowed => { const wrap = (v, at) => v && typeof v === 'object' ? new Proxy(v, { get(t, k) { const x = t[k]; if (typeof k !== 'string' || typeof x === 'function') return typeof x === 'function' ? x.bind(t) : x; const here = /^[0-9]+$/.test(k) ? at + '[]' : at ? at + '.' + k : k; if (Object.hasOwn(t, k) && k !== 'length') { let path = here.replace(/^towers.*|^fleets.*|^sieges.*/, m => m.split(/[.[]/)[0]).replace(/\.b\[\]$/, '.b'); if (path !== 'p[]' && !allowed.includes(path)) bad.add(path) } return wrap(x, here) } }) : v; return wrap(real, '') };
+      for (const z of [1, 3.2, 6, 9]) { setZoom(z); await hmPaperSettle(60000); for (const m of [woodlandLayoutCache, scatteredTreeArtCache, liveReliefCache]) m?.clear?.(); const keep = { ctx, frameBounds, mapLife }, cv = document.createElement('canvas'); cv.width = cv.height = 64;
+        try { ctx = cv.getContext('2d'); frameBounds = hmPaperRegion.bounds; S = watch(land); paintLandUnder(); drawOwnershipTint(); paintLandOver(); if (hmCloseLand()) { drawCloseGroundDetail(); geographicFields(true); drawNaturalOutcrops(true); drawGeographicRidges(true); reliefWoodlands(true) }
+          S = watch([...land, ...more]); mapLifeBegin(); for (const s of hmPaperSteps(hmPaperRegion)) s.paint() } finally { S = real; ({ ctx, frameBounds, mapLife } = keep) } }
+      return [...bad];
+    });
+    expect(!r.length, 'read but not in the keys: ' + r.join(', ')); expect(!problems.length, problems.join('; ')); return 'land and scene read only what their keys hold';
+  } finally { await ctx.close() }
+});
+
+check('speed: the map without its painter', async () => {
+  for (const how of ['missing', 'broken', 'address']) {
+    const ctx = await browser.newContext({ viewport: { width: 393, height: 760 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }), page = await ctx.newPage(), problems = []; page.on('pageerror', e => problems.push(e.message));
+    try {
+      await page.route('**/map-painter-worker.js*', r => how === 'missing' ? r.fulfill({ status: 404, body: '' }) : how === 'broken' ? r.fulfill({ contentType: 'text/javascript', body: 'throw Error("no")' }) : r.continue());
+      await page.goto(URL_BASE + (how === 'address' ? '?map=older' : ''), { waitUntil: 'load', timeout: 120000 }); await page.waitForFunction(() => typeof hmPaperOn === 'function' && !hmPaperOn() && !startupOverview && !!mapFrameCache?.canvas, null, { timeout: 90000 });
+      const r = await page.evaluate(async () => { setZoom(3); draw(); await new Promise(z => setTimeout(z, 200)); return { zoom: mapZoom, armies: armyHits.length } }); expect(r.zoom === 3 && r.armies > 0, how + ': the older map is not whole'); expect(!problems.length, how + ': ' + problems.join('; '));
+    } finally { await ctx.close() }
+  }
+  return 'worker missing, worker broken and ?map=older all fall back to the older drawing';
+});
+
+check('speed: looking for a new version costs little', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    const r = await page.evaluate(async () => { let real = fetch, read = 0, cancelled = false; globalThis.fetch = async (u, o) => { if (!String(u).includes('_check')) return real(u, o); let body = new ReadableStream({ pull(c) { read++; c.enqueue(new TextEncoder().encode(read === 1 ? '<!doctype html><html><head><meta name="house-metal-version" content="' + document.querySelector('meta[name="house-metal-version"]').content + '">' : ' '.repeat(16384))); if (read > 200) c.close() }, cancel() { cancelled = true } }); return new Response(body) }; dispatchEvent(new Event('online')); await hm.wait(600); globalThis.fetch = real; return { read, cancelled } });
+    expect(r.read > 0 && r.read < 6 && r.cancelled, 'the check read ' + r.read + ' pieces of the page'); expect(!problems.length, problems.join('; ')); return 'reads the first lines of the page and stops';
+  } finally { await ctx.close() }
+});
+
 // ---------- 2. Game loads ----------
 check('game loads without errors', async () => {
   const { ctx, page, problems } = await openGame();
@@ -151,7 +221,7 @@ check('game loads without errors', async () => {
 // The external cache helper is optional render art, not a gameplay dependency.
 check('startup cache helper unavailable falls back', async()=>{
   const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
-  const page=await ctx.newPage(),errors=[];let blocked=false;page.on('pageerror',e=>errors.push(e.message));
+  await olderMap(ctx);const page=await ctx.newPage(),errors=[];let blocked=false;page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/assets/campaign3d/startup-land-cache.js?**',r=>{blocked=true;return r.abort()});
   try{
     await page.goto(URL_BASE,{waitUntil:'load',timeout:180000});
@@ -430,7 +500,7 @@ check('long AI campaign', async () => {
 
 // ---------- 4c. Ending a season does not wait for the landscape to be repainted ----------
 check('landscape repaints after the season', async () => {
-  const { ctx, page, problems } = await openGame();
+  const { ctx, page, problems } = await openGame(undefined, { older: true });
   const res = await page.evaluate(async () => {
     await hm.newCampaign(0); S.difficulty = 'easy'; render(); await hm.wait(1500);
     let paints = 0;
@@ -462,7 +532,7 @@ check('landscape repaints after the season', async () => {
 // A season played zoomed in must warm the exact new opening picture, not the old season or the close-up.
 check('startup terrain cache after a zoomed season', async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
-  const problems = [], page = await ctx.newPage();
+  await olderMap(ctx); const problems = [], page = await ctx.newPage();
   const listen = p => { p.on('pageerror', e => problems.push(e.message)); p.on('dialog', d => { problems.push('native dialog ' + d.type()); d.dismiss() }); };
   const ready = async p => { await p.goto(URL_BASE, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !startupOverview && !!mapFrameCache?.canvas, null, { timeout: 180000 }); };
   const snapshot = async p => {

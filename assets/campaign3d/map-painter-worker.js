@@ -28,6 +28,7 @@ let paperBase='';
 const soon=setTimeout;globalThis.setInterval=()=>0;
 onmessage=async({data:m})=>{
  if(m.boot){try{paperBase=m.base;const later=globalThis.setTimeout;globalThis.setTimeout=()=>0;try{importScripts(...m.scripts);let url=URL.createObjectURL(new Blob([m.game],{type:'text/javascript'}));try{importScripts(url)}finally{URL.revokeObjectURL(url)}}finally{globalThis.setTimeout=later}postMessage({ready:true})}catch(e){postMessage({failed:String(e&&e.stack||e)})}return}
+ if(m.rest){mapPaperRest();return}
  if(m.keep){mapPaperKeepArt(m.keep).catch(()=>{});return}
  if(m.paint)try{await mapPaperPaint(m.paint)}catch(e){postMessage({id:m.paint.id,failed:String(e&&e.stack||e)})}
 };
@@ -41,7 +42,8 @@ function mapPaperOnce(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBound
  ctx=out.getContext('2d');ctx.setTransform(q.sx*q.dpr,0,0,q.sy*q.dpr,-q.left*q.dpr,-q.top*q.dpr);ctx.imageSmoothingEnabled=true;ctx.drawImage(mapFrameCache.canvas,0,0,MAPW,MAPH);closeViewActive=true;try{drawLiveRelief(view)}finally{closeViewActive=false}return out.transferToImageBitmap()}
 async function mapPaperPaint(j){let picture=mapPaperOnce(j);
  // Pictures the painters asked for while painting (trees, farms, stones) come later: wait for them, then paint what is final.
- for(let k=0;k<4&&waiting;k++){await new Promise(z=>arrived.push(z));picture.close();mapFrameCache=landUnder=landOver=liveReliefCache=null;picture=mapPaperOnce(j)}
+ for(let k=0;k<4&&waiting;k++){let slow=setTimeout(()=>{if(!picture)return;postMessage({id:j.id,picture,more:true},[picture]);picture=null},1200);await Promise.race([new Promise(z=>arrived.push(z)),new Promise(z=>setTimeout(z,9000))]);clearTimeout(slow);picture?.close();mapFrameCache=landUnder=landOver=liveReliefCache=null;picture=mapPaperOnce(j)}
  postMessage({id:j.id,picture},[picture])}
 async function mapPaperKeepArt({store,id,picture}){let cv=new OffscreenCanvas(picture.width,picture.height);cv.getContext('2d').drawImage(picture,0,0);picture.close();let blob=await cv.convertToBlob({type:'image/webp',quality:.94});
  let db=await new Promise((ok,no)=>{let q=indexedDB.open(store,1);q.onupgradeneeded=()=>q.result.createObjectStore('art');q.onsuccess=()=>ok(q.result);q.onerror=q.onblocked=()=>no(Error('no store'))});let t=db.transaction('art','readwrite');t.objectStore('art').put({id,blob},'overview');await new Promise(z=>{t.oncomplete=t.onerror=t.onabort=z});db.close()}
+function mapPaperRest(){for(let q of [landUnder,landOver,mapFrameCache,liveReliefCache])if(q?.canvas)q.canvas.width=q.canvas.height=1;landUnder=landOver=mapFrameCache=liveReliefCache=null;for(let v of RELIEF.kept.values()){let cv=v?.canvas||v?.cv||v;if(cv&&'width' in cv)try{cv.width=cv.height=1}catch{}}RELIEF.kept.clear();RELIEF.bytes=0;hmReliefWindows.clear()}
