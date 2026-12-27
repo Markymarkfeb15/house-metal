@@ -52,6 +52,22 @@ Begin turns them into ordinary attack orders, so you can still change them durin
 
 A bounty you accept is a harder fight. While it is active, its target and everyone who fights beside them have more health, and hit harder by the same share: 10% at the lowest danger (Routine), then 15, 20, 25 and 30% (Legendary). The danger level is the one you accepted, and the card shows the share before and after. It counts in every battle against you where the target takes part, fought or auto-resolved. It exists only in battle: wounds, the danger rating, bounty pay and battle gold stay as they were, and it ends when the bounty is paid, abandoned or runs out. Conquerors who are wanted without you choosing them get nothing extra. The numbers are `BOUNTY_EDGE` in `index.html`; `bountyToughen` adds the strength when a battle is set up and `bountySoften` takes it off before the result is settled.
 
+## The season report (v0.128.0)
+
+The report after End season starts with what the season changed (gold, food, provinces), then **Needs your attention**: wars declared on you in one line, attacks, sieges, raids, lost provinces, falling loyalty and signal fires. **Your house** lists everything else of yours, with troops trained counted together, and other houses' news is folded into one line. A tap on a line with an arrow shows the place on the map. The code is `assets/campaign-ui/season-report.js`: `note()` hands it every line of the season, so nothing is cut off and a line that reads like last season's is kept. `S.seasonNews` holds the three lists and `S.seasonReport` the same lines in one flat list.
+
+## Taxes and loyalty (v0.128.0)
+
+Every province has a loyalty from 0 to 100, and its mood counts: **Devoted** (90 or more) gives 5% more gold and 5% more health for troops trained there, **Content** (60) pays in full, **Restless** (35) gives 10% less gold and 5% less health, **Angry** (below 35) 25% and 10% less. The rules are `LOYALTY`, `loyaltyMood` and `loyaltyDrift` in `index.html`, the same for every house.
+
+- **Tax** is one choice for all your provinces. Normal lets loyalty settle at 85. High brings a fifth more and costs 4 loyalty a season. Low brings a fifth less, lifts loyalty by 4 a season up to 100, and prosperity grows a little faster. High tax is worth it for a few seasons: with the opening five provinces it is ahead of Normal for about 20 seasons and behind after that.
+- Hunger costs 5 a season, occupation 4 and a siege 3. Governors who add loyalty now earn their keep. A conquered province starts at 55, so it is restless for a few seasons.
+- Rival houses always take the normal tax.
+- **Campaigns begun earlier** start with every province at 75 or more, once (`S.loyaltyRules`).
+- The tax panel (`hmTaxPanel()` in `assets/campaign-ui/loyalty.js`) shows next season's gold for each choice.
+
+In winter, armies get 10 less supply where the snow lies, in the south (`LAND_ZONE.snow`). House Frost doesn't.
+
 ## Named veterans and signal fires
 
 Named veterans earn a permanent name by surviving battles, keep it with their experience and wounds, and gain extra maximum health once. Signal fires warn when an enemy crosses the border, including raids, sieges and outlaw incursions. The campaign alarm strip names the newest alarm and counts additional alarms; Show me centres the map on its chain, and dismissing it keeps the same alarms quiet until another lights. Tap a beacon for its owner and current warning, or see the provinces with lit fires in the season report. Orrin explains signal fires on the first alarm. Beacons change no troops, gold or combat bonuses.

@@ -19,7 +19,7 @@ function hmPaperPainting(){return hmPaperOn()&&!!(hmPaperJob||hmPaperBusy||hmPap
 function hmPaperStart(){if(!hmPaperOn()||hmPaperWorker)return;try{let all=[...document.querySelectorAll('script')],game=document.currentScript?.textContent||'',cut=game.indexOf('\ninstallHousePickers();');if(cut<0)throw Error('no start-up line');
  let v=new URL(hmPaperPage).search;hmPaperWorker=new Worker(new URL('map-painter-worker.js'+v,hmPaperPage));
  hmPaperWorker.onerror=e=>{e.preventDefault?.();hmPaperStop(e.message||'worker error')};hmPaperWorker.onmessage=e=>hmPaperArrived(e.data);
- hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!/startup-land-cache|flat-sprite-cache|map-painter|renderer/.test(s.src)).map(s=>s.src),game:game.slice(0,cut)});
+ hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!/startup-land-cache|flat-sprite-cache|map-painter|renderer|campaign-ui|battle-screen/.test(s.src)).map(s=>s.src),game:game.slice(0,cut)});
  let mark=game.length;for(let i=0;i<game.length;i+=61)mark=(mark*31+game.charCodeAt(i))|0;hmPaperStats.mark=mark}catch(e){hmPaperStop(String(e))}}
 // Anything wrong: the older drawing takes over for the rest of the visit.
 function hmPaperStop(why){if(hmPaperDead)return;hmPaperDead=true;hmPaperStats.failed=why;try{hmPaperWorker?.terminate()}catch(e){}hmPaperWorker=hmPaperBusy=hmPaperWant=hmPaperView=hmPaperRegion=hmPaperScene=hmPaperJob=null;hmPaperWhole.clear();mapFrameCache=null;hideCloseView();if(!S.tactical)queueMapDraw()}

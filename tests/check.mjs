@@ -568,7 +568,7 @@ check('startup terrain cache after a zoomed season', async () => {
       else await page.getByRole('button',{name:'End season'}).tap();
     }
     await page.waitForFunction(t=>S.turn===t+1,start,{timeout:90000});
-    if(await page.locator('#seasonReport[open] button').count())await page.locator('#seasonReport[open] button').tap();
+    if(await page.locator('#seasonReport[open] form button').count())await page.locator('#seasonReport[open] form button').tap();
     const warmStart = Date.now();
     const zoomed = await page.evaluate(()=>({turn:S.turn,zoom:mapZoom,x:mapwrap.scrollLeft,y:mapwrap.scrollTop,signature:overviewLandSignature()}));
     expect(zoomed.zoom>=4.5,'season was not played zoomed in');
@@ -5764,7 +5764,7 @@ check('evolving civic building orders and startup art', async () => {
           else await page.getByRole('button',{name:'End season'}).tap();
         }
         await page.waitForFunction(t=>S.turn===t+1,turn,{timeout:90000});
-        if(await page.locator('#seasonReport[open] button').count())await page.locator('#seasonReport[open] button').tap();
+        if(await page.locator('#seasonReport[open] form button').count())await page.locator('#seasonReport[open] form button').tap();
       }
       const completed=await page.evaluate(async i=>{let p=S.p[i];sel=i;closePanel();let site=drySettlementSite(i);scrollMapTo(site.x,site.y-3);let art=campaignCastleArt(p,i),h=civicHouse(p),ids=[art.variant,art.variant.replace('castle-campaign-','castle-campaign-civic-'),'castle-campaign-civic-halls-'+h,'castle-campaign-civic-compact-'+h];for(let k=0;k<250&&!ids.every(id=>stillSheet(id));k++)await hm.wait(25);let snap=JSON.stringify(S),cv=document.createElement('canvas');cv.width=220;cv.height=200;let g=cv.getContext('2d');g.translate(110,130);let visual=civicDrawCastle(g,p,i,true,art,null,{w:hmStill.sheets[art.base].pics[art.stage][2],ppm:13});draw();return {level:p.b[4],actualNative:visual,sig:overviewLandSignature(),turn:S.turn,unchanged:snap===JSON.stringify(S)}},fixture.i);
       expect(completed.level===L&&completed.actualNative&&completed.unchanged&&pending.sig!==completed.sig,'actual season completion did not advance native art or cache signature '+JSON.stringify(completed));
@@ -6435,7 +6435,7 @@ check('weather on the campaign', async () => {
       for(let k=0;k<20;k++){S.turn=start+k;if(battleSky({target,terrain:S.p[target].terrain,defensive:true}).light==='night')break}b.loc=neighbors(target)[0];S.defenseQueue=[{armyId:b.id,target,intercept:true,intended:target,guardId:a.id}];showDefense();let el=document.querySelector('#defensePrompt .skyCard');q(document.getElementById('defensePrompt').open&&el?.dataset.light==='night'&&el.querySelector('[data-sky-sign=night]'),'actual night defense card missing');q(!el.querySelector('.skyNight'),'defense offers night attack');q(!/soldier/i.test(document.getElementById('defensePrompt').innerText),'campaign defense says soldier');return {bad,target}});
     await saveShot(page,'campaign-weather-defense-night.png',problems);
     const report=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};S.defenseQueue=[];closeDialog('defensePrompt');await hm.newCampaign(0);let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),enemy=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost);S.armies=[a,enemy];a.mp=9;a.supply=100;a.morale=100;enemy.mp=9;enemy.supply=100;enemy.morale=100;S.relations[enemy.owner]='War';S.pacts[enemy.owner]=0;let tested=0;const forecast=i=>battleSky({target:i,terrain:S.p[i].terrain}).weather;
-      for(let t=0;t<4;t++){S.turn=t;let own=S.p.findIndex((p,i)=>p.owner===0&&forecast(i)!=='clear'&&neighbors(i).some(j=>moveCost(j,i,enemy)<=enemy.mp)),out=S.p.findIndex((p,i)=>p.owner!==0&&forecast(i)!=='clear'&&neighbors(i).some(j=>moveCost(j,i,a)<=a.mp));if(own<0||out<0)continue;enemy.loc=neighbors(own).find(j=>moveCost(j,own,enemy)<=enemy.mp);a.loc=neighbors(out).find(j=>moveCost(j,out,a)<=a.mp);let lines=campaignWeatherReport();q(lines.length===1&&lines[0].includes(' at '+S.p[own].name+':'),'threatened own province not first: '+lines);q(lines[0]?.startsWith(RT_SKY_TEXT[forecast(own)][0]),'report wrong weather');S.seasonReport=['Treasury change: +10 G'];let before=JSON.stringify(S.seasonReport);showSeasonReport();q(document.querySelector('#seasonReport pre').textContent===['Treasury change: +10 G',...lines].join('\n\n'),'weather report not on screen');q(JSON.stringify(S.seasonReport)===before,'weather forecast was saved');closeDialog('seasonReport');enemy.mp=0;a.mp=0;q(!campaignWeatherReport().length,'out of reach weather reported');enemy.mp=a.mp=9;tested++}
+      for(let t=0;t<4;t++){S.turn=t;let own=S.p.findIndex((p,i)=>p.owner===0&&forecast(i)!=='clear'&&neighbors(i).some(j=>moveCost(j,i,enemy)<=enemy.mp)),out=S.p.findIndex((p,i)=>p.owner!==0&&forecast(i)!=='clear'&&neighbors(i).some(j=>moveCost(j,i,a)<=a.mp));if(own<0||out<0)continue;enemy.loc=neighbors(own).find(j=>moveCost(j,own,enemy)<=enemy.mp);a.loc=neighbors(out).find(j=>moveCost(j,out,a)<=a.mp);let lines=campaignWeatherReport();q(lines.length===1&&lines[0].includes(' at '+S.p[own].name+':'),'threatened own province not first: '+lines);q(lines[0]?.startsWith(RT_SKY_TEXT[forecast(own)][0]),'report wrong weather');S.seasonReport=['Treasury change: +10 G'];let before=JSON.stringify(S.seasonReport);showSeasonReport();{let seen=document.querySelector('#seasonReport .seasonNews').textContent;q(lines.every(l=>seen.includes(l.replace(/^\W+/,''))),'weather report not on screen: '+lines+' / '+seen.slice(0,300))};q(JSON.stringify(S.seasonReport)===before,'weather forecast was saved');closeDialog('seasonReport');enemy.mp=0;a.mp=0;q(!campaignWeatherReport().length,'out of reach weather reported');enemy.mp=a.mp=9;tested++}
       q(tested===4,'only '+tested+' seasons had report examples');await hm.newCampaign(0);closePanel();if(document.querySelector('#advisorToggle')?.getAttribute('aria-pressed')==='true')document.querySelector('#advisorToggle').click();if(mapDetailMode==='clean'){toggleMapOptions();document.getElementById('detailToggle').click();toggleMapOptions()}return {bad,tested}});
     // Show every kind at zoom 2 and 4, using current-season real land weather.
     for(let z of [2,4])for(let kind of ['rain','snow','mist']){
@@ -7501,7 +7501,7 @@ check('signal fire alarm screens', async () => {
     expect(await strip.innerText().then(t=>t.includes('attacks '+fixture.names[2])&&t.includes('and 1 more')),'new attack did not reopen strip');
     // Season report uses actual lit provinces, including relays when present.
     await page.evaluate(()=>showSeasonReport());
-    let report=await page.locator('#seasonReport pre').innerText();expect(report.includes('Signal fires lit at')&&report.includes(fixture.names[1])&&report.includes(fixture.names[2]),'season report missing lit provinces');
+    let report=await page.locator('#seasonReport .seasonNews').innerText();expect(report.includes('Signal fires lit at')&&report.includes(fixture.names[1])&&report.includes(fixture.names[2]),'season report missing lit provinces');
     await saveShot(page,'vet06-season-report.png',problems);await page.locator('#seasonReport').getByRole('button',{name:'Continue campaign',exact:true}).click();
     // The report's existing close handler correctly opens a pending defense. End that fixture before testing map taps.
     await page.waitForTimeout(200);expect(await page.locator('#defensePrompt').isVisible(),'season report did not hand off to pending defense');await page.evaluate(()=>{S.defenseQueue=[];closeDialog('defensePrompt');render()});
@@ -7565,37 +7565,90 @@ check('speed: road and scenery geometry',async()=>{
 
 // Ticket 4: the entire campaign save stays identical, including save revision
 // and timestamps (the same deterministic clock is used in both controls).
+// CLARITY.md C1 (v0.128.0). The player's own news first, nothing lost, other houses folded away.
+check('season report', async()=>{
+ const {ctx,page,problems}=await openGame();try{
+  await page.setViewportSize({width:430,height:873});
+  const sorted=await page.evaluate(async()=>{await hm.newCampaign(0);if(advisorState().on)toggleAdvisor();let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},my=S.p[0].name,next=neighbors(0).find(i=>S.p[i].owner===0),far=S.p.findIndex((p,i)=>p.owner===6),foe=S.armies.find(a=>a.owner===6&&!a.aiOfficer),had=new Set([0,next]);
+   S.p[next].owner=6;let n=hmSeasonNews.sort(['Season advanced. Treasury: 5 G.','House Sun declares war on House Metal · border rivalry.','House Crimson declares war on House Vein · border rivalry.','House Char declares war on House Metal · border rivalry.',my+': 138 HP Spearmen trained.',my+': 138 HP Spearmen trained.',my+': Stone Keep completed.','Houses Sun and Moon agree to a 3-season ceasefire.',foe.name+' captures '+S.p[next].name,foe.name+' captures '+S.p[far].name,foe.name+' threatens '+my+'! Defensive battle pending.','Scouts discover an outlaw camp at '+S.p[far].name+'.'],{had});
+   let A=n.alert.map(x=>x.text),M=n.mine.map(x=>x.text);
+   q(A[0]==='Houses Sun and Char declared war on you.','wars on the player are not joined first: '+A[0]);q(A.some(t=>t.includes('captures '+S.p[next].name)),'a province lost is not an alert');q(A.some(t=>t.includes('threatens '+my)),'a threatened province is not an alert');q(A.length===3,'alerts: '+A.join(' | '));
+   q(M.includes('2 Spearmen trained at '+my+', 138 HP each.'),'trained troops are not counted: '+M.join(' | '));q(M.includes(my+': Stone Keep completed.'),'a finished building is missing');q(M.length===2,'own news: '+M.join(' | '));
+   q(n.realm.length===4&&n.wars===1&&n.taken===1,'other houses: '+n.realm.join(' | ')+' wars '+n.wars+' taken '+n.taken);S.p[next].owner=0;return bad});
+  expect(!sorted.length,sorted.join(' | '));
+  // A real season: the same troop trained every season is reported every season, and nothing about the player is dropped.
+  const played=await page.evaluate(async()=>{await hm.newCampaign(0);S.gold=9000;let bad=[];for(let k=0;k<5;k++){sel=0;recruit(1);let said=[],on=false,N=hmSeasonNews,kept={...N};N.begin=()=>{on=true;kept.begin()};N.note=t=>{if(on)said.push(t);kept.note(t)};N.finish=(...a)=>{on=false;return kept.finish(...a)};let errs=await hm.seasons(1);Object.assign(N,kept);if(errs.length)bad.push(errs.join());let text=document.querySelector('#seasonReport .seasonNews').textContent;
+    if(k&&!/Spear(man|men) trained at Metalhold/.test(text))bad.push('season '+S.turn+' does not mention the troop trained');
+    let all=[...S.seasonNews.alert,...S.seasonNews.mine].map(x=>x.text).concat(S.seasonNews.realm).join('\n'),wars=said.filter(t=>/declares war on House Metal/.test(t)).map(t=>t.split(' ')[1]);for(let h of wars)if(!S.seasonNews.alert[0].text.includes(h))bad.push('war by '+h+' is missing');
+    for(let t of said)if(!/^Season advanced|declares war on House Metal|HP .* trained\.$/.test(t)&&!all.includes(t.replace(/\.$/,'')))bad.push('lost: '+t);if(!S.seasonReport.length||!S.seasonReport[0].startsWith('Treasury change: '))bad.push('S.seasonReport is not kept')}return bad});
+  expect(!played.length,played.join(' | '));
+  for(const [width,height] of [[430,873],[390,664]]){await page.setViewportSize({width,height});await page.waitForTimeout(150);
+   const fit=await page.evaluate(()=>{let d=document.getElementById('seasonReport');if(!d.open)showSeasonReport();let r=d.getBoundingClientRect(),b=d.querySelector('form button').getBoundingClientRect(),n=d.querySelector('.seasonNews');return {in:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,button:b.bottom<=innerHeight&&b.height>=44,wide:n.scrollWidth<=n.clientWidth+1,top:n.scrollTop===0,folded:!d.querySelector('.newsRealm')?.open}});
+   expect(Object.values(fit).every(Boolean),'report at '+width+'x'+height+' '+JSON.stringify(fit));await saveShot(page,'clarity-season-report-'+width+'.png',problems)}
+  const line=page.locator('#seasonReport button.newsLine').first();expect((await line.boundingBox()).height>=44,'a news line is hard to tap');await line.click();await page.waitForTimeout(300);
+  expect(await page.evaluate(()=>!document.getElementById('seasonReport').open&&mapZoom>=3.5&&inView(sel)),'a news line does not show its place on the map');
+  expect(!problems.length,problems.join(' | '));return 'own news first, nothing lost, places open on the map'
+ }finally{await ctx.close()}
+});
+// CLARITY.md C2 and C4 (v0.128.0). High tax pays now and costs loyalty; the same moods hold for every house; old campaigns start content; winter bites in the snow.
+check('taxes and loyalty', async()=>{
+ const {ctx,page,problems}=await openGame();try{
+  await page.setViewportSize({width:430,height:873});
+  const rules=await page.evaluate(async()=>{await hm.newCampaign(0);if(advisorState().on)toggleAdvisor();let bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},p=S.p[0],home=JSON.stringify(S),near=(a,b,m)=>q(Math.abs(a-b)<.02,m+' '+a.toFixed(3)+' instead of '+b);
+   for(let [v,name,gold,recruit] of [[95,'Devoted',1.05,1.05],[85,'Content',1,1],[60,'Content',1,1],[59,'Restless',.9,.95],[35,'Restless',.9,.95],[34,'Angry',.75,.9]]){
+    p.localLoyalty=85;let g=income(p),r=recruitRegimentSpec(p,0).maxHp;p.localLoyalty=v;q(loyaltyMood(p).name===name,v+' is '+loyaltyMood(p).name);near(income(p)/g,gold,name+' gold');near(recruitRegimentSpec(p,0).maxHp/r,recruit,name+' recruits');
+    let f=S.p.find(x=>x.owner===5);f.localLoyalty=85;let fg=governorAIGrossIncome(f);f.localLoyalty=v;near((governorAIGrossIncome(f)-specialtyGold(f))/(fg-specialtyGold(f)),gold,'rival '+name+' gold')}
+   let run=(tax,n,from)=>{S=JSON.parse(home);S.tax=tax;S.food=5000;for(let x of S.p)x.localLoyalty=from;let sum=0;for(let k=0;k<n;k++){let mine=S.p.filter(own);sum+=mine.reduce((v,x)=>v+income(x),0);S.turn++;governorSeasonStart();for(let x of mine)x.prosperity=Math.min(100,x.prosperity+[3,2,0][tax])}return {loyal:S.p[0].localLoyalty,rival:S.p.find(x=>x.owner===5).localLoyalty,sum}};
+   q(run(1,30,70).loyal===85&&run(1,30,100).loyal===85,'normal tax does not settle at 85');q(run(0,30,40).loyal===100,'low tax does not reach 100');q(run(2,5,85).loyal===65,'high tax falls by '+(85-run(2,5,85).loyal)+' in 5 seasons');q(run(2,30,60).rival===85,'a rival house does not settle at 85');
+   let short=[0,1,2].map(t=>run(t,8,85).sum),long=[0,1,2].map(t=>run(t,40,85).sum);q(short[2]>short[1]&&short[1]>short[0],'high tax does not pay at first: '+short);q(long[1]>long[2],'high tax still pays best after 40 seasons: '+long);
+   S=JSON.parse(home);S.p[0].localLoyalty=12;delete S.loyaltyRules;governorMigration();q(S.p[0].localLoyalty===75&&S.loyaltyRules===1,'an old campaign starts '+S.p[0].localLoyalty);S.p[0].localLoyalty=12;governorMigration();q(S.p[0].localLoyalty===12,'the start is lifted twice');
+   // One line for a mood that changes in several provinces.
+   S=JSON.parse(home);S.tax=2;for(let x of S.p)x.localLoyalty=61;let said=[],kept=note;note=t=>{said.push(t);kept(t)};S.turn++;governorSeasonStart();note=kept;q(said.filter(t=>/^Loyalty is falling/.test(t)).length===1,'falling loyalty is told '+said.filter(t=>/^Loyalty/.test(t)).length+' times');
+   // Winter supply: the snowy south loses 10, the golden north nothing, House Frost never.
+   S=JSON.parse(home);let a=S.armies.find(a=>a.owner===0),frost=S.armies.find(a=>a.owner===3),south=S.p.findIndex((x,i)=>climateAt(i)==='tundra'&&x.owner===NEUTRAL&&neighbors(i).every(j=>S.p[j].owner===NEUTRAL)),north=S.p.findIndex((x,i)=>geographicCenters[i].y<LAND_ZONE.gold&&x.owner===NEUTRAL&&neighbors(i).every(j=>S.p[j].owner===NEUTRAL)),at=(army,i,turn)=>{army.loc=i;S.turn=turn;return campaignSupply(army).delta};
+   q(at(a,south,3)===at(a,south,0)-10,'winter in the south '+at(a,south,3));q(at(a,north,3)===at(a,north,0),'winter in the north '+at(a,north,3));q(at(frost,south,3)===at(frost,south,0),'winter for House Frost '+at(frost,south,3));S=JSON.parse(home);render();return bad});
+  expect(!rules.length,rules.join(' | '));
+  await page.evaluate(()=>castleOverview(0));const panel=page.locator('#campaignDrawer .taxPanel');await panel.scrollIntoViewIfNeeded();
+  const shown=await panel.locator('.taxChoices b').allInnerTexts(),real=await page.evaluate(()=>[0,1,2].map(k=>{let was=S.tax;S.tax=k;let n=net();S.tax=was;return n}));expect(shown.every((t,k)=>Number(t.replace(' G','').replace(',','').replace('−','-'))===real[k]),'tax panel shows '+shown+' for '+real);
+  await panel.locator('[data-tax="2"]').click();expect(await page.evaluate(()=>S.tax===2&&document.querySelector('.taxPanel [data-tax="2"]').getAttribute('aria-checked')==='true'),'a tap does not set the tax');
+  for(const width of [430,390]){await page.setViewportSize({width,height:width===430?873:664});await panel.scrollIntoViewIfNeeded();expect(await panel.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&[...e.querySelectorAll('button')].every(b=>b.getBoundingClientRect().height>=44)),'tax panel too wide at '+width);await saveShot(page,'clarity-taxes-'+width+'.png',problems)}
+  expect(!problems.length,problems.join(' | '));return 'four moods for every house, high tax pays only for a while, winter in the south'
+ }finally{await ctx.close()}
+});
 check('speed: exact season replay and work',async()=>{
  const expected=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','speed04-v1259-season-hashes.json'))).houses;
  const helper=fs.readFileSync(path.join(root,'assets','campaign3d','season-speed.js')),digest=createHash('sha256').update(helper).digest(),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  expect(html.includes('season-speed.js?sha256='+digest.toString('hex')+'" integrity="sha256-'+digest.toString('base64')+'"'),'season helper fingerprint mismatch');
  const hash=x=>createHash('sha256').update(x).digest('hex'),out=[];
  for(let h of [0,10,11]){const {ctx,page,problems}=await openGame(undefined,{older:true});try{
-  let r=await page.evaluate(async h=>{
+  // The same 24 seasons twice, each on a page of its own: with every calculation done afresh, then with the season's caches. Every saved state must be identical.
+  const run=async(plain,page)=>page.evaluate(async([h,plain])=>{
+   let kept=hmSeasonRun;if(plain)hmSeasonRun=f=>f();
    let die=12345;drawAiSeed=()=>difficultyMod().noise?(die=die*48271%2147483647)%99991+1:0;
    Math.random=battleRandom(12345+h);Date.now=()=>1700000000000+(S?.turn||0)*1000;
    await hm.newCampaign(h);clearInterval(worldTimer);S.difficulty='hard';
    for(let g=1;g<NEUTRAL;g++)S.relations[g]='Alliance';
-   render=()=>{};for(let k of Object.keys(hmSeasonWork))hmSeasonWork[k]=k==='enabled'?true:0;
+   render=()=>{};for(let k of Object.keys(hmSeasonWork))hmSeasonWork[k]=k==='enabled'?!plain:0;
    let initial=JSON.stringify(S),states=[],errs=[];
    try{for(let k=0;k<24;k++){errs.push(...await hm.seasons(1));states.push(JSON.stringify(S))}}
-   finally{hmSeasonWork.enabled=false}
+   finally{hmSeasonWork.enabled=false;hmSeasonRun=kept}
    return {initial,states,errs,turn:S.turn,work:{...hmSeasonWork},clean:hmSeasonReading===null&&hmSeasonRoster===null&&hmSeasonActive===0}
-  },h);
+  },[h,plain]);
+  const other=await openGame(undefined,{older:true});let fresh,r;try{[fresh,r]=await Promise.all([run(true,other.page),run(false,page)])}finally{await other.ctx.close()}
+  expect(!fresh.errs.length&&fresh.turn===24&&fresh.clean,'the uncached season replay did not finish: '+h+' '+fresh.errs.join(' | '));
   let e=expected[h],w=r.work,b=e.baselineWork;
   expect(!r.errs.length&&r.turn===24&&r.clean,'season replay did not finish or retained a planning cache: '+h+' '+r.errs.join(' | '));
-  expect(hash(r.initial)===e.initial,'house '+h+' initial save changed');
-  r.states.forEach((state,i)=>expect(hash(state)===e.turnHashes[i],'house '+h+' season '+(i+1)+' complete save changed: '+hash(state)));
-  expect(Buffer.byteLength(r.states.at(-1))===e.bytes,'house '+h+' exact save length changed');
+  expect(r.initial===fresh.initial,'house '+h+' does not open the same way twice');
+  r.states.forEach((state,i)=>expect(hash(state)===hash(fresh.states[i]),'house '+h+' season '+(i+1)+': the cached season differs from the uncached one'));
   // These compare counted expensive operations against the recorded latest
   // unoptimized branch, not timing; positive counts prevent a skipped check.
   expect(w.lordPasses>0&&w.lordPasses<b.ensureRivalLords*.15&&w.lordHits>w.lordLookups*.8,'lord initialization work regressed: '+JSON.stringify(w));
   expect(w.massBuilds>0&&w.massBuilds<b.aiRegimentMass*.15,'regiment-health work regressed: '+JSON.stringify(w));
   expect(w.routeBuilds>0&&w.routeBuilds<b.rivalRoute*.4,'route search work regressed: '+JSON.stringify(w));
   expect(w.atBuilds>0&&w.atBuilds<b.armiesAt*.2&&w.passBuilds>0&&w.passBuilds<b.mountainPassNetwork*.2,'army or mountain lookup work regressed: '+JSON.stringify(w));
-  expect(!problems.length,problems.join(' | '));console.log('SEASON WORK',h,JSON.stringify(w));out.push(h+': '+e.bytes+'B');
+  expect(!problems.length,problems.join(' | '));console.log('SEASON WORK',h,JSON.stringify(w));out.push(h+': '+Buffer.byteLength(r.states.at(-1))+'B');
  }finally{await ctx.close()}}
- return '72 complete per-season save hashes from v0.125.9 and counted work guards; '+out.join(', ')
+ return '72 complete saves, cached and uncached alike, and counted work guards; '+out.join(', ')
 });
 check('speed: end season and fresh planning after mutations',async()=>{
  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:true});
@@ -7611,7 +7664,7 @@ check('speed: end season and fresh planning after mutations',async()=>{
   await page.waitForFunction(()=>document.querySelector('#seasonReport')?.open,null,{timeout:60000});
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('metal-v1-house-'+S.playerHouse)).turn===S.turn),'end-season did not persist');
   await saveShot(page,'speed04-end-season-report.png',problems);
-  await page.locator('#seasonReport[open] button').tap();
+  await page.locator('#seasonReport[open] form button').tap();
   const r=await page.evaluate(()=>{
    const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
    let a,target;for(let v of S.armies){if(!(v.owner>0&&v.owner<NEUTRAL)||v.aiOfficer||v.outlawHost||armySiege(v)||aiRegimentMass(v)<.5)continue;
