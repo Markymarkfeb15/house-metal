@@ -4743,6 +4743,32 @@ check('wizard advisor', async () => {
 });
 
 // ---------- v0.129.0. The battle screen: the field fills the phone, the view keeps to the fight, no battle orders ----------
+// Mark, 27 Dec 2026: "I want to be able to tell who the enemy leader is".
+check('enemy leader', async () => {
+  const {ctx,page,problems}=await openGame({},{mobile:true,classic:false});
+  try{const res=await page.evaluate(async()=>{
+    const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},btn=()=>document.getElementById('rtLeader'),fits=n=>{hmLeaders.refresh(S.tactical);let b=btn().getBoundingClientRect(),f=document.getElementById('rtField').getBoundingClientRect(),c=document.getElementById('rtClock').getBoundingClientRect();q(b.height>=44&&b.left>=f.left&&b.right<=f.right+1&&b.top>=c.bottom&&b.bottom<=f.bottom+1,n+': the button does not fit on the field '+[b.left,b.right,b.top,b.bottom,f.left,f.right,f.bottom,c.bottom].map(Math.round))};
+    // What the pictures of one frame write and where crowns go, without the frame changing the battle.
+    const drawn=t=>{let g=CanvasRenderingContext2D.prototype,real=g.fillText,said=[],world=JSON.stringify(t.rt);g.fillText=function(x,...a){said.push(String(x));return real.call(this,x,...a)};try{rtDrawFrame(t,1)}finally{g.fillText=real}q(JSON.stringify(t.rt)===world,'drawing the leader changed the battle');return said};
+    const begin=async(prep)=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.tactical=null;await hm.newCampaign(0);if(advisorState().on)toggleAdvisor();let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),i=prep(A);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(400);return S.tactical};
+    const outlaw=A=>{let g=S.p.findIndex(p=>p.name==='Wrenwood'),o=neighbors(g)[0];A.loc=o;S.p[o].owner=0;for(let k of [1,1,2])regimentAdd(A,k,105,105,3);return g};
+    // An outlaw camp: its captain leads, though he has less health than his men.
+    let t=await begin(outlaw),l=hmLeaders.read(t),boss=t.units.find(u=>u.brigandLeader);
+    q(!!boss&&l.lead===boss.id&&l.name===boss.brigandLeader,'the outlaw captain is not the leader');q(/^Outlaw (lieutenant|captain|general|warlord)$/.test(l.title),'title '+l.title);q(btn().innerText.includes(boss.brigandLeader)&&/Tap to see/.test(btn().innerText),'the button says '+btn().innerText);fits('set-up');q(drawn(t).filter(x=>x===boss.brigandLeader).length===1,'his name is not over his head once');
+    // A tap shows him; with troops selected it sends them at him, and again takes it back.
+    let st=rtCamState(t),v=t.rt.units.find(u=>u.id===boss.id);btn().click();let at=rtToScreen(v.x,v.y,st.cam),{cw,ch}=rtViewSize();q(at.x>0&&at.x<cw&&at.y>0&&at.y<ch,'a tap does not show him');
+    rtSelectAll();hmLeaders.refresh(t);q(/Tap to attack/.test(btn().innerText),'with troops selected: '+btn().innerText);btn().click();let mine=t.rt.units.filter(u=>rtSelection(t).has(u.id));q(mine.length>3&&mine.every(u=>u.aim===boss.id),'the tap does not send them at him');q(/Tap to undo/.test(btn().innerText),'after the order: '+btn().innerText);btn().click();q(mine.every(u=>u.aim==null),'a second tap does not take it back');
+    beginEngagement();await hm.confirm();t.rt.paused=true;hmLeaders.refresh(t);fits('fighting');rtSelectAll();btn().click();q(t.rt.units.filter(u=>rtSelection(t).has(u.id)).every(u=>u.order?.kind==='attack'&&u.order.targetId===boss.id),'in the fight the tap does not order the attack');
+    v=t.rt.units.find(u=>u.id===boss.id);v.state='dead';v.hp=0;t.rt.tick+=8;hmLeaders.refresh(t);q(/Has fallen/.test(btn().innerText)&&btn().disabled,'a fallen leader: '+btn().innerText);
+    // The same camp after its captain was beaten in a raid: nobody leads, and the button says so.
+    t=await begin(A=>{let g=outlaw(A);outlawCommander(g);S.p[g].raidCaptain={turn:S.turn,hp:0,max:27};return g});hmLeaders.refresh(t);q(hmLeaders.lead(t)==null&&/No leader/.test(btn().innerText)&&btn().disabled,'without a captain: '+btn().innerText);
+    // A rival lord's army: his own name and house.
+    let lord,house;t=await begin(A=>{let B=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost),g=neighbors(A.loc)[0];B.loc=g;B.attachedTo=null;S.p[g].owner=B.owner;S.p[g].b[0]=0;for(let k of [0,1,3])regimentAdd(B,k,105,105,3);lord=commanderName(B);house=houses[B.owner];return g});
+    l=hmLeaders.read(t);q(l.name===lord&&l.title==='House '+house,'the rival leader is '+l.name+', '+l.title+' and not '+lord+' of '+house);q(t.rt.units.find(u=>u.id===l.lead)?.lord===true,'the leader is not the lord of the duel rules');btn().click();q(drawn(t).includes(lord),'the rival lord has no name over his head');
+    return bad});
+   expect(!res.length,res.join(' | '));await saveShot(page,'enemy-leader.png',problems);expect(!problems.length,problems.join(' | '));return 'outlaw captain, rival lord and nobody; his name over his head, on the small map and on a button that shows him or sends troops at him'}finally{await ctx.close()}
+});
+
 check('battle screen', async () => {
   const { ctx, page, problems } = await openGame(null, { classic: false, mobile: { width: 430, height: 873 } });
   const res = await page.evaluate(async () => {
@@ -4758,7 +4784,7 @@ check('battle screen', async () => {
     const h0 = document.getElementById('rtField').clientHeight; rtSelect(t, [t.rt.units.find(u => u.side === 0 && u.kind === 'soldier').id]); q(document.getElementById('rtField').clientHeight === h0, 'the field changed its height with the hint'); rtSelect(t, []);
     document.querySelector('.battleEndTurn').click(); await hm.wait(400);
     // Fighting: the field gets most of the screen, and nothing of the old orders is left.
-    let live = fits('fighting'); info.push('field ' + Math.round(share() * 100) + '% of the screen'); q(share() >= .72, 'the field has only ' + Math.round(share() * 100) + '% of the screen'); q(['Pause', '½×', '1×', '2×', '3×', 'Select all', 'Select type', 'Box', 'Deselect', 'Follow', 'Retreat'].every(n => live.includes(n)) && live.length === 12, 'buttons while fighting: ' + live.join(', '));
+    let live = fits('fighting'); info.push('field ' + Math.round(share() * 100) + '% of the screen'); q(share() >= .72, 'the field has only ' + Math.round(share() * 100) + '% of the screen'); q(['Pause', '½×', '1×', '2×', '3×', 'Select all', 'Select type', 'Box', 'Deselect', 'Follow', 'Retreat'].every(n => live.includes(n)) && live.some(n => n.includes("♛")) && live.length === 13, 'buttons while fighting: ' + live.join(', '));
     q(!/hold fast|rally|charge|stance|formation|battle plan|steward|fallback/i.test(document.getElementById('tactical').innerText), 'the screen still speaks of battle orders'); q(document.getElementById('tactical').scrollHeight <= innerHeight + 1, 'the battle screen scrolls');
     document.getElementById('rtMenuButton').click(); fits('menu open', '#rtMenu'); q(!document.getElementById('rtMenu').hidden && document.getElementById('rtMenuSky').textContent.length > 5, 'the menu has no weather'); document.getElementById('rtField').dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, bubbles: true, clientX: 200, clientY: 500 })); document.getElementById('rtField').dispatchEvent(new PointerEvent('pointercancel', { pointerId: 9, bubbles: true })); q(document.getElementById('rtMenu').hidden, 'a tap beside the menu does not close it');
     // The view keeps to the fight, in the open and at a castle. Simulated at three frames a second of battle time.

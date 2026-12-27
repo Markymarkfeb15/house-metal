@@ -99,6 +99,8 @@ Your army fights sensibly by itself, by the same rules as the enemy's: foot troo
 
 The field fills the phone: a thin bar with the time, the menu and Retreat above it, your troops and one row of buttons under it. The view follows the fight; a drag, a pinch or a tap on the small map gives it to you, and **Follow** gives it back. The menu holds sound, the whole field, duels, blood, key moments, the weather and who beats whom. The code is `assets/battle3d/battle-screen.js` (`hmView`).
 
+The enemy's leader wears a crown and his name over his head and has a crown on the small map. A button at the bottom of the field names him, shows him, and sends the troops you selected at him; without a leader it says so (`assets/battle3d/battle-leaders.js`, `hmLeaders`; check `enemy leader`). Outlaw captains, rival lords and a mission's commander count as leaders, by the same rule the enemy's planner uses (`battleUnitCommand`).
+
 Mark took battle orders out on 27 December 2026: battle plans, jobs and fallback rules, the lord's Rally, Charge and Hold fast, stances and formations, for rivals too. Also gone is the "Classic grid battles" choice. What stays: attack orders before the battle, tap to move and attack, duels and their styles, boiling oil and Retreat. `battleOrdersMigration()` cleans a save with a battle under way. The old grid engine is still in the file for its own checks (`globalThis.hmGridBattles`) and nothing in the game reaches it.
 
 ## Max health by troop type
