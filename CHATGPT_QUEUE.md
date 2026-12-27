@@ -13,11 +13,11 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ### Speed
 
-Mark, Dec 27: "We need speed improvements big time". The plan is [SPEED.md](SPEED.md), kept by a sixth Claude thread. The work happens on the branch `speed`; pull requests go into `speed`, never into main. Do these in this order:
+Mark, Dec 27: "We need speed improvements big time". The plan is [SPEED.md](SPEED.md), kept by a sixth Claude thread. The work happens on the branch `speed`; pull requests go into `speed`, never into main. One job is left:
 
-1. **Speed ticket 2: READY.** "Read SPEED.md on main and do ticket 2: work out the roads and the scenery at least four times faster with exactly the same answers, on branch `speed-02-roads` from the latest `speed`."
-2. **Speed ticket 3: READY.** "Do ticket 3 from the same file: 3D lords that appear without stopping the map, on branch `speed-03-lords` from the latest `speed`."
-3. **Speed ticket 4: READY after 2 and 3.** "Do ticket 4 from the same file: a quicker end of the season with the same results, on branch `speed-04-season` from the latest `speed`."
+1. **Speed ticket 4: READY.** "Read SPEED.md on main and do ticket 4: a quicker end of the season with the same results, on branch `speed-04-season` from the latest `speed`."
+
+Tickets 2 (PR 195) and 3 (PR 196) are done and in `speed`, thank you: the map opens about half a second sooner and the first 3D lord stops the map for 0.1 seconds instead of 2.2 in our test browser.
 
 **While this runs:** `assets/campaign3d/map-painter.js`, `map-painter-worker.js`, `draw`, `drawCampaignLayers` and the map's touch and scroll handlers belong to Claude. New map art can wait for this series, or go on a draft that isn't merged into main until `speed` is in.
 
@@ -47,6 +47,7 @@ Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPE
 
 ## Done
 
+- Dec 27: speed tickets 2 (PR 195, roads and scenery) and 3 (PR 196, 3D lords without a stop) merged into `speed` with no change needed; every test passed on both together. Speed ticket 4 is READY.
 - Dec 27: the sharp map (PR 194) is in main as v0.125.9. New plan "Speed" (SPEED.md) from Mark's message that day: two tickets for Claude, three for ChatGPT.
 - Dec 27: varied small villages (PR 183, through PR 193) merged into main as v0.125.8, on Mark's word. After any change to `assets/battle3d/still/index.js`, refresh `CIVIC_ART_FINGERPRINT` in `index.html` (`tools/campaign-art/refresh-civic-art.mjs`), and keep `index.html` under 3 MB: it has about 3 KB left.
 - Dec 26: rank tickets 10a (PR 185), 10b (PR 186) and 10c (PR 187) merged into `ranks`, and v0.125.0 (PR 180) goes into main on Mark's word. No ChatGPT jobs left in the rank series.
