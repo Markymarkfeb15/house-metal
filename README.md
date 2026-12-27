@@ -23,6 +23,10 @@ Broad layered oaks, tall narrow pines, copper and yellow-green maples, and dense
 ### Varied small villages (PR 183, v0.125.8)
 Small villages have three, four, five or six houses or a split group, in all seven building styles. The layout belongs to the place, so it stays the same when the owner changes. Larger towns, village levels, income and saves are unchanged.
 
+### A painter for the map (v0.126.0)
+
+The map used to draw everything again for every tap, drag, march step and drift of weather, and to paint the whole landscape on the page's own thread at each step of detail. `assets/campaign3d/map-painter.js` keeps finished pictures instead: the land (painted by `map-painter-worker.js`, which runs this same game script up to its start-up line), the scene (roads, borders, villages, castles; painted in slices between frames) and, for every frame, only the live part (weather, highlights, names, armies, ships). The pictures reach a little past the screen, so a drag moves a finished map. What each picture depends on is in `hmPaperLandKey` and `hmPaperSceneKey`; the check `speed: the painters read nothing unannounced` fails when a painter starts to read anything else of the campaign. Without a worker, or with `?map=older` in the address, the older drawing takes over. In checks and tools, `await hmPaperSettle()` waits until everything is painted.
+
 ### Sharp at every zoom (v0.125.9)
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 

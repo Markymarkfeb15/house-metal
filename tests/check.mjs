@@ -5313,7 +5313,7 @@ check('local nobility and progressive governors', async () => {
 
 // DEV-037: the western Ashenhold ridge is visual only and visible at every map LOD.
 check('Ashenhold western ridge and haunted groves', async () => {
-  const {ctx,page,problems}=await openGame();
+  const {ctx,page,problems}=await openGame(undefined,{older:true});
   const result=await page.evaluate(() => {
     const bad=[],expect=(v,m)=>{if(!v)bad.push(m)},before=JSON.stringify(S.p),cap=geom.centers[ASHBORNE_SEAT],poly=geom.polys[ASHBORNE_SEAT];
     expect(S.p.length===232,'province count changed');
@@ -5369,7 +5369,7 @@ check('Ashenhold western ridge and haunted groves', async () => {
 
 // Campaign edge room is screen-space, available at both overview and maximum zoom.
 check('campaign map edge padding and camera anchors', async () => {
-  const {ctx,page,problems}=await openGame();
+  const {ctx,page,problems}=await openGame(undefined,{older:true});
   const result=await page.evaluate(() => {
     const bad=[],expect=(v,m)=>{if(!v)bad.push(m)},report=[];
     const before=JSON.stringify(S.p), originalSel=sel;
@@ -6201,7 +6201,7 @@ check('civic external art source fingerprints',async()=>{
  for(let [name,key] of [['world-geometry','WORLD_EXPANSION_FINGERPRINT'],['expanded-district-layout','DISTRICT_REFLOW_FINGERPRINT'],['expanded-district-plans','EXPANDED_DISTRICT_PLAN_FINGERPRINT']]){let f='assets/campaign3d/'+name+'.js',d=createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest();expect(html.includes(f+'?sha256='+d.toString('hex')+'" integrity="sha256-'+d.toString('base64')+'"')&&html.includes('const '+key+'="'+d.toString('hex')+'"'),'expanded world source fingerprint mismatch '+f)}expect(Buffer.byteLength(html)<3e6,'inline game size guard');return files.length+' exact content-addressed helpers + every native still-art registry byte fingerprinted';
 });
 check('civic district starting houses and native style map',async()=>{
- const {ctx,page,problems}=await openGame(undefined,{mobile:true});try{
+ const {ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{
  const counts=await page.evaluate(async()=>{
   let out=[];for(let h of PLAYABLE_HOUSES){await hm.newCampaign(h.id??h);clearInterval(worldTimer);startupOverview=false;setZoom(6);let sites=S.p.map((p,i)=>({p,i})).filter(v=>isCapital(v.i)),active=sites.filter(v=>CIVIC_ROLES.some(r=>civicLevel(v.p,r)>0)),ext=active.filter(v=>{return civicPlans(v.i,v.p).some(a=>civicLevel(v.p,a.role)>0)});out.push({player:S.playerHouse,sites:sites.length,active:active.length,external:ext.length,compact:active.length-ext.length})}
   await hm.newCampaign(0);clearInterval(worldTimer);startupOverview=false;return out
@@ -6288,7 +6288,7 @@ check('civic district all-site geometry and capture',async()=>{
  }finally{await ctx.close()}
 });
 check('expanded civic estate and existing territorial tower',async()=>{
- const {ctx,page,problems}=await openGame(undefined,{mobile:true});try{
+ const {ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{
  const setup=await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);let i=playerCapital(),p=S.p[i];for(let k=0;k<=6;k++)p.b[k]=6;S.gold=1e6;sel=i;selectedArmy=null;march=false;document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();openPanel('Settlement');let q=towerQuote(i,'build',0);return {i,price:q.price,blocked:q.blocked,gold:S.gold,sig:overviewLandSignature()}});
  expect(!setup.blocked,'existing tower build unavailable');let b=page.locator('.towerNetworkPanel button').filter({hasText:'Build tower'}).first();await b.scrollIntoViewIfNeeded();expect(await b.isEnabled(),'actual existing tower button disabled');await b.tap();
  let r=await page.evaluate(async setup=>{let i=setup.i,q=towerAt(i),bad=[];if(!q||q.i!==i||S.gold!==setup.gold-setup.price||!q.job)bad.push('actual tower build did not spend or queue unchanged');towerSeason();for(let L=2;L<=4;L++){let quote=towerQuote(i,'upgrade',0),gold=S.gold;if(quote.blocked||!towerStart(i,'upgrade',0)){bad.push('tower upgrade unavailable '+L);break}if(S.gold!==gold-quote.price)bad.push('tower price changed');for(let k=0;k<quote.left;k++)towerSeason()}
@@ -6300,7 +6300,7 @@ check('expanded civic estate and existing territorial tower',async()=>{
  }finally{await ctx.close()}
 });
 check('civic district all-site actual native visibility',async()=>{
- const {verifyExpandedCivicVisibility}=await import('./expanded-civic-geometry.mjs'),{ctx,page,problems}=await openGame(undefined,{mobile:true});try{
+ const {verifyExpandedCivicVisibility}=await import('./expanded-civic-geometry.mjs'),{ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{
  await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
  const r=await page.evaluate(verifyExpandedCivicVisibility);if(process.env.CIVIC_VISIBILITY_OUT)fs.writeFileSync(process.env.CIVIC_VISIBILITY_OUT,JSON.stringify(r,null,2));
  expect(r.unchanged&&r.results.length===432,'not all 216 native halls drawn at both 600%/1000%');expect(!r.errors.length,JSON.stringify(r.errors).slice(0,3500));expect(!problems.length,problems.join(' | '));return '432 actual native hall alpha comparisons, minimum visible fraction '+Math.min(...r.results.map(q=>q.fraction)).toFixed(3);
@@ -7462,7 +7462,7 @@ check('visuals: living map', async () => {
     // Walkers and mills keep off castles; a battle and the reduced motion setting put it all to rest, with the banners still drawn.
     const still = await page.evaluate(async () => { const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; let seen = [], real = mapFolkDraw; window.mapFolkDraw = (g, p) => { if (p.still == null && mapLife.towns.some(c => Math.hypot((c.x - p.x) / c.rx, (c.y - p.y + p.h * .3) / c.ry) < .9)) seen.push(p.x + ',' + p.y) }; for (let k = 0; k < 30; k++) { mapLifeDraw(); await hm.wait(30) } window.mapFolkDraw = real; q(!seen.length, seen.length + ' walkers inside a town or castle'); return bad }); expect(!still.length, still.join(' | '));
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const calm = await page.evaluate(async () => { let n = 0, real = mapCastleCloth; window.mapCastleCloth = (...a) => { n++; return real(...a) }; draw(); window.mapCastleCloth = real; return { on: mapLife.on, n, shown: mapLifeCanvas.style.display !== 'none' } }); expect(!calm.on && !calm.shown && calm.n > 0, 'reduced motion ' + JSON.stringify(calm)); await page.emulateMedia({ reducedMotion: 'no-preference' });
+    const calm = await page.evaluate(async () => { let n = 0, real = mapCastleCloth; window.mapCastleCloth = (...a) => { n++; return real(...a) }; await hmPaperSettle(); window.mapCastleCloth = real; return { on: mapLife.on, n, shown: mapLifeCanvas.style.display !== 'none' } }); expect(!calm.on && !calm.shown && calm.n > 0, 'reduced motion ' + JSON.stringify(calm)); await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.evaluate(VISUAL_BATTLE); const war = await page.evaluate(async () => { await hm.look({}); await hm.wait(200); return mapLifeAwake() }); expect(!war, 'the map moves during a battle');
     expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return town.shown + ' of ' + town.full + ' markets with stalls, ' + r.counts.join(', ') + ' roads in use at three zooms, ' + r.ms.toFixed(2) + ' ms a frame';
   } finally { await ctx.close() }
