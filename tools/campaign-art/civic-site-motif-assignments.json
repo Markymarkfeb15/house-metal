@@ -1,0 +1,636 @@
+{
+  "v": 1,
+  "scale": 1.275,
+  "notes": "Site identity follows exact native fortress recipe, owner banner tint is separate. The seven free-region shared native families match actual underlying castle architecture/material prefix. Other original house sites have own native local art. Do not infer geometry from current owner.",
+  "sites": [
+    {
+      "i": 0,
+      "site": "Metalhold",
+      "house": "metal",
+      "castle": "castle-campaign-site-metalhold-metal",
+      "castleRecipe": "H-winged keep",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-metalhold-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 5,
+      "site": "Highmere",
+      "house": "crimson",
+      "castle": "castle-campaign-site-highmere-crimson",
+      "castleRecipe": "Tall octagonal tower precinct",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-highmere-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 10,
+      "site": "Stonehold",
+      "house": "stone",
+      "castle": "castle-campaign-site-stonehold-stone",
+      "castleRecipe": "Mountain terrace fortress",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-stonehold-halls",
+      "special": [
+        "magetower-rooftop"
+      ],
+      "specialAtlas": "castle-campaign-civic-site-stonehold-special"
+    },
+    {
+      "i": 15,
+      "site": "Thornwall",
+      "house": "raven",
+      "castle": "castle-campaign-site-thornwall-raven",
+      "castleRecipe": "linear-bastions",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-thornwall-halls",
+      "special": [
+        "stables-long"
+      ],
+      "specialAtlas": "castle-campaign-civic-site-thornwall-special"
+    },
+    {
+      "i": 20,
+      "site": "Kingsrest",
+      "house": "thorn",
+      "castle": "castle-campaign-site-kingsrest-thorn",
+      "castleRecipe": "mountain-stair",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-kingsrest-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 25,
+      "site": "Windmere",
+      "house": "sun",
+      "castle": "castle-campaign-site-windmere-sun",
+      "castleRecipe": "sun-temple-court",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-windmere-halls",
+      "special": [
+        "magetower-rooftop"
+      ],
+      "specialAtlas": "castle-campaign-civic-site-windmere-special"
+    },
+    {
+      "i": 30,
+      "site": "Northpass",
+      "house": "free",
+      "castle": "castle-campaign-site-northpass-free",
+      "castleRecipe": "Ring court and fortified gateway",
+      "family": "free-round",
+      "atlas": "castle-campaign-civic-family-free-round-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 35,
+      "site": "Elderwood",
+      "house": "moon",
+      "castle": "castle-campaign-site-elderwood-moon",
+      "castleRecipe": "moon-arcade",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-elderwood-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 37,
+      "site": "Marshgate",
+      "house": "moon",
+      "castle": "castle-campaign-site-marshgate-moon",
+      "castleRecipe": "mountain-bridge",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-marshgate-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 40,
+      "site": "Southwatch",
+      "house": "wolf",
+      "castle": "castle-campaign-site-southwatch-wolf",
+      "castleRecipe": "wolf-hall",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-southwatch-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 45,
+      "site": "Crowfield",
+      "house": "crown",
+      "castle": "castle-campaign-site-crowfield-crown",
+      "castleRecipe": "royal-square",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-crowfield-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 50,
+      "site": "Pinebarrow",
+      "house": "free",
+      "castle": "castle-campaign-site-pinebarrow-free",
+      "castleRecipe": "cross-plan",
+      "family": "free-winged",
+      "atlas": "castle-campaign-civic-family-free-winged-halls",
+      "special": [
+        "stables-long"
+      ],
+      "specialAtlas": "castle-campaign-civic-family-free-winged-special"
+    },
+    {
+      "i": 51,
+      "site": "Coldwater",
+      "house": "free",
+      "castle": "castle-campaign-site-coldwater-free",
+      "castleRecipe": "single-tower",
+      "family": "free-tall",
+      "atlas": "castle-campaign-civic-family-free-tall-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 54,
+      "site": "Stonebrook",
+      "house": "free",
+      "castle": "castle-campaign-site-stonebrook-free",
+      "castleRecipe": "L-shaped",
+      "family": "free-winged",
+      "atlas": "castle-campaign-civic-family-free-winged-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 57,
+      "site": "Hearthwick",
+      "house": "free",
+      "castle": "castle-campaign-site-hearthwick-free",
+      "castleRecipe": "ridge-linear",
+      "family": "free-linear",
+      "atlas": "castle-campaign-civic-family-free-linear-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 61,
+      "site": "Brackenfield",
+      "house": "free",
+      "castle": "castle-campaign-site-brackenfield-free",
+      "castleRecipe": "double-courtyard",
+      "family": "free-arcade",
+      "atlas": "castle-campaign-civic-family-free-arcade-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 63,
+      "site": "Oldmill",
+      "house": "free",
+      "castle": "castle-campaign-site-oldmill-free",
+      "castleRecipe": "water-gate",
+      "family": "free-terrace",
+      "atlas": "castle-campaign-civic-family-free-terrace-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 64,
+      "site": "Birch Hollow",
+      "house": "free",
+      "castle": "castle-campaign-site-birch-hollow-free",
+      "castleRecipe": "twin-keep",
+      "family": "free-tall",
+      "atlas": "castle-campaign-civic-family-free-tall-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 66,
+      "site": "Wildmere",
+      "house": "free",
+      "castle": "castle-campaign-site-wildmere-free",
+      "castleRecipe": "open-U",
+      "family": "free-arcade",
+      "atlas": "castle-campaign-civic-family-free-arcade-halls",
+      "special": [
+        "stables-long"
+      ],
+      "specialAtlas": "castle-campaign-civic-family-free-arcade-special"
+    },
+    {
+      "i": 68,
+      "site": "Copperhill",
+      "house": "free",
+      "castle": "castle-campaign-site-copperhill-free",
+      "castleRecipe": "zigzag",
+      "family": "free-terrace",
+      "atlas": "castle-campaign-civic-family-free-terrace-halls",
+      "special": [
+        "magetower-rooftop"
+      ],
+      "specialAtlas": "castle-campaign-civic-family-free-terrace-special"
+    },
+    {
+      "i": 72,
+      "site": "Whitewater",
+      "house": "free",
+      "castle": "castle-campaign-site-whitewater-free",
+      "castleRecipe": "linear-waterfront",
+      "family": "free-linear",
+      "atlas": "castle-campaign-civic-family-free-linear-halls",
+      "special": [
+        "stables-long"
+      ],
+      "specialAtlas": "castle-campaign-civic-family-free-linear-special"
+    },
+    {
+      "i": 74,
+      "site": "Glenwatch",
+      "house": "free",
+      "castle": "castle-campaign-site-glenwatch-free",
+      "castleRecipe": "tall-gate",
+      "family": "free-tall",
+      "atlas": "castle-campaign-civic-family-free-tall-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 75,
+      "site": "Oakford",
+      "house": "free",
+      "castle": "castle-campaign-site-oakford-free",
+      "castleRecipe": "timber-court",
+      "family": "free-timber",
+      "atlas": "castle-campaign-civic-family-free-timber-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 76,
+      "site": "Willowbank",
+      "house": "free",
+      "castle": "castle-campaign-site-willowbank-free",
+      "castleRecipe": "round-tower",
+      "family": "free-round",
+      "atlas": "castle-campaign-civic-family-free-round-halls",
+      "special": [
+        "magetower-rooftop"
+      ],
+      "specialAtlas": "castle-campaign-civic-family-free-round-special"
+    },
+    {
+      "i": 81,
+      "site": "Redcliff",
+      "house": "free",
+      "castle": "castle-campaign-site-redcliff-free",
+      "castleRecipe": "four-gables",
+      "family": "free-winged",
+      "atlas": "castle-campaign-civic-family-free-winged-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 84,
+      "site": "Thistledown",
+      "house": "free",
+      "castle": "castle-campaign-site-thistledown-free",
+      "castleRecipe": "H-wings",
+      "family": "free-winged",
+      "atlas": "castle-campaign-civic-family-free-winged-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 85,
+      "site": "Briar Glen",
+      "house": "free",
+      "castle": "castle-campaign-site-briar-glen-free",
+      "castleRecipe": "L-shaped",
+      "family": "free-winged",
+      "atlas": "castle-campaign-civic-family-free-winged-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 89,
+      "site": "Mistvale",
+      "house": "free",
+      "castle": "castle-campaign-site-mistvale-free",
+      "castleRecipe": "gate-bridge",
+      "family": "free-terrace",
+      "atlas": "castle-campaign-civic-family-free-terrace-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 90,
+      "site": "Sableford",
+      "house": "free",
+      "castle": "castle-campaign-site-sableford-free",
+      "castleRecipe": "double-donjon",
+      "family": "free-tall",
+      "atlas": "castle-campaign-civic-family-free-tall-halls",
+      "special": [
+        "magetower-rooftop"
+      ],
+      "specialAtlas": "castle-campaign-civic-family-free-tall-special"
+    },
+    {
+      "i": 92,
+      "site": "Westmere",
+      "house": "free",
+      "castle": "castle-campaign-site-westmere-free",
+      "castleRecipe": "courtyard-ring",
+      "family": "free-timber",
+      "atlas": "castle-campaign-civic-family-free-timber-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 105,
+      "site": "Amberbank",
+      "house": "free",
+      "castle": "castle-campaign-site-amberbank-free",
+      "castleRecipe": "formal-arcades",
+      "family": "free-arcade",
+      "atlas": "castle-campaign-civic-family-free-arcade-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 110,
+      "site": "Ashenbank",
+      "house": "free",
+      "castle": "castle-campaign-site-ashenbank-free",
+      "castleRecipe": "long-front",
+      "family": "free-linear",
+      "atlas": "castle-campaign-civic-family-free-linear-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 113,
+      "site": "Ashenfield",
+      "house": "free",
+      "castle": "castle-campaign-site-ashenfield-free",
+      "castleRecipe": "steep-spire",
+      "family": "free-tall",
+      "atlas": "castle-campaign-civic-family-free-tall-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 117,
+      "site": "Barleydale",
+      "house": "free",
+      "castle": "castle-campaign-site-barleydale-free",
+      "castleRecipe": "farm-court",
+      "family": "free-timber",
+      "atlas": "castle-campaign-civic-family-free-timber-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 131,
+      "site": "Bluecross",
+      "house": "free",
+      "castle": "castle-campaign-site-bluecross-free",
+      "castleRecipe": "cliff-cross",
+      "family": "free-terrace",
+      "atlas": "castle-campaign-civic-family-free-terrace-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 132,
+      "site": "Bluedale",
+      "house": "free",
+      "castle": "castle-campaign-site-bluedale-free",
+      "castleRecipe": "steep-H",
+      "family": "free-winged",
+      "atlas": "castle-campaign-civic-family-free-winged-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 150,
+      "site": "Gullwatch",
+      "house": "dragon",
+      "castle": "castle-campaign-site-gullwatch-dragon",
+      "castleRecipe": "dragon-wing",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-gullwatch-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 153,
+      "site": "Stormhaven",
+      "house": "free",
+      "castle": "castle-campaign-site-stormhaven-free",
+      "castleRecipe": "long-tower-line",
+      "family": "free-linear",
+      "atlas": "castle-campaign-civic-family-free-linear-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 155,
+      "site": "Breakwater",
+      "house": "free",
+      "castle": "castle-campaign-site-breakwater-free",
+      "castleRecipe": "coastal-bastion",
+      "family": "free-linear",
+      "atlas": "castle-campaign-civic-family-free-linear-halls",
+      "special": [
+        "stables-long"
+      ],
+      "specialAtlas": "castle-campaign-civic-family-free-linear-special"
+    },
+    {
+      "i": 163,
+      "site": "Amber Downs",
+      "house": "free",
+      "castle": "castle-campaign-site-amber-downs-free",
+      "castleRecipe": "gate-square",
+      "family": "free-arcade",
+      "atlas": "castle-campaign-civic-family-free-arcade-halls",
+      "special": [
+        "magetower-rooftop"
+      ],
+      "specialAtlas": "castle-campaign-civic-family-free-arcade-special"
+    },
+    {
+      "i": 167,
+      "site": "Winterbarrow",
+      "house": "free",
+      "castle": "castle-campaign-site-winterbarrow-free",
+      "castleRecipe": "frost-ring",
+      "family": "free-round",
+      "atlas": "castle-campaign-civic-family-free-round-halls",
+      "special": [
+        "magetower-rooftop"
+      ],
+      "specialAtlas": "castle-campaign-civic-family-free-round-special"
+    },
+    {
+      "i": 172,
+      "site": "Stormcairn",
+      "house": "free",
+      "castle": "castle-campaign-site-stormcairn-free",
+      "castleRecipe": "snow-terrace",
+      "family": "free-terrace",
+      "atlas": "castle-campaign-civic-family-free-terrace-halls",
+      "special": [
+        "stables-long"
+      ],
+      "specialAtlas": "castle-campaign-civic-family-free-terrace-special"
+    },
+    {
+      "i": 174,
+      "site": "Obsidian Pass",
+      "house": "char",
+      "castle": "castle-campaign-site-obsidian-pass-char",
+      "castleRecipe": "Ridge-line stronghold",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-obsidian-pass-halls",
+      "special": [
+        "stables-long"
+      ],
+      "specialAtlas": "castle-campaign-civic-site-obsidian-pass-special"
+    },
+    {
+      "i": 179,
+      "site": "Charhold",
+      "house": "free",
+      "castle": "castle-campaign-site-charhold-free",
+      "castleRecipe": "charred-hall",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-charhold-halls",
+      "special": [
+        "stables-long"
+      ],
+      "specialAtlas": "castle-campaign-civic-site-charhold-special",
+      "note": "Native black/charred roof material derivative uses compatible timber geometry, matching the specific original charred-hall castle rather than pale timber regional roofs."
+    },
+    {
+      "i": 186,
+      "site": "Stormrest",
+      "house": "free",
+      "castle": "castle-campaign-site-stormrest-free",
+      "castleRecipe": "woodland-H",
+      "family": "free-winged",
+      "atlas": "castle-campaign-civic-family-free-winged-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 190,
+      "site": "Pearlstrand",
+      "house": "free",
+      "castle": "castle-campaign-site-pearlstrand-free",
+      "castleRecipe": "cliff-gate",
+      "family": "free-terrace",
+      "atlas": "castle-campaign-civic-family-free-terrace-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 194,
+      "site": "Redwater",
+      "house": "frost",
+      "castle": "castle-campaign-site-redwater-frost",
+      "castleRecipe": "Long linear fortress",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-redwater-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 197,
+      "site": "Ashenhold",
+      "house": "ashborne",
+      "castle": "castle-campaign-site-ashenhold-ashborne",
+      "castleRecipe": "ashborne-tower",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-ashenhold-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 202,
+      "site": "Gloamwatch",
+      "house": "free",
+      "castle": "castle-campaign-site-gloamwatch-free",
+      "castleRecipe": "offset-watch",
+      "family": "free-tall",
+      "atlas": "castle-campaign-civic-family-free-tall-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 207,
+      "site": "Marrowkeep",
+      "house": "vein",
+      "castle": "castle-campaign-site-marrowkeep-vein",
+      "castleRecipe": "mountain-courts",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-marrowkeep-halls",
+      "special": [
+        "magetower-rooftop"
+      ],
+      "specialAtlas": "castle-campaign-civic-site-marrowkeep-special"
+    },
+    {
+      "i": 212,
+      "site": "Saltfang",
+      "house": "free",
+      "castle": "castle-campaign-site-saltfang-free",
+      "castleRecipe": "coast-line",
+      "family": "free-linear",
+      "atlas": "castle-campaign-civic-family-free-linear-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 217,
+      "site": "Vesperhold",
+      "house": "shade",
+      "castle": "castle-campaign-site-vesperhold-shade",
+      "castleRecipe": "shade-H",
+      "family": null,
+      "atlas": "castle-campaign-civic-site-vesperhold-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 222,
+      "site": "Flintspire",
+      "house": "free",
+      "castle": "castle-campaign-site-flintspire-free",
+      "castleRecipe": "flint-spire",
+      "family": "free-tall",
+      "atlas": "castle-campaign-civic-family-free-tall-halls",
+      "special": [],
+      "specialAtlas": null
+    },
+    {
+      "i": 227,
+      "site": "Northgale",
+      "house": "free",
+      "castle": "castle-campaign-site-northgale-free",
+      "castleRecipe": "north-watch",
+      "family": "free-linear",
+      "atlas": "castle-campaign-civic-family-free-linear-halls",
+      "special": [
+        "stables-long"
+      ],
+      "specialAtlas": "castle-campaign-civic-family-free-linear-special"
+    }
+  ]
+}

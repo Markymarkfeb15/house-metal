@@ -147,6 +147,7 @@ function civicPaintExterior(g,k,e,part='all'){
 }
 function civicNearHall(e){let [l,r,t,b]=e.hall;return e.side.startsWith('front')||!e.side.startsWith('rear')&&civicP((l+r)/2,(t+b)/2).y>0}
 function civicDrawCastle(g,p,i,detail,art,original,court){
+ if(hmDistrictPlanData(i)?.campus)return civicCampusDraw(g,p,i,detail,art);
  if(mapZoom<4.5||startupOverview||!globalThis.hmCivicData||!globalThis.hmCivicCompact)return false;
  let levels=Object.fromEntries(CIVIC_ROLES.map(r=>[r,civicLevel(p,r)]));if(!Object.values(levels).some(Boolean))return false;
  let layout=civicCompactData(art),h=civicHouse(p),baseId=art.variant.replace('castle-campaign-','castle-campaign-civic-');if(!layout||!hmCivicData.hall[h])return false;
@@ -168,6 +169,74 @@ function civicDrawCastle(g,p,i,detail,art,original,court){
  cachedModel(g,'village:civic:'+art.variant+':'+art.stage+':'+p.owner+':'+detail+':'+art.k+':'+CIVIC_ROLES.map(r=>levels[r]).join(','),190,174,95,120,paint);return true;
 }
 
-function civicLabelOffset(i){if(startupOverview||mapZoom<4.5)return [0,0];let p=S.p[i],expanded=hmDistrictPlanData(i),plan=civicPlans(i,p).find(v=>civicLevel(p,v.role));return plan?(expanded?.labelOffset||plan.labelOffset):[0,0]}
+function civicCaptionRect(i,offset){let p=S.p[i],{site:q,z}=campaignSeat(i),u=MAPW/Math.max(1,c.clientWidth||MAPW),size=Math.max(12*mapIconScale(),11*u),x=q.x+offset[0],y=q.y+Math.max(24*mapIconScale(),14*z)+8*u+offset[1],half=size*(p.name.length*.315+.16);return {l:x-half,r:x+half,t:y-size*.7,b:y+size*1.8}}
+function civicCaptionBadges(i){let u=MAPW/Math.max(1,c.clientWidth),r=Math.min(15,9+Math.log2(mapZoom/SPECIALTY_MAP.badgeZoom)*2.6)*u,lift=stillSheet('campaign-specialties')&&mapZoom>=SPECIALTY_MAP.artZoom?specialtyArtScale()*3.2:0;return [i,...neighbors(i)].filter(v=>specialtyOf(v)).map(v=>{let q=specialtySite(v);return {x:q.x,y:q.y-(lift?lift+r:0),r:r+u}})}
+function civicCaptionBadgeOverlap(rect,badges){return badges.some(a=>Math.hypot(a.x-Math.max(rect.l,Math.min(rect.r,a.x)),a.y-Math.max(rect.t,Math.min(rect.b,a.y)))<a.r)}
+// Follow current completed native hall sizes, not the whole potential campus.
+// A side hall leaves the name in its original place unless its real art or a
+// specialty badge overlaps the caption. A hall in front moves it just below.
+function civicCaptionHalls(i,p=S.p[i],row=hmDistrictPlanData(i)){if(!row?.campus)return [];let art=campaignCastleArt(p,i);return CIVIC_ROLES.flatMap(role=>{let level=civicLevel(p,role),e=level&&civicCampusHall(p,i,art,role,level,row.roles[role],row.campus,true);return e?.visual?[{role,...e.visual}]:[]})}
+function civicLabelOffset(i){if(startupOverview||mapZoom<4.5)return [0,0];let p=S.p[i],expanded=hmDistrictPlanData(i),plan=civicPlans(i,p).find(v=>civicLevel(p,v.role));if(!expanded?.campus)return plan?(expanded?.labelOffset||plan.labelOffset):[0,0];
+ let halls=civicCaptionHalls(i,p,expanded),badges=civicCaptionBadges(i),u=MAPW/Math.max(1,c.clientWidth),pol=geom.polys[i],core=expanded.campus.coreVisual,base=[0,0],initial=civicCaptionRect(i,base),pad=.22,blocked=box=>halls.some(b=>civicOverlap(box,b,pad))||civicCaptionBadgeOverlap(box,badges);
+ if(!blocked(initial))return base;
+ let front=halls.filter(b=>b.b>core.b&&b.l<core.r&&b.r>core.l&&civicOverlap(initial,b,pad));if(front.length)base=[0,Math.max(...front.map(b=>b.b))-initial.t+pad];
+ let safe=box=>[box.l,box.r].every(x=>[box.t,box.b].every(y=>pointInPoly(x,y,pol)))&&!blocked(box)&&(!core||!civicOverlap(box,core,.15));
+ if(safe(civicCaptionRect(i,base)))return base;
+ // Prefer lateral clearance for side annexes; only a real front hall sets
+ // the downward offset. Badge avoidance may choose any nearby clear point.
+ let dirs=front.length?[[0,1],[-1,0],[1,0],[0,-1],[-1,1],[1,1],[-1,-1],[1,-1]]:[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+ for(let n of [2,4,8,12,16,20,24,28,32,40,48])for(let [dx,dy] of dirs){let q=[base[0]+dx*n*u,base[1]+dy*n*u];if(safe(civicCaptionRect(i,q)))return q}return base
+}
 
 function civicLordAvoidRect(i){if(startupOverview||mapZoom<4.5)return null;let p=S.p[i],plans=civicPlans(i,p).filter(v=>civicLevel(p,v.role));if(!plans.length)return null;let b=plans.map(v=>v.visual);return {x0:Math.min(...b.map(v=>v.l)),x1:Math.max(...b.map(v=>v.r)),y0:Math.min(...b.map(v=>v.t)),y1:Math.max(...b.map(v=>v.b))}}
+
+// A unique, staged native castle at its original map scale, with
+// individually enlarged civic buildings opening onto one shared paved street.
+// All paths, towers and yards are decorative campaign artwork.
+function civicCampusRot(u,v,t){return t===0?[u,v]:t===1?[v,-u]:t===2?[-u,-v]:[-v,u]}
+function civicCampusUV(x,z,t){return t===0?[x,z]:t===1?[-z,x]:t===2?[-x,-z]:[z,-x]}
+// Site-local architectural family is static; current owner only supplies tint.
+function civicCampusMotif(c){let v=c?.siteMotif;if(!v)return null;let m=v.family?hmExpandedDistrictPlans.motifFamilies?.[v.family]:v;return m?.house===c.siteArt?.house?m:null}
+function civicCampusHall(p,i,art,role,level,plan,c,geometryOnly=false){
+ let z=settlementMapScale(i),k=art.k*z,site=drySettlementSite(i),origin={x:site.x,y:site.y-8*mapIconScale()+2*z},a=civicUnproject((plan.anchor[0]-origin.x)/k,(plan.anchor[1]-origin.y)/k),motif=civicCampusMotif(c),h=motif?.house||civicHouse(p),special=plan.special&&hmExpandedDistrictPlans.specialBounds?.houses?.[h]?.[plan.special]?.[level],d=motif?.bounds?.[plan.special||role]?.[level]||special||hmCivicData.hall[h][role][level],u=CIVIC_SCALE[role]*(c.hallScale||1.275),rot=plan.rot,wx=(rot?d.length:d.width)*u/2+.45,wz=(rot?d.width:d.length)*u/2+.45,cx=rot?d.center[2]:d.center[0],cz=rot?-d.center[0]:d.center[2],at=civicP(a.x-cx*u,a.z-cz*u),frame=(special?plan.special:role)+'-'+level+'-'+(rot?1:0),local=special?motif?.special:motif?.full,base=special?'castle-campaign-civic-special-'+h:'castle-campaign-civic-halls-'+h,localPic=!geometryOnly&&local?stillPic(local,frame,art.tint):null,pic=geometryOnly?null:localPic||stillPic(base,frame,art.tint);if(!geometryOnly&&!pic)return null;
+ let corners=[[a.x-wx,a.z-wz],[a.x+wx,a.z-wz],[a.x+wx,a.z+wz],[a.x-wx,a.z+wz]],uv=corners.map(q=>civicCampusUV(...q,c.turn)),center=civicCampusUV(a.x,a.z,c.turn),b={l:Math.min(...uv.map(q=>q[0])),r:Math.max(...uv.map(q=>q[0])),t:Math.min(...uv.map(q=>q[1])),b:Math.max(...uv.map(q=>q[1]))};let sheet=hmStill.sheets[local]?.pics[frame]?hmStill.sheets[local]:hmStill.sheets[base],f=sheet?.pics[frame],unit=f?u*k/sheet.ppm:0,px=origin.x+at.x*k,py=origin.y+at.y*k,visual=f?{l:px-f[4]*unit,r:px+(f[2]-f[4])*unit,t:py-f[5]*unit,b:py+(f[3]-f[5])*unit}:null;return {role,level,at,pic,u,k,origin,center,b,height:d.height*u,depth:civicP(a.x,a.z).y,motif:localPic?local:null,visual};
+}
+function civicCampusNetwork(p,i,art,c,halls){
+ if(!halls.length)return {roads:[],mouths:[]};let e=halls[0],k=e.k,origin=e.origin,layout=civicCompactData(art),h=civicHouse(p),turn=c.turn,side=turn===0?'frontleft':turn===1?'right':turn===2?'rearleft':'left',face=civicFacePoint(layout,h,art.stage,side,0).face,gate=Math.abs(face),w=1.2,roads=[],mouths=[],B=(l,r,t,b)=>({l:Math.min(l,r),r:Math.max(l,r),t:Math.min(t,b),b:Math.max(t,b)});
+ const at=(u,v)=>{let q=civicP(...civicCampusRot(u,v,turn)),x=c.origin[0]+q.x*c.peak,y=c.origin[1]+q.y*c.peak,a=civicUnproject((x-origin.x)/k,(y-origin.y)/k);return civicCampusUV(a.x,a.z,turn)};
+ let gateU=0,siteGate=c.siteArt?.stageGatePoints?.[art.stage];if(siteGate){[gateU,gate]=civicCampusUV(...siteGate,turn)}if(!Number.isFinite(gate))gate=c.coreV;
+ if(c.mode==='row'){let lane=at(0,c.main.lane)[1],xs=[gateU,...halls.map(q=>q.center[0])];roads.push({...B(Math.min(...xs)-w,Math.max(...xs)+w,lane-w,lane+w),kind:'shared'},{...B(gateU-w,gateU+w,gate,lane),kind:'gate'});mouths.push({axis:'v',v:gate,l:gateU-w,r:gateU+w});for(let q of halls){let u=q.center[0],v=q.center[1]>lane?q.b.t:q.b.b;roads.push({...B(u-w,u+w,lane,v),kind:q.role});mouths.push({axis:'v',v,l:u-w,r:u+w})}}
+ else{let lane=at(c.main.lane,0)[0],ys=halls.map(q=>q.center[1]),end=Math.max(...ys)+w;roads.push({...B(lane-w,lane+w,gate,end),kind:'shared'});if(Math.abs(lane-gateU)>0.04)roads.push({...B(Math.min(gateU,lane)-w,Math.max(gateU,lane)+w,gate,gate+w*2),kind:'gate'});mouths.push({axis:'v',v:gate,l:gateU-w,r:gateU+w});for(let q of halls){let v=q.center[1],u=q.center[0]>lane?q.b.l:q.b.r;roads.push({...B(lane,u,v-w,v+w),kind:q.role});mouths.push({axis:'u',v:u,l:v-w,r:v+w})}}
+ return {roads:roads.filter(b=>b.r-b.l>.04&&b.b-b.t>.04),mouths};
+}
+function civicCampusPaintStreet(g,k,turn,roads,mouths,pal){
+ if(!roads.length)return;let X=[...new Set(roads.flatMap(b=>[b.l,b.r]))].sort((a,b)=>a-b),Y=[...new Set(roads.flatMap(b=>[b.t,b.b]))].sort((a,b)=>a-b),inside=(x,y)=>roads.some(b=>x>b.l-.0001&&x<b.r+.0001&&y>b.t-.0001&&y<b.b+.0001),rot=(u,v)=>civicCampusRot(u,v,turn),quad=(l,r,t,b)=>[rot(l,t),rot(r,t),rot(r,b),rot(l,b)],edge=[],open=(axis,v,a,b)=>mouths.some(q=>q.axis===axis&&Math.abs(q.v-v)<.05&&(a+b)/2>=q.l-.04&&(a+b)/2<=q.r+.04);
+ for(let i=0;i<X.length-1;i++)for(let j=0;j<Y.length-1;j++){let l=X[i],r=X[i+1],t=Y[j],b=Y[j+1],x=(l+r)/2,y=(t+b)/2;if(!inside(x,y))continue;civicWalkPrism(g,k,quad(l,r,t,b),0,.075,pal);for(let u=l+.08;u<r-.04;u+=.68)for(let v=t+.07;v<b-.04;v+=.55)civicPoly(g,k,quad(u,Math.min(r-.02,u+.59),v,Math.min(b-.02,v+.46)).map(q=>[...q,.085]),((Math.floor(u*1.9)+Math.floor(v*2.3))&1)?pal.stone:pal.light);
+  for(let [axis,v,a,z,out] of [['u',l,t,b,-1],['u',r,t,b,1],['v',t,l,r,-1],['v',b,l,r,1]]){let test=axis==='u'?inside(v+out*.01,(a+z)/2):inside((a+z)/2,v+out*.01);if(!test&&!open(axis,v,a,z)){let w=.31,q=axis==='u'?quad(v-w/2,v+w/2,a,z):quad(a,z,v-w/2,v+w/2);edge.push({q,depth:q.reduce((s,p)=>s+civicP(...p).y,0)/4})}}
+ }
+ for(let {q} of edge.sort((a,b)=>a.depth-b.depth)){civicWalkPrism(g,k,q,.07,1.42,pal);civicWalkPrism(g,k,q,1.49,.16,{...pal,light:'#d1c7b4'})}
+}
+// All 54 real native architectures share a low-resolution fit atlas. Do not
+// enqueue 54 large individual stage sheets on the initial overview; the
+// exact full-resolution native model pictures remain used at local zoom.
+const CIVIC_SITE_OVERVIEW='castle-campaign-site-overview';
+function civicSiteOverview(){return (startupOverview||mapZoom<2.7)&&!!globalThis.hmStill?.sheets?.[CIVIC_SITE_OVERVIEW]&&!stillSheets.get(CIVIC_SITE_OVERVIEW)?.failed}
+function civicCampusDraw(g,p,i,detail,art){
+ let row=hmDistrictPlanData(i),c=row?.campus,h=civicHouse(p);if(!c)return false;let id=c.siteArt?.id||art.variant,o=!!c.siteArt&&civicSiteOverview(),source=o?CIVIC_SITE_OVERVIEW:id,frame=o?id+'-'+art.stage:art.stage,pic=stillPic(source,frame,art.tint);
+ // The shared overview already contains this site's exact architectural identity.
+ // Retain it while its sharper individual atlas decodes; never swap to a different old castle.
+ if(!pic&&c.siteArt&&!o){source=CIVIC_SITE_OVERVIEW;frame=id+'-'+art.stage;pic=stillPic(source,frame,art.tint)}
+ if(!pic){if(c.siteArt){castle(g,0,0,Math.max(2,p.b[0]||1),p.owner);return true}return false}
+ let halls=[];if(mapZoom>=3.2&&!startupOverview)for(let role of CIVIC_ROLES){let level=civicLevel(p,role);if(!level)continue;let e=civicCampusHall(p,i,art,role,level,row.roles[role],c);if(e)halls.push(e)}let pal=hmCivicData.palette[civicCampusMotif(c)?.house||h],network=civicCampusNetwork(p,i,art,c,halls),turn=c.turn,k=art.k;if(!halls.length){cachedModel(g,'village:still:'+id+':'+source+':'+art.stage+':'+p.owner+':'+detail+':'+k,190,174,95,120,a=>{settlementCourt(a,{w:pic.w,ppm:pic.ppm},k,'#a3936ecc');a.imageSmoothingQuality='high';stillDraw(a,pic,0,2,k/pic.ppm)});if(globalThis.hmCaptureCampusProof)globalThis.hmCaptureCampusProof[i]={native:id,source,stage:art.stage,roles:[],links:0,shared:false,motifs:[]};return true}
+ settlementCourt(g,{w:pic.w,ppm:pic.ppm},k,'#a3936ecc');g.imageSmoothingQuality='high';
+ for(let e of halls){let b=e.b,q=[[b.l,b.t],[b.r,b.t],[b.r,b.b],[b.l,b.b]].map(v=>civicCampusRot(...v,turn));civicWalkPrism(g,k,q,0,.075,pal)}
+ civicCampusPaintStreet(g,k,turn,network.roads,network.mouths,pal);
+ for(let e of halls.filter(q=>q.depth<0).sort((a,b)=>a.depth-b.depth))stillDraw(g,e.pic,e.at.x*k,e.at.y*k+2,k*e.u/e.pic.ppm);
+ stillDraw(g,pic,0,2,k/pic.ppm);
+ for(let e of halls.filter(q=>q.depth>=0).sort((a,b)=>a.depth-b.depth))stillDraw(g,e.pic,e.at.x*k,e.at.y*k+2,k*e.u/e.pic.ppm);
+ if(globalThis.hmCaptureCampusProof)globalThis.hmCaptureCampusProof[i]={native:id,source,stage:art.stage,roles:halls.map(q=>q.role),links:network.roads.length,shared:network.roads.length>1,motifs:halls.map(q=>q.motif)};if(globalThis.hmCaptureCivicProof)globalThis.hmCaptureCivicProof[i]=halls.map(q=>({role:q.role,side:row.roles[q.role].side}));return true;
+}
+
+function civicCampusTapped(x,y){if(mapZoom<3.2||startupOverview)return -1;let pad=11*MAPW/Math.max(1,c.clientWidth),best=null;for(let i of Object.keys(hmExpandedDistrictPlans.plans).map(Number)){let row=hmDistrictPlanData(i),p=S.p[i],campus=row?.campus;if(!campus||!visible(i))continue;let art=campaignCastleArt(p,i);for(let role of CIVIC_ROLES){let level=civicLevel(p,role),plan=row.roles[role],b=plan.parts[0].visual;if(!level||x<b.l-pad||x>b.r+pad||y<b.t-pad||y>b.b+pad)continue;let e=civicCampusHall(p,i,art,role,level,plan,campus);if(!e?.pic)continue;let a={x:e.origin.x+e.at.x*e.k,y:e.origin.y+e.at.y*e.k},u=e.u*e.k/e.pic.ppm,l=a.x-e.pic.ox*u,t=a.y-e.pic.oy*u,r=l+e.pic.w*u,bottom=t+e.pic.h*u,dx=Math.max(l-x,0,x-r),dy=Math.max(t-y,0,y-bottom);if(Math.hypot(dx,dy)>pad)continue;let score=Math.hypot(dx,dy)*4+Math.hypot(x-(l+r)/2,y-(t+bottom)/2);if(!best||score<best.score)best={i,score}}}return best?.i??-1}
+
+function civicCampusAssets(i,art,h){let row=hmDistrictPlanData(i),c=row?.campus;if(!c)return [];let ids=[c.siteArt?.id||art.variant],motif=civicCampusMotif(c);if(motif?.full)ids.push(motif.full);if(Object.values(row.roles).some(q=>q.special))ids.push(motif?.special||'castle-campaign-civic-special-'+(motif?.house||h));return ids}
