@@ -8377,6 +8377,50 @@ check('speed: end season and fresh planning after mutations',async()=>{
  }finally{await ctx.close()}
 });
 
+check('officer recruitment portrait diversity', async()=>{
+ const {ctx,page,problems}=await openGame(null,{classic:false,mobile:true});
+ try{
+  const setup=await page.evaluate(()=>{
+   let cap=playerCapital(),ids=[],bad=[];
+   S.officerCandidates=[];S.officerRecruitEvents={};S.officerQueue=[];S.nextOfficer=1;
+   for(let n=0;n<64;n++){
+    let q={id:n+1,name:'Test '+n,loc:cap,kind:Object.keys(officerTypes)[n%3]};
+    ids.push(officerAppearance(q));S.officerCandidates.push(q)
+   }
+   if(new Set(ids).size!==64)bad.push('repeat exact ID before 64');
+   if(new Set(ids.slice(0,32).map(officerHeadIndex)).size!==32)bad.push('repeat underlying face before 32');
+   for(let i=0;i<64;i++)if(OFFICER_WOMEN.includes(officerHeadIndex(i))!==[2,6,10,14].includes(i%16))bad.push('changed officer gender '+i);
+   if(officerFaceAtlas.length!==32||new Set(officerFaceAtlas).size!==32||officerFaceDetails.length!==32||officerUniformAtlas.length!==4)bad.push('atlas incomplete');
+   if(![2,6,18,30].every(id=>rt3dOfficerId({officerFaceId:id,troopType:0},0)?.startsWith('officer-woman-')))bad.push('new female model mapping');
+   if(![0,1,16,63].every(id=>rt3dOfficerId({officerFaceId:id,troopType:0},0)?.startsWith('officer-man-')))bad.push('new male model mapping');
+   // Recruit via the actual event path, then commission through the mobile UI.
+   S.officerCandidates=[];S.nextOfficer=1;S.p[cap].b[3]=5;S.gold=1000;
+   for(let n=0;n<32;n++)officerCandidate('Local militia commander',cap,'test-art-'+n,Object.keys(officerTypes)[n%3]);
+   openRoyalPanel('Officers');
+   return {bad,ids:S.officerCandidates.map(q=>q.officerFaceId),names:S.officerCandidates.map(q=>q.name),first:S.officerCandidates[0].name,cap}
+  });
+  expect(!setup.bad.length,setup.bad.join(' | '));
+  expect(new Set(setup.names.map(n=>n.split(' ').at(-1))).size===32&&new Set(setup.names.map(n=>n.split(' ')[0])).size===32,'candidate first or last names repeat');
+  expect(new Set(setup.ids.map(i=>(i%16)+16*(((i>>4)&1)^(i&1)^((i>>2)&1)))).size===32,'actual event candidates repeated');
+  await page.waitForFunction(()=>document.querySelectorAll('.officerCandidateRow .officerCandidatePortrait').length===32&&[...document.querySelectorAll('.officerCandidateRow .officerCandidatePortrait')].every(i=>i.complete&&i.naturalWidth===256&&i.src.startsWith('data:image/png')),null,{timeout:30000});
+  const visual=await page.evaluate(()=>[...document.querySelectorAll('.officerCandidateRow .officerCandidatePortrait')].map(i=>({src:i.src,w:i.getBoundingClientRect().width})));
+  expect(new Set(visual.map(i=>i.src)).size===32&&visual.every(i=>i.w>=80),'recruitment portraits reused or too small');
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('.officerCandidateRow').first().evaluate(e=>e.scrollIntoView({block:'center'}));
+  await page.waitForTimeout(250);
+  await saveShot(page,'officer-recruitment-variety.png',problems);
+  expect(await page.evaluate(()=>[...document.querySelectorAll('.officerCandidateRow')].every(e=>e.scrollWidth<=e.clientWidth+1)),'recruitment card overflows on narrow phone');
+  if(process.env.OFFICER_ART_PROOF){let dir=path.join(root,'tests','out','officer-portrait-gallery');fs.mkdirSync(dir,{recursive:true});visual.forEach((v,i)=>fs.writeFileSync(path.join(dir,String(i).padStart(2,'0')+'.png'),Buffer.from(v.src.split(',')[1],'base64')));fs.writeFileSync(path.join(dir,'names.json'),JSON.stringify(setup.names))}
+  const source=visual[0].src;
+  await page.locator('.officerCandidateRow').first().getByRole('button',{name:'Commission lieutenant'}).tap();
+  const q=await page.evaluate(n=>{let q=S.officerQueue.find(q=>q.name===n);return q?{id:q.officerFaceId,src:officerArt(q,true)}:null},setup.first);
+  expect(q&&q.id===setup.ids[0]&&q.src===source,'commission changed portrait');
+  const h=await page.evaluate(n=>{S.turn++;completeOfficers();let h=S.heroes[n];return h?{id:h.officerFaceId,src:officerArt(h,true)}:null},setup.first);
+  expect(h&&h.id===q.id&&h.src===source,'graduation changed portrait');
+  expect(!problems.length,problems.join(' | '));return '32 unique real candidates, 64 identity IDs, 64 unchanged tactical gender mappings, commission and graduation preserve image';
+ }finally{await ctx.close()}
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
