@@ -54,7 +54,7 @@ async function saveShot(page, name, problems) {
 // Real-time battles are the default since ticket 30. Checks written for the grid open the game with the map options'
 // Classic grid battles choice already made (real-time checks turn it off themselves); { classic: false } opens it as a new player sees it.
 async function openGame(seed, { classic = true, mobile = null } = {}) {
-  const ctx = await browser.newContext(mobile?{viewport:mobile,isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:"reduce"}:{viewport:{width:430,height:900}});
+  const ctx = await browser.newContext(mobile?{viewport:mobile===true?{width:430,height:900}:mobile,isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:"reduce"}:{viewport:{width:430,height:900}});
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
   if (classic) await ctx.addInitScript(() => { try { if (localStorage.getItem('hm-realtime') === null) localStorage.setItem('hm-realtime', '0') } catch {} });
   const page = await ctx.newPage();
@@ -165,6 +165,14 @@ check('startup cache helper unavailable falls back', async()=>{
   }finally{await ctx.close()}
 });
 
+// Exact fresh v0.125.6 canonical game parity; expansion changes display coordinates only.
+check('expanded world keeps the canonical fresh campaign',async()=>{
+ const baseline={"count":"835d5e8314340ab852a2f979ab4cd53e994dbe38366afb6eed84fe4957b980c8","names":"93706d4c72a0a4803bab9142c71583f7409fa4948024eb409ffe714a7bb8b2f6","owners":"8e1c7684dab6b73b87940ebdd2d39c540ccdd301266e4865a8096d06c7f28a04","terrain":"d711c3377f5807d35517a93131a3c1092856fc44181e56303c47677a317caf45","climate":"0b2bc8f228d7f36f59ccdebc61b5eea84b9a4036e044c04f19e6b1fbfd45ea86","centers":"ea008a6b2f6876f428516c4f2bf4ec2c9ba69853f0d09f30dee0d6f7fd4881f8","adj":"d05c6d687ccab1fd8d50faf0cebacc054e548dc90162061e5994723f964cfb19","seaLinks":"0a12cdf41703819f08779d4104365e9ca5ce35ea8e9a03b096577189eab13ca7","edges":"5825db19a8c05601b227876e722573cb0028309b5fef9d413a0020842020eef3","rivers":"3b7dfedf4ac3bc1c0443d665b875fdd41cde280ae9f79067f8ba6dc9445992db","majorRoads":"625a342619eba0cbb356584ef5cad05a2d5fe09cc9aaa007e5177b32490d2003","strategic":"98a41ef0a9541de0dd384a2c9b2e41e7ab61151cc4acdf47b233f8fd1a97b4d1","positions":"2b43e99239eb0ec3f9de8e7bcf6d672209a81fa1ed99a700d76f55e325b8234f","supply":"0c3a4390f903677ef7f6c4bd96f96923901768eeb2cdd6b9eb089cc93a5e28b0","landmarks":"32b26f8403d24bccde268688536962b2f584b462dedb374933a3fdff290b91fc","move":"43557814ded93e83bcd691a6c0756206ec6b4d522d9cb8b6587524f1c52b8589","foreignSea":"6b22871ae101419ecf120c923ddcb1cd34a4c0961831418e9f361fa0ad71d1ce","sitesInLand":"b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"},{ctx,page,problems}=await openGame();try{
+ const info=await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);const norm=p=>{let q=hmGeoPoint(p);return [Number(q.x.toFixed(5)),Number(q.y.toFixed(5))]},strategic=strategicSites().map(q=>[q.id,q.i,q.type,...norm(q)]);return {count:S.p.length,names:S.p.map(p=>p.name),owners:S.p.map(p=>p.owner),terrain:S.p.map(p=>p.terrain),climate:S.p.map((p,i)=>climateAt(i)),centers:geom.centers.map(norm),adj:geom.adj,seaLinks,edges:geom.edges.map(e=>e.owners),rivers:terrainLandscape().rivers.map(r=>r.path),majorRoads:[...geographicRoadNetwork()].sort(),strategic,positions:S.armies.map(a=>[a.id,a.loc,...norm(positionOf(a))]),supply:S.armies.map(a=>[a.id,campaignSupplyBase(a)]),landmarks:landmarks.map(l=>landmarkPosition(l).i),move:geom.adj.flatMap((v,i)=>v.map(j=>[i,j,moveCost(i,j,null)])),foreignSea:seaLinks.map(([i,j])=>[i,j,!!seaCrossing(i,j)]),sitesInLand:strategicSites().every(q=>pointInPoly(q.x,q.y,geom.polys[q.i]))}});
+ const errors=Object.entries(baseline).filter(([k,hash])=>createHash('sha256').update(JSON.stringify(info[k])).digest('hex')!==hash).map(([k])=>k);expect(!errors.length,'canonical fresh rules/geography changed: '+errors.join(', '));expect(!problems.length,problems.join(' | '));return '232 provinces, 315 exact strategic sites, 173 major roads, canonical routes, climates, positions, initial supply and movement costs unchanged';
+ }finally{await ctx.close()}
+});
+check('expanded shared-edge geometry topology',async()=>{const {ctx,page,problems}=await openGame();try{const r=await page.evaluate(()=>{let seg=geom.edges.flatMap((e,i)=>e.points.slice(1).map((b,j)=>({id:i+':'+j,a:e.points[j],b,A:hmGeoPoint(e.points[j]),B:hmGeoPoint(b)}))),bins=new Map(),pairs=new Set(),old=[],now=[],cell=30*WORLD_EXPANSION;for(let [i,s] of seg.entries()){for(let x=Math.floor(Math.min(s.a.x,s.b.x)/cell);x<=Math.floor(Math.max(s.a.x,s.b.x)/cell);x++)for(let y=Math.floor(Math.min(s.a.y,s.b.y)/cell);y<=Math.floor(Math.max(s.a.y,s.b.y)/cell);y++){let k=x+','+y,a=bins.get(k)||[];for(let j of a)pairs.add(j+':'+i);a.push(i);bins.set(k,a)}}let cross=(a,b,c,d)=>{let z=segmentCross(a,b,c,d);return z&&(z.t>1e-5&&z.t<1-1e-5||z.s>1e-5&&z.s<1-1e-5)};for(let k of pairs){let [i,j]=k.split(':').map(Number),a=seg[i],b=seg[j];if(cross(a.A,a.B,b.A,b.B))old.push(k);if(cross(a.a,a.b,b.a,b.b))now.push(k)}let orig=new Set(old),fresh=now.filter(k=>!orig.has(k)),area=p=>p.reduce((n,q,i)=>n+q.x*p[(i+1)%p.length].y-q.y*p[(i+1)%p.length].x,0),flipped=geom.polys.map((p,i)=>i).filter(i=>Math.sign(area(geom.polys[i]))!==Math.sign(area(geographicPolys[i]))),points=geom.polys.flat(),bounds=[Math.min(...points.map(p=>p.x)),Math.max(...points.map(p=>p.x)),Math.min(...points.map(p=>p.y)),Math.max(...points.map(p=>p.y))],out=geom.polys.map((p,i)=>i).filter(i=>!pointInPoly(geom.centers[i].x,geom.centers[i].y,geom.polys[i])),specialty=specialtyProvinces().filter(i=>{let q=specialtySite(i);return !pointInPoly(q.x,q.y,geom.polys[i])}),beacons=S.p.map((p,i)=>i).filter(i=>{let q=beaconSite(i);return !pointInPoly(q.x,q.y,geom.polys[i])});return{segments:seg.length,pairs:pairs.size,old:old.length,now:now.length,newCross:fresh.slice(0,20),flipped,bounds,world:[MAPW,MAPH],out,specialty,beacons}});console.log('expanded topology '+JSON.stringify(r));expect(!r.newCross.length&&!r.flipped.length&&!r.out.length&&!r.specialty.length&&!r.beacons.length&&r.bounds[0]>=0&&r.bounds[2]>=0&&r.bounds[1]<=r.world[0]&&r.bounds[3]<=r.world[1]&&!problems.length,'expanded topology failure');return r.segments+' shared edge segments, no new crossings or flipped polygons; all actual centers/specialty/beacon anchors remain on land';}finally{await ctx.close()}});
 // ---------- 3. Every playable house starts correctly ----------
 check('new campaign for every playable house', async () => {
   const { ctx, page, problems } = await openGame();
@@ -1406,9 +1414,9 @@ check('map ideas: snow in the south, winding rivers, courtyards, mountains, clos
     const res=await page.evaluate(async()=>{
       const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)};await hm.newCampaign(0);localStorage.setItem('hm-realtime','1');
       // Idea 1. The land is cold in the south, golden in the north and burnt on the Ashborne islands.
-      let kinds={};for(let i=0;i<S.p.length;i++){let k=climateAt(i),y=geom.centers[i].y;(kinds[k]??=[]).push(y)}
+      let kinds={};for(let i=0;i<S.p.length;i++){let k=climateAt(i),y=geographicCenters[i].y;(kinds[k]??=[]).push(y)}
       q(kinds.tundra?.length>10&&Math.min(...kinds.tundra)>600,'snow lies outside the south');q(kinds.drylands?.length>3&&Math.max(...kinds.drylands)<400,'golden plains lie outside the north');q(kinds.ashland?.length===LAND_ZONE.ash.length,'the Ashborne islands are not ash');
-      let south=geom.centers.findIndex(c=>c.y>LAND_ZONE.snow+20),north=geom.centers.findIndex(c=>c.y<150);q(battleClimate({target:south})==='northern'&&battleClimate({target:north})!=='northern','the battle weather does not follow the snow');
+      let south=geographicCenters.findIndex(c=>c.y>LAND_ZONE.snow+20),north=geographicCenters.findIndex(c=>c.y<150);q(battleClimate({target:south})==='northern'&&battleClimate({target:north})!=='northern','the battle weather does not follow the snow');
       const start=async(o={})=>{S.tactical=null;try{closeDialog('tactical')}catch{}await hm.newCampaign(0);const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c};let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL)??neighbors(A.loc)[0];if(o.river)S.p[target].terrain='river';if(o.castle)S.p[target].b[0]=o.castle;A.mp=9;hm.fixtureRoster(A,roster([0,0,1,1,6,5,2]));sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(50);let t=S.tactical;if(!t)return null;if(o.terrain)t.terrain=o.terrain;if(o.seed)t.seed=o.seed;t.engines=o.castle?3:0;t.playerPlan=t.playerPlan||stewardPlan(t);t.rt=null;let w=rtPreview(t);w.paused=true;renderTactical();return t};
       // Idea 3. The river bends, every way across is a stone bridge, and nobody can stand in deep water on the way over it.
       let bends=[];for(let seed of [5,11,23]){let t=await start({river:true,seed}),w=t?.rt;if(!w?.river){bad.push('no river for seed '+seed);continue}let xs=w.river.x;bends.push(Math.max(...xs)-Math.min(...xs));let b=rtBridges(w);q(b.length>=1,'no bridge for seed '+seed);
@@ -2378,7 +2386,7 @@ check('single-fighter balance: twenty seeded pairs', async()=>{
   // It was taken when every troop's most was 100 health and shots were weaker, so that table is put back here: only the rule itself is compared.
   await page.evaluate(()=>{TROOP_HEALTH.fill(100);RT_TUNING.shotScale=[0,0,.7,0,.7,0,0]});
   // The fights here were recorded when the snow lay in the north. The weather over them stays as it was then, so only the fighting is compared.
-  await page.evaluate(()=>{battleClimate=t=>{let y=geom.centers[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
+  await page.evaluate(()=>{battleClimate=t=>{let y=geographicCenters[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
   const res=await page.evaluate(async()=>{
     await hm.newCampaign(0);
     const baseline=JSON.stringify(S),realAttack=fighterAttackSize,originalRandom=Math.random;
@@ -2645,7 +2653,7 @@ check('enemy AI unchanged', async () => {
   // It was taken when every troop's most was 100 health and shots were weaker, so that table is put back here: only the rule itself is compared.
   await page.evaluate(()=>{TROOP_HEALTH.fill(100);RT_TUNING.shotScale=[0,0,.7,0,.7,0,0]});
   // The fights here were recorded when the snow lay in the north. The weather over them stays as it was then, so only the fighting is compared.
-  await page.evaluate(()=>{battleClimate=t=>{let y=geom.centers[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
+  await page.evaluate(()=>{battleClimate=t=>{let y=geographicCenters[t.target]?.y??500;return y<235?'northern':y<365?'upland':'temperate'}});
   // It was also taken when a campaign began with part-health troops, so this one page keeps them: the planner must meet the same fighters.
   await page.evaluate(()=>{wholeOpeningTroops=()=>{}});
   // The recorded rival army IDs include Raven at Redwater in layout 7. Pin that historical
@@ -5252,27 +5260,41 @@ check('Ashenhold western ridge and haunted groves', async () => {
     expect(peak>20&&peak<45,'ridge height not distinct from the volcano');
     expect(offshore===0,'ridge vertices projected outside Ashenhold');
     expect(ashborneVolcanoSite().x<geom.centers[212].x,'volcano no longer west of Vesperhold');
-    const oldCtx=ctx,oldZoom=mapZoom,oldBounds=frameBounds,drawPixels=[],treeCounts=[];
+    const oldCtx=ctx,oldZoom=mapZoom,oldBounds=frameBounds,oldReliefPicture=reliefPicture,drawPixels=[],tilePixels=[],emptyPixels=[],treeCounts=[];
+    // Sample the original 60 × 100 canonical geographic rectangle at the same
+    // three pixels per canonical unit, mapped into the expanded world. A fixed
+    // pre-expansion transform now samples an unrelated patch of sea.
+    const region=hmWorldBounds({x0:600,y0:140,x1:660,y1:240}),ppu=3/WORLD_EXPANSION;
+    const away={x0:region.x0-(region.x1-region.x0)*2,x1:region.x0-(region.x1-region.x0),y0:region.y0,y1:region.y1};
+    const renderRidge=(level,b,tiled)=>{
+      const canvas=document.createElement('canvas');canvas.width=Math.ceil((b.x1-b.x0)*ppu);canvas.height=Math.ceil((b.y1-b.y0)*ppu);
+      ctx=canvas.getContext('2d');ctx.setTransform(ppu,0,0,ppu,-b.x0*ppu,-b.y0*ppu);mapZoom=level;frameBounds=tiled?b:null;
+      const keys=[];reliefPicture=(key,...args)=>{keys.push(key);return oldReliefPicture(key,...args)};
+      drawAshborneWesternRidge();
+      const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;let n=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>10)n++;
+      return {n,keys};
+    };
     try{
       for(const level of [1,6,12]){
-        const canvas=document.createElement('canvas');canvas.width=180;canvas.height=300;ctx=canvas.getContext('2d');ctx.setTransform(3,0,0,3,-600*3,-140*3);mapZoom=level;frameBounds=null;
-        drawAshborneWesternRidge();
-        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;let n=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>10)n++;
-        drawPixels.push(n);expect(n>500,'ridge not rendered at zoom '+level);
+        const {n}=renderRidge(level,region,false);drawPixels.push(n);expect(n>500,'ridge not rendered at zoom '+level);
+        // At detailed map zooms exercise the native visible-tile renderer, not
+        // just the full relief fallback. Both must clear the original threshold.
+        if(level>1){const tile=renderRidge(level,region,true);tilePixels.push(tile.n);expect(tile.n>500&&tile.keys.some(k=>k.startsWith('west:')&&k.split(':').length===7),'visible ridge tile not rendered at zoom '+level)}
+        const empty=renderRidge(level,away,level>1).n;emptyPixels.push(empty);expect(empty===0,'ridge rendered outside its geographic rectangle at zoom '+level);
       }
       for(const i of [197,198,199,200,201]){
         const trees=ashborneWoodlandLayout(i);treeCounts.push(trees.length);
         expect(trees.length>0&&trees.every(t=>t.kind==='bareoak'||t.kind==='barebirch'),'haunted grove missing at '+i);
         if(i===ASHBORNE_SEAT)expect(trees.every(t=>!ashborneRidgeFootprint(t,.4)&&!ashborneRidgeFootprint({x:t.cx,y:t.cy},.4)),'trees collide with exposed ridge');
       }
-    }finally{ctx=oldCtx;mapZoom=oldZoom;frameBounds=oldBounds}
+    }finally{ctx=oldCtx;mapZoom=oldZoom;frameBounds=oldBounds;reliefPicture=oldReliefPicture}
     expect(JSON.stringify(S.p)===before,'visual ridge changed campaign data');
-    return {bad,peak:Math.round(peak),reports,drawPixels,treeCounts};
+    return {bad,peak:Math.round(peak),reports,drawPixels,tilePixels,emptyPixels,treeCounts};
   });
   await ctx.close();
   expect(!problems.length,problems.join(' | '));
   expect(!result.bad.length,result.bad.join(' | '));
-  return `peak ${result.peak}, mesh triangles ${result.reports.join('/')}, drawn pixels ${result.drawPixels.join('/')}, groves ${result.treeCounts.join('/')}`;
+  return `peak ${result.peak}, mesh triangles ${result.reports.join('/')}, drawn pixels ${result.drawPixels.join('/')}, visible tiles ${result.tilePixels.join('/')}, off-rectangle pixels ${result.emptyPixels.join('/')}, groves ${result.treeCounts.join('/')}`;
 });
 
 // Campaign edge room is screen-space, available at both overview and maximum zoom.
@@ -5876,6 +5898,344 @@ check('painted named troop portraits', async()=>{
  }finally{await ctx.close()}
 });
 
+// Reproducible development audit: run with CIVIC_PLAN_OUT to emit approved
+// static geometry from an isolated native game, never from a player's save.
+check('civic district geographic planner',async()=>{
+ if(!process.env.CIVIC_PLAN_OUT)return 'offline candidate enumeration optional; mandatory fixed production geometry checked separately';
+ const {ctx,page,problems}=await openGame();try{
+ await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
+ const data=await page.evaluate(narrow=>{
+  const before=JSON.stringify(S),oldZoom=mapZoom,zooms=[4.5,5,6,8,10,14,20,32],details=[],candidateLists=[];
+  for(let i=0;i<S.p.length;i++){
+   let p=S.p[i];if(!isCapital(i))continue;
+   let site=drySettlementSite(i),name=p.name,roles=[],saved=p.b.slice(),stateMap={},neigh=[],labels=[],reject={},sz=0,origin=null,kk=(isHouseCapital(i)?3.15:2.65)*(p.terrain==='mountain'?.88:1);
+   try{
+    if(p.terrain!=='mountain'){
+     for(let zoom of zooms){mapZoom=zoom;let z=settlementMapScale(i);if(z>sz){sz=z;origin={x:site.x,y:site.y-8*mapIconScale()+2*z}}
+      let px=MAPW/(Math.min(baseMapWidth(),320)*zoom),font=Math.max(12*mapIconScale(),11*px),small=Math.max(9*mapIconScale(),9*px),cy=site.y+Math.max(24*mapIconScale(),14*z)+8*px;ctx.save();ctx.font='bold '+font+'px Georgia';let ww=ctx.measureText(name).width/2+font*.14;ctx.font='600 '+small+'px Georgia';let gw=ctx.measureText('Garrison 99').width/2+small*.14;ctx.restore();labels.push({l:site.x-ww,r:site.x+ww,t:cy-font*.66,b:cy+font*.66},{l:site.x-gw,r:site.x+gw,t:cy+font*.62+small*.62-small*.66,b:cy+font*.62+small*.62+small*.66});
+      // All actual field and regional location-count breakpoints. Reserve
+      // future finished buildings too, not merely the present owner/rank.
+      for(let fl of [0,1,2,4,6])for(let ml of [0,1,2,3,6]){
+       p.b[1]=fl;p.b[2]=ml;let key=fl+':'+ml,state=stateMap[key]??={res:[],market:[]},res=state.res,market=state.market;
+       if(zoom<=8){
+        // Exact conservative projected art rectangles from the existing
+        // scenery/farm painters; tree exclusion circles are deliberately
+        // larger than these visual/native footprints, not object geometry.
+        if(specialtyOf(i)){let q=specialtySite(i);res.push({x:q.x,y:q.y-1,r:SPECIALTY_MAP.room-1})}
+        {let q=beaconSite(i);res.push({x:q.x,y:q.y-2,r:4})}
+        const farm=(q,scale)=>{if(scale>0)res.push({l:q.x-6.6*scale,r:q.x+6.6*scale,t:q.y-5*scale,b:q.y+5*scale})};
+        for(let q of geographicFieldSites(i))farm(q,farmVisualScale(i,q,farmOffTrack(i,q,q.z),q.z));
+        for(let q of provinceScenery(i)){let k=provinceSceneryScale(i,q);if(!k)continue;
+         if(q.type==='farm'){farm(q,farmVisualScale(i,q,farmOffTrack(i,q,farmSiteScale(i,q,k*2.6)),Math.hypot(22,17)*k/8.4));continue}
+         res.push({l:q.x-22*k,r:q.x+22*k,t:q.y-26*k,b:q.y+8*k});
+        }
+        for(let q of regionalSites(i)){let k=sceneRegionScale(i,q);if(!k)continue;
+         if(q.kind==='field'||q.kind==='pasture'){farm(q,farmVisualScale(i,q,farmOffTrack(i,q,farmSiteScale(i,q,k*2.05)),(q.kind==='field'?24:16)*k/8.4));continue}
+         // These existing vegetation/stone/water stamps fit their drawn
+         // radius11x6; 1.85-scaled orchard and vineyard within 12x8;
+         // rotation +/- .325 covered with a 14x11 rectangle.
+         res.push({l:q.x-14*k,r:q.x+14*k,t:q.y-11*k,b:q.y+11*k});
+        }
+       }
+       for(let a of marketPlaces(i,site,z)){let f=hmStill.sheets['campaign-markets'].pics[a.kind+'-'+a.flip],k=MARKET.wide*z/f[2];market.push({l:a.x-f[4]*k,r:a.x+(f[2]-f[4])*k,t:a.y-f[5]*k,b:a.y+(f[3]-f[5])*k})}
+      }
+      // Only nearby sites can impinge across a province boundary.
+      for(let j=0;j<S.p.length;j++)if(j!==i&&Math.hypot(geom.centers[j].x-site.x,geom.centers[j].y-site.y)<46){let b=castlePicture(j);neigh.push({l:b.x0,r:b.x1,t:b.y0,b:b.y1})}
+     }
+     p.b.splice(0,p.b.length,...saved);mapZoom=5;
+     for(let role of CIVIC_ROLES)for(let side of (narrow?['right','left','frontleft','frontright','rearright']:['right','left','frontleft','frontright','rearleft','rearright']))for(let shift of [-8,-6,-4,-2,0,2,4,6,8]){
+      if(side.endsWith('left')&&side!=='left'&&shift< -2||side.endsWith('right')&&side!=='right'&&shift>2)continue;let a=civicPlanCandidate(i,role,side,sz*kk,site,origin,shift,narrow?'narrow':'full'),clear=civicCandidateSafe(a,[],[],neigh,labels);
+      if(clear===null){reject[a.rejection]=(reject[a.rejection]||0)+1;continue}
+      let safeStates=[];for(let [key,{res,market}] of Object.entries(stateMap))if(civicCandidateSafe(a,res,market,neigh,labels)!==null)safeStates.push(key);
+      if(safeStates.length){delete a.samples;delete a.rejection;delete a.baseClear;roles.push({...a,name,clear,safeStates,terrain:p.terrain,region:regionalLandscape(i)})}else reject[a.rejection]=(reject[a.rejection]||0)+1
+     }
+    }
+   }finally{p.b.splice(0,p.b.length,...saved)}
+   roles.sort((a,b)=>b.safeStates.length-a.safeStates.length||b.clear-a.clear||a.role.localeCompare(b.role)||a.side.localeCompare(b.side));
+   candidateLists.push({i,name,roles});details.push({i,name,potential:roles.length,site:[site.x,site.y],states:Object.keys(stateMap).length,neighbors:neigh.length,reject});
+  }
+  mapZoom=oldZoom;let counts=Object.fromEntries(CIVIC_ROLES.map(r=>[r,0])),plans={};
+  for(let q of candidateLists.sort((a,b)=>a.roles.length-b.roles.length||a.i-b.i)){
+   if(!q.roles.length)continue;
+   // Fixed role+side chosen by geometry and balanced roles across map, never
+   // by present construction orders, buildings, owners, or rank.
+   q.roles.sort((a,b)=>b.safeStates.length-a.safeStates.length||counts[a.role]-counts[b.role]||b.clear-a.clear);
+   let a=q.roles[0];counts[a.role]++;plans[q.i]=a;
+  }return {plans,counts,details,candidates:candidateLists.map(q=>({i:q.i,name:q.name,roles:q.roles})),unchanged:before===JSON.stringify(S)}
+ },!!process.env.CIVIC_NARROW_ONLY);
+ expect(data.unchanged,'isolated planner changed campaign state');expect(data.details.length===54,'expected 54 original castle sites');expect(!problems.length,problems.join(' | '));
+ if(process.env.CIVIC_PLAN_OUT)fs.writeFileSync(process.env.CIVIC_PLAN_OUT,JSON.stringify(data,null,2));
+ console.log('CIVIC PLANS '+JSON.stringify({counts:data.counts,sites:Object.keys(data.plans),detail:data.details.filter(d=>d.potential)}));
+ return data.details.length+' geographic sites audited; '+Object.keys(data.plans).length+' maximum-footprint external anchors';
+ }finally{await ctx.close()}
+});
+
+// Inspect actual native castle alpha, not just geometric clearance. A
+// district whose entire walkway hides behind the keep is a compact site.
+check('civic district external visibility planner',async()=>{
+ const pathIn=process.env.CIVIC_PLAN_ALL;if(!pathIn)return 'offline planner input optional; production plans separately checked';
+ const input=JSON.parse(fs.readFileSync(pathIn,'utf8')),{ctx,page,problems}=await openGame();try{
+ await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
+ const result=await page.evaluate(async input=>{
+  let was=mapZoom,save=JSON.stringify(S),all=[],bad=[];
+  const cache=new Map(),image=async art=>{let key=art.variant+'|'+art.stage;if(cache.has(key))return cache.get(key);for(let i=0;i<250&&!stillSheet(art.variant);i++)await hm.wait(20);let pic=stillPic(art.variant,art.stage);if(!pic)return null;let q={...pic,alpha:pic.cv.getContext('2d').getImageData(0,0,pic.w,pic.h).data};cache.set(key,q);return q};
+  const visible=(im,x,z,h)=>{let q=civicP(x,z,h),X=Math.round(im.ox+q.x*im.ppm),Y=Math.round(im.oy+q.y*im.ppm);return X<0||X>=im.w||Y<0||Y>=im.h||im.alpha[(Y*im.w+X)*4+3]<64};
+  // Only representative styles in the visual ranking; exact all-style maximum
+  // geometry and clearance are separately audited after selecting the site.
+  for(let row of input.candidates){let p=S.p[row.i],ob=p.b.slice(),owner=p.owner,roles=[];
+   for(let a of row.roles){
+    let score=1,weak=0,physical=true,minPixels=Infinity;
+    try{for(let own of [0,3,11]){p.owner=own;for(let L of [1,3,6]){p.b[0]=L;let art=campaignCastleArt(p,row.i),layout=civicCompactData(art),im=await image(art);if(!layout||!im){physical=false;continue}
+      for(let zoom of [6,10]){mapZoom=zoom;for(let level of [1,3,6]){let e=civicExterior(art,layout,p,row.i,a.role,level,a,civicHouse(p),true);if(!e){physical=false;continue}
+       let [l,r,t,b]=e.road,rot=e.side==='right'||e.side==='left',len=rot?r-l:b-t,hit=[0,0,0],n=0,good=true;
+       for(let f=.18;f<len-.10;f+=.25){n++;let x=rot?l+f:(l+r)/2,z=rot?(t+b)/2:t+f;
+        let samples=rot?[[x,t-.20,1.6],[x,b+.20,1.6],[x,z,.085]]:[[l-.20,z,1.6],[r+.20,z,1.6],[x,z,.085]];
+        for(let j=0;j<3;j++)if(visible(im,...samples[j]))hit[j]++;
+        // Exterior-only corridor must never cross real geography. Inside
+        // the unchanged original structural bounds connection is intended.
+        const low=layout.structureBounds[0],high=layout.structureBounds[1];
+        for(let q of samples){let [X,Z]=q;if(X>=low[0]-.2&&X<=high[0]+.2&&Z>=low[2]-.2&&Z<=high[2]+.2)continue;let d=civicP(X,Z),pt={x:e.origin.x+d.x*e.k,y:e.origin.y+d.y*e.k};if(!pointInPoly(pt.x,pt.y,geom.polys[row.i])||Math.min(sceneWaterDistance(row.i,pt),artRoadDistance(row.i,pt),farmRoadDistance(row.i,pt),provinceClearance(pt,geom.polys[row.i]))<.45)good=false}
+       }
+       if(!good){physical=false;continue}
+       let fraction=Math.min(...hit)/Math.max(1,n);score=Math.min(score,fraction);minPixels=Math.min(minPixels,Math.min(...hit)*.25*e.k*baseMapWidth()*zoom/MAPW);if(fraction<.14)weak++;
+      }}
+    }}}finally{p.owner=owner;p.b.splice(0,p.b.length,...ob)}
+    if(physical&&minPixels>=1.40&&score>=.12)roles.push({...a,visibleScore:score,minPixels,weak});
+    else bad.push({i:row.i,role:a.role,side:a.side,shift:a.shift,physical,score,minPixels,weak})
+   }
+   all.push({...row,roles})
+  }
+  mapZoom=was;let plans={},counts=Object.fromEntries(CIVIC_ROLES.map(r=>[r,0]));
+  for(let row of all.sort((a,b)=>a.roles.length-b.roles.length||a.i-b.i)){if(!row.roles.length)continue;row.roles.sort((a,b)=>b.safeStates.length-a.safeStates.length||counts[a.role]-counts[b.role]||b.visibleScore-a.visibleScore||b.clear-a.clear);let a=row.roles[0];plans[row.i]=a;counts[a.role]++}
+  return {plans,counts,bad,all,unchanged:save===JSON.stringify(S)}
+ },input);
+ expect(result.unchanged,'native visibility audit wrote to world');expect(!problems.length,problems.join(' | '));if(process.env.CIVIC_VIS_OUT)fs.writeFileSync(process.env.CIVIC_VIS_OUT,JSON.stringify(result,null,2));console.log('CIVIC VISUAL PLANS '+JSON.stringify({counts:result.counts,sites:Object.values(result.plans).map(p=>[p.name,p.role,p.side,p.safeStates.length,p.visibleScore,p.minPixels]),rejected:result.bad.length}));
+ return Object.keys(result.plans).length+' actual native-visible fixed corridor candidates';
+ }finally{await ctx.close()}
+});
+
+check('civic district native preview',async()=>{
+ const {ctx,page,problems}=await openGame(undefined,{mobile:true});try{
+ await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
+ const off=page.getByText('Turn off advisor',{exact:true});if(await off.count())await off.first().click();
+ const fixtures=await page.evaluate(()=>{let result=[],used=new Set(),rows=Object.values(hmExpandedDistrictPlans.plans);for(let [j,r] of CIVIC_ROLES.entries()){let row=rows.filter(q=>q.roles[r]&&!used.has(q.i)).sort((a,b)=>(b.roles[r].visible||0)-(a.roles[r].visible||0))[0];if(row){result.push({i:row.i,role:r,plan:row.roles[r],owner:[0,11,3,0][j]});used.add(row.i)}}
+  let i=S.p.findIndex((p,i)=>!isCapital(i)&&p.terrain!=='mountain'&&!hmDistrictPlanData(i));S.p[i].extraCastle=true;result.push({i,role:'all',plan:null,owner:0});return result});
+ expect(fixtures.some(a=>a.plan),'some real external proof fixtures required');const shots=[];
+ for(let [n,a] of fixtures.entries())for(let zoom of [6,10])for(let level of (a.plan?[0,3,6]:[0,1,2,3,6])){
+  let q=await page.evaluate(async({a,zoom,level,n})=>{let p=S.p[a.i];p.owner=a.owner;p.b[0]=6;let [f,m]=(a.plan?.safeStates?.find(s=>s==='1:1')||a.plan?.safeStates?.find(s=>s==='1:0')||a.plan?.safeStates?.[0]||'1:1').split(':').map(Number);p.b[1]=f;p.b[2]=m;for(let k of [3,4,5,6])p.b[k]=a.role==='all'?level:0;if(a.role!=='all')p.b[3+CIVIC_ROLES.indexOf(a.role)]=level;
+   // A controlled native campaign fixture, not the player's saved game.
+   S.armies=S.armies.filter(v=>v.loc!==a.i||v.owner===p.owner);
+   setZoom(zoom);closePanel();selectedArmy=null;sel=a.i;let site=drySettlementSite(a.i);scrollMapTo(site.x,site.y-3);
+   let art=campaignCastleArt(p,a.i),h=civicHouse(p),ids=[art.variant,art.variant.replace('castle-campaign-','castle-campaign-civic-'),'castle-campaign-civic-halls-'+h,'castle-campaign-civic-compact-'+h];for(let k=0;k<250&&!ids.every(id=>stillSheet(id));k++)await hm.wait(30);
+   let snap=JSON.stringify(S),cv=document.createElement('canvas');cv.width=340;cv.height=280;let g=cv.getContext('2d');g.translate(160,175);let layout=civicCompactData(art),plan=civicPlans(a.i).find(q=>q.role===a.role),e=level&&plan?civicExterior(art,layout,p,a.i,a.role,level,plan,h,true):null,used=level?civicDrawCastle(g,p,a.i,true,art,null,{w:hmStill.sheets[art.base].pics[art.stage][2],ppm:13}):false;
+   if(level&&!used)throw Error('native civic painter not ready '+p.name+' '+h+' '+a.role);
+   mapFrameCache=null;woodlandLayoutCache.clear();scatteredTreeArtCache.clear();draw();let rr=c.getBoundingClientRect();return {name:p.name,house:h,role:a.role,level,zoom,mode:plan?.variant||'courtyard',side:plan?.side,anchor:plan?.anchor,geometry:!!e,civic:used,unchanged:snap===JSON.stringify(S),center:{x:rr.left+site.x*rr.width/MAPW,y:rr.top+site.y*rr.height/MAPH}}
+   },{a,zoom,level,n});await page.waitForTimeout(400);expect(q.unchanged&&(!level||q.civic&&(!a.plan||q.geometry)),'wrong native civic state '+JSON.stringify(q));shots.push(q);await saveShot(page,'civic-preview-'+n+'-'+zoom+'-'+level+'.png',problems)
+ }
+ console.log('CIVIC PREVIEW '+JSON.stringify(shots));if(process.env.CIVIC_SHOTS_OUT)fs.writeFileSync(process.env.CIVIC_SHOTS_OUT,JSON.stringify(shots,null,2));expect(!problems.length,problems.join(' | '));return shots.length+' actual same-camera 430x900 DPR2 campaign states';
+ }finally{await ctx.close()}
+});
+
+check('evolving civic building orders and startup art', async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+  const problems = [], page = await ctx.newPage();
+  const listen = p => { p.on('pageerror', e => problems.push(e.message)); p.on('dialog', d => { problems.push('native dialog ' + d.type()); d.dismiss() }); };
+  const ready = async p => { await p.goto(URL_BASE, { waitUntil: 'load', timeout: 180000 }); await p.waitForFunction(() => !startupOverview && !!mapFrameCache?.canvas, null, { timeout: 180000 }); };
+  const snapshot = async p => {
+    // Copy the three actual current buffers atomically, before hashing asynchronously.
+    // A still-art image may finish decoding and invalidate mapFrameCache between JS turns.
+    for(let deadline=Date.now()+90000;Date.now()<deadline;){
+      const shot=await p.evaluate(async () => {
+        let layers=[landUnder?.canvas,landOver?.canvas,mapFrameCache?.canvas];
+        if(startupOverview||mapZoom!==1||layers.some(cv=>!cv))return null;
+        let state={turn:S.turn,zoom:mapZoom,hit:overviewLandHit};
+        let pixels=layers.map(cv=>cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data);
+        let hashes=await Promise.all(pixels.map(async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('')));
+        return {...state,under:hashes[0],over:hashes[1],map:hashes[2]};
+      });
+      if(shot)return shot;
+      await new Promise(resolve=>setTimeout(resolve,100));
+    }
+    throw Error('actual detailed overview layers were unavailable for exact pixel comparison');
+  };
+  let fresh;
+  try {
+    await ctx.addInitScript(() => { localStorage.setItem('metal-advisor-v1', JSON.stringify({on:false,skipped:true})); });
+    listen(page); await ready(page); await page.evaluate(HELPERS);
+    await page.waitForFunction(() => overviewLandSaved, null, { timeout: 90000 });
+    const fixture=await page.evaluate(()=>{let i=playerCapital(),p=S.p[i];p.b=[6,1,1,0,0,0,0,0];p.jobs=[];p.training=[];S.gold=1e6;sel=i;selectedArmy=null;save();mapFrameCache=null;draw();return {i,turn:S.turn,name:p.name}});
+    for(let z=0;z<6;z++)await page.locator('#zoomPlus').tap();
+    await page.waitForFunction(()=>mapZoom>=4.5&&!gesture,null,{timeout:60000});
+    for(let L=1;L<=3;L++){
+      await page.evaluate(i=>{sel=i;openPanel('Settlement')},fixture.i);
+      let b=page.locator('.provinceBuildings .buildAction[onclick="build(4)"]');await b.scrollIntoViewIfNeeded();expect(await b.isEnabled(),'actual armory build button disabled');await b.tap();
+      const pending=await page.evaluate(i=>({level:S.p[i].b[4],queued:S.p[i].jobs.find(q=>q.i===4)?.left,visual:civicLevel(S.p[i],'armory'),sig:overviewLandSignature()}),fixture.i);
+      expect(pending.level===L-1&&pending.visual===L-1&&pending.queued>0,'pending work appeared complete');
+      await page.evaluate(()=>closePanel());
+      for(let season=0;season<pending.queued;season++){
+        let turn=await page.evaluate(()=>S.turn);
+        for(let tries=0;tries<4&&await page.evaluate(t=>S.turn===t,turn);tries++){
+          if(await page.locator('#warCouncil[open] .warActions button').count())await page.locator('#warCouncil[open] .warActions button').first().tap();
+          else if(await page.locator('#defensePrompt[open] button').count())await page.locator('#defensePrompt[open] button').filter({hasText:'Auto-resolve'}).tap();
+          else await page.getByRole('button',{name:'End season'}).tap();
+        }
+        await page.waitForFunction(t=>S.turn===t+1,turn,{timeout:90000});
+        if(await page.locator('#seasonReport[open] button').count())await page.locator('#seasonReport[open] button').tap();
+      }
+      const completed=await page.evaluate(async i=>{let p=S.p[i];sel=i;closePanel();let site=drySettlementSite(i);scrollMapTo(site.x,site.y-3);let art=campaignCastleArt(p,i),h=civicHouse(p),ids=[art.variant,art.variant.replace('castle-campaign-','castle-campaign-civic-'),'castle-campaign-civic-halls-'+h,'castle-campaign-civic-compact-'+h];for(let k=0;k<250&&!ids.every(id=>stillSheet(id));k++)await hm.wait(25);let snap=JSON.stringify(S),cv=document.createElement('canvas');cv.width=220;cv.height=200;let g=cv.getContext('2d');g.translate(110,130);let visual=civicDrawCastle(g,p,i,true,art,null,{w:hmStill.sheets[art.base].pics[art.stage][2],ppm:13});draw();return {level:p.b[4],actualNative:visual,sig:overviewLandSignature(),turn:S.turn,unchanged:snap===JSON.stringify(S)}},fixture.i);
+      expect(completed.level===L&&completed.actualNative&&completed.unchanged&&pending.sig!==completed.sig,'actual season completion did not advance native art or cache signature '+JSON.stringify(completed));
+      await saveShot(page,'civic-build-completed-'+L+'.png',problems);
+    }
+    const finalTurn=await page.evaluate(()=>S.turn);
+    const warmStart = Date.now();
+    const zoomed = await page.evaluate(()=>({turn:S.turn,zoom:mapZoom,x:mapwrap.scrollLeft,y:mapwrap.scrollTop,signature:overviewLandSignature()}));
+    expect(zoomed.zoom>=4.5,'season was not played zoomed in');
+    // Playwright versions can treat a Promise returned by waitForFunction as truthy;
+    // explicitly await each async disk lookup until the exact new record is committed.
+    let committed=false;
+    for(let deadline=Date.now()+120000;Date.now()<deadline;){
+      committed=await page.evaluate(async sig=>{let r=await overviewLandRecord(sig);return overviewLandSaved&&!overviewLandBusy&&overviewLandSignature()===sig&&!!r},zoomed.signature);
+      if(committed)break;
+      await new Promise(resolve=>setTimeout(resolve,250));
+    }
+    expect(committed,'zoomed season never committed its exact overview art record');
+    const warmed = await page.evaluate(async()=>{let row=await overviewLandGet(await overviewLandOpen());return {zoom:mapZoom,x:mapwrap.scrollLeft,y:mapwrap.scrollTop,bytes:row.under.size+row.over.size,key:row.key,expectedKey:await overviewLandKey(overviewLandSignature()),signature:overviewLandSignature(),save:{...localStorage}}});
+    expect(warmed.zoom===zoomed.zoom&&warmed.x===zoomed.x&&warmed.y===zoomed.y,'warming changed viewport');
+    expect(warmed.bytes<=10*1024*1024,'overview cache is too large');
+    expect(warmed.key===warmed.expectedKey&&warmed.signature===zoomed.signature,'stored picture was not the actual current-season signature');
+    const warmMs=Date.now()-warmStart,save = warmed.save; await page.close();
+    const reopened = await ctx.newPage(); listen(reopened); const openStart=Date.now();await ready(reopened);const openMs=Date.now()-openStart;
+    const got = await snapshot(reopened);
+    const reopenedKey=await reopened.evaluate(()=>overviewLandKey(overviewLandSignature()));
+    expect(reopenedKey===warmed.key,'current-season key changed unexpectedly on reopening');
+    if(!got.hit){let debug=await reopened.evaluate(async()=>({signature:overviewLandSignature(),key:await overviewLandKey(overviewLandSignature()),rowKey:(await overviewLandGet(await overviewLandOpen()))?.key}));let a=JSON.parse(warmed.signature),b=JSON.parse(debug.signature),changed=a.map((v,i)=>JSON.stringify(v)===JSON.stringify(b[i])?null:i).filter(v=>v!=null);console.log('startup cache diagnostic: '+JSON.stringify({got,changed,stored:warmed.key,expected:debug.key,row:debug.rowKey,openMs,warmMs}));}
+    expect(got.turn===finalTurn&&got.zoom===1&&got.hit&&(await reopened.evaluate(i=>S.p[i].b[4],fixture.i))===3,'reopened page missed the current-season overview disk cache');
+    await saveShot(reopened,'civic-built-startup-reopen.png',problems);
+    // New context, same actual campaign save, no disk art: independently repaint the static picture.
+    fresh = await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+    await fresh.addInitScript(items=>{for(const [k,v] of Object.entries(items))localStorage.setItem(k,v)}, save);
+    const clean = await fresh.newPage(); listen(clean);const freshStart=Date.now();await ready(clean);const freshMs=Date.now()-freshStart;
+    const expected = await snapshot(clean);
+    expect(expected.turn===got.turn&&!expected.hit&&got.under===expected.under&&got.over===expected.over&&got.map===expected.map,'cached current-season static pixels differ from fresh');
+    await saveShot(clean,'civic-built-startup-fresh.png',problems);
+    expect(!problems.length,problems.join(' | '));
+    console.log('startup cache verification: '+JSON.stringify({turn:got.turn,zoom:zoomed.zoom,warmMs,openMs,freshMs,bytes:warmed.bytes,under:got.under,over:got.over,map:got.map}));
+    return '3 paid real construction tiers; played season '+got.turn+' at '+Math.round(zoomed.zoom*100)+'%, warmed in '+warmMs+' ms, reopened in '+openMs+' ms vs '+freshMs+' ms fresh (three pixel hashes equal, '+warmed.bytes+' bytes)';
+  } finally { await fresh?.close(); await ctx.close() }
+});
+
+check('civic external art source fingerprints',async()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),files=['assets/battle3d/civic-compact-layouts.js','assets/battle3d/civic-compact-assignment.js','assets/campaign3d/civic-district-data.js','assets/campaign3d/civic-district-map.js'];let box={};vm.runInNewContext(fs.readFileSync(path.join(root,'assets/battle3d/still/index.js'),'utf8'),box);let h=createHash('sha256').update(box.hmStill.v);
+ for(let f of files){let d=createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest();h.update(d);expect(html.includes(f+'?sha256='+d.toString('hex')+'" integrity="sha256-'+d.toString('base64')+'"'),'civic external helper fingerprint mismatch '+f)}
+ expect(html.includes('const CIVIC_ART_FINGERPRINT="'+h.digest('hex')+'"'),'inline startup fingerprint lacks civic source/assets');
+ for(let [name,key] of [['world-geometry','WORLD_EXPANSION_FINGERPRINT'],['expanded-district-layout','DISTRICT_REFLOW_FINGERPRINT'],['expanded-district-plans','EXPANDED_DISTRICT_PLAN_FINGERPRINT']]){let f='assets/campaign3d/'+name+'.js',d=createHash('sha256').update(fs.readFileSync(path.join(root,f))).digest();expect(html.includes(f+'?sha256='+d.toString('hex')+'" integrity="sha256-'+d.toString('base64')+'"')&&html.includes('const '+key+'="'+d.toString('hex')+'"'),'expanded world source fingerprint mismatch '+f)}expect(Buffer.byteLength(html)<3e6,'inline game size guard');return files.length+' exact content-addressed helpers + every native still-art registry byte fingerprinted';
+});
+check('civic district starting houses and native style map',async()=>{
+ const {ctx,page,problems}=await openGame(undefined,{mobile:true});try{
+ const counts=await page.evaluate(async()=>{
+  let out=[];for(let h of PLAYABLE_HOUSES){await hm.newCampaign(h.id??h);clearInterval(worldTimer);startupOverview=false;setZoom(6);let sites=S.p.map((p,i)=>({p,i})).filter(v=>isCapital(v.i)),active=sites.filter(v=>CIVIC_ROLES.some(r=>civicLevel(v.p,r)>0)),ext=active.filter(v=>{return civicPlans(v.i,v.p).some(a=>civicLevel(v.p,a.role)>0)});out.push({player:S.playerHouse,sites:sites.length,active:active.length,external:ext.length,compact:active.length-ext.length})}
+  await hm.newCampaign(0);clearInterval(worldTimer);startupOverview=false;return out
+ });
+ console.log('CIVIC STARTS '+JSON.stringify(counts));expect(counts.every(q=>q.sites===54),'new campaign castle count changed');
+ const off=page.getByText('Turn off advisor',{exact:true});if(await off.count())await off.first().click();
+ let shots=[];
+ for(let owner of await page.evaluate(()=>Array.from({length:NEUTRAL+1},(_,j)=>j))){
+  const info=await page.evaluate(async owner=>{let i=S.p.findIndex((p,i)=>p.owner===owner&&isHouseCapital(i));if(i<0)i=S.p.findIndex((p,i)=>isCapital(i)&&!isHouseCapital(i)&&p.owner===owner&&!hmCivicData.plans[i]);if(i<0)i=S.p.findIndex((p,i)=>isCapital(i)&&!isHouseCapital(i)&&!hmCivicData.plans[i]);let p=S.p[i];p.owner=owner;p.b[0]=6;p.b[1]=1;p.b[2]=3;for(let k of [3,4,5,6])p.b[k]=6;setZoom(10);closePanel();selectedArmy=null;sel=i;let q=drySettlementSite(i);scrollMapTo(q.x,q.y-3);
+   let art=campaignCastleArt(p,i),h=civicHouse(p),ids=[art.variant,art.variant.replace('castle-campaign-','castle-campaign-civic-'),'castle-campaign-civic-halls-'+h,'castle-campaign-civic-compact-'+h];for(let k=0;k<300&&!ids.every(id=>stillSheet(id));k++)await hm.wait(25);
+   let state=JSON.stringify(S),cv=document.createElement('canvas');cv.width=280;cv.height=260;let g=cv.getContext('2d');g.translate(140,170);let used=civicDrawCastle(g,p,i,true,art,null,{w:hmStill.sheets[art.base].pics[art.stage][2],ppm:13});if(!used)throw Error('actual compact art not loaded '+h);
+   let rr=c.getBoundingClientRect();mapFrameCache=null;globalThis.hmCaptureCivicProof={};draw();let roles=globalThis.hmCaptureCivicProof[i]||[];return {house:h,name:p.name,owner,used,roles,unchanged:state===JSON.stringify(S),center:{x:rr.left+q.x*rr.width/MAPW,y:rr.top+q.y*rr.height/MAPH}}
+  },owner);expect(info.used&&info.unchanged&&info.roles.length===4,'house art not pure or missing full native role '+JSON.stringify(info));shots.push(info);await page.waitForTimeout(350);await saveShot(page,'civic-house-style-'+info.house+'.png',problems);
+ }
+ expect(new Set(shots.map(a=>a.house)).size===16,'all houses incl free should render');if(process.env.CIVIC_HOUSE_SHOTS)fs.writeFileSync(process.env.CIVIC_HOUSE_SHOTS,JSON.stringify({counts,shots},null,2));expect(!problems.length,problems.join(' | '));return 'all '+counts.length+' playable starts audited, all 16 style castle districts actually drawn at 1000%';
+ }finally{await ctx.close()}
+});
+
+check('civic native source and compact coverage',async()=>{
+ const dir=path.join(root,'assets'),scope={},paths=['battle3d/still/index.js','battle3d/civic-compact-layouts.js','battle3d/civic-compact-assignment.js','campaign3d/civic-district-data.js'];
+ for(let f of paths)vm.runInNewContext(fs.readFileSync(path.join(dir,f),'utf8'),scope);
+ let {hmStill,hmCivicCompact,hmCivicAssignment,hmCivicData}=scope,bad=[],q=(ok,m)=>{if(!ok&&bad.length<40)bad.push(m)},roles=['barracks','armory','stables','magetower'],stages=0,cells=0,bytes=0,peak=0;
+ for(let [variant,ss] of Object.entries(hmCivicCompact.layouts))for(let [stage,l] of Object.entries(ss)){
+  let a=hmCivicAssignment.layouts[variant]?.[stage],id=variant.replace('castle-campaign-','castle-campaign-civic-'),sheet=hmStill.sheets[id];stages++;
+  q(sheet&&sheet.pics[stage+'-base']&&l.slots.every((s,j)=>sheet.pics[stage+'-slot-'+j])&&l.cells.every(c=>sheet.pics[c.view]),'missing native layers '+variant+'/'+stage);q(a?.length===4&&new Set(a.map(v=>v.role)).size===4,'missing four functional assignments '+variant+'/'+stage);if(!a)continue;
+  let home=variant.split('-')[3];for(let v of a){let c=l.cells[v.cell],models=Object.values((v.source==='compact'?hmCivicData.compactHall:hmCivicData.hall)[home][v.role]),w=Math.max(...models.map(b=>v.facing?b.length:b.width)),d=Math.max(...models.map(b=>v.facing?b.width:b.length)),h=Math.max(...models.map(b=>b.height));cells++;
+   q(v.yScale===v.scale&&v.scale*w<=c.box[2]-c.box[0]+.001&&v.scale*d<=c.box[3]-c.box[1]+.001&&v.scale*h<=c.height+.001,'native model not uniform exact cell fit '+variant+'/'+stage+'/'+v.role);
+   let donor=hmStill.sheets['castle-campaign-civic-'+(v.source==='compact'?'compact':'halls')+'-'+home];for(let k=1;k<=6;k++)q(!!donor?.pics[v.role+'-'+k+'-'+v.facing],'native tier missing '+home+'/'+v.role+'/'+k)
+  }
+ }
+ q(stages===114&&cells===456,'expected 114 stages and 456 native cells');
+ for(let [id,j] of Object.entries(hmStill.sheets))if(id.startsWith('castle-campaign-civic-')){peak=Math.max(peak,j.w*j.h*8);for(let x of ['.webp','-mask.webp','.json'])bytes+=fs.statSync(path.join(dir,'battle3d/still',id+x)).size;}
+ q(peak<6e6&&bytes<12e6,'new native atlas budget exceeded');q(Object.keys(hmCivicData.hall).length===16&&Object.keys(hmCivicData.compactHall).length===16,'all native house styles missing');
+ expect(!bad.length,bad.join(' | '));return stages+' native variants/stages, '+cells+' real cells, 16 styles x4 roles x6 tiers, '+(bytes/1e6).toFixed(2)+'MB stamps; largest decoded '+(peak/1e6).toFixed(2)+'MB';
+});
+
+check('civic district fixed-anchor candidate audit',async()=>{
+ const inputPath=process.env.CIVIC_VIS_INPUT;if(!inputPath)return 'offline candidate audit optional; fixed plans separately checked';
+ const input=JSON.parse(fs.readFileSync(inputPath,'utf8')),{ctx,page,problems}=await openGame();try{
+ await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
+ const out=await page.evaluate(input=>{
+  let old=mapZoom,state=JSON.stringify(S),valid=[],invalid=[];
+  for(let row of input.all){if(!row.roles.length)continue;let p=S.p[row.i],ob=p.b.slice(),owner=p.owner,choices=[];
+   for(let role of CIVIC_ROLES){let pool=row.roles.filter(a=>a.role===role).sort((a,b)=>b.safeStates.length-a.safeStates.length||((a.variant||'full')==='full'?-1:1)-((b.variant||'full')==='full'?-1:1)||b.visibleScore-a.visibleScore);
+    for(let plan of pool.slice(0,4)){
+     let ok=true,err=null,num=0;
+     outer:for(let h=0;h<=NEUTRAL;h++){if(h>CASTLE_STILL.length&&h!==NEUTRAL)continue;p.owner=h;for(let castle of [1,3,6]){p.b[0]=castle;let art=campaignCastleArt(p,row.i),layout=civicCompactData(art);if(!layout){ok=false;err='missing layout';break outer}
+      for(let zoom of [4.5,5,6,8,10,14,20,32]){mapZoom=zoom;for(let level=1;level<=6;level++){
+       let e=civicExterior(art,layout,p,row.i,plan.role,level,plan,civicHouse(p),true);num++;if(!e){ok=false;err={h,castle,zoom,level,error:'no physical corridor'};break outer}
+       let hall=civicBox(e.hall,e.k,e.origin),max=plan.parts[0].ground;
+       if(hall.l<max.l-.08||hall.r>max.r+.08||hall.t<max.t-.08||hall.b>max.b+.08){ok=false;err={h,castle,zoom,level,error:'hall exceeds maximum'};break outer}
+       let [L,R,T,B]=e.road,low=layout.structureBounds[0],high=layout.structureBounds[1],rot=e.side==='left'||e.side==='right',road=rot?[L,R,T-.425,B+.425]:[L-.425,R+.425,T,B],pts=[];
+       for(let x=road[0];x<=road[1]+.001;x+=.65)for(let z=road[2];z<=road[3]+.001;z+=.65)pts.push([x,z]);for(let x of [road[0],road[1]])for(let z of [road[2],road[3]])pts.push([x,z]);
+       for(let [x,z] of pts){if(x>=low[0]-.2&&x<=high[0]+.2&&z>=low[2]-.2&&z<=high[2]+.2)continue;let d=civicP(x,z),pt={x:e.origin.x+d.x*e.k,y:e.origin.y+d.y*e.k};if(!pointInPoly(pt.x,pt.y,geom.polys[row.i])||Math.min(sceneWaterDistance(row.i,pt),artRoadDistance(row.i,pt),farmRoadDistance(row.i,pt),provinceClearance(pt,geom.polys[row.i]))<.40){ok=false;err={h,castle,zoom,level,error:'real geography',pt};break outer}}
+      }}
+     }}
+     if(ok){choices.push({...plan,verifiedInstances:num});break}else invalid.push({i:row.i,role,side:plan.side,variant:plan.variant||'full',shift:plan.shift,err,num});
+    }
+   }
+   p.owner=owner;p.b.splice(0,p.b.length,...ob);valid.push({...row,roles:choices});
+  }
+  mapZoom=old;let plans={},counts=Object.fromEntries(CIVIC_ROLES.map(r=>[r,0]));
+  for(let row of valid.sort((a,b)=>a.roles.length-b.roles.length||a.i-b.i)){if(!row.roles.length)continue;let best=Math.max(...row.roles.map(p=>p.safeStates.length)),a=row.roles.filter(p=>p.safeStates.length===best),full=a.filter(p=>(p.variant||'full')==='full');if(full.length)a=full;a.sort((a,b)=>counts[a.role]-counts[b.role]||b.visibleScore-a.visibleScore||b.clear-a.clear);let p=a[0];p.variant=p.variant||'full';plans[row.i]=p;counts[p.role]++}
+  // Ensure all four different external functions are represented if any
+  // safe alternatives permit it, retaining a full-size option where possible.
+  for(let role of CIVIC_ROLES)if(!counts[role]){let alternatives=valid.flatMap(row=>row.roles.filter(a=>a.role===role&&plans[row.i]&&counts[plans[row.i].role]>1).map(a=>({row,a})));alternatives.sort((a,b)=>b.a.safeStates.length-a.a.safeStates.length||((a.a.variant||'full')==='full'?-1:1)-((b.a.variant||'full')==='full'?-1:1)||b.a.visibleScore-a.a.visibleScore);if(alternatives.length){let {row,a}=alternatives[0];counts[plans[row.i].role]--;counts[role]++;a.variant=a.variant||'full';plans[row.i]=a;}}
+  return {plans,counts,valid,invalid,unchanged:state===JSON.stringify(S)}
+ },input);
+ expect(out.unchanged&&!problems.length,'candidate check mutated state or page errors '+problems.join(' | '));if(process.env.CIVIC_PHYSICAL_OUT)fs.writeFileSync(process.env.CIVIC_PHYSICAL_OUT,JSON.stringify(out,null,2));
+ console.log('CIVIC FIXED ANCHORS '+JSON.stringify({counts:out.counts,plans:Object.values(out.plans).map(a=>[a.name,a.role,a.variant,a.side,a.safeStates.length,a.verifiedInstances]),rejected:out.invalid.length}));return Object.keys(out.plans).length+' all-house/all-level/all-zoom native physically verified visible anchors';
+ }finally{await ctx.close()}
+});
+check('civic district all-site geometry and capture',async()=>{
+ const {verifyExpandedCivicGeometry}=await import('./expanded-civic-geometry.mjs'),{ctx,page,problems}=await openGame(undefined,{mobile:true});try{
+ await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
+ const data=await page.evaluate(verifyExpandedCivicGeometry);
+ if(process.env.CIVIC_GEOMETRY_OUT)fs.writeFileSync(process.env.CIVIC_GEOMETRY_OUT,JSON.stringify(data,null,2));
+ expect(data.unchanged&&data.rowCount===54&&data.counts.sites===54&&data.counts.roles===216&&data.counts.geometry===497664&&data.counts.pairs===124416,'expanded native geometry did not cover every owner/stage/level/zoom: '+JSON.stringify(data.counts));expect(!data.errors.length&&data.reflow.failures.length===0,JSON.stringify({errors:data.errors,reflow:data.reflow}).slice(0,3500));expect(!problems.length,problems.join(' | '));
+ const capture=await page.evaluate(async()=>{
+  let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),row=Object.values(hmExpandedDistrictPlans.plans).find(q=>q.i!==playerCapital()&&S.p[q.i].owner===NEUTRAL&&neighbors(q.i).length),i=row?.i,p=S.p[i];if(i==null)return {ok:false};p.owner=NEUTRAL;
+  let from=neighbors(i).find(j=>moveCost(j,i,a)<99);if(from==null)return {ok:false};p.b[0]=3;for(let k of [3,4,5,6])p.b[k]=3;p.b[1]=1;p.b[2]=1;p.jobs=[];p.training=[];S.p[from].owner=0;a.loc=from;a.mp=9;a.supply=100;a.morale=100;S.armies=S.armies.filter(v=>v.id===a.id||v.loc!==i);hm.fixtureRoster(a,[3000,3000,3000,0,0,3000,0]);selectedArmy=a.id;sel=from;
+  let before=civicPlans(i,p).map(q=>[q.role,q.anchor]),old=civicHouse(p),win=moveArmy(i),after=civicPlans(i,p).map(q=>[q.role,q.anchor]);closePanel();sel=i;selectedArmy=null;return {ok:win&&p.owner===0,old,now:civicHouse(p),ranks:CIVIC_ROLES.map(r=>civicLevel(p,r)),before,after}
+ });expect(capture.ok&&capture.old==='free'&&capture.now==='metal'&&capture.ranks.every(v=>v>0)&&capture.before.length===4&&JSON.stringify(capture.before)===JSON.stringify(capture.after),'real capture changed four civic anchors/state '+JSON.stringify(capture));return data.counts.geometry+' actual all-style/native tier/zoom instances, '+data.counts.pairs+' exact swept-hull role comparisons, '+data.counts.geo+' ground samples, 54x4 full districts, true capture retains all anchors';
+ }finally{await ctx.close()}
+});
+check('expanded civic estate and existing territorial tower',async()=>{
+ const {ctx,page,problems}=await openGame(undefined,{mobile:true});try{
+ const setup=await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);let i=playerCapital(),p=S.p[i];for(let k=0;k<=6;k++)p.b[k]=6;S.gold=1e6;sel=i;selectedArmy=null;march=false;document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();openPanel('Settlement');let q=towerQuote(i,'build',0);return {i,price:q.price,blocked:q.blocked,gold:S.gold,sig:overviewLandSignature()}});
+ expect(!setup.blocked,'existing tower build unavailable');let b=page.locator('.towerNetworkPanel button').filter({hasText:'Build tower'}).first();await b.scrollIntoViewIfNeeded();expect(await b.isEnabled(),'actual existing tower button disabled');await b.tap();
+ let r=await page.evaluate(async setup=>{let i=setup.i,q=towerAt(i),bad=[];if(!q||q.i!==i||S.gold!==setup.gold-setup.price||!q.job)bad.push('actual tower build did not spend or queue unchanged');towerSeason();for(let L=2;L<=4;L++){let quote=towerQuote(i,'upgrade',0),gold=S.gold;if(quote.blocked||!towerStart(i,'upgrade',0)){bad.push('tower upgrade unavailable '+L);break}if(S.gold!==gold-quote.price)bad.push('tower price changed');for(let k=0;k<quote.left;k++)towerSeason()}
+  q=towerAt(i);if(q?.level!==4||!towerOperational(q))bad.push('max tower no longer operational');let before=JSON.stringify(S),factor=towerAutoFactor(i),movement=neighbors(i).map(j=>moveCost(i,j,null)),anchor=towerMapPoint(i,.25);
+  closePanel();selectedArmy=null;march=false;sel=i;setZoom(6);scrollMapTo(drySettlementSite(i).x,drySettlementSite(i).y-3);let p=S.p[i],art=campaignCastleArt(p,i),h=civicHouse(p),ids=[art.variant,art.variant.replace('castle-campaign-','castle-campaign-civic-'),'castle-campaign-civic-halls-'+h,'castle-campaign-civic-compact-'+h];for(let k=0;k<300&&!ids.every(id=>stillSheet(id));k++)await hm.wait(25);
+  let seen=0,old=drawRegionalTower;drawRegionalTower=q=>{if(q.i===i)seen++;return old(q)};globalThis.hmCaptureCivicProof={};try{draw();setZoom(10);scrollMapTo(drySettlementSite(i).x,drySettlementSite(i).y-3);draw()}finally{drawRegionalTower=old}
+  let at=towerMapPoint(i,.18),roles=globalThis.hmCaptureCivicProof[i]||[];scrollMapTo(at.x,at.y);await hm.wait(100);let r=c.getBoundingClientRect(),x=r.left+at.x*r.width/MAPW,y=r.top+at.y*r.height/MAPH;mapTap(x,y);if(sel!==i)bad.push('actual tower point no longer maps to its province');if(!seen||roles.length!==4||JSON.stringify(at)!==JSON.stringify(anchor)||!pointInPoly(at.x,at.y,geom.polys[i])||hmDistrictParts(i).some(b=>civicOverlap({l:at.x-3.6,r:at.x+3.6,t:at.y-12,b:at.y+3},b,.75)))bad.push('tower or four exterior roles absent/overlap');if(JSON.stringify(S)!==before||towerAutoFactor(i)!==factor||JSON.stringify(neighbors(i).map(j=>moveCost(i,j,null)))!==JSON.stringify(movement))bad.push('rendering/click changed tower defense, moves or state');return {bad,seen,roles:roles.length,level:q.level,anchor,cacheChanged:setup.sig!==overviewLandSignature()};
+ },setup);expect(!r.bad.length&&r.cacheChanged&&!problems.length,JSON.stringify({r,problems}));await saveShot(page,'expanded-civic-full-estate-regional-tower.png',problems);return 'actual paid Build tower, level4 upkeep/defense/MP unchanged, four full halls remain, actual map hit and cache invalidation';
+ }finally{await ctx.close()}
+});
+check('civic district all-site actual native visibility',async()=>{
+ const {verifyExpandedCivicVisibility}=await import('./expanded-civic-geometry.mjs'),{ctx,page,problems}=await openGame(undefined,{mobile:true});try{
+ await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
+ const r=await page.evaluate(verifyExpandedCivicVisibility);if(process.env.CIVIC_VISIBILITY_OUT)fs.writeFileSync(process.env.CIVIC_VISIBILITY_OUT,JSON.stringify(r,null,2));
+ expect(r.unchanged&&r.results.length===432,'not all 216 native halls drawn at both 600%/1000%');expect(!r.errors.length,JSON.stringify(r.errors).slice(0,3500));expect(!problems.length,problems.join(' | '));return '432 actual native hall alpha comparisons, minimum visible fraction '+Math.min(...r.results.map(q=>q.fraction)).toFixed(3);
+ }finally{await ctx.close()}
+});
 check('campaign castle courtyard layouts', async()=>{
   const dir=path.join(root,'assets/battle3d/still'),modelDir=path.join(root,'assets/battle3d/models/castles'),box={},bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
   vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);
@@ -6011,7 +6371,7 @@ check('campaign walks follow the roads', async () => {
       q(a.loc===t,'the army does not arrive at once in the rules');q(Math.abs(before-a.mp-path.reduce((v,j,k)=>v+moveCost(k?path[k-1]:chain[0],j),0))<.01,'the walk changed what the march costs');
       // Every point on the way lies on a painted road, apart from the few steps from and to his camp.
       let roads=mergedRoadGeometry().segments.flatMap(s=>s.pts.slice(1).map((p,k)=>[s.pts[k],p])),off=(p)=>Math.min(...roads.map(([u,v])=>{let dx=v.x-u.x,dy=v.y-u.y,L=dx*dx+dy*dy||1,k=Math.max(0,Math.min(1,((p.x-u.x)*dx+(p.y-u.y)*dy)/L));return Math.hypot(p.x-u.x-dx*k,p.y-u.y-dy*k)}));
-      let full=roadJourney(geom.centers[chain[0]],geom.centers[t],chain),worst=Math.max(...full.map(off));q(full.length>12&&worst<.6,'the walk leaves the road by '+worst.toFixed(1)+' (of '+full.length+' points)');
+      let full=roadJourney(hmRoadTownPoint(chain[0]),hmRoadTownPoint(t),chain),worst=Math.max(...full.map(off));q(full.length>12&&worst<.6,'the walk leaves the road by '+worst.toFixed(1)+' (of '+full.length+' points)');
       let pace=roadPace(m.points);q(pace.ms>=ROAD_WALK.min&&pace.ms<=ROAD_WALK.max&&pace.ms>=Math.min(ROAD_WALK.max,pace.total*18),'the walk is too fast: '+Math.round(pace.ms)+' ms for '+pace.total.toFixed(0));
       let at=[{x:m.x,y:m.y}];await hm.wait(400);at.push({x:marchAnimation?.x,y:marchAnimation?.y});q(marchAnimation&&Math.hypot(at[1].x-at[0].x,at[1].y-at[0].y)>1,'the figure does not move');
       for(let k=0;k<80&&marchAnimation;k++)await hm.wait(100);q(!marchAnimation,'the walk never ends');
@@ -6109,7 +6469,7 @@ check('campaign land', async () => {
       for(let z of [1.2,3.2,5,11]){setZoom(z);await hm.wait(150);mapFrameCache=null;draw()}q(RELIEF.bytes<=RELIEF.most+6e6,'the mountain pictures take '+Math.round(RELIEF.bytes/1e6)+' MB');
       // Every pair of land neighbours has a road or a track that runs from one town to the other over their own land.
       let net=mergedRoadGeometry(),tracks=0;for(let a=0;a<S.p.length;a++)for(let b of neighbors(a)){if(b<=a||seaCrossing(a,b))continue;let k=passEdgeKey(a,b),pts=net.routes.get(k)||net.tracks.get(k);if(!pts){if(geom.edges.some(e=>e.owners.includes(a)&&e.owners.includes(b)))q(false,'no way from '+a+' to '+b);continue}if(!net.routes.has(k)){tracks++;q(!roadHas(a,b),'a track counts as a road');}
-        q(Math.hypot(pts[0].x-geom.centers[a].x,pts[0].y-geom.centers[a].y)<.1&&Math.hypot(pts[pts.length-1].x-geom.centers[b].x,pts[pts.length-1].y-geom.centers[b].y)<.1,'the way '+a+' to '+b+' does not join the towns')}
+        q(Math.hypot(pts[0].x-hmRoadTownPoint(a).x,pts[0].y-hmRoadTownPoint(a).y)<.1&&Math.hypot(pts[pts.length-1].x-hmRoadTownPoint(b).x,pts[pts.length-1].y-hmRoadTownPoint(b).y)<.1,'the way '+a+' to '+b+' does not join the towns')}
       q(tracks>50,'only '+tracks+' tracks');for(let l of net.trackLines){let off=l.pts.filter(p=>!pointInPoly(p.x,p.y,geom.polys[l.i])).length;q(off<=Math.max(2,l.pts.length*.12),'a track in '+S.p[l.i].name+' leaves its land ('+off+' of '+l.pts.length+')')}
       // The painted tiles repeat without a seam: the step across the edge is no bigger than any other.
       let seam=cv=>{let g=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,n=cv.width,step=(x0,x1)=>{let t=0;for(let y=0;y<n;y++)t+=Math.abs(g[(y*n+x0)*4+3]-g[(y*n+x1)*4+3]);return t/n};let inner=0;for(let x=8;x<n-8;x+=16)inner=Math.max(inner,step(x,x+1));return step(n-1,0)<=inner*1.6+1};q(swellTile&&seam(swellTile),'the waves show a seam');q(groundRollTile&&seam(groundRollTile),'the ground shows a seam');
@@ -6129,7 +6489,7 @@ check('campaign map lines', async () => {
       await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},onLand=p=>geom.polys.some(poly=>pointInPoly(p.x,p.y,poly));await hm.wait(200);
       for(const [i,j] of seaLinks){let lane=seaLane(i,j),wet=[];for(let k=1;k<lane.length;k++)for(let t=0;t<1;t+=.25)wet.push({x:lane[k-1].x+(lane[k].x-lane[k-1].x)*t,y:lane[k-1].y+(lane[k].y-lane[k-1].y)*t});let A=lane[0],B=lane.at(-1),dry=wet.filter(p=>Math.hypot(p.x-A.x,p.y-A.y)>4&&Math.hypot(p.x-B.x,p.y-B.y)>4&&onLand(p)).length;
         q(lane.length>2,'no sea lane from '+S.p[i].name+' to '+S.p[j].name);q(dry<=wet.length*.04,'the sea lane from '+S.p[i].name+' to '+S.p[j].name+' crosses land ('+dry+' of '+wet.length+')');
-        let leg=roadLeg(j,i),c=geom.centers[j],d=geom.centers[i];q(Math.hypot(leg[0].x-c.x,leg[0].y-c.y)<.1&&Math.hypot(leg.at(-1).x-d.x,leg.at(-1).y-d.y)<.1,'an army crossing to '+S.p[i].name+' does not go from town to town')}
+        let leg=roadLeg(j,i),c=hmRoadTownPoint(j),d=hmRoadTownPoint(i);q(Math.hypot(leg[0].x-c.x,leg[0].y-c.y)<.1&&Math.hypot(leg.at(-1).x-d.x,leg.at(-1).y-d.y)<.1,'an army crossing to '+S.p[i].name+' does not go from town to town')}
       let net=mergedRoadGeometry(),stray=0,all=0;for(const pts of net.routes.values())for(const p of pts){all++;if(!onLand(p))stray++}q(stray<=all*.01,stray+' of '+all+' road points lie in the water');
       let wetRun=0,run=0;for(const r of terrainLandscape().rivers){let shape=riverShape(r);for(const p of shape){run++;if(!onLand(p))wetRun++}if(r.source)q(shape[0].w<=(r.width||2)*.2,'a river starts at full width')}q(wetRun<=run*.05,wetRun+' of '+run+' river points lie in the sea');
       setZoom(6);await hm.wait(100);let homes=S.p.map((p,i)=>i).filter(i=>isCapital(i)&&S.p[i].terrain!=='mountain'),worst=0;for(const i of homes){let o=castleOverSea(drySettlementSite(i));worst=Math.max(worst,o);q(o<.45,S.p[i].name+' stands in the sea ('+o.toFixed(2)+')')}
@@ -6601,16 +6961,16 @@ check('campaign farm diversity',async()=>{
    let sizes0=[],sizes1=[],footprints=[],grown=0,shrunk=0,blocked=0;
    let counts={},companionCounts={},baseCounts={},southern=0,midwest=0,animal=0,fields=0;let saved=JSON.stringify(S);
    for(let {i,a,z,seed,geo,reserve} of slots){
-    let kind=farmKind(i,seed),stamp=farmStamp(i,seed),old=farmOffTrack(i,a,z),size=farmVisualScale(i,a,old,reserve),f=farmFootprint(stamp.pic,size),c=geom.centers[i],v=drySettlementSite(i);counts[kind]=(counts[kind]||0)+1;
+    let kind=farmKind(i,seed),stamp=farmStamp(i,seed),old=farmOffTrack(i,a,z),size=farmVisualScale(i,a,old,reserve),f=farmFootprint(stamp.pic,size),c=geographicCenters[i],v=drySettlementSite(i);counts[kind]=(counts[kind]||0)+1;
     q((old>0)===(size>0),'site visibility changed '+i);if(old>0){let count=stamp.companion?companionCounts:baseCounts;count[kind]=(count[kind]||0)+1;sizes0.push(old);sizes1.push(size);footprints.push({i,x:a.x,y:a.y,old:farmFootprint(stillPic('campaign-farms',farmSeason(i)+'-'+(seed&1)),old).r,now:f.r});if(size>old+1e-7){grown++;let d=farmSiteCache(i).distance.get('t'+a.x+','+a.y)??Infinity;q(size<=reserve+1e-6&&f.r+.5<=d+1e-6,'expanded onto reserved land/track '+i)}else if(size<old-1e-7)shrunk++;else blocked++}
 
-    if(kind==='fallow'&&c.y>=620)southern++;if(kind==='corn'&&c.x<=MAPW*.61&&c.y>=240&&c.y<620)midwest++;
+    if(kind==='fallow'&&c.y>=620)southern++;if(kind==='corn'&&c.x<=710*.61&&c.y>=240&&c.y<620)midwest++;
     q(stamp.pic&&stamp.pic===farmPicture(i,seed),'cached picture mismatch '+kind);
     q(!!stamp.companion===farmCompanion(i,seed),'wrong companion selection '+kind);let shouldLive=stamp.companion?kind!=='garden':['mixed','cattle','goats','corncattle','wheatgoats','gardengoats'].includes(kind);q(!!stamp.life===shouldLive,'crop registered animate '+kind);
     if(shouldLive)animal++;else fields++;
     if(size>0)q(f.r<=8.4*size+.0001&&provinceClearance(a,geom.polys[i])>=f.r+.12&&sceneWaterDistance(i,a)>=f.r+.35&&(geo?artRoadDistance(i,a):farmRoadDistance(i,a))>=f.r+.55&&Math.hypot(a.x-v.x,a.y-v.y)>=f.r+2,'changed occupied footprint '+i);
    }
-   q(slots.length===204&&sizes0.length===190,'original 204 reserved / 190 visible farm sites changed');
+   q(slots.length>=204&&sizes0.length>=190,'expanded map lost original farm capacity: '+slots.length+' reserved / '+sizes0.length+' visible (original 204 / 190)');
    q(categories.every(k=>baseCounts[k]>0&&companionCounts[k]>0),'missing visible original/companion '+JSON.stringify({baseCounts,companionCounts}));
    q(kinds.every(k=>counts[k]>0)&&counts.mixed>0&&southern>0&&midwest>0,'not enough regional diversity '+JSON.stringify(counts)+' south '+southern+' midwest '+midwest);
    let overlaps=0;for(let i=0;i<footprints.length;i++)for(let j=i+1;j<footprints.length;j++){let a=footprints[i],b=footprints[j],d=Math.hypot(a.x-b.x,a.y-b.y);if(a.now+b.now>d+.001){overlaps++;q(a.old+b.old>=a.now+b.now-.001,'new or increased farm overlap '+a.i+'/'+b.i)}}
