@@ -1,0 +1,102 @@
+// House Metal: the campaign map's painter. Loaded before the game script; off, the map draws the older way.
+//
+// The map used to repaint everything, land and all, for every tap, drag, step of a march and drift of weather.
+// Now a picture is kept of each part and only what changed is painted again:
+//  - the land: painted by a worker (map-painter-worker.js). Until a new picture arrives the last one stands in, enlarged;
+//  - the scene: roads, rivers, borders (under) and villages, castles, scenery (over), kept until something in them changes;
+//  - the live part: weather, highlights, names, armies, lords and ships, painted for every frame.
+// All three cover the screen and some room around it, so a drag moves a finished picture.
+const HM_PAPER={room:.22,tall:.16,store:'hm-map-paper-v1',most:3};
+let hmPaperWorker=null,hmPaperReady=false,hmPaperDead=false,hmPaperBusy=null,hmPaperWant=null,hmPaperSerial=0;
+let hmPaperWhole=new Map(),hmPaperView=null,hmPaperRegion=null,hmPaperScene=null,hmPaperBack='',hmPaperStats={land:0,scenes:0,draws:0,failed:''};
+const hmPaperPossible=(()=>{try{return typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&!!OffscreenCanvas.prototype.transferToImageBitmap&&typeof createImageBitmap==='function'&&typeof DOMMatrix==='function'&&!!new OffscreenCanvas(1,1).getContext('2d')&&localStorage.getItem('hm-map-painter')!=='off'}catch(e){return false}})();
+const hmPaperPage=document.currentScript?.src||location.href;
+function hmPaperOn(){return hmPaperPossible&&!hmPaperDead}
+// The worker runs the very script this page runs, so both always paint alike.
+function hmPaperStart(){if(!hmPaperOn()||hmPaperWorker)return;try{let all=[...document.querySelectorAll('script')],game=all.find(s=>!s.src&&s.textContent.includes('function drawStaticLandscape'))?.textContent||'',cut=game.indexOf('\ninstallHousePickers();');if(cut<0)throw Error('no start-up line');
+ let v=new URL(hmPaperPage).search;hmPaperWorker=new Worker(new URL('map-painter-worker.js'+v,hmPaperPage));
+ hmPaperWorker.onerror=e=>{e.preventDefault?.();hmPaperStop(e.message||'worker error')};hmPaperWorker.onmessage=e=>hmPaperArrived(e.data);
+ hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!/startup-land-cache|flat-sprite-cache|map-painter|renderer/.test(s.src)).map(s=>s.src),game:game.slice(0,cut)})}catch(e){hmPaperStop(String(e))}}
+// Anything wrong: the older drawing takes over for the rest of the visit.
+function hmPaperStop(why){if(hmPaperDead)return;hmPaperDead=true;hmPaperStats.failed=why;try{hmPaperWorker?.terminate()}catch(e){}hmPaperWorker=hmPaperBusy=hmPaperWant=hmPaperView=hmPaperRegion=hmPaperScene=null;hmPaperWhole.clear();mapFrameCache=null;hideCloseView();if(!S.tactical)queueMapDraw()}
+// What the land is painted from. Test 'speed: ...' checks that the painters read nothing else of the campaign.
+function hmPaperState(){return {turn:S.turn,startLayoutVersion:S.startLayoutVersion,playerHouse:S.playerHouse||0,towers:S.towers||[],p:S.p.map(p=>({name:p.name,owner:p.owner,terrain:p.terrain,b:p.b,pop:p.pop,extraCastle:p.extraCastle,outlaw:p.outlaw,resource:p.resource}))}}
+function hmPaperLandKey(){return [landscapeSeason(),S.startLayoutVersion,S.playerHouse||0,mapMode,mapDetailMode,S.p.map(p=>[p.terrain,p.owner,p.b.join('.'),p.extraCastle?1:0,Math.round((p.pop||0)/60)].join()).join('|'),(S.towers||[]).map(q=>q.i).sort((a,b)=>a-b).join()].join(';')}
+function hmPaperArtCount(){let n=0;for(let v of stillSheets.values())if(v.ready)n++;return n}
+function hmPaperSceneKey(){return [hmPaperLandKey(),atmosphereMode,march?1:0,mapLifeOn()?1:0,hmPaperArtCount(),S.p.map(p=>p.outlaw||'').join(),JSON.stringify([S.towers,S.fleets]),(S.sieges||[]).map(z=>z.target).join()].join('#')}
+// Which picture of the whole land this zoom shows, as mapGeoKey tells the older way.
+function hmPaperWholeSpec(z){let live=hmCloseLand(z),tier=live?0:z>=3?1:0;return {scale:hmWorldRasterScale(z),tier,live,geo:hmWorldRasterScale(z).toFixed(3)+':'+tier+':'+(live?1:0)}}
+function hmPaperMetrics(){let r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect();if(!r.width||!r.height||!w.width||!w.height)return null;let left=Math.max(r.left,w.left),top=Math.max(r.top,w.top),right=Math.min(r.right,w.right),bottom=Math.min(r.bottom,w.bottom);if(right<=left||bottom<=top)return null;
+ return {r,w,left:left-r.left,top:top-r.top,right:right-r.left,bottom:bottom-r.top,sx:r.width/MAPW,sy:r.height/MAPH,dpr:Math.min(3,window.devicePixelRatio||1),ox:mapwrap.scrollLeft+r.left-w.left,oy:mapwrap.scrollTop+r.top-w.top}}
+function hmPaperCovers(q,m){return q&&q.zoom===mapZoom&&q.w===m.r.width&&q.dpr===m.dpr&&m.left>=q.left-1&&m.top>=q.top-1&&m.right<=q.right+1&&m.bottom<=q.bottom+1}
+// The screen with some room around it, on whole device pixels.
+function hmPaperRoom(m){let vw=m.right-m.left,vh=m.bottom-m.top,px=v=>Math.round(v*m.dpr)/m.dpr,l=Math.max(0,m.left-vw*HM_PAPER.room),t=Math.max(0,m.top-vh*HM_PAPER.tall),r=Math.min(m.r.width,m.right+vw*HM_PAPER.room),b=Math.min(m.r.height,m.bottom+vh*HM_PAPER.tall),left=px(m.ox+l)-m.ox,top=px(m.oy+t)-m.oy,width=px(r-left),height=px(b-top);
+ return {id:++hmPaperSerial,zoom:mapZoom,w:m.r.width,h:m.r.height,dpr:m.dpr,left,top,right:left+width,bottom:top+height,width,height,sx:m.sx,sy:m.sy,cw:Math.max(1,Math.round(width*m.dpr)),ch:Math.max(1,Math.round(height*m.dpr)),bounds:{x0:left/m.sx-28,y0:top/m.sy-28,x1:(left+width)/m.sx+28,y1:(top+height)/m.sy+28}}}
+function hmPaperFace(g,q){g.setTransform(q.sx*q.dpr,0,0,q.sy*q.dpr,-q.left*q.dpr,-q.top*q.dpr);g.imageSmoothingEnabled=true}
+// Sets the picture over the part of the map it shows, also while two fingers change the zoom.
+function hmPaperPlace(){let q=hmPaperRegion,layer=closeViewCanvas;if(!q||!layer||!closeViewActive)return;let r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect(),k=r.width/q.w,ox=mapwrap.scrollLeft+r.left-w.left,oy=mapwrap.scrollTop+r.top-w.top;layer.style.left=ox+q.left*k+'px';layer.style.top=oy+q.top*k+'px';layer.style.width=q.width*k+'px';layer.style.height=q.height*k+'px'}
+function hmPaperSheet(old,w,h){let cv=old||document.createElement('canvas');if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}else{let g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h)}return cv}
+// Ask for the land this view needs. One picture is painted at a time and only the newest wish waits.
+function hmPaperAsk(q,key){let spec=hmPaperWholeSpec(q.zoom),job=null;
+ if(!spec.live){let have=hmPaperWhole.get(spec.geo);if(have?.key!==key)job={kind:'whole',want:spec.geo+'|'+key}}
+ else{let v=hmPaperView;if(!v||v.key!==key||v.zoom!==q.zoom||v.q.id!==q.id)job={kind:'view',want:q.id+'|'+q.zoom+'|'+key,q}}
+ if(!job){hmPaperWant=null;return}
+ if(hmPaperBusy?.want===job.want)return;Object.assign(job,{key,spec,zoom:q.zoom,modes:[mapDetailMode,atmosphereMode],screen:{w:mapwrap.clientWidth,h:mapwrap.clientHeight,dpr:window.devicePixelRatio||1},state:hmPaperState()});hmPaperWant=job;hmPaperSend()}
+function hmPaperSend(){if(!hmPaperReady||hmPaperBusy||!hmPaperWant)return;hmPaperBusy=hmPaperWant;hmPaperWant=null;hmPaperBusy.id=++hmPaperSerial;hmPaperBusy.t=performance.now();hmPaperWorker.postMessage({paint:hmPaperBusy})}
+function hmPaperArrived(m){if(hmPaperDead){m.picture?.close?.();return}if(m.failed){hmPaperStop(m.failed);return}
+ if(m.ready){hmPaperReady=true;hmPaperStats.boot=Math.round(performance.now());hmPaperSend();return}
+ let job=hmPaperBusy;if(!job||m.id!==job.id){m.picture?.close?.();return}
+ hmPaperStats.land++;hmPaperStats.last=Math.round(performance.now()-job.t);
+ if(!m.more)hmPaperBusy=null;
+ if(job.kind==='whole'){hmPaperKeep(job.spec.geo,job.key,m.picture);if(!m.more&&job.spec.geo===hmPaperWholeSpec(1).geo)hmPaperSave(job.key,m.picture)}else{hmPaperView?.bmp.close?.();hmPaperView={key:job.key,zoom:job.zoom,q:job.q,bmp:m.picture}}
+ hmPaperBack='';hmPaperSend();if(!S.tactical&&!hmPaperFrame)hmPaperFrame=requestAnimationFrame(()=>{hmPaperFrame=0;if(!S.tactical&&(!gesture||gesture.kind!=='pinch'))draw()})}
+let hmPaperFrame=0;
+// The picture for zoom one is always kept, and the last one used beside it.
+function hmPaperKeep(geo,key,bmp){hmPaperWhole.get(geo)?.bmp.close?.();hmPaperWhole.delete(geo);hmPaperWhole.set(geo,{key,bmp,geo});let first=hmPaperWholeSpec(1).geo;for(let k of hmPaperWhole.keys()){if(hmPaperWhole.size<=HM_PAPER.most-1)break;if(k!==first&&k!==geo){hmPaperWhole.get(k).bmp.close?.();hmPaperWhole.delete(k)}}}
+// The best picture of the whole land there is: the right one, else the finest one that is not out of date.
+function hmPaperBest(spec,key){let own=hmPaperWhole.get(spec.geo);if(own?.key===key)return own;let best=null;for(let v of hmPaperWhole.values())if(!best||(v.key===key)>(best.key===key)||(v.key===key)===(best.key===key)&&v.bmp.width>best.bmp.width)best=v;return best}
+// Before the first picture arrives: plain land in its own colours.
+let hmPaperPlainPic=null;
+function hmPaperPlain(g){let k=.4;if(!hmPaperPlainPic){let cv=document.createElement('canvas');cv.width=Math.round(MAPW*k);cv.height=Math.round(MAPH*k);let a=cv.getContext('2d'),keep=ctx;a.fillStyle='#2f5a6c';a.fillRect(0,0,cv.width,cv.height);a.scale(k,k);ctx=a;try{for(let i=0;i<S.p.length;i++){pathProvince(geom.polys[i]);ctx.fillStyle=atlasColor(i);ctx.fill()}drawOwnershipTint()}finally{ctx=keep}hmPaperPlainPic=cv}g.drawImage(hmPaperPlainPic,0,0,MAPW,MAPH)}
+function hmPaperGround(g,q,key){let spec=hmPaperWholeSpec(q.zoom),best=hmPaperBest(spec,key);if(best){hmPaperPlainPic=null;g.drawImage(best.bmp,0,0,MAPW,MAPH)}else hmPaperPlain(g);
+ let v=spec.live&&hmPaperView;if(v&&v.key.split(';')[0]===key.split(';')[0]){let a=v.q;g.drawImage(v.bmp,a.left/a.sx,a.top/a.sy,a.width/a.sx,a.height/a.sy)}}
+// Under the picture lies the whole land, plainly, for a long drag past its edge.
+function hmPaperBackdrop(key){let spec=hmPaperWholeSpec(1),best=hmPaperBest(spec,key),tag=best?best.geo+best.key:'plain'+key,w=Math.round(MAPW*spec.scale),h=Math.round(MAPH*spec.scale);if(hmPaperBack===tag&&c.width===w)return;if(c.width!==w||c.height!==h){c.width=w;c.height=h}hmPaperBack=tag;let g=c.getContext('2d');g.setTransform(spec.scale,0,0,spec.scale,0,0);g.imageSmoothingEnabled=true;if(best)g.drawImage(best.bmp,0,0,MAPW,MAPH);else hmPaperPlain(g)}
+function hmPaperBuildScene(q,key){let old=hmPaperScene,under=hmPaperSheet(old?.under,q.cw,q.ch),over=hmPaperSheet(old?.over,q.cw,q.ch),keep=ctx,life=null;hmPaperStats.scenes++;
+ try{ctx=under.getContext('2d');hmPaperFace(ctx,q);mapLifeBegin();drawCampaignUnder();ctx=over.getContext('2d');hmPaperFace(ctx,q);if(mapLife.on)mapLife.base=ctx.getTransform().inverse();for(let i=0;i<S.p.length;i++)if(inView(i))campaignProvinceArt(i);drawCampaignOver();life=mapLife}finally{ctx=keep}
+ return hmPaperScene={key,id:q.id,under,over,life}}
+function hmPaperDraw(){let m=hmPaperMetrics();if(!m)return false;let layer=closeViewLayer();if(!layer||!closeViewContext)return false;let start=performance.now(),q=hmPaperRegion;hmPaperStats.draws++;
+ if(!hmPaperCovers(q,m))q=hmPaperRegion=hmPaperRoom(m);
+ let land=hmPaperLandKey(),key=hmPaperSceneKey(),g=closeViewContext,keep=ctx;hmPaperAsk(q,land);hmPaperBackdrop(land);
+ rasterScale=q.sx*q.dpr;frameBounds=q.bounds;closeViewActive=true;
+ try{let scene=hmPaperScene;if(!scene||scene.id!==q.id||scene.key!==key)scene=hmPaperBuildScene(q,key);
+  if(layer.width!==q.cw||layer.height!==q.ch){layer.width=q.cw;layer.height=q.ch}
+  ctx=g;hmPaperFace(g,q);hmPaperGround(g,q,land);
+  armyHits=[];mapLifeBegin();if(mapLife.on&&scene.life.on)for(let k of ['flags','smoke','mills','farms','stalls'])mapLife[k]=scene.life[k].slice();
+  drawCampaignWeather();g.setTransform(1,0,0,1,0,0);g.drawImage(scene.under,0,0);hmPaperFace(g,q);
+  let targets=selectedMapHero?new Set(heroTravelTargets(selectedMapHero)):null;for(let i=0;i<S.p.length;i++)if(inView(i))campaignHighlight(i,targets);
+  g.setTransform(1,0,0,1,0,0);g.drawImage(scene.over,0,0);hmPaperFace(g,q);
+  for(let i=0;i<S.p.length;i++)if(inView(i))campaignCaption(i);
+  drawCampaignLive()}finally{ctx=keep;frameBounds=null}
+ layer.style.display='block';hmPaperPlace();trackMapFrame(start);return true}
+// A drag that nears the edge of the picture gets a new one while the finger still moves.
+let hmPaperNear=0;
+function hmPaperScrolled(){if(!hmPaperOn()||!closeViewActive||S.tactical||hmPaperNear)return;hmPaperNear=requestAnimationFrame(()=>{hmPaperNear=0;if(S.tactical||gesture?.kind==='pinch')return;let m=hmPaperMetrics();if(m&&!hmPaperCovers(hmPaperRegion,m))draw()})}
+// The picture of the whole land is kept between visits. It is art only: never a save, and thrown away with a new version.
+function hmPaperStore(){return new Promise((ok,no)=>{let q=indexedDB.open(HM_PAPER.store,1);q.onupgradeneeded=()=>q.result.createObjectStore('art');q.onsuccess=()=>{q.result.onversionchange=()=>q.result.close();ok(q.result)};q.onerror=q.onblocked=()=>no(Error('no store'))})}
+function hmPaperStoreKey(key){return [document.querySelector('meta[name="house-metal-version"]')?.content,document.lastModified,hmPaperWholeSpec(1).geo,key].join('~')}
+function hmPaperSave(key,bmp){if(typeof indexedDB==='undefined'||hmPaperStats.saved===key)return;hmPaperStats.saved=key;let id=hmPaperStoreKey(key);
+ createImageBitmap(bmp).then(copy=>hmPaperWorker?.postMessage({keep:{store:HM_PAPER.store,id,picture:copy}},[copy])).catch(()=>{})}
+async function hmPaperRecall(){try{let key=hmPaperLandKey(),id=hmPaperStoreKey(key),db=await hmPaperStore(),row=await new Promise(ok=>{let q=db.transaction('art','readonly').objectStore('art').get('overview');q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)});db.close();if(!row||row.id!==id||!row.blob)return false;let bmp=await createImageBitmap(row.blob),geo=hmPaperWholeSpec(1).geo;if(hmPaperDead||hmPaperWhole.get(geo)?.key===key)return false;hmPaperKeep(geo,key,bmp);hmPaperStats.recalled=Math.round(performance.now());hmPaperStats.saved=key;if(hmPaperWant?.want===geo+'|'+key)hmPaperWant=null;if(!S.tactical)queueMapDraw();return true}catch(e){return false}}
+
+// The campaign's layers, for both ways of drawing. Under the highlights:
+function drawCampaignUnder(){drawSeaCrossings(!!march);drawNavies();if(!startupOverview){drawConnectedRivers();drawRoads();drawGeographicBridges();drawGeographicFalls()}terrainLight();drawBorders()}
+function campaignHighlight(i,heroTargets){let poly=geom.polys[i],reach=mapReach(i);if(heroTargets?.has(i))reach='move';if(!((i===sel&&showProvinceBorders())||reach))return;ctx.save();pathProvince(poly);ctx.fillStyle=reach==='attack'?'#ff303b26':reach==='move'?'#58ff9d26':reach==='blocked'?'#f2bd5420':'#fff3aa16';ctx.fill();ctx.strokeStyle=reach==='attack'?'#ff6666':reach==='move'?'#82ffb0':reach==='blocked'?'#e9bf76':'#fff2b0';let rz=Math.max(.16,Math.min(1,2.5/mapZoom));ctx.lineWidth=(reach?1.7:1)*rz;if(reach==='blocked')ctx.setLineDash([3*rz,3*rz]);ctx.stroke();ctx.restore()}
+function campaignSeat(i){let p=S.p[i],ctr=geom.centers[i],capital=isCapital(i),perch=capital&&p.terrain==='mountain'&&!startupOverview&&!hmDistrictPlanData(i)?.settlementSite?mountainCastlePerch(i):null,at=perch?{x:perch.px,y:perch.py}:drySettlementSite(i);return {p,ctr,capital,perch,at,z:settlementMapScale(i)*hmOverviewSize(),site:{x:at.x,y:at.y-(perch?0:(mapZoom>=1.7?8:3)*mapIconScale())}}}
+function campaignProvinceArt(i){drawLocalTrails(i);drawRegionalLandscape(i);drawProvinceScenery(i);let {p,ctr,capital,perch,at,z,site}=campaignSeat(i);if(!perch&&at!==ctr&&!hmDistrictPlanData(i)?.settlementSite){ctx.save();ctx.lineCap='round';ctx.beginPath();ctx.moveTo(ctr.x,ctr.y);ctx.lineTo(at.x,at.y);ctx.strokeStyle='#776951';ctx.lineWidth=.33;ctx.stroke();ctx.strokeStyle='#bcaa82';ctx.lineWidth=.18;ctx.stroke();ctx.restore()}if(perch)drawCastlePerch(i,perch,z);ctx.save();ctx.translate(site.x,site.y);ctx.scale(z,z);reliefVillage(ctx,p,capital,militaryPort(i),mapZoom>=4,i);ctx.restore();drawTerritoryFlag(i,site,z);drawLivingSettlement(i,site,z)}
+function campaignCaption(i){let capital=isCapital(i);if(!(i===sel&&mapZoom>=1.7||mapZoom>=8||capital&&mapZoom>=2.5))return;let {p,site,z}=campaignSeat(i),co=typeof civicLabelOffset==='function'?civicLabelOffset(i):[0,0],px=MAPW/Math.max(1,c.clientWidth||MAPW),x=site.x+co[0],y=site.y+co[1]+Math.max(24*mapIconScale(),(capital?14:19)*z)+(capital?8*px:0);settlementCaption(p.name,x,y,(capital?12:10)*mapIconScale(),i===sel);if(i===sel&&mapZoom>=5&&forceWeight(p)>0&&visible(i)){let big=Math.max((capital?12:10)*mapIconScale(),11*px),small=Math.max(9*mapIconScale(),9*px);label('Garrison '+regimentCount(p),x,y+big*.62+small*.62,small,'#e5dfc7',99)}}
+function drawCampaignOver(){drawOffshoreSkerries();if(mapZoom>=2.5)drawHarbors();for(let q of S.towers||[])drawRegionalTower(q)}
+// Over everything, for every frame.
+function drawCampaignLive(){let detailed=mapZoom>=1.7;if(mapZoom>=2.5)drawHarborShips();for(const z of S.sieges){if(!visible(z.target)&&S.armies.find(a=>a.id===z.armyId)?.owner!==0)continue;let ctr=geom.centers[z.target];let f=Math.min(1,1.7/mapZoom+.08);ctx.strokeStyle='#d96935';ctx.lineWidth=3*f;ctx.beginPath();ctx.ellipse(ctr.x,ctr.y,24*Math.sqrt(f),18*Math.sqrt(f),0,0,Math.PI*2);ctx.stroke();siegeCampArt(z);label('SIEGE',ctr.x,mapZoom<BEACON.artZoom?ctr.y+18*Math.sqrt(f)+9*f:ctr.y-18*Math.sqrt(f)-9*f,12*f,'#ffca80',75*f)}
+ if(march)drawControlZones();landmarkHits=[];if(mapZoom>=5)drawStrategicSites();else siteHits=[];drawMarchLine();routeChevrons(marchAnimation?.points);drawHeroRoute();routeChevrons(heroJourney?.points);drawPlannedMarch();drawOutlawRoutes();drawMapHeroes();drawArmyMarkers();drawSpecialtyBadges();drawBeaconFires();drawWagons();if(!detailed)regionLabels();drawBountyMarkers();drawGeneralDrag();ctx.textBaseline='alphabetic';drawMiniMap();mapScaleBar();mapLifeEnd()}
+function drawCampaignLayers(){let frameStart=typeof performance==='undefined'?0:performance.now();armyHits=[];frameBounds=viewBounds();mapLifeBegin();let targets=selectedMapHero?new Set(heroTravelTargets(selectedMapHero)):null;drawCampaignWeather();drawCampaignUnder();for(let i=0;i<S.p.length;i++)if(inView(i)){campaignHighlight(i,targets);campaignProvinceArt(i);campaignCaption(i)}drawCampaignOver();drawCampaignLive();frameBounds=null;trackMapFrame(frameStart)}

@@ -1,0 +1,47 @@
+// House Metal: paints the campaign landscape away from the screen's own thread, so zooming, a new season or
+// a long drag never waits for it. It runs the game's own script (sent by the page, cut before its start-up),
+// so there is only one set of painters. There is no page here: what the painters need of one is stood in for below.
+let paperDpr=2,paperView={w:390,h:700},paperMap={x:0,y:0,w:390,h:549};
+const nothing=new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>'':k===Symbol.iterator?function*(){}:k==='then'?undefined:k==='length'?0:nothing,set:()=>true,has:()=>true,apply:()=>nothing,construct:()=>nothing});
+// Pictures: fetched and decoded here, and handed to drawImage as bitmaps.
+let waiting=0,arrived=[];
+globalThis.Image=class{constructor(){this.complete=false;this.naturalWidth=this.naturalHeight=this.width=this.height=0;this.onload=this.onerror=null;this.job=null;this.at=''}
+ get src(){return this.at}
+ set src(v){this.at=v;waiting++;this.job=fetch(new URL(v,paperBase)).then(r=>{if(!r.ok)throw Error('missing '+v);return r.blob()}).then(b=>createImageBitmap(b)).then(b=>{this.bitmap=b;this.width=this.naturalWidth=b.width;this.height=this.naturalHeight=b.height;this.complete=true});
+  this.job.then(()=>this.onload?.({target:this}),()=>{this.complete=true;this.onerror?.({target:this})}).finally(()=>{waiting--;setTimeout(()=>{if(!waiting)for(let f of arrived.splice(0))f()},0)})}
+ decode(){return this.job||Promise.reject(Error('no source'))}
+ addEventListener(k,f){this['on'+k]=f}};
+{const real=OffscreenCanvasRenderingContext2D.prototype.drawImage;OffscreenCanvasRenderingContext2D.prototype.drawImage=function(im,...a){return real.call(this,im instanceof Image?im.bitmap:im,...a)};
+ const tile=OffscreenCanvasRenderingContext2D.prototype.createPattern;OffscreenCanvasRenderingContext2D.prototype.createPattern=function(im,r){return tile.call(this,im instanceof Image?im.bitmap:im,r)}}
+const sheet=(w=300,h=150)=>{let cv=new OffscreenCanvas(w,h);cv.style={};cv.dataset={};cv.setAttribute=()=>{};return cv},mapSheet=sheet();
+Object.defineProperties(mapSheet,{clientWidth:{get:()=>paperMap.w},offsetWidth:{get:()=>paperMap.w},clientHeight:{get:()=>paperMap.h},offsetHeight:{get:()=>paperMap.h}});
+const box=(x,y,w,h)=>({left:x,top:y,width:w,height:h,right:x+w,bottom:y+h,x,y});
+mapSheet.getBoundingClientRect=()=>box(paperMap.x,paperMap.y,paperMap.w,paperMap.h);mapSheet.addEventListener=()=>{};
+const mapFrame={style:{},scrollLeft:0,scrollTop:0,clientLeft:0,clientTop:0,get clientWidth(){return paperView.w},get clientHeight(){return paperView.h},getBoundingClientRect:()=>box(0,0,paperView.w,paperView.h),addEventListener(){},appendChild(){}};
+globalThis.window=globalThis;globalThis.localStorage={getItem:()=>null,setItem(){},removeItem(){}};
+Object.defineProperty(globalThis,'devicePixelRatio',{get:()=>paperDpr,configurable:true});
+globalThis.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});
+globalThis.requestAnimationFrame=()=>0;globalThis.cancelAnimationFrame=()=>{};globalThis.requestIdleCallback=undefined;
+globalThis.document=new Proxy({},{get:(t,k)=>k==='createElement'?tag=>tag==='canvas'?sheet():nothing:k==='getElementById'?id=>id==='map'?mapSheet:id==='mapwrap'?mapFrame:nothing:k==='querySelectorAll'?()=>[]:k==='querySelector'?()=>null:k==='hidden'?false:k==='addEventListener'?()=>{}:k==='currentScript'?null:nothing,set:()=>true});
+let paperBase='';
+// The page's timers have no business here. The painters use none.
+const soon=setTimeout;globalThis.setInterval=()=>0;
+onmessage=async({data:m})=>{
+ if(m.boot){try{paperBase=m.base;const later=globalThis.setTimeout;globalThis.setTimeout=()=>0;try{importScripts(...m.scripts);let url=URL.createObjectURL(new Blob([m.game],{type:'text/javascript'}));try{importScripts(url)}finally{URL.revokeObjectURL(url)}}finally{globalThis.setTimeout=later}postMessage({ready:true})}catch(e){postMessage({failed:String(e&&e.stack||e)})}return}
+ if(m.keep){mapPaperKeepArt(m.keep).catch(()=>{});return}
+ if(m.paint)try{await mapPaperPaint(m.paint)}catch(e){postMessage({id:m.paint.id,failed:String(e&&e.stack||e)})}
+};
+// The painting itself, with the game's own functions. The landscape's layers are kept here from one job to the next.
+let paperHouse=null,paperArt=0;
+function mapPaperSet(j){let s=j.state;S=Object.assign({armies:[],heroes:{},sieges:[],fleets:[],wagons:[],log:[]},s);if(paperHouse!==s.playerHouse+':'+s.startLayoutVersion){paperHouse=s.playerHouse+':'+s.startLayoutVersion;configureCampaignHouse(s.playerHouse)}
+ [mapDetailMode,atmosphereMode]=j.modes;mapZoom=j.zoom;startupOverview=false;paperDpr=j.screen.dpr;paperView={w:j.screen.w,h:j.screen.h};let w=baseMapWidth()*mapZoom*hmCameraBoost(mapZoom);paperMap={x:0,y:0,w,h:w*MAPH/MAPW}}
+function mapPaperOnce(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;prepareMapRaster();landForce=true;try{drawStaticLandscape()}finally{landForce=false}
+ if(j.kind==='whole')return mapSheet.transferToImageBitmap();
+ let q=j.q,out=new OffscreenCanvas(q.cw,q.ch),view={left:0,top:0,width:q.width,height:q.height,offsetX:q.left,offsetY:q.top,sx:q.sx,sy:q.sy,dpr:q.dpr};paperView={w:q.width,h:q.height};paperMap={x:-q.left,y:-q.top,w:q.w,h:q.h};
+ ctx=out.getContext('2d');ctx.setTransform(q.sx*q.dpr,0,0,q.sy*q.dpr,-q.left*q.dpr,-q.top*q.dpr);ctx.imageSmoothingEnabled=true;ctx.drawImage(mapFrameCache.canvas,0,0,MAPW,MAPH);closeViewActive=true;try{drawLiveRelief(view)}finally{closeViewActive=false}return out.transferToImageBitmap()}
+async function mapPaperPaint(j){let picture=mapPaperOnce(j);
+ // Pictures the painters asked for while painting (trees, farms, stones) come later: wait for them, then paint what is final.
+ for(let k=0;k<4&&waiting;k++){await new Promise(z=>arrived.push(z));picture.close();mapFrameCache=landUnder=landOver=liveReliefCache=null;picture=mapPaperOnce(j)}
+ postMessage({id:j.id,picture},[picture])}
+async function mapPaperKeepArt({store,id,picture}){let cv=new OffscreenCanvas(picture.width,picture.height);cv.getContext('2d').drawImage(picture,0,0);picture.close();let blob=await cv.convertToBlob({type:'image/webp',quality:.94});
+ let db=await new Promise((ok,no)=>{let q=indexedDB.open(store,1);q.onupgradeneeded=()=>q.result.createObjectStore('art');q.onsuccess=()=>ok(q.result);q.onerror=q.onblocked=()=>no(Error('no store'))});let t=db.transaction('art','readwrite');t.objectStore('art').put({id,blob},'overview');await new Promise(z=>{t.oncomplete=t.onerror=t.onabort=z});db.close()}
