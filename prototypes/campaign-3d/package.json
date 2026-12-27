@@ -1,0 +1,13 @@
+{
+  "name": "house-metal-campaign-3d-study",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild demo.js --bundle --minify --outfile=bundle.js",
+    "references": "node download-references.mjs",
+    "check": "npm run build && node check.mjs"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "esbuild": "0.28.2", "playwright": "1.66.1" }
+}
