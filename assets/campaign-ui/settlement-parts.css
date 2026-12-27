@@ -1,0 +1,44 @@
+/* Scoped to province management. The drawer remains its existing scroll area. */
+#campaignDrawer .settlementParts{min-width:0;overflow:visible}
+#campaignDrawer .settlementParts [hidden]{display:none!important}
+#campaignDrawer .settlementQuick{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 6px;min-width:0}
+#campaignDrawer .settlementQuick>div{display:flex;align-items:center;gap:4px;justify-content:space-between;padding:4px 6px;min-width:0;white-space:nowrap}
+#campaignDrawer .settlementQuick small{font:11px system-ui;color:#c6bb9f;flex:none}
+#campaignDrawer .settlementQuick strong{font:600 11px system-ui;color:#f4dbb0;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#campaignDrawer .settlementQuick>div:nth-child(n+3){grid-column:1/-1}
+#campaignDrawer .settlementTabs{position:sticky;top:calc(var(--settlement-top,50px) + var(--advisor-h,0px));z-index:4;display:flex;gap:4px;margin:0 -2px 8px;padding:5px 2px;background:#202d35;border-bottom:1px solid #a68b5070}
+#campaignDrawer .settlementTabs button{flex:1;min-width:44px;min-height:44px;font:600 13px system-ui;letter-spacing:.01em;padding:5px 2px}
+#campaignDrawer .settlementTabs button.active{background:linear-gradient(#90774d,#655232)!important;border-color:#e0c184!important;color:#fff1d2!important}
+#campaignDrawer [data-settlement-part]{min-width:0;overflow-wrap:anywhere;scroll-margin-top:104px}
+#campaignDrawer [data-settlement-part] h3:first-child{margin-top:4px}
+#campaignDrawer .settlementParts .provinceBuilding .buildAction{min-height:44px;min-width:44px}
+#campaignDrawer .settlementParts .provinceFold>summary{min-height:44px}
+#campaignDrawer .settlementParts .settlementCastleLink{width:100%;min-height:44px}
+#campaignDrawer .settlementParts .recruitmentRow{grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;padding:5px 0;align-items:center;min-width:0}
+#campaignDrawer .settlementParts .recruitmentIdentity{min-width:0}
+#campaignDrawer .settlementParts .settlementRecruitToggle{display:flex;align-items:center;gap:5px!important;text-align:left;min-height:52px;min-width:0;box-shadow:none;padding:3px!important}
+#campaignDrawer .settlementParts .settlementRecruitToggle img{width:39px!important;height:48px!important;flex:0 0 39px;object-fit:cover}
+#campaignDrawer .settlementParts .settlementRecruitToggle>span:not(.settlementChevron){flex:1;min-width:0}
+#campaignDrawer .settlementParts .settlementRecruitToggle strong{display:block;font-size:12px!important;overflow-wrap:normal;line-height:1.2}
+#campaignDrawer .settlementParts .settlementRecruitToggle small{display:block;font:10px system-ui!important;white-space:nowrap}
+#campaignDrawer .settlementParts .settlementChevron{flex:none;color:#ccb078;font:12px system-ui}
+#campaignDrawer .settlementParts .recruitCounts{display:flex;gap:3px}
+#campaignDrawer .settlementParts .recruitCounts button{min-width:44px!important;min-height:44px!important;padding:3px 2px!important;font:600 13px system-ui;line-height:1.1}
+#campaignDrawer .settlementParts .recruitCounts button small{display:block;font:10px system-ui;white-space:nowrap}
+#campaignDrawer .settlementParts .recruitmentRequirement{font:10px system-ui;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#campaignDrawer .settlementParts .settlementRecruitDetail{grid-column:1/-1;background:#172630;border-left:2px solid #a78d60;padding:6px 9px;display:grid;gap:3px}
+#campaignDrawer .settlementParts .specialRecruit .recruitCounts button{max-width:112px;white-space:normal}
+#campaignDrawer .settlementParts .specialRecruit .legionCard img{width:44px!important;height:52px!important}
+#campaignDrawer .settlementParts .specialRecruit .legionCard strong{font-size:12px!important}
+#campaignDrawer .settlementParts .specialRecruit .legionCard small{font-size:10px!important}
+#campaignDrawer .settlementParts button,#campaignDrawer .settlementParts select{max-width:100%;min-height:44px}
+#campaignDrawer:has(.settlementParts) .drawerTop button,#campaignDrawer #panel:has(.settlementParts)>.tabs button{min-height:44px!important;min-width:44px!important}
+#campaignDrawer .settlementParts .recruitCounts button{flex:0 0 44px;width:44px}
+#campaignDrawer .settlementParts .settlementRecruitToggle{width:100%;overflow:hidden}
+/* Sticky parts must use the drawer scrollport, not the legacy nested panel. */
+#campaignDrawer #panel:has(.settlementParts){overflow:visible!important;max-height:none!important}
+/* Preserve the existing full-width castle button and village ordering in Land. */
+#campaignDrawer .settlementParts .territoryTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#campaignDrawer .settlementParts .territoryTabs .territorySeat{grid-column:1/-1}
+/* The page behind must not peek out above the fixed heading while scrolling. */
+#campaignDrawer .drawerTop{box-shadow:0 -12px 0 #242635}
