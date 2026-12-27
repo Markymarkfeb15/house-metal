@@ -392,6 +392,10 @@ def load_recipes(name):
  import importlib.util
  p=ROOT/'tools/campaign-art'/('site-castle-recipes-'+name+'.py')
  spec=importlib.util.spec_from_file_location('site_castle_'+name,p);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return getattr(m,'build_'+name)
+# Neutral stage-I settlements are built natively inside their existing reserved geometry.
+import importlib.util as _neutral_import
+_neutral_spec=_neutral_import.spec_from_file_location('neutral_start_settlements',ROOT/'tools/campaign-art/neutral-start-settlements.py')
+_neutral_module=_neutral_import.module_from_spec(_neutral_spec);_neutral_spec.loader.exec_module(_neutral_module);_neutral_module.install(Castle)
 def generate(batch='all'):
  designs=json.loads((ROOT/'tools/campaign-art/site-castle-designs.json').read_text())
  path=ROOT/'tools/campaign-art/site-castle-structures.json'

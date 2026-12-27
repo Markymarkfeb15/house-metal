@@ -62,9 +62,24 @@ def marshgate(C,r):
  for s in (-1,1):
   c.rockterrace([(s*3.5,-5.4),(s*11.9,-6.75),(s*12.2,-1.8),(s*9.5,2.8),(s*4.1,2.1)] if s==1 else list(reversed([(s*3.5,-5.4),(s*11.9,-6.75),(s*12.2,-1.8),(s*9.5,2.8),(s*4.1,2.1)])),0,2.2)
  c.keep(-7.6,-2.0,5.0,4.1,2.2,5.0,'gable',2.2,'z',2);flag(c,-7.6,-2.0,9.4)
- c.stage=2;c.keep(7.6,-2,5.0,4.1,2.2,5.0,'gable',2.2,'z',2)
- c.polywalls(p,gate=2,h=2.35);c.gate(0,6.45,3,3.6)
+ # Both complete halls and connecting gallery belong to the original first-stage
+ # mountain-bridge identity. Expansion adds the perimeter, then upper domes.
+ c.keep(7.6,-2,5.0,4.1,2.2,5.0,'gable',2.2,'z',2)
  c.box(c.stone,0,-2.6,10.6,2.15,5.7,7.45);c.roof_gable(0,-2.6,2.45,11,7.45,1.25,'x')
+ # Stone-paved central forecourt and approach, keeping the lower gap open.
+ c.box(c.shade,0,-.2,8.4,4.5,0,.12)
+ for iz in range(5):
+  for ix in range(8):
+   c.box(c.light if (ix*3+iz)%5<2 else c.stone,-3.675+ix*1.05,-2.0+iz*.9,1.015,.865,.12,.18)
+ # A shallow stair tucked into each terrace's front face leads to its existing door.
+ for x in (-7.6,7.6):
+  for k in range(5):
+   c.box(c.light if k%2==0 else c.stone,x,2.14-k*.37,1.48,.45,0,.44*(k+1))
+ # Real projecting sill and framed lancets on the covered connecting gallery.
+ c.box(c.light,0,-1.49,10.2,.14,5.70,5.84)
+ for x in (-3.4,-1.7,0,1.7,3.4):
+  c.archpanel(x,-1.525,5.95,.34,.21,.63)
+ c.stage=2;c.polywalls(p,gate=2,h=2.35);c.gate(0,6.45,3,3.6)
  c.stage=3
  for x in (-7.6,7.6):c.roundtower(x,-3.8,1.5,7.2,3.25,'dome',1.3)
  flag(c,7.6,-3.8,11.75)
