@@ -46,6 +46,8 @@ Numbering starts over at 1. Archived requests DEV-001–050 keep their IDs (they
 | 35 | Implemented v0.125.6 (requested by Mark 2026-12-26: "Also let’s put a speed gage on the tactical battles"; "The current speed feels like half speed. So make it so.") | Real-time tactical playback: a ½×, 1×, 2× and 3× selector next to Pause/Resume. Previous 1× is exactly new ½×; default 1× doubles the old normal pace. Same simulation ticks and rules, classic grid watch controls untouched, existing active battle rate retained on reload, mobile 44px touch targets and clear minimap. |
 | 37 | Implemented v0.125.8 (approved by Mark 2026-12-26: "Merge all four") | **Varied small villages.** Small villages have three, four, five or six houses or a split group, chosen by place and terrain in all seven building styles. Town levels, income, clearances and saves are unchanged (ChatGPT, PR 183). |
 
+| 36 | Implemented v0.125.7 (requested and visual direction approved by Mark 2026-12-26: “Metalhold can’t be one of them. Make the map bigger so that everything fits.”) | Expanded campaign spacing and evolving native civic districts: all 54 fixed seats have full Barracks, Armory, Stables and Mage Tower six-tier exterior art, castle-matched double-walled walks, local mountain shelves, clear routes and real decorative placement. Fresh canonical province IDs/topology, strategic sites, MP/economy and tactical rules unchanged. Optional newly founded secondary castles retain compact art; older campaign coordinates are not migrated. |
+
 ## Completed requests (archive, DEV-001–050)
 
 | ID | Status | Requested upgrade |

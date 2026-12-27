@@ -4,7 +4,7 @@ const overviewLandHelperFingerprint=(()=>{try{let key=new URL(document.currentSc
 // One exact current-season overview pair between visits, even if play ends zoomed in.
 // This is disposable render art, never a save. Ownership and campaign layers are always painted fresh.
 let overviewLandDB=null,overviewLandWrite=null,overviewLandBusy=false,overviewLandHit=false,overviewLandSaved=false,overviewLandCodeHash=null,overviewLandAttempted=null,overviewLandWake=null;
-function overviewLandSize(){let dpr=typeof window==='undefined'?1:Math.min(2,window.devicePixelRatio||1),scale=Math.min(3,Math.max(1,Math.ceil(baseMapWidth()*dpr/MAPW)));return {scale,w:MAPW*scale,h:MAPH*scale}}
+function overviewLandSize(){let scale=hmWorldRasterScale(1);return {scale,w:Math.round(MAPW*scale),h:Math.round(MAPH*scale)}}
 function overviewLandSignature(){if(S.tactical||typeof document.querySelector!=='function')return null;let version=document.querySelector('meta[name="house-metal-version"]')?.content,{scale,w,h}=overviewLandSize(),k=landKeys(1,false);if(!version||scale>2||!w||!h)return null;
  // landKeys describes the static pictures (season, terrain, building levels). Tree reservations
  // also use the settlement footprint: retain only the derived size factor and extra-castle flag,

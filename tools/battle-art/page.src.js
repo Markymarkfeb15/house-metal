@@ -113,11 +113,36 @@ export async function bakeStill(set){if(!renderer)setup();PPM=set.ppm;let cells=
   sun.position.set(-54,72,40);Object.assign(sun.shadow.camera,{left:-R,right:R,top:R,bottom:-R,near:10,far:190});sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=R*.0035;sun.shadow.camera.updateProjectionMatrix();sun.shadow.map?.dispose();sun.shadow.map=null;
   let cv=document.createElement('canvas');cv.width=cv.height=px;let g=cv.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';let origin=new THREE.Vector3().project(camera),ox=(origin.x*.5+.5)*px,oy=(.5-origin.y*.5)*px,mats=[];o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;mats.push(m)}});
   let snap=()=>{renderer.render(scene,camera);g.clearRect(0,0,px,px);g.drawImage(renderer.domElement,0,0,px,px);return g.getImageData(0,0,px,px)},flat=c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,toneMapped:false}),red=flat(0xff0000),green=flat(0x00ff00),black=flat(0),paint=m=>/^House/.test(m?.name||'')?red:/^Leaf/.test(m?.name||'')?green:black,mixer=new THREE.AnimationMixer(o);
-  for(let v of fig.views){turn.rotation.y=(v.turn||0)*Math.PI/180;if(v.stage)o.traverse(n=>{let m=/^Stage(\d)/.exec(n.name||'');if(m)n.visible=+m[1]<=v.stage});
+  const civic=fig.views.some(v=>v.civicHide||v.civicSlot!=null||v.civicOccluder!=null),flags=new Map(),nativeFull=new Map(),association=gltf.parser.associations;
+  if(civic)o.traverse(n=>flags.set(n,n.visible));
+  const isNode=(m,k)=>{for(let q=m;q&&q!==o;q=q.parent)if(association.get(q)?.nodes===k)return true;return false};
+  const imageCopy=d=>new ImageData(new Uint8ClampedArray(d.data),px,px);
+  const normalPair=()=>{let img=tidy(lift(snap(),set.rich||1.15),.0008),keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(paint):paint(m.material)});let mask=snap();mats.forEach((m,i)=>{m.material=keep[i]});[img,mask]=leafy(img,mask,g);if(/^rock-/.test(fig.id))stony(img);edge(img);return [img,mask]};
+  for(let v of fig.views){if(civic)o.traverse(n=>n.visible=flags.get(n));turn.rotation.y=(v.turn||0)*Math.PI/180;if(v.stage)o.traverse(n=>{let m=/^Stage(\d)/.exec(n.name||'');if(m)n.visible=+m[1]<=v.stage});if(v.civicTier)o.traverse(n=>{let m=/^CivicTier(\d)$/.exec(n.name||'');if(m){n.visible=+m[1]===v.civicTier;n.scale.set(v.civicCompact?.62:1,1,v.civicCompact?.62:1);for(let part of n.children){if(!part.isMesh)continue;let animal=/(?:horse|horseDark|mane|donkey|donkeyMuzzle)(?:_[0-9]+)?$/.test(part.name);part.scale.y=v.civicCompact&&animal?.62:1; // Keep horse and donkey proportions while narrowing masonry.
+ if(v.civicCompact&&/^armory-wood(?:_[0-9]+)?$/.test(part.name)&&!part.userData.civicCompactPack){part.geometry=part.geometry.clone();let p=part.geometry.attributes.position;for(let k=0;k<p.count;k++){let x=p.getX(k),z=p.getZ(k),y=p.getY(k);if(x>.70&&x<1.17&&z>1.08&&z<1.76&&y>.39&&y<.72)p.setY(k,y*.62)}p.needsUpdate=true;part.userData.civicCompactPack=true;}
+}}});
    if(v.clip){let c=gltf.animations.find(a=>a.name===v.clip);if(!c)throw Error(fig.id+' has no '+v.clip+' clip');mixer.stopAllAction();mixer.clipAction(c).play();mixer.setTime(c.duration*Math.min(.995,v.at))}
-   turn.updateMatrixWorld(true);let img=tidy(lift(snap(),set.rich||1.15),.0008),keep=mats.map(m=>m.material);mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(paint):paint(m.material)});let mask=snap();mats.forEach((m,i)=>{m.material=keep[i]});[img,mask]=leafy(img,mask,g);if(/^rock-/.test(fig.id))stony(img);edge(img);
+   if(v.civicHide){let hide=new Set(v.civicHide);o.traverse(n=>{if(hide.has(association.get(n)?.nodes))n.visible=false})}
+   turn.updateMatrixWorld(true);let img,mask;
+   if(v.civicSlot!=null){
+    // The exact original pixels, with the native castle's actual depth/shading: mask
+    // only the chosen decorative node. The uncropped scene stays identical for every layer.
+    let key=v.stage+'|'+v.turn,pair=nativeFull.get(key);if(!pair){pair=normalPair();nativeFull.set(key,pair)}
+    [img,mask]=pair.map(imageCopy);let keep=mats.map(m=>m.material);
+    mats.forEach(m=>{let c=isNode(m,v.civicSlot)?red:black;m.material=Array.isArray(m.material)?m.material.map(()=>c):c});
+    let selected=snap().data;mats.forEach((m,i)=>m.material=keep[i]);
+    for(let i=0;i<img.data.length;i+=4){let a=Math.round(selected[i]*selected[i+3]/255);img.data[i+3]=Math.min(img.data[i+3],a);mask.data[i+3]=Math.min(mask.data[i+3],a)}
+   }else if(v.civicOccluder!=null){
+    // Keep only original structure in front of the far edge of this cell in
+    // horizontal camera depth. This small alpha cutout can mask an upright
+    // native donor sprite without concealing the entire courtyard.
+    let keep=mats.map(m=>m.material),clipping=renderer.localClippingEnabled,mat=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,side:THREE.DoubleSide,clippingPlanes:[new THREE.Plane(new THREE.Vector3(0,0,1),-v.civicOccluder)]});
+    renderer.localClippingEnabled=true;mats.forEach(m=>{m.material=Array.isArray(m.material)?m.material.map(()=>mat):mat});img=snap();mats.forEach((m,i)=>m.material=keep[i]);renderer.localClippingEnabled=clipping;mat.dispose();
+    let [l,t,r,b]=v.civicScreen.map(q=>q*PPM);l+=ox-2;r+=ox+2;t+=oy-2;b+=oy+2;
+    let D=img.data,M=new Uint8ClampedArray(D.length);for(let y=0;y<px;y++)for(let x=0;x<px;x++){let i=(y*px+x)*4;if(x<l||x>r||y<t||y>b)D[i+3]=0;M[i+3]=D[i+3]}mask=new ImageData(M,px,px);
+   }else [img,mask]=normalPair();
    let x0=px,y0=px,x1=-1,y1=-1,D=img.data;for(let y=0;y<px;y++)for(let x=0;x<px;x++)if(D[(y*px+x)*4+3]>10){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
-   if(x1<0)throw Error(fig.id+' draws nothing');if(!x0||!y0||x1===px-1||y1===px-1)console.log('EDGE '+fig.id+' '+v.name);cells.push({name:v.name,x0,y0,w:x1-x0+1,h:y1-y0+1,img,mask,ox,oy})}
+   if(x1<0){if(civic){x0=x1=Math.round(ox);y0=y1=Math.round(oy)}else throw Error(fig.id+' draws nothing')}if(!x0||!y0||x1===px-1||y1===px-1)console.log('EDGE '+fig.id+' '+v.name);cells.push({name:v.name,x0,y0,w:x1-x0+1,h:y1-y0+1,img,mask,ox,oy})}
   scene.remove(turn);dispose(o)}
  let order=cells.map((c,i)=>i).sort((a,b)=>cells[b].h-cells[a].h),W=Math.max(set.width||1024,...cells.map(c=>c.w)),x=0,y=0,row=0;for(let i of order){let c=cells[i];if(x+c.w>W){x=0;y+=row+1;row=0}c.x=x;c.y=y;x+=c.w+1;row=Math.max(row,c.h)}let H=y+row;
  let sheet=(pick)=>{let s=document.createElement('canvas');s.width=W;s.height=H;let q=s.getContext('2d');for(let c of cells){let part=document.createElement('canvas');part.width=c.w;part.height=c.h;part.getContext('2d').putImageData(pick(c),-c.x0,-c.y0);q.drawImage(part,c.x,c.y)}return s},toB64=(s,q)=>new Promise(r=>s.toBlob(b=>{let f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)},'image/webp',q));
