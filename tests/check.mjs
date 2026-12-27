@@ -2179,6 +2179,8 @@ check('attack orders before the battle', async () => {
     // A target that falls: back to his job. A new order from you: the first one is forgotten.
     t=S.tactical=JSON.parse(before);w=t.rt;let [a,b]=w.units.filter(v=>v.aim!=null&&v.kind==='soldier');t.playerPlan.jobs[a.id]={job:'hold',target:{space:'metres',x:a.x,y:a.y},round:null,byHand:true};beginEngagement();step(5);let foe=byId(a.aim);
     rtOrder(w,[b.id],{kind:'move',x:b.x+1,y:b.y});q(b.aim==null&&b.order?.kind==='move','a new order did not replace the first one');foe.hp=0;foe.state='dead';step(41);q(a.aim==null&&!a.byPlayer&&a.ai?.role==='guard','he did not go back to his job when his enemy fell: '+JSON.stringify([a.aim,a.byPlayer,a.ai]));
+    // The same with no battle plan at all: he goes on to another enemy.
+    t=S.tactical=JSON.parse(before);w=t.rt;a=w.units.find(v=>v.aim!=null&&v.kind==='soldier');beginEngagement();t.playerPlan=null;foe=byId(a.aim);foe.hp=0;foe.state='dead';step(41);q(a.aim==null&&!a.byPlayer&&a.order?.kind==='attack'&&rtFieldOn(byId(a.order.targetId)),'without a plan he stands idle when his enemy falls: '+JSON.stringify(a.order));
     // His enemy in somebody else's duel: he fights by the plan and returns to him afterwards.
     t=S.tactical=JSON.parse(before);w=t.rt;w.ai=false;a=w.units.find(v=>v.aim!=null&&v.kind==='soldier');beginEngagement();foe=byId(a.aim);foe.duel='safe';w.tick=39;step();q(!a.byPlayer&&a.aim===foe.id,'he waits for an enemy nobody may touch');foe.duel=null;w.tick=59;step();q(a.byPlayer&&a.order?.targetId===foe.id,'he forgot his enemy after the duel');
     // Castles, from both sides: a shut gate between them means the plan first, and the order as soon as the way is open.
