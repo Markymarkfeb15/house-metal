@@ -35,7 +35,7 @@ A badge that changes at every level, at the left end of the health bar in battle
 
 ## The split
 
-Tickets 2, 3 and 5 are done. Tickets 8 to 10 change them, see below.
+All ten tickets are done; Mark said "Merge v0.125.0" on 26 Dec. Tickets 8 to 10 changed 2, 3 and 5, see below.
 
 | # | Ticket | Who | Size | Needs |
 | --- | --- | --- | --- | --- |

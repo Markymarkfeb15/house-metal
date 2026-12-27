@@ -1,5 +1,5 @@
 // What still.mjs photographs and which pictures share a sheet. A model that isn't there yet is left out.
-import fs from 'node:fs';import path from 'node:path';
+import fs from 'node:fs';import path from 'node:path';import {TROOPS} from './figures.mjs';
 const DIR='assets/battle3d/models/',HOUSES=['metal','crimson','raven','frost','thorn','sun','dragon','moon','wolf','crown','stone','char','ashborne','vein','shade','free'];
 export const TOWN_STYLES=['battlement','spire','steep','gabled','timber','dome','coast'];
 const FIELD={trees:/^(tree|bush|rock)-/,places:/^(tent|campfire|stake-fence|farmhouse|haystack|well|cairn|broken-wall)$/,siege:/^(wall|gate-closed|gate-broken|tower)$/,camp:/^(torch|brazier|dropped-arms)$/};
@@ -17,6 +17,11 @@ export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f))
  // The second gate is painted into the face of the wall, so it is seen from the front.
  {let names=['ditch-stakes','ditch-stakes-b','moat-edge','moat-edge-b','crossing','crossing-half','gate-inner-closed','gate-inner-broken'].filter(n=>field.includes(n));if(names.length)sets.push({id:'field-belt',ppm:54,files:names.map(n=>({...one(n),...(/^(moat|gate)/.test(n)?{expose:.7}:{}),views:/^gate/.test(n)?[{name:n}]:[{name:n+'-l',turn:-90},{name:n+'-r',turn:90}]}))})}
  for(let h of HOUSES){let f='castles/castle-'+h+'.glb';if(have(f))sets.push({id:'castle-'+h,ppm:13,rich:1.28,expose:.84,files:[{id:'castle-'+h,file:DIR+f,views:[1,2,3].map(stage=>({name:String(stage),stage,turn:-24}))}]})}
+ // Campaign castle courtyards are separate assets, never used by tactical keep sheets.
+ for(let n of fs.readdirSync(path.join(root,DIR+'castles')).filter(n=>/^castle-campaign-(start|capital|upgrade)-.*\.glb$/.test(n)).sort()){
+  let id=n.slice(0,-4),stages=id.startsWith('castle-campaign-start-')?[1]:id.startsWith('castle-campaign-capital-')?[2]:[2,3];
+  sets.push({id,width:1,ppm:13,rich:1.28,expose:.84,files:[{id,file:DIR+'castles/'+n,views:stages.map(stage=>({name:String(stage),stage,turn:-24}))}]})
+ }
  // The hall of each castle again, larger, for the courtyard of a siege.
  for(let h of HOUSES){let f='castles/castle-'+h+'.glb';if(have(f))sets.push({id:'keep-'+h,ppm:46,rich:1.28,expose:.84,files:[{id:'keep-'+h,file:DIR+f,views:[{name:'1',stage:1,turn:-24}]}]})}
  for(let s of TOWN_STYLES){let files=[1,2,3].filter(k=>have('castles/town-'+s+'-'+k+'.glb')).map(k=>({id:'town-'+s+'-'+k,file:DIR+'castles/town-'+s+'-'+k+'.glb',views:[{name:String(k),turn:-24}]}));if(files.length)sets.push({id:'town-'+s,ppm:13,rich:1.28,expose:.9,files})}
@@ -32,4 +37,6 @@ export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f))
  {let files=['iron','farmland','horses','trade','mountain'].filter(k=>have('scenery/province-'+k+'.glb')).map(k=>({id:'province-'+k,file:DIR+'scenery/province-'+k+'.glb',views:[{name:k+'-0',turn:-24},{name:k+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-specialties',ppm:40,rich:1.06,expose:.92,files})}
  // Veteran ticket 2: same upright two-facing campaign camera as the province landmarks.
  {let files=['timber','stone','cairn'].filter(k=>have('scenery/beacon-'+k+'.glb')).map(k=>({id:'beacon-'+k,file:DIR+'scenery/beacon-'+k+'.glb',views:[{name:k+'-0',turn:-24},{name:k+'-1',turn:24}]}));if(files.length)sets.push({id:'campaign-beacons',ppm:37,rich:1.06,expose:.92,files})}
+ // FACES=1: the four faces of every troop type, head and shoulders, as a guide for the painted portraits (RANKS_AND_ARMOR.md). The game doesn't use them.
+ if(process.env.FACES)for(let n of Object.keys(TROOPS))if(have('troops/'+n+'.glb'))sets.push({id:'faces-'+n,faces:true,size:200,ppm:200,cols:4,files:[0,1,2].map(tier=>({id:n+'-'+tier,file:DIR+'troops/'+n+'.glb',tier,own:n==='cavalry',views:[0,1,2,3].map(look=>({name:tier+'-'+look,look}))}))});
  return sets}
