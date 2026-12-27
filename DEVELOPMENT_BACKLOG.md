@@ -52,6 +52,8 @@ Numbering starts over at 1. Archived requests DEV-001–050 keep their IDs (they
 | 40 | Implemented v0.127.0 (approved by Mark 2026-12-27: "Merge attack orders"; requested 2026-12-27: "I want to be able to give orders for who everyone’s attacking prior to the battle starting") | **Attack orders before the battle.** During setup, tap your troops or a lord, then an enemy; arrows show every order, and each can be changed or undone. Carried out from Begin, kept in the save, used by auto-resolve; the plan takes over when the enemy falls or can't be reached yet. Notes in README. |
 | 41 | Built for v0.128.0, waits for Mark (picked by Mark 2026-12-27: "1 3 and 4 look great. 5 is great. Work on all 4 of those.") | Clearer campaign (CLARITY.md, update one): the season report puts the player's own news first and loses nothing; tax becomes a choice, because loyalty now changes the gold and the recruits of every province, for rivals too; the settlement screen opens on Build, Recruit, Defend or Land; winter supply losses move to the snowy south. |
 
+| 40 | Built as v0.127.1; awaiting production release approval (design approved by Mark 2026-12-27: “Awesome! Do everyone’s like that.”) | **Unique castle sites and matching civic architecture.** All 54 established seats have unmistakable original native structures and matching six-tier civic districts. Shared paved, walled streets link distinct roles; selected long stables and rooftop mage towers; resized districts preserve safe land/road/terrain fit, capture tint, construction and economy. Larger surrounding farm/village/figure/scenery art. Released speed optimizations and all canonical game rules unchanged. |
+
 ## Completed requests (archive, DEV-001–050)
 
 | ID | Status | Requested upgrade |

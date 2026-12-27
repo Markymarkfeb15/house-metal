@@ -26,7 +26,9 @@ function hmPaperStop(why){if(hmPaperDead)return;hmPaperDead=true;hmPaperStats.fa
 // What the land is painted from. Test 'speed: ...' checks that the painters read nothing else of the campaign.
 function hmPaperState(){return {turn:S.turn,startLayoutVersion:S.startLayoutVersion,playerHouse:S.playerHouse||0,towers:S.towers||[],p:S.p.map(p=>({name:p.name,owner:p.owner,terrain:p.terrain,b:p.b,pop:p.pop,extraCastle:p.extraCastle,outlaw:p.outlaw,resource:p.resource}))}}
 function hmPaperLandKey(){return [landscapeSeason(),S.startLayoutVersion,S.playerHouse||0,mapMode,mapDetailMode,S.p.map(p=>[p.terrain,p.owner,p.b.join('.'),p.extraCastle?1:0].join()).join('|'),(S.towers||[]).map(q=>q.i).sort((a,b)=>a-b).join()].join(';')}
-function hmPaperArtCount(){let n=0;for(let v of stillSheets.values())if(v.ready)n++;return n}
+// Native source LRU can replace a decoded atlas without changing the number
+// of ready sheets. A newly completed decode always invalidates the scene.
+function hmPaperArtCount(){return stillArtArrival}
 function hmPaperSceneKey(){return [hmPaperLandKey(),atmosphereMode,march?1:0,mapLifeOn()?1:0,S.p.map(p=>(p.outlaw||'')+Math.round((p.pop||0)/60)).join(),JSON.stringify([S.towers,S.fleets]),(S.sieges||[]).map(z=>z.target).join()].join('#')}
 // Which picture of the whole land this zoom shows, as mapGeoKey tells the older way.
 function hmPaperWholeSpec(z){let live=hmCloseLand(z),tier=live?0:z>=3?1:0;return {scale:hmWorldRasterScale(z),tier,live,geo:hmWorldRasterScale(z).toFixed(3)+':'+tier+':'+(live?1:0)}}

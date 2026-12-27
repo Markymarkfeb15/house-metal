@@ -1,0 +1,33 @@
+{
+  "stone": {
+    "templates": {
+      "make-civic-halls.mjs": "1178361692e0ffe4f32d3cca5909a5eac1e29b084ab994fae36e920ecca2da84",
+      "make-civic-special.mjs": "d16b316624c172ce99212c02d4fdf89430e30d899e4642ddd3b78fcc5d92c6fe",
+      "color-civic-halls.py": "28110867d31198e45d83e973326f382ee7b7b364d5adb3730c291368d2c4bed5",
+      "color-civic-special.py": "3c1f996bd75b7f4ff1f76a7c5941ad4338dae0eb63619ad4120a75221e98356b"
+    },
+    "bounds": {
+      "civic-style-envelope.json": "8bbf6b47a1af1e21e45a5dac52f07056434d29ece3e8ec1d8b0ef987d8e4a17a",
+      "civic-special-envelope.json": "fa1a064215e927a939a60b6edbf8435a066f0cea6d8e36aa38803a0de2a4edb5"
+    },
+    "donor": {
+      "stone": "6cee636222e72c456045b65f2140be20b441a7e7055fea58d44c0409f25baa95"
+    }
+  },
+  "sun-wolf": {
+    "templates": {
+      "make-civic-halls.mjs": "347d60ac6597cf054c4e957fb62ab2032b625f79c1d09905f85acd85fdd067a3",
+      "make-civic-special.mjs": "b1a9aa1406a2659cdbf924029301e3864635ba7c1f0cf8cbbebe00056a050172",
+      "color-civic-halls.py": "37924b352d31b4fabc603467e01ab42b4e5b25982fb1564679ae2e191bfcae7e",
+      "color-civic-special.py": "4f83cc1c4a58c327ee51e4871d290cd55ef13658dc91e5dd8d17e723b029e212"
+    },
+    "bounds": {
+      "civic-prior-bounds.json": "22ae06a3fdae21d5bd27868ecc804c5f1a78ccadd5e3be896d2af64819518ea9",
+      "civic-special-envelope.json": "fa1a064215e927a939a60b6edbf8435a066f0cea6d8e36aa38803a0de2a4edb5"
+    },
+    "donor": {
+      "sun": "a0e12290842742f00ea6d21ad516c5f9018c0030007a656be1b6f1ecdccc64fc",
+      "wolf": "f5aba409227f3bb0a61e455cddde1cafc2d11de203d55a3303270f32aea7f3a7"
+    }
+  }
+}
