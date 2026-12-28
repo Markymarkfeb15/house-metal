@@ -75,7 +75,7 @@ function hmLandTile(tx,ty,ppu,season){
  {let base=z.slice(),d=Math.max(1,Math.round(1.1*ppu));for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,h=base[i];if(h<.25)continue;let X=gx0+x/ppu,Y=gy0+y/ppu,a=base[y*W+Math.max(0,x-d)],b=base[y*W+Math.min(W-1,x+d)],c=base[Math.max(0,y-d)*W+x],e=base[Math.min(H-1,y+d)*W+x],sx=(b-a)/(2*d)*ppu,sy=(e-c)/(2*d)*ppu,l=Math.hypot(sx,sy)+.08,ux=-sy/l,uy=sx/l,across=X*ux+Y*uy;
   // Noise stretched along the fall line.
   let g1=reliefNoiseAt((X+ux*0)*1.7+hmLandNoise(X/9,Y/9)*3,Y*1.7)-.5,g2=reliefNoiseAt(X*4.1+31,Y*4.1+7)-.5,g3=reliefNoiseAt(X*9+3,Y*9+60)-.5,r=(g1*.9+g2*.55+g3*.28)*fine;rib[i]=r;z[i]=Math.max(0,h+r*Math.min(1.7,h*.16)*Math.min(1,l*1.3))}}
- let ink=HM_LAND.style==='b'&&ppu>=1?new Int16Array(N*N).fill(-1):null,[lx,ly,lz]=HM_LAND.light,cv=document.createElement('canvas');cv.width=cv.height=N;let g=cv.getContext('2d'),im=g.createImageData(N,N),d=im.data,tone=hmLandTones(),rgb=[0,0,0],taps=[1,2,3.4,5.2,7.6,10.4,13.4].map(v=>[Math.max(1,Math.round(v*ppu*.755)),Math.max(1,Math.round(v*ppu*.655)),v*.77]),lift=HM_LIFT*ppu,any=false;
+ let ink=HM_LAND.style==='b'&&ppu>=1?new Int16Array(N*N).fill(-1):null,[lx,ly,lz]=HM_LAND.light,cv=document.createElement('canvas');cv.width=cv.height=N;let g=cv.getContext('2d'),im=g.createImageData(N,N),d=im.data,tone=hmLandTones(),rgb=[0,0,0],taps=[1,2,3.4,5.2,7.6,10.4,13.4].map(v=>[Math.max(1,Math.round(v*ppu*.755)),Math.max(1,Math.round(v*ppu*.655)),v*.77]),lift=HM_LIFT*ppu,any=0;
  for(let x=L;x<L+N;x++){let last=1e9;
   // From the front (south) to the back: whatever a nearer slope already covers stays hidden.
   for(let y=H-2;y>=1;y--){let i=y*W+x,h=z[i],top=Math.round(y-h*lift)-A;if(y-A<0&&top<0)break;if(top>=last&&h>0.02){continue}
@@ -88,10 +88,10 @@ function hmLandTile(tx,ty,ppu,season){
     // Hollows lie darker than crests.
     let w=Math.max(1,Math.round(2.4*ppu)),hollow=(z[i-Math.min(w,x)]+z[i+Math.min(w,W-1-x)]+z[Math.max(0,y-w)*W+x]+z[Math.min(H-1,y+w)*W+x])/4-h;
     hmLandColor(rgb,tone,gx0+x/ppu,gy0+y/ppu,h,Math.sqrt(sx*sx+sy*sy),light,shade,hollow,rib[i],season);let vx=gx0+x/ppu-F.fire.x,vy=gy0+y/ppu-F.fire.y;if(vx*vx+vy*vy<F.hot)hmLavaColor(rgb,gx0+x/ppu,gy0+y/ppu,light,shade,F.fire);a=alpha+dim;r=(rgb[0]*alpha+34*dim)/a;gg=(rgb[1]*alpha+50*dim)/a;b=(rgb[2]*alpha+62*dim)/a}
-   for(let yy=Math.max(0,top);yy<bottom&&yy<N;yy++){let o=(yy*N+x-L)*4;d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=a*255;if(ink&&alpha>.3)ink[yy*N+x-L]=y}any=true;if(top<last)last=top}}
+   for(let yy=Math.max(0,top);yy<bottom&&yy<N;yy++){let o=(yy*N+x-L)*4;d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=a*255;if(ink&&alpha>.3)ink[yy*N+x-L]=y}any+=bottom-Math.max(0,top);if(top<last)last=top}}
  // The storybook style draws the crests with a dark line wherever a slope hides what lies behind it.
  if(ink)for(let x=0;x<N;x++)for(let y=1;y<N;y++){let a=ink[y*N+x],b=ink[(y-1)*N+x];if(a<0)continue;let gap=(b<0?6:(a-b)/ppu)-2.4;if(gap<=0)continue;let k=Math.min(.78,gap*.3);for(let j=0,w=Math.max(1,Math.round(ppu*.34));j<w&&y+j<N;j++){let o=((y+j)*N+x)*4,q=k*(1-j/w*.5);d[o]+=(30-d[o])*q;d[o+1]+=(34-d[o+1])*q;d[o+2]+=(48-d[o+2])*q}}
- let tile=any?{cv,x:x0,y:y0,w:T,h:T}:{};if(any){g.putImageData(im,0,0);hmLandBytes+=N*N*4}hmLandTiles.set(key,tile);
+ let tile=any?{cv,x:x0,y:y0,w:T,h:T,full:any>N*N*.15}:{};if(any){g.putImageData(im,0,0);hmLandBytes+=N*N*4}hmLandTiles.set(key,tile);
  for(let [k,v] of hmLandTiles){if(hmLandBytes<=80e6||k===key)break;if(v.cv){hmLandBytes-=v.cv.width*v.cv.height*4;v.cv.width=v.cv.height=1}hmLandTiles.delete(k)}
  return any?tile:null}
 // The field read smoothly (Catmull-Rom) on a finer grid.
@@ -168,7 +168,7 @@ function hmMeadow(){if(hmMeadowTile)return hmMeadowTile;let n=768,cv=document.cr
   if(v>0){d[o]=255;d[o+1]=246;d[o+2]=196;d[o+3]=v*92}else{d[o]=24;d[o+1]=56;d[o+2]=40;d[o+3]=-v*112}
   if(p>.1){let k=Math.min(1,(p-.1)*4)*46;d[o]=d[o]*.7+190*.3;d[o+3]=Math.min(255,d[o+3]+k*.5)}}
  g.putImageData(im,0,0);return hmMeadowTile=cv}
-function drawHmMeadow(){if(typeof ctx.createPattern!=='function')return;let p=ctx.createPattern(hmMeadow(),'repeat');if(!p?.setTransform)return;p.setTransform(new DOMMatrix([1/3,0,0,1/3,0,0]));ctx.save();clipToLand();ctx.globalAlpha=.8;ctx.fillStyle=p;let b=frameBounds||{x0:0,y0:0,x1:MAPW,y1:MAPH};ctx.fillRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0);ctx.restore()}
+function drawHmMeadow(){if(typeof ctx.createPattern!=='function')return;let p=ctx.createPattern(hmMeadow(),'repeat');if(!p?.setTransform)return;p.setTransform(new DOMMatrix([1/3,0,0,1/3,0,0]));ctx.save();clipToLand();ctx.globalAlpha=.8;ctx.fillStyle='#0000';ctx.fillStyle=p;let b=frameBounds||{x0:0,y0:0,x1:MAPW,y1:MAPH};ctx.fillRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0);ctx.restore()}
 
 // Rivers: a thread at the spring that gathers water on the way, with damp banks, a pale edge and light on the water.
 function drawHmRivers(){ctx.save();clipToLand();let rivers=terrainLandscape().rivers;for(let r of rivers)hmRiverShape(r);
@@ -207,3 +207,7 @@ function hmLavaColor(out,x,y,light,shade,site){let q=ashborneVolcanoSample(x,y,s
  let n=reliefNoiseAt(x*2.2,y*2.2),hot=pool?[255,150+70*n,46+40*n]:[236-24*n,96+66*n,26];for(let k=0;k<3;k++){out[k]+=([176,62,26][k]-out[k])*glow*.6;let f=pool||(r<.23?0:run);f*=.86+.14*n;out[k]+=(hot[k]-out[k])*Math.min(1,f)}}
 // Paths stop where the volcano begins.
 function hmOnVolcano(p){let q=hmLandNew&&hmLandFieldCache?.fire||ashborneVolcanoSite();return hmLandNew&&ashborneVolcanoSample(p.x,p.y,q).z>26}
+
+// Pictures a phone may empty behind the game's back (see hmPicturesHeld): the last of each kind is looked at, and all are let go together.
+function hmLandPictures(){let last=m=>[...m.values()].at(-1);return [hmMeadowTile,hmGrovePic,last(HM_WOOD.pics)?.cv,[...hmLandTiles.values()].findLast(q=>q.full)?.cv,Object.values(HM_CRAG.pics).findLast(q=>q.getContext)]}
+function hmForgetLandPictures(){hmMeadowTile=hmGrovePic=null;HM_WOOD.pics.clear();hmLandTiles.clear();hmLandBytes=0;for(let k of Object.keys(HM_CRAG.pics))if(HM_CRAG.pics[k].getContext)delete HM_CRAG.pics[k]}

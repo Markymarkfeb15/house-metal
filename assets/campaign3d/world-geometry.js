@@ -157,3 +157,17 @@ function hmVillageReadability(i,z){
   room=Math.min(room,dist(beaconSite(i))-4.5);if(towerAt(i))room=Math.min(room,dist(towerMapPoint(i,.25))-8);if(hmVillageRoom.size>=512)hmVillageRoom.clear();hmVillageRoom.set(key,room);
  }return Math.max(z,Math.min(z*1.5,Math.max(0,room)/32))
 }
+
+// A phone short of memory can empty a picture the game keeps, without a word: drawing it then paints nothing, and a pattern
+// made from it leaves the last plain color in its place (a green sea on an iPhone, v0.127.1). So the kept pictures are looked
+// at before the land is painted, and a finished land picture has to show blue water before it is shown or stored.
+let hmPictureWitness=null,hmPictureLosses=0,hmDeepWaterCache=null;
+function hmPictureProof(){let cv=document.createElement('canvas');cv.width=cv.height=16;return cv.getContext?.('2d',{willReadFrequently:true})||null}
+function hmPictureEmpty(proof,cv){if(!cv||!(cv.width>1))return false;proof.clearRect(0,0,16,16);proof.drawImage(cv,0,0,cv.width,cv.height,0,0,16,16);let d=proof.getImageData(0,0,16,16).data;for(let i=3;i<d.length;i+=4)if(d[i])return false;return true}
+function hmPicturesHeld(){try{let proof=hmPictureProof();if(!proof?.getImageData)return true;if(!hmPictureWitness){hmPictureWitness=document.createElement('canvas');hmPictureWitness.width=hmPictureWitness.height=64;let g=hmPictureWitness.getContext('2d');g.fillStyle='#2f5a6c';g.fillRect(0,0,64,64)}
+ return ![hmPictureWitness,oceanFieldCache,swellTile,groundRollTile,regionalShadeCache?.canvas,groundTextureCache?.canvas,landWashPic?.cv,[...stillPics.values()].at(-1)?.cv,[...hmBoulderPics.values()].at(-1),...hmLandPictures()].some(cv=>hmPictureEmpty(proof,cv))}catch(e){return true}}
+function hmForgetPictures(){hmPictureLosses++;hmPictureWitness=oceanFieldCache=swellTile=groundRollTile=regionalShadeCache=groundTextureCache=landWashPic=campaignAtmosphereCache=null;landUnder=landOver=mapFrameCache=liveReliefCache=null;for(let m of [campaignModels,castleModels]){m.clear();m.bytes=0}stillPics.clear();hmBoulderPics.clear();hmForgetLandPictures();RELIEF.kept.clear();RELIEF.bytes=0;hmReliefWindows.clear()}
+function hmHoldPictures(){if(hmPicturesHeld())return true;hmForgetPictures();return false}
+// Up to six places in open water, well away from every shore and the edge of the map.
+function hmDeepWater(){if(hmDeepWaterCache?.geom===geom)return hmDeepWaterCache.spots;let spots=[],shore=geom.coast.flatMap(e=>e.points);for(let y=140;y<MAPH-120;y+=90)for(let x=140;x<MAPW-120;x+=90)if(!shore.some(p=>Math.hypot(p.x-x,p.y-y)<62)&&!geom.polys.some(q=>pointInPoly(x,y,q)))spots.push({x,y});let n=Math.min(6,spots.length);spots=Array.from({length:n},(_,k)=>spots[Math.floor((k+.5)*spots.length/n)]);hmDeepWaterCache={geom,spots};return spots}
+function hmSeaSound(picture){try{let spots=hmDeepWater(),proof=hmPictureProof();if(!spots.length||!proof?.getImageData||!(picture?.width>200))return true;let k=picture.width/MAPW,good=0;for(let q of spots){proof.clearRect(0,0,16,16);proof.drawImage(picture,Math.round(q.x*k)-4,Math.round(q.y*k)-4,8,8,0,0,16,16);let d=proof.getImageData(0,0,16,16).data,s=[0,0,0,0];for(let i=0;i<d.length;i++)s[i&3]+=d[i];if(s[3]>6e4&&s[2]>s[1]&&s[2]>s[0]*1.3)good++}return good>=spots.length-1}catch(e){return true}}
