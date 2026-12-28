@@ -36,7 +36,7 @@ Of the 72 powers (24 lords, a specialty and two masteries each), 50 did nothing 
 
 ## How they work now
 
-`assets/battle3d/lord-powers.js` (`hmPowers`) holds one real-time rule for each, in metres and seconds, the same for both sides; the numbers that are not on the lord's card are in `hmPowers.rules`. The lord's card says what each one does. `index.html` calls it at seven places: every tick (`tick`), before a blow's damage is worked out (`facts`, `mods`), when it lands (`land`, `save`), afterwards (`after`), when a man gives himself up (`gave`), for bow reach (`reach`) and for bounty gold (`slayer`). State lives in `u.pw` on the battle's own units, so a saved battle keeps it. Extra blows never set off more blows. A lord's own battle dice are used only when a power needs a roll.
+`assets/battle3d/lord-powers.js` (`hmPowers`) holds one real-time rule for each, in meters and seconds, the same for both sides; the numbers that are not on the lord's card are in `hmPowers.rules`. The lord's card says what each one does. `index.html` calls it at seven places: every tick (`tick`), before a blow's damage is worked out (`facts`, `mods`), when it lands (`land`, `save`), afterwards (`after`), when a man gives himself up (`gave`), for bow reach (`reach`) and for bounty gold (`slayer`). State lives in `u.pw` on the battle's own units, so a saved battle keeps it. Extra blows never set off more blows. A lord's own battle dice are used only when a power needs a roll.
 
 In the field the name of a power rises over the lord who uses it, at most once in 5 seconds, and small signs beside a head show what is on him: pinned, marked, cursed, staggered, inspired or wounded.
 
