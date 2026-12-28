@@ -13,6 +13,10 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 No open job right now.
 
+**v0.132.0 is in main** (Dec 27, 10:34 PM CT, on Mark's word). It holds everything PR 210 has, and PRs 201, 203 and 205. Next into main, also on Mark's word and one at a time: the farms, the caravans, then the new faces (Claude's branch `portraits`, with PRs 204, 206 and the repainted 207).
+
+**PRs 209 and 211** were built before that. What only they have is your lord-front and card-first change and the paid transfer fix. Please bring those two as small pull requests made from today's main, without the faces, so nothing goes in twice.
+
 ### Lords' second weapons
 
 From v0.131.0 a lord can change weapon in the middle of a battle, but his figure still shows the first one. The plan is [HOUSE_ART.md on the branch second-weapon-figures](https://github.com/Markymarkfeb15/house-metal/blob/second-weapon-figures/HOUSE_ART.md), kept by a seventh Claude thread.
