@@ -35,6 +35,10 @@ Season planning reuses exact calculations only while their campaign inputs are u
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
 
+### Faces of their own (v0.127.3)
+
+Named veterans, house elites and lieutenants no longer share a few portraits. Each job has new painted veteran faces, spread so two veterans of one house look alike only when the faces run out, and no two veterans of a house share a last name until the list does. All 15 house elites show their own full figure. Lieutenants come from 32 faces and four uniforms. Lieutenants already serving in a saved campaign keep their names and faces. The new veterans' shoulder plates are steel (`tools/battle-art/steel-shoulders.py`).
+
 ### A map that notices lost pictures (v0.127.2)
 
 A phone short of memory can empty pictures the map keeps. On an iPhone that turned the sea green and took the snow and gold off the land. The map now looks at its kept pictures before it paints, starts its painter afresh when one is empty, and only shows or stores a land picture whose open water is blue. Your campaign was never affected.

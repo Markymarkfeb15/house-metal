@@ -9,12 +9,17 @@ const officerFaceDetails=[
  ['#c6a183','#a46c4a','clean',2.90,false],['#aa856e','#5b5043','moustache',3.10,false],['#d6b392','#c1ab83','braid',2.72,false],['#a17a5b','#392d24','beard',3.21,true]
 ];
 
-// Alternate both portrait generations without modifying any campaign state.
-// The first 16 allocated IDs contain eight originals and eight new faces;
-// the second set of 16 fills in the remaining heads before any repeat.
-// Gender matches the original tactical model routing in both halves.
-function officerHeadIndex(id){let base=id%16;return base+16*(((id>>4)&1)^(base&1)^((base>>2)&1))}
+// Heads 0 to 15 are the original faces and 16 to 31 the new ones, so an officer
+// already serving in a saved game keeps the face the player knows.
+function officerHeadIndex(id){return id%32}
 function officerFaceVariant(id){return Math.floor(id/32)}
+// A new player candidate takes the next face nobody serving has, going back and
+// forth between the two sets. Null once all 32 are taken.
+function nextPlayerOfficerFace(id){
+ const used=new Set(officerProfiles(0).filter(q=>officerFaceValid(q.officerFaceId)).map(q=>officerHeadIndex(q.officerFaceId)));
+ for(let j=0;j<32;j++){let b=(id-1+j)%16,h=b+16*((j>>4)^(b&1)^((b>>2)&1));if(!used.has(h))return h}
+ return null
+}
 // Real hand-painted officer armor: four uniforms, tinted only in the cloth.
 const officerUniformImages=new Map(),officerUniformTintCache=new Map();
 function queueOfficerArtRefresh(){
@@ -61,7 +66,7 @@ function nextPlayerOfficerIdentity(){
  const usedGiven=new Set([...used].map(n=>n.split(' ')[0].toLowerCase()));
  const usedFamilies=new Set([...used].map(n=>n.split(' ').at(-1).toLowerCase()));
  for(;;){
-  let id=S.nextOfficer++,q={id},face=officerAppearance(q),given=OFFICER_WOMEN.includes(officerHeadIndex(face))?women:men;
+  let id=S.nextOfficer++,face=nextPlayerOfficerFace(id)??officerAppearance({id}),given=OFFICER_WOMEN.includes(officerHeadIndex(face))?women:men;
   let order=Array.from({length:families.length},(_,i)=>families[(id-1+i)%families.length]);
   let surname=order.find(f=>!usedFamilies.has(f.toLowerCase()))??order[0];
   let first=Array.from({length:given.length},(_,i)=>given[(id-1+i)%given.length]).find(n=>!usedGiven.has(n.toLowerCase()))??given[(id-1)%given.length];
