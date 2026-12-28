@@ -8941,6 +8941,51 @@ check('dock network',async()=>{
  }finally{await ctx.close()}
 });
 
+// Compare the sharper waterfront against the untouched v0.136 painter in the actual game.
+// Both views retain the same completed docks, roads, weather, camera, map and house ownership.
+check('sharper dock art',async()=>{
+ const prior=fs.readFileSync(path.join(root,'tests/fixtures/dock-wharf-v136.js'),'utf8'),summaries=[];
+ for(const [width,height] of [[430,873],[390,664]]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile:{width,height},classic:false});
+  try{
+   const setup=await page.evaluate(async prior=>{
+    await hm.newCampaign(ASHBORNE);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+    window.hmOldDockPainter=(0,eval)('('+prior.trim().replace(/^\/\/[^\n]*\n/,'')+')');window.hmNewDockPainter=hmDrawDockWharf;
+    for(const edge of seaLinks)for(const i of edge)S.p[i].dock=true;
+    const sites=hmDockSites(),snap=JSON.stringify(S),oldCtx=ctx,oldZoom=mapZoom,oldClose=closeViewActive,cv=document.createElement('canvas');cv.width=cv.height=360;
+    const g=cv.getContext('2d',{willReadFrequently:true}),out=[];
+    try{
+     ctx=g;closeViewActive=false;
+     for(const z of [6,12])for(const q of sites){
+      const pixels=painter=>{forgetModels(campaignModels,'harbor:dock:');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,360,360);g.translate(180,180);g.scale(9,9);g.translate(-q.x,-q.y);mapZoom=z;painter(q);return g.getImageData(0,0,360,360).data.filter((v,i)=>i%4===3&&v>50).length};
+      let old=pixels(window.hmOldDockPainter),now=pixels(window.hmNewDockPainter),angle=Math.round((Math.atan2(q.dy/.56,q.dx-q.dy*.34/.56)-Math.PI/2)*16)/16,ux=-Math.sin(angle)+Math.cos(angle)*.34,uy=Math.cos(angle)*.56,dot=(ux*q.dx+uy*q.dy)/Math.hypot(ux,uy);
+      out.push({i:q.i,z,old,now,dot,close:q.close,climate:climateAt(q.i)});
+     }
+     // The actual painter must reuse the same cached stamp at equal owner, variant, close and angle.
+     const q=sites[0];forgetModels(campaignModels,'harbor:dock:');mapZoom=6;window.hmNewDockPainter(q);let k=[...campaignModels.keys()].find(k=>k.startsWith('harbor:dock:')),stamp=campaignModels.get(k);window.hmNewDockPainter(q);
+     if(!k||stamp!==campaignModels.get(k))throw Error('dock stamp was not reused');
+    }finally{ctx=oldCtx;mapZoom=oldZoom;closeViewActive=oldClose;forgetModels(campaignModels,'harbor:dock:')}
+    const representative=sites.filter(q=>!q.close&&q.span>25).sort((a,b)=>b.span-a.span)[0]||sites[0];
+    const south=sites.reduce((a,b)=>a.y>b.y?a:b),north=sites.reduce((a,b)=>a.y<b.y?a:b);
+    return {count:sites.length,same:snap===JSON.stringify(S),out,representative,south,north}
+   },prior);
+   console.log('SHARP DOCK SITES',JSON.stringify({width,count:setup.count,climates:[...new Set(setup.out.map(q=>q.climate))],north:setup.north.i,south:setup.south.i,range:[Math.min(...setup.out.map(q=>q.now/q.old)),Math.max(...setup.out.map(q=>q.now/q.old))]}));
+   expect(setup.count===34&&setup.same,'actual natural-map dock sites/state changed: '+setup.count);
+   expect(setup.out.every(z=>z.old>100&&z.now>100&&z.dot>.99),'empty or misdirected jetty: '+JSON.stringify(setup.out.filter(z=>z.now<=100||z.dot<=.99)));
+   for(const z of [6,12]){let growth=setup.out.filter(q=>q.z===z).map(q=>q.now/q.old).sort((a,b)=>a-b);expect(growth[Math.floor(growth.length/2)]>1.25,'dock silhouettes did not grow substantially at '+z+'x');}
+   const shot=async(before,z,at,where)=>{
+    await page.evaluate(async({before,z,at})=>{hmDrawDockWharf=before?window.hmOldDockPainter:window.hmNewDockPainter;forgetModels(campaignModels,'harbor:dock:');closePanel();sel=at.i;setZoom(z);scrollMapTo(at.x,at.y);draw();if(hmPaperOn()&&!await hmPaperSettle(60000))throw Error('native map did not settle');draw();},{before,z,at});
+    await saveShot(page,'sharper-dock-'+where+'-'+width+'-'+z*100+'-'+(before?'before':'after')+'.png',problems);
+   };
+   for(const [z,at,where] of [[6,setup.representative,'harbor'],[12,setup.representative,'harbor'],[12,setup.north,'north'],[12,setup.south,'south']]){
+    await shot(true,z,at,where);await shot(false,z,at,where);
+   }
+   expect(!problems.length,problems.join(' | '));summaries.push(width+'px: '+setup.count+' sites at both scales, cached stamps, native pairs');
+  }finally{await ctx.close()}
+ }
+ return summaries.join('; ')
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();

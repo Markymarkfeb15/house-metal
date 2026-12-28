@@ -65,32 +65,72 @@ function hmDockSites(){
  return sites
 }
 function hmDrawDockWharf(q){
- let p=S.p[q.i],art=realmArt[islandArtHouse(p.owner)]||realmArt[10],z=Math.min(.38,2.05/mapZoom,Math.max(.09,q.span/52)),a=Math.atan2(q.dy/.56,q.dx-q.dy*.34/.56)-Math.PI/2,angle=Math.round(a*16)/16,variant=q.i%3,roof=art.roof,stone=art.stone,trim=art.trim,wood='#94734c';
+ let p=S.p[q.i],art=realmArt[islandArtHouse(p.owner)]||realmArt[10],z=Math.min(.38,2.05/mapZoom,Math.max(.09,q.span/52))*(1+.5*Math.min(1,Math.max(0,(mapZoom-2)/4))),a=Math.atan2(q.dy/.56,q.dx-q.dy*.34/.56)-Math.PI/2,angle=Math.round(a*16)/16,variant=q.i%3,roof=art.roof,stone=art.stone,trim=art.trim,wood='#9d794e',dark='#554638',side=variant===2?-1:1;
+ // The projected waterward axis is aligned with the actual first segment of the sea lane.
+ // Short channels retain clearance between opposite berths; no change to the authored sites or taps.
+ z=Math.min(z,q.span/65);
  ctx.save();ctx.translate(q.x+q.dx*(q.close?2:0),q.y+q.dy*(q.close?2:0));ctx.scale(z,z);
- cachedModel(ctx,'harbor:dock:'+p.owner+':'+variant+':'+q.close+':'+angle,126,126,63,63,g=>campaignSolid(g,({box,face,cone})=>{
-   // Stone abutment; plank jetty with a proper T-berth, visible pilings, loading crane and cargo.
-   box(0,0,-2,18,8,4,stone);
-   for(let y=2;y<=27;y+=6)for(let x of [-4,4])box(x,y,-5,1.7,1.7,8,'#584b3b');
-   box(0,12,0,11,29,3,wood);box(0,25,0,variant===1?28:23,6,3,wood);
-   for(let y=-1;y<=25;y+=3)box(0,y,3,10.7,.24,.12,'#b09869');
-   for(let x of [-9,0,9]){box(x,25,-4,1.9,2,9,trim);box(x,25,5,2.4,2.5,.8,'#d0ba7a')}
-   // Timber mast, crossbeam and pulley above two loading crates.
-   box(-8,16,3,1.4,1.4,12,trim);box(-3,16,14,11,1.2,1.4,wood);box(2,16,7,.45,.45,7,'#3f362c');box(2,16,5,2.8,2,2.4,'#a4885f');
-   for(let [x,y] of [[3,6],[3,10],[-3,18]])box(x,y,3,2.6,2.4,2.3,'#ad8c58');
-   // Harbor master's cabin on land, omitted when an existing decorative harbor is next to it.
-   if(!q.close){box(-5,-6,0,10,9,7,stone);let X=6,Y=5.4,H=7,R=11.3;
-    let f=[[ -5-X,-6-Y,H],[-5+X,-6-Y,H],[-5+X,-6,R],[-5-X,-6,R]];face(f,roof);face(f.slice().reverse(),roof);
-    f=[[-5-X,-6,R],[-5+X,-6,R],[-5+X,-6+Y,H],[-5-X,-6+Y,H]];face(f,roof);face(f.slice().reverse(),roof);
-    box(-5,-1.4,0,2.7,.45,4.6,trim);
+ cachedModel(ctx,'harbor:dock:'+p.owner+':'+variant+':'+q.close+':'+angle,126,126,63,63,g=>{
+   const cs=Math.cos(angle),sn=Math.sin(angle),project=(x,y)=>{let u=x*cs-y*sn,v=x*sn+y*cs;return [u+v*.34,v*.56]};
+   // Soft shore contact, separate from the cold blue waterline beneath the piles.
+   g.save();g.translate(...project(0,-4));modelShadow(g,q.close?9:15,5);g.restore();
+   for(let y of [5,15,25])for(let x of [-4.5,4.5]){
+    g.save();g.translate(...project(x,y));g.scale(1,.52);g.beginPath();g.ellipse(0,0,2.8,2.8,0,0,Math.PI*2);g.fillStyle='#204a53a8';g.fill();g.strokeStyle='#a4ccc2b8';g.lineWidth=.8;g.stroke();g.restore();
    }
-   // A navy house-color pennant and lantern signal identify a working transfer dock.
-   box(7,5,1,.8,.8,15,trim);box(7,5,16,1.8,1.8,1.7,'#dbc483');
-   let f=[[7,5,14],[14,5,12.9],[14,5,9],[7,5,10]];face(f,colors[p.owner]||roof);face(f.slice().reverse(),colors[p.owner]||roof);
-   // A moored transport with a sail furled around the mast: visually distinct from passing fishing boats.
-   let side=variant===2?-1:1,X=side*10.5,shape=[[X-2,8,-1],[X+2,8,-1],[X+3,11,0],[X+3,20,0],[X,25,0],[X-3,20,0],[X-3,11,0]];
-   face(shape,'#61442c');face(shape.slice().reverse(),'#61442c');
-   box(X,15.6,-1,4.7,11,2,'#946e46');box(X,15.6,1,4.1,10,1,'#b79a68');box(X,15.6,2,.7,.7,12,'#735139');box(X+1,15.6,9,2,1.6,5,'#d3c8a6')
-  },angle));
+   campaignSolid(g,({box,face,cone})=>{
+    const two=(f,c)=>{face(f,c);face(f.slice().reverse(),c)};
+    // A massive stone landing and broad, individually visible timber deck boards.
+    box(0,-2,-2,14,8,4,stone);
+    for(let y of [5,15,25])for(let x of [-4.5,4.5]){
+     box(x,y,-5,2.5,2.5,10,dark);box(x,y,5,2.9,2.9,.8,'#c7ab77');
+    }
+    box(0,13,1,11,28,2,dark);
+    for(let y of [1,5,9,13,17,21,25])box(0,y,3,11.8,3.7,.8,y%8===1?'#c3a16b':wood);
+    let berth=variant===1?24:20;
+    box(0,26,1,berth,7,2,dark);
+    for(let x=-berth/2+2;x<berth/2;x+=4)box(x,26,3,3.7,7.4,.8,'#b09261');
+    for(let x of [-berth/2+1,berth/2-1]){box(x,26,-5,2.5,2.5,11,dark);box(x,26,6,2.9,2.9,1,'#c7ab77')}
+    // Open triangular crane, raised horizontal jib, cable and hook clear of the deck.
+    let cx=-side*4.2;
+    box(cx,17,2,2.2,2.2,15,dark);
+    box(cx+side*5,17,16,13,2,2,wood);
+    two([[cx,16,7],[cx,16,12],[cx+side*5,16,17],[cx+side*7,16,17]],'#b08a54');
+    box(cx+side*10,17,8,.65,.65,9,'#392f29');
+    box(cx+side*10,17,7,1.9,1.5,1.4,'#544d40');
+    box(-side*3,8,4,3.6,3,3,'#b49b6a');
+    box(side*3,25,4,3.6,3.3,2.5,'#a88858');
+    // A proper small clinker-built vessel: narrow keel, flared sides and pointed bow.
+    let X=side*12.5,outline=[[-2,7],[2,7],[3.5,11],[3.5,20],[0,27],[-3.5,20],[-3.5,11]];
+    let rim=outline.map(([x,y])=>[X+x,y,3]),keel=outline.map(([x,y])=>[X+x*.54,16+(y-16)*.85,-2]);
+    for(let k=0;k<rim.length;k++){
+     let n=(k+1)%rim.length;face([keel[k],keel[n],rim[n],rim[k]],'#68482f');
+     let u=rim[k],v=rim[n];two([u,v,[v[0],v[1],4.1],[u[0],u[1],4.1]],'#b28f5a');
+    }
+    face(rim.map(([x,y])=>[x,y,2.8]),'#a68a60');
+    box(X,11.5,3,5.4,1.5,1.3,'#d0b080');box(X,21,3,4.4,1.5,1.3,'#d0b080');
+    box(X,16,3,.95,.95,15,'#70543b');
+    box(X,16,16,9,1,1,'#856647');
+    // Furled cream canvas still has the unmistakable silhouette of a sailing ship.
+    box(X,16,14.4,8.1,1.65,1.5,'#e1d6b6');
+    // A partly gathered square sail leaves the hull and deck visible from the front or side.
+    two([[X-4,16,15.4],[X+4,16,15.4],[X+2.6,16.8,10.2],[X-1.4,16.9,10.9]],'#d7c7a2');
+    two([[X-1.4,16.9,10.9],[X+2.6,16.8,10.2],[X+1.3,17,8.8],[X-.8,17,9.5]],'#baad8b');
+    two([[X-side*3.4,10,3],[side*4.5,5,4.9],[side*4.5,5,5.6],[X-side*3.4,10,3.7]],'#8b7452');
+    two([[X,16,18],[X+side*4,16,17],[X+side*2,16,15.5],[X,16,16]],colors[p.owner]||roof);
+    two([[X,16,17],[X+side*1.2,11,3],[X+side*1.5,11,3],[X+.25,16,17]],'#77654b');
+    // A roofed storehouse on land only; the adjacent scenic harbor already has its own buildings.
+    if(!q.close){
+     let X=0,Y=-8,W=7,D=6,H=9,R=15;
+     box(X,Y,0,12.8,10.8,H,stone);
+     two([[X-W,Y-D,H],[X+W,Y-D,H],[X+W,Y,R],[X-W,Y,R]],roof);
+     two([[X-W,Y,R],[X+W,Y,R],[X+W,Y+D,H],[X-W,Y+D,H]],roof);
+     two([[X-W,Y-D,H],[X-W,Y+D,H],[X-W,Y,R]],trim);
+     two([[X+W,Y-D,H],[X+W,Y+D,H],[X+W,Y,R]],trim);
+     box(X,Y+D-.5,0,3.5,1,6,dark);
+     for(let x of [-4.5,4.5])box(x,Y+D-.5,4,1.7,.8,2.4,'#d4b889');
+    }
+   },angle);
+ });
  ctx.restore();
 }
 function hmDockTapped(x,y){if(mapZoom<2.5)return -1;let px=MAPW/Math.max(1,c.clientWidth),hit=hmDockSites().map(q=>({i:q.i,d:Math.hypot(x-q.x-q.dx*4,y-q.y-q.dy*4)})).filter(q=>q.d<14*px).sort((a,b)=>a.d-b.d)[0];return hit?.i??-1}
