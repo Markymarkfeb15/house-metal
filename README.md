@@ -35,6 +35,10 @@ Season planning reuses exact calculations only while their campaign inputs are u
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
 
+### Trade caravans (v0.127.3)
+
+Trade wagons are covered wagons with two horses and a driver, and a loaded cart behind where the road has room. They wear their house's colors, turn with the road in 24 directions and roll along it at the end of a season. Routes, gold, raids and taps are unchanged. The pictures come from `tools/campaign-art/bake-caravans.sh`; `assets/campaign3d/caravans.js` draws them, and `CARAVAN.size` sets how large.
+
 ### A map that notices lost pictures (v0.127.2)
 
 A phone short of memory can empty pictures the map keeps. On an iPhone that turned the sea green and took the snow and gold off the land. The map now looks at its kept pictures before it paints, starts its painter afresh when one is empty, and only shows or stores a land picture whose open water is blue. Your campaign was never affected.
