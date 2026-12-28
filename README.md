@@ -12,6 +12,10 @@ The 60 named lords look the same at every zoom. From 350% up they are live 3D mo
 ### Campaign castle courtyards (PR 190, v0.125.2)
 Every campaign castle uses original, province-seeded decorative courtyard architecture: level-one territorial castles have alternate 3–6-building arrangements, starting seats have house-specific compounds, and levels 2–3 and 4+ have distinct upgraded layouts. A few variants include small decorative towers. Original wall progression, scale, location, collision reservation, ownership color, gameplay and tactical keep art stay unchanged; captured or upgraded castles choose the correct current owner and stage without a new save field. New atlases are tightly packed and loaded through a bounded campaign-only source cache.
 
+### Lords in front, troops free to travel, and leaders you know by sight (v0.134.0)
+
+Lords on both sides start a battle just ahead of their line, and your lord's card comes first. In 384 test battles played hands off this costs the player about 2 wins in 100. Any troop you trained or started with can be sent out of a settlement or join a lord, even if that leaves the place empty; only guards that a settlement raises for free later stay put (`localGuard` on the troop). Troops in campaigns saved before this carry no mark, so all of them can travel. Each of the 12 outlaw captains (`chief-person-00` to `-11`, by portrait) and each of the 32 rival officer faces (`officer-identity-G-weapon`, four heads to a group) has a battle figure like the portrait. When a rival officer leads an army without a lord, the crown, the name and the leader button now point at the officer. ChatGPT's PRs 212 to 215, with Claude's changes to 214 (starting troops stay free).
+
 ### Faces of their own (v0.133.2)
 
 Named veterans, house elites and lieutenants no longer share a few portraits. Each job has new painted veteran faces, spread so two veterans of one house look alike only when the faces run out, and no two veterans of a house share a last name until the list does. All 15 house elites show their own full figure. Each of the 32 lieutenants is one whole painting, with armor fitted to the neck and cloth in the house color. Lieutenants already serving in a saved campaign keep their names and faces. The new veterans' shoulder plates are steel (`tools/battle-art/steel-shoulders.py`).
@@ -39,9 +43,9 @@ Season planning reuses exact calculations only while their campaign inputs are u
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
 
-### Natural landscape (waiting for Mark's yes)
+### Natural landscape (v0.135.0)
 
-The campaign map's land is painted anew: ridged mountain ranges with valleys, real woods, rivers that widen toward the sea, winding roads and softer ground. `assets/campaign3d/landscape.js` does all of it; `?land=old` still shows the earlier painting for comparison. Roads join the same towns in the same places, and movement, food, gold and saves are unchanged. A winding road keeps to its own river bank instead of crossing twice (`hmFewestFords`). Bluecross has a castle built into its mountain, in two sizes with roofs in the owner's color, and its four halls stand beside the gate (`HM_CRAG`, `hmCragHalls`); its pictures come from `tools/campaign-art/crag-castle.mjs`.
+The campaign map's land is painted anew: ridged mountain ranges with valleys, real woods, rivers that widen toward the sea, winding roads and softer ground. `assets/campaign3d/landscape.js` does all of it; `?land=old` still shows the earlier painting for comparison. Roads join the same towns in the same places, and movement, food, gold and saves are unchanged. A winding road keeps to its own river bank instead of crossing twice (`hmFewestFords`). Bluecross has a castle built into its mountain, in two sizes with roofs in the owner's color, and its four halls stand beside the gate (`HM_CRAG`, `hmCragHalls`); its pictures come from `tools/campaign-art/crag-castle.mjs`. Northwest of Metalhold stands one great mountain, with paths and a river on its shoulders (`HM_GREAT`).
 
 ### Trade caravans (v0.133.1)
 

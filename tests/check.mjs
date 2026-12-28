@@ -465,7 +465,12 @@ check('new campaign native troops and cleanup', async()=>{
       q(S.playerHouse===h&&S.turn===0&&S.regimentSchema===2&&!legacyBoot,label+' did not start as native roster');
       q(mine.length===4,label+' missing player lord armies');q(rivals.length===56,label+' missing rival lord armies: '+rivals.length);
       let economy={0:[103,74],10:[43,24],11:[-94,28],12:[63,75],13:[-10,-33],14:[-80,66]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
-      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])]);
+      // The original fingerprint remains exact for IDs, HP, levels, order and every pre-existing field. Local guard provenance is checked independently below.
+      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])],(k,v)=>k==='localGuard'?undefined:v);
+      // Every troop you start with may be sent away or join a lord: none is a local guard.
+      for(let p of S.p.filter(p=>p.owner===0)){q(!localGuardCount(p),label+' starts with '+localGuardCount(p)+' troops bound to '+p.name);q(transferAvailable(S.p.indexOf(p))===regimentsOf(p).length,label+' cannot send every starting troop from '+p.name)}
+      q(S.p.every(p=>regimentsOf(p).every(r=>!localGuard(r))),label+' a rival or free place starts with local guards');
+      q(S.armies.every(a=>regimentsOf(a).every(r=>!localGuard(r))),label+' opening field army was marked as local guard');
       // Nobody starts hurt: every troop of every side has his type's full health, and no house has many more troops than another.
       let sides=houses.map(()=>0),hurt=regimentHolders().flatMap(x=>(x.regiments||[]).map(r=>{sides[x.owner]=(sides[x.owner]||0)+1;return r})).filter(r=>r.hp!==r.maxHp||r.maxHp!==TROOP_HEALTH[r.type]);
       q(!hurt.length,label+' starts with '+hurt.length+' troops below full health: '+hurt.slice(0,3).map(r=>unitNames[r.type]+' '+r.hp+'/'+r.maxHp).join(', '));
@@ -4046,6 +4051,86 @@ check('army limits', async () => {
   return '3/4/5 base, cap 20, appointment moves bonus, rival strongest, officers 1/2/3, legacy roster and notice';
 });
 
+// Paid recruits may leave even below the standing guard health target. A free local guard cannot travel.
+check('local standing guards and paid troop shipments', async () => {
+  const {ctx,page,problems}=await openGame(null,{classic:false,mobile:{width:390,height:844}});
+  try {
+    const fixture=await page.evaluate(()=>{
+      let origin=playerCapital(),p=S.p[origin],dest=S.p.findIndex(v=>v.name==='Ashencross'),mid=S.p.findIndex(v=>v.name==='Cedarcross');
+      let starting=regimentsOf(p).filter(localGuard).length;
+      let startingTotal=regimentsOf(p).length;
+      for(let i of [mid,dest]){S.p[i].owner=0;S.p[i].occupiedUntil=0}
+      S.sieges=S.sieges.filter(z=>![origin,mid,dest].includes(z.target));S.armies=S.armies.filter(a=>a.owner===0||![origin,mid,dest].includes(a.loc));S.defenseQueue=[];
+      p.b[0]=6;clearRegimentRoster(p);
+      let guards=[9,26,41,58,3,3,8].map((hp,k)=>{let r=regimentAdd(p,k%2?0:5,hp,hp,0);r.localGuard=true;return r});
+      let troops=[{type:6,maxHp:164},{type:0,maxHp:107},{type:5,maxHp:115}].map(spec=>completeRecruitOrder(p,recruitHealthOrder(spec,0),0));
+      let before=regimentsOf(p).map(r=>({...r})),ids=regimentIds(troops),guardIds=regimentIds(guards);
+      let oldFloor=transferTotal(regimentTypeWeights(guards))<standingGarrison(p),can=checkTroopTransfer(origin,dest,ids),locked=checkTroopTransfer(origin,dest,[guardIds[0]]).reason;
+      let forbidden=dispatchTroopTransfer(origin,dest,[guardIds[0]]).reason;
+      S.p[mid].owner=NEUTRAL;let unsafe=checkTroopTransfer(origin,dest,ids).reason;S.p[mid].owner=0;
+      let mark=lordArmy('Mark'),extra=[],type=regimentsOf(mark)[0].type;
+      while(regimentCount(mark)<armyLimit(S.heroes.Mark))extra.push(regimentAdd(mark,type));
+      let tooFull=checkTroopTransfer(origin,origin,ids,'Mark').reason;for(let r of extra)regimentRemove(mark,r.id);
+      openTroopTransfer(origin);
+      return {origin,dest,mid,ids,guardIds,before,oldFloor,allowed:!can.reason,route:can.route,locked,forbidden,unsafe,tooFull,starting,startingTotal};
+    });
+    expect(fixture.starting===0&&fixture.startingTotal>0,'a new campaign binds '+fixture.starting+' of '+fixture.startingTotal+' starting troops to the capital');
+    expect(fixture.oldFloor&&fixture.allowed,'paid troops still blocked by old aggregate health floor');
+    expect(/Local standing guards/.test(fixture.locked)&&/Local standing guards/.test(fixture.forbidden),'free local guard could be sent');
+    expect(fixture.route.path.includes(fixture.mid),'expected friendly route through Cedarcross');
+    expect(/No safe route.*Cedarcross/.test(fixture.unsafe),'unsafe route was allowed: '+fixture.unsafe);
+    expect(/Mark cannot receive/.test(fixture.tooFull),'lord capacity restriction changed: '+fixture.tooFull);
+    for(const id of fixture.guardIds){let input=page.locator('#troopTransferDialog input[value="'+id+'"]');expect(await input.isDisabled(),'local guard checkbox is selectable')}
+    for(const id of fixture.ids){let input=page.locator('#troopTransferDialog input[value="'+id+'"]');await input.tap();expect(await input.isChecked(),'paid recruit could not be selected')}
+    await page.locator('#transferDestination + .hmPickerTrigger').tap();
+    await page.locator('#hmPickerSearch').fill('Ashencross');
+    await page.locator('#hmPickerList').getByRole('option',{name:/Ashencross/}).tap();
+    expect(await page.locator('#transferSend').isEnabled(),'actual mobile Send button did not become enabled');
+    let footer=await page.locator('#troopTransferDialog .transferPreview').innerText();
+    expect(footer.includes('3 troops will depart')&&footer.includes('7 local standing guards stay')&&footer.includes('Ashencross'),'wrong shipment footer: '+footer);
+    await page.locator('#transferSend').scrollIntoViewIfNeeded();
+    await saveShot(page,'paid-troop-shipment-local-guards.png',problems);
+    await page.locator('#transferSend').tap();
+    let out=await page.evaluate(f=>{
+      let p=S.p[f.origin],sent=S.troopTransfers.find(t=>t.origin===f.origin&&t.destination===f.dest),original=f.before.filter(r=>f.ids.includes(r.id));
+      let same=JSON.stringify(regimentsOf(sent))===JSON.stringify(original),guardCount=localGuardCount(p),guardHp=regimentsOf(p).filter(localGuard).reduce((n,r)=>n+r.hp,0);
+      // Newly refilled free regiments cannot be moved away; paid recruits added afterwards can.
+      let seen=new Set(regimentIds(regimentsOf(p)));refillStandingGarrison(p);let newGuards=regimentsOf(p).filter(r=>!seen.has(r.id));
+      let blocked=newGuards.length>0&&newGuards.every(r=>localGuard(r)&&/Local standing guards/.test(checkTroopTransfer(f.origin,f.dest,[r.id]).reason||''));
+      let oldUnmarked=regimentAdd(p,0,107,107,0),eligible=!checkTroopTransfer(f.origin,f.dest,[oldUnmarked.id]).reason;
+      openRetinue('Mark');let localCanAssign=retinueRegiments().some(localGuard),paidCanAssign=retinueRegiments().some(r=>r.id===oldUnmarked.id);retinueDraft=null;closePanel();
+      return {same,guardCount,guardHp,blocked,eligible,localCanAssign,paidCanAssign,newGuardCount:newGuards.length,errors:hm.regimentProblems()};
+    },fixture);
+    expect(out.same&&out.guardCount===7&&out.guardHp===148,'troop ids or health changed '+JSON.stringify(out));
+    expect(out.blocked&&out.eligible&&!out.localCanAssign&&out.paidCanAssign,'free guard farming or legacy paid recruit regression '+JSON.stringify(out));
+    expect(!out.errors.length&&!problems.length,'game errors '+JSON.stringify({out,problems}));
+    return '534 HP mixed roster, paid 386 HP shipment, 148 HP local defense stays, new free guards locked, actual iPhone-size picker/Send';
+  }finally{await ctx.close()}
+});
+
+check('local guard provenance through reload and defense', async () => {
+  const {ctx,page,problems}=await openGame(null,{classic:false,mobile:{width:390,height:844}});
+  try{
+    const fixture=await page.evaluate(()=>{let origin=playerCapital(),p=S.p[origin],before=regimentIds(regimentsOf(p));raiseLocalGuard(p,houseUnits(0,200));
+      let guards=regimentsOf(p).filter(r=>!before.includes(r.id)&&localGuard(r)).map(r=>r.id),paid=completeRecruitOrder(p,recruitHealthOrder({type:5,maxHp:115},0),0).id;
+      p.b[0]=6;let enemy=S.armies.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.lordId);S.relations[enemy.owner]='War';clearRegimentRoster(enemy);regimentAdd(enemy,0,110,35,0);
+      enemy.loc=neighbors(origin).find(i=>S.p[i].owner!==0)||origin;S.defenseQueue=[{armyId:enemy.id,target:origin}];save();return {origin,guards,paid};
+    });
+    await page.reload({waitUntil:'load',timeout:120000});
+    await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p),null,{timeout:60000});
+    await page.evaluate(HELPERS);
+    const result=await page.evaluate(async f=>{let p=S.p[f.origin],before=regimentsOf(p).filter(r=>f.guards.includes(r.id));
+      let loaded=before.length===f.guards.length&&before.length>0&&before.every(localGuard)&&!localGuard(regimentsOf(p).find(r=>r.id===f.paid));
+      let prev=bpAutoSimLimit;bpAutoSimLimit=-1;try{await resolveDefense('auto')}finally{bpAutoSimLimit=prev}
+      p=S.p[f.origin];let survivors=regimentsOf(p).filter(r=>f.guards.includes(r.id)),paid=regimentsOf(p).find(r=>r.id===f.paid);
+      let tagged=survivors.length>0&&survivors.every(localGuard),stillLocked=survivors.every(r=>/Local standing guards/.test(checkTroopTransfer(f.origin,f.origin,[r.id],'Mark').reason||''));
+      return {loaded,outcome:document.querySelector('#battleResult h2').textContent,owner:p.owner,tagged,stillLocked,paidSurvives:!!paid,paidNotLocal:!localGuard(paid)};
+    },fixture);
+    expect(result.loaded&&result.owner===0&&result.tagged&&result.stillLocked&&result.paidSurvives&&result.paidNotLocal&&result.outcome==='Settlement defended!'&&!problems.length,JSON.stringify({result,problems}));
+    return 'actual saved reload, defensive battle result and surviving guard identities';
+  }finally{await ctx.close()}
+});
+
 // ---------- BP-06. Regiment limits and identity-preserving transfers ----------
 check('lord regiment cap and moves', async () => {
   const { ctx, page, problems } = await openGame();
@@ -4989,8 +5074,11 @@ check('enemy leader', async () => {
     // A rival lord's army: his own name and house.
     let lord,house;t=await begin(A=>{let B=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost),g=neighbors(A.loc)[0];B.loc=g;B.attachedTo=null;S.p[g].owner=B.owner;S.p[g].b[0]=0;for(let k of [0,1,3])regimentAdd(B,k,105,105,3);lord=commanderName(B);house=houses[B.owner];return g});
     l=hmLeaders.read(t);q(l.name===lord&&l.title==='House '+house,'the rival leader is '+l.name+', '+l.title+' and not '+lord+' of '+house);q(t.rt.units.find(u=>u.id===l.lead)?.lord===true,'the leader is not the lord of the duel rules');btn().click();q(drawn(t).includes(lord),'the rival lord has no name over his head');
+    // A rival officer's army with no lord of its own: the officer wears the crown, not a fighter of the place he stands in, and his name is there once.
+    let id,who='Officer Test';t=await begin(A=>{let foe=Array.from({length:NEUTRAL-1},(_,j)=>j+1).find(h=>!protectedHouse(h))??1,g=neighbors(A.loc).find(j=>S.p[j].owner===NEUTRAL)??neighbors(A.loc)[0];id=S.nextArmy++;let B={id,owner:foe,loc:g,commander:who,name:who,...regimentEmpty(),morale:100,xp:0,mp:0,supply:100,aiOfficer:{officer:true,officerId:id,name:who,officerFaceId:18,officerRank:0,troopType:0,level:1,xp:0,record:{wins:0,losses:0,hardWins:0,sieges:0}}};for(let k of [0,0,0])regimentAdd(B,k,105,105,3);statEnsureAIOfficer(B);S.armies.push(B);S.p[g].owner=foe;S.p[g].b[0]=0;return g});
+    l=hmLeaders.read(t);let officer=t.units.find(u=>u.officerLeader&&u.officerArmyId===id);q(!!officer&&l.lead===officer.id&&l.name===who,'the crown is on '+l.lead+' ('+l.name+') and not on the officer '+officer?.id);q([...l.names.values()].filter(n=>n===who).length===1,'the officer\'s name stands over '+[...l.names.values()].filter(n=>n===who).length+' fighters');btn().click();q(drawn(t).filter(x=>x===who).length===1,'his name is not drawn once');
     return bad});
-   expect(!res.length,res.join(' | '));await saveShot(page,'enemy-leader.png',problems);expect(!problems.length,problems.join(' | '));return 'outlaw captain, rival lord and nobody; his name over his head, on the small map and on a button that shows him or sends troops at him'}finally{await ctx.close()}
+   expect(!res.length,res.join(' | '));await saveShot(page,'enemy-leader.png',problems);expect(!problems.length,problems.join(' | '));return 'outlaw captain, rival lord, rival officer and nobody; his name over his head, on the small map and on a button that shows him or sends troops at him'}finally{await ctx.close()}
 });
 
 check('battle screen', async () => {
@@ -5757,7 +5845,7 @@ check('battle figure sheets', async () => {
   q(new Set(Object.values(idx.lords)).size===keys.length,'two lords share a battle sheet');
   const onDisk=fs.readdirSync(path.join(dir,'sheets')).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort();q(JSON.stringify(onDisk)===JSON.stringify([...idx.sheets].sort()),'index.js does not list exactly the sheets on disk; run tools/battle-art/bake.mjs');
   // Visual ticket 9: each ordinary troop has four heads on a sheet of their own, in step with the body's pictures.
-  const worn=id=>id.endsWith('-vet'),headFiles=(at,id,j,h)=>{if(!/^troop-/.test(id)||worn(id)&&!j.heads){q(!j.heads,id+' has heads it should not have');return 0}let n=0;for(const x of ['-heads','-heads-house']){const f=path.join(at,id+x+'.webp');if(!fs.existsSync(f)){q(false,id+' has no '+x.slice(1)+' sheet; run tools/battle-art/bake.mjs');continue}const b=fs.readFileSync(f);h.update(b);n+=b.length}
+  const worn=id=>id.endsWith('-vet'),headFiles=(at,id,j,h)=>{if(!/^(troop-|officer-identity-)/.test(id)||worn(id)&&!j.heads){q(!j.heads,id+' has heads it should not have');return 0}let n=0;for(const x of ['-heads','-heads-house']){const f=path.join(at,id+x+'.webp');if(!fs.existsSync(f)){q(false,id+' has no '+x.slice(1)+' sheet; run tools/battle-art/bake.mjs');continue}const b=fs.readFileSync(f);h.update(b);n+=b.length}
    q(n<700*1024,id+' heads are '+Math.round(n/1024)+' KB (limit 700)');q(j.heads?.length===4&&j.heads.every(l=>l.length===j.frames.length&&l.filter(Boolean).length>l.length*.8&&l.every(c=>!c||c.length===6&&c[0]+c[2]<=j.w)),id+' lacks one of its four heads');return n};
   // Ranks, ticket 4: what a named troop wears lies on a small sheet of its own beside every troop and house unit, frame for frame in step with the body.
   for(const id of onDisk){if(/^(troop|special)-/.test(id)&&!worn(id))q(onDisk.includes(id+'-vet'),id+' has no picture of what a named one wears; run tools/battle-art/bake.mjs '+id+'-vet');if(worn(id)){const body=id.slice(0,-4),at=JSON.parse(fs.readFileSync(path.join(dir,'sheets',id+'.json')));q(onDisk.includes(body),id+' has no body to go on');if(onDisk.includes(body)){const b=JSON.parse(fs.readFileSync(path.join(dir,'sheets',body+'.json')));q(at.ppm===b.ppm&&at.frames.length===b.frames.length&&JSON.stringify(at.moves)===JSON.stringify(b.moves),id+' is out of step with '+body)}}}
@@ -6522,6 +6610,89 @@ check('still pictures', async () => {
       return {bad}});
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,8).join(' | '));return ids.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB: 16 castles, 21 towns, scenery, engines, outlaws and officers';
   }finally{await ctx.close()}
+});
+// Every persistent outlaw portrait has the corresponding native real-time fighter.
+// Regional fallback only covers a missing identity or an unavailable asset.
+check('named outlaw commanders have individual figures', async () => {
+ const {ctx,page,problems}=await openGame();try{
+  const res=await page.evaluate(async()=>{
+   await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},lands=Object.keys(BRIGAND_CLOTH),ids=[],native=[],t={target:0,units:[]},old=JSON.stringify(S);
+   for(let i=0;i<outlawPortraitAtlas.length;i++){
+    const id='chief-person-'+String(i).padStart(2,'0'),u={type:outlawSpriteWeapons[i]};
+    ids.push(id);
+    for(let land of lands){let own={brigandLeader:'Outlaw '+i,brigandCulture:land,brigandPortraitIndex:i};q(rt3dOutlawId(t,u,own)===id,'portrait '+i+' changed when culture changed to '+land);q(outlawArtForBattle(t,own,true)===outlawPortraitAtlas[i],'portrait identity changed');}
+    q(hmBattle3d.sheets.includes(id)&&hmBattle3d.close.sheets.includes(id),'missing native normal/close sheet for '+id);
+   }
+   for(let land of lands){q(rt3dOutlawId(t,{type:0},{brigandLeader:'Old',brigandCulture:land})==='chief-'+land.toLowerCase(),'old chief fallback lost');q(rt3dOutlawId(t,{type:0},{brigandLeader:'Old',brigandCulture:land,brigandPortraitIndex:99})==='chief-'+land.toLowerCase(),'invalid-index fallback lost');for(let type=0;type<7;type++)q(rt3dOutlawId(t,{type,brigandCulture:land})==='brigand-'+BRIGAND_FIGURES[type]+'@'+BRIGAND_CLOTH[land],'ordinary brigand changed');}
+   for(let i=0;i<ids.length;i++){
+     let id=ids[i],regular=rt3dLoad(id,t),book=hmBattle3d.close,close=rt3dLoad(id,t,new Map(),RT3D.close,book.v);
+     for(let k=0;k<220&&!(regular.ready&&close.ready)&&!(regular.failed||close.failed);k++)await hm.wait(30);
+     q(regular.ready&&close.ready,'actual sprite decode failed for '+id);if(!(regular.ready&&close.ready))continue;
+     q(regular.j.frames.length===close.j.frames.length&&regular.j.ppm<close.j.ppm,'animation or zoom mismatch '+id);
+     // Compare native pixel hashes (not filenames): no shared figure paintings.
+     const c=regular.im.getContext('2d'),d=c.getImageData(0,0,regular.im.width,regular.im.height).data;
+     let hash=2166136261;for(let k=0;k<d.length;k++)hash=Math.imul(hash^d[k],16777619);
+     native.push(hash);
+   }
+   q(ids.length===12&&new Set(native).size===12,'individual sheets missing or identical');q(JSON.stringify(S)===old,'art lookup changed campaign state');
+   // Real Wrenwood encounter: the game's own battle construction and leader indicator
+   // must select the same named native sprite, not another regional model.
+   globalThis.hmGridBattles=false;if(advisorState().on)toggleAdvisor();
+   let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),g=S.p.findIndex(p=>p.name==='Wrenwood'),o=neighbors(g)[0];A.loc=o;S.p[o].owner=0;for(let k of [1,1,2])regimentAdd(A,k,105,105,3);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(g);await hm.wait(300);
+   let battle=S.tactical,boss=battle.units.find(u=>u.brigandLeader),unit=battle.rt.units.find(u=>u.id===boss?.id);
+   q(!!boss&&!!unit&&rt3dId(battle,unit)===ids[boss.brigandPortraitIndex],'real battle did not select portrait-bound native commander');
+   q(hmLeaders.read(battle).lead===boss?.id,'commander indicator changed');if(unit&&boss){let st=rtCamState(battle);st.follow=false;st.goal=null;Object.assign(st.cam,{x:unit.x,y:unit.y,s:st.s0*2});rtDrawFrame(battle,1);}
+   return {bad,loaded:native.length};
+  });expect(!res.bad.length,res.bad.join(' | '));await saveShot(page,'native-outlaw-commander.png',problems);expect(!problems.length,problems.join(' | '));return res.loaded+' unique native commander sheets in both normal and close zoom, 60 culture/identity checks, actual Wrenwood encounter';
+ }finally{await ctx.close()}
+});
+// The 32 fitted portrait identities use 24 shared native body/head families.
+check('enemy officer portrait identities on the battlefield', async () => {
+ const dir=path.join(root,'assets/battle3d/sheets'),files=fs.readdirSync(dir).filter(n=>n.startsWith('officer-identity-')),bytes=files.reduce((n,f)=>n+fs.statSync(path.join(dir,f)).size,0);
+ expect(files.length===24*5&&bytes<15*1048576,'officer art must use 24 compact body/head/mask families, not 96 full bodies ('+files.length+' files, '+(bytes/1048576).toFixed(1)+' MB)');
+ const {ctx,page,problems}=await openGame();try{
+  const res=await page.evaluate(async()=>{
+   await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},mapped=new Set(),bodies=new Set(),heads=new Map(),owner=1,old=JSON.stringify(S);
+   // Always call the canonical portrait resolver; it changed since PR 207's
+   // initial preview. All 64 persistent IDs correctly map to their actual face.
+   for(let face=0;face<64;face++)for(let type of [0,1,5]){
+    const h={officerFaceId:face,troopType:type},u={},head=officerHeadIndex(face),group=RT3D_OFFICER_INDEX.get(head),id=rt3dOfficerId(h,owner,u),want='officer-identity-'+group.g+'-'+OFFICER_ARMS[type]+'@'+colors[owner];
+    q(id===want&&rt3dOfficerLooks.get(u)===group.look,'officer portrait '+face+' / weapon '+type+' does not use its own native head');
+    q((group.g>=6)===OFFICER_WOMEN.includes(head),'canonical portrait gender mismatch '+face);
+    q(!id||!id.includes('officer-identity')||rt3dFigureLook({id,hd:true},u)===group.look,'wrong head selected by drawing');
+    mapped.add(group.g+'/'+group.look);bodies.add(want);
+    q(!rt3dOfficerId(h,0,u)?.startsWith('officer-identity-'),'player victory officer art changed');
+   }
+   q(mapped.size===32&&bodies.size===24,'native identity or weapon coverage incomplete');
+   for(let id of bodies){
+     let sheet=rt3dLoad(id,null,new Map());for(let k=0;k<200&&!sheet.ready&&!sheet.failed;k++)await hm.wait(30);
+     q(sheet.ready&&sheet.hd&&sheet.j.heads?.length===4,'missing native body or heads '+id);if(!sheet.ready||!sheet.hd)continue;
+     q(rt3dCloseUp(null,sheet,100000)===sheet,'normal officer art must remain at close zoom if no close sheet exists');
+     let canvas=sheet.hd.getContext('2d'),hashes=[];
+     for(let look=0;look<4;look++){
+      let hash=2166136261;
+      for(let dir of [0,1,2,3,4]){
+       let f=sheet.j.heads[look][dir];q(!!f,'empty head frame '+id+' '+look+' '+dir);if(!f)continue;
+       let data=canvas.getImageData(f[0],f[1],f[2],f[3]).data;for(let v of data)hash=Math.imul(hash^v,16777619);
+      }hashes.push(hash);
+     }
+     q(new Set(hashes).size===4,'identical native heads '+id);heads.set(id,hashes);
+   }
+   q(JSON.stringify(S)===old,'officer art lookup changed saved campaign state');
+   // Fresh real enemy officer army: the battlefield's officer branch selects
+   // that named officer's native head, not another regimental or gender model.
+   globalThis.hmGridBattles=false;if(advisorState().on)toggleAdvisor();
+   let foe=Array.from({length:NEUTRAL-1},(_,j)=>j+1).find(h=>!protectedHouse(h))??owner,A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),i=neighbors(A.loc).find(j=>S.p[j].owner===NEUTRAL)??neighbors(A.loc)[0],id=S.nextArmy++,name='Native Officer Test',B={id,owner:foe,loc:i,commander:name,name,...regimentEmpty(),morale:100,xp:0,mp:0,supply:100,aiOfficer:{officer:true,officerId:id,name,officerFaceId:18,officerRank:0,troopType:0,level:1,xp:0,record:{wins:0,losses:0,hardWins:0,sieges:0}}};
+   for(let k of [0,0,0])regimentAdd(B,k,105,105,3);statEnsureAIOfficer(B);S.armies.push(B);S.p[i].owner=foe;S.p[i].b[0]=0;A.mp=8;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(300);
+   let t=S.tactical,v=t?.units.find(u=>u.officerLeader&&u.officerArmyId===B.id),u=t?.rt?.units.find(x=>x.id===v?.id);
+   if(!u)bad.push('actual battle omitted enemy officer');else{
+    let id=rt3dId(t,u),wanted=rt3dOfficerId(B.aiOfficer,foe);q(id===wanted&&rt3dOfficerLooks.get(u)===RT3D_OFFICER_INDEX.get(officerHeadIndex(18)).look,'actual battle routed a different officer head');
+    q(hmLeaders.read(t).names.get(u.id)===name,'actual officer name indicator does not match');let raw=battleUnitCommand(t,1)?.id,l=hmLeaders.read(t);q(l.lead===u.id,'sole enemy officer lacks commander crown');q([...l.names.values()].filter(x=>x===name).length===1,'officer name duplicated over the anonymous garrison');q(battleUnitCommand(t,1)?.id===raw,'display changed the combat command rules');let s=rt3dLoad(id,t);for(let k=0;k<150&&!s.ready;k++)await hm.wait(30);q(s.ready,'actual battle native officer never decoded');
+    let st=rtCamState(t);st.follow=false;st.goal=null;Object.assign(st.cam,{x:u.x,y:u.y,s:st.s0*2});rtDrawFrame(t,1);
+   }
+   return {bad,mapped:mapped.size,sheets:heads.size};
+  });expect(!res.bad.length,res.bad.slice(0,12).join(' | '));await saveShot(page,'native-enemy-officer.png',problems);expect(!problems.length,problems.join(' | '));return res.mapped+' canonical native heads, '+res.sheets+' modular weapon sheets ('+(bytes/1048576).toFixed(1)+' MB), all 192 persistent identity/weapon routes and real encounter';
+ }finally{await ctx.close()}
 });
 check('baseline settlement variety', async () => {
   const {TOWN_SMALL_LAYOUTS}=await import('../tools/battle-art/town-layouts.mjs'),dir=path.join(root,'assets/battle3d/still'),styles=['battlement','spire','steep','gabled','timber','dome','coast'],names=['three','four','six','split'];
@@ -8361,6 +8532,10 @@ check('taxes and loyalty', async()=>{
 });
 check('speed: exact season replay and work',async()=>{
  const expected=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','speed04-v1259-season-hashes.json'))).houses;
+ const guardBaselineFile=path.join(root,'tests','fixtures','paid-transfer-v1320-season-hashes.json');
+ const recordGuard=process.env.RECORD_PAID_TRANSFER_BASELINE||'', guardBaseline=recordGuard==='base'?{source:'main 005779f and transfer-only candidate',houses:{}}:JSON.parse(fs.readFileSync(guardBaselineFile));
+ // Left out of the comparison: which troops are local guards, and the names and faces of named veterans, which are for show ('named veterans: names and faces never change the game').
+ const withoutLocalGuard=raw=>{const state=JSON.parse(raw);let labels=0;function visit(x){if(!x||typeof x!=='object')return;if(x.localGuard===true&&typeof x.id==='string'&&Number.isInteger(x.type)){delete x.localGuard;labels++}if(x.vet&&typeof x.vet==='object'){delete x.vet.name;delete x.vet.face}for(const v of Object.values(x))visit(v)}visit(state);return {state:JSON.stringify(state),labels}};
  const helper=fs.readFileSync(path.join(root,'assets','campaign3d','season-speed.js')),digest=createHash('sha256').update(helper).digest(),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  expect(html.includes('season-speed.js?sha256='+digest.toString('hex')+'" integrity="sha256-'+digest.toString('base64')+'"'),'season helper fingerprint mismatch');
  const hash=x=>createHash('sha256').update(x).digest('hex'),out=[];
@@ -8390,8 +8565,19 @@ check('speed: exact season replay and work',async()=>{
   expect(w.massBuilds>0&&w.massBuilds<b.aiRegimentMass*.15,'regiment-health work regressed: '+JSON.stringify(w));
   expect(w.routeBuilds>0&&w.routeBuilds<b.rivalRoute*.4,'route search work regressed: '+JSON.stringify(w));
   expect(w.atBuilds>0&&w.atBuilds<b.armiesAt*.2&&w.passBuilds>0&&w.passBuilds<b.mountainPassNetwork*.2,'army or mountain lookup work regressed: '+JSON.stringify(w));
+  let show=recordGuard==='base'?raw=>withoutLocalGuard(raw).state:raw=>raw,row={initial:hash(show(r.initial)),turnHashes:r.states.map(x=>hash(show(x))),bytes:Buffer.byteLength(show(r.states.at(-1)))};
+  if(recordGuard==='base')guardBaseline.houses[h]={base:row};
+  else {
+   const prior=guardBaseline.houses[h].base, projected=withoutLocalGuard(r.initial);
+   expect(projected.labels===0&&hash(projected.state)===prior.initial,'house '+h+' initial state changed outside local guard provenance');
+   r.states.forEach((raw,i)=>expect(hash(withoutLocalGuard(raw).state)===prior.turnHashes[i],'house '+h+' season '+(i+1)+' state changed outside local guard provenance'));
+   expect(Buffer.byteLength(withoutLocalGuard(r.states.at(-1)).state)===prior.bytes,'house '+h+' projected save length changed');
+   if(recordGuard==='candidate')guardBaseline.houses[h].candidate=row;
+   else expect(JSON.stringify(row)===JSON.stringify(guardBaseline.houses[h].candidate),'house '+h+' exact candidate save hashes changed');
+  }
   expect(!problems.length,problems.join(' | '));console.log('SEASON WORK',h,JSON.stringify(w));out.push(h+': '+Buffer.byteLength(r.states.at(-1))+'B');
  }finally{await ctx.close()}}
+ if(recordGuard)fs.writeFileSync(guardBaselineFile,JSON.stringify(guardBaseline,null,2)+'\n');
  return '72 complete saves, cached and uncached alike, and counted work guards; '+out.join(', ')
 });
 // ChatGPT's PR 204: new names and faces are for show. A campaign with the old naming plays out the same, season by season.
@@ -8499,6 +8685,44 @@ check('speed: end season and fresh planning after mutations',async()=>{
   return 'real 430px End season tap + saved report; exact paths and current army health, location, terrain and lord growth after same-turn mutations'
  }finally{await ctx.close()}
 });
+
+// Mark asked for lords ahead of the troops, both in the opening line and on the troop-card strip.
+check('lords lead the battle',async()=>{
+ const {ctx,page,problems}=await openGame(null,{classic:false,mobile:{width:430,height:873}});
+ try{
+  let result=await page.evaluate(async()=>{
+   const bad=[],info=[],q=(ok,m)=>{if(!ok)bad.push(m)};
+   const order=(w,side)=>{let b=rtBack(w,side),d=u=>-b.x*u.x-b.y*u.y,own=w.units.filter(u=>u.side===side&&rtFieldOn(u)&&!u.waiting&&u.kind!=='engine'),lord=own.filter(u=>u.lord),line=own.filter(u=>!u.lord);return {lord,line,d}};
+   const leading=(w,side)=>{let {lord,line,d}=order(w,side);return lord.length&&line.length&&lord.every(u=>d(u)>Math.max(...line.map(d))+.01)};
+   // All four home edges, no reroll or position changes to rank-and-file soldiers.
+   for(let dir of Object.keys(RT_HOME)){
+    let w=rtNewWorld(11);w.dir=dir;let back=rtBack(w,0),vertical=!!back.y,span=vertical?w.W:w.H,axis=vertical?w.H:w.W;
+    for(let side of [0,1])for(let i=0;i<5;i++){let b=rtBack(w,side),forward=i===4?9:17+i%2*2,lateral=span/2+(i===4?0:(i-1.5)*4),f=(vertical?b.y:b.x)>0?axis-forward:forward;w.units.push({id:side+'-'+i,side,kind:i===4&&side===0?'hero':'soldier',lord:i===4,hero:i===4&&side===0?'Mark':null,hp:100,x:vertical?lateral:f,y:vertical?f:lateral,r:i===4?1:.8})}
+    let t={direction:dir,deploying:true,units:[]},before=w.units.filter(u=>!u.lord).map(u=>[u.x,u.y]),bounds=JSON.stringify(rtDeployBounds(w,t));rtInitialLordFront(w,t);
+    q(leading(w,0)&&leading(w,1),dir+' lords do not lead both sides');q(JSON.stringify(before)===JSON.stringify(w.units.filter(u=>!u.lord).map(u=>[u.x,u.y])),dir+' troop positions changed');q(JSON.stringify(rtDeployBounds(w,t))===bounds,dir+' deployment band changed');
+    for(let u of w.units.filter(u=>u.lord)){q(!rtBlocked(w,u.x,u.y,u.r+.04)&&w.units.every(v=>v===u||Math.hypot(v.x-u.x,v.y-u.y)>=v.r+u.r+.04),dir+' lord placement is blocked')}
+   }
+   await hm.newCampaign(0);if(advisorState().on)toggleAdvisor();globalThis.hmGridBattles=false;bpSetPauseMode('never');
+   let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),i=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[i].b[0]=0;
+   for(let k of [0,1,2,3,2,5,1])regimentAdd(A,k,130,130,20);for(let k of [0,1,2,5,0,1,2,5])regimentAdd(S.p[i],k,130,130,20);
+   A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(220);let t=S.tactical,w=t.rt;
+   q(rtDeploying(t)&&w.tick===0,'actual setup did not open');q(leading(w,0)&&leading(w,1),'actual starting lords are not at the formation front');
+   let ids=()=>[...document.querySelectorAll('#rtArmyCards button')].map(b=>b.dataset.unit),first=rtArmyMembers(t)[0],normal=w.units.filter(u=>u.side===0&&rtFieldOn(u)&&u.kind==='soldier').map(u=>String(u.id)),bounds=JSON.stringify(rtDeployBounds(w,t)),positions=w.units.map(u=>[u.id,u.x,u.y]);
+   q(first?.hero==='Mark'&&ids()[0]===String(first.id),'lord is not the first actual troop card');q(JSON.stringify(ids().filter(id=>normal.includes(id)))===JSON.stringify(normal),'rank-and-file card order changed');
+   let hero=w.units.find(u=>u.hero==='Mark');q(rtDeployAllowed(w,t,hero,hero,w.units.filter(u=>u!==hero&&rtFieldOn(u))),'front lord is not in valid deployment ground');
+   for(let side of [0,1]){let o=order(w,side);info.push({side,leading:o.lord.map(u=>[u.id,u.x,u.y]),front:Math.max(...o.line.map(o.d)),depth:o.lord.map(o.d)})}
+   return {bad,info,bounds,positions,id:first?.id};
+  });
+  expect(!result.bad.length,result.bad.join(' | '));await saveShot(page,'lords-lead-setup-430.png',problems);
+  await page.locator('#rtArmyCards button').first().tap();expect(await page.evaluate(id=>rtSelection(S.tactical).has(id),result.id),'tapping the first lord card did not select him');
+  await page.setViewportSize({width:390,height:664});await page.waitForTimeout(150);await saveShot(page,'lords-lead-setup-390.png',problems);
+  expect(await page.evaluate(()=>[...document.querySelectorAll('#rtArmyCards button')][0].getBoundingClientRect().height>=44),'lord card touch target is too small');
+  await page.locator('.battleEndTurn').tap();await page.waitForTimeout(180);await page.evaluate(()=>rtSetSpeed(0));await saveShot(page,'lords-lead-battle-390.png',problems);
+  expect(await page.evaluate(()=>S.tactical.rtLive&&!S.tactical.deploying&&document.querySelector('#rtArmyCards button').textContent.includes('Mark')),'lord card no longer first after beginning');
+  expect(!problems.length,problems.join(' | '));return 'four approach directions; actual mobile cards and both armies lead; '+JSON.stringify(result.info);
+ }finally{await ctx.close()}
+});
+
 
 check('officer recruitment portrait diversity', async()=>{
  const {ctx,page,problems}=await openGame(null,{classic:false,mobile:true});
