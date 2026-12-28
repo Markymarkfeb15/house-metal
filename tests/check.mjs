@@ -6476,14 +6476,16 @@ check('the cliff castle stands in its mountain with its halls beside the gate',a
   let r=await page.evaluate(async()=>{let i=S.p.findIndex(p=>p.name==='Bluecross'),p=S.p[i],bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},c=drySettlementSite(i),halls=hmCragHalls(i),g=mergedRoadGeometry(),old=JSON.stringify(p),drawn={};
    q(hmCragSeat(i),'no cliff castle at Bluecross');q(halls.length===4&&new Set(halls.map(h=>h.role)).size===4,'halls missing '+JSON.stringify(halls));
    for(let h of halls){for(let x of [-4,0,4])for(let y of [-5,-2,1]){let v={x:h.x+x,y:h.y+y};q(hmLandHeight(v.x,v.y)<1.2,h.role+' stands on a slope '+hmLandHeight(v.x,v.y).toFixed(1));q(pointInPoly(v.x,v.y,geom.polys[i])&&sceneWaterDistance(i,v)>1,h.role+' off its land');q(g.segments.concat(g.trackLines).every(s=>hmRoadMinPath(v.x,v.y,s.pts,false,9)>.9),h.role+' on a road')}
-    q(h.x<c.x-14||h.x>c.x+14,h.role+' inside the rock');for(let o of halls)if(o!==h)q(Math.abs(o.x-h.x)>=11||Math.abs(o.y-h.y)>=9,'halls overlap');for(let f of hmFarmsOf(i))q(hmFarmGap(f,h,4)>0,'farm on '+h.role)}
+    q(h.x<c.x-22||h.x>c.x+22,h.role+' inside the rock');for(let o of halls)if(o!==h)q(Math.abs(o.x-h.x)>=11||Math.abs(o.y-h.y)>=9,'halls overlap');for(let f of hmFarmsOf(i))q(hmFarmGap(f,h,4)>0,'farm on '+h.role)}
    let peak=0;for(let y=-60;y<-10;y+=2)peak=Math.max(peak,hmLandHeight(c.x+4,c.y+y));q(peak>6,'no mountain behind the castle '+peak);
-   for(let [name,s] of [['small',1],['great',4]])for(let owner of [NEUTRAL,0]){p.b[0]=s;p.owner=owner;let im;for(let k=0;k<200&&!(im=hmCragPic(i,false));k++)await hm.wait(25);q(im&&im.width===HM_CRAG.w,'no picture '+name);if(!im)continue;let d=im.getContext('2d').getImageData(0,0,im.width,im.height).data,n=0,h=0;for(let k=0;k<d.length;k+=4){if(d[k+3]>200)n++;h=(h*31+d[k]+d[k+1]*3+d[k+2]*7)|0}drawn[name+owner]=[n,h]}
-   q(new Set(Object.values(drawn).map(v=>v[1])).size===4,'castle level or owner does not show');
+   for(let [name,s,cold] of [['gate',1],['wings',2],['spire',4],['gate in winter',1,1],['wings in winter',3,1],['spire in winter',6,1]])for(let owner of [NEUTRAL,0]){p.b[0]=s;p.owner=owner;let im;for(let k=0;k<300&&!(im=hmCragPic(i,!!cold));k++)await hm.wait(25);q(im&&im.width===hmCragOf(i).w,'no picture '+name);if(!im)continue;let d=im.getContext('2d').getImageData(0,0,im.width,im.height).data,n=0,h=0;for(let k=0;k<d.length;k+=4){if(d[k+3]>200)n++;h=(h*31+d[k]+d[k+1]*3+d[k+2]*7)|0}drawn[name+owner]=[n,h]}
+   q(new Set(Object.values(drawn).map(v=>v[1])).size===12,'castle level, winter or owner does not show');q(Object.values(HM_CRAG.pics).filter(v=>v.getContext).length<=1,'too many castle pictures kept');
+   // Every wall and tower answers a tap, the spire too; the ground beside them stays with its own province.
+   for(let zoom of [3,6,12]){mapZoom=zoom;let {site,z}=campaignSeat(i),k=hmCragScale(i,z),at=(u,v)=>hitCastle(site.x+u*k,site.y+1.5-v*k);for(let [s,top] of [[1,40],[2,56],[4,74]]){p.b[0]=s;for(let [u,v] of [[0,2],[-13,6],[13,6],[0,25],[-9,38],[0,top]])q(at(u,v)===i,'no tap at '+[zoom,s,u,v]);for(let [u,v] of [[27,20],[-27,20],[0,top+8],[14,72]])q(hmCragTap(site.x+u*k,site.y+1.5-v*k)!==i,'tap beside the castle at '+[zoom,s,u,v])}}
    Object.assign(p,JSON.parse(old));return {bad:[...new Set(bad)],drawn,halls}});
   expect(!r.bad.length,r.bad.slice(0,8).join(' | '));
   await page.evaluate(async()=>{let i=S.p.findIndex(p=>p.name==='Bluecross'),p=S.p[i];clearInterval(worldTimer);p.owner=0;p.b[0]=4;for(let n=3;n<7;n++)p.b[n]=6;closePanel();sel=i;setZoom(9);let q=drySettlementSite(i);scrollMapTo(q.x,q.y-12);await hmPaperSettle(60000)});await saveShot(page,'cliff-castle.png',problems);
-  expect(!problems.length,problems.join(' | '));return 'four halls on flat ground, two sizes, roofs in the owner\'s color';
+  expect(!problems.length,problems.join(' | '));return 'four halls on flat ground, three stages, winter, roofs in the owner\'s color, taps from gate to spire';
  }finally{await ctx.close()}
 });
 check('site-specific castle native ground and ownership',async()=>{
@@ -9020,6 +9022,52 @@ check('battle looks: marks of battle', async () => {
       const cv=st.groundCache.cv,read=()=>cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,a=read().slice();hmMarks.paint=()=>{};st.groundCache=null;rtDrawFrame(t,1);const b=st.groundCache.cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;hmMarks.paint=paint;st.groundCache=null;let d=0;for(let i=0;i<a.length;i+=16)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])>14)d++;q(d>400,'the marks can not be seen: '+d);rtDrawFrame(t,1);return {bad,k,left:twin.units.length}});
     await saveShot(page,'battle-looks-marks.png',problems);expect(!problems.length,problems.join(' | '));expect(!r.bad.length,[...new Set(r.bad)].join(' | '));return JSON.stringify(r.k);
   }finally{await ctx.close()}
+});
+// Compare the sharper waterfront against the untouched v0.136 painter in the actual game.
+// Both views retain the same completed docks, roads, weather, camera, map and house ownership.
+check('sharper dock art',async()=>{
+ const prior=fs.readFileSync(path.join(root,'tests/fixtures/dock-wharf-v136.js'),'utf8'),summaries=[];
+ for(const [width,height] of [[430,873],[390,664]]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile:{width,height},classic:false});
+  try{
+   const setup=await page.evaluate(async prior=>{
+    await hm.newCampaign(ASHBORNE);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+    window.hmOldDockPainter=(0,eval)('('+prior.trim().replace(/^\/\/[^\n]*\n/,'')+')');window.hmNewDockPainter=hmDrawDockWharf;
+    for(const edge of seaLinks)for(const i of edge)S.p[i].dock=true;
+    const sites=hmDockSites(),snap=JSON.stringify(S),oldCtx=ctx,oldZoom=mapZoom,oldClose=closeViewActive,cv=document.createElement('canvas');cv.width=cv.height=360;
+    const g=cv.getContext('2d',{willReadFrequently:true}),out=[];
+    try{
+     ctx=g;closeViewActive=false;
+     for(const z of [6,12])for(const q of sites){
+      const pixels=painter=>{forgetModels(campaignModels,'harbor:dock:');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,360,360);g.translate(180,180);g.scale(9,9);g.translate(-q.x,-q.y);mapZoom=z;painter(q);return g.getImageData(0,0,360,360).data.filter((v,i)=>i%4===3&&v>50).length};
+      let old=pixels(window.hmOldDockPainter),now=pixels(window.hmNewDockPainter),angle=Math.round((Math.atan2(q.dy/.56,q.dx-q.dy*.34/.56)-Math.PI/2)*16)/16,ux=-Math.sin(angle)+Math.cos(angle)*.34,uy=Math.cos(angle)*.56,dot=(ux*q.dx+uy*q.dy)/Math.hypot(ux,uy);
+      out.push({i:q.i,z,old,now,dot,close:q.close,climate:climateAt(q.i)});
+     }
+     // The actual painter must reuse the same cached stamp at equal owner, variant, close and angle.
+     const q=sites[0];forgetModels(campaignModels,'harbor:dock:');mapZoom=6;window.hmNewDockPainter(q);let k=[...campaignModels.keys()].find(k=>k.startsWith('harbor:dock:')),stamp=campaignModels.get(k);window.hmNewDockPainter(q);
+     if(!k||stamp!==campaignModels.get(k))throw Error('dock stamp was not reused');
+    }finally{ctx=oldCtx;mapZoom=oldZoom;closeViewActive=oldClose;forgetModels(campaignModels,'harbor:dock:')}
+    const aground=[...hmDockBerths.values()].filter(b=>b.dry>0).length;
+    const representative=sites.filter(q=>!q.close&&q.span>25).sort((a,b)=>b.span-a.span)[0]||sites[0];
+    const south=sites.reduce((a,b)=>a.y>b.y?a:b),north=sites.reduce((a,b)=>a.y<b.y?a:b);
+    return {aground,count:sites.length,same:snap===JSON.stringify(S),out,representative,south,north}
+   },prior);
+   console.log('SHARP DOCK SITES',JSON.stringify({width,count:setup.count,climates:[...new Set(setup.out.map(q=>q.climate))],north:setup.north.i,south:setup.south.i,range:[Math.min(...setup.out.map(q=>q.now/q.old)),Math.max(...setup.out.map(q=>q.now/q.old))]}));
+   expect(setup.count===34&&setup.same,'actual natural-map dock sites/state changed: '+setup.count);
+   expect(setup.aground===0,'a moored ship lies on land at '+setup.aground+' docks');
+   expect(setup.out.every(z=>z.old>100&&z.now>100&&z.dot>.99),'empty or misdirected jetty: '+JSON.stringify(setup.out.filter(z=>z.now<=100||z.dot<=.99)));
+   for(const z of [6,12]){let growth=setup.out.filter(q=>q.z===z).map(q=>q.now/q.old).sort((a,b)=>a-b);expect(growth[Math.floor(growth.length/2)]>1.25,'dock silhouettes did not grow substantially at '+z+'x');}
+   const shot=async(before,z,at,where)=>{
+    await page.evaluate(async({before,z,at})=>{hmDrawDockWharf=before?window.hmOldDockPainter:window.hmNewDockPainter;forgetModels(campaignModels,'harbor:dock:');closePanel();sel=at.i;setZoom(z);scrollMapTo(at.x,at.y);draw();if(hmPaperOn()&&!await hmPaperSettle(60000))throw Error('native map did not settle');draw();},{before,z,at});
+    await saveShot(page,'sharper-dock-'+where+'-'+width+'-'+z*100+'-'+(before?'before':'after')+'.png',problems);
+   };
+   for(const [z,at,where] of [[6,setup.representative,'harbor'],[12,setup.representative,'harbor'],[12,setup.north,'north'],[12,setup.south,'south']]){
+    await shot(true,z,at,where);await shot(false,z,at,where);
+   }
+   expect(!problems.length,problems.join(' | '));summaries.push(width+'px: '+setup.count+' sites at both scales, cached stamps, native pairs');
+  }finally{await ctx.close()}
+ }
+ return summaries.join('; ')
 });
 
 // ---------- run ----------
