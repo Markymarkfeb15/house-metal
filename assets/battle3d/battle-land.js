@@ -1,7 +1,7 @@
 // House Metal: land to the edge of the screen (battle looks 2 and 3, Mark, 28 Dec 2026). Drawing only: no rule, save or result depends on this file.
 // The country goes on past the edge of the field: woods, farms and rocks round a battle in the open, and the wall and the town round a siege.
 // All of it is painted into the kept picture of the ground, so it costs nothing while the view stands still.
-{const N={reach:130,step:2.9,px:520000,ppm:9.5,ms:5,near:9,front:9.5,town:8.7,grow:1.18};
+{const N={reach:130,step:2.9,px:520000,ppm:9.5,ms:5,near:9,front:9.5,town:8.7,grow:1.18,tufts:5200,tuftReach:9};
  const plans=new WeakMap(),S01=(a,b,x)=>{x=(x-a)/(b-a);x=x<0?0:x>1?1:x;return x*x*(3-2*x)},away=(w,x,y)=>Math.max(-x,x-w.W,-y,y-w.H),within=(w,x)=>!!w.siege&&(x-w.siege.x)*w.siege.inside>-3.6;
  const seedOf=w=>((w.seed||1)*53)%911;
  // How thick the wood is at a place outside the field, 0 to 1. The ground's paint asks the same question, so the leafy floor lies under the trees.
@@ -18,11 +18,20 @@
   if(w.siege){const X=w.siege.x,I=w.siege.inside,st=RT_SIEGE.step,T=w.structures?.filter(g=>g.kind==='tower')||[],off=T.length?Math.abs(T[0].x-X):9;const ys=(w.obstacles||[]).filter(o=>o.kind==='wall').map(o=>o.y),lo=ys.length?Math.min(...ys):st/2,hi=ys.length?Math.max(...ys):w.H-st/2;for(const [a,b,by] of [[lo-st,-R,-st],[hi+st,w.H+R,st]])for(let y=a;by<0?y>b:y<b;y+=by)P.walls.push({kind:'wall',x:X,y,r:RT_SIEGE.wallR});
    for(const [a,by] of [[-9,-17],[w.H+11,17]])for(let k=0;k<7;k++)P.items.push({kind:'tower',x:X+I*off,y:a+k*by,r:RT_SIEGE.towerR});
    for(let j=0;j<18;j++)for(let i=0;i<9;i++)for(const up of [1,0]){const n=i*3+j*41+up*977;if(H(n,1)<.2)continue;const x=X+I*(off+5.5+i*N.town+H(n,2)*1.3),y=up?-4.5-j*6.2-H(n,3)*1.8:w.H+9+j*6.2+H(n,3)*1.8,z=H(n,4);P.items.push({kind:'prop',p:z<.74?'hut':z<.84?'hay':z<.9?'well':'hut',x,y,r:z<.74||z>=.9?2.2+H(n,5)*.35:z<.84?1:.9,v:n%4})}}
+  // Stones and low bushes along the foot of every hill, where the bank falls toward the viewer, and a few on its slopes. They lie in the ground's picture, under everybody's feet.
+  if(open&&(w.zones||[]).some(z=>z.kind==='hill')){const taken=[...(w.obstacles||[]),...(w.decor||[])],put=(kind,x,y,r,v)=>{if(x<1||y<1||x>w.W-1||y>w.H-1||mask(m.water,x,y)>.05||mask(m.dirt,x,y)>.3||taken.some(o=>Math.hypot(o.x-x,o.y-y)<(o.r||1)+.7))return;P.items.push({kind,x,y,r,v,low:true})};
+   for(let i=0,x=1.5;x<w.W-1;x+=.95,i++)for(let y=2,j=0;y<w.H-1;y+=.5,j++){const a=mask(m.hill,x,y);if(!(a>.42&&mask(m.hill,x,y+.5)<=.42))continue;const gap=rtNoiseAt(x*2.6+q,y*1.5);if(gap<.47)continue;const z=H(i+400,j);put(z<.8?'rock':'bush',x+(H(i,j+800)-.5)*.7,y+(H(i+3,j+900)-.5)*.9,z<.8?.3+H(i+7,j+300)*.45:.3+z*.2,Math.floor(H(i,j+5)*4))}
+   for(let k=0;k<90;k++){const x=H(k,71)*w.W,y=H(k,72)*w.H;if(mask(m.hill,x,y)>.35)put(H(k,73)<.45?'rock':'bush',x,y,.25+H(k,74)*.3,k%4)}}
   for(const o of P.walls)P.items.push({kind:'wall',o,x:o.x,y:o.y});P.items.sort((a,b)=>a.y-b.y||a.x-b.x);return P};
  // The ground out there, painted a few rows at a time by the same painter as the field, so the two meet without a seam.
  const ground=(w,t,st,cw,ch)=>{const fit=rtFitCamera(w,cw,ch).s,hx=cw/2/fit+3,hy=Math.max(fit?ch*.62/(fit*RT_DRAW.depth):0,w.H/2)+4,x0=Math.floor(Math.max(-N.reach,w.W/2-hx)),x1=Math.ceil(Math.min(w.W+N.reach,w.W/2+hx)),y0=Math.floor(Math.max(-N.reach,w.H/2-hy)),y1=Math.ceil(Math.min(w.H+N.reach,w.H/2+hy)),old=st.land;if(old&&old.x0<=x0&&old.y0<=y0&&old.x1>=x1&&old.y1>=y1)return old;
   const wd=x1-x0,h=y1-y0,k=Math.min(N.ppm,Math.sqrt(N.px/(wd*h*RT_DRAW.depth))),MG=RT_GROUND.margin;return st.land={x0,y0,x1,y1,job:rtGroundJob(w,t,rtDrawCache.get(w)||st,k,Math.round((x0+MG)*k),Math.round((y0+MG)*k*RT_DRAW.depth),Math.round(wd*k),Math.round(h*k*RT_DRAW.depth),true),k,done:false}};
- globalThis.hmLand={rules:N,woods,bend,
+ // Tufts of longer grass, in drifts where the land is lush. A dozen are painted once and laid down again and again.
+ const LEAVES={temperate:[[70,92,40],[96,118,54],[132,148,74]],tundra:[[112,116,96],[148,150,130],[186,188,172]],arid:[[124,106,60],[156,136,82],[188,168,108]],ashland:[[44,42,38],[68,64,56],[96,90,78]]},tuftOf=new Map();
+ const tuft=(climate,v)=>{const key=climate+v;let cv=tuftOf.get(key);if(cv)return cv;cv=document.createElement('canvas');cv.width=40;cv.height=32;const g=cv.getContext('2d'),rnd=rtNoise(v*131+17),C=LEAVES[climate]||LEAVES.temperate;g.lineCap='round';g.fillStyle='rgba(16,22,8,.22)';g.beginPath();g.ellipse(21,29,11,2.6,0,0,6.3);g.fill();for(let j=0;j<11;j++){const c=C[Math.min(2,Math.floor(j/11*3))],x=20+(rnd()-.5)*13,b=(x-20)*.9+(rnd()-.5)*7,h=11+rnd()*15;g.strokeStyle='rgba('+c.join(',')+',.85)';g.lineWidth=1.3+rnd()*.7;g.beginPath();g.moveTo(x,29);g.quadraticCurveTo(x+b*.2,29-h*.6,x+b,29-h);g.stroke()}tuftOf.set(key,cv);return cv};
+ const tufts=(g,w,m,read,free,at,win,k,D,climate)=>{const rnd=rtNoise((w.seed||1)*3571+9),R=N.tuftReach,lush=climate==='temperate'||climate===undefined;for(let i=0;i<N.tufts;i++){const x=rnd()*(w.W+R*2)-R,y=rnd()*(w.H+R*2)-R,z=rnd(),v=Math.floor(rnd()*6);if(z>1)continue;const [X,Y]=at(x,y);if(X<win.x0*k-20||X>win.x1*k+20||Y<win.y0*k-20||Y>win.y1*k+20)continue;if(rtNoiseAt(x*2.3+9,y*2.3+4)<(lush?.5:.6)||!free(x,y)||read(m.dirt,x,y)>.25||w.siege&&(x-w.siege.x)*w.siege.inside>-1.5||(w.zones||[]).some(a=>a.kind==='field'&&x>a.x-.5&&x<a.x+a.w+.5&&y>a.y&&y<a.y+a.h+1)||fieldsAt(w,x,y))continue;const h=(.55+z*.5)*k*.82,cv=tuft(climate,v);if(cv)g.drawImage(cv,X-h*.62,Y-h*.9,h*1.25,h)}};
+ const fieldsAt=(w,x,y)=>plan(w).fields.some(f=>x>f.x-.5&&x<f.x+f.w+.5&&y>f.y&&y<f.y+f.h+1);
+ globalThis.hmLand={rules:N,woods,bend,tufts,
   // The first stretch of the wall in front of the field is drawn with the living, because it stands taller than the ground behind it is deep.
   after(w){const P=plan(w);return P.after||(P.after=P.walls.filter(o=>o.y>w.H*.5&&o.y<w.H+10))},
   fields:w=>plan(w).fields,plan,
@@ -30,7 +39,7 @@
   frame(t,w,st,cw,ch){if(typeof document==='undefined')return false;const a=ground(w,t,st,cw,ch);st.landOf=w;if(!a.done&&a.job.step(N.ms)){a.done=true;st.landDone=(st.landDone||0)+1}return !a.done||!!st.landMissing},
   key:st=>(st.landDone||0)+'|'+(st.landTry||0)+'|'+(st.landOf?stillArtArrival:0),
   // Under the field: the far ground. q is where the painted field's corner lies, s the size of a metre.
-  back(x,st,q,s){const a=st.land;if(!a?.done)return;const MG=RT_GROUND.margin,D=RT_DRAW.depth,el=a.job.el;x.drawImage(el,q.x+Math.round((a.x0+MG)*a.k)/a.k*s,q.y+Math.round((a.y0+MG)*a.k*D)/a.k*s,el.width/a.k*s,el.height/a.k*s)},
+  back(x,st,q,s){const a=st.land;if(!a?.done)return;const MG=RT_GROUND.margin,D=RT_DRAW.depth,el=a.job.el;x.imageSmoothingQuality='low';x.drawImage(el,q.x+Math.round((a.x0+MG)*a.k)/a.k*s,q.y+Math.round((a.y0+MG)*a.k*D)/a.k*s,el.width/a.k*s,el.height/a.k*s);x.imageSmoothingQuality='high'},
   // The river out there once more, over the blades of grass; the field's own water lies on top of it already where the two meet.
   water(x,st,q,s){const a=st.land,v=a?.done&&a.job.water;if(!v)return;const w=st.landOf,MG=RT_GROUND.margin,D=RT_DRAW.depth,X=q.x+Math.round((a.x0+MG)*a.k)/a.k*s,Y=q.y+Math.round((a.y0+MG)*a.k*D)/a.k*s,H=(w.H+MG*2)*D*s;x.save();x.beginPath();x.rect(-9999,-9999,19999,9999+q.y);x.rect(-9999,q.y+H,19999,9999);x.clip();x.drawImage(v.cv,X+v.x/a.k*s,Y,v.cv.width/a.k*s,v.cv.height/a.k*s);x.restore()},
   // Over it: everything that stands out there. Until the far ground is ready the field fades into its colour, as it always did.

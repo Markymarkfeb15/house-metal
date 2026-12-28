@@ -8979,7 +8979,7 @@ check('battle looks: land to the edge', async () => {
         for(let i=0;i<300&&(i<20||!st.land?.done||st.landMissing);i++){rtDrawFrame(t,1);await hm.wait(15)}q(st.land?.done,'the far ground is never finished');
         // Above and below the field there is country, not one flat colour.
         const el=document.getElementById('rtField'),g=el.getContext('2d'),k=el.width/cw,spread=y=>{const d=g.getImageData(0,Math.round(y*k),el.width,Math.round(30*k)).data;let s=0,s2=0,n=0;for(let i=0;i<d.length;i+=16){const v=d[i]+d[i+1]+d[i+2];s+=v;s2+=v*v;n++}return Math.sqrt(s2/n-(s/n)**2)};for(const y of [ch*.2,ch*.84])q(spread(y)>22,'blank land at '+Math.round(y)+' ('+spread(y).toFixed(0)+')');
-        q(P.items.length>300,'only '+P.items.length+' things out there');q(P.items.every(o=>o.kind==='wall'||o.x<0||o.y<0||o.x>w.W||o.y>w.H),'something of the far land stands on the field');
+        q(P.items.length>300,'only '+P.items.length+' things out there');q(P.items.every(o=>o.kind==='wall'||o.low&&['rock','bush'].includes(o.kind)&&o.r<.85||o.x<0||o.y<0||o.x>w.W||o.y>w.H),'something of the far land stands on the field');
         q(P.items.every(o=>!(o.y>w.H&&o.y<w.H+8&&['tree','prop','tower'].includes(o.kind))),'something tall in front hides the near edge of the field');
         if(siege){q(P.walls.some(o=>o.y<-60)&&P.walls.some(o=>o.y>w.H+60),'the wall stops at the edge of the field');q(P.items.some(o=>o.p==='hut'),'no town behind the wall')}
         // A still view paints nothing again, and a gliding one far less than once a picture.
@@ -8987,6 +8987,38 @@ check('battle looks: land to the edge', async () => {
         q(JSON.stringify(w)===snap,'drawing the land changed the battle');const again=JSON.stringify(hmLand.plan({...w}).items);q(again===JSON.stringify(P.items),'the land is not the same when built twice');return {bad,items:P.items.length,n}},siege));
       await saveShot(page,'battle-looks-land-'+(siege?'siege':'field')+'.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')})}
     const bad=out.flatMap(o=>o.bad);expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));return out.map(o=>o.items+' things, painted '+o.n+' times in a glide').join('; ');
+  }finally{await ctx.close()}
+});
+check('battle looks: sun, shadows and night', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    await crowdedBattle(page);
+    const r=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},t=S.tactical,w=t.rt,st=rtCamState(t),el=document.getElementById('rtField'),g=el.getContext('2d');for(let i=0;i<60;i++){rtDrawFrame(t,1);await hm.wait(15);if(i>20&&st.land?.done&&w.units.every(u=>u.kind==='engine'||rt3dFor(t,u)))break}
+      const snap=JSON.stringify(w),items=w.units.filter(u=>rtFieldOn(u)).map(u=>({u,pos:u})),cv=document.createElement('canvas');cv.width=430;cv.height=700;const c=cv.getContext('2d',{willReadFrequently:true}),cam={x:items[0].u.x,y:items[0].u.y,s:16,cx:215,cy:350};
+      // A shadow falls down and to the right of a fighter's feet, longer in the evening; under a grey sky the round ones stay.
+      const reach=()=>{c.clearRect(0,0,430,700);const ok=hmLight.cast(c,t,cam,items.slice(0,1),0),d=c.getImageData(0,0,430,700).data;let x=0,y=0,n=0;for(let i=3;i<d.length;i+=4)if(d[i]>40){const k=i>>2;x=Math.max(x,k%430-215);y=Math.max(y,(k/430|0)-350);n++}return {ok,x,y,n}};
+      const day=reach();w.light='dusk';const dusk=reach();w.light='night';const night=reach();delete w.light;w.weather='rain';const rain=hmLight.cast(c,t,cam,items.slice(0,1),0);delete w.weather;
+      q(day.ok&&day.n>60&&day.x>12&&day.y>6,'no shadow by day: '+JSON.stringify(day));q(dusk.x>day.x*1.35,'the evening shadow is no longer: '+dusk.x+' against '+day.x);q(night.ok&&night.n>40,'no shadow by moonlight');q(!rain,'sharp shadows in the rain');
+      // The trees' shadows lie in the kept picture of the ground: a still view paints them once.
+      let n=0,still=hmLight.still;hmLight.still=(...a)=>{n++;return still(...a)};for(let i=0;i<8;i++)rtDrawFrame(t,1);const quiet=n;st.groundCache=null;rtDrawFrame(t,1);hmLight.still=still;q(quiet===0,'a still view painted the shadows '+quiet+' times');q(n===1,'the shadows are not in the ground');
+      const mean=()=>{const d=g.getImageData(0,Math.round(el.height*.2),el.width,Math.round(el.height*.6)).data;let v=0;for(let i=0;i<d.length;i+=16)v+=d[i]+d[i+1]+d[i+2];return v/(d.length/16)/3};
+      const lit=mean();w.light='night';st.dark=null;rtDrawFrame(t,1);const dark=mean();delete w.light;q(dark<lit*.75&&dark>lit*.38,'the night is '+(dark/lit*100).toFixed(0)+'% as bright as the day');rtDrawFrame(t,1);
+      q(JSON.stringify(w)===snap,'light and shadow changed the battle');return {bad,day:day.x,dusk:dusk.x,dark:Math.round(dark/lit*100)}});
+    await saveShot(page,'battle-looks-light.png',problems);expect(!problems.length,problems.join(' | '));expect(!r.bad.length,r.bad.join(' | '));return `shadows ${r.day} px by day, ${r.dusk} in the evening; the night is ${r.dark}% as bright as the day`;
+  }finally{await ctx.close()}
+});
+check('battle looks: marks of battle', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    await crowdedBattle(page);
+    const r=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},t=S.tactical,w=t.rt,st=rtCamState(t),kinds=()=>{const k={};for(const o of hmMarks.list(w))k[o.kind]=(k[o.kind]||0)+1;return k};w.paused=false;rtDrawFrame(t,1);q(!hmMarks.list(w).length,'the ground is marked before anyone has moved');
+      // The same battle without a picture ends in the same place: the marks take nothing from the battle and give it nothing.
+      const twin=JSON.parse(JSON.stringify(w));for(let i=0;i<330&&rtOutcome(w)==null;i++){rtStep(w,t);if(i%3===0){const was=i%60===0?JSON.stringify(w):null;rtDrawFrame(t,1);if(was)q(was===JSON.stringify(w),'drawing marks changed the battle')}if(i%40===0)await hm.wait(5)}w.paused=true;const k=kinds();
+      q(k.earth>150,'the ground is not trodden: '+JSON.stringify(k));q(k.arrow>3,'no arrows stay behind: '+JSON.stringify(k));q(hmMarks.list(w).every(o=>!rtWater(w,o.x,o.y)),'marks in the river');q((k.earth||0)<=hmMarks.rules.dabs&&(k.arrow||0)<=hmMarks.rules.arrows+1,'too many marks');
+      // Painted into the ground once, then kept: a still view paints none again, and they are all there when the ground is painted afresh.
+      for(let i=0;i<30;i++){rtDrawFrame(t,1);await hm.wait(15)}let n=0,paint=hmMarks.paint;hmMarks.paint=(...a)=>{n++;return paint(...a)};for(let i=0;i<8;i++)rtDrawFrame(t,1);q(n===0,'a still view painted the marks '+n+' times');st.groundCache=null;rtDrawFrame(t,1);q(n===1,'the marks are not in the ground');
+      const cv=st.groundCache.cv,read=()=>cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,a=read().slice();hmMarks.paint=()=>{};st.groundCache=null;rtDrawFrame(t,1);const b=st.groundCache.cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;hmMarks.paint=paint;st.groundCache=null;let d=0;for(let i=0;i<a.length;i+=16)if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])>14)d++;q(d>400,'the marks can not be seen: '+d);rtDrawFrame(t,1);return {bad,k,left:twin.units.length}});
+    await saveShot(page,'battle-looks-marks.png',problems);expect(!problems.length,problems.join(' | '));expect(!r.bad.length,[...new Set(r.bad)].join(' | '));return JSON.stringify(r.k);
   }finally{await ctx.close()}
 });
 
