@@ -6613,6 +6613,38 @@ check('campaign walks follow the roads', async () => {
   }finally{await ctx.close()}
 });
 
+check('elite full body portraits',async()=>{
+ const names=new Set(),srcs=new Set();
+ const {ctx,page,problems}=await openGame(undefined,{mobile:{width:430,height:873},classic:false});
+ try{
+  for(let h=0;h<15;h++){
+   const data=await page.evaluate(async h=>{if(PLAYABLE_HOUSES.includes(h))await hm.newCampaign(h);clearInterval(worldTimer);if(advisorState().on)toggleAdvisor();document.querySelectorAll('dialog[open]').forEach(d=>d.close());let i=S.p.findIndex((p,i)=>actualHouseId(p.owner)===h&&isCapital(i));if(i<0)throw Error('missing house castle '+h);castleOverview(i);const p=S.p[sel],owner=p.owner,s=houseSpecial(owner),friendly=own(p),r={id:'r-portrait-proof',type:s.type,special:h,hp:100,maxHp:100,xp:0},html=document.createElement('div');html.innerHTML=campaignRegimentCard(r,owner)+campaignRosterInline({owner,regiments:[r]});
+    if(friendly)hmSettlementShow('Recruit');let offer=document.createElement('div');offer.innerHTML=specialRecruitRow(p);let ordinary=legionPortrait(s.type,owner),expected='assets/battle3d/portraits/'+(ELITE_PAINTED.has(s.key)?'painted/':'')+'special-'+s.key+'.webp',row=friendly?document.querySelector('.specialRecruit'):offer.querySelector('.specialRecruit'),img=row.querySelector('img'),copy=x=>html.querySelector(x)?.getAttribute('src');
+    await img.decode();return {h,friendly,rivalHidden:friendly||![...document.querySelectorAll('.settlementTabs button')].some(b=>b.dataset.settlementTab==='Recruit'),width:img.naturalWidth,height:img.naturalHeight,actual:actualHouseId(owner),key:s.key,name:s.one,ordinary,expected,actualSrc:img.getAttribute('src'),card:copy('.campaignRegimentCard img'),inline:copy('.armyCardRegiment img'),inlineName:html.querySelector('.armyCardRegiment').textContent,base:troopBasePortrait(r,owner),veteranKey:veteranFaceKey({...r,vet:{name:'Proof'}},owner),cost:specialCost(owner),row:row.textContent,normal:troopPortrait({type:s.type},owner)};
+   },h);
+   expect(data.h===data.actual&&data.rivalHidden&&data.width===192&&data.height===192&&data.expected===data.actualSrc&&data.expected===data.card&&data.expected===data.inline&&data.expected===data.base&&data.normal===data.ordinary&&data.ordinary!==data.actualSrc&&data.inlineName.includes(data.name)&&data.veteranKey.join()===['veteran-special',data.key].join(),'incorrect elite/ordinary routing '+JSON.stringify(data));
+   expect(!names.has(data.key)&&!srcs.has(data.actualSrc),'duplicate elite art');names.add(data.key);srcs.add(data.actualSrc);
+   if(!data.friendly)continue;const row=page.locator('.specialRecruit');await row.scrollIntoViewIfNeeded();await page.waitForFunction(()=>{let im=document.querySelector('.specialRecruit img');return im.complete&&im.naturalWidth===192&&im.naturalHeight===192});
+   await row.screenshot({path:path.join(root,'tests','out','elite-'+data.key+'.png')});
+   if(h===0){await saveShot(page,'elite-iron-guard-430.png',problems)}
+  }
+  expect(names.size===15&&srcs.size===15&&await page.evaluate(()=>ELITE_PAINTED.size===15),'not all 15 unique painted elite images');expect(!problems.length,problems.join(' | '));
+ }finally{await ctx.close()}
+ for(const mobile of [{width:430,height:873},{width:390,height:664}]){
+  const {ctx,page,problems}=await openGame(undefined,{mobile,classic:false});try{
+   const q=await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);if(advisorState().on)toggleAdvisor();document.querySelectorAll('dialog[open]').forEach(d=>d.close());let i=playerCapital(),p=S.p[i];p.b[3]=3;p.b[4]=3;p.training=[];S.gold=5000;castleOverview(i);let s=houseSpecial(0);return {gold:S.gold,cost:specialCost(0),hp:specialSpec(p).maxHp,left:recruitDuration(p,s.type)+1,old:p.training.length,src:elitePortrait(s)}});
+   await page.locator('[data-settlement-tab="Recruit"]').tap();const row=page.locator('.specialRecruit'),btn=row.locator('button[data-recruit="special"]');await row.evaluate(e=>e.scrollIntoView({block:'center'}));await page.waitForFunction(()=>document.querySelector('.specialRecruit img').complete&&document.querySelector('.specialRecruit img').naturalWidth===192);
+   const r=await row.evaluate(e=>{let b=e.getBoundingClientRect(),d=document.getElementById('campaignDrawer');return {fit:b.left>=0&&b.right<=innerWidth,wide:d.scrollWidth<=d.clientWidth+1,button:e.querySelector('button').getBoundingClientRect().height}});
+   expect(r.fit&&r.wide&&r.button>=44&&await btn.isEnabled(),'mobile special row layout '+JSON.stringify(r));await saveShot(page,'elite-iron-guard-'+mobile.width+'.png',problems);await row.locator('img').evaluate(e=>{e.src=legionPortrait(5,0)});await page.waitForFunction(()=>{let im=document.querySelector('.specialRecruit img');return im.complete&&im.naturalWidth>0});await saveShot(page,'elite-iron-guard-before-'+mobile.width+'.png',problems);await row.locator('img').evaluate((e,src)=>{e.src=src},q.src);await page.waitForFunction(()=>document.querySelector('.specialRecruit img').complete);
+   await btn.tap();expect(await page.evaluate(q=>S.gold===q.gold-q.cost&&S.p[sel].training.length===q.old+1&&S.p[sel].training.at(-1).regiment.special===0&&S.p[sel].training.at(-1).regiment.maxHp===q.hp&&S.p[sel].training.at(-1).left===q.left,q),'real elite recruit no longer exact');
+   expect(!problems.length,problems.join(' | '));
+  }finally{await ctx.close()}
+ }
+ const broken=await openGame(undefined,{mobile:{width:430,height:873},classic:false});
+ try{let intercepted=0;await broken.page.route(/\/assets\/battle3d\/portraits\/painted\/special-metal\.webp\?fallback-proof=1$/,route=>{intercepted++;return route.abort()});await broken.page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);if(advisorState().on)toggleAdvisor();castleOverview(playerCapital())});await broken.page.locator('[data-settlement-tab="Recruit"]').tap();await broken.page.locator('.specialRecruit img').evaluate(im=>{im.src=im.getAttribute('src')+'?fallback-proof=1'});await broken.page.waitForFunction(()=>{let im=document.querySelector('.specialRecruit img');return im?.complete&&im.naturalWidth===192&&im.getAttribute('src')==='assets/battle3d/portraits/special-metal.webp'},null,{timeout:10000}).catch(async e=>{let detail=await broken.page.evaluate(()=>{let im=document.querySelector('.specialRecruit img');return {html:im?.outerHTML,width:im?.naturalWidth,complete:im?.complete,src:im?.src,handler:im?.onerror?.toString()}});throw Error('fallback '+JSON.stringify(detail)+' '+broken.problems.join(' | '))});expect(intercepted===1&&!broken.problems.length,'real load failure '+intercepted+' '+broken.problems.join(' | '))}finally{await broken.ctx.close()}
+ return 'all 15 canonical elite source/decoded art and full/compact roster paths unique; friendly Recruit visible and rival Recruit hidden; 430/390 Iron Guard real hire unchanged; named elite face keys unchanged; actual failed painted image uses native elite fallback';
+});
+
 check('house special units', async () => {
   const {ctx,page,problems}=await openGame();
   try{
@@ -7769,7 +7801,15 @@ check('named veterans: rules', async () => {
       // Names: no two alike in a house, first names spread out, the woman's face gets a woman's name, and nobody is called like a lord.
       let lords = new Set([...Object.keys(S.heroes), ...Object.values(ensureRivalLords()).map(l => l.name), ...Object.keys(expansionLordProfiles), ...officerGiven].map(n => n.split(' ')[0])), clash = []; for (let [k, lists] of Object.entries(VETERAN_NAMES)) for (let n of lists.join(' ').split(' ')) if (lords.has(n)) clash.push(k + ' ' + n); q(!clash.length, 'veterans called like lords: ' + clash);
       let women = new Set(Object.values(VETERAN_NAMES).flatMap(v => v[1].split(' '))), men = new Set(Object.values(VETERAN_NAMES).flatMap(v => v[0].split(' '))); q(![...women].some(n => men.has(n)), 'a name on both lists');
-      let seen = {}; for (let house = 0; house < NEUTRAL; house++) { let p = { owner: house, regiments: [], b: [1] }, i = S.p.findIndex(p => p.owner === house); if (i < 0) continue; let list = []; for (let k = 0; k < 40; k++) { let r = regimentAdd(S.p[i], k % 7); r.fights = 2; veteranFought(r, S.p[i], { win: k % 3 > 0, i, attack: k % 2 > 0, castle: k % 5 === 0, hp: r.hp * (k % 6 ? .8 : .1), light: k % 7 ? undefined : 'night', weather: ['rain', 'snow', 'mist', undefined][k % 4] }); list.push(r); let first = r.vet?.name.split(' ')[0]; q(r.vet && (troopLook(r) === VETERAN_WOMAN[r.type] ? women : men).has(first), houses[house] + ': ' + r.vet?.name + ' with face ' + troopLook(r) + ' of type ' + r.type) } let names = list.map(r => r.vet?.name); q(new Set(names).size === names.length, houses[house] + ' has two of the same name'); q(new Set(names.slice(0, 10).map(n => n.split(' ')[0])).size >= 8, houses[house] + ' repeats first names'); seen[house] = names.slice(0, 2); S.p[i].regiments = S.p[i].regiments.filter(r => !list.includes(r)) }
+      let seen = {}; for (let house = 0; house < NEUTRAL; house++) { let p = { owner: house, regiments: [], b: [1] }, i = S.p.findIndex(p => p.owner === house); if (i < 0) continue; let list = []; for (let k = 0; k < 40; k++) { let r = regimentAdd(S.p[i], k % 7); r.fights = 2; veteranFought(r, S.p[i], { win: k % 3 > 0, i, attack: k % 2 > 0, castle: k % 5 === 0, hp: r.hp * (k % 6 ? .8 : .1), light: k % 7 ? undefined : 'night', weather: ['rain', 'snow', 'mist', undefined][k % 4] }); list.push(r); let first = r.vet?.name.split(' ')[0]; q(r.vet && (troopLook(r) === VETERAN_WOMAN[r.type] ? women : men).has(first), houses[house] + ': ' + r.vet?.name + ' with face ' + troopLook(r) + ' of type ' + r.type) } let names = list.map(r => r.vet?.name); q(new Set(names).size === names.length, houses[house] + ' has two of the same name'); q(new Set(names.map(veteranSuffixKey)).size===names.length,houses[house]+' repeats a normalized epithet'); q(new Set(names.slice(0, 10).map(n => n.split(' ')[0])).size >= 8, houses[house] + ' repeats first names'); seen[house] = names.slice(0, 2); S.p[i].regiments = S.p[i].regiments.filter(r => !list.includes(r)) }
+      // Same-battle reservations prevent duplicate normalized epithets
+      // even when soldiers belong to different houses or their holder is
+      // detached. Exercise all seven classes, genders and regional pools.
+      let batch=new Set(),generated=[];for(let k=0;k<126;k++){let owner=k%NEUTRAL,type=k%7,look=k%2?VETERAN_WOMAN[type]:(VETERAN_WOMAN[type]+1)%4,o={win:true,castle:true,attack:true,weather:'rain',hp:99,i:0,batch},r={id:'variety-fixture-'+k,type,look,hp:100,maxHp:100,fights:2};let expected=veteranName(r,owner,o);q(expected===veteranName(r,owner,o),'name depends on transient randomness');let n=veteranFought(r,{owner},o),culture=VETERAN_PEOPLE[actualHouseId(owner)]||'low';q(n===expected&&batch.has(n)&&VETERAN_NAMES[culture][k%2?1:0].split(' ').includes(n.split(' ')[0]),'name, class or culture mismatch: '+n);q(r.maxHp===110&&r.vet.name===n&&r.fights===3,'naming changed veteran rules');let saved=JSON.stringify(r.vet);veteranFought(r,{owner},o);q(JSON.stringify(r.vet)===saved&&r.maxHp===110,'existing name rewritten');generated.push(n)}
+      q(new Set(generated.map(veteranSuffixKey)).size===generated.length,'same battle suffix repeats');q(!generated.some(n=>/variety-fixture/.test(n)),'thematic pool exhausted too soon');
+      q(veteranSuffixKey('Wat the Wall-Breaker')===veteranSuffixKey('Maud WALL BREAKER'),'normalization failed');
+      let testR={id:'variety-existing',type:0,look:0,hp:100,maxHp:100},testO={win:true,i:0,castle:true,attack:true},want=veteranName(testR,0,testO),suffix=want.split(' ').slice(1).join(' ');
+      let captive={house:0,vet:{name:'Former '+suffix.toUpperCase().replace(/-/g,' ')}};S.prisoners.push(captive);let got=veteranName(testR,0,testO);q(veteranSuffixKey(got)!==veteranSuffixKey(want),'reused prisoner suffix');S.prisoners.pop();
       // The same man after a move to the garrison, the reserve, and a save.
       let home = S.p[a.loc]; regimentMove(a, home, m.id); q(namedVeterans(0).some(v => v.r === m && v.where === a.loc), 'lost on the way to the garrison'); regimentReserveMove(home, home, [m]); q(namedVeterans(0).some(v => v.r.id === m.id && v.where === a.loc), 'lost in the reserve'); let copy = JSON.parse(JSON.stringify(m)); save(); S = JSON.parse(JSON.stringify(S)); migrate(); let again = namedVeterans(0).find(v => v.r.id === copy.id)?.r; q(again && JSON.stringify(again.vet) === JSON.stringify(copy.vet) && again.fights === 4 && again.maxHp === copy.maxHp, 'the save loses him');
       // Taken prisoner and home again, or into the other house's ranks: name, count and face stay.
@@ -7802,6 +7842,98 @@ check('named veterans: battles', async () => {
     await page.evaluate(() => { let t = S.tactical, st = rtCamState(t), m = t.rt.units.filter(u => u.side === 0); st.cam.s = (st.s0 || st.cam.s) * 2; st.cam.x = m.reduce((a, u) => a + u.x, 0) / m.length; st.cam.y = m.reduce((a, u) => a + u.y, 0) / m.length; rtClampCamera(t.rt, st.cam); rtDrawFrame(t, 1) }); await page.waitForTimeout(1200); await page.evaluate(() => rtDrawFrame(S.tactical, 1)); await saveShot(page, 'named-veterans-battle.png', problems);
     expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.slice(0, 8).join(' | ')); return 'won, lost, called off and reckoned battles; names over their heads';
   } finally { await ctx.close() }
+});
+// Native five-veteran victory report: two women swordsmen, two men
+// swordsmen and an axeman with repeated tactical looks.
+check('named veterans: varied victory portraits',async()=>{
+ const {ctx,page,problems}=await openGame(undefined,{classic:false,mobile:true});
+ try{
+  await page.evaluate(VISUAL_BATTLE);
+  const result=await page.evaluate(async()=>{
+   let real=startTactical,ids=[];window.startTactical=(...args)=>{let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark');a.regiments=[];ids=[];for(let [type,look] of [[0,2],[0,2],[0,0],[0,0],[5,0]]){let r=regimentAdd(a,type,100,100,35);r.look=look;r.fights=2;ids.push(r.id)}return real(...args)};
+   let t;try{t=await hm.look({})}finally{window.startTactical=real}
+   for(let u of t.units)if(u.side===1)u.n=0;for(let u of t.rt.units)if(u.side===1){u.hp=0;u.state='dead'}
+   finishTactical(true);
+   let rs=ids.map(regimentById),d=document.getElementById('battleResult');
+   for(let n=0;n<200&&[...d.querySelectorAll('.newVeterans img')].some(i=>i.dataset.vetFace||!i.complete);n++)await hm.wait(40);
+   const figures=[...d.querySelectorAll('.newVeterans figure')].map(f=>({name:f.querySelector('img').alt,src:f.querySelector('img').src}));
+   return {rs:rs.map(r=>({name:r?.vet?.name,face:r?.vet?.face,type:r?.type,look:r?.look,max:r?.maxHp,key:veteranFaceKey(r,0)})),figures,report:d.querySelector('pre')?.textContent,open:d.open};
+  });
+  expect(result.open&&result.figures.length===5&&result.rs.every(r=>r.name&&r.max===110),'native victory rewards '+JSON.stringify(result.rs));
+  expect(new Set(result.rs.map(r=>r.name.split(' ').slice(1).join(' ').toLowerCase())).size===5,'duplicate reward epithet');
+  expect(new Set(result.figures.map(f=>f.src)).size===5&&result.figures.every(f=>f.src.startsWith('data:image/')),'same native portrait repeated');
+  expect(result.rs.slice(0,2).every(r=>r.look===2&&r.type===0)&&result.rs.slice(2,4).every(r=>r.look===0&&r.type===0),'tactical look/role changed');
+  await saveShot(page,'named-veterans-variety-victory.png',problems);
+  expect(!problems.length,problems.join(' | '));console.log('VETERAN PREVIEW',JSON.stringify(result.rs));return 'five actual victory rewards with distinct names, suffixes, rendered portrait sources and preserved troop look';
+ }finally{await ctx.close()}
+});
+check('named veterans: portrait variety across roles and saves',async()=>{
+ const {ctx,page,problems}=await openGame(undefined,{classic:false,mobile:true});
+ try{
+  const r=await page.evaluate(async()=>{
+   const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),out=[];
+   // Three same-look named women and three same-look named men in every class.
+   // Their class, sex, health, rank and tactical head index remain unchanged.
+   for(let type=0;type<7;type++)for(let sex of [0,1]){
+    let look=sex?VETERAN_WOMAN[type]:(VETERAN_WOMAN[type]+1)%4,rs=[];
+    for(let i=0;i<3;i++){let r=regimentAdd(a,type,100,100,35);r.look=look;r.fights=2;veteranFought(r,a,{win:true,i:a.loc});rs.push(r)}
+    let keys=rs.map(r=>veteranFaceKey(r,0).join('|'));q(new Set(keys).size===3,'class '+type+' sex '+sex+' repeats available faces');q(rs.every(r=>r.look===look&&r.type===type&&r.maxHp===110&&r.xp===35),'changed combat identity');
+    const ids=[...new Set(rs.map(r=>veteranFaceKey(r,0)[0]))];for(let id of ids)stillSheet(id);for(let n=0;n<150&&!ids.every(id=>stillSheets.get(id)?.ready);n++)await hm.wait(40);
+    let src=rs.map(r=>veteranFace(r,0));q(src.every(v=>v.startsWith('data:image/'))&&new Set(src).size===3,'class '+type+' sex '+sex+' actual portrait repeats');out.push({type,sex,keys});
+   }
+   // Old named troops in a save get distinct portraits without changing names,
+   // original battlefield heads or gameplay data.
+   let p=S.p.find(p=>p.owner===0),legacy=[];for(let i=0;i<2;i++){let r=regimentAdd(p,0,100,80,47);r.look=2;r.fights=3;r.vet={name:['Rohese the Untouched','Beatrix Trueblade'][i],turn:0,i:0};legacy.push(r)}
+   // Remove prior synthetic swords for the isolated migration pair.
+   a.regiments=a.regiments.filter(r=>!r.vet||r.type!==0);
+   let before=legacy.map(r=>[r.vet.name,r.look,r.hp,r.maxHp,r.xp,r.fights]);hmVeteranPortraitMigration();
+   q(new Set(legacy.map(r=>veteranFaceKey(r,0).join('|'))).size===2,'legacy duplicate faces not separated');
+   q(JSON.stringify(legacy.map(r=>[r.vet.name,r.look,r.hp,r.maxHp,r.xp,r.fights]))===JSON.stringify(before),'legacy name or stats changed');
+   let assigned=legacy.map(r=>[r.id,r.vet.face]);S=JSON.parse(JSON.stringify(S));migrate();q(assigned.every(([id,f])=>regimentById(id)?.vet.face===f),'portrait not stable after reload');
+   return {bad,out};
+  });
+  expect(!problems.length,problems.join(' | '));expect(!r.bad.length,r.bad.join(' | '));return '42 named portraits across all seven types and both sexes, unique among available choices; saved identity stable';
+ }finally{await ctx.close()}
+});
+// Separate new portrait sheets; the original 43-art guard remains unchanged.
+check('named veterans: additional painted portrait sheets',async()=>{
+ const dir=path.join(root,'assets/battle3d/still'), kinds=['swordsman','spearman','archer','cavalry','mage','axeman','maceman'],meta={};
+ for(let kind of kinds){
+  let id='veteran-variety-'+kind,m=JSON.parse(fs.readFileSync(path.join(dir,id+'.json'))), names=kind==='swordsman'?['m1','m2','f1','f2']:['m1','f1','f2'];
+  expect(m.v===1&&m.ppm===256&&m.w===256*names.length&&m.h===256&&JSON.stringify(Object.keys(m.pics))===JSON.stringify(names),id+' metadata');
+  expect(fs.statSync(path.join(dir,id+'.webp')).size+fs.statSync(path.join(dir,id+'-mask.webp')).size<=110000,id+' art budget');
+  names.forEach((n,i)=>expect(JSON.stringify(m.pics[n])===JSON.stringify([256*i,0,256,256,128,256]),id+' anchor '+n));meta[id]=m;
+ }
+ const {ctx,page,problems}=await openGame(undefined,{classic:false,mobile:true});
+ try{
+  const r=await page.evaluate(async(meta)=>{
+   const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},tints=['#8b5fbd','#b2383e','#ecebe2'],keys=new Set();
+   let board=document.createElement('canvas');board.width=430;board.height=900;board.style.cssText='position:fixed;left:0;top:0;width:430px!important;height:900px!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;margin:0!important;z-index:2147483647;pointer-events:none';let paint=board.getContext('2d');
+   paint.fillStyle='#292638';paint.fillRect(0,0,430,900);paint.fillStyle='#eadfc0';paint.font='bold 19px Georgia';paint.fillText('HOUSE METAL · More veteran faces',10,27);paint.font='13px Georgia';paint.fillText('22 original painted portraits across seven roles',10,46);
+   for(let [row,[id,m]] of Object.entries(Object.entries(meta))){
+    q(JSON.stringify(hmStill.sheets[id])===JSON.stringify(m),id+' registry');
+    let im=new Image(),mask=new Image();im.src='./assets/battle3d/still/'+id+'.webp';mask.src='./assets/battle3d/still/'+id+'-mask.webp';await Promise.all([im.decode(),mask.decode()]).catch(e=>{throw new Error(id+' '+im.src+' '+mask.src+' '+e)});
+    q(im.naturalWidth===m.w&&im.naturalHeight===m.h&&mask.naturalWidth===m.w&&mask.naturalHeight===m.h,id+' decoded dimensions');
+    stillSheet(id);for(let n=0;n<150&&!stillSheet(id);n++)await hm.wait(40);
+    paint.fillStyle='#eadfc0';paint.font='13px Georgia';paint.fillText(id.replace('veteran-variety-',''),10,76+row*118);
+    for(let [i,n] of Object.keys(m.pics).entries()){
+     let cv=document.createElement('canvas');cv.width=cv.height=256;let g=cv.getContext('2d',{willReadFrequently:true});
+     g.drawImage(im,i*256,0,256,256,0,0,256,256);let art=g.getImageData(0,0,256,256).data;keys.add(cv.toDataURL());
+     g.clearRect(0,0,256,256);g.drawImage(mask,i*256,0,256,256,0,0,256,256);let mm=g.getImageData(0,0,256,256).data,cloth=0,solid=0,transparent=0,spill=0,other=0;
+     for(let k=0;k<art.length;k+=4){if(art[k+3]<8)transparent++;if(art[k+3]>150)solid++;if(mm[k]>150)cloth++;if(mm[k]>80&&art[k+3]<16)spill++;if(mm[k+1]||mm[k+2])other++}
+     q(transparent>5000&&solid>22000&&cloth>2000&&cloth<solid*.65&&!spill&&!other,id+' '+n+' alpha/cloth '+[transparent,solid,cloth,spill,other]);
+     let pics=tints.map(c=>stillPic(id,n,c));q(pics.every(Boolean),id+' '+n+' native tint missing');
+     if(pics.every(Boolean)){
+      let arr=pics.map(p=>p.cv.getContext('2d').getImageData(0,0,256,256).data),diff=0,leak=0,alpha=0;
+      for(let k=0;k<art.length;k+=4){let a=arr[0],b=arr[1],c=arr[2],D=Math.abs(a[k]-b[k])+Math.abs(a[k+1]-b[k+1])+Math.abs(a[k+2]-b[k+2]),E=Math.abs(a[k]-c[k])+Math.abs(a[k+1]-c[k+1])+Math.abs(a[k+2]-c[k+2]);if(D>20)diff++;if(mm[k]===0&&(D>2||E>2))leak++;if(arr.some(v=>v[k+3]!==art[k+3]))alpha++}
+      q(diff>2000&&!leak&&!alpha,id+' '+n+' mask leak '+[diff,leak,alpha]);paint.drawImage(pics[i%3].cv,10+i*104,82+row*118,90,90);
+     }
+    }
+   }
+   q(keys.size===22,'duplicate original portrait artwork');document.body.appendChild(board);let rect=board.getBoundingClientRect();q(rect.width===430&&rect.height===900,'native board dimensions');return {bad,total:keys.size};
+  },meta);
+  await saveShot(page,'named-veterans-all-22-native.png',problems);expect(!problems.length,problems.join(' | '));expect(!r.bad.length,r.bad.join(' | '));return r.total+' new genuine transparent portraits, native purple/red/white tints, exact unchanged masked-out pixels and alpha';
+ }finally{await ctx.close()}
 });
 // Ranks: a badge that changes at every level, the same on the screens and over the heads; the faces of new named troops above the report; the lesson.
 check('troop ranks', async () => {
@@ -8252,6 +8384,58 @@ check('speed: exact season replay and work',async()=>{
  }finally{await ctx.close()}}
  return '72 complete saves, cached and uncached alike, and counted work guards; '+out.join(', ')
 });
+// ChatGPT's PR 204: new names and faces are for show. A campaign with the old naming plays out the same, season by season.
+check('named veterans: names and faces never change the game',async()=>{
+ async function replay(h,legacy){
+  const {ctx,page,problems}=await openGame(undefined,{older:true});
+  try{
+   let r=await page.evaluate(async ({h,legacy})=>{
+    if(legacy){
+     /* Exact pre-variety implementations, from the baseline under test. */
+     veteranName=function(r,owner,o={}){let list=VETERAN_NAMES[VETERAN_PEOPLE[actualHouseId(owner)]||'low'][specialOf(r)||troopLook(r)!==VETERAN_WOMAN[r.type]?0:1].split(' '),taken=new Set(veteranKin(owner)),firsts=new Set([...taken].map(n=>n.split(' ')[0])),hurt=r.maxHp?(o.hp??r.hp)/r.maxHp:1,D=VETERAN_DEEDS;
+ let deeds=[o.castle&&o.win&&(o.attack?D.storm:D.hold),!o.win&&D.beaten,hurt<.25&&D.near,hurt>=.98&&o.win&&D.clean,o.light==='night'&&D.night,D[o.weather]].filter(Array.isArray),roll=k=>statHash(r.id+':'+owner+':'+k)/4294967296,place=S.p[o.i]?.name;
+ for(let k=0;k<400;k++){let first=list[Math.floor(roll('a'+k)*list.length)],w=roll('b'+k),pool=deeds.length&&w<.5?deeds[Math.floor(roll('c'+k)*deeds.length)]:w>.9&&place?['of '+place]:D.arms[r.type],name=first+' '+pool[Math.floor(roll('d'+k)*pool.length)];if(!taken.has(name)&&(k>40||!firsts.has(first)))return name}
+ return list[0]+' '+r.id.slice(1)};
+     veteranFought=function(r,holder,o){if(!veteranOwner(holder))return '';r.fights=troopFights(r)+1;if(r.vet||r.fights<VETERAN.fights)return '';let name=veteranName(r,holder.owner,o);r.vet={name,turn:S.turn,i:o.i??0};r.maxHp=Math.round(r.maxHp*(1+VETERAN.health));return name};
+     hmVeteranPortraitMigration=()=>{};
+    }
+    // Capture every awarded full name (also victims who die within one
+    // season), without touching state, the random stream, or work counters.
+    let awarded=[],fought=veteranFought;veteranFought=function(...args){let name=fought(...args);if(name)awarded.push(name);return name};
+    let die=12345;drawAiSeed=()=>difficultyMod().noise?(die=die*48271%2147483647)%99991+1:0;
+    Math.random=battleRandom(12345+h);Date.now=()=>1700000000000+(S?.turn||0)*1000;
+    await hm.newCampaign(h);clearInterval(worldTimer);S.difficulty='hard';
+    for(let g=1;g<NEUTRAL;g++)S.relations[g]='Alliance';
+    render=()=>{};for(let k of Object.keys(hmSeasonWork))hmSeasonWork[k]=k==='enabled'?true:0;
+    let initial=JSON.stringify(S),states=[],errs=[];
+    try{for(let k=0;k<24;k++){errs.push(...await hm.seasons(1));states.push(JSON.stringify(S))}}
+    finally{hmSeasonWork.enabled=false}
+    return {initial,states,awarded,errs,turn:S.turn,work:{...hmSeasonWork},clean:hmSeasonReading===null&&hmSeasonRoster===null&&hmSeasonActive===0}
+   },{h,legacy});
+   expect(!problems.length,problems.join(' | '));return r;
+  }finally{await ctx.close()}
+ }
+ // Only the veteran portrait field and the exact full names earned by
+ // veterans (including their literal appearances in the log, reports,
+ // prisoner labels and other state strings) are display metadata. Collect
+ // the names over the whole sequence to handle a veteran who later dies.
+ function normalized(r){
+  const states=[r.initial,...r.states].map(raw=>JSON.parse(raw)),names=new Set(r.awarded);
+  function collect(x){if(!x||typeof x!=='object')return;if(x.vet&&typeof x.vet==='object'&&typeof x.vet.name==='string')names.add(x.vet.name);for(let v of Object.values(x))collect(v)}
+  for(let state of states)collect(state);
+  let words=[...names].filter(n=>typeof n==='string'&&n.length>0).sort((a,b)=>b.length-a.length||a.localeCompare(b));
+  function clean(x){if(typeof x==='string'){for(let word of words)if(x.includes(word))x=x.split(word).join('<named-veteran>');return x}if(!x||typeof x!=='object')return x;
+   if(x.vet&&typeof x.vet==='object'&&typeof x.vet.name==='string'){delete x.vet.face;x.vet.name='<named-veteran>'}
+   for(let k of Object.keys(x))x[k]=clean(x[k]);return x;
+  }
+  return states.map(state=>JSON.stringify(clean(state)));
+ }
+ const old=await replay(10,true),now=await replay(10,false),bad=[...old.errs,...now.errs];
+ expect(!bad.length&&old.turn===24&&now.turn===24,'a replay did not finish: '+bad.join(' | '));
+ expect(now.awarded.length>50&&old.awarded.length===now.awarded.length,'other troops earned names: '+old.awarded.length+' / '+now.awarded.length);
+ const a=normalized(old),b=normalized(now);a.forEach((state,i)=>expect(state===b[i],'season '+i+' played out differently'));
+ return a.length+' saves alike with '+now.awarded.length+' names given'
+});
 check('speed: end season and fresh planning after mutations',async()=>{
  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:true});
  try{
@@ -8303,6 +8487,68 @@ check('speed: end season and fresh planning after mutations',async()=>{
   });
   expect(!r.bad.length,r.bad.join(' | '));expect(!problems.length,problems.join(' | '));
   return 'real 430px End season tap + saved report; exact paths and current army health, location, terrain and lord growth after same-turn mutations'
+ }finally{await ctx.close()}
+});
+
+check('officer recruitment portrait diversity', async()=>{
+ const {ctx,page,problems}=await openGame(null,{classic:false,mobile:true});
+ try{
+  const setup=await page.evaluate(()=>{
+   let cap=playerCapital(),ids=[],bad=[];
+   S.officerCandidates=[];S.officerRecruitEvents={};S.officerQueue=[];S.nextOfficer=1;
+   for(let n=0;n<64;n++){
+    let q={id:n+1,name:'Test '+n,loc:cap,kind:Object.keys(officerTypes)[n%3]};
+    ids.push(officerAppearance(q));S.officerCandidates.push(q)
+   }
+   if(new Set(ids).size!==64)bad.push('repeat exact ID before 64');
+   if(new Set(ids.slice(0,32).map(officerHeadIndex)).size!==32)bad.push('repeat underlying face before 32');
+   for(let i=0;i<64;i++)if(OFFICER_WOMEN.includes(officerHeadIndex(i))!==[2,6,10,14].includes(i%16))bad.push('changed officer gender '+i);
+   // An officer saved before the new faces existed carries 0 to 15 and keeps that very face.
+   for(let i=0;i<16;i++)if(officerHeadIndex(i)!==i||officerFaceVariant(i)!==0)bad.push('a serving officer changed face '+i);
+   if(officerFaceAtlas.length!==32||new Set(officerFaceAtlas).size!==32||officerFaceDetails.length!==32||officerFullAtlas.length!==32||new Set(officerFullAtlas).size!==32)bad.push('atlas incomplete');
+   if(![2,6,18,30].every(id=>rt3dOfficerId({officerFaceId:id,troopType:0},0)?.startsWith('officer-woman-')))bad.push('new female model mapping');
+   if(![0,1,16,63].every(id=>rt3dOfficerId({officerFaceId:id,troopType:0},0)?.startsWith('officer-man-')))bad.push('new male model mapping');
+   // Recruit via the actual event path, then commission through the mobile UI.
+   S.officerCandidates=[];S.nextOfficer=1;S.p[cap].b[3]=5;S.gold=1000;
+   for(let n=0;n<32;n++)officerCandidate('Local militia commander',cap,'test-art-'+n,Object.keys(officerTypes)[n%3]);
+   openRoyalPanel('Officers');
+   return {bad,ids:S.officerCandidates.map(q=>q.officerFaceId),names:S.officerCandidates.map(q=>q.name),first:S.officerCandidates[0].name,cap}
+  });
+  expect(!setup.bad.length,setup.bad.join(' | '));
+  expect(new Set(setup.names.map(n=>n.split(' ').at(-1))).size===32&&new Set(setup.names.map(n=>n.split(' ')[0])).size===32,'candidate first or last names repeat');
+  expect(new Set(setup.ids.map(i=>i%32)).size===32,'actual event candidates repeated');
+  await page.waitForFunction(()=>document.querySelectorAll('.officerCandidateRow .officerCandidatePortrait').length===32&&[...document.querySelectorAll('.officerCandidateRow .officerCandidatePortrait')].every(i=>i.complete&&i.naturalWidth===256&&i.src.startsWith('data:image/png')),null,{timeout:30000});
+  const art=await page.evaluate(()=>{
+   let bad=[],totalTint=0,distinct=new Set();
+   for(let id=0;id<32;id++){
+    const head=officerHeadIndex(id),im=officerFullImages.get(head),tinted=officerFullPortraitImage(id,'#d7bd67');
+    if(!im?.complete||im.naturalWidth!==256||im.naturalHeight!==256||!tinted){bad.push('missing full bust '+head);continue}
+    const raw=document.createElement('canvas');raw.width=raw.height=256;let g=raw.getContext('2d');g.drawImage(im,0,0);let a=g.getImageData(0,0,256,256).data,b=tinted.getContext('2d').getImageData(0,0,256,256).data;
+    distinct.add(raw.toDataURL());let changed=0;
+    for(let i=0;i<a.length;i+=4){if(a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3])continue;changed++;if(i/4<Math.floor(256*.45)*256)bad.push('upper portrait altered '+head);}
+    if(changed<25)bad.push('no cloth tint '+head);totalTint+=changed;
+   }
+   if(distinct.size!==32)bad.push('full portrait reused');return {bad,totalTint};
+  });
+  expect(!art.bad.length,art.bad.slice(0,12).join(' | '));
+  const visual=await page.evaluate(()=>[...document.querySelectorAll('.officerCandidateRow .officerCandidatePortrait')].map(i=>({src:i.src,w:i.getBoundingClientRect().width})));
+  expect(new Set(visual.map(i=>i.src)).size===32&&visual.every(i=>i.w>=80),'recruitment portraits reused or too small');
+  expect(await page.evaluate(()=>[...document.querySelectorAll('.officerCandidateRow')].every(e=>e.scrollWidth<=e.clientWidth+1)),'recruitment card overflows on 430px phone');
+  await page.locator('.officerCandidateRow').first().evaluate(e=>e.scrollIntoView({block:'center'}));
+  await saveShot(page,'officer-recruitment-fitted-430.png',problems);
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('.officerCandidateRow').first().evaluate(e=>e.scrollIntoView({block:'center'}));
+  await page.waitForTimeout(250);
+  await saveShot(page,'officer-recruitment-variety.png',problems);
+  expect(await page.evaluate(()=>[...document.querySelectorAll('.officerCandidateRow')].every(e=>e.scrollWidth<=e.clientWidth+1)),'recruitment card overflows on narrow phone');
+  if(process.env.OFFICER_ART_PROOF){let dir=path.join(root,'tests','out','officer-portrait-gallery');fs.mkdirSync(dir,{recursive:true});visual.forEach((v,i)=>fs.writeFileSync(path.join(dir,String(i).padStart(2,'0')+'.png'),Buffer.from(v.src.split(',')[1],'base64')));fs.writeFileSync(path.join(dir,'names.json'),JSON.stringify(setup.names))}
+  const source=visual[0].src;
+  await page.locator('.officerCandidateRow').first().getByRole('button',{name:'Commission lieutenant'}).tap();
+  const q=await page.evaluate(n=>{let q=S.officerQueue.find(q=>q.name===n);return q?{id:q.officerFaceId,src:officerArt(q,true)}:null},setup.first);
+  expect(q&&q.id===setup.ids[0]&&q.src===source,'commission changed portrait');
+  const h=await page.evaluate(n=>{S.turn++;completeOfficers();let h=S.heroes[n];return h?{id:h.officerFaceId,src:officerArt(h,true)}:null},setup.first);
+  expect(h&&h.id===q.id&&h.src===source,'graduation changed portrait');
+  expect(!problems.length,problems.join(' | '));return '32 complete fitted busts with '+art.totalTint+' cloth-tinted pixels, 64 identity IDs and unchanged tactical gender mappings, commission and graduation preserve image';
  }finally{await ctx.close()}
 });
 
