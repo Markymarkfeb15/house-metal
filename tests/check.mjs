@@ -28,18 +28,20 @@ const ONLY = (process.env.ONLY || '').split(',').map(s => s.trim()).filter(Boole
 
 // ---------- static file server for the repo ----------
 const types = { '.html': 'text/html', '.css': 'text/css', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.js': 'text/javascript', '.mjs': 'text/javascript' };
+let painterFirst = ''; // code a check wants the map's painter to run before its own
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   if (p === '/') p = '/index.html';
   const file = path.join(root, p);
   if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
+  if (painterFirst && /map-painter-worker\.js$/.test(p)) { res.end(painterFirst + '\n' + fs.readFileSync(file, 'utf8')); return; }
   fs.createReadStream(file).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const URL_BASE = `http://127.0.0.1:${server.address().port}/index.html`;
 
-const browser = await playwright.chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox'] });
+const browser = await playwright.chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ['--no-sandbox', '--js-flags=--expose-gc'] });
 
 // Every check gets a fresh browser context (empty storage). Page errors and native dialogs fail the check.
 // Saves a 430x900 screenshot to tests/out (kept as the "screenshots" artifact on GitHub). On GitHub it also prints a small JPEG copy
@@ -55,8 +57,8 @@ async function saveShot(page, name, problems) {
 // does (real-time checks turn it off themselves); { classic: false } opens it as a player sees it.
 // The map paints its land in a worker. { older: true } is the map as a browser without the means for that draws it.
 const olderMap = ctx => ctx.addInitScript(() => { try { localStorage.setItem('hm-map-painter', 'off') } catch {} });
-async function openGame(seed, { classic = true, mobile = null, older = false, before = null } = {}) {
-  const ctx = await browser.newContext(mobile?{viewport:mobile===true?{width:430,height:900}:mobile,isMobile:true,hasTouch:true,deviceScaleFactor:2,reducedMotion:"reduce"}:{viewport:{width:430,height:900}});
+async function openGame(seed, { classic = true, mobile = null, older = false, before = null, sharp = 2 } = {}) {
+  const ctx = await browser.newContext(mobile?{viewport:mobile===true?{width:430,height:900}:mobile,isMobile:true,hasTouch:true,deviceScaleFactor:sharp,reducedMotion:"reduce"}:{viewport:{width:430,height:900}});
   if (seed) await ctx.addInitScript(items => { if (!sessionStorage.getItem('hm-seeded')) { sessionStorage.setItem('hm-seeded', '1'); localStorage.clear(); for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v); } }, seed);
   // The choice lasts through a reload of the page.
   if (classic) await ctx.addInitScript(() => { Object.defineProperty(globalThis, 'hmGridBattles', { get: () => sessionStorage.getItem('hm-grid') !== '0', set: v => sessionStorage.setItem('hm-grid', v ? '1' : '0') }) });
@@ -261,6 +263,49 @@ check('speed: the map keeps its finished picture', async () => {
     });
     expect(!r.bad.length, r.bad.join('; ')); expect(!problems.length, problems.join('; '));
     return 'scenes at each zoom ' + r.out.join(', ') + '; ' + r.stats.land + ' land pictures, all painted by the worker';
+  } finally { await ctx.close() }
+});
+
+// An iPhone closes a page that holds too much memory (Dec 28: "A problem repeatedly occurred" while zooming in and out). Every canvas and picture
+// is counted here, on the page and in the painter, while the map is zoomed in and out over and over at an iPhone's sharpness.
+const PICTURE_COUNT = `(()=>{const g=globalThis,list=[],add=o=>{list.push(new WeakRef(o));return o};
+if(g.document){const make=Document.prototype.createElement;Document.prototype.createElement=function(n,...a){const e=make.call(this,n,...a);return String(n).toLowerCase()==='canvas'?add(e):e};const I=g.Image;g.Image=function(...a){return add(new I(...a))};g.Image.prototype=I.prototype}
+if(g.OffscreenCanvas){const O=g.OffscreenCanvas,take=O.prototype.transferToImageBitmap;g.OffscreenCanvas=class extends O{constructor(...a){super(...a);add(this)}};O.prototype.transferToImageBitmap=function(){return add(take.call(this))}}
+const map=g.createImageBitmap;if(map)g.createImageBitmap=async(...a)=>add(await map(...a));
+g.pictureBytes=(sweep=true)=>{if(sweep)g.gc?.();let n=0;for(let i=list.length;i--;){const o=list[i].deref();if(!o){list.splice(i,1);continue}n+=(o.naturalWidth||o.width||0)*(o.naturalHeight||o.height||0)*4}return n}})();`;
+check('memory: zooming in and out keeps to its budget', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 }, sharp: 3, before: async page => {
+    await page.addInitScript(PICTURE_COUNT);
+    painterFirst = PICTURE_COUNT;
+  } });
+  try {
+    await page.evaluate(async () => { await hm.newCampaign(0); closePanel(); await hmPaperSettle(60000) });
+    const MB = 1048576, count = async () => { let own = await page.evaluate(() => { let received = [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0); return pictureBytes() + received }), painter = 0; for (const w of page.workers()) painter += await w.evaluate(() => globalThis.pictureBytes?.() || 0); return { page: Math.round(own / MB), painter: Math.round(painter / MB), all: Math.round((own + painter) / MB) } };
+    const rounds = [await count()]; let peak = 0;
+    for (let r = 1; r <= 6; r++) {
+      peak = Math.max(peak, await page.evaluate(async r => { let top = 0; for (const z of [1.6, 2.5, 3.6, 5, 7.5, 11, 14, 9, 5.5, 3, 1.8, 1]) { const at = drySettlementSite((r * 37) % S.p.length); setZoom(z); scrollMapTo(at.x, at.y); await hm.wait(260); top = Math.max(top, pictureBytes()) } return top }, r) / MB);
+      await page.evaluate(async () => { await hmPaperSettle(60000) }); rounds.push(await count());
+    }
+    const all = rounds.map(r => r.all), said = 'MB after each round ' + all.join(', ') + ' (page ' + rounds.at(-1).page + ', painter ' + rounds.at(-1).painter + '), page peak ' + Math.round(peak);
+    expect(rounds.every(r => r.painter > 0), 'the painter was not counted'); expect(Math.max(...all) <= 380, 'the map keeps too many pictures: ' + said); expect(peak <= 330, 'zooming piles up pictures: ' + said); expect(all[5] + all[6] <= (all[2] + all[3]) * 1.3, 'memory climbs with every round: ' + said);
+    const rest = await page.evaluate(async () => {
+      const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.wait(HM_MEMORY.sheetRest + 5200);
+      q([...stillSheets.values()].every(s => s.asleep || !s.ready || hmSheetBytes(s) < 9e6), 'a big sheet stays open on a quiet map: ' + [...stillSheets].filter(([, s]) => s.im).map(([id]) => id));
+      q((HM_WOOD.bytes || 0) < 60e6 && campaignModels.bytes <= HM_MEMORY.models && castleModels.bytes <= HM_MEMORY.towns, 'a stock of stamps is over its budget'); return bad;
+    });
+    expect(!rest.length, rest.join('; ')); expect(!problems.length, problems.join('; ')); return said;
+  } finally { painterFirst = ''; await ctx.close() }
+});
+
+// The phone may still close the page one day: what was played must be there when it opens again.
+check('memory: the campaign survives a page the phone closes', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 } });
+  try {
+    const was = await page.evaluate(async () => { await hm.newCampaign(0); await hm.seasons(2); closePanel(); for (const z of [3, 8, 2]) { setZoom(z); await hm.wait(200) } return { turn: S.turn, gold: S.gold, lands: S.p.filter(p => p.owner === 0).length, armies: S.armies.length } });
+    expect(!problems.length, problems.join('; ')); const url = page.url(), cdp = await ctx.newCDPSession(page); cdp.send('Page.crash').catch(() => {}); await new Promise(z => setTimeout(z, 1200));
+    const again = await ctx.newPage(); await again.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await again.goto(url); await again.waitForFunction(() => typeof S === 'object' && S && Array.isArray(S.p));
+    const now = await again.evaluate(() => ({ turn: S.turn, gold: S.gold, lands: S.p.filter(p => p.owner === 0).length, armies: S.armies.length }));
+    expect(JSON.stringify(now) === JSON.stringify(was), 'the campaign came back as ' + JSON.stringify(now) + ', not ' + JSON.stringify(was)); return 'season ' + now.turn + ' with ' + now.lands + ' lands is back after the page is killed';
   } finally { await ctx.close() }
 });
 
@@ -6455,12 +6500,12 @@ check('site native identity while individual atlas decodes',async()=>{
   release();expect(await page.evaluate(()=>hmPaperSettle(60000)),'detail painter did not settle');let high=await page.evaluate(({i})=>{let a=hmCaptureCampusProof[i],pic=stillPic(a.source,a.stage,campaignCastleArt(S.p[i],i).tint);return {native:a.native,source:a.source,stage:a.stage,ppm:pic?.ppm}},f);
   expect(high.native===low.native&&high.source===low.native&&high.stage===low.stage&&high.ppm===13&&!problems.length,'same native site identity did not sharpen '+name+' '+JSON.stringify({low,high,problems}));await saveShot(page,'site-loading-native-detail-'+name+'.png',problems);
   if(name==='Crowfield'){
-   let eviction=await page.evaluate(async()=>{let names=Object.values(hmExpandedDistrictPlans.plans).map(q=>q.campus.siteArt.id).filter(id=>id!==CIVIC_SITE_OVERVIEW&&!id.includes('crowfield')&&!id.includes('windmere')).slice(0,16),old=draw;draw=()=>{};try{for(let id of names){for(let k=0;k<320&&!stillSheet(id);k++)await hm.wait(25);if(!stillSheet(id))throw Error('real native source not available '+id)}}finally{draw=old};return {requested:names.length,bytes:castleStillSourceBytes,overview:!!stillSheets.get(CIVIC_SITE_OVERVIEW)?.ready,evicted:names.filter(id=>!stillSheets.has(id)).length}});
-   expect(eviction.requested===16&&eviction.evicted>0&&eviction.overview&&eviction.bytes<=36e6,'real source pressure lost overview '+JSON.stringify(eviction));
+   let eviction=await page.evaluate(async()=>{let names=Object.values(hmExpandedDistrictPlans.plans).map(q=>q.campus.siteArt.id).filter(id=>id!==CIVIC_SITE_OVERVIEW&&!id.includes('crowfield')&&!id.includes('windmere')).slice(0,24),old=draw;draw=()=>{};try{for(let id of names){for(let k=0;k<320&&!stillSheet(id);k++)await hm.wait(25);if(!stillSheet(id))throw Error('real native source not available '+id)}}finally{draw=old};return {requested:names.length,bytes:castleStillSourceBytes,overview:!!stillSheets.get(CIVIC_SITE_OVERVIEW)?.ready,evicted:names.filter(id=>!stillSheets.has(id)).length}});
+   expect(eviction.requested===24&&eviction.evicted>0&&eviction.overview&&eviction.bytes<=36e6,'real source pressure lost overview '+JSON.stringify(eviction));
    for(let target of ['Windmere','Crowfield']){let r=await page.evaluate(async target=>{let i=S.p.findIndex(p=>p.name===target),p=S.p[i],id=hmDistrictPlanData(i).campus.siteArt.id;p.b[0]=6;for(let k=3;k<7;k++)p.b[k]=0;globalThis.hmCaptureCampusProof={};sel=i;let q=drySettlementSite(i);scrollMapTo(q.x,q.y-4);draw();let ok=await hmPaperSettle(60000);return {ok,expected:id,actual:hmCaptureCampusProof[i]?.native,overview:!!stillSheets.get(CIVIC_SITE_OVERVIEW)?.ready,bytes:castleStillSourceBytes}},target);expect(r.ok&&r.expected===r.actual&&r.overview&&r.bytes<=36e6,'repeat native pan after eviction lost identity '+JSON.stringify(r))}
   }
  }finally{release();await ctx.close()}}
- return 'four real delayed individual atlas requests at 600%, correct same-site 4ppm native architecture sharpened to 13ppm without old design swaps; retained shared overview through 16 real native source requests, evictions and two repeated map pans within unchanged36MB';
+ return 'four real delayed individual atlas requests at 600%, correct same-site 4ppm native architecture sharpened to 13ppm without old design swaps; retained shared overview through 24 real native source requests, evictions and two repeated map pans within unchanged36MB';
 });
 check('native castle captions follow only completed foreground halls',async()=>{
  const {ctx,page,problems}=await openGame(undefined,{mobile:true});try{
@@ -6586,12 +6631,13 @@ check('campaign castle courtyard layouts', async()=>{
       const waitFor=async(id)=>{for(let i=0;i<350;i++){if(stillSheet(id))return true;await hm.wait(20)}return false};
       // Decode and colorize every new atlas through the native painter. The
       // source cache must evict, but ready tinted pictures need no new source.
-      let ready=0,peak=0,first,firstId=expected[0][0],firstStage=expected[0][1][0];
+      let ready=0,peak=0,closed='',first,firstId=expected[0][0],firstStage=expected[0][1][0];
       for(let [id,stages] of expected){if(!(await waitFor(id))){q(false,'native castle atlas failed '+id);continue}ready++;
         for(let stage of stages){let pic=stillPic(id,stage,'#64457e');q(pic&&pic.w>100&&pic.h>100&&pic.cv.width===pic.w,'invalid native figure '+id+'/'+stage);if(id===firstId&&stage===firstStage)first=pic}
         peak=Math.max(peak,castleStillSourceBytes);q(castleStillSourceBytes<=STILL.castleSourceMax,'new castle source LRU exceeded budget');
+        if(!closed&&!stillSheets.has(firstId)){closed=id;q(first===stillPic(firstId,firstStage,'#64457e'),'evicted source forced needless recolor')}
       }
-      let after=stillPic(firstId,firstStage,'#64457e');q(first===after,'evicted source forced needless recolor');q(castleStillSources.size<expected.length,'all castle source sheets stayed resident');
+      q(closed,'no castle source was ever closed');q([...stillPics.values()].reduce((n,v)=>n+v.cv.width*v.cv.height*4,0)<=HM_MEMORY.stills,'painted castles exceeded their budget');q(castleStillSources.size<expected.length,'all castle source sheets stayed resident');
       const cv=document.createElement('canvas');cv.width=190;cv.height=174;const g=cv.getContext('2d',{willReadFrequently:true});let i=playerCapital(),p=S.p[i];
       const area=async(L)=>{let v={...p,b:[L,...p.b.slice(1)]},a=campaignCastleArt(v,i);for(let id of [a.variant,...civicCampusAssets(i,a,civicHouse(v)),...(civicSiteOverview()?[CIVIC_SITE_OVERVIEW]:[])])await waitFor(id);g.clearRect(0,0,190,174);g.save();g.translate(95,120);q(castleStill(g,v,i,true),'failed native castle draw '+L);g.restore();let d=g.getImageData(0,0,190,174).data,n=0;for(let k=3;k<d.length;k+=4)if(d[k]>40)n++;return n};
       let start=await area(1),up=await area(3),high=await area(5);q(start>3000&&up>3000&&high>up*1.015,'Metal capital upgrade silhouette lost: '+[start,up,high]);
@@ -7861,6 +7907,7 @@ check('visuals: living map', async () => {
       S.p.forEach((p, i) => { p.b[2] = i % 5; let z = settlementMapScale(i), site = drySettlementSite(i), list = marketPlaces(i, site, z); q(list.length <= Math.min(3, i % 5), p.name + ' has ' + list.length + ' stalls'); if (i % 5) { full++; if (list.length) shown++ } for (let s of list) q(pointInPoly(s.x, s.y, geom.polys[i]) && sceneWaterDistance(i, s) > 0 && farmRoadDistance(i, s) > 0, p.name + ' stall is misplaced') }); S.p.forEach((p, i) => { p.b[2] = keep[i] });
       q(shown > full * .7, 'only ' + shown + ' of ' + full + ' market towns have room for a stall');
       q(hmBattle3d.folk?.sheets.length === 6 && MAP_LIFE.folk.every(n => hmBattle3d.folk.sheets.includes('folk-' + n)), 'folk sheets'); for (let k = 0; k < 30 && !(herdSheet() && farmArtReady()); k++) await hm.wait(100); q(herdSheet(), 'the livestock never loads');
+      for (let k = 0; k < 60 && !stillPic('campaign-farms', Object.keys(herd.j.variants)[0]); k++) await hm.wait(60);
       let j = herd.j, pics = 0; for (let [kind, v] of Object.entries(j.variants)) { let f = stillPic('campaign-farms', kind); q(f && f.w === v.base[2] && f.h === v.base[3], kind + ' grazing does not fit its farm'); q(v.dest[0] + v.dest[2] <= f.w && v.dest[1] + v.dest[3] <= f.h, kind + ' grazes outside the farm'); for (let t = 0; t < j.durationMs; t += 340) if (herdFrame(kind, t)) pics++ } q(pics > 20, 'the animals stand still ' + pics);
       let p = drySettlementSite(playerCapital()); scrollMapTo(p.x, p.y); await hm.wait(300); draw(); q(mapLife.farms.length > 0, 'no farm in view grazes'); return { bad, shown, full };
     }); expect(!town.bad.length, town.bad.slice(0, 8).join(' | '));
@@ -9078,11 +9125,11 @@ check('figure pictures stay within their memory', async () => {
       let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc)[0],B=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost);B.loc=target;B.attachedTo=null;A.mp=9;hm.fixtureRoster(A,roster(mix));hm.fixtureRoster(B,roster(mix));Object.assign(S.p[target],{owner:B.owner,castle:0,terrain:'plains'});S.p[target].b[0]=0;sel=A.loc;selectedArmy=A.id;startTactical(target);
       let t=S.tactical;t.quest=null;t.seed=5;t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;t.rt.paused=true;renderTactical();await hm.wait(300);const w=t.rt;w.paused=false;for(let i=0;i<200&&rtOutcome(w)==null;i++)rtStep(w,t);w.paused=true;rtDrawFrame(t,1);const st=rtCamState(t);st.follow=false;globalThis.hmView?.set(false);let most=0,base=0;
       // Close up, from one end of the fight to the other: every sheet is asked for, and the store never goes past its limit.
-      for(let k=0;k<90;k++){const us=w.units.filter(u=>rtFieldOn(u)),u=us[k%us.length];st.cam.s=40;st.cam.x=u.x;st.cam.y=u.y;rtClampCamera(w,st.cam);rtDrawFrame(t,1);await hm.wait(30);most=Math.max(most,hmFigures.total(rt3dNear));base=Math.max(base,hmFigures.total(rt3dSheets))}
+      for(let k=0;k<90;k++){const us=w.units.filter(u=>rtFieldOn(u)),u=us[k%us.length];st.cam.s=40;st.cam.x=u.x;st.cam.y=u.y;rtClampCamera(w,st.cam);rtDrawFrame(t,1);await hm.wait(30);most=Math.max(most,hmFigures.total(rt3dNear));base=[...rt3dSheets.values()].reduce((n,s)=>n+hmBytes(s.im)+hmBytes(s.hd),0)}
       q(most>10e6,'no close-up was ever loaded');q(most<=M.near*1.15,'close-ups took '+Math.round(most/1e6)+' MB');q(w.units.every(u=>u.kind==='engine'||u.state==='dead'||rt3dFor(t,u)),'a fighter lost his picture in the middle of the battle');
-      S.tactical=null;closeDialog('tactical');hmFigures.sweep();q(rt3dNear.size===0,'the close-ups stay after the battle: '+rt3dNear.size);q(rtTreeSprites.size===0,'the battle\'s trees stay after it');
+      S.tactical=null;closeDialog('tactical');hmFigures.sweep();hmFigureRest();q(rt3dNear.size===0,'the close-ups stay after the battle: '+rt3dNear.size);q(rtTreeSprites.size===0,'the battle\'s trees stay after it');
       // Afterwards on the map, sheets nobody looks at go once there are too many.
-      for(const s of rt3dSheets.values())s.used=-1e9;const keep=M.base;M.base=10e6;hmFigures.trim();M.base=keep;q(hmFigures.total(rt3dSheets)<=10e6,'unused sheets stay');return {bad,most:Math.round(most/1e6),base:Math.round(base/1e6)}});
+      for(const s of rt3dSheets.values())s.used=-1e9;hmFigureRest();q(hmFigures.total(rt3dSheets)<=HM_MEMORY.figures,'unused sheets stay');return {bad,most:Math.round(most/1e6),base:Math.round(base/1e6)}});
     expect(!problems.length,problems.join(' | '));expect(!r.bad.length,r.bad.join(' | '));return `close-ups at most ${r.most} MB, ordinary sheets ${r.base} MB, none of the close-ups left after the battle`;
   }finally{await ctx.close()}
 });

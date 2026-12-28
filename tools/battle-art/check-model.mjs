@@ -128,7 +128,7 @@ const REFINED_VET=Object.freeze({
 // Battle looks L4: the rider's second moves are animation-only additions. Restore the
 // exact pre-L4 model only after proving every original JSON field and compressed byte
 // is unchanged, so the existing Head/Gear/Vet budgets still check the same source.
-const CAVALRY_MOVE_BASE={bytes:1500216,bin:1100664,fallback:1428012,accessors:1218,views:931,
+const CAVALRY_MOVE_BASE={bytes:1500216,moves:17440,bin:1100664,fallback:1428012,accessors:1218,views:931,
  jsonHash:'7e25f9d30ec5388f011cf4d6585aefb2e35ef49ed38d46ef1e69860ab9e8d04a',
  binHash:'c22ecdea349328cc613b263425de389600030f533121d380d07a4c0d47115b80'};
 export function checkCavalryMoves(j,bytes,bin){
@@ -154,8 +154,8 @@ export function checkCavalryMoves(j,bytes,bin){
 }
 export function checkTroopVet(j,name,bytes,tri,bin){
  if(name==='cavalry'&&j.animations?.some(a=>a.name==='Attack2'||a.name==='Death2')){
-  const x=checkCavalryMoves(j,bytes,bin);if(x.bad.length)return {bad:x.bad,bytes,tri};
-  return checkTroopVet(x.original,name,CAVALRY_MOVE_BASE.bytes,tri,bin.subarray(0,CAVALRY_MOVE_BASE.bin));
+  // The older rules still say what they find in the rest of the model, whatever else is wrong with it.
+  const x=checkCavalryMoves(j,bytes,bin),q=checkTroopVet(x.original,name,bytes===CAVALRY_MOVE_BASE.bytes+CAVALRY_MOVE_BASE.moves?CAVALRY_MOVE_BASE.bytes:bytes,tri,bin.subarray(0,CAVALRY_MOVE_BASE.bin));return {...q,bad:[...x.bad,...q.bad]};
  }
  const refined=REFINED_VET[name],base=VET_BASE[name],nodes=j.nodes||[],added=nodes.filter(n=>(refined?/^(?:(?:Tier[012](?: Look[0123])?|(?:No)?Gear[AB]?) )?Vet(?: |$)/:/^(?:Tier[012] )?Vet(?: |$)/).test(n.name||''));
  if(!base)return {bad:[],bytes,tri};

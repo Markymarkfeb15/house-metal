@@ -170,7 +170,7 @@ function civicDrawCastle(g,p,i,detail,art,original,court){
 }
 
 function civicCaptionRect(i,offset){let p=S.p[i],{site:q,z}=campaignSeat(i),u=MAPW/Math.max(1,c.clientWidth||MAPW),size=Math.max(12*mapIconScale(),11*u),x=q.x+offset[0],y=q.y+Math.max(24*mapIconScale(),14*z)+8*u+offset[1],half=size*(p.name.length*.315+.16);return {l:x-half,r:x+half,t:y-size*.7,b:y+size*1.8}}
-function civicCaptionBadges(i){let u=MAPW/Math.max(1,c.clientWidth),r=Math.min(15,9+Math.log2(mapZoom/SPECIALTY_MAP.badgeZoom)*2.6)*u,lift=stillSheet('campaign-specialties')&&mapZoom>=SPECIALTY_MAP.artZoom?specialtyArtScale()*3.2:0;return [i,...neighbors(i)].filter(v=>specialtyOf(v)).map(v=>{let q=specialtySite(v);return {x:q.x,y:q.y-(lift?lift+r:0),r:r+u}})}
+function civicCaptionBadges(i){let u=MAPW/Math.max(1,c.clientWidth),r=Math.min(15,9+Math.log2(mapZoom/SPECIALTY_MAP.badgeZoom)*2.6)*u,lift=stillKnown('campaign-specialties')&&mapZoom>=SPECIALTY_MAP.artZoom?specialtyArtScale()*3.2:0;return [i,...neighbors(i)].filter(v=>specialtyOf(v)).map(v=>{let q=specialtySite(v);return {x:q.x,y:q.y-(lift?lift+r:0),r:r+u}})}
 function civicCaptionBadgeOverlap(rect,badges){return badges.some(a=>Math.hypot(a.x-Math.max(rect.l,Math.min(rect.r,a.x)),a.y-Math.max(rect.t,Math.min(rect.b,a.y)))<a.r)}
 // Follow current completed native hall sizes, not the whole potential campus.
 // A side hall leaves the name in its original place unless its real art or a

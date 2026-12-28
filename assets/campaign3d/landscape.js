@@ -95,7 +95,7 @@ function hmLandTile(tx,ty,ppu,season){
     hmLandColor(rgb,tone,gx0+x/ppu,gy0+y/ppu,h,Math.sqrt(sx*sx+sy*sy),light,shade,hollow,rib[i],season);let vx=gx0+x/ppu-F.fire.x,vy=gy0+y/ppu-F.fire.y;if(vx*vx+vy*vy<F.hot)hmLavaColor(rgb,gx0+x/ppu,gy0+y/ppu,light,shade,F.fire);a=alpha+dim;r=(rgb[0]*alpha+34*dim)/a;gg=(rgb[1]*alpha+50*dim)/a;b=(rgb[2]*alpha+62*dim)/a}
    for(let yy=Math.max(0,top);yy<bottom&&yy<N;yy++){let o=(yy*N+x-L)*4;d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=a*255}any+=bottom-Math.max(0,top);if(top<last)last=top}}
  let tile=any?{cv,x:x0,y:y0,w:T,h:T,full:any>N*N*.15}:{};if(any){g.putImageData(im,0,0);hmLandBytes+=N*N*4}hmLandTiles.set(key,tile);
- for(let [k,v] of hmLandTiles){if(hmLandBytes<=80e6||k===key)break;if(v.cv){hmLandBytes-=v.cv.width*v.cv.height*4;v.cv.width=v.cv.height=1}hmLandTiles.delete(k)}
+ for(let [k,v] of hmLandTiles){if(hmLandBytes<=40e6||k===key)break;if(v.cv){hmLandBytes-=v.cv.width*v.cv.height*4;v.cv.width=v.cv.height=1}hmLandTiles.delete(k)}
  return any?tile:null}
 // The field read smoothly (Catmull-Rom) on a finer grid.
 function hmLandSample(F,x0,y0,W,H,ppu){let s=F.s,cub=(t,o)=>{let a=t*t,b=a*t;o[0]=.5*(-b+2*a-t);o[1]=.5*(3*b-5*a+2);o[2]=.5*(-3*b+4*a+t);o[3]=.5*(b-a)},o=[0,0,0,0],out=new Float32Array(W*H),j0=Math.floor(y0/s)-1,j1=Math.floor((y0+H/ppu)/s)+3,R=j1-j0+1,mid=new Float32Array(W*R),cl=(v,m)=>v<0?0:v>m?m:v;
@@ -150,12 +150,15 @@ function hmWoodsMake(i,season,key){
   out.push({x,y:y-lift,at:y,z:size/tall,kind,seed:seed%11,cold:season===3||cl==='tundra'})}
  out.sort((a,b)=>a.at-b.at);if(HM_WOOD.kept.size>600)HM_WOOD.kept.clear();HM_WOOD.kept.set(key,out);return out}
 // One picture for each kind, shape and size on screen, drawn once.
-function hmTreePic(t,scale){let px=t.z*scale,size=Math.max(.05,Math.pow(1.19,Math.ceil(Math.log(px)/Math.log(1.19)))),key=t.kind+':'+t.seed+':'+(t.cold?1:0)+':'+size.toFixed(3),pic=HM_WOOD.pics.get(key);if(pic)return pic;
+function hmTreePic(t,scale){let px=t.z*scale,size=Math.max(.05,Math.pow(1.19,Math.ceil(Math.log(px)/Math.log(1.19)))),key=t.kind+':'+t.seed+':'+(t.cold?1:0)+':'+size.toFixed(3),pic=HM_WOOD.pics.get(key);if(pic)return pic;if(HM_WOOD.bytes>40e6)hmTrimLand(24e6,1e9);
  let cv=document.createElement('canvas');cv.width=Math.ceil(62*size);cv.height=Math.ceil(80*size);let g=cv.getContext('2d');
  // Each tree stands on its own soft shade; together they make a forest floor.
  if(size>=.45)g.drawImage(hmGroveShade(),(31-16.5)*size,(55-12.6)*size,40*size,28*size);
  if(size<.45){let big=hmTreePic({...t,z:.9/scale},scale);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(big.cv,0,0,62*size,80*size)}else{g.scale(size,size);g.translate(31,55);let live=closeViewActive;closeViewActive=false;try{reliefTree(g,t.seed,t.cold,t.kind,false)}finally{closeViewActive=live}}
- pic={cv,k:size};if(HM_WOOD.pics.size>1500)HM_WOOD.pics.clear();HM_WOOD.pics.set(key,pic);return pic}
+ pic={cv,k:size};HM_WOOD.bytes=(HM_WOOD.bytes||0)+cv.width*cv.height*4;HM_WOOD.pics.set(key,pic);return pic}
+// The trees and rocks painted for one picture are kept until it is done; then all but the latest go.
+function hmTrimLand(trees,rocks){for(let [k,v] of HM_WOOD.pics){if((HM_WOOD.bytes||0)<=trees)break;HM_WOOD.pics.delete(k);HM_WOOD.bytes-=v.cv.width*v.cv.height*4;hmEmpty(v.cv)}
+ for(let [k,v] of hmLandTiles){if(hmLandBytes<=rocks)break;if(v.cv){hmLandBytes-=v.cv.width*v.cv.height*4;hmEmpty(v.cv)}hmLandTiles.delete(k)}}
 function drawHmWoods(onlyVisible){let season=landscapeSeason(),b=frameBounds,m=typeof ctx.getTransform==='function'?ctx.getTransform():null,scale=m?Math.hypot(m.a,m.b):rasterScale,all=[];
  for(let i=0;i<S.p.length;i++){if(onlyVisible&&!inView(i)||ashborneTreeProvince(i))continue;for(let t of hmWoods(i,season))if(!b||t.x>b.x0-4&&t.x<b.x1+4&&t.y>b.y0-2&&t.y<b.y1+8)all.push(t)}
  ctx.save();ctx.imageSmoothingEnabled=true;all.sort((a,b)=>a.at-b.at);for(let t of all){let q=hmTreePic(t,scale),z=t.z/q.k;ctx.drawImage(q.cv,t.x-31*t.z,t.y-55*t.z,q.cv.width*z,q.cv.height*z)}ctx.restore();return all.length}
@@ -214,8 +217,8 @@ function hmCragImage(name){let q=HM_CRAG.pics[name];if(!q){q=HM_CRAG.pics[name]=
 function hmCragStage(p){let L=p.b[0]||1;return L>=4?3:L>=2?2:1}
 function hmCragPic(i,cold){let p=S.p[i],q=hmCragOf(i),name=q.pic+'-'+hmCragStage(p)+(cold?'-snow':''),color=p.owner===NEUTRAL?'#5b6886':colors[p.owner],key=name+color,done=HM_CRAG.pics[key];if(done)return done;let base=hmCragImage(name),roof=hmCragImage(name+'-roof');if(!base||!roof)return null;
  let w=roof.width,h=roof.height,a=document.createElement('canvas'),b=document.createElement('canvas');a.width=w;a.height=h;let g=a.getContext('2d');g.fillStyle=castleMix(color,'#ffffff',.02);g.fillRect(0,0,w,h);g.globalCompositeOperation='multiply';g.drawImage(roof,0,0);g.globalCompositeOperation='lighter';g.globalAlpha=.38;g.drawImage(a,0,0);g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(roof,0,0);
- for(let k of Object.keys(HM_CRAG.pics))if(k.startsWith(q.pic)&&HM_CRAG.pics[k].getContext)delete HM_CRAG.pics[k]; // one large picture for a castle
- b.width=q.w;b.height=q.h;g=b.getContext('2d');g.drawImage(base,0,0);g.drawImage(a,...q.roof[name]);return HM_CRAG.pics[key]=b}
+ for(let k of Object.keys(HM_CRAG.pics))if(k.startsWith(q.pic)&&HM_CRAG.pics[k].getContext){hmEmpty(HM_CRAG.pics[k]);delete HM_CRAG.pics[k]} // one large picture for a castle
+ b.width=q.w;b.height=q.h;g=b.getContext('2d');g.drawImage(base,0,0);g.drawImage(a,...q.roof[name]);hmEmpty(a);for(let n of [name,name+'-roof']){hmLetGo(HM_CRAG.pics[n].im);delete HM_CRAG.pics[n]}return HM_CRAG.pics[key]=b} // the files are opened again for another level, winter or owner
 function hmCragWide(i){let q=hmCragOf(i);return q.half*q.size*1.3}
 function hmCragScale(i,z){return hmCragOf(i).size*Math.pow(z/.30,.55)}
 // A tap anywhere on the walls and towers, up to the spire, means this castle, also where they stand in front of the next province.
@@ -252,4 +255,4 @@ function hmOnVolcano(p){let q=hmLandNew&&hmLandFieldCache?.fire||ashborneVolcano
 
 // Pictures a phone may empty behind the game's back (see hmPicturesHeld): the last of each kind is looked at, and all are let go together.
 function hmLandPictures(){let last=m=>[...m.values()].at(-1);return [hmMeadowTile,hmGrovePic,last(HM_WOOD.pics)?.cv,[...hmLandTiles.values()].findLast(q=>q.full)?.cv,Object.values(HM_CRAG.pics).findLast(q=>q.getContext)]}
-function hmForgetLandPictures(){hmMeadowTile=hmGrovePic=null;HM_WOOD.pics.clear();hmLandTiles.clear();hmLandBytes=0;for(let k of Object.keys(HM_CRAG.pics))if(HM_CRAG.pics[k].getContext)delete HM_CRAG.pics[k]}
+function hmForgetLandPictures(){hmMeadowTile=hmGrovePic=null;HM_WOOD.pics.clear();HM_WOOD.bytes=0;hmLandTiles.clear();hmLandBytes=0;for(let k of Object.keys(HM_CRAG.pics))if(HM_CRAG.pics[k].getContext)delete HM_CRAG.pics[k]}
