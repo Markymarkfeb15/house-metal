@@ -8408,6 +8408,44 @@ check('speed: end season and fresh planning after mutations',async()=>{
  }finally{await ctx.close()}
 });
 
+// Mark asked for lords ahead of the troops, both in the opening line and on the troop-card strip.
+check('lords lead the battle',async()=>{
+ const {ctx,page,problems}=await openGame(null,{classic:false,mobile:{width:430,height:873}});
+ try{
+  let result=await page.evaluate(async()=>{
+   const bad=[],info=[],q=(ok,m)=>{if(!ok)bad.push(m)};
+   const order=(w,side)=>{let b=rtBack(w,side),d=u=>-b.x*u.x-b.y*u.y,own=w.units.filter(u=>u.side===side&&rtFieldOn(u)&&!u.waiting&&u.kind!=='engine'),lord=own.filter(u=>u.lord),line=own.filter(u=>!u.lord);return {lord,line,d}};
+   const leading=(w,side)=>{let {lord,line,d}=order(w,side);return lord.length&&line.length&&lord.every(u=>d(u)>Math.max(...line.map(d))+.01)};
+   // All four home edges, no reroll or position changes to rank-and-file soldiers.
+   for(let dir of Object.keys(RT_HOME)){
+    let w=rtNewWorld(11);w.dir=dir;let back=rtBack(w,0),vertical=!!back.y,span=vertical?w.W:w.H,axis=vertical?w.H:w.W;
+    for(let side of [0,1])for(let i=0;i<5;i++){let b=rtBack(w,side),forward=i===4?9:17+i%2*2,lateral=span/2+(i===4?0:(i-1.5)*4),f=(vertical?b.y:b.x)>0?axis-forward:forward;w.units.push({id:side+'-'+i,side,kind:i===4&&side===0?'hero':'soldier',lord:i===4,hero:i===4&&side===0?'Mark':null,hp:100,x:vertical?lateral:f,y:vertical?f:lateral,r:i===4?1:.8})}
+    let t={direction:dir,deploying:true,units:[]},before=w.units.filter(u=>!u.lord).map(u=>[u.x,u.y]),bounds=JSON.stringify(rtDeployBounds(w,t));rtInitialLordFront(w,t);
+    q(leading(w,0)&&leading(w,1),dir+' lords do not lead both sides');q(JSON.stringify(before)===JSON.stringify(w.units.filter(u=>!u.lord).map(u=>[u.x,u.y])),dir+' troop positions changed');q(JSON.stringify(rtDeployBounds(w,t))===bounds,dir+' deployment band changed');
+    for(let u of w.units.filter(u=>u.lord)){q(!rtBlocked(w,u.x,u.y,u.r+.04)&&w.units.every(v=>v===u||Math.hypot(v.x-u.x,v.y-u.y)>=v.r+u.r+.04),dir+' lord placement is blocked')}
+   }
+   await hm.newCampaign(0);if(advisorState().on)toggleAdvisor();globalThis.hmGridBattles=false;bpSetPauseMode('never');
+   let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),i=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);S.p[i].b[0]=0;
+   for(let k of [0,1,2,3,2,5,1])regimentAdd(A,k,130,130,20);for(let k of [0,1,2,5,0,1,2,5])regimentAdd(S.p[i],k,130,130,20);
+   A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(220);let t=S.tactical,w=t.rt;
+   q(rtDeploying(t)&&w.tick===0,'actual setup did not open');q(leading(w,0)&&leading(w,1),'actual starting lords are not at the formation front');
+   let ids=()=>[...document.querySelectorAll('#rtArmyCards button')].map(b=>b.dataset.unit),first=rtArmyMembers(t)[0],normal=w.units.filter(u=>u.side===0&&rtFieldOn(u)&&u.kind==='soldier').map(u=>String(u.id)),bounds=JSON.stringify(rtDeployBounds(w,t)),positions=w.units.map(u=>[u.id,u.x,u.y]);
+   q(first?.hero==='Mark'&&ids()[0]===String(first.id),'lord is not the first actual troop card');q(JSON.stringify(ids().filter(id=>normal.includes(id)))===JSON.stringify(normal),'rank-and-file card order changed');
+   let hero=w.units.find(u=>u.hero==='Mark');q(rtDeployAllowed(w,t,hero,hero,w.units.filter(u=>u!==hero&&rtFieldOn(u))),'front lord is not in valid deployment ground');
+   for(let side of [0,1]){let o=order(w,side);info.push({side,leading:o.lord.map(u=>[u.id,u.x,u.y]),front:Math.max(...o.line.map(o.d)),depth:o.lord.map(o.d)})}
+   return {bad,info,bounds,positions,id:first?.id};
+  });
+  expect(!result.bad.length,result.bad.join(' | '));await saveShot(page,'lords-lead-setup-430.png',problems);
+  await page.locator('#rtArmyCards button').first().tap();expect(await page.evaluate(id=>rtSelection(S.tactical).has(id),result.id),'tapping the first lord card did not select him');
+  await page.setViewportSize({width:390,height:664});await page.waitForTimeout(150);await saveShot(page,'lords-lead-setup-390.png',problems);
+  expect(await page.evaluate(()=>[...document.querySelectorAll('#rtArmyCards button')][0].getBoundingClientRect().height>=44),'lord card touch target is too small');
+  await page.locator('.battleEndTurn').tap();await page.waitForTimeout(180);await page.evaluate(()=>rtSetSpeed(0));await saveShot(page,'lords-lead-battle-390.png',problems);
+  expect(await page.evaluate(()=>S.tactical.rtLive&&!S.tactical.deploying&&document.querySelector('#rtArmyCards button').textContent.includes('Mark')),'lord card no longer first after beginning');
+  expect(!problems.length,problems.join(' | '));return 'four approach directions; actual mobile cards and both armies lead; '+JSON.stringify(result.info);
+ }finally{await ctx.close()}
+});
+
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();

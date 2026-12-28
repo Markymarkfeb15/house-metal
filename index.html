@@ -4824,7 +4824,33 @@ function rtWorldFrom(t){
   if(u.vet)unit.vet=u.vet;if(u.look!=null)unit.look=u.look;
   if(specialOf(u)){unit.special=u.special;if(rtSp(unit,'veil'))unit.veiled=true}
   unit.stats=rtUnitStats(t,u);w.units.push(unit)}
- for(let u of w.units){let g=t.units.find(g=>g.id===u.id);if(u.kind==='hero'||g?.brigandLeader||u.id===t.rivalCommandId)u.lord=true}rtQuarter(w,t);rtSiegeFrom(w,t);rtLayoutFromGrid(w,t);rtAddEngines(w,t);rtClimbFrom(w,t);rtOilFrom(w,t);rtQuestFrom(w,t);rtSkyFrom(w,t);rtSpecialFrom(w,t);if(w.units.some(u=>u.special!=null))w.hasSpecial=true;globalThis.hmArms?.begin(w,t);return w}
+ for(let u of w.units){let g=t.units.find(g=>g.id===u.id);if(u.kind==='hero'||g?.brigandLeader||u.id===t.rivalCommandId)u.lord=true}rtQuarter(w,t);rtSiegeFrom(w,t);rtLayoutFromGrid(w,t);rtAddEngines(w,t);rtClimbFrom(w,t);rtOilFrom(w,t);rtInitialLordFront(w,t);rtQuestFrom(w,t);rtSkyFrom(w,t);rtSpecialFrom(w,t);if(w.units.some(u=>u.special!=null))w.hasSpecial=true;globalThis.hmArms?.begin(w,t);return w}
+// Lords lead the initial line in real-time battles. Work on freshly constructed worlds only:
+// never rearrange a saved engagement, a manually deployed unit, or a quest's scripted flanking force.
+function rtInitialLordFront(w,t){
+ const playerZone=rtDeployBounds(w,t);if(t.deploying||t.raid)w.deployBounds=playerZone;
+ const active=w.units.filter(u=>rtFieldOn(u)&&!u.waiting),lord=u=>u.lord&&!S.heroes?.[u.hero]?.officer&&!t.units.find(g=>g.id===u.id)?.officerLeader;
+ for(let side of [0,1]){
+  let own=active.filter(u=>u.side===side&&u.kind!=='engine'),line=own.filter(u=>!lord(u)),leaders=own.filter(lord);if(!line.length||!leaders.length)continue;
+  let b=rtBack(w,side),vertical=!!b.y,reverse=(vertical?b.y:b.x)>0,axis=vertical?w.H:w.W,span=vertical?w.W:w.H;
+  let depth=u=>reverse?axis-(vertical?u.y:u.x):(vertical?u.y:u.x),lateral=u=>vertical?u.x:u.y,front=Math.max(...line.map(depth));
+  let zone=side===0?playerZone:null,limit=w.siege?(reverse?axis-w.siege.x:w.siege.x):zone?(vertical?(reverse?axis-zone.y0:zone.y1):(reverse?axis-zone.x0:zone.x1)):Math.min(axis*.48,Math.max(axis*.32,...own.map(u=>depth(u)+u.r+2)));
+  // Do not place the attacking lord beyond the castle's ditch/moat, even though the general deployment rectangle reaches the wall.
+  if(w.siege&&w.belt&&side!==w.siege.side)limit=Math.min(limit,reverse?axis-w.belt.far:w.belt.far);
+  let center=line.reduce((n,u)=>n+lateral(u),0)/line.length;
+  for(let u of leaders){
+   let target=Math.min(limit-u.r-.08,front+u.r+.8),old=depth(u),mid=Math.max(u.r+.08,Math.min(span-u.r-.08,center));
+   if(target<=old+.01)continue;
+   const allowed=p=>!rtBlocked(w,p.x,p.y,u.r+.08)&&(!w.siege||rtInside(w,p)===(side===w.siege.side))&&(!zone||p.x>=zone.x0+u.r+.04&&p.x<=zone.x1-u.r-.04&&p.y>=zone.y0+u.r+.04&&p.y<=zone.y1-u.r-.04)&&active.every(v=>v===u||Math.hypot(p.x-v.x,p.y-v.y)>=u.r+v.r+.08);
+   let spot=null;
+   for(let d=target;d>old+.01&&!spot;d-=.5)for(let k=0;k<=Math.ceil(span*2)&&!spot;k++){
+    let l=mid+(k%2?1:-1)*Math.ceil(k/2)*.75;if(l<u.r+.08||l>span-u.r-.08)continue;
+    let f=reverse?axis-d:d,p=vertical?{x:rtR3(l),y:rtR3(f)}:{x:rtR3(f),y:rtR3(l)};if(allowed(p))spot=p
+   }
+   if(spot){u.x=spot.x;u.y=spot.y}
+  }
+ }
+}
 // Backlog #18 (tickets 20b and 20). The battlefield follows the same map the grid shows: woods become forest, hills have rocks,
 // rivers follow the grid's water with fords at bridges, and places have painted props. Layout uses its own noise, not the fighting dice.
 // Ticket 20 keeps the existing scenery catalogue for art while solid pieces share exact circles with the walking solver.
@@ -5775,7 +5801,7 @@ function rtDrawShots(g,cam,plan){let s=cam.s;g.save();g.lineCap='round';
  for(let b of plan.bursts){if(b.kind!=='mage')continue;let f=b.age/RT_SHOT_VIEW.burst,p=rtToScreen(b.x,b.y,cam,2.1),r=Math.max(3,s*(.45+f*1.6)),glow=g.createRadialGradient(p.x,p.y,0,p.x,p.y,r);glow.addColorStop(0,'rgba(255,244,219,'+(1-f)+')');glow.addColorStop(.4,'rgba(180,133,255,'+(.8*(1-f))+')');glow.addColorStop(1,'rgba(142,84,255,0)');g.fillStyle=glow;g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2);g.fill();g.strokeStyle='rgba(231,203,255,'+(.8*(1-f))+')';g.lineWidth=Math.max(1,s*.1);for(let i=0;i<6;i++){let a=i*Math.PI/3+(b.seed%11)*.1;g.beginPath();g.moveTo(p.x+Math.cos(a)*r*.48,p.y+Math.sin(a)*r*.48);g.lineTo(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r);g.stroke()}}
  g.restore()}
 // Backlog #18 (ticket 19). Player army cards and strength are a view of the living real-time world, never a second roster.
-function rtArmyMembers(t){return t.rt.units.filter(u=>u.side===0&&(u.kind==='soldier'||u.kind==='hero')&&rtFieldOn(u))}
+function rtArmyMembers(t){return t.rt.units.filter(u=>u.side===0&&(u.kind==='soldier'||u.kind==='hero')&&rtFieldOn(u)).sort((a,b)=>Number(b.kind==='hero'&&!S.heroes?.[b.hero]?.officer)-Number(a.kind==='hero'&&!S.heroes?.[a.hero]?.officer))}
 function rtArmyStrength(t){let byId=new Map(t.units.map(g=>[g.id,g])),units=[];
  for(let r of t.rt.units){let g=byId.get(r.id);if(!g||!rtFieldOn(r))continue;units.push({...g,n:r.hp,max:r.maxHp,resolve:r.resolve,veteranXP:r.kind==='soldier'?r.xp:g.veteranXP})}
  let view={...t,units};return [bpSideStrength(view,0),bpSideStrength(view,1)]}
@@ -5784,7 +5810,7 @@ function rtArmyTap(id){let t=S.tactical;if(!t?.rt)return;let u=rtArmyMembers(t).
  st.armyTap=double?null:{id,at:now};if(u.state!=='flee')rtSelect(t,[u.id]);if(double&&st.cam){st.follow=false;st.cam.x=u.x;st.cam.y=u.y;rtClampCamera(t.rt,st.cam);rtDrawFrame(t,1)}}
 function rtArmyRefresh(t){let bar=document.getElementById('rtArmyBar'),cards=document.getElementById('rtArmyCards');if(!bar||!cards||!t?.rt)return;let st=rtCamState(t),mine=rtArmyMembers(t),sel=rtSelection(t);bar.hidden=false;
  // Keep the button nodes stable while HP changes, so a second tap really centres on the same soldier.
- let key=JSON.stringify(mine.map(u=>u.id));if(cards.rtWorld!==t.rt||cards.rtKey!==key){let scroll=cards.scrollLeft;cards.rtWorld=t.rt;cards.rtKey=key;cards.replaceChildren();for(let u of mine){let b=document.createElement('button');b.type='button';b.dataset.unit=String(u.id);b.innerHTML='<strong></strong><small></small><span class="rtHp" aria-hidden="true"><i></i></span>';b.onclick=()=>rtArmyTap(b.dataset.unit);cards.append(b)}cards.scrollLeft=scroll}
+ let key=JSON.stringify(mine.map(u=>u.id));if(cards.rtWorld!==t.rt||cards.rtKey!==key){let scroll=cards.rtWorld===t.rt?cards.scrollLeft:0;cards.rtWorld=t.rt;cards.rtKey=key;cards.replaceChildren();for(let u of mine){let b=document.createElement('button');b.type='button';b.dataset.unit=String(u.id);b.innerHTML='<strong></strong><small></small><span class="rtHp" aria-hidden="true"><i></i></span>';b.onclick=()=>rtArmyTap(b.dataset.unit);cards.append(b)}cards.scrollLeft=scroll}
  mine.forEach((u,i)=>{let b=cards.children[i],name=rtArmyName(u),hp=Math.ceil(Math.max(0,u.hp)),max=Math.ceil(Math.max(1,u.maxHp)),f=Math.max(0,Math.min(1,u.hp/Math.max(1,u.maxHp)));let look=name+'|'+(u.level||1)+'|'+hp+'|'+max+'|'+u.state+'|'+sel.has(u.id);if(b.rtLook===look)return;b.rtLook=look;b.querySelector('strong').textContent=name;b.querySelector('small').innerHTML=(u.kind==='soldier'?rankBadge(u.level||1):'')+'Lv '+(u.level||1)+' · '+hp+'/'+max+(u.state==='flee'?' · Fleeing':'');b.querySelector('i').style.width=(100*f)+'%';b.querySelector('i').style.background=f>.6?'#8fd26a':f>.3?'#e2c25a':'#d8624f';b.setAttribute('aria-label',name+', level '+(u.level||1)+', '+hp+' of '+max+' HP'+(u.state==='flee'?', fleeing':''));b.setAttribute('aria-pressed',String(sel.has(u.id)));b.setAttribute('aria-disabled',String(u.state==='flee'))});
  let strengths=rtArmyStrength(t),limit=st.armyStrengthMax=Math.max(1,st.armyStrengthMax||0,...strengths);
  let strengthLook=strengths.map(v=>Math.round(v*10)).join(',')+'/'+Math.ceil(limit)+'/'+bpWatch.pauseMode;if(bar.rtStrengthLook===strengthLook)return;bar.rtStrengthLook=strengthLook;
