@@ -4795,12 +4795,63 @@ check('wizard advisor', async () => {
   expect(!res.bad.length && !res2.bad.length, [...res.bad, ...res2.bad].join(' | '));
 });
 
-// ---------- v0.130.0. Lords' own powers in real-time battles ----------
-// Every specialty and mastery of every lord does something you can measure, for your lord and for a rival's, and counts for his quests.
-check('lord powers', async () => {
+// ---------- v0.131.0. A lord's second weapon ----------
+// You choose it on the field or on the lord's page, a rival's lord chooses his own, and every second weapon does what its card says.
+check('second weapons', async () => {
   const {ctx,page,problems}=await openGame({},{mobile:true,classic:false});
-  try{const res=await page.evaluate(async()=>{
-    const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},near=(a,b,e=.02)=>Math.abs(a-b)<=e,seen=new Set();
+  try{await page.evaluate(LORD_ARENA);const res=await page.evaluate(async()=>{
+    const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},near=(a,b,e=.06)=>Math.abs(a-b)<=e,done=new Set(),box=()=>document.getElementById('rtArms'),own=hmArms.tick;hmArms.tick=()=>{};
+    const {arena,factor}=await lordArena(),dice=(v,f)=>{let real=rtRand;rtRand=()=>v;try{return f()}finally{rtRand=real}};
+    const second=async(name,side=0,path=Object.keys(lordSpecialties[name].paths)[0],level=2)=>{let a=await arena(name,path,side,level),l=hmArms.lords(a.w,a.t).find(l=>l.u===a.L);q(hmArms.change(a.w,l,1),name+' can not take the second weapon');q(a.g.lordWeaponSlot===1&&a.L.arm===1,name+' does not hold it');a.L.cd=99;done.add(name);return a};
+    let a,x,y,z,h0;
+    for(let s of [0,1]){const who=s?' (rival)':'';
+      // Those that hit more than one.
+      for(let [n,r] of [['Mark',.25],['Tavian Stoneward',.25],['Glenn Pearce',.25],['Vorrak Ironskull',.35]]){a=await second(n,s);x=a.put(a.pick(a.foes,1),42.5,42);h0=x.hp;dice(.9,()=>a.hit(a.L,a.v,10));q(near(h0-x.hp,10*r),n+who+' sweeps for '+(h0-x.hp))}
+      // Those that shoot or throw, and how far.
+      for(let [n,m,k] of [['Reuben',20,'bolt'],['Granite',18,'rock'],['Ollo Stonejaw',18,'rock'],['Kyle',24,'arrow'],['Austin Lindsay',24,'rock']]){a=await second(n,s);q(rtBowRange(a.w,a.L)===m,n+who+' reaches '+rtBowRange(a.w,a.L));a.put(a.v,40+m-3,40,Math.PI);a.L.targetId=a.v.id;a.L.cd=0;a.L.state='idle';h0=a.v.hp;let was=rtRand;rtRand=()=>.3;try{a.w.paused=false;a.on(()=>rtCombat(a.w,a.t))}finally{rtRand=was}q(a.w.shots.length===1&&a.w.shots[0].kind===k,n+who+' let fly '+JSON.stringify(a.w.shots.map(s=>s.kind)));rtRand=()=>.3;try{a.step(25)}finally{rtRand=was}q(a.v.hp<h0,n+who+' hit nobody from '+(m-3)+' m');q(rtShotPlan(a.w).air.length===0,'a shot hangs in the air')}
+      // Archers and mages with a hand weapon stay out of bowshot no longer.
+      for(let n of ['Hannah','Alicia','Nyra','Veyra Sable','Ashley Lindsay']){a=await second(n,s);q(!rtBowRange(a.w,a.L)&&!rtStat(a.L.type,'range',a.L),n+who+' still shoots with a hand weapon')}
+      a=await second('Reuben',s);a.L.hp=20;a.hit(a.L,a.v,10,'shot');q(near(a.L.hp,25),'Soul Drain'+who+' healed to '+a.L.hp);
+      a=await second('Hannah',s);h0=a.v.hp;dice(.19,()=>a.hit(a.L,a.v,10));q(near(h0-a.v.hp,15),'Twin Daggers'+who+': '+(h0-a.v.hp));q(!a.v.pw?.hex,'daggers'+who+' curse');h0=a.L.hp;dice(.04,()=>a.hit(a.v,a.L,5));q(a.L.hp===h0,'Hannah'+who+' does not dodge');
+      a=await second('Fenrik Nightveil',s);h0=a.L.hp;dice(.04,()=>a.hit(a.v,a.L,5));q(a.L.hp===h0,'Fenrik'+who+' does not dodge');
+      for(let [n,c] of [['Alicia',.17],['Dorian Blackknife',.07],['Ashley Lindsay',.07]]){a=await second(n,s);h0=a.v.hp;dice(c,()=>a.hit(a.L,a.v,10));q(near(h0-a.v.hp,15),n+who+' lands no heavy blow: '+(h0-a.v.hp))}
+      a=await second('Kai Pearce',s);h0=a.v.hp;dice(.09,()=>a.hit(a.L,a.v,10));q(near(h0-a.v.hp,15),'Kai'+who+' '+(h0-a.v.hp));
+      for(let n of ['Mordren Hollow','Austin Lindsay']){a=await second(n,s);dice(.9,()=>a.hit(a.L,a.v,10));q(a.v.pw?.stagger>a.w.tick,n+who+' does not stagger')}
+      a=await second('Nyra',s);a.hit(a.L,a.v,20);h0=a.v.hp;a.step(120);q(near(h0-a.v.hp,3,.25),'the Scythe'+who+' bleeds '+(h0-a.v.hp));
+      a=await second('Tyler',s);a.put(a.v,44.5,40,Math.PI);a.L.targetId=a.v.id;a.L.cd=0;dice(.9,()=>a.on(()=>rtCombat(a.w,a.t)));q(a.v.x<42.2,'the Chainblade'+who+' left him at '+a.v.x);
+      a=await second('Gerald Whitlock',s);q(near(rtReach(a.L)-rtReach(a.v),1.5),'the Halberd'+who+' is no longer than a sword');
+      a=await second('Garrick',s);z=a.put(a.pick(a.mates,0),41.8,41.6);q(near(a.rate(a.v,z,()=>{a.L.x=5}),1/.88,.03),'the Tower Shield'+who+' covers nobody');
+      for(let n of ['Braxton','Jeff','Dale Pearce'])await second(n,s)}
+    for(let n of Object.keys(lordWeaponSets))q(done.has(n),n+' is not tested');
+    // Every quest step that asks for a second weapon can be done again.
+    const step=async(name,k,i,act)=>{let a=await second(name,0,Object.keys(lordSpecialties[name].paths)[0],7),L=S.heroes[name];L.quests[k].s=i;L.quests[k].p=0;for(let n=0;n<80&&L.quests[k].s===i;n++){a.v.hp=a.v.maxHp;a.v.state='idle';delete a.v.pw;act(a);let g=a.g;g.n=a.L.hp}q(L.quests[k].s===i+1,name+': "'+LORD_QUESTS[name][k][3][i].txt+'" can not be done')};
+    const lordFalls=a=>{let r=a.w.units.find(u=>u.side===1&&u.id===a.t.rivalCommandId);Object.assign(r,{x:41.8,y:42,hp:5,state:'idle'});let rl=S.rivalLords[lordRivalBattleArmy(a.t).lordId],h=houses.findIndex((_,i)=>actualHouseId(i)===11);Object.assign(rl,{name:'Tyler',house:h});return r},down=a=>{let r=lordFalls(a);dice(.9,()=>a.hit(a.L,r,900))};
+    await step('Hannah','C',0,a=>{a.v.hp=12;dice(.1,()=>a.hit(a.L,a.v,10))});await step('Hannah','C',2,down);
+    await step('Reuben','B',0,a=>{a.L.hp=20;a.hit(a.L,a.v,20,'shot')});await step('Reuben','B',2,down);
+    await step('Jeff','C',1,a=>dice(.9,()=>a.hit(a.L,a.v,5)));await step('Jeff','C',2,a=>{let l=hmArms.lords(a.w,a.t).find(l=>l.u===a.L);dice(.9,()=>{hmArms.change(a.w,l,0,true);a.hit(a.L,a.v,5);hmArms.change(a.w,l,1,true);a.hit(a.L,a.v,5)});down(a)});
+    await step('Alicia','B',0,a=>dice(.1,()=>a.hit(a.L,a.v,5)));await step('Granite','B',1,a=>a.hit(a.L,a.v,10,'shot'));
+    await step('Tyler','B',0,a=>{a.put(a.v,44,40);dice(.9,()=>a.hit(a.L,a.v,5))});await step('Tyler','B',2,a=>{let r=lordFalls(a);r.x=44;r.y=40;r.hp=90;a.v.x=60;dice(.9,()=>{a.hit(a.L,r,5);a.hit(a.L,r,900)})});
+    await step('Nyra','B',2,down);await step('Austin Lindsay','A',1,a=>a.hit(a.L,a.v,5,'shot'));
+    await step('Glenn Pearce','C',0,a=>{a.put(a.w.units.find(u=>u.side===1&&u!==a.v&&u.type===1&&!u.lord),42.5,42);a.put(a.w.units.find(u=>u.side===1&&u!==a.v&&u.type===5&&!u.lord),43,38.5);dice(.9,()=>a.hit(a.L,a.v,10))});await step('Glenn Pearce','C',1,a=>dice(.9,()=>a.hit(a.L,a.v,10)));await step('Glenn Pearce','C',2,down);
+    a=await second('Alicia');dice(.9,()=>a.hit(a.L,a.v,5));S.heroes.Alicia.quests.B.s=1;S.heroes.Alicia.level=7;questBattleEnd(a.t,true);q(S.heroes.Alicia.quests.B.s===2,'"Win a battle after fighting with the Rapier" can not be done');
+    // A rival: far off he shoots, close up he draws his blade, and he does not change his mind every second.
+    hmArms.tick=own;a=await arena('Alicia','EagleEye',1);a.w.tick=100;own(a.w,a.t);q(a.L.arm===1,'a rival archer keeps his bow with a man on him');let at=a.w.tick;a.w.units.filter(u=>u.side===0).forEach((u,i)=>a.put(u,85,5+i*3));a.w.tick=110;own(a.w,a.t);q(a.L.arm===1,'he changes back at once');a.w.tick=160;own(a.w,a.t);q(a.L.arm===0,'he never takes his bow again');
+    a=await arena('Alicia','EagleEye',0);a.w.tick=100;own(a.w,a.t);q(!a.L.arm,'your own lord changes weapon by himself');hmArms.tick=()=>{};
+    // Your choice: the field, the wait between changes, the save, the next battle and the lord's page.
+    a=await arena('Mark','Vanguard',0);document.querySelectorAll('dialog[open]').forEach(d=>{if(d.id!=='tactical')d.close()});renderTactical();rtSelect(a.t,[]);hmArms.refresh(a.t);q(!box()||box().hidden,'the weapons show with nobody selected');rtSelect(a.t,[a.mates[0].id]);hmArms.refresh(a.t);q(!box()||box().hidden,'the weapons show for a plain troop');
+    rtSelect(a.t,[a.L.id]);hmArms.refresh(a.t);let [b0,b1]=box().querySelectorAll('button'),order=JSON.stringify(a.L.order);q(!box().hidden&&b0.textContent==='Minotaur Greataxe'&&b1.textContent==='Greatsword'&&b0.getAttribute('aria-pressed')==='true','the field shows '+box().innerText);
+    b1.click();q(a.L.arm===1&&b1.getAttribute('aria-pressed')==='true'&&/25%/.test(box().innerText),'a tap does not change the weapon: '+box().innerText);q(JSON.stringify(a.L.order)===order,'changing weapon changed his orders');b0.click();q(a.L.arm===1&&b0.disabled,'he can change again at once');a.w.tick+=51;hmArms.refresh(a.t);q(!b0.disabled,'he can never change back');
+    let fits=()=>{let r=box().getBoundingClientRect(),f=document.getElementById('rtField').getBoundingClientRect(),l=document.getElementById('rtLeader').getBoundingClientRect();return r.left>=f.left&&r.right<=f.right+1&&r.bottom<=f.bottom+1&&(l.width===0||r.bottom<=l.top+1)&&[...box().querySelectorAll('button')].every(b=>b.offsetHeight>=44&&b.offsetWidth>=44)};q(fits(),'the weapons do not fit on the field');
+    let copy=JSON.parse(JSON.stringify(S));q(copy.heroes.Mark.arm===1&&copy.tactical.rt.units.find(u=>u.id===a.L.id).arm===1&&copy.tactical.units.find(u=>u.id===a.L.id).lordWeaponSlot===1,'the choice is not saved');rtPreview(a.t);q(a.t.rt.units.find(u=>u.id===a.L.id).arm===1,'the next battle forgets it');
+    S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>d.close());let d=document.createElement('div');d.innerHTML=weaponCampaignMarkup(S.heroes.Mark);q(/Greatsword[\s\S]*Equipped/.test(d.innerHTML)&&d.querySelectorAll('button').length===1&&/Carry this one/.test(d.innerText||d.textContent),'the lord’s page: '+d.textContent);d.querySelector('button').onclick();q(!S.heroes.Mark.arm,'the page does not change it back');q(!/tile|round/i.test(Object.values(lordWeaponSets).flat().map(w=>w[6]).join(' ')),'a weapon still speaks of tiles or rounds');
+    return bad});
+   expect(!res.length,res.length+': '+res.slice(0,20).join(' | '));
+   await page.evaluate(async()=>{const {arena}=await lordArena();let a=await arena('Mark','Vanguard',0);document.querySelectorAll('dialog[open]').forEach(d=>{if(d.id!=='tactical')d.close()});renderTactical();rtDrawFrame(a.t,1);a.put(a.pick(a.foes,1),42.5,42,3);a.put(a.pick(a.foes,5),43,38.5,3);rtSelect(a.t,[a.L.id]);hmArms.take(1);let st=rtCamState(a.t);st.follow=false;Object.assign(st.cam,{x:41,y:38,s:24});rtDrawFrame(a.t,1);rtToolsRefresh(a.t);hmLeaders.refresh(a.t);hmArms.refresh(a.t)});
+   await saveShot(page,'second-weapons.png',problems);expect(!problems.length,problems.join(' | '));return 'all 24, yours and theirs; 16 quest steps; the choice on the field, in the save and on the lord\u2019s page'}finally{await ctx.close()}
+});
+
+// A bare field with one lord on it, for the checks of lords' powers and weapons: what lordArena() gives back opens a fresh one for each test.
+const LORD_ARENA = () => { window.lordArena = async () => {
     await hm.newCampaign(0);if(advisorState().on)toggleAdvisor();const base=JSON.stringify(S);
     // A bare field: the lord at (40,40) facing east, his friends behind him, foes in front, nobody moving. side 1 makes him a rival's lord.
     // The battle is opened once for each side and copied for every test.
@@ -4819,7 +4870,15 @@ check('lord powers', async () => {
       const put=(u,x,y,face=0)=>Object.assign(u,{x,y,face});put(L,40,40);const v=put(pick(foes,0),41.8,40,Math.PI);
       const step=(n=1)=>{for(let i=0;i<n;i++){w.paused=false;for(let u of w.units)u.cd=99;rtStep(w,t)}};step();
       const on=f=>{let s=rtSyncIn(w,t);try{return f()}finally{rtSyncOut(s)}};
-      return {t,w,L,v,g,foes,mates,pick,put,step,hit:(a,b,n,kind='melee')=>on(()=>rtApplyHit(w,a,b,n,kind)),blow:(a,b)=>on(()=>rtHitDamage(w,t,a,b)),dmg:(a,b)=>factor(()=>on(()=>rtHitDamage(w,t,a,b))),rate:(a,b,f)=>{let x=factor(()=>on(()=>rtHitDamage(w,t,a,b)));f();return factor(()=>on(()=>rtHitDamage(w,t,a,b)))/x},said:k=>w.events.some(e=>e.kind==='power'&&e.name===k&&e.id===L.id)}};
+      delete L.arm;delete L.armType;delete L.armRange;delete L.armReach;g.lordWeaponSlot=0;return {on,t,w,L,v,g,foes,mates,pick,put,step,hit:(a,b,n,kind='melee')=>on(()=>rtApplyHit(w,a,b,n,kind)),blow:(a,b)=>on(()=>rtHitDamage(w,t,a,b)),dmg:(a,b)=>factor(()=>on(()=>rtHitDamage(w,t,a,b))),rate:(a,b,f)=>{let x=factor(()=>on(()=>rtHitDamage(w,t,a,b)));f();return factor(()=>on(()=>rtHitDamage(w,t,a,b)))/x},said:k=>w.events.some(e=>e.kind==='power'&&e.name===k&&e.id===L.id)}};
+    return { arena, factor } } };
+// ---------- v0.130.0. Lords' own powers in real-time battles ----------
+// Every specialty and mastery of every lord does something you can measure, for your lord and for a rival's, and counts for his quests.
+check('lord powers', async () => {
+  const {ctx,page,problems}=await openGame({},{mobile:true,classic:false});
+  try{await page.evaluate(LORD_ARENA);const res=await page.evaluate(async()=>{
+    const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},near=(a,b,e=.02)=>Math.abs(a-b)<=e,seen=new Set();
+    const {arena}=await lordArena();hmArms.tick=()=>{};
     const T=(name,path)=>{seen.add(name+'/'+path);seen.add(name)},lost=u=>u.maxHp-u.hp,both=[0,1];
     // Fix the dice where a test needs one answer.
     const dice=async(v,f)=>{let real=rtRand;rtRand=()=>v;try{return await f()}finally{rtRand=real}};

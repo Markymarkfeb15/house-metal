@@ -74,6 +74,7 @@
   l=theirs('Dale Pearce',R.near);if(l)ward('Family Glue',done(l.h,'A','Dale Pearce')?.10:.08);
   if(enemyLead?.name==='Jeff'&&foot(b)&&(gb.veteranXP||0)>=(done(enemyLead,'A','Jeff')?15:20))ward('Royal Guard',.10);
   l=melee&&arc==='front'&&(foot(b)||vname==='Tavian Stoneward')?theirs('Tavian Stoneward',R.near,true):null;if(l)ward('Iron Guard',done(l.h,'A','Tavian Stoneward')?.18:.15);
+  l=theirs('Garrick',R.near);if(l&&!first(t,l.g))ward('Tower Shield',.12);
   if(vname==='Granite')ward('Harden',done(hv,'A','Granite')?.18:.15);
   if(vname==='Glenn Pearce'&&melee)ward('Iron Chin',done(hv,'A','Glenn Pearce')?.18:.15);
   if(vname==='Mordren Hollow'&&still(w,b))ward('Grave Stillness',done(hv,'A','Mordren Hollow')?.12:.10);
@@ -88,9 +89,9 @@
  // ---------- A blow lands ----------
  // Before health is taken: null means it missed.
  function land(w,a,b,dmg,kind){if(now.w!==w||busy||!a||kind!=='melee'&&kind!=='shot')return dmg;const t=now.t,A=lord(w,t,a),B=lord(w,t,b);
-  if(B?.name==='Kyle'){const miss=bonus(B.h,'GhostStep',[4,8,12])+(done(B.h,'B','Kyle')?.02:0);if(miss&&rtRand(w)<miss){rtEvent(w,{kind:'miss',id:b.id,by:a.id});say(w,b,'Ghost Step');return null}}
+  if(B){const ghost=B.name==='Kyle'?bonus(B.h,'GhostStep',[4,8,12])+(done(B.h,'B','Kyle')?.02:0):0,miss=ghost+(!first(t,B.g)&&['Hannah','Fenrik Nightveil'].includes(B.name)?.05:0);if(miss&&rtRand(w)<miss){rtEvent(w,{kind:'miss',id:b.id,by:a.id});if(ghost)say(w,b,'Ghost Step');return null}}
   if(!A)return dmg;const p=pw(a);p.crit=false;p.push=null;p.ran=a.ran||0;
-  const heavy=(first(t,A.g)?({Jeff:.16,Kyle:.06,'Glenn Pearce':.05,'Kai Pearce':.05})[A.name]||0:0)+questCritBonus(t,A.g)/100;
+  const heavy=(first(t,A.g)?({Jeff:.16,Kyle:.06,'Glenn Pearce':.05,'Kai Pearce':.05})[A.name]||0:({Mark:.06,Alicia:.18,'Dorian Blackknife':.08,'Ashley Lindsay':.08})[A.name]||0)+questCritBonus(t,A.g)/100;
   if(heavy&&rtRand(w)<heavy){p.crit=true;dmg*=R.heavy;rtEvent(w,{kind:'heavy',id:b.id,by:a.id})}
   const shove=kind==='melee'&&!a.duel&&first(t,A.g)&&b.kind!=='engine'?A.name==='Tyler'?bonus(A.h,'Hammerfall',[10,20,30]):A.name==='Ollo Stonejaw'?bonus(A.h,'SmashThrough',[10,20,30]):0:0;
   if(shove&&(p.pushAt||0)<=w.tick){p.pushAt=w.tick+R.pushEvery*SEC;const at=room(w,a,b);if(at)p.push=at;else dmg*=1+shove;say(w,a,A.name==='Tyler'?'Hammerfall':'Smash Through')}
@@ -120,7 +121,7 @@
   if(!main||!a||dmg<=0)return;
   if(A)strike(w,t,A,b,dmg,kind,melee,live);
   // Struck by hand, some lords strike straight back.
-  if(B&&melee&&live&&rtFieldOn(a)&&!(b.stunUntil>w.tick)&&(b.duel==null||b.duel===a.id)&&(b.pw?.counterAt||0)<=w.tick&&['Braxton','Dorian Blackknife','Gerald Whitlock','Tavian Stoneward'].includes(B.name)&&first(t,B.g)){pw(b).counterAt=w.tick+R.counter*SEC;b.lastAct=w.tick;extra(w,b,a,answer(w,t,b,a,R.counterHit*(B.name==='Braxton'||B.name==='Gerald Whitlock'?1.2:1)),'sweep','counter');say(w,b,({Braxton:'Thorns','Dorian Blackknife':bonus(B.h,'Riposte',[1,1,1])?'Riposte':'Mercenary','Gerald Whitlock':'Counter','Tavian Stoneward':'Counter'})[B.name])}
+  if(B&&melee&&live&&rtFieldOn(a)&&!(b.stunUntil>w.tick)&&(b.duel==null||b.duel===a.id)&&(b.pw?.counterAt||0)<=w.tick&&(B.name==='Braxton'||B.name==='Dorian Blackknife'||['Gerald Whitlock','Tavian Stoneward'].includes(B.name)&&first(t,B.g))){pw(b).counterAt=w.tick+R.counter*SEC;b.lastAct=w.tick;extra(w,b,a,answer(w,t,b,a,R.counterHit*((B.name==='Braxton'||B.name==='Gerald Whitlock')&&first(t,B.g)?1.2:1)),'sweep','counter');say(w,b,({Braxton:'Thorns','Dorian Blackknife':bonus(B.h,'Riposte',[1,1,1])?'Riposte':'Mercenary','Gerald Whitlock':'Counter','Tavian Stoneward':'Counter'})[B.name])}
   const g=melee&&rtFieldOn(a)?actor(w,t,b.side,'Garrick'):null,back=g&&g.u!==b&&!g.u.duel&&(g.u.pw?.rearAt||0)<=w.tick&&!(g.u.stunUntil>w.tick)&&hands(g.u,a)?bonus(g.h,'Rearguard',[30,45,60]):0;if(back){pw(g.u).rearAt=w.tick+R.rear*SEC;extra(w,g.u,a,answer(w,t,g.u,a,back),'sweep','Rearguard');say(w,g.u,'Rearguard')}}
 
  function strike(w,t,A,b,dmg,kind,melee,live){const a=A.u,h=A.h,p=pw(a),type=lordAttackType(t,A.g),magic=type===4,shot=kind==='shot',one=first(t,A.g);p.struck=true;p.debt=0;
@@ -130,18 +131,20 @@
    for(const v of list){if(magic)rtEvent(w,{kind:'spark',id:v.id,by:a.id,x0:b.x,y0:b.y,x:v.x,y:v.y});if(extra(w,a,v,dmg*rate,magic||shot?'spark':'sweep',slam[0]||'sweep'))hits++}if(hits>1&&slam[1])say(w,a,slam[0])}
   switch(A.name){
    case 'Hannah':if(magic){if(live)pw(b).hex=w.tick+R.turn*SEC;for(const v of troops(w,a.side,a,R.close))pw(v).ward=w.tick+R.turn*SEC*(done(h,'A','Hannah')?2:1)}break;
-   case 'Nyra':if(magic){const n=heal(w,a,dmg*(bonus(h,'Siphon',[20,30,40])||(done(h,'A','Nyra')?.18:.15)));if(n){fx(A.g,'heal',null,n,'life');say(w,a,'Bloodwarden')}if(live){const longer=done(h,'C','Nyra');if(!b.pw?.wounds?.some(x=>x.label==='Blood curse'))fx(A.g,'curse',grid(t,b));wound(w,b,a.id,dmg*(longer?.3:.2),'Blood curse',longer?12:8)}}break;
+   case 'Nyra':if(magic){const n=heal(w,a,dmg*(bonus(h,'Siphon',[20,30,40])||(done(h,'A','Nyra')?.18:.15)));if(n){fx(A.g,'heal',null,n,'life');say(w,a,'Bloodwarden')}if(live){const longer=done(h,'C','Nyra');if(!b.pw?.wounds?.some(x=>x.label==='Blood curse'))fx(A.g,'curse',grid(t,b));wound(w,b,a.id,dmg*(longer?.3:.2),'Blood curse',longer?12:8)}}else if(!one&&live)wound(w,b,a.id,dmg*.15,'Crimson bleeding');break;
    case 'Reuben':if(!one){const n=heal(w,a,dmg*(done(h,'B','Reuben')?.55:.5));if(n)fx(A.g,'heal',null,n,'soul')}break;
    case 'Alicia':if(shot&&(p.arrows=(p.arrows||0)+1)%2===0&&live){const n=bonus(h,'RapidFire',[15,25,35]);if(n){extra(w,a,b,dmg*n*2,'bolt','Rapid Fire');say(w,a,'Rapid Fire')}}break;
    case 'Granite':if(one&&live){if(!on(b,'stagger',w))fx(A.g,'stagger',grid(t,b));pw(b).stagger=w.tick+R.stagger*SEC}break;
    case 'Tavian Stoneward':{const n=one&&melee&&!a.duel?bonus(h,'Skewer',[20,35,50]):0;if(!n)break;const d=gap(a,b)||1,ux=(b.x-a.x)/d,uy=(b.y-a.y)/d,v=rtClosest(w.units.filter(v=>v!==b&&v.side===b.side&&v.kind!=='engine'&&rtFieldOn(v)&&!v.climb&&!rtDuelLeft(v,a)&&(v.x-b.x)*ux+(v.y-b.y)*uy>0&&(v.x-b.x)*ux+(v.y-b.y)*uy<=4&&Math.abs((v.x-b.x)*uy-(v.y-b.y)*ux)<=v.r+.6),b);if(v&&extra(w,a,v,dmg*n,'sweep','Skewer')){hits++;say(w,a,'Skewer')}break}
-   case 'Tyler':{const n=bonus(h,'Ravager',[10,15,20]);if(n&&live)wound(w,b,a.id,dmg*n,'Ravager');if(one&&live&&b.kind!=='engine'&&rtRand(w)<.2){b.stunUntil=Math.max(b.stunUntil||0,w.tick+Math.round(R.daze*SEC));b.cd=rtR3(Math.max(b.cd,0)+R.daze);fx(A.g,'stun',grid(t,b));rtEvent(w,{kind:'stun',id:b.id,by:a.id})}break}
+   case 'Tyler':{const n=bonus(h,'Ravager',[10,15,20]);if(n&&live)wound(w,b,a.id,dmg*n,'Ravager');if(one&&live&&b.kind!=='engine'&&rtRand(w)<.2){b.stunUntil=Math.max(b.stunUntil||0,w.tick+Math.round(R.daze*SEC));b.cd=rtR3(Math.max(b.cd,0)+R.daze);fx(A.g,'stun',grid(t,b));rtEvent(w,{kind:'stun',id:b.id,by:a.id})}
+    if(!one&&melee&&live&&b.kind!=='engine'&&!a.duel&&gap(a,b)>a.r+b.r+.8){const d=gap(a,b),k=(a.r+b.r+.2)/d,x=rtR3(a.x+(b.x-a.x)*k),y=rtR3(a.y+(b.y-a.y)*k);if(!b.climb&&!b.docked&&b.wall==null&&!rtWater(w,x,y)&&(!w.siege||rtInside(w,b)===rtInside(w,{x,y}))){b.x=x;b.y=y;b.path=null;b.pathFor=null;fx(A.g,'pull',grid(t,b));say(w,a,'Chainblade')}}break}
+   case 'Mordren Hollow':if(!one&&live)pw(b).stagger=w.tick+R.stagger*SEC;break;
    case 'Kyle':if(live){if(!(b.pw?.mark?.until>w.tick)){fx(A.g,'mark',grid(t,b));say(w,a,"Raven's Mark")}pw(b).mark={by:a.id,side:a.side,until:w.tick+R.turn*SEC,n:done(h,'A','Kyle')?.18:.15}}break;
    case 'Fenrik Nightveil':{const top=done(h,'A','Fenrik Nightveil')?30:25,old=p.rage||0;p.rage=Math.min(top,old+1);if(p.rage>=25&&old<25){fx(A.g,'rage');say(w,a,'Feral Rage')}break}
    case 'Veyra Sable':if(shot&&live&&b.kind!=='engine'){if((p.pinAt||0)<=w.tick){p.pinAt=w.tick+R.pinEvery*SEC;pw(b).pin=w.tick+R.pin*SEC;fx(A.g,'pin',grid(t,b));say(w,a,'Pinning Shot')}const n=bonus(h,'PoisonTip',[5,10,15]);if(n)wound(w,b,a.id,dmg*n*2,'Poison Tip')}break;
    case 'Austin Lindsay':if(live&&h.masteryPath==='Feint')pw(b).feint=w.tick+4*SEC;if(!one&&live){if(!on(b,'stagger',w))fx(A.g,'stagger',grid(t,b));pw(b).stagger=w.tick+R.stagger*SEC}}
   // A quick second blow.
-  const quick=(A.name==='Fenrik Nightveil'?bonus(h,'SavageInstinct',[10,15,20]):A.name==='Glenn Pearce'?bonus(h,'Combo',[10,15,20]):A.name==='Kai Pearce'?bonus(h,'FastHands',[5,10,15]):A.name==='Austin Lindsay'&&one?.1:0)+questFollowBonus(t,A.g);
+  const quick=(A.name==='Fenrik Nightveil'?bonus(h,'SavageInstinct',[10,15,20]):A.name==='Glenn Pearce'?bonus(h,'Combo',[10,15,20]):A.name==='Kai Pearce'?bonus(h,'FastHands',[5,10,15])+(one?0:.1):A.name==='Austin Lindsay'&&one?.1:A.name==='Hannah'&&!one?.2:0)+questFollowBonus(t,A.g);
   if(quick&&melee&&live&&rtRand(w)<quick){extra(w,a,b,dmg*R.follow,'sweep','follow-up');say(w,a,({'Fenrik Nightveil':'Savage Instinct','Glenn Pearce':'Combo','Kai Pearce':'Fast Hands'})[A.name]||'Quick blow')}
   if(p.push&&live&&rtFieldOn(b)){b.x=p.push.x;b.y=p.push.y;b.spd=0;b.vx=b.vy=0;b.path=null;b.pathFor=null;b.cd=rtR3(Math.max(b.cd,.3))}p.push=null;
   if(!quiet(t)&&hits>1)questEmit(h,'splash',{count:hits,slot:A.g.lordWeaponSlot===1?1:0})}
@@ -166,7 +169,7 @@
   try{questHit(t,ga,gb,battleDamageWeight(t,gb,Math.min(was,dmg)),was,mark)}finally{t.qCtx=null;a.ran=ran;if(old)t.rtHit=old;else delete t.rtHit;[ga.n,gb.n]=x}}
 
  // ---------- Once a tick ----------
- function tick(w,t){now=t&&w?{w,t}:{w:null,t:null};if(!t)return;const list=seat(w,t);
+ function tick(w,t){now=t&&w?{w,t}:{w:null,t:null};if(!t)return;globalThis.hmArms?.tick(w,t);const list=seat(w,t);
   for(const l of list){const u=l.u;if(!rtFieldOn(u))continue;if((u.spd||0)>.2){pw(u).moved=w.tick;l.g.veinMoveRound??=0}
    if(l.name==='Nyra'&&l.h.masteryPath==='BloodPrice'&&masteryTier(l.h)&&lordAttackType(t,l.g)===4&&(u.pw?.price||0)<=w.tick&&u.hp>=u.maxHp*.5&&w.tick-(u.lastAct??-1e6)<=3*SEC){u.hp=rtR3(Math.max(1,u.hp-u.maxHp*.05));pw(u).price=w.tick+R.turn*SEC;say(w,u,'Blood Price')}}
   if(w.tick%SEC===0){let was=null;try{for(const b of w.units.slice()){const ws=b.pw?.wounds;if(!ws)continue;if(!rtFieldOn(b)){delete b.pw.wounds;continue}was=was||rtSyncIn(w,t);
@@ -185,4 +188,4 @@
    const p=rtToScreen(it.pos.x,it.pos.y,cam),y=p.y-(u.type===3?RT_DRAW.rider:RT_DRAW.figure)*cam.s*RT_DRAW.art*.62;if(p.x<-20||p.x>cw+20||y<-10||y>ch+20)continue;g.save();g.textAlign='center';g.textBaseline='middle';list.slice(0,2).forEach((s,i)=>{const x=p.x-Math.max(11,cam.s*.62),yy=y+i*13;g.fillStyle='rgba(20,14,12,.82)';g.beginPath();g.arc(x,yy,6.5,0,Math.PI*2);g.fill();g.fillStyle=s[1];g.font='bold 10px system-ui';g.fillText(s[2],x,yy+.5)});g.restore()}
   const up=new Map();for(const e of (w.events||[]).filter(e=>e.kind==='power'&&(w.tick-e.tick)*RT_TICK<life)){const it=at.get(e.id);if(!it)continue;const age=(w.tick-e.tick)*RT_TICK/life,n=up.get(e.id)||0;up.set(e.id,n+1);const p=rtToScreen(it.pos.x,it.pos.y,cam),boss=it.u.side===1&&(it.u.lord||it.u.kind==='hero'),y=Math.max(76,p.y-(it.u.type===3?RT_DRAW.rider:RT_DRAW.figure)*cam.s*RT_DRAW.art*.8-Math.max(8,.13*cam.s+7)-(boss?44:12)-age*14-n*17);
    g.save();g.globalAlpha=age<.65?1:Math.max(0,1-(age-.65)/.35);g.font='bold 14px Georgia,serif';const half=g.measureText(e.name).width/2+4,x=Math.max(half,Math.min(cw-half,p.x));g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=3.5;g.strokeStyle='rgba(18,12,10,.92)';g.strokeText(e.name,x,y);g.fillStyle=it.u.side===0?'#ffe9a8':'#ffb19c';g.fillText(e.name,x,y);g.restore()}}
- globalThis.hmPowers={rules:R,tick,facts,mods,land,save,after,gave,reach,tiles,slayer,draw,pinned:(w,u)=>on(u,'pin',w)}})();
+ globalThis.hmPowers={rules:R,lords:seat,tick,facts,mods,land,save,after,gave,reach,tiles,slayer,draw,pinned:(w,u)=>on(u,'pin',w)}})();
