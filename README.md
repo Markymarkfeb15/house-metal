@@ -138,6 +138,13 @@ The enemy's leader wears a crown and his name over his head and has a crown on t
 
 Mark took battle orders out on 27 December 2026: battle plans, jobs and fallback rules, the lord's Rally, Charge and Hold fast, stances and formations, for rivals too. Also gone is the "Classic grid battles" choice. What stays: attack orders before the battle, tap to move and attack, duels and their styles, boiling oil and Retreat. `battleOrdersMigration()` cleans a save with a battle under way. The old grid engine is still in the file for its own checks (`globalThis.hmGridBattles`) and nothing in the game reaches it.
 
+## Better-looking battles
+
+From Mark's pick of 28 Dec 2026, seven goals in all (plan in BATTLE_LOOKS.md). Drawing only: no rule, save or result depends on these files.
+
+- **Fights you can read** (`assets/battle3d/battle-looks.js`, `hmLooks`; check `battle looks: fights you can read`): Follow stands closer (`F.min` in `battle-screen.js`) and keeps to the fight it is on. Fighters in a press are shown up to about two metres apart: `apart()` moves them for the length of one picture and puts them back, and taps go by where they are shown. A gold ring marks yours, red the enemy's, white whoever you picked. A health bar shows only over someone hurt or picked, and a level is a gold chevron.
+- **Land to the edge** (`assets/battle3d/battle-land.js`, `hmLand`; check `battle looks: land to the edge`): woods, farms, rocks and a winding river go on past the field, and at a siege the wall, its towers and the town. The field's own painter paints that ground a few rows at a time, and all that stands on it goes into the kept picture of the ground, so a still view costs nothing more. While the view glides to another zoom the kept picture is stretched instead of painted again (`rtBlitGround`).
+
 ## Lords' powers in battle (v0.130.0)
 
 Every lord's specialty and masteries work in real-time battles, for your lords and for rivals', with one rule each in metres and seconds (`assets/battle3d/lord-powers.js`, `hmPowers`; check `lord powers`). The name of a power rises over the lord who uses it, and small signs show who is pinned, marked, cursed, staggered or wounded. Lords' quests count hits, last blows and marks in these battles again. What did nothing before, the rules and the balance runs are in [LORD_POWERS.md](LORD_POWERS.md).

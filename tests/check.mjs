@@ -8941,6 +8941,55 @@ check('dock network',async()=>{
  }finally{await ctx.close()}
 });
 
+// ---------- Battle looks (Mark, 28 Dec 2026): fights you can read, land to the edge ----------
+const crowdedBattle=(page,siege=false)=>page.evaluate(async siege=>{await hm.newCampaign(0);globalThis.hmGridBattles=false;battleSky=()=>({weather:'clear',light:'day'});rtDuelStart=()=>{};const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c},mix=[0,1,2,3,5,0,2,4,6,3,1,0,5];
+  let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc)[0],B=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost);B.loc=target;B.attachedTo=null;A.mp=9;hm.fixtureRoster(A,roster(mix));hm.fixtureRoster(B,roster(mix));Object.assign(S.p[target],{owner:B.owner,castle:0,terrain:'plains'});S.p[target].b[0]=siege?3:0;if(siege)hm.fixtureRoster(S.p[target],roster(mix));sel=A.loc;selectedArmy=A.id;startTactical(target);
+  let t=S.tactical;t.quest=null;t.seed=5;t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;t.rt.paused=true;renderTactical();await hm.wait(300)},siege);
+check('battle looks: fights you can read', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    await crowdedBattle(page);
+    const r=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},t=S.tactical,w=t.rt,st=rtCamState(t);w.paused=false;for(let i=0;i<230&&rtOutcome(w)==null;i++)rtStep(w,t);w.paused=true;hmView.set(true);await hm.wait(500);
+      const snap=JSON.stringify(w),near=at=>{const us=w.units.filter(u=>rtFieldOn(u)&&!u.climb&&!u.yielded&&u.kind!=='engine').map(at);let n=0;for(let a=0;a<us.length;a++)for(let b=a+1;b<us.length;b++)if(Math.hypot((us[a].x-us[b].x)/2.1,(us[a].y-us[b].y)/2.4)<1)n++;return n};
+      for(let i=0;i<12;i++){rtDrawFrame(t,1);await hm.wait(60)}
+      const real=near(u=>u),shown=near(u=>hmLooks.shown(t,u));q(real>=3,'the test battle has no press: '+real);q(shown<=real*.55,'fighters still stand on one another: '+real+' pairs, '+shown+' as shown');
+      q(JSON.stringify(w)===snap,'showing fighters apart moved the battle');
+      for(const u of w.units){const o=hmLooks.shown(t,u);q(Math.abs(o.x-u.x)<=hmLooks.rules.capX+.01&&Math.abs(o.y-u.y)<=hmLooks.rules.capY+.01,'someone is shown too far from where he stands');q(o===u||rtWater(w,o.x,o.y)===rtWater(w,u.x,u.y),'someone is shown in the river')}
+      // A tap goes to whoever is seen under the finger.
+      let hit=0,tries=0;for(const u of w.units.filter(u=>u.side===0&&rtFieldOn(u)&&u.state!=='flee')){tries++;if(rtUnitAt(t,rtScreenOf(t,u),v=>v.side===0)===u)hit++}q(tries&&hit===tries,'taps found '+hit+' of '+tries);
+      // Rings: gold for yours, red for the enemy. Full health shows no bar, a wound or a tap does.
+      const g=document.getElementById('rtField').getContext('2d'),keep=[g.drawImage,g.fillText,g.rect],words=[];let rects=0;g.fillText=(s,...a)=>{words.push(String(s));keep[1].call(g,s,...a)};
+      const probe=document.createElement('canvas');probe.width=probe.height=120;const c=probe.getContext('2d'),u0=w.units.find(u=>u.side===0&&rtFieldOn(u)),u1=w.units.find(u=>u.side===1&&rtFieldOn(u)),tone=u=>{c.clearRect(0,0,120,120);hmLooks.rings(c,{...t,rt:w},{x:0,y:0,s:30,cx:60,cy:60},[{u,pos:{x:0,y:0}}]);const d=c.getImageData(0,0,120,120).data;let a=[0,0,0],n=0;for(let i=0;i<d.length;i+=4)if(d[i+3]>240&&d[i]>200){a=a.map((v,k)=>v+d[i+k]);n++}return n?a.map(v=>Math.round(v/n)):null};
+      st.sel=new Set();const mine=tone(u0),foe=tone(u1);q(mine&&mine[1]>180,'your ring is not gold: '+mine);q(foe&&foe[1]<130,'the enemy ring is not red: '+foe);
+      c.rect=function(...a){rects++;return CanvasRenderingContext2D.prototype.rect.apply(this,a)};const bar=(hp,sel)=>[20,20,30,3,hp,'#fff','#ad443e',false,'',0,2,sel],count=b=>{rects=0;rtFlushBars(c,[b]);return rects};q(count(bar(1,false))===0,'a health bar over someone unhurt');q(count(bar(.5,false))>0,'no health bar over someone hurt');q(count(bar(1,true))>0,'no health bar over someone you picked');
+      w.events.push({kind:'levelUp',id:u0.id,tick:w.tick});words.length=0;rtDrawFrame(t,1);w.events.pop();q(!words.includes('Level up'),'the words Level up cover the fight');[g.drawImage,g.fillText,g.rect]=keep;
+      // The view stands closer than it did, and holds still in a battle that stands still.
+      q(st.cam.s>=12,'the view stands off at '+st.cam.s.toFixed(1)+' px a metre');return {bad,real,shown}});
+    await saveShot(page,'battle-looks-readable.png',problems);expect(!problems.length,problems.join(' | '));expect(!r.bad.length,[...new Set(r.bad)].join(' | '));
+    return r.real+' pairs on top of one another, '+r.shown+' as shown';
+  }finally{await ctx.close()}
+});
+check('battle looks: land to the edge', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const out=[];
+    for(const siege of [false,true]){
+      await crowdedBattle(page,siege);
+      out.push(await page.evaluate(async siege=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push((siege?'siege: ':'field: ')+m)},t=S.tactical,w=t.rt,st=rtCamState(t),{cw,ch}=rtViewSize(),snap=JSON.stringify(w),P=hmLand.plan(w);st.follow=false;Object.assign(st.cam,rtFitCamera(w,cw,ch));rtClampCamera(w,st.cam);
+        for(let i=0;i<300&&(i<20||!st.land?.done||st.landMissing);i++){rtDrawFrame(t,1);await hm.wait(15)}q(st.land?.done,'the far ground is never finished');
+        // Above and below the field there is country, not one flat colour.
+        const el=document.getElementById('rtField'),g=el.getContext('2d'),k=el.width/cw,spread=y=>{const d=g.getImageData(0,Math.round(y*k),el.width,Math.round(30*k)).data;let s=0,s2=0,n=0;for(let i=0;i<d.length;i+=16){const v=d[i]+d[i+1]+d[i+2];s+=v;s2+=v*v;n++}return Math.sqrt(s2/n-(s/n)**2)};for(const y of [ch*.2,ch*.84])q(spread(y)>22,'blank land at '+Math.round(y)+' ('+spread(y).toFixed(0)+')');
+        q(P.items.length>300,'only '+P.items.length+' things out there');q(P.items.every(o=>o.kind==='wall'||o.x<0||o.y<0||o.x>w.W||o.y>w.H),'something of the far land stands on the field');
+        q(P.items.every(o=>!(o.y>w.H&&o.y<w.H+8&&['tree','prop','tower'].includes(o.kind))),'something tall in front hides the near edge of the field');
+        if(siege){q(P.walls.some(o=>o.y<-60)&&P.walls.some(o=>o.y>w.H+60),'the wall stops at the edge of the field');q(P.items.some(o=>o.p==='hut'),'no town behind the wall')}
+        // A still view paints nothing again, and a gliding one far less than once a picture.
+        let n=0,front=hmLand.front;hmLand.front=(...a)=>{n++;return front(...a)};for(let i=0;i<10;i++)rtDrawFrame(t,1);q(n===0,'a still view painted the land '+n+' times');for(let i=0;i<30;i++){st.cam.s*=1.006;rtDrawFrame(t,1)}hmLand.front=front;q(n<=6,'a glide of 30 pictures painted the land '+n+' times');
+        q(JSON.stringify(w)===snap,'drawing the land changed the battle');const again=JSON.stringify(hmLand.plan({...w}).items);q(again===JSON.stringify(P.items),'the land is not the same when built twice');return {bad,items:P.items.length,n}},siege));
+      await saveShot(page,'battle-looks-land-'+(siege?'siege':'field')+'.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')})}
+    const bad=out.flatMap(o=>o.bad);expect(!problems.length,problems.join(' | '));expect(!bad.length,bad.join(' | '));return out.map(o=>o.items+' things, painted '+o.n+' times in a glide').join('; ');
+  }finally{await ctx.close()}
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
