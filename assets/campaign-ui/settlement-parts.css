@@ -7,13 +7,13 @@
 #campaignDrawer .settlementQuick strong{font:600 11px system-ui;color:#f4dbb0;overflow:hidden;text-overflow:ellipsis;min-width:0}
 #campaignDrawer .settlementQuick>div:nth-child(n+3){grid-column:1/-1}
 #campaignDrawer .settlementTabs{position:sticky;top:calc(var(--settlement-top,50px) + var(--advisor-h,0px));z-index:4;display:flex;gap:4px;margin:0 -2px 8px;padding:5px 2px;background:#202d35;border-bottom:1px solid #a68b5070}
-#campaignDrawer .settlementTabs button{flex:1;min-width:44px;min-height:44px;font:600 13px system-ui;letter-spacing:.01em;padding:5px 2px}
+#campaignDrawer .settlementTabs button{flex:1 1 0;min-width:44px;min-height:44px;font:600 12px system-ui;letter-spacing:0;padding:5px 2px}
 #campaignDrawer .settlementTabs button.active{background:linear-gradient(#90774d,#655232)!important;border-color:#e0c184!important;color:#fff1d2!important}
 #campaignDrawer [data-settlement-part]{min-width:0;overflow-wrap:anywhere;scroll-margin-top:104px}
 #campaignDrawer [data-settlement-part] h3:first-child{margin-top:4px}
 #campaignDrawer .settlementParts .provinceBuilding .buildAction{min-height:44px;min-width:44px}
 #campaignDrawer .settlementParts .provinceFold>summary{min-height:44px}
-#campaignDrawer .settlementParts .settlementCastleLink{width:100%;min-height:44px}
+#campaignDrawer .settlementParts .settlementCastleLink,#campaignDrawer .settlementParts .settlementGearNav{width:100%;min-height:44px}
 #campaignDrawer .settlementParts .recruitmentRow{grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;padding:5px 0;align-items:center;min-width:0}
 #campaignDrawer .settlementParts .recruitmentIdentity{min-width:0}
 #campaignDrawer .settlementParts .settlementRecruitToggle{display:flex;align-items:center;gap:5px!important;text-align:left;min-height:52px;min-width:0;box-shadow:none;padding:3px!important}
@@ -44,3 +44,5 @@
 #campaignDrawer .drawerTop{box-shadow:0 -12px 0 #242635}
 /* No frame around a whole part: its panels have their own, and a phone needs the width. */
 #campaignDrawer [data-settlement-part]{border:0;outline:0;box-shadow:none;background:none;padding:2px 0 0;margin:0}
+
+#campaignDrawer .settlementGearLink{min-width:44px;min-height:44px;font:600 12px system-ui;align-self:start;margin-top:4px}
