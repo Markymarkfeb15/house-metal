@@ -17,7 +17,7 @@ function hmCameraBoost(z){return 1+(WORLD_EXPANSION-1)*Math.max(0,Math.min(1,(z-
 // move to the sharp close layer once the big picture has about one painted pixel for each screen point;
 // the land itself is painted live a little later, because that costs more.
 function hmCloseView(z=mapZoom){return z*hmCameraBoost(z)>=4.5}
-function hmCloseLand(z=mapZoom){return z*hmCameraBoost(z)>=6.3}
+function hmCloseLand(z=mapZoom){return z*hmCameraBoost(z)>=4.5}
 function hmWorldRasterScale(z){let dpr=typeof window==='undefined'?1:Math.min(2,window.devicePixelRatio||1),target=Math.min(hmCloseLand(z)?2:3,Math.max(1,Math.ceil(baseMapWidth()*z*dpr/710)));return target/WORLD_EXPANSION}
 // Each control point is [world x, world y, ridge elevation, cross-slope width].
 const MASSIF_BOUNDS=hmWorldBounds({x0:300,y0:590,x1:483,y1:775}),MASSIF_DRAW_BOUNDS=hmWorldBounds({x0:300,y0:540,x1:483,y1:775});
@@ -165,8 +165,8 @@ let hmPictureWitness=null,hmPictureLosses=0,hmDeepWaterCache=null;
 function hmPictureProof(){let cv=document.createElement('canvas');cv.width=cv.height=16;return cv.getContext?.('2d',{willReadFrequently:true})||null}
 function hmPictureEmpty(proof,cv){if(!cv||!(cv.width>1))return false;proof.clearRect(0,0,16,16);proof.drawImage(cv,0,0,cv.width,cv.height,0,0,16,16);let d=proof.getImageData(0,0,16,16).data;for(let i=3;i<d.length;i+=4)if(d[i])return false;return true}
 function hmPicturesHeld(){try{let proof=hmPictureProof();if(!proof?.getImageData)return true;if(!hmPictureWitness){hmPictureWitness=document.createElement('canvas');hmPictureWitness.width=hmPictureWitness.height=64;let g=hmPictureWitness.getContext('2d');g.fillStyle='#2f5a6c';g.fillRect(0,0,64,64)}
- return ![hmPictureWitness,oceanFieldCache,swellTile,groundRollTile,regionalShadeCache?.canvas,groundTextureCache?.canvas,landWashPic?.cv,[...stillPics.values()].at(-1)?.cv,[...hmBoulderPics.values()].at(-1)].some(cv=>hmPictureEmpty(proof,cv))}catch(e){return true}}
-function hmForgetPictures(){hmPictureLosses++;hmPictureWitness=oceanFieldCache=swellTile=groundRollTile=regionalShadeCache=groundTextureCache=landWashPic=campaignAtmosphereCache=null;landUnder=landOver=mapFrameCache=liveReliefCache=null;for(let m of [campaignModels,castleModels]){m.clear();m.bytes=0}stillPics.clear();hmBoulderPics.clear();RELIEF.kept.clear();RELIEF.bytes=0;hmReliefWindows.clear()}
+ return ![hmPictureWitness,oceanFieldCache,swellTile,groundRollTile,regionalShadeCache?.canvas,groundTextureCache?.canvas,landWashPic?.cv,[...stillPics.values()].at(-1)?.cv,[...hmBoulderPics.values()].at(-1),...hmLandPictures()].some(cv=>hmPictureEmpty(proof,cv))}catch(e){return true}}
+function hmForgetPictures(){hmPictureLosses++;hmPictureWitness=oceanFieldCache=swellTile=groundRollTile=regionalShadeCache=groundTextureCache=landWashPic=campaignAtmosphereCache=null;landUnder=landOver=mapFrameCache=liveReliefCache=null;for(let m of [campaignModels,castleModels]){m.clear();m.bytes=0}stillPics.clear();hmBoulderPics.clear();hmForgetLandPictures();RELIEF.kept.clear();RELIEF.bytes=0;hmReliefWindows.clear()}
 function hmHoldPictures(){if(hmPicturesHeld())return true;hmForgetPictures();return false}
 // Up to six places in open water, well away from every shore and the edge of the map.
 function hmDeepWater(){if(hmDeepWaterCache?.geom===geom)return hmDeepWaterCache.spots;let spots=[],shore=geom.coast.flatMap(e=>e.points);for(let y=140;y<MAPH-120;y+=90)for(let x=140;x<MAPW-120;x+=90)if(!shore.some(p=>Math.hypot(p.x-x,p.y-y)<62)&&!geom.polys.some(q=>pointInPoly(x,y,q)))spots.push({x,y});let n=Math.min(6,spots.length);spots=Array.from({length:n},(_,k)=>spots[Math.floor((k+.5)*spots.length/n)]);hmDeepWaterCache={geom,spots};return spots}

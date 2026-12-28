@@ -7,40 +7,41 @@
   "historicalFixtureSHA256": "87ff51f55e45d35b3e49f984124bee49314e14d304de5ce7698ff015f269125e",
   "cases": {
     "new": {
-      "road": "a30245d7b475baa5eba054f992dd52bde5e8dccb6ff11bdf72f5b56cfb27b732",
-      "sites": "57c726245123635834ec35ff5bfb25492f58ad2f737da786dcd63d714b02efea",
+      "road": "380af7d676cefa388954e92d9dc1fa427b3b35957d1aa5fa00db69b77274768c",
+      "sites": "c6fcaa4e429bb5a1d75e7befe6910cf0a7b41c1cf7ba25636e190ecbf7651b0e",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.29-house0.json.gz": {
-      "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
-      "sites": "e689dc1c829c232bd940fbb09f295f04dc04acf480800698789d7d6afff57907",
+      "road": "4a4f1ee48a258faba5bbc0cf47e6a3486a4748b5d01ce78c8813a42e49cfcdaa",
+      "sites": "3fb2a362c2014d6678ab1b421d73a359d27dfa6943f8efaeffd35511e1566e0a",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.29-house12.json.gz": {
-      "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
-      "sites": "e689dc1c829c232bd940fbb09f295f04dc04acf480800698789d7d6afff57907",
+      "road": "4a4f1ee48a258faba5bbc0cf47e6a3486a4748b5d01ce78c8813a42e49cfcdaa",
+      "sites": "3fb2a362c2014d6678ab1b421d73a359d27dfa6943f8efaeffd35511e1566e0a",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.30-house13.json.gz": {
-      "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
-      "sites": "e689dc1c829c232bd940fbb09f295f04dc04acf480800698789d7d6afff57907",
+      "road": "4a4f1ee48a258faba5bbc0cf47e6a3486a4748b5d01ce78c8813a42e49cfcdaa",
+      "sites": "3fb2a362c2014d6678ab1b421d73a359d27dfa6943f8efaeffd35511e1566e0a",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.34-house0.json.gz": {
-      "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
-      "sites": "e689dc1c829c232bd940fbb09f295f04dc04acf480800698789d7d6afff57907",
+      "road": "4a4f1ee48a258faba5bbc0cf47e6a3486a4748b5d01ce78c8813a42e49cfcdaa",
+      "sites": "3fb2a362c2014d6678ab1b421d73a359d27dfa6943f8efaeffd35511e1566e0a",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.34-house14.json.gz": {
-      "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
-      "sites": "e689dc1c829c232bd940fbb09f295f04dc04acf480800698789d7d6afff57907",
+      "road": "4a4f1ee48a258faba5bbc0cf47e6a3486a4748b5d01ce78c8813a42e49cfcdaa",
+      "sites": "3fb2a362c2014d6678ab1b421d73a359d27dfa6943f8efaeffd35511e1566e0a",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.114.0-layout7-house0.json.gz": {
-      "road": "a30245d7b475baa5eba054f992dd52bde5e8dccb6ff11bdf72f5b56cfb27b732",
-      "sites": "57c726245123635834ec35ff5bfb25492f58ad2f737da786dcd63d714b02efea",
+      "road": "380af7d676cefa388954e92d9dc1fa427b3b35957d1aa5fa00db69b77274768c",
+      "sites": "c6fcaa4e429bb5a1d75e7befe6910cf0a7b41c1cf7ba25636e190ecbf7651b0e",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     }
   },
-  "sitesUpdated": "v0.127.2: farm sites moved on purpose (every farm the same size and clear of everything); road and sea fingerprints unchanged."
+  "sitesUpdated": "v0.127.2: farm sites moved on purpose (every farm the same size and clear of everything); road and sea fingerprints unchanged.",
+  "roadUpdated": "Landscape repaint: the same roads between the same towns bend with the land; the sea fingerprints are unchanged. The check campaign walks follow the roads covers their connections."
 }
