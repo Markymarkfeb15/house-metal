@@ -163,8 +163,6 @@ def stairs(pts,w=1.3,step=.42):
         for s in(-1,1):
             nx,ny=-math.sin(r)*s*w/2,math.cos(r)*s*w/2
             for k in range(n):m=a+d*((k+.5)/n);box('stone',(m[0]+nx,m[1]+ny,m[2]-1.5),(L/n*1.05,.2,1.85),r)
-def tree(x,y,z,h):
-    for k,(r,b,t) in enumerate(((.34,.10,.62),(.26,.36,.84),(.17,.60,1.05))):lathe('tree',x,y,[(h*r,z+h*b),(h*r*.45,z+h*(b+t)/2),(.02,z+h*t)],9,False)
 def heightfield(mat,f,x0,x1,y0,y1,n=420,cut=None):
     m=int(n*(y1-y0)/(x1-x0));X,Y=np.meshgrid(np.linspace(x0,x1,n),np.linspace(y0,y1,m));Z=f(X,Y);V=list(zip(X.ravel(),Y.ravel(),Z.ravel()));F=[]
     keep=cut(X,Y,Z) if cut else np.ones_like(X,bool)
@@ -213,7 +211,7 @@ def material(name,snow):
     elif name=='water':
         n=node('ShaderNodeTexNoise',Scale=1.2,Detail=6);mp=node('ShaderNodeMapping');mp.inputs['Scale'].default_value=(2.4,1,.16);L.new(tc.outputs['Object'],mp.inputs['Vector']);L.new(mp.outputs[0],n.inputs['Vector']);r=node('ShaderNodeValToRGB');r.color_ramp.elements[0].position=.36;r.color_ramp.elements[0].color=(.20,.42,.52,1);r.color_ramp.elements[1].position=.60;r.color_ramp.elements[1].color=(.92,.97,1,1);L.new(n.outputs['Fac'],r.inputs[0]);L.new(r.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.35
     else:
-        col={'trim':(.74,.69,.58),'floor':(.50,.44,.34),'cloth':(.62,.62,.62),'gold':(.86,.60,.20),'dark':(.10,.08,.065),'black':(.012,.012,.016),'tree':(.045,.095,.045),'statue':(.34,.335,.33)}[name];c=node('ShaderNodeRGB');c.outputs[0].default_value=(*col,1);L.new(snowed(c.outputs[0],.9,.35,.8) if name in('floor','tree','trim','statue') else c.outputs[0],b.inputs['Base Color'])
+        col={'trim':(.74,.69,.58),'floor':(.50,.44,.34),'cloth':(.62,.62,.62),'gold':(.86,.60,.20),'dark':(.10,.08,.065),'black':(.012,.012,.016),'statue':(.34,.335,.33)}[name];c=node('ShaderNodeRGB');c.outputs[0].default_value=(*col,1);L.new(snowed(c.outputs[0],.9,.35,.8) if name in('floor','trim','statue') else c.outputs[0],b.inputs['Base Color'])
         if name=='gold':b.inputs['Metallic'].default_value=.7;b.inputs['Roughness'].default_value=.35
     return m
 OWNED=('roof','cloth')

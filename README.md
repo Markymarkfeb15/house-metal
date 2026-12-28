@@ -49,6 +49,10 @@ Season planning reuses exact calculations only while their campaign inputs are u
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
 
+### ChatGPT's trees on the natural land
+
+Mark, Dec 28: "I want every tree in the map to back to our trees chat designed." Every tree on the map is drawn by `reliefTree` again (oak, pine, maple, cedar and the others of PR 188), with the kinds, sizes, groves and spots the map had up to v0.134.0 (`woodlandTrees`, `scatterTreeArt`). On the natural land `hmWoods` only lifts them onto the slopes and leaves out those a crest hides. The Blender castles have no modelled trees. This keeps about 78 MB less of pictures in the map's painter.
+
 ### The Gate of the mountain at Bluecross (v0.138.0)
 
 A castle carved into its cliff: a glowing gate between two stone guardians, wards above it and the keep on the summit. Castle level 1 has the gate and a first ward, level 2 adds the guardians, both wings and a keep, and level 4 the high keep with its spire. It has winter pictures, roofs and banners in the owner's color, and answers taps up to the spire. The four halls stand beside it on flat ground. `HM_CRAG` in `landscape.js` holds one line for each such castle. The pictures are modelled and lit in Blender: `tools/campaign-art/cliff_kit.py` (the pieces), `cliff_castle.py` (the designs), `cliff_pack.py` and `cliff_all.sh`. `MOUNTAIN_CASTLES.md` is the plan for the others.

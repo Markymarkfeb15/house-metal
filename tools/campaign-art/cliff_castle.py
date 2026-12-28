@@ -17,12 +17,6 @@ def crag(x,y,peaks,amp=5):
     for px,py,z,r,p in peaks:d=np.hypot(wx-px,(wy-py)*1.0)/r;h=np.maximum(h,z*np.clip(1-d,0,None)**p)
     n=ridged(x*.13+11,y*.10+4,5)-.42;n2=ridged(x*.42+20,y*.30+8,4)-.4
     return np.maximum(-1.5,h+n*np.minimum(amp,h*.45)+n2*np.minimum(1.6,h*.16)-1.2)
-def forest(f,n,box_,T,lo=.6,hi=11,s=(1.5,2.7)):
-    k=0
-    for _ in range(n*40):
-        if k>=n:break
-        x=K.rng.uniform(box_[0],box_[1]);y=K.rng.uniform(box_[2],box_[3]);z=float(f(np.array(x),np.array(y)));g=max(abs(float(f(np.array(x+.6),np.array(y)))-z),abs(float(f(np.array(x),np.array(y+.6)))-z))
-        if lo<z<hi and g<.75 and all(inside(t,x,y)>1.12 for t in T) and not(abs(x)<3.6 and y<3):tree(x,y,z-.2,K.rng.uniform(*s));k+=1
 def ward(pts,z0,z1,r=1.35,up=2.6,roofs='cone',**k):
     # a curtain wall through the points with a tower at each, unless the point says None
     for a,b in zip(pts,pts[1:]):wall(a[:2],b[:2],z0-3,z1,ban=k.get('ban',0))
@@ -73,7 +67,6 @@ if D=='A':
         keep(-2.4,33,30,8.6,5.6,12.5,1.08,3,spire=9.5)
         stairs([(3.6,25.8,19.6),(6.6,28.6,25),(4.2,30,30)])
     else:tower(-7,24.5,1.8,14,27.5,rh=6.5,fl=True) if STAGE>1 else None
-    forest(f,70,(-26,24,-4,26),T)
     view=(-27,27,-5,78);X=(-30,30,-7,60)
 if D=='B':
     T=[((-11,4.6),(9.0,5.8),1.5),((-12.5,20),(7.6,6.4),21),((12.2,21.5),(8.6,6.8),25),((12.5,8.5),(5.6,3.6),9)]
@@ -97,7 +90,6 @@ if D=='B':
     keep(12.6,23,25,8.8,5.8,12.5,1.08,3,spire=10)
     bridge((-5.2,17.6),(4.2,18.4),24.2,1,2.8,1.2,foot=lambda x,y:14,rise=4.6)
     bridge((-3.0,4.4),(7.0,8.6),7.4,2,1.9,.8,foot=lambda x,y:0,z2=9.2)
-    ff=f;forest(lambda x,y:np.where(np.abs(x-.4)<5.4,-5,ff(x,y)),60,(-28,28,-4,20),T)
     view=(-29,29,-5,78);X=(-33,33,-8,62)
 if D=='C':
     # The Gate of the mountain (Mark, Dec 28): a gate carved into the cliff, wards above it, and the keep on the summit.
@@ -159,7 +151,6 @@ if D=='C':
         if STAGE==2:keep(0,31.0,37,8.2,5.4,8.6,.95,2)
         else:keep(0,31.0,37,9.4,6,11.5,1.12,3,spire=11)
     for s in(-1,1):ward([(s*15.0,2.2,1.6,3.4 if STAGE>1 else 1.6,'cone',STAGE>1),(s*11.6,-2.0),(s*6.4,-2.8,1.4,2.0)],2.2,6)
-    ff=f;f2=lambda x,y:np.where((np.abs(x)<8),-5,ff(x,y));forest(f2,55,(-31,31,-5,16),T,.6,9)
     view=(-31,31,-6,84);X=(-34,34,-8,58)
 base_f=f
 heightfield('rock',f,*X,n=560,cut=lambda x,y,z:z>-.9)
