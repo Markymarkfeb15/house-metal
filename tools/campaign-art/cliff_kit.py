@@ -163,8 +163,6 @@ def stairs(pts,w=1.3,step=.42):
         for s in(-1,1):
             nx,ny=-math.sin(r)*s*w/2,math.cos(r)*s*w/2
             for k in range(n):m=a+d*((k+.5)/n);box('stone',(m[0]+nx,m[1]+ny,m[2]-1.5),(L/n*1.05,.2,1.85),r)
-def tree(x,y,z,h):
-    for k,(r,b,t) in enumerate(((.34,.10,.62),(.26,.36,.84),(.17,.60,1.05))):lathe('tree',x,y,[(h*r,z+h*b),(h*r*.45,z+h*(b+t)/2),(.02,z+h*t)],9,False)
 def heightfield(mat,f,x0,x1,y0,y1,n=420,cut=None):
     m=int(n*(y1-y0)/(x1-x0));X,Y=np.meshgrid(np.linspace(x0,x1,n),np.linspace(y0,y1,m));Z=f(X,Y);V=list(zip(X.ravel(),Y.ravel(),Z.ravel()));F=[]
     keep=cut(X,Y,Z) if cut else np.ones_like(X,bool)
@@ -208,12 +206,13 @@ def material(name,snow):
         gr=node('ShaderNodeMapRange');gr.inputs['From Min'].default_value=.72;gr.inputs['From Max'].default_value=.90;L.new(s.outputs['Z'],gr.inputs['Value']);p=node('ShaderNodeSeparateXYZ');L.new(tc.outputs['Object'],p.inputs[0]);lo=node('ShaderNodeMapRange');lo.inputs['From Min'].default_value=17;lo.inputs['From Max'].default_value=3;L.new(p.outputs['Z'],lo.inputs['Value']);mu=node('ShaderNodeMath',operation='MULTIPLY');L.new(gr.outputs[0],mu.inputs[0]);L.new(lo.outputs[0],mu.inputs[1])
         n2=node('ShaderNodeTexNoise',Scale=1.7,Detail=5);L.new(tc.outputs['Object'],n2.inputs['Vector']);gc=node('ShaderNodeValToRGB');gc.color_ramp.elements[0].position=.3;gc.color_ramp.elements[0].color=(.075,.12,.05,1);gc.color_ramp.elements[1].position=.7;gc.color_ramp.elements[1].color=(.20,.25,.11,1);L.new(n2.outputs['Fac'],gc.inputs[0])
         x=node('ShaderNodeMix',data_type='RGBA');L.new(mu.outputs[0],x.inputs['Factor']);L.new(r.outputs[0],x.inputs[6]);L.new(gc.outputs[0],x.inputs[7]);L.new(snowed(x.outputs[2],1,.42,.70),b.inputs['Base Color']);bu=node('ShaderNodeBump',Strength=.75,Distance=.35);L.new(n.outputs['Fac'],bu.inputs['Height']);L.new(bu.outputs[0],b.inputs['Normal'])
-    elif name in('glow','ember','hearth','fire'):
-        b.inputs['Base Color'].default_value=(.02,.02,.02,1);c,e={'glow':((1,.47,.11,1),1.55),'ember':((1,.42,.10,1),2.4),'hearth':((1,.40,.08,1),1.5),'fire':((1,.36,.05,1),2.6)}[name];b.inputs['Emission Color'].default_value=c;b.inputs['Emission Strength'].default_value=e
+    elif name in('glow','ember','hearth','fire','beacon'):
+        b.inputs['Base Color'].default_value=(.02,.02,.02,1);c,e={'glow':((1,.47,.11,1),1.55),'ember':((1,.42,.10,1),2.4),'hearth':((1,.40,.08,1),1.5),'fire':((1,.36,.05,1),2.6),'beacon':((1,.74,.34,1),1.9)}[name];b.inputs['Emission Color'].default_value=c;b.inputs['Emission Strength'].default_value=e
     elif name=='water':
-        n=node('ShaderNodeTexNoise',Scale=1.2,Detail=6);mp=node('ShaderNodeMapping');mp.inputs['Scale'].default_value=(2.4,1,.16);L.new(tc.outputs['Object'],mp.inputs['Vector']);L.new(mp.outputs[0],n.inputs['Vector']);r=node('ShaderNodeValToRGB');r.color_ramp.elements[0].position=.36;r.color_ramp.elements[0].color=(.20,.42,.52,1);r.color_ramp.elements[1].position=.60;r.color_ramp.elements[1].color=(.92,.97,1,1);L.new(n.outputs['Fac'],r.inputs[0]);L.new(r.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.35
+        n=node('ShaderNodeTexNoise',Scale=1.2,Detail=6);mp=node('ShaderNodeMapping');mp.inputs['Scale'].default_value=(2.4,1,.16);L.new(tc.outputs['Object'],mp.inputs['Vector']);L.new(mp.outputs[0],n.inputs['Vector']);r=node('ShaderNodeValToRGB');r.color_ramp.elements[0].position=.36;r.color_ramp.elements[0].color=(.20,.42,.52,1);r.color_ramp.elements[1].position=.60;r.color_ramp.elements[1].color=(.92,.97,1,1);L.new(n.outputs['Fac'],r.inputs[0]);L.new(r.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.35;L.new(r.outputs[0],b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value=.30
     else:
-        col={'trim':(.74,.69,.58),'floor':(.50,.44,.34),'cloth':(.62,.62,.62),'gold':(.86,.60,.20),'dark':(.10,.08,.065),'black':(.012,.012,.016),'tree':(.045,.095,.045),'statue':(.34,.335,.33)}[name];c=node('ShaderNodeRGB');c.outputs[0].default_value=(*col,1);L.new(snowed(c.outputs[0],.9,.35,.8) if name in('floor','tree','trim','statue') else c.outputs[0],b.inputs['Base Color'])
+        col={'trim':(.74,.69,.58),'floor':(.50,.44,.34),'cloth':(.62,.62,.62),'gold':(.86,.60,.20),'dark':(.10,.08,.065),'black':(.012,.012,.016),'statue':(.34,.335,.33),'rubble':(.23,.225,.22),'foam':(.93,.96,1)}[name];c=node('ShaderNodeRGB');c.outputs[0].default_value=(*col,1);L.new(snowed(c.outputs[0],.9,.35,.8) if name in('floor','trim','statue','rubble') else c.outputs[0],b.inputs['Base Color'])
+        if name=='foam':b.inputs['Emission Color'].default_value=(.8,.92,1,1);b.inputs['Emission Strength'].default_value=.30
         if name=='gold':b.inputs['Metallic'].default_value=.7;b.inputs['Roughness'].default_value=.35
     return m
 OWNED=('roof','cloth')
@@ -223,7 +222,7 @@ def build(snow=0):
     for name,(V,F,U) in M.items():
         me=bpy.data.meshes.new(name);me.from_pydata(V,[],F);uv=me.uv_layers.new(name='UVMap');uv.data.foreach_set('uv',np.array(U,float).ravel());me.materials.append(material(name,snow));me.update()
         ob=bpy.data.objects.new(name,me);bpy.context.collection.objects.link(ob)
-        if name in('rock','water'):me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
+        if name in('rock','water','foam'):me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
 def scene(view,ppu,samples,elev=38,sun=4.2):
     # view: x0,x1 across; bottom and top in picture units, measured from the ground point (0,0,0)
     s=bpy.context.scene;s.render.engine='CYCLES';s.cycles.samples=samples;s.cycles.max_bounces=5;s.render.film_transparent=True;s.view_settings.view_transform='Standard';s.view_settings.look='None';s.cycles.use_denoising=False

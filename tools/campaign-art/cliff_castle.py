@@ -17,17 +17,25 @@ def crag(x,y,peaks,amp=5):
     for px,py,z,r,p in peaks:d=np.hypot(wx-px,(wy-py)*1.0)/r;h=np.maximum(h,z*np.clip(1-d,0,None)**p)
     n=ridged(x*.13+11,y*.10+4,5)-.42;n2=ridged(x*.42+20,y*.30+8,4)-.4
     return np.maximum(-1.5,h+n*np.minimum(amp,h*.45)+n2*np.minimum(1.6,h*.16)-1.2)
-def forest(f,n,box_,T,lo=.6,hi=11,s=(1.5,2.7)):
-    k=0
-    for _ in range(n*40):
-        if k>=n:break
-        x=K.rng.uniform(box_[0],box_[1]);y=K.rng.uniform(box_[2],box_[3]);z=float(f(np.array(x),np.array(y)));g=max(abs(float(f(np.array(x+.6),np.array(y)))-z),abs(float(f(np.array(x),np.array(y+.6)))-z))
-        if lo<z<hi and g<.75 and all(inside(t,x,y)>1.12 for t in T) and not(abs(x)<3.6 and y<3):tree(x,y,z-.2,K.rng.uniform(*s));k+=1
 def ward(pts,z0,z1,r=1.35,up=2.6,roofs='cone',**k):
     # a curtain wall through the points with a tower at each, unless the point says None
     for a,b in zip(pts,pts[1:]):wall(a[:2],b[:2],z0-3,z1,ban=k.get('ban',0))
     for n,p in enumerate(pts):
         if len(p)>2:tower(p[0],p[1],p[2],z0-3.5,z1+p[3],p[4] if len(p)>4 else roofs,fl=len(p)>5 and p[5])
+def climb(f,pts,w=1.5,fires=0,y0=6.):
+    # a stair cut along the cliff's face: x and z are given, y is where the cliff reaches that height
+    P=[]
+    for (xa,za),(xb,zb) in zip(pts,pts[1:]):
+        n=max(3,int(abs(xb-xa)/.5))
+        for k in range(n):
+            q=k/n;x=xa+(xb-xa)*q;z=za+(zb-za)*q;y=y0
+            while float(f(np.array(x),np.array(y)))<z and y<40:y+=.1
+            P.append([x,y,z])
+    Y=np.array([p[1] for p in P]);Y=np.convolve(np.pad(Y,3,'edge'),np.ones(7)/7,'valid')-.7
+    for k,p in enumerate(P):
+        d=.0 if k+1==len(P) else math.atan2(Y[k+1]-Y[k],P[k+1][0]-p[0]);box('floor',(p[0],Y[k],p[2]-3),(.62,w,3),d)
+        box('stone',(p[0]+math.sin(d)*w/2,Y[k]-math.cos(d)*w/2,p[2]-3.4),(.62,.34,3.95+(.32 if k%2 else 0)),d)
+        if fires and k%fires==fires//2:brazier(p[0]+math.sin(d)*w/2,Y[k]-math.cos(d)*w/2,p[2]+.5,.5)
 def keep(x,y,z,w,d,h,s=1,rows=3,spire=0):
     hall(x,y,w,d,z-1,z+h,3.6*s,rows=rows,nwin=max(3,int(w/1.7)),ww=.55*s,wh=1.7*s)
     for a in(-1,1):
@@ -54,6 +62,8 @@ def guardian(x,y,z,q):
     box('statue',(x,y-1.62,b+.1),(.62,.20,7.6));box('trim',(x,y-1.76,b+.6),(.14,.10,6.6));box('gold',(x,y-1.62,b+7.7),(2.3,.36,.40));lathe('statue',x,y-1.62,[(.17,b+8.1),(.17,b+9.2),(.32,b+9.4),(.32,b+9.7),(.03,b+9.9)],10)
     sx=x+q*2.05;w=1.15;P=[(-w,1.5),(-w,0),(-w*.8,-1.5),(0,-2.9),(w*.8,-1.5),(w,0),(w,1.5)];add('trim',[(sx+a*1.14,y-.95,b+7.2+c*1.1) for a,c in P],[tuple(range(7))]);add('cloth',[(sx+a,y-1.03,b+7.2+c) for a,c in P],[tuple(range(7))]);add('gold',[(sx+a,y-1.10,b+7.0+c) for a,c in((0,-.75),(.5,0),(0,.75),(-.5,0))],[(0,1,2,3)])
 if D=='A':
+    # The climbing citadel at Marrowkeep: walled courts up the cliff, joined by a stair lit with fires.
+    # Stage 1: the gate court and the hall court. 2: the high court, the outer tower and its bridge. 3: the great keep and the fires all the way up.
     T=[((0,5.2),(13.5,6.6),1.5),((-7,15.5),(8.6,4.9),10.5),((7.4,22.5),(8.2,4.8),19.5),((-2.5,32),(9.4,6.0),30)][:{1:2,2:3,3:4}[STAGE]]+[((17.6,14.6),(2.5,2.3),15.5)]
     P=[(-2,36,48,30,1.25),(-13,26,30,19,1.2),(12,29,36,21,1.15),(18,14,21,9.5,.8),(-20,17,15,13,1.2),(21,24,20,13,1.2),(0,14,14,20,1.0)]
     f=lambda x,y:terraces(crag(x,y,P)*smooth(-3.5,7,y+abs(x)*.10),x,y,T)
@@ -72,33 +82,65 @@ if D=='A':
         ward([(-11.6,33,1.5,4.6),(-8.6,27.4,1.4,2.6),(-2.4,26.0),(3.4,27.0,1.4,3.0),(6.8,32.4,1.5,5.4)],30,33.8,ban=1)
         keep(-2.4,33,30,8.6,5.6,12.5,1.08,3,spire=9.5)
         stairs([(3.6,25.8,19.6),(6.6,28.6,25),(4.2,30,30)])
-    else:tower(-7,24.5,1.8,14,27.5,rh=6.5,fl=True) if STAGE>1 else None
-    forest(f,70,(-26,24,-4,26),T)
-    view=(-27,27,-5,78);X=(-30,30,-7,60)
+    if STAGE>1:
+        tower(-15.5,24.0,1.7,14,28 if STAGE==2 else 30.5,rh=6.5,fl=True,ban=2.4)
+        climb(f,[(-12.5,12.5),(-17.2,17.5),(-13.0,22.0)]+([(-5.4,29.6)] if STAGE>2 else []),fires=6 if STAGE>2 else 0,y0=17.5)
+    view=(-29.5,29.5,-5,75);X=(-30,30,-7,60)
 if D=='B':
-    T=[((-11,4.6),(9.0,5.8),1.5),((-12.5,20),(7.6,6.4),21),((12.2,21.5),(8.6,6.8),25),((12.5,8.5),(5.6,3.6),9)]
-    P=[(-13,21,34,15.5,.72),(13,23,40,17,.72),(0,46,44,24,1.1),(-24,14,14,11,1.1),(25,16,16,12,1.1),(13,8,13,9,.8),(-11,4,3,12,.6)]
-    gorge=lambda x,y:1-.95*np.exp(-np.abs((x-.4)/4.6)**3)*smooth(29.5,28.2,y)
-    f=lambda x,y:terraces(np.where((np.abs(x-.4)<5)&(y>28),np.minimum(crag(x,y,P,4),27+(y-29)*2.6+np.abs(x-.4)*1.2),crag(x,y,P,4))*smooth(-4,5,y+abs(x)*.05)*gorge(x,y),x,y,T,.13)
-    # the falls: over the lip, down the gorge, into a pool among the rocks
-    path=[(31,28.3),(29.2,27.6),(28.3,26.0),(27.7,20),(27.2,12),(26.6,5),(25.4,2.2),(19,1.7),(12,1.2),(6,.9),(2.2,.6)];V=[];F=[]
+    # The waterfall castle at Hearthwick: two castles on twin crags, a great bridge between them, the falls below.
+    # Stage 1: the river gate and the hall on the left crag. 2: the right crag's ward and the great bridge. 3: the high keep, the tall towers, the bridge lamps and the lower crossing.
+    T=[((-11,4.6),(9.0,5.8),1.5),((-12.8,20),(7.6,6.4),21),((12.8,21.5),(8.6,6.8),25),((13.2,8.5),(5.6,3.6),9)]
+    P=[(-13.6,21,34,15.5,.72),(13.6,23,40,17,.72),(0,46,46,24,1.1),(-24,14,14,11,1.1),(25,16,16,12,1.1),(13.6,8,13,9,.8),(-11,4,3,12,.6)]
+    gorge=lambda x,y:1-.95*np.exp(-np.abs((x-.4)/5.3)**3)*smooth(29.5,28.2,y)
+    f=lambda x,y:terraces(np.where((np.abs(x-.4)<5.6)&(y>28),np.minimum(crag(x,y,P,4),29+(y-29)*2.6+np.abs(x-.4)*1.2),crag(x,y,P,4))*smooth(-4,5,y+abs(x)*.05)*gorge(x,y),x,y,T,.13)
+    # the falls: over the lip, down the gorge in two leaps, into a pool among the rocks
+    path=[(33.6,35.4),(30.6,35.2),(29.2,34.4),(28.4,31.5),(27.9,22),(27.2,15.6),(26.0,14.6),(24.0,14.2),(23.2,13.0),(22.6,6),(21.8,2.2),(17,1.7),(12,1.3),(6,1.0),(1.6,.75)];V=[];F=[]
     for (ya,za),(yb,zb) in zip(path,path[1:]):
         for k in range(8):
-            q=k/8;y=ya+(yb-ya)*q;z=za+(zb-za)*q;w=1.7+.10*max(0,28-z)*.5+(0 if y>20 else (20-y)*.05);V+=[(.4+u*w,y-.35*(1-u*u),z+.12*math.sin(k*2+u*5)) for u in(-1,-.5,0,.5,1)]
+            q=k/8;y=ya+(yb-ya)*q;z=za+(zb-za)*q;w=2.3+.05*max(0,34-z)+(0 if y>22 else (22-y)*.05);V+=[(.4+u*w,y-.45*(1-u*u),z+.12*math.sin(k*2+u*5)) for u in(-1,-.5,0,.5,1)]
     m=len(V)//5
     for k in range(m-1):F+=[(5*k+j,5*k+5+j,5*k+6+j,5*k+1+j) for j in range(4)]
-    add('water',V,F);lathe('water',.4,3.4,[(.1,.75),(3.9,.72)],24,False)
-    for a in np.linspace(math.pi*.95,math.pi*2.05,12):box('floor',(.4+4.1*math.cos(a),3.4+3.6*math.sin(a),-.6),(1.3,1.0,1.5+.5*math.sin(a*7)),a*3,.2)
-    gatehouse(-11,-1.6,1.3);ward([(-15.1,-1.4),(-19.6,3.4,1.4,3)],1.5,6);ward([(-6.9,-1.4),(-3.2,2.6,1.4,3.6)],1.5,6);hall(-15,5.6,4.4,3,1.5,5,2.1);hall(-7.6,5.6,4,2.8,1.5,4.8,2)
-    ward([(7.2,9.4,1.4,3.2),(9.2,5.4),(15.6,5.2,1.5,2.4,'cone',True),(18.2,9.4)],9,12.8,ban=1);hall(12.6,9.4,5,3,9,13,2.4)
-    ward([(-20,21,1.5,4.4),(-17.6,14.6,1.35,2.6),(-11.6,13.4),(-6.0,15.6,1.7,7.5,'cone',True)],21,25.2,ban=1)
-    hall(-13,21.6,8,4.4,21,28,3.8,ww=.6,wh=3);tower(-16.4,24.6,2.0,19,38,rh=8.5,fl=True,ban=3)
-    ward([(4.6,17,1.75,8.5,'cone',True),(10.4,14.6),(16.4,15.2,1.4,2.8),(20.6,21.4,1.5,5)],25,29.2,ban=1)
-    keep(12.6,23,25,8.8,5.8,12.5,1.08,3,spire=10)
-    bridge((-5.2,17.6),(4.2,18.4),24.2,1,2.8,1.2,foot=lambda x,y:14,rise=4.6)
-    bridge((-3.0,4.4),(7.0,8.6),7.4,2,1.9,.8,foot=lambda x,y:0,z2=9.2)
-    ff=f;forest(lambda x,y:np.where(np.abs(x-.4)<5.4,-5,ff(x,y)),60,(-28,28,-4,20),T)
-    view=(-29,29,-5,78);X=(-33,33,-8,62)
+    add('water',V,F);lathe('water',.4,3.2,[(.1,.85),(4.5,.80)],28,False)
+    if STAGE==1:
+        for x,y,z,s in((-2.6,29.2,32.4,2.6),(3.3,29.4,32.2,2.8),(-1.6,30.6,34.6,1.9),(.6,31.0,34.9,2.1),(2.4,30.7,34.5,1.8)):box('rubble',(x,y,z),(s,s*.9,s),x*1.7,.45)
+    # the water gate: a carved arch in the cliff where the river comes out
+    if STAGE>1:
+        A=[(-4.4,0),(-2.7,0),(-2.7,2.6)]+[(2.7*math.cos(t),2.6+2.7*math.sin(t)) for t in np.linspace(math.pi,0,15)[1:-1]]+[(2.7,2.6),(2.7,0),(4.4,0),(4.4,6.6),(0,9.2),(-4.4,6.6)]
+        n=len(A);yy=30.3;add('stone',[(.4+a,yy,34.2+b) for a,b in A]+[(.4+a,yy+6,34.2+b) for a,b in A],[tuple(range(n))]+[(k,k+n,(k+1)%n+n,(k+1)%n) for k in range(n)])
+        add('black',[(-2.4,yy+3.6,34),(3.2,yy+3.6,34),(3.2,yy+3.6,41),(-2.4,yy+3.6,41)],[(0,1,2,3)])
+        for a,b in zip(np.linspace(0,math.pi,14),np.linspace(0,math.pi,14)[1:]):m=(a+b)/2;box('trim',(.4+3*math.cos(m),yy-.15,36.6+3*math.sin(m)),(.6,.5,.6))
+        for s in(-1,1):box('stone',(.4+s*4.5,yy,30),(1.5,1.7,11.4));cone(.4+s*4.5,yy,.85,41.4,4);window(.4+s*4.5,yy-.85,37.6,.45,1.4,-math.pi/2)
+        gable(.4,yy+2.4,5.6,8.8,40.8,3.2,math.pi/2,.5,end='trim')
+    for y,z,n,w in((25.0,14.4,16,2.8),(20.4,1.9,30,3.6)):  # spray where the water lands
+        for k in range(n):
+            r=K.rng.uniform(.35,.95);lathe('foam',.4+K.rng.uniform(-w,w),y-K.rng.uniform(0,2.6),[(.02,z-r*.4),(r*.8,z),(r,z+r*.5),(r*.7,z+r),(.02,z+r*1.25)],10,False)
+    for a in np.linspace(math.pi*.95,math.pi*2.05,14):box('rubble',(.4+4.8*math.cos(a),3.2+4.1*math.sin(a),-.6),(1.4,1.1,1.6+.5*math.sin(a*7)),a*3,.25)
+    for x,y,s in((-2.6,9.5,1.5),(3.6,11.5,1.7),(-2.9,15.5,1.8),(3.2,17.5,1.4),(1.9,6.6,.9)):box('rubble',(x,y,.2),(s,s*.8,s*1.1),x*2,.3)
+    gatehouse(-11,-1.6,1.3);ward([(-15.1,-1.4),(-19.6,3.4,1.4,3)],1.5,6);ward([(-6.9,-1.4),(-4.2,2.2,1.4,3.6)],1.5,6);hall(-15,5.6,4.4,3,1.5,5,2.1);hall(-8.4,5.6,4,2.8,1.5,4.8,2)
+    stairs([(-15.6,8.2,1.6),(-18.4,11.0,8),(-19.6,15.0,15),(-19.0,18.4,21)],1.2)
+    # the left crag: the great hall over the gorge
+    up=0 if STAGE==1 else 1
+    ward([(-20.2,21,1.5,2.6+1.8*up),(-17.8,14.6,1.35,2.6),(-11.8,13.4),(-6.2,15.6,1.7,4.2+3.3*up,'cone',True)],21,25.2,ban=up)
+    hall(-13,21.6,8,4.4,21,28,3.8,ww=.6,wh=3)
+    tower(-16.6,24.6,1.7 if STAGE<3 else 2.1,19,{1:31,2:34,3:40}[STAGE],rh=7 if STAGE<3 else 9,fl=STAGE>1,ban=3)
+    # the right crag
+    if STAGE==1:
+        tower(12.8,20.5,2.3,22,33.5,rh=7.5,fl=True,ban=3);ward([(8.4,17.4),(12.6,16.4),(17,17.6)],25,27.4);hall(13.2,9.0,4.6,3,9,12.4,2.2)
+    else:
+        ward([(7.8,9.4,1.4,3.2),(9.8,5.4),(16.2,5.2,1.5,2.4,'cone',True),(18.8,9.4)],9,12.8,ban=1);hall(13.2,9.4,5,3,9,13,2.4)
+        ward([(5.6,17,1.75,5.5+3*(STAGE>2),'cone',True),(11.0,14.6),(17.0,15.2,1.4,2.8),(21.2,21.4,1.5,3+2*(STAGE>2))],25,29.2,ban=1)
+        if STAGE==2:keep(13.2,23,25,8.4,5.6,8.4,.95,2)
+        else:keep(13.2,23,25,9.0,5.9,13,1.1,3,spire=11)
+        # the great bridge over the falls
+        bridge((-5.4,17.4),(4.6,17.8),24.4,1,3.2,1.3,foot=lambda x,y:14,rise=5.2)
+        for x in(-3.9,-.4,3.2):
+            for s in(-1,1):
+                if STAGE>2:brazier(x,17.6+s*1.45,24.9,.62)
+        banner(-.4,15.95,24.6,1.5,2.6,off=.16)
+    if STAGE>2:
+        bridge((-4.0,3.6),(7.6,8.6),7.4,2,2.0,.8,foot=lambda x,y:0,z2=9.2)
+    lamp((.4,24,5),500,(.6,.8,1))
+    view=(-29.5,29.5,-5,68);X=(-33,33,-8,62)
 if D=='C':
     # The Gate of the mountain (Mark, Dec 28): a gate carved into the cliff, wards above it, and the keep on the summit.
     # Stage 1: the gate, its forecourt and a first ward. 2: the stone guardians, both wings, the galleries and a keep. 3: the high keep with its spire, the outer towers and the fires.
@@ -159,8 +201,56 @@ if D=='C':
         if STAGE==2:keep(0,31.0,37,8.2,5.4,8.6,.95,2)
         else:keep(0,31.0,37,9.4,6,11.5,1.12,3,spire=11)
     for s in(-1,1):ward([(s*15.0,2.2,1.6,3.4 if STAGE>1 else 1.6,'cone',STAGE>1),(s*11.6,-2.0),(s*6.4,-2.8,1.4,2.0)],2.2,6)
-    ff=f;f2=lambda x,y:np.where((np.abs(x)<8),-5,ff(x,y));forest(f2,55,(-31,31,-5,16),T,.6,9)
     view=(-31,31,-6,84);X=(-34,34,-8,58)
+if D=='D':
+    # The beacon of the south at Pearlstrand: one giant lighthouse on a snowy crag, with wards around its foot.
+    # Stage 1: the gate court and a short light with an open fire. 2: the halls, the sea stack and a taller light. 3: the great light with its lantern room, bridges and fires.
+    T=[((0,4.6),(13.0,6.0),1.5),((-9.5,15.2),(6.8,4.4),10),((9.8,16.6),(6.6,4.6),14),((0,26),(10.4,7.4),23),((-20.5,20),(3.2,3.0),21)]
+    P=[(0,27,38,25,.85),(-20.5,20,29,8,.8),(16,24,25,16,.95),(-10,16,18,14,.8),(10,17,21,14,.8),(22,15,15,10,.9),(0,5,4,18,.6)]
+    f=lambda x,y:terraces(crag(x,y,P,4)*smooth(-3.5,6,y+abs(x)*.08),x,y,T,.13)
+    gatehouse(0,-1.8,1.3)
+    for s in(-1,1):ward([(s*4.1,-1.7),(s*9.0,.4,1.35,1.8),(s*13.2,5.4,1.5,3.4)],1.5,6.2)
+    hall(-7.4,5.4,5,3,1.5,5,2.2);hall(7.6,5.6,4.4,3,1.5,4.6,2.0)
+    stairs([(10.4,8.2,1.6),(12.8,11.0,7.5),(12.0,14.2,14)],1.4)
+    L={1:21,2:29,3:37}[STAGE];R={1:4.0,2:4.6,3:5.2}[STAGE];bx,by,bz=0,26.6,22
+    # the light: a tapering tower with broad bands in the owner's color
+    r=lambda q:R*(1-.40*q**.85);n=26;top=bz+L
+    lathe('stone',bx,by,[(R*1.42,bz-4),(R*1.36,bz+1.4),(R*1.12,bz+2.2)],40)
+    lathe('trim',bx,by,[(R*1.36,bz+1.2),(R*1.42,bz+1.5),(R*1.36,bz+1.9),(R*1.12,bz+2.2)],40,False)
+    lathe('stone',bx,by,[(r(k/n)*1.05,bz+2+(L-2)*k/n) for k in range(n+1)],40)
+    bands={1:1,2:2,3:3}[STAGE]
+    for k in range(bands):
+        a=(k+.62)/(bands+.35);b=a+.17-.02*bands;lathe('roof',bx,by,[(r(a+(b-a)*q/5)*1.05+.07,bz+2+(L-2)*(a+(b-a)*q/5)) for q in range(6)],40,False)
+        for e in(a,b):lathe('trim',bx,by,[(r(e)*1.05+.02,bz+2+(L-2)*e-.18),(r(e)*1.05+.24,bz+2+(L-2)*e),(r(e)*1.05+.02,bz+2+(L-2)*e+.18)],40,False)
+    for k in range(int(L/3.1)):
+        q=(k+.55)/int(L/3.1);a=-math.pi/2+(.62 if k%2 else -.62);window(bx+(r(q)*1.05+.12)*math.cos(a),by+(r(q)*1.05+.12)*math.sin(a),bz+2+(L-2)*q-.6,.62,1.7,a)
+    # its door, up a few steps
+    window(bx,by-R*1.12-.25,bz+1.9,1.7,3.6,-math.pi/2,'ember')
+    # the gallery on corbels
+    g=r(1)*1.05;lathe('stone',bx,by,[(g,top-1.6),(g*1.28,top-.4),(g*1.5,top),(g*1.5,top+.5)],40)
+    for k in range(26):a=2*math.pi*k/26;box('trim',(bx+g*1.22*math.cos(a),by+g*1.22*math.sin(a),top-1.3),(g*.42,.26,1.1),a)
+    crenels(bx,by,g*1.5,top+.5,20,.8,.34)
+    if STAGE==1:
+        lathe('dark',bx,by,[(1.0,top+.5),(.7,top+1.2),(1.9,top+2.4),(2.1,top+2.8)],16);lathe('fire',bx,by,[(1.8,top+2.6),(2.0,top+3.6),(1.3,top+5.2),(.5,top+6.8),(.03,top+8.2)],14,False);lamp((bx,by-2.5,top+5),900)
+    else:
+        h={2:4.6,3:6.2}[STAGE];lathe('beacon',bx,by,[(g*.78,top+.5),(g*.82,top+.5+h)],28,False)
+        for k in range(10):a=2*math.pi*(k+.5)/10;lathe('trim',bx+g*.98*math.cos(a),by+g*.98*math.sin(a),[(.24,top+.5),(.2,top+.9),(.2,top+h),(.32,top+h+.5)],8)
+        lathe('stone',bx,by,[(g*.9,top+h+.4),(g*1.22,top+h+.7),(g*1.22,top+h+1.3)],32);crenels(bx,by,g*1.2,top+h+1.3,16,.5,.26)
+        cone(bx,by,g*.92,top+h+1.5,8.5 if STAGE==3 else 6.4);flag(bx,by,top+h+(10.4 if STAGE==3 else 8.2),2.6,2.6,1.4)
+        for a in(-2.3,-1.57,-.8):lamp((bx+(g+3)*math.cos(a),by+(g+3)*math.sin(a),top+h*.6),420,(1,.72,.36))
+    banner(bx,by-r(.30)*1.05,bz+2+(L-2)*.34,2.2,5.6,off=.35) if STAGE>1 else None
+    # the ward around the light's foot
+    if STAGE==1:ward([(-8.6,22.6,1.3,1.8),(-4.4,19.6),(4.4,19.6),(8.6,22.6,1.3,1.8)],23,25.6)
+    else:
+        ward([(-10.4,25.4,1.55,5.0+2*(STAGE>2),'cone',True),(-7.4,20.2,1.35,2.8),(0,18.6),(7.4,20.2,1.35,2.8),(10.4,25.4,1.55,5.0+2*(STAGE>2),'cone',True)],23,26.8,ban=1)
+        ward([(-15.6,16.2,1.4,3.4),(-12.8,11.6,1.3,2.2),(-6.8,11.2),(-4.0,14.2,1.35,3)],10,13.8,ban=1);hall(-9.8,15.8,6.6,3.8,10,15.4,3.2,ww=.55,wh=2.4)
+        ward([(4.6,15.6,1.35,3),(7.4,12.6),(13.0,12.9,1.35,2.4),(16.0,17.0,1.5,4.6,'cone',True)],14,17.8,ban=1);hall(10.2,17.2,6.2,3.8,14,19.2,3.2,ww=.55,wh=2.4)
+        tower(-20.5,19.6,1.8,19,30 if STAGE==2 else 33,rh=7,fl=True,ban=2.6);bridge((-18.9,20.4),(-11.6,24.2),23.6,2,1.8,.8,foot=lambda x,y:12)
+    if STAGE>2:
+        for q in(-1,1):
+            for x,y,z in((3.3,-3.6,1.6),(4.9,18.2,26.9)):brazier(q*x,y,z,.85)
+        climb(f,[(5.0,15.0),(9.0,18.6),(6.2,22.8)],1.4,5,18)
+    view=(-29.5,29.5,-5,{1:80,2:80,3:80}[STAGE]);X=(-33,33,-8,58)
 base_f=f
 heightfield('rock',f,*X,n=560,cut=lambda x,y,z:z>-.9)
 build(SNOW);scene(view,PPU,SPP);render(OUT+'.png',OUT+'-roof.png',SNOW)

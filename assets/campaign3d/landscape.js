@@ -202,26 +202,33 @@ function hmWind(i,pts,seed){if(!hmLandNew||pts.length>6)return pts;let out=[pts[
 // Roads: worn earth, wider where more people go.
 function drawHmTracks(){if(mapZoom<2.6)return;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';let w=Math.max(.30,Math.min(.52,1.7/mapZoom));for(let [k,c,dash] of [[2.0,'#4a3f2a30',null],[1,'#b9a274b8',null],[.45,'#d9c79c88',[w*3.2,w*2.6]]]){ctx.lineWidth=w*k;ctx.strokeStyle=c;ctx.setLineDash(dash||[]);for(let t of mergedRoadGeometry().trackLines){if(!inView(t.i))continue;linePoints(t.pts);ctx.stroke()}}ctx.restore()}
 
-// The Gate of the mountain (Mark's pick, Dec 28): a castle carved into its cliff, modelled and lit in Blender (tools/campaign-art/cliff_castle.py).
-// Each seat has one line: `pic` names its pictures (stage 1 to 3, summer and -snow, each with its -roof), w and h their size, ox and oy the point
-// at the gate (in castle units from the left and the top), ppu the pixels in a unit, `size` map units to a castle unit. `roof` says where each picture's
-// roofs and banners lie; they carry the owner's color. `half` is half its width on the ground and `top` how high each stage stands (for taps).
-const HM_CRAG={seats:{Bluecross:{pic:'cliff-gate',w:992,h:1440,ox:31,oy:84,ppu:16,size:.95,half:17,top:[0,46,62,79],roof:{'cliff-gate-1':[225,592],'cliff-gate-1-snow':[225,592],'cliff-gate-2':[208,316],'cliff-gate-2-snow':[208,316],'cliff-gate-3':[209,106],'cliff-gate-3-snow':[211,106]}}},pics:{}};
+// Castles carved into their cliffs, modelled and lit in Blender (tools/campaign-art/cliff_castle.py; the plan is MOUNTAIN_CASTLES.md). Mark picked the
+// Gate of the mountain at Bluecross on Dec 28; the others follow its style. Each seat has one line: `pic` names its pictures (stage 1 to 3, summer and
+// -snow, each with its -roof, and a small -far pair), w and h their size, ox and oy the point at the gate (in castle units from the left and the top), ppu the
+// pixels in a unit, `size` map units to a castle unit. `gate` is where the gate stands beside the middle, `flag` the tower its banner flies from. `roof` says
+// where each picture's roofs and banners lie; they carry the owner's color. `top` is how high each stage stands and `wide` half its width up to a height (for taps).
+const HM_CRAG={seats:{
+ Bluecross:{pic:'cliff-gate',w:992,h:1440,ox:31,oy:84,ppu:16,size:.95,gate:0,flag:[-6.4,10.2],top:[46,62,79],wide:[[46,17],[62,8.5],[99,4.25]],roof:{'cliff-gate-1':[225,592],'cliff-gate-1-snow':[225,592],'cliff-gate-2':[208,316],'cliff-gate-2-snow':[208,316],'cliff-gate-3':[209,106],'cliff-gate-3-snow':[211,106]}},
+ Hearthwick:{pic:'cliff-hearthwick',w:838,h:1037,ox:29.5,oy:68,ppu:14.2,size:.82,gate:-11,flag:[-13.5,10],top:[47,51,62],wide:[[47,20],[99,18]],roof:{'cliff-hearthwick-1':[106,278],'cliff-hearthwick-1-snow':[106,278],'cliff-hearthwick-2':[106,161],'cliff-hearthwick-2-snow':[106,179],'cliff-hearthwick-3':[106,57],'cliff-hearthwick-3-snow':[106,57]}},
+ Marrowkeep:{pic:'cliff-marrowkeep',w:838,h:1136,ox:29.5,oy:75,ppu:14.2,size:.86,gate:0,flag:[-2.5,10],top:[30,49,72],wide:[[50,18],[60,10],[99,6]],roof:{'cliff-marrowkeep-1':[180,628],'cliff-marrowkeep-1-snow':[180,628],'cliff-marrowkeep-2':[169,370],'cliff-marrowkeep-2-snow':[169,370]}},
+ Pearlstrand:{pic:'cliff-pearlstrand',w:832,h:1198,ox:29.5,oy:80,ppu:14.1,size:.84,gate:0,flag:[-2.5,10],top:[57,69,78],wide:[[34,18],[48,12],[99,5]],roof:{}}},pics:{}};
 function hmCragOf(i){return HM_CRAG.seats[S.p[i]?.name]}
 function hmCragSeat(i){return hmLandNew&&!!hmCragOf(i)&&S.p[i].terrain==='mountain'}
 function hmCragImage(name){let q=HM_CRAG.pics[name];if(!q){q=HM_CRAG.pics[name]={im:new Image,ready:false};q.im.onload=()=>{q.ready=true;if(typeof hmPaperScene!=='undefined'&&hmPaperScene)hmPaperScene.art=-1;if(!S.tactical)queueMapDraw()};q.im.src='./assets/campaign3d/'+name+'.webp'}return q.ready?q.im:null}
 // The gate and its first ward; from castle level 2 the stone guardians, the wings and a keep; from level 4 the high keep with its spire.
 function hmCragStage(p){let L=p.b[0]||1;return L>=4?3:L>=2?2:1}
-function hmCragPic(i,cold){let p=S.p[i],q=hmCragOf(i),name=q.pic+'-'+hmCragStage(p)+(cold?'-snow':''),color=p.owner===NEUTRAL?'#5b6886':colors[p.owner],key=name+color,done=HM_CRAG.pics[key];if(done)return done;let base=hmCragImage(name),roof=hmCragImage(name+'-roof');if(!base||!roof)return null;
+// One castle's picture in its owner's color. From far away the small pair does; up close at most two large ones are kept, and their files are let go.
+function hmCragPic(i,cold,far){let p=S.p[i],q=hmCragOf(i),plain=q.pic+'-'+hmCragStage(p)+(cold?'-snow':''),name=plain+(far?'-far':''),color=p.owner===NEUTRAL?'#5b6886':colors[p.owner],key=name+color,pics=HM_CRAG.pics,done=pics[key];if(done){done.used=++hmCragUse;return done}let base=hmCragImage(name),roof=hmCragImage(name+'-roof');if(!base||!roof)return null;
  let w=roof.width,h=roof.height,a=document.createElement('canvas'),b=document.createElement('canvas');a.width=w;a.height=h;let g=a.getContext('2d');g.fillStyle=castleMix(color,'#ffffff',.02);g.fillRect(0,0,w,h);g.globalCompositeOperation='multiply';g.drawImage(roof,0,0);g.globalCompositeOperation='lighter';g.globalAlpha=.38;g.drawImage(a,0,0);g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(roof,0,0);
- for(let k of Object.keys(HM_CRAG.pics))if(k.startsWith(q.pic)&&HM_CRAG.pics[k].getContext)delete HM_CRAG.pics[k]; // one large picture for a castle
- b.width=q.w;b.height=q.h;g=b.getContext('2d');g.drawImage(base,0,0);g.drawImage(a,...q.roof[name]);return HM_CRAG.pics[key]=b}
-function hmCragWide(i){let q=hmCragOf(i);return q.half*q.size*1.3}
+ let kept=Object.keys(pics).filter(k=>pics[k].getContext&&!!pics[k].far===!!far),same=kept.filter(k=>k.startsWith(q.pic)),large=far?[]:kept.filter(k=>!same.includes(k)).sort((m,n)=>pics[n].used-pics[m].used).slice(1);for(let k of same.concat(large))delete pics[k];
+ b.width=base.width;b.height=base.height;b.far=!!far;b.used=++hmCragUse;g=b.getContext('2d');g.drawImage(base,0,0);g.drawImage(a,...(far?[0,0]:q.roof[name]));delete pics[name];delete pics[name+'-roof'];return pics[key]=b}
+let hmCragUse=0;
+function hmCragWide(i){let q=hmCragOf(i);return q.wide[0][1]*q.size*1.3}
 function hmCragScale(i,z){return hmCragOf(i).size*Math.pow(z/.30,.55)}
 // A tap anywhere on the walls and towers, up to the spire, means this castle, also where they stand in front of the next province.
-function hmCragTap(x,y){if(!hmLandNew||mapZoom<2.5)return -1;for(let i=0;i<S.p.length;i++){if(!hmCragSeat(i))continue;let q=hmCragOf(i),{site,z}=campaignSeat(i),k=hmCragScale(i,z),u=(x-site.x)/k,v=(site.y+1.5-y)/k,top=q.top[hmCragStage(S.p[i])];if(v<-3||v>top)continue;if(Math.abs(u)<q.half*(v<q.top[1]?1:v<q.top[2]?.5:.25))return i}return -1}
+function hmCragTap(x,y){if(!hmLandNew||mapZoom<2.5)return -1;for(let i=0;i<S.p.length;i++){if(!hmCragSeat(i))continue;let q=hmCragOf(i),{site,z}=campaignSeat(i),k=hmCragScale(i,z),u=(x-site.x)/k,v=(site.y+1.5-y)/k,top=q.top[hmCragStage(S.p[i])-1];if(v<-3||v>top)continue;if(Math.abs(u)<q.wide.find(w=>v<w[0])[1])return i}return -1}
 // Its roads meet at the gate and go round the rock.
-function hmCragGate(i){let c=drySettlementSite(i);return {x:c.x-1,y:c.y+3.4}}
+function hmCragGate(i){let c=drySettlementSite(i);return {x:c.x-1+hmCragOf(i).gate*hmCragOf(i).size,y:c.y+3.4}}
 globalThis.hmDistrictRoadBoxes=(halls=>i=>{if(!hmCragSeat(i))return halls(i);let c=drySettlementSite(i),w=hmCragWide(i);return [{l:c.x-w,r:c.x+w,t:c.y-w*1.9,b:c.y+1.9}]})(hmDistrictRoadBoxes);
 // Its barracks, armory, stables and mage tower stand on the flat ground beside the gate, two to a side, clear of the roads.
 const hmCragHallCache=new Map();
@@ -236,11 +243,11 @@ function drawHmCragHalls(i){if(mapZoom<4.5||startupOverview||!globalThis.hmCivic
  for(let q of hmCragHalls(i).slice().sort((a,b)=>a.y-b.y)){let level=civicLevel(p,q.role),e=level&&civicCampusHall(p,i,art,q.role,level,row.roles[q.role],c);if(!e?.pic)continue;let k=e.k*e.u/e.pic.ppm;ctx.save();ctx.translate(q.x,q.y);
   let g=ctx.createRadialGradient(1.2,-.4,.5,1.2,-.4,6.4);g.addColorStop(0,'#1c2c3466');g.addColorStop(.6,'#1c2c342a');g.addColorStop(1,'#1c2c3400');ctx.save();ctx.scale(1,.55);ctx.fillStyle=g;ctx.fillRect(-7,-8,16,16);ctx.restore();
   ctx.imageSmoothingQuality='high';ctx.drawImage(e.pic.cv,-e.pic.w*k/2,-e.pic.h*k+2.4,e.pic.w*k,e.pic.h*k);ctx.restore()}}
-function drawHmCrag(i,site,z){let im=hmCragPic(i,landscapeSeason()===3||climateAt(i)==='tundra');if(!im)return false;let q=hmCragOf(i),k=hmCragScale(i,z),x=site.x,y=site.y+1.5;ctx.save();ctx.translate(x,y);ctx.scale(k,k);
+function drawHmCrag(i,site,z){let cold=landscapeSeason()===3||climateAt(i)==='tundra',im=mapZoom>=4&&!startupOverview&&hmCragPic(i,cold)||hmCragPic(i,cold,true);if(!im)return false;let q=hmCragOf(i),k=hmCragScale(i,z),x=site.x,y=site.y+1.5;ctx.save();ctx.translate(x,y);ctx.scale(k,k);
  let g;ctx.save();ctx.translate(14,-4);ctx.scale(29,10);g=ctx.createRadialGradient(0,0,.1,0,0,1);g.addColorStop(0,'#1c2c3466');g.addColorStop(.6,'#1c2c342e');g.addColorStop(1,'#1c2c3400');ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
  ctx.imageSmoothingQuality='high';ctx.drawImage(im,-q.ox,-q.oy,q.w/q.ppu,q.h/q.ppu);ctx.restore();drawHmCragHalls(i);
- // The banner flies from the gate tower on the left.
- let f=Math.min(.83,1.15/mapZoom)*hmOverviewSize();drawTerritoryFlag(i,{x:x-6.4*k+25*z,y:y-10.2*k+20*z-7*f},z);return true}
+ // The banner flies from a gate tower.
+ let f=Math.min(.83,1.15/mapZoom)*hmOverviewSize();drawTerritoryFlag(i,{x:x+q.flag[0]*k+25*z,y:y-q.flag[1]*k+20*z-7*f},z);return true}
 
 // Basalt and lava on the volcano, over the light already worked out for the slope.
 function hmLavaColor(out,x,y,light,shade,site){let q=ashborneVolcanoSample(x,y,site);if(q.r>=1||q.z<.2)return;let r=q.r,a=q.a,S=massifSmooth,gap=(m,n)=>Math.abs(Math.atan2(Math.sin(m-n),Math.cos(m-n))),rock=S((1-r)/.22),lit=(.62+.62*Math.max(0,light))*(1-shade*.24),base=[104,95,92];
