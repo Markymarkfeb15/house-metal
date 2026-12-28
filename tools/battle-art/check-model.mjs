@@ -400,6 +400,22 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   }
   return bad;
  }
+ // Battle Looks L3: the five dark-oak game props have a strict shared scenery budget.
+ if(group==='scenery'&&['catapult','ram','scorpion','siege-tower','siege-tower-broken'].includes(name)){
+  const meshes=j.meshes||[],nodes=j.nodes||[],materials=j.materials||[],clips=j.animations||[];
+  const tri=nodes.reduce((n,o)=>n+(o.mesh==null?0:meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  if(!tri||tri>30000)bad.push('battle looks engine triangles: '+tri+' (limit 30000)');
+  if(b.length>500000)bad.push('battle looks engine bytes: '+b.length+' (limit 500000)');
+  if(j.skins?.length)bad.push('battle looks engine must not have a skeleton');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('battle looks engine must use Meshopt');
+  const house=materials.findIndex(m=>m.name==='HouseCloth');
+  if(house<0||!nodes.some(n=>n.mesh!=null&&meshes[n.mesh].primitives.some(p=>p.material===house)))bad.push('battle looks engine needs visible HouseCloth');
+  const rgb=materials[house]?.pbrMetallicRoughness?.baseColorFactor?.slice(0,3)||[];
+  if(rgb.length!==3||Math.min(...rgb)<.25||Math.max(...rgb)-Math.min(...rgb)>.25)bad.push('battle looks engine HouseCloth must be light neutral');
+  const durations=name==='siege-tower-broken'?{}:{Idle:name==='siege-tower'?1.4:1.6,Walk:1,Attack:name==='siege-tower'?1:.9};
+  if(clips.length!==Object.keys(durations).length||clips.some(a=>!Object.hasOwn(durations,a.name)||Math.abs(Math.max(...a.samplers.map(s=>j.accessors[s.input].max?.[0]||0))-durations[a.name])>.001))bad.push('battle looks engine original clip names and lengths must be retained');
+  for(const im of j.images||[]){if(im.uri){bad.push('engine texture must be embedded');continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('engine texture exceeds '+LIMIT.texture+' px')}
+ }
  if(group==='scenery'&&['ladder','ladder-carried','siege-tower','siege-tower-broken','wall-walk','wall-walk-stair'].includes(name)){
   const ladder=name.startsWith('ladder'),tower=name.startsWith('siege-tower'),animated=name==='siege-tower';
   if(j.skins?.length)bad.push('siege scenery must have no skeleton');
