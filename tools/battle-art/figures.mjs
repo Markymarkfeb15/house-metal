@@ -17,10 +17,14 @@ export const OUTLAWS={'chief-northern':'chop','chief-woodland':'shoot','chief-co
 export const OFFICER_WEAPONS={sword:'slash',spear:'thrust',axe:'chop'};
 // The townsfolk who walk the campaign map's roads (FOLK=1 bakes them): they only stand and walk, with their own clips.
 export function folk(root){let dir='assets/battle3d/models/folk';return fs.existsSync(path.join(root,dir))?fs.readdirSync(path.join(root,dir)).filter(f=>f.endsWith('.glb')).sort().map(f=>({id:'folk-'+f.slice(0,-4),style:'own',walker:true,room:5.2,file:dir+'/'+f,mask:true})):[]}
+export const ARMS='assets/battle3d/models/arms';
+export function secondArms(root){let f=path.join(root,ARMS,'arms.json');return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{}}
 export function slug(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,'-')}
 export function figures(root){let box={};vm.runInNewContext(fs.readFileSync(path.join(root,'assets/campaign3d/manifest.js'),'utf8'),box);let out=[];
  for(let [key,a] of Object.entries(box.hmCampaign3dManifest.models)){let style=Object.keys(STYLE).find(s=>STYLE[s].includes(key))||'slash';out.push({id:'lord-'+key.split(':')[0]+'-'+slug(key.split(':')[1]),key,style,file:'assets/campaign3d/'+a.file,height:a.height,scale:a.scaleFactor})}
  let have=f=>fs.existsSync(path.join(root,f));
+ // A lord who took up his second weapon: the same figure with other things in his hands (HOUSE_ART.md, ticket 17).
+ for(let [id,a] of Object.entries(secondArms(root))){let f=out.find(f=>f.id===id),file=ARMS+'/'+id+'.glb';if(f&&have(file)){let {key,...body}=f;out.push({...body,id:id+'-second',style:a.style,arms:file,hide:a.hide||[],haft:a.haft,room:a.room})}}
  for(let [n,style] of Object.entries(TROOPS)){let file='assets/battle3d/models/troops/'+n+'.glb';if(have(file))for(let tier of [0,1,2])out.push({id:'troop-'+n+'-'+tier,style,file,tier,mask:true,...(n==='cavalry'?{rich:.95}:{})})
   // Gear needs an Armory, so nobody without armor carries any.
   if(have(file)){let names=nodes(path.join(root,file));for(let g of ['a','b'])if(names.some(x=>x.startsWith('Gear'+g.toUpperCase())))for(let tier of [1,2])out.push({id:'troop-'+n+'-'+g+'-'+tier,style:GEAR_STYLE[n+'-'+g]||style,file,tier,gear:g,mask:true,room:GEAR_ROOM[n+'-'+g],...(n==='cavalry'?{rich:.95}:{})})}}

@@ -35,7 +35,9 @@
  // On the lord's page: which of the two he carries into his next battle.
  function carry(who,slot){const h=S.heroes[who];if(!h||S.tactical||!pair(who))return;h.arm=slot;save();render()}
  const action=(h,slot)=>S.heroes[h.name]!==h?'':(h.arm===1?1:0)===slot?'':'<button onclick="hmArms.carry(\''+h.name.replace(/'/g,"\\'")+'\','+slot+')">Carry this one</button>';
- globalThis.hmArms={begin,tick,shot,refresh,take,carry,action,words,change,lords};
+ // The pictures of a lord with his other weapon, fetched before the fight so he never waits for them when he changes.
+ const sheet=id=>{if(!id?.startsWith('lord-'))return null;const other=id.endsWith('-second')?id.slice(0,-7):id+'-second';return globalThis.hmBattle3d?.sheets.includes(other)?other:null};
+ globalThis.hmArms={sheet,begin,tick,shot,refresh,take,carry,action,words,change,lords};
  const css=document.createElement('style');css.id='secondWeaponStyle';css.textContent=`#rtArms{position:absolute;left:7px;z-index:3;max-width:min(330px,calc(100% - 14px));display:grid;grid-template-columns:auto auto;gap:0;background:#1c1713ee;border:1px solid #a68b50;border-radius:7px;overflow:hidden}#rtArms[hidden]{display:none!important}
 #rtArms small{grid-column:1/-1;padding:5px 9px;font:12px/1.3 system-ui;color:#e8d9b8}#rtArms button{min-height:46px;min-width:88px;margin:0!important;padding:4px 10px!important;border:0!important;border-top:1px solid #a68b5066!important;border-radius:0!important;background:#2b2620!important;color:#cdbf9d!important;font:600 14px/1.15 Georgia,serif!important;letter-spacing:0;text-transform:none}
 #rtArms button+button{border-left:1px solid #a68b5066!important}#rtArms button[aria-pressed=true]{background:#7a6a3f!important;color:#fff5d6!important}#rtArms button:disabled{opacity:.55}`;document.head.appendChild(css)})();
