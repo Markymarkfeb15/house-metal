@@ -20,8 +20,10 @@ function nextPlayerOfficerFace(id){
  for(let j=0;j<32;j++){let b=(id-1+j)%16,h=b+16*((j>>4)^(b&1)^((b>>2)&1));if(!used.has(h))return h}
  return null
 }
-// Real hand-painted officer armor: four uniforms, tinted only in the cloth.
-const officerUniformImages=new Map(),officerUniformTintCache=new Map();
+// Each officer now has one continuous painted bust, including the fitted neck and armor.
+// Keep the older head-only atlas for miniature battlefield fallback, never use it for a portrait.
+const officerFullAtlas=Array.from({length:32},(_,i)=>'assets/officer-portraits/officer-full-'+String(i).padStart(2,'0')+'.webp');
+const officerFullImages=new Map(),officerFullTintCache=new Map();
 function queueOfficerArtRefresh(){
  if(officerArtRefreshPending)return;
  officerArtRefreshPending=true;
@@ -31,29 +33,46 @@ function queueOfficerArtRefresh(){
   else if(!marchAnimation&&!heroJourney)render();else draw()
  })
 }
-function officerUniformImage(id,cloth){
- let head=officerHeadIndex(id),style=(head+(head>=16?2:0)+officerFaceVariant(id)*3)%4,key=style+':'+cloth,ready=officerUniformTintCache.get(key);
+// Average over a few pixels each way, twice, which is close to a soft blur.
+function officerSoft(a,W,H,n=3){
+ for(let pass=0;pass<4;pass++){
+  let down=pass%2,len=down?H:W,lines=down?W:H,step=down?W:1,o=new Float32Array(a.length);
+  for(let l=0;l<lines;l++){
+   let at=k=>a[l*(down?1:W)+Math.max(0,Math.min(len-1,k))*step],sum=0;
+   for(let k=-n;k<=n;k++)sum+=at(k);
+   for(let k=0;k<len;k++){o[l*(down?1:W)+k*step]=sum/(2*n+1);sum+=at(k+n+1)-at(k-n)}
+  }
+  a=o
+ }
+ return a
+}
+function officerFullPortraitImage(id,cloth){
+ let head=officerHeadIndex(id),key=head+':'+cloth,ready=officerFullTintCache.get(key);
  if(ready)return ready;
- let im=officerUniformImages.get(style);
- if(!im){im=new Image();officerUniformImages.set(style,im);im.onload=queueOfficerArtRefresh;im.src=officerUniformAtlas[style]}
+ let im=officerFullImages.get(head);
+ if(!im){im=new Image();officerFullImages.set(head,im);im.onload=queueOfficerArtRefresh;im.src=officerFullAtlas[head]}
  if(!im.complete||!im.naturalWidth)return null;
  let c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;
- let g=c.getContext('2d',{willReadFrequently:true});
- g.drawImage(im,0,0);
- // Extract a tint color using the browser's own CSS color parser. Steel, skin and leather are unchanged.
+ let g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);
+ // Tint the painted plum fabric only; leave faces, hair, leather, steel and slate alone.
+ // The pictures store color in coarse blocks, so cloth is told from leather by the color
+ // around a pixel. Judged one by one, the blocks leave the cloth patched with brown.
  let sw=document.createElement('canvas');sw.width=sw.height=1;let sg=sw.getContext('2d');
  sg.fillStyle=cloth;sg.fillRect(0,0,1,1);let target=sg.getImageData(0,0,1,1).data;
- let pixels=g.getImageData(0,0,c.width,c.height),d=pixels.data;
- let light=(target[0]+target[1]+target[2])/3;
- for(let i=0;i<d.length;i+=4){
-  let [r,gg,b]=[d[i],d[i+1],d[i+2]],mix=Math.max(0,Math.min(1,(r-gg-2)/14,(b-gg-2)/14));
+ let pixels=g.getImageData(0,0,c.width,c.height),d=pixels.data,light=(target[0]+target[1]+target[2])/3;
+ let W=c.width,H=c.height,red=new Float32Array(W*H),blue=new Float32Array(W*H);
+ for(let k=0,i=0;k<W*H;k++,i+=4){red[k]=d[i]-d[i+1];blue[k]=d[i+2]-d[i+1]}
+ red=officerSoft(red,W,H);blue=officerSoft(blue,W,H);
+ let on=v=>Math.max(0,Math.min(1,v));
+ for(let y=Math.floor(H*.45);y<H;y++)for(let x=0;x<W;x++){
+  let k=y*W+x,i=k*4,[r,gg,b]=[d[i],d[i+1],d[i+2]],mix=Math.min(on((red[k]-6)/5),on((blue[k]+1.2)/2.2))*Math.min(on((b-gg+9)/5),on((r-gg+1)/3));
   if(mix<.03||!d[i+3])continue;
   let lum=(r+gg+b)/3;
   for(let j=0;j<3;j++){let v=Math.max(0,Math.min(255,lum+(target[j]-light)*.83));d[i+j]=Math.round(d[i+j]*(1-mix)+v*mix)}
  }
  g.putImageData(pixels,0,0);
- if(officerUniformTintCache.size>=64)officerUniformTintCache.delete(officerUniformTintCache.keys().next().value);
- officerUniformTintCache.set(key,c);return c
+ if(officerFullTintCache.size>=64)officerFullTintCache.delete(officerFullTintCache.keys().next().value);
+ officerFullTintCache.set(key,c);return c
 }
 
 // New player candidates draw from distinct surnames and first names appropriate to their face.
