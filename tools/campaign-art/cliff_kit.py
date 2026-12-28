@@ -173,6 +173,12 @@ def heightfield(mat,f,x0,x1,y0,y1,n=420,cut=None):
             if keep[j,i] or keep[j,i+1] or keep[j+1,i] or keep[j+1,i+1]:a=j*n+i;F.append((a,a+1,a+n+1,a+n))
     add(mat,V,F,[[(0,0)]*4]*len(F))
 # ---- materials ----
+def drift(N,L,lo,hi,scale=.9,spread=.5):
+    # 0 to 1: how much snow lies at a point, by how flat it is and by a slow noise
+    g=N.new('ShaderNodeNewGeometry');s=N.new('ShaderNodeSeparateXYZ');L.new(g.outputs['Normal'],s.inputs[0]);n=N.new('ShaderNodeTexNoise');n.inputs['Scale'].default_value=scale;n.inputs['Detail'].default_value=4;tc=N.new('ShaderNodeTexCoord');L.new(tc.outputs['Object'],n.inputs['Vector'])
+    k=N.new('ShaderNodeMath');k.operation='MULTIPLY_ADD';L.new(n.outputs['Fac'],k.inputs[0]);k.inputs[1].default_value=spread;k.inputs[2].default_value=-spread/2;a=N.new('ShaderNodeMath');a.operation='ADD';L.new(s.outputs['Z'],a.inputs[0]);L.new(k.outputs[0],a.inputs[1])
+    r=N.new('ShaderNodeMapRange');r.inputs['From Min'].default_value=lo;r.inputs['From Max'].default_value=hi;L.new(a.outputs[0],r.inputs['Value']);return r.outputs[0]
+ROOF_SNOW=(.10,.52,.7,1.5)
 def material(name,snow):
     m=bpy.data.materials.new(name);m.use_nodes=True;N=m.node_tree.nodes;L=m.node_tree.links;b=N['Principled BSDF'];b.inputs['Roughness'].default_value=.85
     def node(t,**k):
@@ -192,7 +198,9 @@ def material(name,snow):
         n=node('ShaderNodeTexNoise',Scale=.35,Detail=6);L.new(tc.outputs['Object'],n.inputs['Vector']);r=node('ShaderNodeValToRGB');r.color_ramp.elements[0].position=.3;r.color_ramp.elements[0].color=(.70,.70,.72,1);r.color_ramp.elements[1].position=.68;r.color_ramp.elements[1].color=(1.12,1.08,1.0,1);L.new(n.outputs['Fac'],r.inputs[0]);x=node('ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY');x.inputs['Factor'].default_value=1;L.new(br.outputs['Color'],x.inputs[6]);L.new(r.outputs[0],x.inputs[7]);L.new(snowed(x.outputs[2],.95,.6,.9),b.inputs['Base Color'])
         bu=node('ShaderNodeBump',Strength=.35,Distance=.05);L.new(br.outputs['Fac'],bu.inputs['Height']);bu.invert=True;L.new(bu.outputs[0],b.inputs['Normal'])
     elif name=='roof':
-        br=node('ShaderNodeTexBrick',Scale=1.0);br.inputs['Brick Width'].default_value=.34;br.inputs['Row Height'].default_value=.26;br.inputs['Mortar Size'].default_value=.02;br.inputs['Color1'].default_value=(.62,.62,.62,1);br.inputs['Color2'].default_value=(.46,.46,.46,1);br.inputs['Mortar'].default_value=(.22,.22,.22,1);L.new(tc.outputs['UV'],br.inputs['Vector']);L.new(br.outputs['Color'],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.5
+        br=node('ShaderNodeTexBrick',Scale=1.0);br.inputs['Brick Width'].default_value=.34;br.inputs['Row Height'].default_value=.26;br.inputs['Mortar Size'].default_value=.02;br.inputs['Color1'].default_value=(.62,.62,.62,1);br.inputs['Color2'].default_value=(.46,.46,.46,1);br.inputs['Mortar'].default_value=(.22,.22,.22,1);L.new(tc.outputs['UV'],br.inputs['Vector']);col=br.outputs['Color']
+        if snow:x=node('ShaderNodeMix',data_type='RGBA');L.new(drift(N,L,*ROOF_SNOW),x.inputs['Factor']);L.new(col,x.inputs[6]);x.inputs[7].default_value=(.86,.90,.95,1);col=x.outputs[2]
+        L.new(col,b.inputs['Base Color']);b.inputs['Roughness'].default_value=.5
         bu=node('ShaderNodeBump',Strength=.4,Distance=.05);L.new(br.outputs['Fac'],bu.inputs['Height']);bu.invert=True;L.new(bu.outputs[0],b.inputs['Normal'])
     elif name=='rock':
         g=node('ShaderNodeNewGeometry');s=node('ShaderNodeSeparateXYZ');L.new(g.outputs['True Normal'],s.inputs[0]);n=node('ShaderNodeTexNoise',Scale=.55,Detail=9,Roughness=.62);mp=node('ShaderNodeMapping');mp.inputs['Scale'].default_value=(1,1,.42);L.new(tc.outputs['Object'],mp.inputs['Vector']);L.new(mp.outputs[0],n.inputs['Vector'])
@@ -200,8 +208,8 @@ def material(name,snow):
         gr=node('ShaderNodeMapRange');gr.inputs['From Min'].default_value=.72;gr.inputs['From Max'].default_value=.90;L.new(s.outputs['Z'],gr.inputs['Value']);p=node('ShaderNodeSeparateXYZ');L.new(tc.outputs['Object'],p.inputs[0]);lo=node('ShaderNodeMapRange');lo.inputs['From Min'].default_value=17;lo.inputs['From Max'].default_value=3;L.new(p.outputs['Z'],lo.inputs['Value']);mu=node('ShaderNodeMath',operation='MULTIPLY');L.new(gr.outputs[0],mu.inputs[0]);L.new(lo.outputs[0],mu.inputs[1])
         n2=node('ShaderNodeTexNoise',Scale=1.7,Detail=5);L.new(tc.outputs['Object'],n2.inputs['Vector']);gc=node('ShaderNodeValToRGB');gc.color_ramp.elements[0].position=.3;gc.color_ramp.elements[0].color=(.075,.12,.05,1);gc.color_ramp.elements[1].position=.7;gc.color_ramp.elements[1].color=(.20,.25,.11,1);L.new(n2.outputs['Fac'],gc.inputs[0])
         x=node('ShaderNodeMix',data_type='RGBA');L.new(mu.outputs[0],x.inputs['Factor']);L.new(r.outputs[0],x.inputs[6]);L.new(gc.outputs[0],x.inputs[7]);L.new(snowed(x.outputs[2],1,.42,.70),b.inputs['Base Color']);bu=node('ShaderNodeBump',Strength=.75,Distance=.35);L.new(n.outputs['Fac'],bu.inputs['Height']);L.new(bu.outputs[0],b.inputs['Normal'])
-    elif name in('glow','ember'):
-        b.inputs['Base Color'].default_value=(.02,.02,.02,1);b.inputs['Emission Color'].default_value=(1,.47,.11,1) if name=='glow' else (1,.42,.10,1);b.inputs['Emission Strength'].default_value=1.55 if name=='glow' else 2.4
+    elif name in('glow','ember','hearth','fire'):
+        b.inputs['Base Color'].default_value=(.02,.02,.02,1);c,e={'glow':((1,.47,.11,1),1.55),'ember':((1,.42,.10,1),2.4),'hearth':((1,.40,.08,1),1.5),'fire':((1,.36,.05,1),2.6)}[name];b.inputs['Emission Color'].default_value=c;b.inputs['Emission Strength'].default_value=e
     elif name=='water':
         n=node('ShaderNodeTexNoise',Scale=1.2,Detail=6);mp=node('ShaderNodeMapping');mp.inputs['Scale'].default_value=(2.4,1,.16);L.new(tc.outputs['Object'],mp.inputs['Vector']);L.new(mp.outputs[0],n.inputs['Vector']);r=node('ShaderNodeValToRGB');r.color_ramp.elements[0].position=.36;r.color_ramp.elements[0].color=(.20,.42,.52,1);r.color_ramp.elements[1].position=.60;r.color_ramp.elements[1].color=(.92,.97,1,1);L.new(n.outputs['Fac'],r.inputs[0]);L.new(r.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.35
     else:
@@ -225,13 +233,15 @@ def scene(view,ppu,samples,elev=38,sun=4.2):
     l=bpy.data.lights.new('sun','SUN');l.energy=sun;l.angle=.03;l.color=(1,.93,.80);lo=bpy.data.objects.new('sun',l);bpy.context.collection.objects.link(lo);d=np.array([-.80,-.42,.74]);from mathutils import Vector;lo.rotation_euler=Vector(d).to_track_quat('Z','Y').to_euler()
     for p,pw,c in LAMPS:q=bpy.data.lights.new('lamp','POINT');q.energy=pw;q.color=c;q.shadow_soft_size=.6;qo=bpy.data.objects.new('lamp',q);qo.location=p;bpy.context.collection.objects.link(qo)
     w=bpy.data.worlds.new('w');s.world=w;w.use_nodes=True;w.node_tree.nodes['Background'].inputs[0].default_value=(.56,.66,.86,1);w.node_tree.nodes['Background'].inputs[1].default_value=.85
-def render(path,mask=None):
+def render(path,mask=None,snow=0):
     s=bpy.context.scene;s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RGBA';s.render.filepath=path;bpy.ops.render.render(write_still=True)
     if mask:
         on=bpy.data.materials.new('on');on.use_nodes=True;n=on.node_tree.nodes;n.clear();q=n.new('ShaderNodeEmission');q.inputs[0].default_value=(1,1,1,1);out=n.new('ShaderNodeOutputMaterial');on.node_tree.links.new(q.outputs[0],out.inputs[0])
         off=bpy.data.materials.new('off');off.use_nodes=True;n=off.node_tree.nodes;n.clear();q=n.new('ShaderNodeEmission');q.inputs[0].default_value=(0,0,0,1);out=n.new('ShaderNodeOutputMaterial');off.node_tree.links.new(q.outputs[0],out.inputs[0])
         for ob in bpy.data.objects:
             if ob.type=='MESH':ob.data.materials[0]=on if ob.name in OWNED else off
+        if snow and 'roof' in bpy.data.objects:
+            rm=on.copy();N=rm.node_tree.nodes;L=rm.node_tree.links;e=next(q for q in N if q.type=='EMISSION');v=N.new('ShaderNodeMath');v.operation='SUBTRACT';v.inputs[0].default_value=1;L.new(drift(N,L,*ROOF_SNOW),v.inputs[1]);L.new(v.outputs[0],e.inputs[0]);bpy.data.objects['roof'].data.materials[0]=rm
         s.cycles.samples=24;s.render.filepath=mask;bpy.ops.render.render(write_still=True)
         # how much of the rock's foot shows: it thins out where it meets the map's ground
         fd=bpy.data.materials.new('fade');fd.use_nodes=True;n=fd.node_tree.nodes;n.clear();L=fd.node_tree.links;g=n.new('ShaderNodeNewGeometry');sp=n.new('ShaderNodeSeparateXYZ');L.new(g.outputs['Position'],sp.inputs[0]);no=n.new('ShaderNodeTexNoise');no.inputs['Scale'].default_value=.6;L.new(g.outputs['Position'],no.inputs['Vector'])

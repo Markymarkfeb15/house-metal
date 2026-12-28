@@ -1,0 +1,46 @@
+# Castles built into the mountain
+
+Mark, Dec 27: "I also told chat it would be cool to have some castles built INTO the mountain." Dec 28, about Bluecross: "I want that castle to be visually awesome. It's a super cool part of the game." He picked the **Gate of the mountain** for Bluecross. It sets the style for the others.
+
+Kept by the landscape thread (Claude). Nothing goes into main without Mark's word, and each castle is shown to him in pictures first.
+
+## The style
+
+- A castle carved into its cliff and climbing it, never a normal castle standing beside a rock.
+- One big idea you can name from far away (a glowing gate, a waterfall, a black wall across a pass). It has to read on an iPhone at 300% zoom.
+- Pale warm stone, tall towers with flared roofs, lit windows, real light from the upper left, gray rock like the map's mountains.
+- Roofs, banners and shields carry the owner's color. Snow never does.
+- Three stages: castle level 1, levels 2 and 3, level 4 and up. Each stage must look like a clear step up.
+- Nothing copied from a known film, game or real castle.
+
+## The castles
+
+| Seat | House at the start | The big idea | Who models it |
+|---|---|---|---|
+| Bluecross | free | **Gate of the mountain:** a glowing gate between two stone guardians, the keep on the summit. Built. | Claude |
+| Hearthwick | free | **Waterfall castle:** two castles on twin crags joined by a bridge, a waterfall between them. First model in `cliff_castle.py` (design B). | Claude |
+| Marrowkeep | house 13 | **Climbing citadel:** walled courts winding up the cliff to a tall keep. First model in `cliff_castle.py` (design A). | Claude |
+| Pearlstrand | free, snow | **Beacon of the south:** sea cliff wards around one huge lighthouse tower. | Claude |
+| Stormcairn | free | **Needle towers:** slim towers on separate rock needles, joined by high bridges. | ChatGPT |
+| Obsidian Pass | house 11 | **The black wall:** a great dark wall and gate closing the pass between two cliffs. | ChatGPT |
+| Flintspire | free, snow | **One spire:** a whole castle carved out of a single giant rock tooth, windows all the way up. | ChatGPT |
+| Marshgate | house 7 | **The crescent:** halls and towers in a half circle cut into the cliff, around a deep court with a lake. | ChatGPT |
+
+Kingsrest and Windmere are mountain provinces too, but no mountain stands behind their castles, so they keep the castles they have.
+
+Claude also keeps the kit, fits every castle to the map (ground, roads, halls, taps, labels), and reviews and tests all of them.
+
+## How a castle is made
+
+1. `python -m pip install bpy numpy pillow` in its own environment (Blender 5 as a Python package).
+2. Model it with the pieces in `tools/campaign-art/cliff_kit.py`: towers, walls, halls, keeps, gatehouses, bridges, stairs, trees, rock. New pieces are welcome in the castle's own file.
+3. One file for each castle: `tools/campaign-art/cliff-castles/<seat>.py`, taking `out-prefix stage snow ppu samples` like `cliff_castle.py`. The gate stands at 0,0,0 and the cliff rises behind it.
+4. `cliff_pack.py` cuts each picture and its roof layer. Names: `assets/campaign3d/cliff-<seat>-1.webp`, `-2`, `-3`, each with `-snow`, and each with `-roof`.
+5. Size: at most 850 x 1200 pixels a picture and 1.6 MB for all twelve files of a castle. Bluecross stays the largest.
+6. Send the line for `HM_CRAG.seats` in `landscape.js` with the pull request: pic, w, h, ox, oy, ppu, size, half, top and roof (the packer prints the roof's corner).
+
+ChatGPT's pull requests hold only the castle's own file and its pictures, with a contact sheet of the three stages in summer and winter. They don't change `landscape.js`, `index.html` or the tests, so they never collide with the map work.
+
+## Order
+
+One castle from each side at a time, starting with Hearthwick (Claude) and Stormcairn (ChatGPT). Mark sees both before the next two start.
