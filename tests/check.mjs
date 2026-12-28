@@ -8792,7 +8792,15 @@ check('dock network',async()=>{
    const base=[moveCost(i,j,a),moveCost(j,i,a)];if(base.join()!=='2,2')throw Error('ordinary shipping cost '+base);
    castleOverview(i);return {i,j,id,names,base,gold:S.gold,slot:slots(S.p[i]),neighborsBefore,lanesBefore,all}
   });console.log('DOCK PORTS',JSON.stringify(f.all));
-  let dock=page.locator('.hmDockBuild .dockBuildAction');expect(await dock.isVisible()&&await dock.evaluate(e=>e.getBoundingClientRect().height>=44),'dock build tap target missing');
+  // Use the public Build tab before checking the real control. This also guards against a hidden stale drawer.
+  const buildTab=page.locator('#campaignDrawer [data-settlement-tab="Build"]');
+  const inspectDock=()=>page.evaluate(()=>{let e=document.querySelector('.hmDockBuild .dockBuildAction'),r=e?.getBoundingClientRect(),section=e?.closest('[data-settlement-part]');return {sel,owner:S.p[sel]?.owner,port:militaryPort(sel),tab,active:document.querySelector('#campaignDrawer [aria-selected="true"]')?.textContent,drawer:!document.getElementById('campaignDrawer').hidden,hasRow:!!e,hidden:section?.hidden,rect:r&&{width:r.width,height:r.height,x:r.x,y:r.y},minHeight:e&&getComputedStyle(e).minHeight,disabled:e?.disabled,blockers:hmDockBlockers(S.p[sel])}});
+  console.log('DOCK DRAWER BEFORE',JSON.stringify(await inspectDock()));
+  expect(await page.evaluate(f=>sel===f.i&&own(S.p[sel])&&militaryPort(sel),f),'wrong settlement selected for dock');
+  await buildTab.tap();
+  let dock=page.locator('.hmDockBuild .dockBuildAction');await dock.waitFor({state:'visible',timeout:10000}).catch(()=>{});
+  let target=await inspectDock();console.log('DOCK DRAWER AFTER',JSON.stringify(target));
+  expect(await dock.isVisible()&&target.active==='Build'&&target.rect.height>=44&&target.rect.width>=44&&!target.disabled,'dock build tap target missing or not usable: '+JSON.stringify(target));
   expect((await page.locator('.hmDockBuild').innerText()).includes('250 G'),'dock costs not shown');
   await saveShot(page,'dock-build-ready-430.png',problems);await dock.tap();
   expect(await page.evaluate(f=>{let p=S.p[f.i];return S.gold===f.gold-250&&hmDockJob(p)?.left===1&&!hmDockBuilt(p)&&slots(p)===f.slot&&hmConstructionCount(p)===p.jobs.length+1&&moveCost(f.i,f.j,S.armies.find(a=>a.id===f.id))===2},f),'actual dock build order failed');
