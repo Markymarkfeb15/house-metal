@@ -4,6 +4,16 @@
 import fs from 'node:fs';import {createHash} from 'node:crypto';import path from 'node:path';import {fileURLToPath} from 'node:url';
 export const BONES=['Hips','Spine02','Spine01','Spine','neck','Head','LeftShoulder','LeftArm','LeftForeArm','LeftHand','RightShoulder','RightArm','RightForeArm','RightHand','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase','RightUpLeg','RightLeg','RightFoot','RightToeBase'];
 const LIMIT={bytes:2.5*1024*1024,riderBytes:4*1024*1024,triangles:90000,riderTriangles:140000,texture:1024};
+// House art ticket 17: what a lord holds after changing weapon. Says in plain words what is wrong with one file of assets/battle3d/models/arms.
+// `lord` is his own .glb and `hide` his list from arms.json.
+export const ARMS_LIMIT={bytes:150*1024,triangles:8000,big:12000,bigOnes:['lord-0-mark','lord-11-vorrak-ironskull','lord-10-granite','lord-14-ollo-stonejaw']};
+export function checkArms(file,lord,hide=[]){const bad=[],read=f=>{const b=fs.readFileSync(f);return JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)))},id=path.basename(file,'.glb'),j=read(file),nodes=j.nodes||[],bytes=fs.statSync(file).size;
+ if(bytes>ARMS_LIMIT.bytes)bad.push(Math.round(bytes/1024)+' KB (limit 150)');if(j.images?.length)bad.push('has picture textures');if(j.skins?.length||j.animations?.length)bad.push('has a skeleton or clips');
+ const roots=(j.scenes?.[j.scene??0]?.nodes||[]).map(i=>nodes[i]);if(!roots.length)bad.push('is empty');
+ for(const r of roots){if(!['RightHand','LeftHand','LeftForeArm'].includes(r.name))bad.push('has a loose node "'+r.name+'"');if(r.mesh!=null||!r.children?.length)bad.push(r.name+' has nothing under it');if(r.matrix||[...(r.translation||[]),...(r.rotation||[]).slice(0,3)].some(v=>Math.abs(v)>1e-6)||(r.scale||[]).some(v=>Math.abs(v-1)>1e-6))bad.push(r.name+' is moved, turned or scaled')}
+ let tri=0;for(const n of nodes)if(n.mesh!=null)for(const p of j.meshes[n.mesh].primitives)tri+=j.accessors[p.indices??p.attributes.POSITION].count/3;const most=ARMS_LIMIT.bigOnes.includes(id)?ARMS_LIMIT.big:ARMS_LIMIT.triangles;if(tri>most)bad.push(Math.round(tri)+' triangles (limit '+most+')');
+ if((j.materials||[]).some(m=>/^House/.test(m.name||'')))bad.push('has a House material');
+ const names=new Set(read(lord).nodes.map(n=>n.name));if(!hide.length&&!/granite|ollo-stonejaw/.test(id))bad.push('hides nothing of the first weapon in arms.json');for(const n of hide)if(!names.has(n))bad.push('hides "'+n+'", which his figure does not have');return bad}
 // Visual ticket 4: seven decorative castle/victory scenery models, all strict per-file ceilings.
 export const VICTORY_PROP_LIMITS=Object.freeze({
  'victory-standard':[9000,250000], 'captured-arms':[14000,350000],
