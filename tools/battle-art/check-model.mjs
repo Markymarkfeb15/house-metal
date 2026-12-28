@@ -125,7 +125,38 @@ const REFINED_VET=Object.freeze({
  maceman:{head:/helmet |^fitted rear mail neck curtain$/,headCount:2,neckCurtain:true,headMats:['HouseCrest',/polished.*steel/i,/gold.*trim/i],retained:'03cb295c638c436bd45bb8b03f4b994675b4a07c3bdd0f3964540821857b4bd4',gearCount:{NoGear:1,GearA:1,GearB:1},gear:{NoGear:['HouseStone',/polished.*steel/i,/gold.*trim/i],GearA:['HouseCrest',/polished.*steel/i,/gold.*trim/i],GearB:['HouseStone',/polished.*steel/i,/gold.*trim/i]}},
  mage:{head:/circlet /,headCount:1,extraHeads:{'0:2':[['circlet retained original wide hat','HouseHood']],'1:2':[['circlet retained original wide hat','Dark oiled belt and boot leather']],'2:2':[['circlet retained original wide hat','HouseHood']]},headMats:['HouseStone',/gold.*trim/i],retained:'d5280034ea0798c213579eebb6fecae85cfa6c4c5b29fd56641a0d155f4f8149',gearCount:{Vet:1,NoGear:1,GearA:1,GearB:1},gear:{Vet:[/gold.*trim/i],NoGear:[/gold.*trim/i,/bright pale crystal/i],GearA:[/gold.*trim/i,/bright storm blue crystal/i],GearB:['HouseStone',/gold.*trim/i,/bright pale crystal/i]}}
 });
+// Battle looks L4: the rider's second moves are animation-only additions. Restore the
+// exact pre-L4 model only after proving every original JSON field and compressed byte
+// is unchanged, so the existing Head/Gear/Vet budgets still check the same source.
+const CAVALRY_MOVE_BASE={bytes:1500216,bin:1100664,fallback:1428012,accessors:1218,views:931,
+ jsonHash:'7e25f9d30ec5388f011cf4d6585aefb2e35ef49ed38d46ef1e69860ab9e8d04a',
+ binHash:'c22ecdea349328cc613b263425de389600030f533121d380d07a4c0d47115b80'};
+export function checkCavalryMoves(j,bytes,bin){
+ const b=CAVALRY_MOVE_BASE,bad=[],hash=v=>createHash('sha256').update(v).digest('hex'),same=(a,c)=>JSON.stringify(a)===JSON.stringify(c),old=JSON.parse(JSON.stringify(j));
+ if(bytes<=b.bytes||bytes>b.bytes+150000)bad.push('second rider moves must add at most 150 KB');
+ if(!same(j.animations?.map(a=>a.name),['Idle','Walk','Attack','Hit','Death','Attack2','Death2']))bad.push('cavalry must retain originals and append Attack2 and Death2');
+ old.animations=old.animations?.slice(0,5);old.accessors=old.accessors?.slice(0,b.accessors);old.bufferViews=old.bufferViews?.slice(0,b.views);old.buffers[0].byteLength=b.bin;old.buffers[1].byteLength=b.fallback;
+ if(hash(JSON.stringify(old))!==b.jsonHash||bin.length<b.bin||hash(bin.subarray(0,b.bin))!==b.binHash)bad.push('second rider moves changed existing geometry, clips or compressed bytes');
+ const used=new Set();
+ for(const [first,second,changed,hips] of [['Attack','Attack2',['Spine02','Head','RightArm','RightForeArm','RightHand'],false],['Death','Death2',['Hips','Spine02'],true]]){
+  let a=j.animations?.find(x=>x.name===first),c=j.animations?.find(x=>x.name===second);if(!a||!c)continue;
+  if(c.channels.length!==a.channels.length+(hips?1:0)||c.samplers.length!==a.samplers.length+(hips?1:0))bad.push(second+' changes the track layout');
+  for(let i=0;i<c.channels.length;i++){let ch=c.channels[i],target=ch.target,node=j.nodes[target.node]?.name,sampler=c.samplers[ch.sampler],p=a.channels[i],src=p&&a.samplers[p.sampler],input=j.accessors[sampler?.input],out=j.accessors[sampler?.output],view=j.bufferViews[out?.bufferView],ext=view?.extensions?.EXT_meshopt_compression,baseInput=j.accessors[a.samplers[0].input],allowed=target.path==='rotation'&&changed.includes(node)||hips&&target.path==='translation'&&node==='Hips';
+   if(p&&!same(ch,p)||!p&&!(hips&&target.path==='translation'&&node==='Hips'))bad.push(second+' has a changed channel: '+node);
+   if(!same(input?.min,baseInput?.min)||!same(input?.max,baseInput?.max)||input?.count!==baseInput?.count||sampler?.interpolation!=='LINEAR')bad.push(second+' has wrong duration/timing for '+node);
+   if(!allowed){if(!same(sampler,src))bad.push(second+' changed the old track for '+node);continue}
+   if(sampler?.output<b.accessors||!out||out.count!==input?.count||out.type!==(target.path==='rotation'?'VEC4':'VEC3')||out.componentType!==5126||out.bufferView<b.views||!ext||ext.buffer!==0||ext.byteOffset<b.bin||ext.byteOffset+ext.byteLength>bin.length||ext.mode!=='ATTRIBUTES'||ext.count!==out.count||ext.byteStride!==(target.path==='rotation'?16:12))bad.push(second+' invalid new compressed rider track: '+node);
+   used.add(sampler?.output);
+  }
+ }
+ if(j.accessors.length!==b.accessors+used.size||j.bufferViews.length!==b.views+used.size||used.size!==8)bad.push('only the eight new rider tracks may be appended');
+ return {bad,original:old};
+}
 export function checkTroopVet(j,name,bytes,tri,bin){
+ if(name==='cavalry'&&j.animations?.some(a=>a.name==='Attack2'||a.name==='Death2')){
+  const x=checkCavalryMoves(j,bytes,bin);if(x.bad.length)return {bad:x.bad,bytes,tri};
+  return checkTroopVet(x.original,name,CAVALRY_MOVE_BASE.bytes,tri,bin.subarray(0,CAVALRY_MOVE_BASE.bin));
+ }
  const refined=REFINED_VET[name],base=VET_BASE[name],nodes=j.nodes||[],added=nodes.filter(n=>(refined?/^(?:(?:Tier[012](?: Look[0123])?|(?:No)?Gear[AB]?) )?Vet(?: |$)/:/^(?:Tier[012] )?Vet(?: |$)/).test(n.name||''));
  if(!base)return {bad:[],bytes,tri};
  if(!added.length)return {bad:['named troop armor missing all Vet parts'],bytes,tri};
@@ -538,7 +569,7 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
    if(Math.max(...rgb)-Math.min(...rgb)>.25||Math.min(...rgb)<.25)bad.push('HouseCloth must be light neutral cloth');}
   if((j.nodes||[]).some(n=>n.mesh!=null&&(/^(?:Tier|Gear|NoGear|Weapon)/i.test(n.name||'')||/\b(?:sword|shield|helmet|armor|armour|dagger|spear|mace|warhammer|scabbard|breastplate|pauldron|gauntlet)\b/i.test(n.name||''))))bad.push('folk must not carry arms or wear armor');
  }
- if(group==='troops'){const vet=checkTroopVet(j,name,b.length,tri,bin);bad.push(...vet.bad,...checkTroopGear(j,name,vet.bytes,vet.tri),...checkTroopHeads(j,name,vet.bytes,vet.tri));}
+ if(group==='troops'){if(name==='cavalry'&&!['Attack2','Death2'].every(n=>clips.includes(n)))bad.push('cavalry needs Attack2 and Death2');const vet=checkTroopVet(j,name,b.length,tri,bin);bad.push(...vet.bad,...checkTroopGear(j,name,vet.bytes,vet.tri),...checkTroopHeads(j,name,vet.bytes,vet.tri));}
  if(group==='special')bad.push(...checkSpecialVet(j,name,b.length,tri,bin));
  if(captive){
   if(!(j.materials||[]).some(m=>/^HouseCloth/.test(m.name||'')))bad.push('the coat needs HouseCloth');
