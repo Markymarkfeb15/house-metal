@@ -2,17 +2,21 @@
 // Everything that stands throws its own shadow, down and to the right, away from the light the ground and the figures are painted in.
 // Trees, houses and towers put theirs into the kept picture of the ground, so they cost nothing while the view stands or slides.
 // A fighter's shadow is his own figure laid flat, painted once for each pose and kept.
-{const R={day:{len:.6,drop:.36,ink:'#141a22',a:.42},dusk:{len:1.15,drop:.3,ink:'#1c1426',a:.44},night:{len:.5,drop:.36,ink:'#04081c',a:.36},res:11,still:96,keep:900,small:.5,window:5.5};
+{const R={day:{len:.6,drop:.36,ink:'#141a22',a:.42},dusk:{len:1.15,drop:.3,ink:'#1c1426',a:.44},night:{len:.5,drop:.36,ink:'#04081c',a:.36},res:11,still:96,sheet:1024,small:.5,window:5.5};
  // Under rain, mist and snowfall the light comes from everywhere: there the soft round shadows stay.
  const sky=w=>w&&!w.weather?R[w.light||'day']||null:null;
- let poses=new Map(),n=0;const stills=new WeakMap();
+ let poses=new Map();const stills=new WeakMap();
+ // Every fighter's shadow lies on one sheet, a shelf at a time; when the sheet is full it starts afresh. One canvas of 4 MB, however long the battle.
+ const book={cv:null,x:0,y:0,h:0,max:0};
+ const shelf=q=>{const W=q.cv.width+1,H=q.cv.height+1,N=R.sheet;if(!book.cv){book.cv=document.createElement('canvas');book.cv.width=book.cv.height=N}const c=book.cv.getContext('2d');if(book.x+W>N){book.x=0;book.y+=book.h;book.h=0}if(book.y+H>N){c.clearRect(0,0,N,N);poses=new Map();book.x=book.y=book.h=0}const o={cv:book.cv,sx:book.x,sy:book.y,w:q.cv.width,h:q.cv.height,x:q.x,y:q.y};c.clearRect(o.sx,o.sy,o.w,o.h);c.drawImage(q.cv,o.sx,o.sy);book.x+=W;book.h=Math.max(book.h,H);return o};
+ let bench=null;
  // A shadow picture: paint(c) draws the thing with its foot at the origin; l, r, up and down say how far it reaches from there.
- const lay=(L,l,r,up,down,paint)=>{const x0=Math.ceil(l+down*L.len)+2,y0=Math.ceil(down*L.drop)+2,W=Math.ceil(x0+r+up*L.len)+2,H=Math.ceil(y0+up*L.drop)+2,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');if(!c)return null;c.setTransform(1,0,-L.len,-L.drop,x0,y0);paint(c);c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-in';c.fillStyle=L.ink;c.fillRect(0,0,W,H);return {cv,x:x0,y:y0}};
- const figure=(L,t,u,pos,clock)=>{const sheet=rt3dFor(t,u);if(!sheet)return null;const [move,k]=rt3dPose(t.rt,u,clock,0),{d,flip}=rt3dFacing(pos.face??u.face),at=rt3dAt(sheet,move,k,d);let m=poses.get(sheet);if(!m)poses.set(sheet,m=new Map());const key=at*2+(flip?1:0)+(L===R.day?0:L===R.dusk?.25:.5);let q=m.get(key);
-  if(!q){if(++n>R.keep){poses=new Map();poses.set(sheet,m=new Map());n=1}const f=sheet.j.frames[at],z=R.res*RT3D.scale*(sheet.id.startsWith('lord')?1:RT3D.troop)/sheet.j.ppm,a=f[4]*z,b=(f[2]-f[4])*z;q=lay(L,(flip?b:a)+2,(flip?a:b)+2,f[5]*z+3,Math.max(0,f[3]-f[5])*z,c=>{if(flip)c.scale(-1,1);rt3dPut(c,sheet,at,z,rt3dFigureLook(sheet,u),null)});if(!q)return null;m.set(key,q)}return q};
+ const lay=(L,l,r,up,down,paint,own=true)=>{const x0=Math.ceil(l+down*L.len)+2,y0=Math.ceil(down*L.drop)+2,W=Math.ceil(x0+r+up*L.len)+2,H=Math.ceil(y0+up*L.drop)+2,cv=own?document.createElement('canvas'):bench||(bench=document.createElement('canvas'));cv.width=W;cv.height=H;const c=cv.getContext('2d');if(!c)return null;c.setTransform(1,0,-L.len,-L.drop,x0,y0);paint(c);c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-in';c.fillStyle=L.ink;c.fillRect(0,0,W,H);return {cv,x:x0,y:y0}};
+ const figure=(L,t,u,pos,clock)=>{const sheet=rt3dFor(t,u);if(!sheet)return null;const [move,k]=rt3dPose(t.rt,u,clock,0),{d,flip}=rt3dFacing(pos.face??u.face),at=rt3dAt(sheet,move,k,d);const key=at*2+(flip?1:0)+(L===R.day?0:L===R.dusk?.25:.5);let q=poses.get(sheet)?.get(key);
+  if(!q){const f=sheet.j.frames[at],z=R.res*RT3D.scale*(sheet.id.startsWith('lord')?1:RT3D.troop)/sheet.j.ppm,a=f[4]*z,b=(f[2]-f[4])*z;q=lay(L,(flip?b:a)+2,(flip?a:b)+2,f[5]*z+3,Math.max(0,f[3]-f[5])*z,c=>{if(flip)c.scale(-1,1);rt3dPut(c,sheet,at,z,rt3dFigureLook(sheet,u),null)},false);if(!q)return null;q=shelf(q);let m=poses.get(sheet);if(!m)poses.set(sheet,m=new Map());m.set(key,q)}return q};
  // The shadow of a still picture, at one size for all: h is how tall it is in there.
  const still=(L,pic,flip=false)=>{let m=stills.get(pic);if(!m)stills.set(pic,m=new Map());const key=L.len+(flip?'f':'');let q=m.get(key);if(!q){const z=R.still/Math.max(1,pic.oy),a=pic.ox*z,b=(pic.w-pic.ox)*z;q=lay(L,flip?b:a,flip?a:b,R.still,0,c=>{if(flip)c.scale(-1,1);c.beginPath();c.rect(-999,-999,1998,999+Math.min(6,(pic.h-pic.oy)*z));c.clip();stillDraw(c,pic,0,0,z)});if(!q)return null;m.set(key,q)}return q};
- const put=(g,q,x,y,k,ky=k)=>g.drawImage(q.cv,x-q.x*k,y-q.y*ky,q.cv.width*k,q.cv.height*ky);
+ const put=(g,q,x,y,k,ky=k)=>q.w?g.drawImage(q.cv,q.sx,q.sy,q.w,q.h,x-q.x*k,y-q.y*ky,q.w*k,q.h*ky):g.drawImage(q.cv,x-q.x*k,y-q.y*ky,q.cv.width*k,q.cv.height*ky);
  // Which picture stands there and how tall, in metres.
  const stands=(w,o)=>{if(o.kind==='tree'||o.kind==='bush'||o.kind==='rock'){const a=rtTreeStill(o);return a&&{pic:a.pic,tall:a.k*a.pic.oy}}
   if(o.kind==='tower'){const pic=stillPic('field-siege','tower');return pic&&{pic,tall:8.6*.9,wide:o.r*2.35/pic.w}}

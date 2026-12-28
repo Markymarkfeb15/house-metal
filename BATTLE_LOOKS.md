@@ -23,13 +23,13 @@ The look stays Mark's words from the start: "I want it to look like how AOE figh
 | L1 | Fights you can read | Claude (built) | Nothing |
 | L2 | Land to the edge, castle wall and town included | Claude (built) | Nothing |
 | L3 | Models: the four siege engines in dark timber and iron | ChatGPT (done, PR 221) | Nothing |
-| L4 | Moves: a second swing, a second fall and a block for every fighting style | ChatGPT | Nothing |
+| L4 | Moves: a second swing, a second fall and a block for every fighting style | ChatGPT (done, PR 222) | Nothing |
 | L5 | Models: more houses for the town behind the wall | ChatGPT | Nothing |
 | L6 | Models: hedges, banks, ferns, reeds and broken gear for the field | ChatGPT | Nothing |
 | L7 | Putting L3 (done) and L5 into the sieges | Claude | L5 for the final pictures |
 | L8 | Sun and moonlight | Claude (built) | Nothing |
 | L9 | Hills, grass, trampled ground and what a fight leaves | Claude (built) | L6 for the final pictures |
-| L10 | The new moves in battle: baking the pictures, choosing between them | Claude | L4 |
+| L10 | The new moves in battle: baking the pictures, choosing between them | Claude | L4 (done), and the crash fix: half as many pictures again for each figure need the memory first |
 
 ## Rules for every ticket
 
