@@ -9070,6 +9070,23 @@ check('sharper dock art',async()=>{
  return summaries.join('; ')
 });
 
+// The pictures of the fighters have a limit in bytes, and a battle that is over gives its share back (figure-memory.js, 28 Dec 2026).
+check('figure pictures stay within their memory', async () => {
+  const {ctx,page,problems}=await openGame();
+  try{
+    const r=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},M=hmFigures.rules;await hm.newCampaign(0);globalThis.hmGridBattles=false;rtDuelStart=()=>{};battleSky=()=>({weather:'clear',light:'day'});const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c},mix=[0,1,2,3,5,0,2,4,6,3,1,0,5];
+      let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc)[0],B=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost);B.loc=target;B.attachedTo=null;A.mp=9;hm.fixtureRoster(A,roster(mix));hm.fixtureRoster(B,roster(mix));Object.assign(S.p[target],{owner:B.owner,castle:0,terrain:'plains'});S.p[target].b[0]=0;sel=A.loc;selectedArmy=A.id;startTactical(target);
+      let t=S.tactical;t.quest=null;t.seed=5;t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;t.rt.paused=true;renderTactical();await hm.wait(300);const w=t.rt;w.paused=false;for(let i=0;i<200&&rtOutcome(w)==null;i++)rtStep(w,t);w.paused=true;rtDrawFrame(t,1);const st=rtCamState(t);st.follow=false;globalThis.hmView?.set(false);let most=0,base=0;
+      // Close up, from one end of the fight to the other: every sheet is asked for, and the store never goes past its limit.
+      for(let k=0;k<90;k++){const us=w.units.filter(u=>rtFieldOn(u)),u=us[k%us.length];st.cam.s=40;st.cam.x=u.x;st.cam.y=u.y;rtClampCamera(w,st.cam);rtDrawFrame(t,1);await hm.wait(30);most=Math.max(most,hmFigures.total(rt3dNear));base=Math.max(base,hmFigures.total(rt3dSheets))}
+      q(most>10e6,'no close-up was ever loaded');q(most<=M.near*1.15,'close-ups took '+Math.round(most/1e6)+' MB');q(w.units.every(u=>u.kind==='engine'||u.state==='dead'||rt3dFor(t,u)),'a fighter lost his picture in the middle of the battle');
+      S.tactical=null;closeDialog('tactical');hmFigures.sweep();q(rt3dNear.size===0,'the close-ups stay after the battle: '+rt3dNear.size);q(rtTreeSprites.size===0,'the battle\'s trees stay after it');
+      // Afterwards on the map, sheets nobody looks at go once there are too many.
+      for(const s of rt3dSheets.values())s.used=-1e9;const keep=M.base;M.base=10e6;hmFigures.trim();M.base=keep;q(hmFigures.total(rt3dSheets)<=10e6,'unused sheets stay');return {bad,most:Math.round(most/1e6),base:Math.round(base/1e6)}});
+    expect(!problems.length,problems.join(' | '));expect(!r.bad.length,r.bad.join(' | '));return `close-ups at most ${r.most} MB, ordinary sheets ${r.base} MB, none of the close-ups left after the battle`;
+  }finally{await ctx.close()}
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
