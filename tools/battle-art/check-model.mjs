@@ -447,6 +447,19 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   if(clips.length!==Object.keys(durations).length||clips.some(a=>!Object.hasOwn(durations,a.name)||Math.abs(Math.max(...a.samplers.map(s=>j.accessors[s.input].max?.[0]||0))-durations[a.name])>.001))bad.push('battle looks engine original clip names and lengths must be retained');
   for(const im of j.images||[]){if(im.uri){bad.push('engine texture must be embedded');continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('engine texture exceeds '+LIMIT.texture+' px')}
  }
+ // Battle Looks L5: six new original static buildings and cart, distinct from campaign-town models.
+ if(group==='scenery'&&['town-house-1','town-house-2','town-house-3','town-smithy','town-chapel','town-cart'].includes(name)){
+  const cart=name==='town-cart',maxTri=cart?6000:14000,maxBytes=cart?150000:350000;
+  const nodes=j.nodes||[],meshes=j.meshes||[],materials=j.materials||[];
+  const tri=nodes.reduce((n,o)=>n+(o.mesh==null?0:meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  if(!tri||tri>maxTri)bad.push('town scenery triangles: '+tri+' (limit '+maxTri+')');
+  if(b.length>maxBytes)bad.push('town scenery bytes: '+b.length+' (limit '+maxBytes+')');
+  if(j.skins?.length||j.animations?.length)bad.push('town scenery must be static, no skeleton or clips');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('town scenery must use Meshopt');
+  if(!cart&&!nodes.some(n=>n.mesh!=null&&meshes[n.mesh].primitives.some(p=>/^Roof/.test(materials[p.material]?.name||''))))bad.push('town building needs visible Roof material for snow');
+  if((j.images||[]).length)bad.push('original town art should use geometry/materials, not picture textures');
+  return bad;
+ }
  if(group==='scenery'&&['ladder','ladder-carried','siege-tower','siege-tower-broken','wall-walk','wall-walk-stair'].includes(name)){
   const ladder=name.startsWith('ladder'),tower=name.startsWith('siege-tower'),animated=name==='siege-tower';
   if(j.skins?.length)bad.push('siege scenery must have no skeleton');
