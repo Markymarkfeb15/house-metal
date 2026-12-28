@@ -8965,12 +8965,14 @@ check('sharper dock art',async()=>{
      const q=sites[0];forgetModels(campaignModels,'harbor:dock:');mapZoom=6;window.hmNewDockPainter(q);let k=[...campaignModels.keys()].find(k=>k.startsWith('harbor:dock:')),stamp=campaignModels.get(k);window.hmNewDockPainter(q);
      if(!k||stamp!==campaignModels.get(k))throw Error('dock stamp was not reused');
     }finally{ctx=oldCtx;mapZoom=oldZoom;closeViewActive=oldClose;forgetModels(campaignModels,'harbor:dock:')}
+    const aground=[...hmDockBerths.values()].filter(b=>b.dry>0).length;
     const representative=sites.filter(q=>!q.close&&q.span>25).sort((a,b)=>b.span-a.span)[0]||sites[0];
     const south=sites.reduce((a,b)=>a.y>b.y?a:b),north=sites.reduce((a,b)=>a.y<b.y?a:b);
-    return {count:sites.length,same:snap===JSON.stringify(S),out,representative,south,north}
+    return {aground,count:sites.length,same:snap===JSON.stringify(S),out,representative,south,north}
    },prior);
    console.log('SHARP DOCK SITES',JSON.stringify({width,count:setup.count,climates:[...new Set(setup.out.map(q=>q.climate))],north:setup.north.i,south:setup.south.i,range:[Math.min(...setup.out.map(q=>q.now/q.old)),Math.max(...setup.out.map(q=>q.now/q.old))]}));
    expect(setup.count===34&&setup.same,'actual natural-map dock sites/state changed: '+setup.count);
+   expect(setup.aground===0,'a moored ship lies on land at '+setup.aground+' docks');
    expect(setup.out.every(z=>z.old>100&&z.now>100&&z.dot>.99),'empty or misdirected jetty: '+JSON.stringify(setup.out.filter(z=>z.now<=100||z.dot<=.99)));
    for(const z of [6,12]){let growth=setup.out.filter(q=>q.z===z).map(q=>q.now/q.old).sort((a,b)=>a-b);expect(growth[Math.floor(growth.length/2)]>1.25,'dock silhouettes did not grow substantially at '+z+'x');}
    const shot=async(before,z,at,where)=>{

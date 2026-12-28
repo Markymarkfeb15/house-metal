@@ -64,60 +64,62 @@ function hmDockSites(){
  }
  return sites
 }
+// Where the ship can lie: on the side of the jetty with open water, and further out where the shore bends round it.
+const hmDockBerths=new Map();
+function hmDockBerth(q,angle,first){
+ let key=[q.x,q.y,angle,q.close].join(':');if(hmDockBerths.has(key))return hmDockBerths.get(key);
+ let cs=Math.cos(angle),sn=Math.sin(angle),z=Math.min(.55,q.span/65),out=q.close?2:0,best=null;
+ for(let far of [0,9,17])for(let side of [first,-first]){
+  let dry=0;for(let [x,y] of [[-5,4],[5,4],[-5,16],[5,16],[0,29]]){let u=(side*17+x)*cs-(y+far)*sn,v=(side*17+x)*sn+(y+far)*cs,X=q.x+q.dx*out+(u+v*.34)*z,Y=q.y+q.dy*out+v*.56*z;if(geom.polys.some(poly=>pointInPoly(X,Y,poly)))dry++}
+  if(!best||dry<best.dry)best={side,far,dry};
+ }
+ hmDockBerths.set(key,best);return best
+}
 function hmDrawDockWharf(q){
- let p=S.p[q.i],art=realmArt[islandArtHouse(p.owner)]||realmArt[10],z=Math.min(.38,2.05/mapZoom,Math.max(.09,q.span/52))*(1+.5*Math.min(1,Math.max(0,(mapZoom-2)/4))),a=Math.atan2(q.dy/.56,q.dx-q.dy*.34/.56)-Math.PI/2,angle=Math.round(a*16)/16,variant=q.i%3,roof=art.roof,stone=art.stone,trim=art.trim,wood='#9d794e',dark='#554638',side=variant===2?-1:1;
+ let p=S.p[q.i],art=realmArt[islandArtHouse(p.owner)]||realmArt[10],z=Math.min(.38,2.05/mapZoom,Math.max(.09,q.span/52))*(1+.5*Math.min(1,Math.max(0,(mapZoom-2)/4))),a=Math.atan2(q.dy/.56,q.dx-q.dy*.34/.56)-Math.PI/2,angle=Math.round(a*16)/16,variant=q.i%3,roof=art.roof,stone=art.stone,trim=art.trim,wood='#9d794e',dark='#554638',{side,far}=hmDockBerth(q,angle,variant===2?-1:1);
  // The projected waterward axis is aligned with the actual first segment of the sea lane.
  // Short channels retain clearance between opposite berths; no change to the authored sites or taps.
  z=Math.min(z,q.span/65);
  ctx.save();ctx.translate(q.x+q.dx*(q.close?2:0),q.y+q.dy*(q.close?2:0));ctx.scale(z,z);
- cachedModel(ctx,'harbor:dock:'+p.owner+':'+variant+':'+q.close+':'+angle,126,126,63,63,g=>{
+ cachedModel(ctx,'harbor:dock:'+p.owner+':'+variant+':'+q.close+':'+angle+':'+side+':'+far,126,126,63,63,g=>{
    const cs=Math.cos(angle),sn=Math.sin(angle),project=(x,y)=>{let u=x*cs-y*sn,v=x*sn+y*cs;return [u+v*.34,v*.56]};
    // Soft shore contact, separate from the cold blue waterline beneath the piles.
    g.save();g.translate(...project(0,-4));modelShadow(g,q.close?9:15,5);g.restore();
-   for(let y of [5,15,25])for(let x of [-4.5,4.5]){
+   let berth=variant===1?24:20,end=berth/2-1,X=side*17,piles=[[-4.5,5],[4.5,5],[-4.5,15],[4.5,15],[-end,26],[end,26]];
+   for(let [x,y] of piles){
     g.save();g.translate(...project(x,y));g.scale(1,.52);g.beginPath();g.ellipse(0,0,2.8,2.8,0,0,Math.PI*2);g.fillStyle='#204a53a8';g.fill();g.strokeStyle='#a4ccc2b8';g.lineWidth=.8;g.stroke();g.restore();
    }
+   // The moored ship sits in its own dark water with a pale edge, a clear gap away from the jetty.
+   g.beginPath();[[-3,5],[0,3],[3,5],[4.6,11],[4.6,20],[0,29],[-4.6,20],[-4.6,11]].forEach(([x,y],k)=>g[k?'lineTo':'moveTo'](...project(X+x,y+far)));g.closePath();g.fillStyle='#1d454e9c';g.fill();g.strokeStyle='#a4ccc270';g.lineWidth=.6;g.stroke();
    campaignSolid(g,({box,face,cone})=>{
     const two=(f,c)=>{face(f,c);face(f.slice().reverse(),c)};
     // A massive stone landing and broad, individually visible timber deck boards.
-    box(0,-2,-2,14,8,4,stone);
-    for(let y of [5,15,25])for(let x of [-4.5,4.5]){
-     box(x,y,-5,2.5,2.5,10,dark);box(x,y,5,2.9,2.9,.8,'#c7ab77');
-    }
-    box(0,13,1,11,28,2,dark);
-    for(let y of [1,5,9,13,17,21,25])box(0,y,3,11.8,3.7,.8,y%8===1?'#c3a16b':wood);
-    let berth=variant===1?24:20;
-    box(0,26,1,berth,7,2,dark);
-    for(let x=-berth/2+2;x<berth/2;x+=4)box(x,26,3,3.7,7.4,.8,'#b09261');
-    for(let x of [-berth/2+1,berth/2-1]){box(x,26,-5,2.5,2.5,11,dark);box(x,26,6,2.9,2.9,1,'#c7ab77')}
-    // Open triangular crane, raised horizontal jib, cable and hook clear of the deck.
-    let cx=-side*4.2;
-    box(cx,17,2,2.2,2.2,15,dark);
-    box(cx+side*5,17,16,13,2,2,wood);
-    two([[cx,16,7],[cx,16,12],[cx+side*5,16,17],[cx+side*7,16,17]],'#b08a54');
-    box(cx+side*10,17,8,.65,.65,9,'#392f29');
-    box(cx+side*10,17,7,1.9,1.5,1.4,'#544d40');
-    box(-side*3,8,4,3.6,3,3,'#b49b6a');
-    box(side*3,25,4,3.6,3.3,2.5,'#a88858');
-    // A proper small clinker-built vessel: narrow keel, flared sides and pointed bow.
-    let X=side*12.5,outline=[[-2,7],[2,7],[3.5,11],[3.5,20],[0,27],[-3.5,20],[-3.5,11]];
-    let rim=outline.map(([x,y])=>[X+x,y,3]),keel=outline.map(([x,y])=>[X+x*.54,16+(y-16)*.85,-2]);
+    box(0,-2,-1,14,8,4,stone);
+    // Piles stop at the water, where their rings are; the deck's beams go board by board, so none hides a board.
+    for(let [x,y] of piles){box(x,y,0,2.4,2.4,5,dark);box(x,y,5,2.9,2.9,.8,'#c7ab77')}
+    for(let y of [1,5,9,13,17,21]){box(0,y,1.4,10.6,3.9,1.6,dark);box(0,y,3,11.8,3.6,.8,y%8===1?'#c3a16b':wood)}
+    for(let x=-berth/2+2;x<berth/2;x+=4){box(x,26,1.4,3.9,6.2,1.6,dark);box(x,26,3,3.6,7.2,.8,(x+berth/2)%8===2?'#c3a16b':'#b09261')}
+    // The crane stands on the far end, on the other side from the ship, and swings out over the sea.
+    let cx=-side*5.5;
+    box(cx,26,3.8,2,2,14,dark);
+    box(cx-side*4,26,17,12,1.8,1.8,wood);
+    two([[cx,26,10],[cx,26,12.4],[cx-side*5.4,26,17],[cx-side*7.4,26,17]],'#b08a54');
+    box(cx-side*9,26,10,.6,.6,7,'#392f29');box(cx-side*9,26,7.4,2.9,2.6,2.6,'#c9a873');
+    box(side*3.4,8,3.8,3.6,3.2,3,'#c9ad78');box(side*3.2,24.5,3.8,3.4,3,2.6,'#a88858');
+    // A small trading ship: dark flared hull, pale rail, one square sail and a foresail, so it reads as a ship from every side.
+    let Y=16+far,outline=[[-2.2,6],[2.2,6],[3.8,11],[3.6,19],[0,28],[-3.6,19],[-3.8,11]];
+    let rim=outline.map(([x,y])=>[X+x,y+far,4]),keel=outline.map(([x,y])=>[X+x*.62,16.5+far+(y-16.5)*.86,0]);
     for(let k=0;k<rim.length;k++){
-     let n=(k+1)%rim.length;face([keel[k],keel[n],rim[n],rim[k]],'#68482f');
-     let u=rim[k],v=rim[n];two([u,v,[v[0],v[1],4.1],[u[0],u[1],4.1]],'#b28f5a');
+     let n=(k+1)%rim.length,u=rim[k],v=rim[n];face([keel[k],keel[n],v,u],'#5a3a28');
+     two([u,v,[v[0],v[1],5],[u[0],u[1],5]],'#dcc48e');
     }
-    face(rim.map(([x,y])=>[x,y,2.8]),'#a68a60');
-    box(X,11.5,3,5.4,1.5,1.3,'#d0b080');box(X,21,3,4.4,1.5,1.3,'#d0b080');
-    box(X,16,3,.95,.95,15,'#70543b');
-    box(X,16,16,9,1,1,'#856647');
-    // Furled cream canvas still has the unmistakable silhouette of a sailing ship.
-    box(X,16,14.4,8.1,1.65,1.5,'#e1d6b6');
-    // A partly gathered square sail leaves the hull and deck visible from the front or side.
-    two([[X-4,16,15.4],[X+4,16,15.4],[X+2.6,16.8,10.2],[X-1.4,16.9,10.9]],'#d7c7a2');
-    two([[X-1.4,16.9,10.9],[X+2.6,16.8,10.2],[X+1.3,17,8.8],[X-.8,17,9.5]],'#baad8b');
-    two([[X-side*3.4,10,3],[side*4.5,5,4.9],[side*4.5,5,5.6],[X-side*3.4,10,3.7]],'#8b7452');
-    two([[X,16,18],[X+side*4,16,17],[X+side*2,16,15.5],[X,16,16]],colors[p.owner]||roof);
-    two([[X,16,17],[X+side*1.2,11,3],[X+side*1.5,11,3],[X+.25,16,17]],'#77654b');
+    face(rim.map(([x,y])=>[x,y,4]),'#94724a');
+    box(X,Y,4,1,1,18,'#6b4c33');box(X,Y,19,10.6,.9,.9,'#7d5c3f');
+    two([[X-5,Y+0.4,19],[X+5,Y+0.4,19],[X+4.3,Y+1.6,13.6],[X+3.7,Y+1,9],[X-3.7,Y+1,9],[X-4.3,Y+1.6,13.6]],'#f1e8cf');
+    two([[X,Y+1,18.6],[X,Y+11,6],[X,Y+2.2,8]],'#e2d6b6');
+    two([[X,Y,25.4],[X+side*6.6,Y,23.9],[X,Y,21.8]],colors[p.owner]||roof);box(X,Y,21,.55,.55,4.8,'#6b4c33');
+    // The mooring rope, from the ship to the end of the jetty.
+    two([[X-side*3.2,Y+4,4.6],[side*end,26,5.6],[side*end,26,6.1],[X-side*3.2,Y+4,5.1]],'#cbb88c');
     // A roofed storehouse on land only; the adjacent scenic harbor already has its own buildings.
     if(!q.close){
      let X=0,Y=-8,W=7,D=6,H=9,R=15;
