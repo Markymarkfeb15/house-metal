@@ -9,13 +9,23 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: WAITING
+## Status: READY
 
-No open job right now.
+One open job: **the sharper dock**, just below.
 
-**v0.132.0 is in main** (Dec 27, 10:34 PM CT, on Mark's word). It holds everything PR 210 has, and PRs 201, 203 and 205. Next into main, also on Mark's word and one at a time: the farms, the caravans, then the new faces (Claude's branch `portraits`, with PRs 204, 206 and the repainted 207).
+**v0.135.0 is in main** (Dec 28), all on Mark's word. Your work in it: the lords in front (PR 212), the 12 outlaw captains (PR 213), the paid troop transfers (PR 214, with every starting troop left free to move) and the rival officers' figures with the crown on the right leader (PR 215), all as v0.134.0; the new faces (PRs 204, 206 and 207) as v0.133.2. Farms, caravans and the natural map are in too. Nothing of PRs 209 and 211 is missing any more, so they can be closed.
 
-**PRs 209 and 211** were built before that. What only they have is your lord-front and card-first change and the paid transfer fix. Please bring those two as small pull requests made from today's main, without the faces, so nothing goes in twice.
+**v0.136.0 is in main** (Dec 28), on Mark's word: "All three". It holds your docks (PR 217, bigger button included), your marker on the royal menu (PR 218) and Claude's fix for a settlement that jumped back to its Land tab. That jump is what failed your docks check..
+
+### READY: the sharper dock
+
+The docks work well, but up close (map at 600% to 1200%) the wharf reads as a small pile of blocks. Make it look like a real little harbor.
+
+- **Do:** redraw the model in `hmDrawDockWharf` in `assets/campaign3d/docks.js`. From a phone at arm's length it should read at once as a dock: a planked jetty reaching out over the water, pilings standing in it, a crane, a moored boat with a proper hull and mast, a small roofed harbor house on land, and the owner's color on a pennant. Fewer, larger, cleaner shapes beat many tiny ones. Make it about 50% larger on the map than now at 600% and above, and let it sit on the shore with a soft shadow on the land and a waterline around the pilings.
+- **Keep:** where docks stand (`hmDockSites`), every rule and price, the lanes, the tap target, the text, and `cachedModel` so it is drawn once and reused. Its cache key must still hold owner, variant, `close` and angle. If a neighbor already has a decorative harbor (`q.close`), still leave out the harbor house.
+- **Check:** all angles (the jetty must always point out to sea), the 34 dock spots on the natural map, snow and gold regions, and that the check "dock network" passes. Put before and after pictures at 600% and 1200% in the pull request, at 430 and 390 wide.
+- **Size:** `index.html` must not grow; it is close to its limit.
+- **Pull request:** a draft from today's main, branch `sharper-dock`, into main. Don't merge it, and don't change the version number. Then comment on pull request 59: "Sharper dock is ready: PR N".
 
 ### Lords' second weapons
 

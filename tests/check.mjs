@@ -90,6 +90,24 @@ const checks = [];
 const check = (name, fn) => checks.push({ name, fn });
 function expect(cond, msg) { if (!cond) throw new Error(msg); }
 
+// A tip or a lesson of Master Orrin never takes a settlement's tab away from the player, with the advisor on or off.
+check('settlement tab stays put', async()=>{
+ const out=[];
+ for(const on of [true,false]){const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on,skipped:true})},{mobile:true,classic:false});
+  try{
+   const active=()=>page.evaluate(()=>document.querySelector('.settlementTabs button[aria-selected="true"]').textContent),found=await page.evaluate(async()=>{await hm.newCampaign(0);document.querySelectorAll('dialog[open]').forEach(d=>d.close());let i=specialtyProvinces().find(i=>own(S.p[i])&&specialtyStatus(i).works);castleOverview(i);return i!==undefined});
+   expect(found,'no working specialty of the player\'s own');await page.waitForTimeout(1200);
+   expect(await active()==='Build','advisor '+on+': the settlement opened on '+await active());
+   if(on)expect(await page.locator('#advisorFeatureDrawer:not([hidden])').innerText().then(t=>t.includes('Province specialties')),'the tip about specialties is not up');
+   for(const part of ['Recruit','Defend','Build']){await page.locator('[data-settlement-tab="'+part+'"]').tap();await page.waitForTimeout(1200);expect(await active()===part,'advisor '+on+': '+part+' turned into '+await active())}
+   if(on){await page.getByRole('button',{name:'Show badge',exact:true}).tap();await page.waitForTimeout(600);expect(await active()==='Land','Show badge did not open Land')}
+   // A lesson that points at another tab opens it at most once; afterwards it points at that tab's button.
+   if(on)expect(await page.evaluate(()=>{castleOverview(playerCapital());let b=document.querySelector('.recruitmentRoster button'),first=hmSettlementReveal(b)===b&&!b.closest('[hidden]');document.querySelector('[data-settlement-tab="Defend"]').click();let then=hmSettlementReveal(b);return first&&then===document.querySelector('[data-settlement-tab="Recruit"]')&&document.querySelector('.settlementTabs button[aria-selected="true"]').textContent==='Defend'}),'a lesson fights the player over the tab');
+   expect(!problems.length,problems.join(' | '));out.push('advisor '+(on?'on':'off'));
+  }finally{await ctx.close()}}
+ return out.join(', ')+': the tab stays where the player put it';
+});
+
 check('settlement parts', async()=>{
  const result=[];
  for(const mobile of [{width:430,height:873},{width:390,height:664}]){
@@ -8785,6 +8803,143 @@ check('officer recruitment portrait diversity', async()=>{
   const h=await page.evaluate(n=>{S.turn++;completeOfficers();let h=S.heroes[n];return h?{id:h.officerFaceId,src:officerArt(h,true)}:null},setup.first);
   expect(h&&h.id===q.id&&h.src===source,'graduation changed portrait');
   expect(!problems.length,problems.join(' | '));return '32 complete fitted busts with '+art.totalTint+' cloth-tinted pixels, 64 identity IDs and unchanged tactical gender mappings, commission and graduation preserve image';
+ }finally{await ctx.close()}
+});
+
+
+// Royal council decisions: actual mobile entry point, no unrelated news or state writes.
+check('royal council pending actions', async()=>{
+ const sizes=[{width:430,height:873},{width:390,height:664}],details=[];
+ for(const mobile of sizes){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile,classic:false});
+  try{
+   const crown=page.locator('#realmMenu'),badge=crown.locator('.royalActionBadge'),inbox=page.locator('.royalActionInbox');
+   const group=key=>page.locator('[data-royal-action="'+key+'"]');
+   const tap=async loc=>{/* a panel that has just opened may draw its rows once more */try{await loc.scrollIntoViewIfNeeded()}catch{await page.waitForTimeout(300);await loc.scrollIntoViewIfNeeded()}await loc.evaluate(el=>{if(el.closest('#campaignDrawer'))el.scrollIntoView({block:'center'})});let r=await loc.evaluate(el=>{let b=el.getBoundingClientRect();return {w:b.width,h:b.height,hit:el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)),newControl:el.id==='realmMenu'||el.classList.contains('royalActionRow')}});expect(r.w>0&&r.h>0&&r.hit&&(!r.newControl||r.w>=44&&r.h>=44),'unreachable council tap '+JSON.stringify(r));await loc.tap()};
+   const count=async n=>expect(n?await badge.textContent()===String(n):!(await badge.count()),'expected '+n+' council matters; '+await crown.innerText());
+   const reopen=async()=>{await page.evaluate(()=>{closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close())});await tap(crown);};
+   const shot=async n=>saveShot(page,'royal-actions-'+mobile.width+'-'+n+'.png',problems);
+   await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());render()});
+   await count(0);await tap(crown);expect(!(await inbox.count()),'empty campaign showed an inbox');await shot('quiet');
+   await page.evaluate(()=>{closePanel();S.gold=5000;S.heroes.Mark.statPoints=1;const cap=playerCapital();const g=governorCreate(territoryOf(cap),cap,0);if(!g)throw Error('fixture noble unavailable');S.research=[0];campaignDepth().council={type:'grain',turn:S.turn};render()});
+   await count(4);await shot('map');
+   const before=await page.evaluate(()=>JSON.stringify(S));
+   await tap(crown);expect(await inbox.isVisible(),'no council inbox');
+   expect((await page.locator('.royalActionRow').count())===4,'wrong category grouping');
+   expect(await page.evaluate(()=>JSON.stringify(S))===before,'opening council changed campaign');
+   expect(await page.evaluate(()=>{let raw=JSON.stringify(S);let groups=hmRoyalActions.pending();hmRoyalActions.refresh();return JSON.stringify(S)===raw&&Object.values(groups).reduce((n,a)=>n+a.length,0)===4}),'summary mutated campaign');
+   const compact=await page.evaluate(()=>{let d=document.querySelector('#campaignDrawer'),r=d.getBoundingClientRect(),box=document.querySelector('.royalActionInbox').getBoundingClientRect();return {width:d.scrollWidth,client:d.clientWidth,viewport:innerWidth,doc:document.documentElement.scrollWidth,top:box.top,bottom:box.bottom,h:innerHeight,rows:[...d.querySelectorAll('.royalActionRow')].map(b=>[b.getBoundingClientRect().width,b.getBoundingClientRect().height]),overflow:[...d.querySelectorAll('.royalActionInbox *, .royalTile')].filter(b=>{let q=b.getBoundingClientRect();return q.width>0&&q.right>r.right+1}).length,tiles:[...d.querySelectorAll('.royalTile[data-action-count]')].map(b=>b.querySelector('strong').textContent)}});
+   expect(compact.width<=compact.client+1&&compact.doc<=compact.viewport+1&&!compact.overflow,'horizontal overflow '+JSON.stringify(compact));
+   expect(compact.rows.every(([w,h])=>w>=44&&h>=44)&&compact.bottom<=compact.h,'action group below fold or under 44px '+JSON.stringify(compact));
+   expect(compact.tiles.sort().join()==='Command,Governors,Heroes & family,Research','wrong tile badges '+JSON.stringify(compact.tiles));await shot('inbox');
+   await tap(group('Command'));expect(await page.locator('#warCouncil').evaluate(e=>e.open),'council action did not open actual decision');await tap(page.locator('#warCouncil .warActions button').last());await count(3);
+   await reopen();await tap(group('Governors'));expect(await page.locator('#panel .royalActionPanelNote').isVisible(),'governor panel lacks action summary');
+   await tap(page.locator('.governorCard .governorActions button').first());await tap(page.locator('.governorDestination').first());await tap(page.locator('.governorDestination').first());await count(2);
+   expect(await page.evaluate(()=>governorRecords().some(g=>g.owner===0&&g.status==='appointed')),'actual appointment failed');
+   await reopen();await tap(group('Heroes'));expect(await page.locator('#panel .royalActionPanelNote').innerText().then(t=>t.includes('Mark')),'hero action detail absent');
+   await tap(page.locator('#hero-Mark button[onclick="assignStatPoint(\'Mark\',0)"]'));await count(1);
+   await reopen();await tap(group('Research'));expect(await page.locator('#panel .royalActionPanelNote').isVisible(),'research action did not route');await tap(page.locator('.researchTech button:not([disabled])').first());await count(0);
+   // Real candidate with no academy must stay quiet; the same candidate becomes actionable once
+   // the existing rules allow a commission. Consuming it clears the badge automatically.
+   await page.evaluate(()=>{closePanel();let i=playerCapital();S.p[i].b[3]=1;officerCandidate('Local militia commander',i,'test-royal-action-candidate','sword');render()});
+   await count(0);
+   await page.evaluate(()=>{let i=playerCapital();S.p[i].b[3]=3;render()});await count(1);
+   await reopen();await tap(group('Officers'));await tap(page.locator('.officerCandidateRow button').first());await count(0);
+   expect(await page.evaluate(()=>S.officerQueue.length===1),'actual commission not queued');
+   // Prisoners already put to work are not repeatedly marked pending.
+   await page.evaluate(()=>{closePanel();let i=playerCapital(),q=captureTroop(0,1,{type:0,hp:40,maxHp:110,xp:0},i);if(!q)throw Error('fixture prisoner unavailable');render()});await count(1);
+   await reopen();await tap(group('Prisoners'));await tap(page.locator('.prisonCard button').filter({hasText:'Put to work'}).first());await count(0);
+   // Reopening or saving/reloading never dismisses a real pending decision.
+   await page.evaluate(()=>{closePanel();S.heroes.Mark.statPoints=2;render();save()});await count(1);
+   await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));await page.evaluate(HELPERS);await page.evaluate(()=>{clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());render()});await count(1);
+   await reopen();await tap(group('Heroes'));await tap(page.locator('#hero-Mark button[onclick="assignStatPoint(\'Mark\',0)"]'));await count(1);await tap(page.locator('#hero-Mark button[onclick="assignStatPoint(\'Mark\',0)"]'));await count(0);await reopen();expect(!(await inbox.count()),'cleared matters remain in inbox');await shot('resolved');
+   expect(!problems.length,problems.join(' | '));details.push(mobile.width+'×'+mobile.height+' · '+JSON.stringify(compact));
+  }finally{await ctx.close()}
+ }
+ return details.join(' | ');
+});
+
+// Buildable docks affect only already-established friendly sea lanes and visibly develop the actual map.
+check('dock network',async()=>{
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile:{width:430,height:873},classic:false});
+ try{
+  const f=await page.evaluate(async()=>{
+   await hm.newCampaign(ASHBORNE);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+   let all=seaLinks.map(([i,j])=>{let l=seaLane(i,j);return {i,j,span:Math.hypot(l[0].x-l.at(-1).x,l[0].y-l.at(-1).y),mine:S.p[i].owner===0&&S.p[j].owner===0}}),pair=all.filter(q=>q.mine&&q.span>12).sort((a,b)=>a.span-b.span)[0]||all.filter(q=>q.mine)[0];
+   if(!pair)throw Error('Ashborne starts without friendly sea lane');
+   let {i,j}=pair;S.fleets=[];S.gold=5000;let a=S.armies.find(a=>a.owner===0&&forceWeight(a)>=10&&!a.aiOfficer);if(!a)throw Error('No friendly army');
+   // Fixture only positions an existing real army at the port; all construction and marching use actual public controls.
+   let id=a.id;a.loc=i;a.mapPos=null;a.mp=2;a.supply=100;a.morale=100;a.camp=null;
+   S.armies=S.armies.filter(v=>v.owner===0||v.loc!==j&&v.loc!==i);S.p[i].occupiedUntil=S.p[j].occupiedUntil=0;S.sieges=[];S.defenseQueue=[];
+   let neighborsBefore=JSON.stringify(geom.adj),lanesBefore=JSON.stringify(seaLinks),names=[S.p[i].name,S.p[j].name];
+   const base=[moveCost(i,j,a),moveCost(j,i,a)];if(base.join()!=='2,2')throw Error('ordinary shipping cost '+base);
+   castleOverview(i);return {i,j,id,names,base,gold:S.gold,slot:slots(S.p[i]),neighborsBefore,lanesBefore,all}
+  });console.log('DOCK PORTS',JSON.stringify(f.all));
+  // Use the public Build tab before checking the real control. This also guards against a hidden stale drawer.
+  const buildTab=page.locator('#campaignDrawer [data-settlement-tab="Build"]');
+  const inspectDock=()=>page.evaluate(()=>{let e=document.querySelector('.hmDockBuild .dockBuildAction'),r=e?.getBoundingClientRect(),section=e?.closest('[data-settlement-part]');return {sel,owner:S.p[sel]?.owner,port:militaryPort(sel),tab,active:document.querySelector('#campaignDrawer [aria-selected="true"]')?.textContent,drawer:!document.getElementById('campaignDrawer').hidden,hasRow:!!e,hidden:section?.hidden,rect:r&&{width:r.width,height:r.height,x:r.x,y:r.y},minHeight:e&&getComputedStyle(e).minHeight,disabled:e?.disabled,blockers:hmDockBlockers(S.p[sel])}});
+  console.log('DOCK DRAWER BEFORE',JSON.stringify(await inspectDock()));
+  expect(await page.evaluate(f=>sel===f.i&&own(S.p[sel])&&militaryPort(sel),f),'wrong settlement selected for dock');
+  await buildTab.tap();
+  let dock=page.locator('.hmDockBuild .dockBuildAction');await dock.waitFor({state:'visible',timeout:10000}).catch(()=>{});
+  let target=await inspectDock();console.log('DOCK DRAWER AFTER',JSON.stringify(target));
+  expect(await dock.isVisible()&&target.active==='Build'&&target.rect.height>=44&&target.rect.width>=44&&!target.disabled,'dock build tap target missing or not usable: '+JSON.stringify(target));
+  expect((await page.locator('.hmDockBuild').innerText()).includes('250 G'),'dock costs not shown');
+  await saveShot(page,'dock-build-ready-430.png',problems);await dock.tap();
+  expect(await page.evaluate(f=>{let p=S.p[f.i];return S.gold===f.gold-250&&hmDockJob(p)?.left===1&&!hmDockBuilt(p)&&slots(p)===f.slot&&hmConstructionCount(p)===p.jobs.length+1&&moveCost(f.i,f.j,S.armies.find(a=>a.id===f.id))===2},f),'actual dock build order failed');
+  expect(await dock.isDisabled(),'duplicate pending dock allowed');
+  expect(await page.evaluate(f=>JSON.parse(localStorage.getItem('metal-v1-house-'+S.playerHouse)).p[f.i].dockJob.left===1,f),'dock project did not persist');
+  await saveShot(page,'dock-build-queued-430.png',problems);
+  // Capacity shared with the existing construction queue, no artificial eighth building slot.
+  const cap=await page.evaluate(f=>{let p=S.p[f.i],jobs=p.jobs.slice(),out;try{while(p.jobs.length<capacity(p)-1)p.jobs.push({i:2,left:1});out=buildingUpgradeInfo(p,1).blockers.some(x=>x.includes('Construction queue full'))}finally{p.jobs=jobs}return out},f);expect(cap,'dock job does not occupy a construction project');
+  const end=async()=>{
+   await page.evaluate(()=>{closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.defenseQueue=[];});
+   let turn=await page.evaluate(()=>S.turn);for(let k=0;k<5&&await page.evaluate(t=>S.turn===t,turn);k++){
+    if(await page.locator('#warCouncil[open] .warActions button').count())await page.locator('#warCouncil[open] .warActions button').first().tap();
+    else if(await page.locator('#defensePrompt[open] button').count())await page.locator('#defensePrompt[open] button').filter({hasText:'Auto-resolve'}).tap();
+    else await page.locator('header>button').tap();
+   }
+   await page.waitForFunction(t=>S.turn===t+1,turn,{timeout:90000});await page.waitForFunction(()=>document.querySelector('#seasonReport')?.open,null,{timeout:45000});let report=await page.locator('#seasonReport').innerText();await page.locator('#seasonReport[open] form button').tap();return report
+  };
+  let first=await end();expect(first.includes(f.names[0]+': Dock completed.'),'season report omitted dock completion');
+  // Restore the fixture's province ownership in case an independent AI battle occurred during season advance.
+  const stage=await page.evaluate(f=>{
+   let a=S.armies.find(a=>a.id===f.id)||S.armies.find(a=>a.owner===0);S.p[f.i].owner=S.p[f.j].owner=0;S.p[f.i].occupiedUntil=S.p[f.j].occupiedUntil=0;S.fleets=[];S.sieges=[];S.defenseQueue=[];S.gold=Math.max(S.gold,5000);
+   let first=hmDockBuilt(S.p[f.i]),second=hmDockBuilt(S.p[f.j]),cost=[moveCost(f.i,f.j,a),moveCost(f.j,f.i,a)],kind=crossingKind(f.i,f.j);
+   a.loc=f.i;a.mapPos=null;a.mp=1;a.camp=null;a.supply=100;a.morale=100;S.armies=S.armies.filter(v=>v.owner===0||v.loc!==f.i&&v.loc!==f.j);let path=armyPath(a,f.j);castleOverview(f.j);return {first,second,cost,kind,path}
+  },f);expect(stage.first&&!stage.second&&stage.cost.join()==='1,1'&&stage.kind==='Dock crossing'&&stage.path?.[0]===f.j,'single dock did not halve friendly travel '+JSON.stringify(stage));
+  expect((await page.locator('.hmDockBuild').innerText()).includes('1 MP'),'active ferry cost missing at opposite port');
+  await page.locator('.hmDockBuild .dockBuildAction').tap();
+  let second=await end();expect(second.includes(f.names[1]+': Dock completed.'),'second dock not completed through season');
+  const result=await page.evaluate(f=>{
+   const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},A=S.p[f.i],B=S.p[f.j];A.owner=B.owner=0;A.occupiedUntil=B.occupiedUntil=0;S.sieges=[];S.fleets=[];S.defenseQueue=[];
+   let a=S.armies.find(a=>a.id===f.id)||S.armies.find(a=>a.owner===0&&forceWeight(a)>=10),id=a.id;a.loc=f.i;a.mapPos=null;a.mp=.5;a.supply=100;a.morale=100;a.camp=null;S.armies=S.armies.filter(v=>v.owner===0||v.loc!==f.i&&v.loc!==f.j);
+   q(hmDockBuilt(A)&&hmDockBuilt(B)&&!hmDockJob(A)&&!hmDockJob(B),'dock jobs failed to complete');q(moveCost(f.i,f.j,a)===.5&&moveCost(f.j,f.i,a)===.5&&crossingKind(f.i,f.j)==='Sea highway','two docks not at land highway cost');
+   const portA=A.owner,portB=B.owner,rival={...a,owner:1};
+   A.owner=B.owner=1;q(moveCost(f.i,f.j,rival)===.5&&moveCost(f.j,f.i,rival)===.5,'rivals cannot use same-owner docks');B.owner=2;q(moveCost(f.i,f.j,rival)===2,'hostile rival crossing discounted');A.owner=portA;B.owner=portB;
+   let h=1;S.relations[h]='War';S.pacts[h]=0;S.fleets=[{id:999,owner:h,port:f.j,ships:[0,0,1],patrol:true,mp:1}];q(moveCost(f.i,f.j,a)===99,'dock bypassed patrol');S.fleets.push({id:1000,owner:0,port:f.i,ships:[0,0,1],patrol:false,mp:1});q(moveCost(f.i,f.j,a)===.5,'friendly escort did not restore route');S.fleets=[];
+   B.owner=h;a.mp=2;q(moveCost(f.i,f.j,a)===2,'dock gave a discount to hostile invasion');B.owner=0;a.mp=.5;
+   let land=neighbors(f.i).find(k=>!seaCrossing(f.i,k));if(land!==undefined){let pre=moveCost(f.i,land,a);delete A.dock;q(pre===moveCost(f.i,land,a),'land road cost changed');A.dock=true}
+   let noport=S.p.find((p,i)=>p.owner===0&&!militaryPort(i));q(!noport||hmDockBlockers(noport).some(v=>v.includes('established sea lane')),'inland dock permitted');
+   let tmp={...A,dock:false,dockJob:{owner:1,left:1}};q(!hmDockJob(tmp),'lost province project remained active');let job=A.dockJob;A.dockJob={owner:1,left:1};hmDockCapture(f.i);q(!A.dockJob&&A.dock===true,'captured dock should keep completed facility but discard foreign project');if(job)A.dockJob=job;
+   q(JSON.stringify(geom.adj)===f.neighborsBefore&&JSON.stringify(seaLinks)===f.lanesBefore,'sea links or adjacency altered');q(!wagonEdge(f.i,f.j),'sea dock created a land wagon route');
+   q(armyPath(a,f.j)?.[0]===f.j,'0.5 MP army cannot reach opposite port');closePanel();sel=f.i;selectedArmy=a.id;march=true;let at=geom.centers[f.j];previewMarch(f.j,at.x,at.y);
+   return {bad,id,path:plannedMarch?.path,summary:document.querySelector('#routePrompt p').textContent}
+  },f);expect(!result.bad.length,result.bad.join(' | '));expect(result.path?.[0]===f.j&&result.summary.includes('0.5 movement points')&&result.summary.includes('Sea highway'),'real route prompt did not explain cost '+JSON.stringify(result));await saveShot(page,'dock-march-half-mp-430.png',problems);
+  await page.getByRole('button',{name:'Confirm march'}).tap();expect(await page.evaluate(({f,result})=>{let a=S.armies.find(a=>a.id===result.id);return a.loc===f.j&&a.mp===0}, {f,result}),'actual Confirm march did not spend exactly half a point');
+  await page.evaluate(()=>{marchAnimation=null;closePanel();selectedArmy=null;march=false;clearInterval(worldTimer);});
+  // Matched actual-native map view at 600%, before and after ONLY the dock visual state.
+  // Reduced motion context and the same zoom, camera, season, terrain and ownership. No invented art.
+  const camera=await page.evaluate(f=>{let l=seaLane(f.i,f.j),a=l[0],b=l.at(-1);return {x:(a.x+b.x)/2,y:(a.y+b.y)/2}},f);
+  const shot=async(on,z,at,file)=>{
+   await page.evaluate(async({f,on,z,at})=>{for(let i of [f.i,f.j]){if(on)S.p[i].dock=true;else delete S.p[i].dock}closePanel();sel=f.i;setZoom(z);scrollMapTo(at.x,at.y);draw();if(hmPaperOn()&&!await hmPaperSettle(60000))throw Error('native map did not settle');draw();}, {f,on,z,at});
+   await saveShot(page,file,problems)
+  };
+  await shot(false,6,camera,'dock-map-before-600.png');await shot(true,6,camera,'dock-map-after-600.png');
+  let at=await page.evaluate(f=>{let a=hmDockSites().find(q=>q.i===f.i);return {x:a.x,y:a.y}},f);await shot(false,12,at,'dock-map-before-1200.png');await shot(true,12,at,'dock-map-after-1200.png');
+  let paint=await page.evaluate(f=>{let save=JSON.stringify(S),points=hmDockSites(),cv=document.createElement('canvas');cv.width=cv.height=400;let old=ctx,g=cv.getContext('2d',{willReadFrequently:true});g.translate(200,200);g.scale(9,9);let q=points.find(q=>q.i===f.i);g.translate(-q.x,-q.y);ctx=g;try{hmDrawDockWharf(q)}finally{ctx=old}let pixels=g.getImageData(0,0,400,400).data;return {sites:points.length,pixels:pixels.filter((v,i)=>i%4===3&&v>30).length,same:save===JSON.stringify(S)}},f);
+  expect(paint.sites>=2&&paint.pixels>100&&paint.same,'native dock art missing or modified campaign state '+JSON.stringify(paint));expect(!problems.length,problems.join(' | '));
+  return f.names.join(' ↔ ')+': genuine mobile construction taps and season ends; 2 → 1 → 0.5 MP, exact march charge; rivals, capture, blockade, land roads and original links protected; '+paint.sites+' native wharf sites'
  }finally{await ctx.close()}
 });
 
