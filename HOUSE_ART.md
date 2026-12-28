@@ -243,6 +243,56 @@ Branch `art-16-outlaws`. The people who still have no model, in `assets/battle3d
 
 Done when: each passes `node tools/battle-art/check-model.mjs <file>`, and pictures show each beside one of your ordinary soldiers.
 
+## Ticket 17 (ChatGPT): every lord with his second weapon
+
+**Why:** since v0.131.0 a lord can change weapon in the middle of a battle. His figure still shows the first one. Your 24 lords stay exactly as they are; this ticket makes only what they hold.
+
+**Branch:** `art-17-second-weapons`, from `second-weapon-figures`. Pull request into `second-weapon-figures`, never into main.
+
+**What to make:** one small `.glb` for each of the 24 lords below, in `assets/battle3d/models/arms/`, and his line in `arms.json` there. No bodies, no skeletons, no clips. Claude's picture maker puts it into the hands of today's figure, so the face, armor, cloak and house colors can't change.
+
+1. The file holds only nodes named `RightHand`, `LeftHand` or `LeftForeArm`, without a parent, moved, turned or scaled by nothing. Everything under one of them is fixed to that bone of the lord, in that bone's own space, just like the weapon he has now. Start from the node of his present weapon in his own `.glb` (Mark's is `Mark_Axe_GripMounted` under `RightHand`): the same place, direction and size put the new grip into his closed fist.
+2. In `arms.json`, `hide` lists the names of the nodes in his own `.glb` that go away: every part of the first weapon, and his shield where the table says so. Hands stay. Where the first weapon and the hands are one mesh (look at Hannah, Nyra, Veyra, Alicia and Ashley), hide that mesh and put matching closed hands in your file, with names that start with `Gauntlet hand` (the picture maker then knows they are not part of the weapon).
+3. `style` in `arms.json` says how he fights and is filled in. Change it only if another one of `slash`, `chop` (both hands on a haft), `thrust`, `shoot`, `cast` and `punch` clearly looks better, and say so.
+4. The painted picture in the last column shows this lord with this weapon. Match its shape, metal and colors, and the look of the figure he is on: same materials, same amount of detail. Use fixed colors, no `House*` material. About 15 percent larger than life, light enough to read on dark ground.
+5. A long weapon ends within 1.6 m of the hand.
+6. A scythe or another weapon whose tip lies far off its haft gets `"haft"` in `arms.json`: the name of the haft's mesh, so he holds it by the haft and not along the blade (added by Claude for Nyra).
+
+**Limits:** at most 150 KB and 8,000 triangles a file (Mark, Vorrak, Granite and Ollo may use 12,000), Meshopt compressed, no picture textures. The finished battle picture of each lord has to stay under 700 KB, which these limits keep; Claude makes those pictures.
+
+| Lord | File | Second weapon | Goes on | Painted example |
+| --- | --- | --- | --- | --- |
+| Mark | `lord-0-mark.glb` | Greatsword: a long, broad greatsword, two hands on the hilt | RightHand | `assets/art/1b7d1eb1f865f6f8.webp` |
+| Hannah | `lord-0-hannah.glb` | Twin Daggers: a slim curved dagger in each hand | RightHand, LeftHand | `assets/art/c2216c3c163d3bd2.webp` |
+| Reuben | `lord-0-reuben.glb` | Soul Drain: no weapon: a ball of dark violet fire floating just above his open palm | LeftHand or RightHand | `assets/art/506fa13c6ec711b8.webp` |
+| Braxton | `lord-0-braxton.glb` | Flail: a short haft, a few chain links and a spiked ball; his shield is gone | RightHand | `assets/art/2766c202149f96a1.webp` |
+| Jeff | `lord-10-jeff.glb` | Morningstar: a spiked ball on a stout haft | RightHand | `assets/art/b4bc34e6a58a31bb.webp` |
+| Alicia | `lord-10-alicia.glb` | Rapier: a long thin blade with a swept hilt; no bow in her hand | RightHand | `assets/art/11b536f2f2e3dfde.webp` |
+| Granite | `lord-10-granite.glb` | Boulder Throw: a rough boulder, about as wide as his chest | RightHand | `assets/art/985931581d74f63d.webp` |
+| Tavian Stoneward | `lord-10-tavian-stoneward.glb` | Bardiche: a tall pole with a long curved axe blade | RightHand | `assets/art/bef2a6ae3ccadab4.webp` |
+| Tyler | `lord-11-tyler.glb` | Chainblade: a whip of linked blade pieces, hanging in a loose curve | RightHand | `assets/art/aeabbc0dc229e18f.webp` |
+| Vorrak Ironskull | `lord-11-vorrak-ironskull.glb` | Giant Cleaver: a huge butcher's cleaver on a long haft | RightHand | `assets/art/aa6c88b43e0b0519.webp` |
+| Nyra | `lord-11-nyra.glb` | Crimson Scythe: a tall dark scythe with a red blade | RightHand | `assets/art/0937cf2206232f13.webp` |
+| Garrick | `lord-11-garrick.glb` | Tower Shield: a tall curved shield from chin to shin with the sun on it, and a short plain sword | LeftForeArm, RightHand | `assets/art/77206314466ba8f4.webp` |
+| Kyle | `lord-12-kyle.glb` | Shortbow: a short recurved bow; no daggers | RightHand | `assets/art/3423cf81423f1537.webp` |
+| Fenrik Nightveil | `lord-12-fenrik-nightveil.glb` | Twin Daggers: a broad dagger in each hand | RightHand, LeftHand | `assets/art/c728fd1db217aea0.webp` |
+| Dorian Blackknife | `lord-12-dorian-blackknife.glb` | Dagger: one long dagger | RightHand | `assets/art/d4f2ddaa16d2fc83.webp` |
+| Veyra Sable | `lord-12-veyra-sable.glb` | Short Sword: a short straight sword; no bow in her hand | RightHand | `assets/art/c8a8d6aac86fc392.webp` |
+| Austin Lindsay | `lord-13-austin-lindsay.glb` | Sling: a leather sling with a stone in its pouch, about 60 cm long | RightHand | `assets/art/2c69c1bd3c1287c7.webp` |
+| Ashley Lindsay | `lord-13-ashley-lindsay.glb` | Dagger: one slim dagger; no crossbow in her hand | RightHand | `assets/art/fef4a40876aba424.webp` |
+| Mordren Hollow | `lord-13-mordren-hollow.glb` | Grave Staff: a gnarled staff with a cold blue light at the top | RightHand | `assets/art/ceb22980cad780ee.webp` |
+| Gerald Whitlock | `lord-13-gerald-whitlock.glb` | Halberd: a halberd: pole, axe blade, spike | RightHand | `assets/art/dbdc07721f3c9146.webp` |
+| Glenn Pearce | `lord-14-glenn-pearce.glb` | Greatsword: a plain, heavy greatsword | RightHand | `assets/art/cb0fb7363722cd6e.webp` |
+| Dale Pearce | `lord-14-dale-pearce.glb` | Shield: a large kite shield with his house's sign; no lance | LeftForeArm | `assets/art/2814fff045721d39.webp` |
+| Kai Pearce | `lord-14-kai-pearce.glb` | Shortsword: a short sword | RightHand | `assets/art/90b5228c1877a5f5.webp` |
+| Ollo Stonejaw | `lord-14-ollo-stonejaw.glb` | Boulder Throw: a rough boulder, wider than Granite's | RightHand | `assets/art/d4a99528039f3006.webp` |
+
+**Look at each one before you call it done:** `node tools/battle-art/look.mjs all /tmp/look lord-0-mark` shows him with both weapons, standing, walking, attacking, hit and falling (`npm install --no-save three@0.188.0 esbuild playwright` once). The weapon sits in the fist, nothing of the old one is left, nothing floats, and it doesn't go through his head or the ground when he stands.
+
+**Check:** `ONLY="battle figure sheets" npm run check` reads every file and says in plain words what is wrong.
+
+**Send with the pull request:** one picture for every six lords, today's figure beside the new one, from the `look.mjs` pictures. One pull request for all 24 is fine. If you'd like Claude to look early, open it after the first six: Mark, Hannah, Reuben, Alicia, Granite and Garrick. They cover every kind. Then comment on pull request 59, for example "Art ticket 17 is ready: PR 210".
+
 ## Merging
 
 Claude reviews each ChatGPT pull request against its ticket and merges it into `house-art` when the checks pass. `house-art` goes into main only on Mark's word.
