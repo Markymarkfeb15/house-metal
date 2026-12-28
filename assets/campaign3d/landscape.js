@@ -178,9 +178,10 @@ const HM_CRAG={seats:{
  Bluecross:{pic:'cliff-gate',w:992,h:1440,ox:31,oy:84,ppu:16,size:.95,gate:0,flag:[-6.4,10.2],top:[46,62,79],wide:[[46,17],[62,8.5],[99,4.25]],roof:{'cliff-gate-1':[225,592],'cliff-gate-1-snow':[225,592],'cliff-gate-2':[208,316],'cliff-gate-2-snow':[208,316],'cliff-gate-3':[209,106],'cliff-gate-3-snow':[211,106]}},
  Hearthwick:{pic:'cliff-hearthwick',w:838,h:1037,ox:29.5,oy:68,ppu:14.2,size:.82,gate:-11,flag:[-13.5,10],top:[47,51,62],wide:[[47,20],[99,18]],roof:{'cliff-hearthwick-1':[106,278],'cliff-hearthwick-1-snow':[106,278],'cliff-hearthwick-2':[106,161],'cliff-hearthwick-2-snow':[106,179],'cliff-hearthwick-3':[106,57],'cliff-hearthwick-3-snow':[106,57]}},
  Marrowkeep:{pic:'cliff-marrowkeep',w:838,h:1136,ox:29.5,oy:75,ppu:14.2,size:.86,gate:0,flag:[-2.5,10],top:[30,49,72],wide:[[50,18],[60,10],[99,6]],roof:{'cliff-marrowkeep-1':[180,628],'cliff-marrowkeep-1-snow':[180,628],'cliff-marrowkeep-2':[169,370],'cliff-marrowkeep-2-snow':[169,370],'cliff-marrowkeep-3':[169,37],'cliff-marrowkeep-3-snow':[169,37]}},
- Pearlstrand:{pic:'cliff-pearlstrand',w:832,h:1198,ox:29.5,oy:80,ppu:14.1,size:.84,gate:0,flag:[-2.5,10],top:[57,69,78],wide:[[34,18],[48,12],[99,5]],roof:{'cliff-pearlstrand-1-snow':[204,494],'cliff-pearlstrand-2-snow':[96,158],'cliff-pearlstrand-3-snow':[96,27]}}},pics:{}};
+ Pearlstrand:{snow:true,pic:'cliff-pearlstrand',w:832,h:1198,ox:29.5,oy:80,ppu:14.1,size:.84,gate:0,flag:[-2.5,10],top:[57,69,78],wide:[[34,18],[48,12],[99,5]],roof:{'cliff-pearlstrand-1-snow':[204,494],'cliff-pearlstrand-2-snow':[96,158],'cliff-pearlstrand-3-snow':[96,27]}}},pics:{}};
 function hmCragOf(i){return HM_CRAG.seats[S.p[i]?.name]}
-function hmCragSeat(i){return hmLandNew&&!!hmCragOf(i)&&S.p[i].terrain==='mountain'}
+// A castle with `snow` has winter pictures only: it stands where the snow never melts.
+function hmCragSeat(i){let q=hmLandNew&&hmCragOf(i);return !!q&&S.p[i].terrain==='mountain'&&(!q.snow||climateAt(i)==='tundra')}
 function hmCragImage(name){let q=HM_CRAG.pics[name];if(!q){q=HM_CRAG.pics[name]={im:new Image,ready:false};q.im.onload=()=>{q.ready=true;if(typeof hmPaperScene!=='undefined'&&hmPaperScene)hmPaperScene.art=-1;if(!S.tactical)queueMapDraw()};q.im.src='./assets/campaign3d/'+name+'.webp'}return q.ready?q.im:null}
 // The gate and its first ward; from castle level 2 the stone guardians, the wings and a keep; from level 4 the high keep with its spire.
 function hmCragStage(p){let L=p.b[0]||1;return L>=4?3:L>=2?2:1}
