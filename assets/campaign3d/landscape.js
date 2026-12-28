@@ -26,7 +26,7 @@ function hmLandFieldMake(){
  let roads=mergedRoadGeometry();for(let q of roads.segments)line(q.pts,q.major?2:1.2);for(let q of roads.trackLines)line(q.pts,.8);
  for(let r of terrainLandscape().rivers)line(riverShape(r),k=>riverShape(r)[k].w*.35+.6);
  for(let i=0;i<S.p.length;i++){let c=drySettlementSite(i);
-  let crag=hmCragSeat(i);low(c.x,crag?c.y+7:c.y-2,crag?5:isCapital(i)?13:7);if(!crag)for(let q of hmDistrictPlanData(i)?.terraceGround||[])for(let x=q.l;x<=q.r;x+=3)for(let y=q.t;y<=q.b;y+=3)low(x,y,3);
+  let crag=hmCragSeat(i);if(crag)for(let q of hmCragHalls(i))for(let x of [-4,0,4])for(let y of [-4,0])low(q.x+x,q.y+y,3);low(c.x,crag?c.y+7:c.y-2,crag?5:isCapital(i)?13:7);if(!crag)for(let q of hmDistrictPlanData(i)?.terraceGround||[])for(let x=q.l;x<=q.r;x+=3)for(let y=q.t;y<=q.b;y+=3)low(x,y,3);
   for(let q of hmFarmFields(i).concat(hmFarmsOf(i)))low(q.x,q.y+1,7.5);
   for(let t of provinceLocalTrails(i))line(t,.6,4.5);if(specialtyOf(i)){let q=specialtySite(i);low(q.x,q.y,5)}}
  let room=far.slice();for(let k=0;k<n;k++){if(!land[k])room[k]=0;if(!mask[k])far[k]=0}
@@ -191,9 +191,22 @@ function hmCragPic(i,cold){let p=S.p[i],stage=(p.b[0]||1)>=3?3:2,name='crag-cast
 // Its roads meet at the gate and go round the rock.
 function hmCragGate(i){let c=drySettlementSite(i);return {x:c.x-1,y:c.y+3.4}}
 globalThis.hmDistrictRoadBoxes=(halls=>i=>{if(!hmCragSeat(i))return halls(i);let c=drySettlementSite(i);return [{l:c.x-16,r:c.x+16,t:c.y-31,b:c.y+1.6}]})(hmDistrictRoadBoxes);
+// Its barracks, armory, stables and mage tower stand on the flat ground beside the gate, two to a side, clear of the roads.
+const hmCragHallCache=new Map();
+function hmCragHalls(i){let kept=hmCragHallCache.get(i);if(kept)return kept;let c=drySettlementSite(i),out=[],roads=mergedRoadGeometry().segments.concat(mergedRoadGeometry().trackLines),tried=[];
+ for(let y=-15;y<=24;y+=1.5)for(let x=15;x<=51;x+=1.5)for(let s of [-1,1])tried.push({x:c.x+x*s,y:c.y+y,s,far:Math.hypot(x-19,(y-2)*1.35)});tried.sort((a,b)=>a.far-b.far);
+ let fits=q=>out.every(o=>Math.abs(o.x-q.x)>=11.5||Math.abs(o.y-q.y)>=9.5)&&[-6.5,-4,-1.5,1,3].flatMap(y=>[-5.5,-2.7,0,2.7,5.5].map(x=>[x,y])).every(([x,y])=>{let p={x:q.x+x,y:q.y+y};return pointInPoly(p.x,p.y,geom.polys[i])&&provinceClearance(p,geom.polys[i])>1.5&&sceneWaterDistance(i,p)>1.5&&roads.every(r=>hmRoadMinPath(p.x,p.y,r.pts,false,3)>=1.4)});
+ CIVIC_ROLES.forEach((role,k)=>{let q=tried.find(q=>q.s===(k%2?1:-1)&&fits(q))||tried.find(fits);if(q)out.push({role,x:q.x,y:q.y})});hmCragHallCache.set(i,out);return out}
+globalThis.hmDistrictParts=(parts=>(i,key)=>{if(!hmCragSeat(i))return parts(i,key);let c=drySettlementSite(i);return [{l:c.x-15,r:c.x+17,t:c.y-34,b:c.y+3},...hmCragHalls(i).map(q=>({l:q.x-5.5,r:q.x+5.5,t:q.y-7,b:q.y+3}))]})(hmDistrictParts);
+globalThis.civicLabelOffset=(offset=>i=>hmCragSeat(i)?[0,0]:offset(i))(civicLabelOffset);
+globalThis.civicLordAvoidRect=(rect=>i=>{if(!hmCragSeat(i))return rect(i);let c=drySettlementSite(i);return mapZoom<4.5||startupOverview?null:{x0:c.x-10,x1:c.x+12,y0:c.y-26,y1:c.y+4}})(civicLordAvoidRect);
+function drawHmCragHalls(i){if(mapZoom<4.5||startupOverview||!globalThis.hmCivicData)return;let p=S.p[i],row=hmDistrictPlanData(i),c=row?.campus;if(!c)return;let art=campaignCastleArt(p,i);
+ for(let q of hmCragHalls(i).slice().sort((a,b)=>a.y-b.y)){let level=civicLevel(p,q.role),e=level&&civicCampusHall(p,i,art,q.role,level,row.roles[q.role],c);if(!e?.pic)continue;let k=e.k*e.u/e.pic.ppm;ctx.save();ctx.translate(q.x,q.y);
+  let g=ctx.createRadialGradient(1.2,-.4,.5,1.2,-.4,6.4);g.addColorStop(0,'#1c2c3466');g.addColorStop(.6,'#1c2c342a');g.addColorStop(1,'#1c2c3400');ctx.save();ctx.scale(1,.55);ctx.fillStyle=g;ctx.fillRect(-7,-8,16,16);ctx.restore();
+  ctx.imageSmoothingQuality='high';ctx.drawImage(e.pic.cv,-e.pic.w*k/2,-e.pic.h*k+2.4,e.pic.w*k,e.pic.h*k);ctx.restore()}}
 function drawHmCrag(i,site,z){let im=hmCragPic(i,landscapeSeason()===3||climateAt(i)==='tundra');if(!im)return false;let q=HM_CRAG,k=.95*Math.pow(z/.30,.55),x=site.x,y=site.y-3*k;ctx.save();ctx.translate(x,y);ctx.scale(k,k);
  let g;ctx.save();ctx.translate(9,-3);ctx.scale(20,9);g=ctx.createRadialGradient(0,0,.1,0,0,1);g.addColorStop(0,'#1c2c3466');g.addColorStop(.6,'#1c2c342e');g.addColorStop(1,'#1c2c3400');ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
- ctx.imageSmoothingQuality='high';ctx.drawImage(im,-q.ox,-q.oy,q.w/q.ppu,q.h/q.ppu);ctx.restore();
+ ctx.imageSmoothingQuality='high';ctx.drawImage(im,-q.ox,-q.oy,q.w/q.ppu,q.h/q.ppu);ctx.restore();drawHmCragHalls(i);
  // The banner flies from the outer tower on the left.
  let f=Math.min(.83,1.15/mapZoom)*hmOverviewSize();drawTerritoryFlag(i,{x:x-9.2*k+25*z,y:y-6.3*k+20*z-9*f},z);return true}
 
