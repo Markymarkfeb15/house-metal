@@ -1,0 +1,30 @@
+/* A warm wax-seal notification shares the campaign's gold and deep plum palette. */
+#realmMenu{min-width:44px;min-height:44px;width:44px;height:44px}
+#realmMenu .royalActionBadge{
+  position:absolute;right:-8px;top:-7px;min-width:22px;height:22px;
+  padding:0 5px;display:grid;place-items:center;box-sizing:border-box;
+  background:#ebc16e;color:#38270f;border:1px solid #fff0bd;border-radius:11px;
+  font:800 12px/1 system-ui,sans-serif;box-shadow:0 0 0 2px #342735,0 2px 5px #080e16a8;
+  pointer-events:none
+}
+.royalActionInbox{background:linear-gradient(145deg,#4a3c35,#2d2c37 62%,#29333b);border:1px solid #c2a36e;border-radius:7px;padding:11px 9px;box-shadow:inset 0 0 0 2px #d5b68112;margin:0 0 11px}
+.royalActionInboxHead{display:flex;align-items:center;gap:10px;margin:0 1px 9px}
+.royalActionSeal{display:grid;place-items:center;width:31px;height:31px;flex:none;border-radius:50%;background:#ebc16e;color:#392a13;border:1px solid #fff0bd;box-shadow:inset 0 0 0 3px #a77a37;font:700 20px/1 Georgia,serif}
+.royalActionInboxHead small{display:block;color:#d7ba82;font:700 10px/1.3 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.royalActionInboxHead strong{display:block;color:#f7e5bc;font:700 19px/1.15 Georgia,serif;margin-top:2px}
+.royalActionRows{display:grid;gap:5px}
+#campaignDrawer .royalActionRow{width:100%;display:flex;align-items:center;gap:8px;text-align:left;padding:8px 9px;min-height:48px;background:linear-gradient(140deg,#33303b,#232e38)!important;border:1px solid #ad95644d!important;border-radius:4px;color:#eee2c7}
+.royalActionRow>span:first-child{min-width:0;flex:1}
+.royalActionRow b{font:700 14px/1.25 Georgia,serif;display:block;color:#f3dfad}
+.royalActionRow small{display:block;margin-top:2px;font:11px/1.35 system-ui,sans-serif;color:#d0cfce;overflow-wrap:anywhere}
+.royalActionRow .royalChevron{font-size:19px;margin-left:0}
+.royalActionPill{min-width:21px;height:21px;display:inline-grid;place-items:center;padding:0 5px;flex:none;border-radius:11px;background:#e9c174;color:#38270f;border:1px solid #f5dd9d;font:800 11px/1 system-ui,sans-serif;box-sizing:border-box;vertical-align:middle}
+#campaignDrawer .royalTilePending{border-color:#bd9d63!important;position:relative;padding-right:30px}
+.royalTilePending .royalChevron{display:none}
+.royalTilePending .royalActionPill{position:absolute;right:5px;top:5px}
+#panel>.tabs .royalActionPill{margin-left:4px}
+.royalActionPanelNote{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0;padding:8px 10px;border:1px solid #ab8d5b;border-radius:5px;background:#3e3535;color:#f2deae;font:13px/1.4 system-ui,sans-serif}
+.royalActionPanelNote>div{flex-basis:100%;font-size:12px;color:#dad0bc;overflow-wrap:anywhere}
+
+.royalActionRecordNote{display:block;margin:4px 0 8px;padding:4px 7px;border-left:2px solid #e9c174;background:#c9a45d1a;color:#f0d7a2!important;font:700 11px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+.officerCandidateRow .royalActionRecordNote,.prisonRow .royalActionRecordNote{margin:4px 0;flex-basis:100%}
