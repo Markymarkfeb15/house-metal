@@ -117,6 +117,8 @@ Mark took battle orders out on 27 December 2026: battle plans, jobs and fallback
 
 Every lord's specialty and masteries work in real-time battles, for your lords and for rivals', with one rule each in metres and seconds (`assets/battle3d/lord-powers.js`, `hmPowers`; check `lord powers`). The name of a power rises over the lord who uses it, and small signs show who is pinned, marked, cursed, staggered or wounded. Lords' quests count hits, last blows and marks in these battles again. What did nothing before, the rules and the balance runs are in [LORD_POWERS.md](LORD_POWERS.md).
 
+Since v0.131.0 a lord can fight with his second weapon: select him by himself and tap it on the field, or choose on his page what he carries (`assets/battle3d/second-weapons.js`, `hmArms`; check `second weapons`). Rivals' lords choose theirs.
+
 ## Max health by troop type
 
 A plain new troop starts at the max health of his type, the one table `TROOP_HEALTH` in `index.html`: cavalry 140, macemen 125, axemen 115, swordsmen 110, spearmen 105, battle mages 95, archers 85. Buildings, horses, crystal, doctrines, house culture and territory bonuses still add their share on top, and special units multiply it.
