@@ -49,13 +49,26 @@ Season planning reuses exact calculations only while their campaign inputs are u
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
 
+### A budget for the map's pictures (v0.138.1)
+An iPhone closes a page that holds too much memory, and zooming in and out reached that. `assets/campaign3d/map-memory.js` now says how many bytes each keeper of painted pictures may hold (`HM_MEMORY`), on the page and in the map's painter. Rules for new art:
+- A canvas that is no longer shown is emptied at once with `hmEmpty` (width and height 0). Safari counts it until it sweeps, and it sweeps late.
+- A picture file that small pictures are cut from is a guest: `stillSheet` files close by themselves when nothing was cut from them for a few seconds (`asleep`) and open again when `stillPic` needs them. The last scene stays on the screen meanwhile (`hmSheetsWaking`).
+- The painter works on one sheet, not on a stack of layers as big as the map, and keeps only a small stock of trees, rocks and stamps after each picture.
+- After a battle its close-up figures go, and its other figures shrink to their budget.
+
+The check `memory: zooming in and out keeps to its budget` counts every canvas and picture through six rounds of zooming at an iPhone's sharpness: about 300 MB now, 678 MB in v0.138.0. Saves, prices and rules are unchanged.
+
 ### ChatGPT's trees on the natural land
 
-Mark, Dec 28: "I want every tree in the map to back to our trees chat designed." Every tree on the map is drawn by `reliefTree` again (oak, pine, maple, cedar and the others of PR 188), with the kinds, sizes, groves and spots the map had up to v0.134.0 (`woodlandTrees`, `scatterTreeArt`). On the natural land `hmWoods` only lifts them onto the slopes and leaves out those a crest hides. The Blender castles have no modelled trees. This keeps about 78 MB less of pictures in the map's painter.
+Mark, Dec 28: "I want every tree in the map to back to our trees chat designed." Every tree on the map is drawn by `reliefTree` again (oak, pine, maple, cedar and the others of PR 188), with the kinds, sizes, groves and spots the map had up to v0.134.0 (`woodlandTrees`, `scatterTreeArt`). On the natural land `hmWoods` only lifts them onto the slopes and leaves out those a crest hides. The Blender castles have no modelled trees. Tree pictures have a store of their own (`treeModels`) with a budget in `HM_MEMORY`.
+
+Mark, Dec 28: "That's great on the trees but increase the amounts!" The trees of the first planting stay where they are and `hmThickenWoods` plants more between them: about 32,700 on the whole map instead of 7,300, forests most of all (about 340 in a forest province instead of 80). `HM_THICK` says how much land each new tree gets, for each terrain. Measured over the same zooming, all pictures on the page and in the painter take about 290 MB, the same as with the budget of v0.138.1 alone and 756 MB in v0.138.0. A deep forest takes up to a second longer to sharpen on the test machine.
 
 ### The Gate of the mountain at Bluecross (v0.138.0)
 
 A castle carved into its cliff: a glowing gate between two stone guardians, wards above it and the keep on the summit. Castle level 1 has the gate and a first ward, level 2 adds the guardians, both wings and a keep, and level 4 the high keep with its spire. It has winter pictures, roofs and banners in the owner's color, and answers taps up to the spire. The four halls stand beside it on flat ground. `HM_CRAG` in `landscape.js` holds one line for each such castle. The pictures are modelled and lit in Blender: `tools/campaign-art/cliff_kit.py` (the pieces), `cliff_castle.py` (the designs), `cliff_pack.py` and `cliff_all.sh`. Hearthwick has the waterfall castle, Marrowkeep the climbing citadel and Pearlstrand the beacon lighthouse. At most two large castle pictures are kept; from far away a small pair does. `MOUNTAIN_CASTLES.md` is the plan for the others.
+
+Castle and mountain are one piece (Mark, Dec 28: "I feel like the castles and the mountains should be one piece"). The pictures hold only the castle and the shadow it throws; the rock under it is the map's own mountain. `HM_CRAG_ROCK` has the shape of each castle's rock, written by the same Blender model, and `hmCragRise` raises the map's heights in that shape. `hmCragHills` gives each of these castles a mountain of its own behind it, with room left for farms, halls and roads; a river goes under the rock. A mountain castle keeps one size at every zoom, so it always fits its rock.
 
 ### Natural landscape (v0.135.0)
 

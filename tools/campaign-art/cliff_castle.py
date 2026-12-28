@@ -1,4 +1,4 @@
-# python cliff_castle.py design(A|B|C) out-prefix [stage 1..3] [snow 0|1] [ppu] [samples]  -> out.png and out-roof.png
+# python cliff_castle.py design(A|B|C) out-prefix [stage 1..3] [snow 0|1] [ppu] [samples]  -> out.png, out-roof.png and the rock's light with and without the castle (out-lit1.png, out-lit0.png) for cliff_pack.py ; an out-prefix ending in .json writes only the rock's shape for the game (HM_CRAG_ROCK in landscape.js)
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import math,numpy as np
 import bpy;bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -64,7 +64,7 @@ def guardian(x,y,z,q):
 if D=='A':
     # The climbing citadel at Marrowkeep: walled courts up the cliff, joined by a stair lit with fires.
     # Stage 1: the gate court and the hall court. 2: the high court, the outer tower and its bridge. 3: the great keep and the fires all the way up.
-    T=[((0,5.2),(13.5,6.6),1.5),((-7,15.5),(8.6,4.9),10.5),((7.4,22.5),(8.2,4.8),19.5),((-2.5,32),(9.4,6.0),30)][:{1:2,2:3,3:4}[STAGE]]+[((17.6,14.6),(2.5,2.3),15.5)]
+    T=[((0,5.2),(13.5,6.6),1.5),((-7,15.5),(8.6,4.9),10.5),((7.4,22.5),(8.2,4.8),19.5),((-2.5,32),(9.4,6.0),30)]+[((17.6,14.6),(2.5,2.3),15.5)]
     P=[(-2,36,48,30,1.25),(-13,26,30,19,1.2),(12,29,36,21,1.15),(18,14,21,9.5,.8),(-20,17,15,13,1.2),(21,24,20,13,1.2),(0,14,14,20,1.0)]
     f=lambda x,y:terraces(crag(x,y,P)*smooth(-3.5,7,y+abs(x)*.10),x,y,T)
     gatehouse(0,-1.4,1.3)
@@ -144,7 +144,7 @@ if D=='B':
 if D=='C':
     # The Gate of the mountain (Mark, Dec 28): a gate carved into the cliff, wards above it, and the keep on the summit.
     # Stage 1: the gate, its forecourt and a first ward. 2: the stone guardians, both wings, the galleries and a keep. 3: the high keep with its spire, the outer towers and the fires.
-    T=[((0,2.4),(14.5,5.4),2.6),((0,20.5),(16.5,5.6),30)]+([((0,30),(9.6,6.2),37)] if STAGE>1 else [])
+    T=[((0,2.4),(14.5,5.4),2.6),((0,20.5),(16.5,5.6),30)]+[((0,30),(9.6,6.2),37)]
     P=[(0,34,50,33,1.0),(-20,20,30,16,.9),(20,21,33,17,.9),(-27,12,14,10,1),(27,12,15,10,1)]
     def f(x,y):
         h=crag(x,y,P,5)*smooth(3.5,12,y+abs(x)*.03+(fbm(x*.3,y*.1,3)-.5)*3);h=np.maximum(h,crag(x,y,[(0,2,3.5,24,.7)],1));h=terraces(h,x,y,T)
@@ -252,6 +252,8 @@ if D=='D':
         climb(f,[(5.0,15.0),(9.0,18.6),(6.2,22.8)],1.4,5,18)
     view=(-29.5,29.5,-5,{1:80,2:80,3:80}[STAGE]);X=(-33,33,-8,58)
 base_f=f
+if OUT.endswith('.json'):  # only the rock's shape, for the game's own mountain (the same at every stage)
+    import json;json.dump(land(f,X),open(OUT,'w'));sys.exit()
 heightfield('rock',f,*X,n=560,cut=lambda x,y,z:z>-.9)
 build(SNOW);scene(view,PPU,SPP);render(OUT+'.png',OUT+'-roof.png',SNOW)
 print('VIEW',view)
