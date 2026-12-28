@@ -1,7 +1,9 @@
 // Settlement presentation only. The active part is never written to a save.
 let hmSettlementChoice='Build';
+// True once the player picked a tab here: from then on nothing may switch it away from under him.
+let hmSettlementPicked=false;
 const HM_SETTLEMENT_PARTS=['Build','Recruit','Gear','Defend','Land'];
-function hmSettlementFresh(){hmSettlementChoice='Build'}
+function hmSettlementFresh(){hmSettlementChoice='Build';hmSettlementPicked=false}
 function hmSettlementActive(p=S.p[sel]){return own(p)||['Defend','Land'].includes(hmSettlementChoice)?hmSettlementChoice:'Defend'}
 function hmSettlementShow(part,reset=true){
  let p=S.p[sel],active=own(p)||['Defend','Land'].includes(part)?part:'Defend';
@@ -13,7 +15,10 @@ function hmSettlementShow(part,reset=true){
  for(let section of root.querySelectorAll('[data-settlement-part]'))section.hidden=section.dataset.settlementPart!==active;
  if(reset)drawer.scrollTop=0;
 }
-function hmSettlementReveal(el){let part=el?.closest('[data-settlement-part]');if(part?.hidden)hmSettlementShow(part.dataset.settlementPart,false)}
+// Master Orrin points at something on another tab. He may open that tab once, while the advisor is on; after the player picked a tab
+// himself he only points at the tab's button. Returns what to point at.
+function hmSettlementReveal(el){let part=el?.closest('[data-settlement-part]');if(!part?.hidden)return el;if(!advisorState().on)return null;
+ if(hmSettlementPicked)return document.querySelector('[data-settlement-tab="'+part.dataset.settlementPart+'"]');hmSettlementShow(part.dataset.settlementPart,false);return el}
 function hmSettlementAfterRender(){
  let d=document.getElementById('campaignDrawer'),top=d.querySelector('.drawerTop');d.style.setProperty('--settlement-top',top?.offsetHeight+'px');
 }
@@ -57,5 +62,5 @@ function hmSettlementLand(p){
 }
 function hmSettlementContent(p){
  let active=hmSettlementActive(p),parts=own(p)?HM_SETTLEMENT_PARTS:HM_SETTLEMENT_PARTS.slice(3),builders={Build:hmSettlementBuild,Recruit:hmSettlementRecruit,Gear:hmSettlementGear,Defend:hmSettlementDefend,Land:hmSettlementLand};
- return '<div class="settlementParts">'+hmSettlementSummary(p)+'<div class="settlementTabs" role="tablist" aria-label="Settlement parts">'+parts.map(t=>'<button type="button" role="tab" data-settlement-tab="'+t+'" aria-selected="'+(t===active)+'" aria-controls="settlement-'+t+'" class="'+(t===active?'active':'')+'" onclick="hmSettlementShow(\''+t+'\')">'+t+'</button>').join('')+'</div>'+parts.map(t=>'<section role="tabpanel" aria-label="'+t+'" id="settlement-'+t+'" data-settlement-part="'+t+'" '+(t===active?'':'hidden')+'>'+builders[t](p)+'</section>').join('')+'</div>';
+ return '<div class="settlementParts">'+hmSettlementSummary(p)+'<div class="settlementTabs" role="tablist" aria-label="Settlement parts">'+parts.map(t=>'<button type="button" role="tab" data-settlement-tab="'+t+'" aria-selected="'+(t===active)+'" aria-controls="settlement-'+t+'" class="'+(t===active?'active':'')+'" onclick="hmSettlementPicked=true;hmSettlementShow(\''+t+'\')">'+t+'</button>').join('')+'</div>'+parts.map(t=>'<section role="tabpanel" aria-label="'+t+'" id="settlement-'+t+'" data-settlement-part="'+t+'" '+(t===active?'':'hidden')+'>'+builders[t](p)+'</section>').join('')+'</div>';
 }

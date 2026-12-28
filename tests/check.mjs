@@ -90,6 +90,24 @@ const checks = [];
 const check = (name, fn) => checks.push({ name, fn });
 function expect(cond, msg) { if (!cond) throw new Error(msg); }
 
+// A tip or a lesson of Master Orrin never takes a settlement's tab away from the player, with the advisor on or off.
+check('settlement tab stays put', async()=>{
+ const out=[];
+ for(const on of [true,false]){const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on,skipped:true})},{mobile:true,classic:false});
+  try{
+   const active=()=>page.evaluate(()=>document.querySelector('.settlementTabs button[aria-selected="true"]').textContent),found=await page.evaluate(async()=>{await hm.newCampaign(0);document.querySelectorAll('dialog[open]').forEach(d=>d.close());let i=specialtyProvinces().find(i=>own(S.p[i])&&specialtyStatus(i).works);castleOverview(i);return i!==undefined});
+   expect(found,'no working specialty of the player\'s own');await page.waitForTimeout(1200);
+   expect(await active()==='Build','advisor '+on+': the settlement opened on '+await active());
+   if(on)expect(await page.locator('#advisorFeatureDrawer:not([hidden])').innerText().then(t=>t.includes('Province specialties')),'the tip about specialties is not up');
+   for(const part of ['Recruit','Defend','Build']){await page.locator('[data-settlement-tab="'+part+'"]').tap();await page.waitForTimeout(1200);expect(await active()===part,'advisor '+on+': '+part+' turned into '+await active())}
+   if(on){await page.getByRole('button',{name:'Show badge',exact:true}).tap();await page.waitForTimeout(600);expect(await active()==='Land','Show badge did not open Land')}
+   // A lesson that points at another tab opens it at most once; afterwards it points at that tab's button.
+   if(on)expect(await page.evaluate(()=>{castleOverview(playerCapital());let b=document.querySelector('.recruitmentRoster button'),first=hmSettlementReveal(b)===b&&!b.closest('[hidden]');document.querySelector('[data-settlement-tab="Defend"]').click();let then=hmSettlementReveal(b);return first&&then===document.querySelector('[data-settlement-tab="Recruit"]')&&document.querySelector('.settlementTabs button[aria-selected="true"]').textContent==='Defend'}),'a lesson fights the player over the tab');
+   expect(!problems.length,problems.join(' | '));out.push('advisor '+(on?'on':'off'));
+  }finally{await ctx.close()}}
+ return out.join(', ')+': the tab stays where the player put it';
+});
+
 check('settlement parts', async()=>{
  const result=[];
  for(const mobile of [{width:430,height:873},{width:390,height:664}]){

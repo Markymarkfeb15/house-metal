@@ -10783,7 +10783,7 @@ const featureLessons=[
 ];
 let featureActive=null;
 function advisorWorkingLand(){let list=specialtyProvinces().filter(i=>own(S.p[i])&&specialtyStatus(i).works);return list.includes(sel)?sel:list[0]}
-function advisorLandPoint(i){if(i===undefined)return null;let row=drawerOpen()&&document.querySelector('.provinceLandBadge[data-land-province="'+i+'"] .specialtyIcon');if(row){hmSettlementReveal(row);return {el:row,scroll:true}}let b=!drawerOpen()&&specialtyHits.find(h=>h.i===i);return b?{map:{x:b.x,y:b.y}}:null}
+function advisorLandPoint(i){if(i===undefined)return null;let row=drawerOpen()&&document.querySelector('.provinceLandBadge[data-land-province="'+i+'"] .specialtyIcon');if(row)return {el:row.closest('[hidden]')?document.querySelector('[data-settlement-tab="Land"]'):row,scroll:true};let b=!drawerOpen()&&specialtyHits.find(h=>h.i===i);return b?{map:{x:b.x,y:b.y}}:null}
 function advisorShowLand(i){if(i===undefined)return;castleOverview(i);hmSettlementShow('Land');tick()}
 
 function featureNote(id){if(!A.featureSeen[id]&&!A.featurePending.includes(id)){A.featurePending.push(id);store()}}
@@ -10804,7 +10804,7 @@ const drawerOpen=()=>!document.getElementById('campaignDrawer').hidden;
 const capital=()=>{let c=playerCapital();return S.p[c]?.owner===0?c:Math.max(0,S.p.findIndex(own))};
 const myArmies=()=>S.armies.filter(a=>a.owner===0);
 const readyArmy=()=>myArmies().find(a=>a.mp>=.25&&forceWeight(a)>=10&&!recoveringArmy(a))||myArmies()[0];
-const openCastle=sel=>{castleOverview(capital());hmSettlementReveal(document.querySelector(sel));setTimeout(()=>document.querySelector(sel)?.scrollIntoView({block:'center',behavior:'smooth'}),120)};
+const openCastle=sel=>{castleOverview(capital());hmSettlementPicked=false;hmSettlementReveal(document.querySelector(sel));setTimeout(()=>document.querySelector(sel)?.scrollIntoView({block:'center',behavior:'smooth'}),120)};
 const goArmy=()=>{let a=readyArmy();if(a)jumpArmy(a.id)};
 const zoomArmy=()=>{let a=currentArmy();if(!a||a.mp<.25)a=recommendArmy()||readyArmy();if(a)jumpArmy(a.id)};
 
@@ -10912,7 +10912,7 @@ function marchGuide(attack){if(mapCovered())return {step:'Close this panel with 
  let dest=recommendTarget(a,attack);if(dest===undefined)return {step:attack?'No province beside this army can be attacked. Select another army or march closer to the border first.':'No friendly province is within reach of this army. Try another army.',point:null};
  let q=S.p[dest],pt=provPoint(dest);if(!pt)return {step:'The map is crowded around <b>'+esc(q.name)+'</b>. Tap <b>Zoom to my army</b> below (or zoom in with <b>+</b>), then I will point at it.',point:{el:document.querySelector(S.tactical?null:'#advisorCard .advisorPrimary')}};return {step:'Tap the '+(attack?'<b>red</b>':'<b>green</b>')+' province <b>'+esc(q.name)+'</b> where I am pointing'+(attack?(q.owner===NEUTRAL?' — unclaimed land, '+campaignDefenseText(dest)+' defending':' — held by House '+esc(houses[q.owner]))+'. Your auto-resolve odds there are '+ratioText(autoOdds(a,dest).ratio)+(autoOdds(a,dest).ratio>=1?', but commanding the battle yourself is the lesson':', so you must command this one yourself'):'')+'.',point:pt}}
 function blockingDialog(){for(const id of ['campaignEnd','seasonReport','battleResult'])if(dlgOpen(id))return {step:id==='campaignEnd'&&S.defeated!=null?'Your house has fallen. Tap <b>Choose house / New game</b> to begin again.':'Read the report, then tap <b>Continue campaign</b>.',point:{el:document.querySelector('#'+id+' .campaignEndPrimary')||document.querySelector('#'+id+' form button')}};return null}
-function buttonFor(sel,match){let b=[...document.querySelectorAll(sel)].find(b=>!b.disabled&&match(b));hmSettlementReveal(b);return b}
+function buttonFor(sel,match){let b=[...document.querySelectorAll(sel)].find(b=>!b.disabled&&match(b));return hmSettlementReveal(b)}
 const guides={
  castle:()=>openCastleStep(),
  build:()=>{if(!castleOpen())return openCastleStep();let r=recommendBuilding();if(!r)return {step:'Every building you can afford is under way or complete. Close the panel and keep going.',point:{el:closeBtn()}};
