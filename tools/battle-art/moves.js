@@ -171,3 +171,7 @@ export function weaponDirection(root,hand){let h=hand.getWorldPosition(new THREE
  root.traverse(m=>{if(!m.isMesh||!shownIn(m))return;let pos=m.geometry.attributes.position,skin=m.isSkinnedMesh,ji=skin&&m.skeleton.bones.indexOf(hand),si=m.geometry.attributes.skinIndex,sw=m.geometry.attributes.skinWeight,under=false;for(let p=m.parent;p;p=p.parent)if(p===hand)under=true;if(!skin&&!under)return;
   if(skin)m.skeleton.update();for(let i=0;i<pos.count;i+=3){if(skin&&!under){let w=0;for(let k=0;k<4;k++)if(si.getComponent(i,k)===ji)w+=sw.getComponent(i,k);if(w<.9)continue}m.getVertexPosition(i,v);v.applyMatrix4(m.matrixWorld).sub(h);let d=v.length()+Math.sign(v.y)*Math.min(.35,Math.abs(v.y)*.5);if(d>score){score=d;best=v.clone()}}});
  return best?best.applyQuaternion(inv).normalize():null}
+// A lord's second weapon (HOUSE_ART.md, ticket 17): his figure stays as it is, the parts named in "hide" go, and what the small file holds under
+// RightHand, LeftHand or LeftForeArm is put on that same bone.
+export function takeArms(o,arms,hide=[]){let gone=new Set();o.traverse(n=>{let name=n.userData?.name||n.name;if(hide.includes(name)){n.visible=false;gone.add(name)}});let lost=hide.filter(n=>!gone.has(n));if(lost.length)throw Error('nothing to hide called '+lost.join(', '));
+ for(let from of [...arms.children]){let bone=null,name=from.userData?.name||from.name;o.traverse(n=>{if(n.isBone&&(n.userData?.name||n.name)===name)bone??=n});if(!bone)throw Error('no bone called '+name);for(let part of [...from.children])bone.add(part)}}

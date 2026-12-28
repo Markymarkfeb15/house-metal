@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
-import {battleRig,robe,showGear,showLook,showVet} from './moves.js';
+import {battleRig,robe,showGear,showLook,showVet,takeArms} from './moves.js';
 import {applyTownSmallLayout} from './town-layouts.mjs';
 
 export let PPM=52;export const ALL_DIRS=[0,45,90,135,180],CHEER_DIRS=[0,40],WALK=8,ATTACK=[.18,.34,.5,.62,.78,.92],FALL=[0,.22,.45,.68,.84,1],SS=2.5;
@@ -39,6 +39,8 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fi
  // A prisoner has thrown everything down.
  if(fig.style==='captive')o.traverse(m=>{if(m.isMesh&&!/^hair/i.test(m.name)&&/shield|buckler|boss|rim|strap|rivet|pin|spear|sword|scabbard|headwear|quiver|weapon|haft|blade|shaft|spear|helm/i.test(m.name||'')&&!/boot/i.test(m.name))m.visible=false});
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
+ // His size comes from the whole figure as he was, so a longer weapon can't shrink him.
+ if(fig.arms)takeArms(o,(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.arms)).scene,fig.hide);
  let clip=n=>{let c=gltf.animations.find(a=>a.name===n);if(!c)throw Error(fig.id+' has no '+n+' clip');return c},mixer=new THREE.AnimationMixer(o),play=(n,t)=>{mixer.stopAllAction();mixer.clipAction(clip(n)).play();mixer.setTime(t)};
  let own=fig.style==='own',shots=[],still=()=>play('Idle',.02*clip('Idle').duration);still();o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false}});let headBone=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')headBone=b});let headTop=(headBone?headBone.getWorldPosition(new THREE.Vector3()).y-lowest(o):1.6)+.34;room(fig.room||(headTop>2.35||own?7.2:5.2));let rig=own?null:battleRig(o,{style:fig.style,two:fig.style==='chop'}),arms=!fig.id.startsWith('lord-'),hand=()=>{mixer.stopAllAction();rig.rest()};
  // The victory scene needs only a few pictures of him: standing with his weapon lifted, seen from the front and a little from the side.
