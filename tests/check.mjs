@@ -8776,6 +8776,59 @@ check('officer recruitment portrait diversity', async()=>{
  }finally{await ctx.close()}
 });
 
+
+// Royal council decisions: actual mobile entry point, no unrelated news or state writes.
+check('royal council pending actions', async()=>{
+ const sizes=[{width:430,height:873},{width:390,height:664}],details=[];
+ for(const mobile of sizes){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile,classic:false});
+  try{
+   const crown=page.locator('#realmMenu'),badge=crown.locator('.royalActionBadge'),inbox=page.locator('.royalActionInbox');
+   const group=key=>page.locator('[data-royal-action="'+key+'"]');
+   const tap=async loc=>{await loc.scrollIntoViewIfNeeded();let r=await loc.evaluate(el=>{let b=el.getBoundingClientRect();return {w:b.width,h:b.height,hit:el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)),newControl:el.id==='realmMenu'||el.classList.contains('royalActionRow')}});expect(r.w>0&&r.h>0&&r.hit&&(!r.newControl||r.w>=44&&r.h>=44),'unreachable council tap '+JSON.stringify(r));await loc.tap()};
+   const count=async n=>expect(n?await badge.textContent()===String(n):!(await badge.count()),'expected '+n+' council matters; '+await crown.innerText());
+   const reopen=async()=>{await page.evaluate(()=>{closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close())});await tap(crown);};
+   const shot=async n=>saveShot(page,'royal-actions-'+mobile.width+'-'+n+'.png',problems);
+   await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());render()});
+   await count(0);await tap(crown);expect(!(await inbox.count()),'empty campaign showed an inbox');await shot('quiet');
+   await page.evaluate(()=>{closePanel();S.gold=5000;S.heroes.Mark.statPoints=1;const cap=playerCapital();const g=governorCreate(territoryOf(cap),cap,0);if(!g)throw Error('fixture noble unavailable');S.research=[0];S.depth.council={type:'grain',turn:S.turn};render()});
+   await count(4);await shot('map');
+   const before=await page.evaluate(()=>JSON.stringify(S));
+   await tap(crown);expect(await inbox.isVisible(),'no council inbox');
+   expect((await page.locator('.royalActionRow').count())===4,'wrong category grouping');
+   expect(await page.evaluate(()=>JSON.stringify(S))===before,'opening council changed campaign');
+   expect(await page.evaluate(()=>{let raw=JSON.stringify(S);let groups=hmRoyalActions.pending();hmRoyalActions.refresh();return JSON.stringify(S)===raw&&Object.values(groups).reduce((n,a)=>n+a.length,0)===4}),'summary mutated campaign');
+   const compact=await page.evaluate(()=>{let d=document.querySelector('#campaignDrawer'),r=d.getBoundingClientRect(),box=document.querySelector('.royalActionInbox').getBoundingClientRect();return {width:d.scrollWidth,client:d.clientWidth,viewport:innerWidth,doc:document.documentElement.scrollWidth,top:box.top,bottom:box.bottom,h:innerHeight,rows:[...d.querySelectorAll('.royalActionRow')].map(b=>[b.getBoundingClientRect().width,b.getBoundingClientRect().height]),overflow:[...d.querySelectorAll('.royalActionInbox *, .royalTile')].filter(b=>{let q=b.getBoundingClientRect();return q.width>0&&q.right>r.right+1}).length,tiles:[...d.querySelectorAll('.royalTile[data-action-count]')].map(b=>b.querySelector('strong').textContent)}});
+   expect(compact.width<=compact.client+1&&compact.doc<=compact.viewport+1&&!compact.overflow,'horizontal overflow '+JSON.stringify(compact));
+   expect(compact.rows.every(([w,h])=>w>=44&&h>=44)&&compact.bottom<=compact.h,'action group below fold or under 44px '+JSON.stringify(compact));
+   expect(compact.tiles.sort().join()==='Command,Governors,Heroes & family,Research','wrong tile badges '+JSON.stringify(compact.tiles));await shot('inbox');
+   await tap(group('Command'));expect(await page.locator('#warCouncil').evaluate(e=>e.open),'council action did not open actual decision');await tap(page.locator('#warCouncil .warActions button').last());await count(3);
+   await reopen();await tap(group('Governors'));expect(await page.locator('#panel .royalActionPanelNote').isVisible(),'governor panel lacks action summary');
+   await tap(page.locator('.governorCard .governorActions button').first());await tap(page.locator('.governorDestination').first());await tap(page.locator('.governorDestination').first());await count(2);
+   expect(await page.evaluate(()=>governorRecords().some(g=>g.owner===0&&g.status==='appointed')),'actual appointment failed');
+   await reopen();await tap(group('Heroes'));expect(await page.locator('#panel .royalActionPanelNote').innerText().then(t=>t.includes('Mark')),'hero action detail absent');
+   await tap(page.locator('#hero-Mark button[onclick="assignStatPoint(\'Mark\',0)"]'));await count(1);
+   await reopen();await tap(group('Research'));expect(await page.locator('#panel .royalActionPanelNote').isVisible(),'research action did not route');await tap(page.locator('.researchTech button:not([disabled])').first());await count(0);
+   // Real candidate with no academy must stay quiet; the same candidate becomes actionable once
+   // the existing rules allow a commission. Consuming it clears the badge automatically.
+   await page.evaluate(()=>{closePanel();let i=playerCapital();S.p[i].b[3]=1;officerCandidate('Local militia commander',i,'test-royal-action-candidate','sword');render()});
+   await count(0);
+   await page.evaluate(()=>{let i=playerCapital();S.p[i].b[3]=3;render()});await count(1);
+   await reopen();await tap(group('Officers'));await tap(page.locator('.officerCandidateRow button').first());await count(0);
+   expect(await page.evaluate(()=>S.officerQueue.length===1),'actual commission not queued');
+   // Prisoners already put to work are not repeatedly marked pending.
+   await page.evaluate(()=>{closePanel();let i=playerCapital(),q=captureTroop(0,1,{type:0,hp:40,maxHp:110,xp:0},i);if(!q)throw Error('fixture prisoner unavailable');render()});await count(1);
+   await reopen();await tap(group('Prisoners'));await tap(page.locator('.prisonCard button').filter({hasText:'Put to work'}).first());await count(0);
+   // Reopening or saving/reloading never dismisses a real pending decision.
+   await page.evaluate(()=>{closePanel();S.heroes.Mark.statPoints=2;render();save()});await count(1);
+   await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p));await page.evaluate(HELPERS);await page.evaluate(()=>{clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());render()});await count(1);
+   await reopen();await tap(group('Heroes'));await tap(page.locator('#hero-Mark button[onclick="assignStatPoint(\'Mark\',0)"]'));await count(1);await tap(page.locator('#hero-Mark button[onclick="assignStatPoint(\'Mark\',0)"]'));await count(0);await reopen();expect(!(await inbox.count()),'cleared matters remain in inbox');await shot('resolved');
+   expect(!problems.length,problems.join(' | '));details.push(mobile.width+'×'+mobile.height+' · '+JSON.stringify(compact));
+  }finally{await ctx.close()}
+ }
+ return details.join(' | ');
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
