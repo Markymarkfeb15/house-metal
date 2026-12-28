@@ -35,6 +35,9 @@ Season planning reuses exact calculations only while their campaign inputs are u
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
 
+### Farms of one size, natural boulders (v0.133.0)
+Every farm on the campaign map covers the same ground, at every zoom and in every season; only the barn, crops and animals differ. `assets/campaign3d/farms.js` finds each farm a spot with room for the whole yard, away from roads, water, borders, castles, landmarks and other farms, and settles all of a province's spots at once so that building farms never moves one. The old flat fields (brown with green rows) are gone: vineyards and orchards beside the villages and out on the land. A forest or mountain province shows one farm in the new style once farms are built there. The two-sided gray wedges are now small groups of boulders, worked out as height maps with light, lichen and snow. Nothing in the rules changed; the farms are pictures only. `ONLY="every farm is the same size and stands clear" npm run check` measures it for the first season, for no farm buildings and for all of them.
+
 ### A map that notices lost pictures (v0.127.2)
 
 A phone short of memory can empty pictures the map keeps. On an iPhone that turned the sea green and took the snow and gold off the land. The map now looks at its kept pictures before it paints, starts its painter afresh when one is empty, and only shows or stores a land picture whose open water is blue. Your campaign was never affected.
