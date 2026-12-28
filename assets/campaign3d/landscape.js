@@ -6,7 +6,7 @@
 // movement and terrain rules never read it.
 const HM_LAND={step:1.5,tile:96,style:(()=>{try{return new URLSearchParams(typeof paperBase!=='undefined'&&paperBase?new URL(paperBase).search:location.search).get('land')||'a'}catch(e){return 'a'}})(),light:[-.56,-.52,.645],cut:.42,rise:3.4};
 // The great mountain northwest of Metalhold (Mark's own map sketch has one): paths and the river climb its shoulders instead of cutting it into hills.
-const HM_GREAT={x:1008,y:1674,rx:160,ry:104,path:34,road:22,river:17,crown:42,on:(()=>{try{return new URLSearchParams(typeof paperBase!=='undefined'&&paperBase?new URL(paperBase).search:location.search).get('peak')!=='small'}catch(e){return true}})()};
+const HM_GREAT={x:1008,y:1674,rx:160,ry:104,path:34,road:22,river:17,crown:42,on:(()=>{try{return new URLSearchParams(typeof paperBase!=='undefined'&&paperBase?new URL(paperBase).search:location.search).get('peak')==='great'}catch(e){return false}})()};
 function hmGreat(x,y){if(!HM_GREAT.on)return 0;let d=Math.hypot((x-HM_GREAT.x)/HM_GREAT.rx,(y-HM_GREAT.y)/HM_GREAT.ry);return d>=1?0:1-d}
 const hmLandNew=HM_LAND.style!=='old';
 let hmLandFieldCache=null;

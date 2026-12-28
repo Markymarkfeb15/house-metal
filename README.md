@@ -45,7 +45,7 @@ Since the campaign world grew, names and armies were blurry between about 280% a
 
 ### Natural landscape (v0.135.0)
 
-The campaign map's land is painted anew: ridged mountain ranges with valleys, real woods, rivers that widen toward the sea, winding roads and softer ground. `assets/campaign3d/landscape.js` does all of it; `?land=old` still shows the earlier painting for comparison. Roads join the same towns in the same places, and movement, food, gold and saves are unchanged. A winding road keeps to its own river bank instead of crossing twice (`hmFewestFords`). Bluecross has a castle built into its mountain, in two sizes with roofs in the owner's color, and its four halls stand beside the gate (`HM_CRAG`, `hmCragHalls`); its pictures come from `tools/campaign-art/crag-castle.mjs`. Northwest of Metalhold stands one great mountain, with paths and a river on its shoulders (`HM_GREAT`).
+The campaign map's land is painted anew: ridged mountain ranges with valleys, real woods, rivers that widen toward the sea, winding roads and softer ground. `assets/campaign3d/landscape.js` does all of it; `?land=old` still shows the earlier painting for comparison. Roads join the same towns in the same places, and movement, food, gold and saves are unchanged. A winding road keeps to its own river bank instead of crossing twice (`hmFewestFords`). Bluecross has a castle built into its mountain, in two sizes with roofs in the owner's color, and its four halls stand beside the gate (`HM_CRAG`, `hmCragHalls`); its pictures come from `tools/campaign-art/crag-castle.mjs`. The old massif northwest of Metalhold is several separate ridges (`HM_GREAT` could make it one great mountain; `?peak=great` shows it).
 
 ### Trade caravans (v0.133.1)
 
