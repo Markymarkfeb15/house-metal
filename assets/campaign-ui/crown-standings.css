@@ -1,0 +1,40 @@
+.royalCrownStandings{color:#eae2d1;font:13px/1.35 system-ui,sans-serif;min-width:0}
+.royalCrownStandings *{box-sizing:border-box}
+.crownRaceMasthead{padding:11px 9px 9px;border-bottom:1px solid #a9915c66;margin-bottom:11px;background:linear-gradient(120deg,#46344b80,transparent)}
+.crownRaceMasthead small,.crownRaceLead small:first-child,.crownRaceOwnTop>div small{display:block;color:#d3bc8a;font:700 10px/1.2 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.crownRaceMasthead h2{font:700 26px/1.1 Georgia,serif!important;color:#f5dfad!important;margin:4px 0!important;letter-spacing:0!important}
+.crownRaceMasthead p{margin:3px 0;font-size:12px;color:#c7c4c6}
+.crownRaceLead{display:flex;gap:11px;align-items:center;background:linear-gradient(120deg,#5b4538,#342a3a 72%);border:1px solid #c5a66d;border-radius:6px;padding:10px;margin-bottom:9px;box-shadow:0 2px 6px #0e152255}
+.crownRaceSeal{display:grid;place-items:center;flex:none;width:39px;height:39px;border:1px solid #efd395;border-radius:50%;background:#d1ad64;color:#402c1f;font:700 26px/1 Georgia,serif;box-shadow:inset 0 0 0 3px #a27a40}
+.crownRaceLead>div{min-width:0;flex:1}.crownRaceLead h3{font:700 20px/1.15 Georgia,serif!important;color:#f5e0af!important;margin:3px 0!important}
+.crownRaceLead p{font:12px/1.35 system-ui,sans-serif;margin:3px 0 0;color:#d6cbbe;overflow-wrap:anywhere}
+.crownRaceTieNames{font-size:11px!important;color:#ecdcb6!important}
+.crownRaceRule{border-left:2px solid #b49a62;background:#c4a36415;padding:6px 9px;margin:0 0 9px;color:#e2d0a8}
+.crownRaceRule b,.crownRaceRule small{display:block}.crownRaceRule small{font-size:11px;color:#c6c4c1;margin-top:3px;line-height:1.4}
+.crownRaceOutcome{padding:8px 10px;margin:0 0 9px;border:1px solid #dec17b8a;border-radius:5px;background:#463b34;color:#f4dc9f}
+.crownRaceOutcome b,.crownRaceOutcome small{display:block}.crownRaceOutcome small{font-size:11px;margin-top:3px;color:#d9cec0}
+.crownRaceOwn{padding:9px 10px;border:1px solid #b79967;border-radius:6px;background:linear-gradient(120deg,#4b3657,#252e38 80%);margin-bottom:11px}
+.crownRaceOwnTop{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.crownRaceOwnCrest,.crownRaceCrest{display:grid;place-items:center;flex:none}
+.crownRaceOwnCrest{width:33px;height:37px}.crownRaceOwnCrest img,.crownRaceCrest img{width:100%!important;height:100%!important;object-fit:contain}
+.crownRaceOwnTop>div{min-width:0;flex:1}.crownRaceOwnTop>div b{font:700 16px/1.25 Georgia,serif;color:#f5dfb6;display:block;overflow-wrap:anywhere}
+.crownRaceOwnTop>strong{font:700 21px/1 Georgia,serif;text-align:right;color:#f1dcae;flex:none}
+.crownRaceOwnTop>strong small{display:block;font:11px/1.15 system-ui,sans-serif;margin-top:3px;color:#c9beaa}
+.crownRaceTrack{height:6px;background:#151e27;border-radius:4px;border:1px solid #b8a17653;overflow:hidden}
+.crownRaceTrack i{display:block;height:100%;box-shadow:inset 0 1px 0 #ffffff5c}
+.crownRaceOwn .crownRaceTrack{height:8px}
+.crownRaceSeat{margin-top:6px;font-size:11px;font-weight:700}.crownRaceSeat.seatHeld{color:#b8d990}.crownRaceSeat.seatLost{color:#efbd82}
+.crownRaceOwn p{font:11px/1.35 system-ui,sans-serif!important;color:#d5cdd0;margin:4px 0 0!important}
+.crownRaceTableTitle{display:flex;align-items:center;justify-content:space-between;margin:12px 1px 6px;color:#dac59a;font-weight:700}
+.crownRaceTableTitle small{font-size:10px;color:#c7bca7;font-weight:500}
+.crownRaceTable{display:grid;gap:5px;padding:0;margin:0;list-style:none}
+.crownRaceRow{display:grid;grid-template-columns:28px 28px minmax(0,1fr) 49px;align-items:center;gap:7px;border:1px solid #96866263;border-left:3px solid var(--race-house);padding:6px 7px;border-radius:4px;background:#25313b;min-height:45px;min-width:0}
+.crownRaceRow.leadRow{background:linear-gradient(110deg,#46392c,#2c3339);border-top-color:#af915a;border-bottom-color:#af915a}
+.crownRaceRow.ownRow{background:linear-gradient(110deg,#493952,#2c333b);border-right-color:#d2b77e}
+.crownRaceRank{font:700 15px/1 Georgia,serif;color:#dfc893;text-align:center;white-space:nowrap}.crownRaceRow.leadRow .crownRaceRank{color:#f3d58b}
+.crownRaceCrest{width:28px;height:31px}
+.crownRaceHouse{min-width:0}.crownRaceHouse>b{display:block;font:700 14px/1.2 Georgia,serif;color:#ede2c9;overflow-wrap:anywhere;margin-bottom:4px}
+.crownRaceHouse>b i{font:700 9px/1 system-ui,sans-serif;color:#e8c98a;border:1px solid #d9b96976;border-radius:3px;padding:1px 3px;vertical-align:middle}
+.crownRaceRowState{display:block;font:10px/1.25 system-ui,sans-serif;color:#e2c78d;margin-top:3px}
+.crownRaceCount{text-align:right;min-width:0}.crownRaceCount b{display:block;font:700 18px/1 Georgia,serif;color:#f2dfb4}.crownRaceCount small{display:block;font:10px/1.2 system-ui,sans-serif;color:#c8c5c0;margin-top:4px}
+.crownRaceFoot{font:11px/1.4 system-ui,sans-serif!important;color:#c6c1b8;padding:7px 0;margin:8px 1px 0!important;overflow-wrap:anywhere}
