@@ -202,35 +202,45 @@ function hmWind(i,pts,seed){if(!hmLandNew||pts.length>6)return pts;let out=[pts[
 // Roads: worn earth, wider where more people go.
 function drawHmTracks(){if(mapZoom<2.6)return;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';let w=Math.max(.30,Math.min(.52,1.7/mapZoom));for(let [k,c,dash] of [[2.0,'#4a3f2a30',null],[1,'#b9a274b8',null],[.45,'#d9c79c88',[w*3.2,w*2.6]]]){ctx.lineWidth=w*k;ctx.strokeStyle=c;ctx.setLineDash(dash||[]);for(let t of mergedRoadGeometry().trackLines){if(!inView(t.i))continue;linePoints(t.pts);ctx.stroke()}}ctx.restore()}
 
-// A castle grown out of its crag (a first try, at one seat): walls on ledges, towers standing in the rock, the gate at the foot.
-const HM_CRAG={seats:{Bluecross:1},w:598,h:728,ox:23,oy:41.038,ppu:13,roof:{2:[162,329],3:[162,173]},pics:{}};
-function hmCragSeat(i){return hmLandNew&&!!HM_CRAG.seats[S.p[i]?.name]&&S.p[i].terrain==='mountain'}
+// The Gate of the mountain (Mark's pick, Dec 28): a castle carved into its cliff, modelled and lit in Blender (tools/campaign-art/cliff_castle.py).
+// Each seat has one line: `pic` names its pictures (stage 1 to 3, summer and -snow, each with its -roof), w and h their size, ox and oy the point
+// at the gate (in castle units from the left and the top), ppu the pixels in a unit, `size` map units to a castle unit. `roof` says where each picture's
+// roofs and banners lie; they carry the owner's color. `half` is half its width on the ground and `top` how high each stage stands (for taps).
+const HM_CRAG={seats:{Bluecross:{pic:'cliff-gate',w:992,h:1440,ox:31,oy:84,ppu:16,size:.95,half:17,top:[0,46,62,79],roof:{'cliff-gate-1':[225,592],'cliff-gate-1-snow':[225,592],'cliff-gate-2':[208,316],'cliff-gate-2-snow':[208,316],'cliff-gate-3':[209,106],'cliff-gate-3-snow':[211,106]}}},pics:{}};
+function hmCragOf(i){return HM_CRAG.seats[S.p[i]?.name]}
+function hmCragSeat(i){return hmLandNew&&!!hmCragOf(i)&&S.p[i].terrain==='mountain'}
 function hmCragImage(name){let q=HM_CRAG.pics[name];if(!q){q=HM_CRAG.pics[name]={im:new Image,ready:false};q.im.onload=()=>{q.ready=true;if(typeof hmPaperScene!=='undefined'&&hmPaperScene)hmPaperScene.art=-1;if(!S.tactical)queueMapDraw()};q.im.src='./assets/campaign3d/'+name+'.webp'}return q.ready?q.im:null}
-// Two wards at first, the great keep on top from castle level 3. The roofs carry the owner's color.
-function hmCragPic(i,cold){let p=S.p[i],stage=(p.b[0]||1)>=3?3:2,name='crag-castle-'+stage+(cold?'-snow':''),color=p.owner===NEUTRAL?'#5b6886':colors[p.owner],key=name+color,done=HM_CRAG.pics[key];if(done)return done;let base=hmCragImage(name),roof=hmCragImage(name+'-roof');if(!base||!roof)return null;
- let w=roof.width,h=roof.height,a=document.createElement('canvas'),b=document.createElement('canvas');a.width=w;a.height=h;let g=a.getContext('2d');g.fillStyle=castleMix(color,'#ffffff',.10);g.fillRect(0,0,w,h);g.globalCompositeOperation='multiply';g.drawImage(roof,0,0);g.globalCompositeOperation='lighter';g.globalAlpha=.45;g.drawImage(a,0,0);g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(roof,0,0);
- b.width=HM_CRAG.w;b.height=HM_CRAG.h;g=b.getContext('2d');g.drawImage(base,0,0);g.drawImage(a,...HM_CRAG.roof[stage]);return HM_CRAG.pics[key]=b}
+// The gate and its first ward; from castle level 2 the stone guardians, the wings and a keep; from level 4 the high keep with its spire.
+function hmCragStage(p){let L=p.b[0]||1;return L>=4?3:L>=2?2:1}
+function hmCragPic(i,cold){let p=S.p[i],q=hmCragOf(i),name=q.pic+'-'+hmCragStage(p)+(cold?'-snow':''),color=p.owner===NEUTRAL?'#5b6886':colors[p.owner],key=name+color,done=HM_CRAG.pics[key];if(done)return done;let base=hmCragImage(name),roof=hmCragImage(name+'-roof');if(!base||!roof)return null;
+ let w=roof.width,h=roof.height,a=document.createElement('canvas'),b=document.createElement('canvas');a.width=w;a.height=h;let g=a.getContext('2d');g.fillStyle=castleMix(color,'#ffffff',.02);g.fillRect(0,0,w,h);g.globalCompositeOperation='multiply';g.drawImage(roof,0,0);g.globalCompositeOperation='lighter';g.globalAlpha=.38;g.drawImage(a,0,0);g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(roof,0,0);
+ for(let k of Object.keys(HM_CRAG.pics))if(k.startsWith(q.pic)&&HM_CRAG.pics[k].getContext)delete HM_CRAG.pics[k]; // one large picture for a castle
+ b.width=q.w;b.height=q.h;g=b.getContext('2d');g.drawImage(base,0,0);g.drawImage(a,...q.roof[name]);return HM_CRAG.pics[key]=b}
+function hmCragWide(i){let q=hmCragOf(i);return q.half*q.size*1.3}
+function hmCragScale(i,z){return hmCragOf(i).size*Math.pow(z/.30,.55)}
+// A tap anywhere on the walls and towers, up to the spire, means this castle, also where they stand in front of the next province.
+function hmCragTap(x,y){if(!hmLandNew||mapZoom<2.5)return -1;for(let i=0;i<S.p.length;i++){if(!hmCragSeat(i))continue;let q=hmCragOf(i),{site,z}=campaignSeat(i),k=hmCragScale(i,z),u=(x-site.x)/k,v=(site.y+1.5-y)/k,top=q.top[hmCragStage(S.p[i])];if(v<-3||v>top)continue;if(Math.abs(u)<q.half*(v<q.top[1]?1:v<q.top[2]?.5:.25))return i}return -1}
 // Its roads meet at the gate and go round the rock.
 function hmCragGate(i){let c=drySettlementSite(i);return {x:c.x-1,y:c.y+3.4}}
-globalThis.hmDistrictRoadBoxes=(halls=>i=>{if(!hmCragSeat(i))return halls(i);let c=drySettlementSite(i);return [{l:c.x-16,r:c.x+16,t:c.y-31,b:c.y+1.6}]})(hmDistrictRoadBoxes);
+globalThis.hmDistrictRoadBoxes=(halls=>i=>{if(!hmCragSeat(i))return halls(i);let c=drySettlementSite(i),w=hmCragWide(i);return [{l:c.x-w,r:c.x+w,t:c.y-w*1.9,b:c.y+1.9}]})(hmDistrictRoadBoxes);
 // Its barracks, armory, stables and mage tower stand on the flat ground beside the gate, two to a side, clear of the roads.
 const hmCragHallCache=new Map();
 function hmCragHalls(i){let kept=hmCragHallCache.get(i);if(kept)return kept;let c=drySettlementSite(i),out=[],roads=mergedRoadGeometry().segments.concat(mergedRoadGeometry().trackLines),tried=[];
- for(let y=-15;y<=24;y+=1.5)for(let x=15;x<=51;x+=1.5)for(let s of [-1,1])tried.push({x:c.x+x*s,y:c.y+y,s,far:Math.hypot(x-19,(y-2)*1.35)});tried.sort((a,b)=>a.far-b.far);
+ for(let y=-15;y<=24;y+=1.5)for(let x=hmCragWide(i)+3;x<=hmCragWide(i)+36;x+=1.5)for(let s of [-1,1])tried.push({x:c.x+x*s,y:c.y+y,s,far:Math.hypot(x-hmCragWide(i)-6,(y-2)*1.35)});tried.sort((a,b)=>a.far-b.far);
  let fits=q=>out.every(o=>Math.abs(o.x-q.x)>=11.5||Math.abs(o.y-q.y)>=9.5)&&[-6.5,-4,-1.5,1,3].flatMap(y=>[-5.5,-2.7,0,2.7,5.5].map(x=>[x,y])).every(([x,y])=>{let p={x:q.x+x,y:q.y+y};return pointInPoly(p.x,p.y,geom.polys[i])&&provinceClearance(p,geom.polys[i])>1.5&&sceneWaterDistance(i,p)>1.5&&roads.every(r=>hmRoadMinPath(p.x,p.y,r.pts,false,3)>=1.4)});
  CIVIC_ROLES.forEach((role,k)=>{let q=tried.find(q=>q.s===(k%2?1:-1)&&fits(q))||tried.find(fits);if(q)out.push({role,x:q.x,y:q.y})});hmCragHallCache.set(i,out);return out}
-globalThis.hmDistrictParts=(parts=>(i,key)=>{if(!hmCragSeat(i))return parts(i,key);let c=drySettlementSite(i);return [{l:c.x-15,r:c.x+17,t:c.y-34,b:c.y+3},...hmCragHalls(i).map(q=>({l:q.x-5.5,r:q.x+5.5,t:q.y-7,b:q.y+3}))]})(hmDistrictParts);
+globalThis.hmDistrictParts=(parts=>(i,key)=>{if(!hmCragSeat(i))return parts(i,key);let c=drySettlementSite(i),w=hmCragWide(i);return [{l:c.x-w,r:c.x+w,t:c.y-w*2.1,b:c.y+3.5},...hmCragHalls(i).map(q=>({l:q.x-5.5,r:q.x+5.5,t:q.y-7,b:q.y+3}))]})(hmDistrictParts);
 globalThis.civicLabelOffset=(offset=>i=>hmCragSeat(i)?[0,0]:offset(i))(civicLabelOffset);
-globalThis.civicLordAvoidRect=(rect=>i=>{if(!hmCragSeat(i))return rect(i);let c=drySettlementSite(i);return mapZoom<4.5||startupOverview?null:{x0:c.x-10,x1:c.x+12,y0:c.y-26,y1:c.y+4}})(civicLordAvoidRect);
+globalThis.civicLordAvoidRect=(rect=>i=>{if(!hmCragSeat(i))return rect(i);let c=drySettlementSite(i),w=hmCragWide(i);return mapZoom<4.5||startupOverview?null:{x0:c.x-w*.78,x1:c.x+w*.78,y0:c.y-w*2.1,y1:c.y+4}})(civicLordAvoidRect);
 function drawHmCragHalls(i){if(mapZoom<4.5||startupOverview||!globalThis.hmCivicData)return;let p=S.p[i],row=hmDistrictPlanData(i),c=row?.campus;if(!c)return;let art=campaignCastleArt(p,i);
  for(let q of hmCragHalls(i).slice().sort((a,b)=>a.y-b.y)){let level=civicLevel(p,q.role),e=level&&civicCampusHall(p,i,art,q.role,level,row.roles[q.role],c);if(!e?.pic)continue;let k=e.k*e.u/e.pic.ppm;ctx.save();ctx.translate(q.x,q.y);
   let g=ctx.createRadialGradient(1.2,-.4,.5,1.2,-.4,6.4);g.addColorStop(0,'#1c2c3466');g.addColorStop(.6,'#1c2c342a');g.addColorStop(1,'#1c2c3400');ctx.save();ctx.scale(1,.55);ctx.fillStyle=g;ctx.fillRect(-7,-8,16,16);ctx.restore();
   ctx.imageSmoothingQuality='high';ctx.drawImage(e.pic.cv,-e.pic.w*k/2,-e.pic.h*k+2.4,e.pic.w*k,e.pic.h*k);ctx.restore()}}
-function drawHmCrag(i,site,z){let im=hmCragPic(i,landscapeSeason()===3||climateAt(i)==='tundra');if(!im)return false;let q=HM_CRAG,k=.95*Math.pow(z/.30,.55),x=site.x,y=site.y-3*k;ctx.save();ctx.translate(x,y);ctx.scale(k,k);
- let g;ctx.save();ctx.translate(9,-3);ctx.scale(20,9);g=ctx.createRadialGradient(0,0,.1,0,0,1);g.addColorStop(0,'#1c2c3466');g.addColorStop(.6,'#1c2c342e');g.addColorStop(1,'#1c2c3400');ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+function drawHmCrag(i,site,z){let im=hmCragPic(i,landscapeSeason()===3||climateAt(i)==='tundra');if(!im)return false;let q=hmCragOf(i),k=hmCragScale(i,z),x=site.x,y=site.y+1.5;ctx.save();ctx.translate(x,y);ctx.scale(k,k);
+ let g;ctx.save();ctx.translate(14,-4);ctx.scale(29,10);g=ctx.createRadialGradient(0,0,.1,0,0,1);g.addColorStop(0,'#1c2c3466');g.addColorStop(.6,'#1c2c342e');g.addColorStop(1,'#1c2c3400');ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
  ctx.imageSmoothingQuality='high';ctx.drawImage(im,-q.ox,-q.oy,q.w/q.ppu,q.h/q.ppu);ctx.restore();drawHmCragHalls(i);
- // The banner flies from the outer tower on the left.
- let f=Math.min(.83,1.15/mapZoom)*hmOverviewSize();drawTerritoryFlag(i,{x:x-9.2*k+25*z,y:y-6.3*k+20*z-9*f},z);return true}
+ // The banner flies from the gate tower on the left.
+ let f=Math.min(.83,1.15/mapZoom)*hmOverviewSize();drawTerritoryFlag(i,{x:x-6.4*k+25*z,y:y-10.2*k+20*z-7*f},z);return true}
 
 // Basalt and lava on the volcano, over the light already worked out for the slope.
 function hmLavaColor(out,x,y,light,shade,site){let q=ashborneVolcanoSample(x,y,site);if(q.r>=1||q.z<.2)return;let r=q.r,a=q.a,S=massifSmooth,gap=(m,n)=>Math.abs(Math.atan2(Math.sin(m-n),Math.cos(m-n))),rock=S((1-r)/.22),lit=(.62+.62*Math.max(0,light))*(1-shade*.24),base=[104,95,92];

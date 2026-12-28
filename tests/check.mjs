@@ -6476,14 +6476,16 @@ check('the cliff castle stands in its mountain with its halls beside the gate',a
   let r=await page.evaluate(async()=>{let i=S.p.findIndex(p=>p.name==='Bluecross'),p=S.p[i],bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},c=drySettlementSite(i),halls=hmCragHalls(i),g=mergedRoadGeometry(),old=JSON.stringify(p),drawn={};
    q(hmCragSeat(i),'no cliff castle at Bluecross');q(halls.length===4&&new Set(halls.map(h=>h.role)).size===4,'halls missing '+JSON.stringify(halls));
    for(let h of halls){for(let x of [-4,0,4])for(let y of [-5,-2,1]){let v={x:h.x+x,y:h.y+y};q(hmLandHeight(v.x,v.y)<1.2,h.role+' stands on a slope '+hmLandHeight(v.x,v.y).toFixed(1));q(pointInPoly(v.x,v.y,geom.polys[i])&&sceneWaterDistance(i,v)>1,h.role+' off its land');q(g.segments.concat(g.trackLines).every(s=>hmRoadMinPath(v.x,v.y,s.pts,false,9)>.9),h.role+' on a road')}
-    q(h.x<c.x-14||h.x>c.x+14,h.role+' inside the rock');for(let o of halls)if(o!==h)q(Math.abs(o.x-h.x)>=11||Math.abs(o.y-h.y)>=9,'halls overlap');for(let f of hmFarmsOf(i))q(hmFarmGap(f,h,4)>0,'farm on '+h.role)}
+    q(h.x<c.x-22||h.x>c.x+22,h.role+' inside the rock');for(let o of halls)if(o!==h)q(Math.abs(o.x-h.x)>=11||Math.abs(o.y-h.y)>=9,'halls overlap');for(let f of hmFarmsOf(i))q(hmFarmGap(f,h,4)>0,'farm on '+h.role)}
    let peak=0;for(let y=-60;y<-10;y+=2)peak=Math.max(peak,hmLandHeight(c.x+4,c.y+y));q(peak>6,'no mountain behind the castle '+peak);
-   for(let [name,s] of [['small',1],['great',4]])for(let owner of [NEUTRAL,0]){p.b[0]=s;p.owner=owner;let im;for(let k=0;k<200&&!(im=hmCragPic(i,false));k++)await hm.wait(25);q(im&&im.width===HM_CRAG.w,'no picture '+name);if(!im)continue;let d=im.getContext('2d').getImageData(0,0,im.width,im.height).data,n=0,h=0;for(let k=0;k<d.length;k+=4){if(d[k+3]>200)n++;h=(h*31+d[k]+d[k+1]*3+d[k+2]*7)|0}drawn[name+owner]=[n,h]}
-   q(new Set(Object.values(drawn).map(v=>v[1])).size===4,'castle level or owner does not show');
+   for(let [name,s,cold] of [['gate',1],['wings',2],['spire',4],['gate in winter',1,1],['wings in winter',3,1],['spire in winter',6,1]])for(let owner of [NEUTRAL,0]){p.b[0]=s;p.owner=owner;let im;for(let k=0;k<300&&!(im=hmCragPic(i,!!cold));k++)await hm.wait(25);q(im&&im.width===hmCragOf(i).w,'no picture '+name);if(!im)continue;let d=im.getContext('2d').getImageData(0,0,im.width,im.height).data,n=0,h=0;for(let k=0;k<d.length;k+=4){if(d[k+3]>200)n++;h=(h*31+d[k]+d[k+1]*3+d[k+2]*7)|0}drawn[name+owner]=[n,h]}
+   q(new Set(Object.values(drawn).map(v=>v[1])).size===12,'castle level, winter or owner does not show');q(Object.values(HM_CRAG.pics).filter(v=>v.getContext).length<=1,'too many castle pictures kept');
+   // Every wall and tower answers a tap, the spire too; the ground beside them stays with its own province.
+   for(let zoom of [3,6,12]){mapZoom=zoom;let {site,z}=campaignSeat(i),k=hmCragScale(i,z),at=(u,v)=>hitCastle(site.x+u*k,site.y+1.5-v*k);for(let [s,top] of [[1,40],[2,56],[4,74]]){p.b[0]=s;for(let [u,v] of [[0,2],[-13,6],[13,6],[0,25],[-9,38],[0,top]])q(at(u,v)===i,'no tap at '+[zoom,s,u,v]);for(let [u,v] of [[27,20],[-27,20],[0,top+8],[14,72]])q(hmCragTap(site.x+u*k,site.y+1.5-v*k)!==i,'tap beside the castle at '+[zoom,s,u,v])}}
    Object.assign(p,JSON.parse(old));return {bad:[...new Set(bad)],drawn,halls}});
   expect(!r.bad.length,r.bad.slice(0,8).join(' | '));
   await page.evaluate(async()=>{let i=S.p.findIndex(p=>p.name==='Bluecross'),p=S.p[i];clearInterval(worldTimer);p.owner=0;p.b[0]=4;for(let n=3;n<7;n++)p.b[n]=6;closePanel();sel=i;setZoom(9);let q=drySettlementSite(i);scrollMapTo(q.x,q.y-12);await hmPaperSettle(60000)});await saveShot(page,'cliff-castle.png',problems);
-  expect(!problems.length,problems.join(' | '));return 'four halls on flat ground, two sizes, roofs in the owner\'s color';
+  expect(!problems.length,problems.join(' | '));return 'four halls on flat ground, three stages, winter, roofs in the owner\'s color, taps from gate to spire';
  }finally{await ctx.close()}
 });
 check('site-specific castle native ground and ownership',async()=>{
