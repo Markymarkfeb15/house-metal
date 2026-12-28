@@ -161,6 +161,9 @@
  // A man who gives himself up to a lord counts as beaten by him.
  function gave(w,a,b){if(now.w!==w||!a)return;const t=now.t,A=lord(w,t,a),B=lord(w,t,b);tally(w,t,a,b,A,B,1e-6,b.hp,false,true);fell(w,t,a,b,A,B)}
 
+ // His blow on a castle gate counts for his quest, once in a battle.
+ function gate(w,a){if(now.w!==w)return;const A=lord(w,now.t,a);if(A&&!pw(a).gated){pw(a).gated=true;fx(A.g,'gate')}}
+
  // ---------- Lords' quests ----------
  // Every hit a lord gives or takes counts for his quest, as it did on the grid.
  function tally(w,t,a,b,A,B,dmg,was,main,out=b.hp<=0){if(quiet(t))return;const mark=b.pw?.mark?.until>w.tick?{source:b.pw.mark.by,side:b.pw.mark.side}:null;if(!A&&!B&&!(mark&&out))return;const ga=grid(t,a),gb=grid(t,b);if(!ga||!gb)return;
@@ -188,4 +191,4 @@
    const p=rtToScreen(it.pos.x,it.pos.y,cam),y=p.y-(u.type===3?RT_DRAW.rider:RT_DRAW.figure)*cam.s*RT_DRAW.art*.62;if(p.x<-20||p.x>cw+20||y<-10||y>ch+20)continue;g.save();g.textAlign='center';g.textBaseline='middle';list.slice(0,2).forEach((s,i)=>{const x=p.x-Math.max(11,cam.s*.62),yy=y+i*13;g.fillStyle='rgba(20,14,12,.82)';g.beginPath();g.arc(x,yy,6.5,0,Math.PI*2);g.fill();g.fillStyle=s[1];g.font='bold 10px system-ui';g.fillText(s[2],x,yy+.5)});g.restore()}
   const up=new Map();for(const e of (w.events||[]).filter(e=>e.kind==='power'&&(w.tick-e.tick)*RT_TICK<life)){const it=at.get(e.id);if(!it)continue;const age=(w.tick-e.tick)*RT_TICK/life,n=up.get(e.id)||0;up.set(e.id,n+1);const p=rtToScreen(it.pos.x,it.pos.y,cam),boss=it.u.side===1&&(it.u.lord||it.u.kind==='hero'),y=Math.max(76,p.y-(it.u.type===3?RT_DRAW.rider:RT_DRAW.figure)*cam.s*RT_DRAW.art*.8-Math.max(8,.13*cam.s+7)-(boss?44:12)-age*14-n*17);
    g.save();g.globalAlpha=age<.65?1:Math.max(0,1-(age-.65)/.35);g.font='bold 14px Georgia,serif';const half=g.measureText(e.name).width/2+4,x=Math.max(half,Math.min(cw-half,p.x));g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=3.5;g.strokeStyle='rgba(18,12,10,.92)';g.strokeText(e.name,x,y);g.fillStyle=it.u.side===0?'#ffe9a8':'#ffb19c';g.fillText(e.name,x,y);g.restore()}}
- globalThis.hmPowers={rules:R,lords:seat,tick,facts,mods,land,save,after,gave,reach,tiles,slayer,draw,pinned:(w,u)=>on(u,'pin',w)}})();
+ globalThis.hmPowers={rules:R,lords:seat,tick,facts,mods,land,save,after,gave,gate,reach,tiles,slayer,draw,pinned:(w,u)=>on(u,'pin',w)}})();

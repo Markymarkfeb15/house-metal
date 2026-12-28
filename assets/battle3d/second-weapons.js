@@ -1,6 +1,6 @@
 // House Metal: a lord's second weapon in real-time battles (v0.131.0).
 // Every named lord has two weapons. On the grid he could switch once a round; real-time battles had no way to, so the second one and the
-// quest steps that ask for it were out of reach. Select your lord and both weapons stand on the field: tap the other one and he takes it.
+// quest steps that ask for it were out of reach. Select your lord by himself and both weapons stand on the field: tap the other one and he takes it.
 // It is no battle order: he goes on with whatever he was doing. He starts the next battle with the weapon you left him with, and the
 // lord's page has the same choice. A rival's lord starts with the one that suits your army better, and takes a hand weapon when you reach
 // him, or his bow or spell when you are far off.
@@ -11,7 +11,7 @@
  const FARS={2:24,4:20,6:18},LONG={Tyler:3,'Gerald Whitlock':1.5};
  const pair=name=>lordWeaponSets[name]||null,shoots=w=>w[4]>1&&[2,4,6].includes(w[2]);
  const lords=(w,t)=>globalThis.hmPowers?hmPowers.lords(w,t):[];
- function hold(l,slot){const {u,g,name}=l,w=pair(name)?.[slot];if(!w)return;g.lordWeaponSlot=slot;u.arm=slot;if(slot){u.armType=w[2];u.armRange=shoots(w)?FARS[w[2]]:0;u.armReach=shoots(w)?0:LONG[name]||0}else{delete u.armType;delete u.armRange;delete u.armReach}}
+ function hold(l,slot){const {u,g,name}=l,w=pair(name)?.[slot];if(!w)return;g.lordWeaponSlot=slot;u.arm=slot;rt3dIds.delete(u);if(slot){u.armType=w[2];u.armRange=shoots(w)?FARS[w[2]]:0;u.armReach=shoots(w)?0:LONG[name]||0}else{delete u.armType;delete u.armRange;delete u.armReach}}
  // What a weapon is worth against these enemies: its strength, whom it beats, and whether it hits more than one.
  function worth(l,slot,foes){const w=pair(l.name)[slot],sweep=[0,0];l.g.lordWeaponSlot=slot;const extra=weaponSweepRate({lordWeaponVersion:1},l.g);sweep[slot]=extra;l.g.lordWeaponSlot=l.u.arm||0;const mean=foes.length?foes.reduce((n,v)=>n+weaponFactor(w[2],v.type),0)/foes.length:1;return w[5]*mean*(1+extra*1.2+(shoots(w)?.15:0))}
  function begin(w,t){for(const l of lords(w,t)){if(!pair(l.name))continue;if(l.u.side===0){hold(l,l.h.arm===1?1:0);continue}const foes=w.units.filter(v=>v.side===0&&v.kind!=='engine');hold(l,worth(l,1,foes)>worth(l,0,foes)?1:0)}}
@@ -25,8 +25,8 @@
  const words=(who,slot)=>{const w=pair(who)[slot];return shoots(w)||w[4]>1&&!LONG[who]?(slot?FARS[w[2]]:RT_RANGE[w[2]]||FARS[w[2]])+' m':LONG[who]&&slot?'Long':'By hand'};
 
  // ---------- Your choice ----------
- // The lord whose weapons stand on the field: yours, selected, alone or with his troops.
- function mine(t){if(!t?.rt||!rtBattle(t))return null;const sel=rtSelection(t);return lords(t.rt,t).find(l=>l.u.side===0&&sel.has(l.u.id)&&pair(l.name)&&rtFieldOn(l.u)&&l.u.state!=='flee')||null}
+ // The lord whose weapons stand on the field: yours, selected by himself, so they never cover the field while you command the army.
+ function mine(t){if(!t?.rt||!rtBattle(t))return null;const sel=rtSelection(t);return sel.size!==1?null:lords(t.rt,t).find(l=>l.u.side===0&&sel.has(l.u.id)&&pair(l.name)&&rtFieldOn(l.u)&&l.u.state!=='flee')||null}
  function take(slot){const t=S.tactical,l=mine(t);if(!l||t.rt.done)return;const setup=rtDeploying(t);if(!setup&&!ready(t.rt,l.u)||!change(t.rt,l,slot,setup))return;if(S.heroes[l.name])S.heroes[l.name].arm=slot;save();refresh(t);rtDrawFrame(t,1)}
  function refresh(t){let b=document.getElementById('rtArms');const field=document.getElementById('rtField'),l=field&&!field.hidden&&!t?.rt?.done?mine(t):null;if(!b){if(!l)return;b=document.createElement('div');b.id='rtArms';b.setAttribute('role','group');b.innerHTML='<small></small><button type="button"></button><button type="button"></button>';[...b.querySelectorAll('button')].forEach((k,i)=>k.onclick=()=>take(i));field.parentElement.appendChild(b)}
   const duel=document.getElementById('rtDuel'),hide=!l||!!(duel&&!duel.hidden);if(b.hidden!==hide)b.hidden=hide;if(hide)return;const p=pair(l.name),arm=l.u.arm||0,wait=!rtDeploying(t)&&!ready(t.rt,l.u),look=[l.name,arm,wait].join('|');

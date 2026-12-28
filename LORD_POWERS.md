@@ -46,8 +46,29 @@ Adjusted because a blow lands every second or two in real time and not once a ro
 
 Hands off, 8 against 10, 1,056 battles over all 24 lords on both sides: you win 59% (61% before). With your lord leading from the front, 480 battles: 83% (80% before). No lord moved more than chance would.
 
-## Still open
+## Second weapons (v0.131.0)
 
-A lord's second weapon can't be chosen in a real-time battle (it was a switch once a round on the grid), so its effects and the quest steps that need it wait for that.
+Each lord's second weapon could not be taken in a real-time battle (it was a switch once a round on the grid), so its effects and these quest steps were out of reach; a quest stops at the step it is on, so one of them can hold up the rest.
+
+| Lord | Quest | Steps |
+| --- | --- | --- |
+| Hannah | The Quiet Blade | 1 and 3 |
+| Reuben | The Soul Eater | 1 and 3 |
+| Jeff | Master of Arms | 2 and 3 |
+| Alicia | The Duelist | 1 and 2 |
+| Granite | Mountain-shaker | 2 |
+| Tyler | The Chainlord | 1 and 3 |
+| Nyra | The Reaper | 3 |
+| Austin | Fight Dirty | 2 |
+| Glenn | Bladefist | 1, 2 and 3 |
+| Vorrak | The Ram | 1 (Strike a castle gate: never counted in real-time sieges) |
+
+Now you select your lord by himself and tap the other weapon on the field, while setting up or in the fight (`assets/battle3d/second-weapons.js`, `hmArms`). He goes on with what he was doing, needs a second to change, and can change again after 5. He starts the next battle with the one you left him with; the lord's page has the same choice. A rival's lord starts with the weapon that suits your army better, and one with a bow or spell and a hand weapon changes as you come near or go far off; your own lord never changes by himself.
+
+Balance: hands off, 384 battles, 61% won (59% before rivals chose). With your lord leading, 192 battles each: 84% with first weapons, 78% with second ones. No second weapon is simply better.
+
+His figure still shows the first weapon until it has one of its own: `lord-HOUSE-NAME-second` sheets are used as soon as `assets/battle3d/index.js` lists them.
+
+Check: `second weapons`.
 
 Check: `lord powers` (every power by itself, for your lord and a rival's, quests, bounty gold, saves, what the field shows).

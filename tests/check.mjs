@@ -4834,6 +4834,9 @@ check('second weapons', async () => {
     await step('Nyra','B',2,down);await step('Austin Lindsay','A',1,a=>a.hit(a.L,a.v,5,'shot'));
     await step('Glenn Pearce','C',0,a=>{a.put(a.w.units.find(u=>u.side===1&&u!==a.v&&u.type===1&&!u.lord),42.5,42);a.put(a.w.units.find(u=>u.side===1&&u!==a.v&&u.type===5&&!u.lord),43,38.5);dice(.9,()=>a.hit(a.L,a.v,10))});await step('Glenn Pearce','C',1,a=>dice(.9,()=>a.hit(a.L,a.v,10)));await step('Glenn Pearce','C',2,down);
     a=await second('Alicia');dice(.9,()=>a.hit(a.L,a.v,5));S.heroes.Alicia.quests.B.s=1;S.heroes.Alicia.level=7;questBattleEnd(a.t,true);q(S.heroes.Alicia.quests.B.s===2,'"Win a battle after fighting with the Rapier" can not be done');
+    a=await arena('Vorrak Ironskull','Executioner',0);S.heroes['Vorrak Ironskull'].quests.C.s=0;hmPowers.gate(a.w,a.L);q(S.heroes['Vorrak Ironskull'].quests.C.s===1,'"Strike a castle gate" can not be done');
+    // His figure with the other weapon in hand is used as soon as there is one.
+    a=await second('Mark');let sheets=hmBattle3d.sheets,id0=rt3dId(a.t,a.L);try{hmBattle3d.sheets=[...sheets,id0+'-second'];rt3dIds.delete(a.L);q(rt3dId(a.t,a.L)===id0+'-second','his figure keeps the first weapon');hmArms.change(a.w,hmArms.lords(a.w,a.t).find(l=>l.u===a.L),0,true);q(rt3dId(a.t,a.L)===id0,'his figure keeps the second weapon')}finally{hmBattle3d.sheets=sheets}
     // A rival: far off he shoots, close up he draws his blade, and he does not change his mind every second.
     hmArms.tick=own;a=await arena('Alicia','EagleEye',1);a.w.tick=100;own(a.w,a.t);q(a.L.arm===1,'a rival archer keeps his bow with a man on him');let at=a.w.tick;a.w.units.filter(u=>u.side===0).forEach((u,i)=>a.put(u,85,5+i*3));a.w.tick=110;own(a.w,a.t);q(a.L.arm===1,'he changes back at once');a.w.tick=160;own(a.w,a.t);q(a.L.arm===0,'he never takes his bow again');
     a=await arena('Alicia','EagleEye',0);a.w.tick=100;own(a.w,a.t);q(!a.L.arm,'your own lord changes weapon by himself');hmArms.tick=()=>{};
@@ -4847,7 +4850,7 @@ check('second weapons', async () => {
     return bad});
    expect(!res.length,res.length+': '+res.slice(0,20).join(' | '));
    await page.evaluate(async()=>{const {arena}=await lordArena();let a=await arena('Mark','Vanguard',0);document.querySelectorAll('dialog[open]').forEach(d=>{if(d.id!=='tactical')d.close()});renderTactical();rtDrawFrame(a.t,1);a.put(a.pick(a.foes,1),42.5,42,3);a.put(a.pick(a.foes,5),43,38.5,3);rtSelect(a.t,[a.L.id]);hmArms.take(1);let st=rtCamState(a.t);st.follow=false;Object.assign(st.cam,{x:41,y:38,s:24});rtDrawFrame(a.t,1);rtToolsRefresh(a.t);hmLeaders.refresh(a.t);hmArms.refresh(a.t)});
-   await saveShot(page,'second-weapons.png',problems);expect(!problems.length,problems.join(' | '));return 'all 24, yours and theirs; 16 quest steps; the choice on the field, in the save and on the lord\u2019s page'}finally{await ctx.close()}
+   await saveShot(page,'second-weapons.png',problems);expect(!problems.length,problems.join(' | '));return 'all 24, yours and theirs; 17 quest steps; the choice on the field, in the save and on the lord\u2019s page'}finally{await ctx.close()}
 });
 
 // A bare field with one lord on it, for the checks of lords' powers and weapons: what lordArena() gives back opens a fresh one for each test.
