@@ -8524,7 +8524,8 @@ check('speed: exact season replay and work',async()=>{
  const expected=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','speed04-v1259-season-hashes.json'))).houses;
  const guardBaselineFile=path.join(root,'tests','fixtures','paid-transfer-v1320-season-hashes.json');
  const recordGuard=process.env.RECORD_PAID_TRANSFER_BASELINE||'', guardBaseline=recordGuard==='base'?{source:'main 005779f and transfer-only candidate',houses:{}}:JSON.parse(fs.readFileSync(guardBaselineFile));
- const withoutLocalGuard=raw=>{const state=JSON.parse(raw);let labels=0;function visit(x){if(!x||typeof x!=='object')return;if(x.localGuard===true&&typeof x.id==='string'&&Number.isInteger(x.type)){delete x.localGuard;labels++}for(const v of Object.values(x))visit(v)}visit(state);return {state:JSON.stringify(state),labels}};
+ // Left out of the comparison: which troops are local guards, and the names and faces of named veterans, which are for show ('named veterans: names and faces never change the game').
+ const withoutLocalGuard=raw=>{const state=JSON.parse(raw);let labels=0;function visit(x){if(!x||typeof x!=='object')return;if(x.localGuard===true&&typeof x.id==='string'&&Number.isInteger(x.type)){delete x.localGuard;labels++}if(x.vet&&typeof x.vet==='object'){delete x.vet.name;delete x.vet.face}for(const v of Object.values(x))visit(v)}visit(state);return {state:JSON.stringify(state),labels}};
  const helper=fs.readFileSync(path.join(root,'assets','campaign3d','season-speed.js')),digest=createHash('sha256').update(helper).digest(),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  expect(html.includes('season-speed.js?sha256='+digest.toString('hex')+'" integrity="sha256-'+digest.toString('base64')+'"'),'season helper fingerprint mismatch');
  const hash=x=>createHash('sha256').update(x).digest('hex'),out=[];
@@ -8554,7 +8555,7 @@ check('speed: exact season replay and work',async()=>{
   expect(w.massBuilds>0&&w.massBuilds<b.aiRegimentMass*.15,'regiment-health work regressed: '+JSON.stringify(w));
   expect(w.routeBuilds>0&&w.routeBuilds<b.rivalRoute*.4,'route search work regressed: '+JSON.stringify(w));
   expect(w.atBuilds>0&&w.atBuilds<b.armiesAt*.2&&w.passBuilds>0&&w.passBuilds<b.mountainPassNetwork*.2,'army or mountain lookup work regressed: '+JSON.stringify(w));
-  let row={initial:hash(r.initial),turnHashes:r.states.map(hash),bytes:Buffer.byteLength(r.states.at(-1))};
+  let show=recordGuard==='base'?raw=>withoutLocalGuard(raw).state:raw=>raw,row={initial:hash(show(r.initial)),turnHashes:r.states.map(x=>hash(show(x))),bytes:Buffer.byteLength(show(r.states.at(-1)))};
   if(recordGuard==='base')guardBaseline.houses[h]={base:row};
   else {
    const prior=guardBaseline.houses[h].base, projected=withoutLocalGuard(r.initial);
