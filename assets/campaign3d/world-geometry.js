@@ -151,16 +151,12 @@ function hmVillageReadability(i,z){
  if(mapZoom<3.2||startupOverview)return z;let p=S.p[i],site=drySettlementSite(i),key=[i,p.b[1]||0,p.b[2]||0,site.x,site.y,towerAt(i)?1:0].join(':'),room=hmVillageRoom.get(key);
  if(room===undefined){let at={x:site.x,y:site.y-2.4},dist=q=>Math.hypot(q.x-at.x,q.y-at.y);room=Math.min(provinceClearance(at,geom.polys[i]),sceneWaterDistance(i,at))-1.4;
   for(let q of geographicFieldSites(i))room=Math.min(room,dist(q)-8.7*q.z-.6);
-  for(let q of provinceScenery(i))room=Math.min(room,dist(q)-5.6);
+  for(let q of provinceScenery(i))room=Math.min(room,dist(q)-(q.type==='farm'?8:5.6));
   for(let q of regionalSites(i))room=Math.min(room,dist(q)-8.2);
   if(specialtyOf(i))room=Math.min(room,dist(specialtySite(i))-SPECIALTY_MAP.room);
   room=Math.min(room,dist(beaconSite(i))-4.5);if(towerAt(i))room=Math.min(room,dist(towerMapPoint(i,.25))-8);if(hmVillageRoom.size>=512)hmVillageRoom.clear();hmVillageRoom.set(key,room);
  }return Math.max(z,Math.min(z*1.5,Math.max(0,room)/32))
 }
-
-// Larger farm art still fits neighboring visual holdings. Each site receives
-// half the real separation at most (with the original 8.4-unit radius bound).
-function hmFarmNeighborScale(i,q){let a=farmSiteCache(i),p=S.p[i],key=(p.b[1]||0)+":"+(p.b[2]||0);if(a.neighborFit?.key!==key){let sites=[...geographicFieldSites(i),...provinceScenery(i).filter(v=>v.type==="farm"),...regionalSites(i).filter(v=>v.kind==="field"||v.kind==="pasture")],fit=new Map();for(let x of sites){let d=Infinity;for(let y of sites)if(x!==y&&Math.hypot(x.x-y.x,x.y-y.y)>.001)d=Math.min(d,Math.hypot(x.x-y.x,x.y-y.y));fit.set(x.x+","+x.y,Math.max(.01,(d-.15)/16.8))}a.neighborFit={key,fit}}return a.neighborFit.fit.get(q.x+","+q.y)??Infinity}
 
 // A phone short of memory can empty a picture the game keeps, without a word: drawing it then paints nothing, and a pattern
 // made from it leaves the last plain color in its place (a green sea on an iPhone, v0.127.1). So the kept pictures are looked
@@ -169,8 +165,8 @@ let hmPictureWitness=null,hmPictureLosses=0,hmDeepWaterCache=null;
 function hmPictureProof(){let cv=document.createElement('canvas');cv.width=cv.height=16;return cv.getContext?.('2d',{willReadFrequently:true})||null}
 function hmPictureEmpty(proof,cv){if(!cv||!(cv.width>1))return false;proof.clearRect(0,0,16,16);proof.drawImage(cv,0,0,cv.width,cv.height,0,0,16,16);let d=proof.getImageData(0,0,16,16).data;for(let i=3;i<d.length;i+=4)if(d[i])return false;return true}
 function hmPicturesHeld(){try{let proof=hmPictureProof();if(!proof?.getImageData)return true;if(!hmPictureWitness){hmPictureWitness=document.createElement('canvas');hmPictureWitness.width=hmPictureWitness.height=64;let g=hmPictureWitness.getContext('2d');g.fillStyle='#2f5a6c';g.fillRect(0,0,64,64)}
- return ![hmPictureWitness,oceanFieldCache,swellTile,groundRollTile,regionalShadeCache?.canvas,groundTextureCache?.canvas,landWashPic?.cv,[...stillPics.values()].at(-1)?.cv].some(cv=>hmPictureEmpty(proof,cv))}catch(e){return true}}
-function hmForgetPictures(){hmPictureLosses++;hmPictureWitness=oceanFieldCache=swellTile=groundRollTile=regionalShadeCache=groundTextureCache=landWashPic=campaignAtmosphereCache=null;landUnder=landOver=mapFrameCache=liveReliefCache=null;for(let m of [campaignModels,castleModels]){m.clear();m.bytes=0}stillPics.clear();RELIEF.kept.clear();RELIEF.bytes=0;hmReliefWindows.clear()}
+ return ![hmPictureWitness,oceanFieldCache,swellTile,groundRollTile,regionalShadeCache?.canvas,groundTextureCache?.canvas,landWashPic?.cv,[...stillPics.values()].at(-1)?.cv,[...hmBoulderPics.values()].at(-1)].some(cv=>hmPictureEmpty(proof,cv))}catch(e){return true}}
+function hmForgetPictures(){hmPictureLosses++;hmPictureWitness=oceanFieldCache=swellTile=groundRollTile=regionalShadeCache=groundTextureCache=landWashPic=campaignAtmosphereCache=null;landUnder=landOver=mapFrameCache=liveReliefCache=null;for(let m of [campaignModels,castleModels]){m.clear();m.bytes=0}stillPics.clear();hmBoulderPics.clear();RELIEF.kept.clear();RELIEF.bytes=0;hmReliefWindows.clear()}
 function hmHoldPictures(){if(hmPicturesHeld())return true;hmForgetPictures();return false}
 // Up to six places in open water, well away from every shore and the edge of the map.
 function hmDeepWater(){if(hmDeepWaterCache?.geom===geom)return hmDeepWaterCache.spots;let spots=[],shore=geom.coast.flatMap(e=>e.points);for(let y=140;y<MAPH-120;y+=90)for(let x=140;x<MAPW-120;x+=90)if(!shore.some(p=>Math.hypot(p.x-x,p.y-y)<62)&&!geom.polys.some(q=>pointInPoly(x,y,q)))spots.push({x,y});let n=Math.min(6,spots.length);spots=Array.from({length:n},(_,k)=>spots[Math.floor((k+.5)*spots.length/n)]);hmDeepWaterCache={geom,spots};return spots}

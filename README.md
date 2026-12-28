@@ -12,7 +12,7 @@ The 60 named lords look the same at every zoom. From 350% up they are live 3D mo
 ### Campaign castle courtyards (PR 190, v0.125.2)
 Every campaign castle uses original, province-seeded decorative courtyard architecture: level-one territorial castles have alternate 3–6-building arrangements, starting seats have house-specific compounds, and levels 2–3 and 4+ have distinct upgraded layouts. A few variants include small decorative towers. Original wall progression, scale, location, collision reservation, ownership color, gameplay and tactical keep art stay unchanged; captured or upgraded castles choose the correct current owner and stage without a new save field. New atlases are tightly packed and loaded through a bounded campaign-only source cache.
 
-### Faces of their own (v0.132.3)
+### Faces of their own (v0.133.2)
 
 Named veterans, house elites and lieutenants no longer share a few portraits. Each job has new painted veteran faces, spread so two veterans of one house look alike only when the faces run out, and no two veterans of a house share a last name until the list does. All 15 house elites show their own full figure. Each of the 32 lieutenants is one whole painting, with armor fitted to the neck and cloth in the house color. Lieutenants already serving in a saved campaign keep their names and faces. The new veterans' shoulder plates are steel (`tools/battle-art/steel-shoulders.py`).
 
@@ -38,6 +38,13 @@ Season planning reuses exact calculations only while their campaign inputs are u
 ### Sharp at every zoom (v0.125.9)
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
+
+### Trade caravans (v0.133.1)
+
+Trade wagons are covered wagons with two horses and a driver, and a loaded cart behind where the road has room. They wear their house's colors, turn with the road in 24 directions and roll along it at the end of a season. Routes, gold, raids and taps are unchanged. The pictures come from `tools/campaign-art/bake-caravans.sh`; `assets/campaign3d/caravans.js` draws them, and `CARAVAN.size` sets how large.
+
+### Farms of one size, natural boulders (v0.133.0)
+Every farm on the campaign map covers the same ground, at every zoom and in every season; only the barn, crops and animals differ. `assets/campaign3d/farms.js` finds each farm a spot with room for the whole yard, away from roads, water, borders, castles, landmarks and other farms, and settles all of a province's spots at once so that building farms never moves one. The old flat fields (brown with green rows) are gone: vineyards and orchards beside the villages and out on the land. A forest or mountain province shows one farm in the new style once farms are built there. The two-sided gray wedges are now small groups of boulders, worked out as height maps with light, lichen and snow. Nothing in the rules changed; the farms are pictures only. `ONLY="every farm is the same size and stands clear" npm run check` measures it for the first season, for no farm buildings and for all of them.
 
 ### A map that notices lost pictures (v0.127.2)
 

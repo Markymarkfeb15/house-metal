@@ -8,38 +8,39 @@
   "cases": {
     "new": {
       "road": "a30245d7b475baa5eba054f992dd52bde5e8dccb6ff11bdf72f5b56cfb27b732",
-      "sites": "653f6e8030d717498b8e67d503244535d4d00e3a9bb3fd4f778ae23c8489fd0b",
+      "sites": "57c726245123635834ec35ff5bfb25492f58ad2f737da786dcd63d714b02efea",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.29-house0.json.gz": {
       "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
-      "sites": "7d5143faa25add556bfdbe81659cd6ef826d1c192e961fac5930dc15adc0cc14",
+      "sites": "e689dc1c829c232bd940fbb09f295f04dc04acf480800698789d7d6afff57907",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.29-house12.json.gz": {
       "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
-      "sites": "7d5143faa25add556bfdbe81659cd6ef826d1c192e961fac5930dc15adc0cc14",
+      "sites": "e689dc1c829c232bd940fbb09f295f04dc04acf480800698789d7d6afff57907",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.30-house13.json.gz": {
       "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
-      "sites": "7d5143faa25add556bfdbe81659cd6ef826d1c192e961fac5930dc15adc0cc14",
+      "sites": "e689dc1c829c232bd940fbb09f295f04dc04acf480800698789d7d6afff57907",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.34-house0.json.gz": {
       "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
-      "sites": "7d5143faa25add556bfdbe81659cd6ef826d1c192e961fac5930dc15adc0cc14",
+      "sites": "e689dc1c829c232bd940fbb09f295f04dc04acf480800698789d7d6afff57907",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.34-house14.json.gz": {
       "road": "e99bf13cc48c0cf4ecdce307671986823821734e05ac42544f78d4d087bc7e9c",
-      "sites": "7d5143faa25add556bfdbe81659cd6ef826d1c192e961fac5930dc15adc0cc14",
+      "sites": "e689dc1c829c232bd940fbb09f295f04dc04acf480800698789d7d6afff57907",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.114.0-layout7-house0.json.gz": {
       "road": "a30245d7b475baa5eba054f992dd52bde5e8dccb6ff11bdf72f5b56cfb27b732",
-      "sites": "653f6e8030d717498b8e67d503244535d4d00e3a9bb3fd4f778ae23c8489fd0b",
+      "sites": "57c726245123635834ec35ff5bfb25492f58ad2f737da786dcd63d714b02efea",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     }
-  }
+  },
+  "sitesUpdated": "v0.127.2: farm sites moved on purpose (every farm the same size and clear of everything); road and sea fingerprints unchanged."
 }
