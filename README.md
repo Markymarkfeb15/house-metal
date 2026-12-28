@@ -49,6 +49,15 @@ Season planning reuses exact calculations only while their campaign inputs are u
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
 
+### A budget for the map's pictures (v0.138.1)
+An iPhone closes a page that holds too much memory, and zooming in and out reached that. `assets/campaign3d/map-memory.js` now says how many bytes each keeper of painted pictures may hold (`HM_MEMORY`), on the page and in the map's painter. Rules for new art:
+- A canvas that is no longer shown is emptied at once with `hmEmpty` (width and height 0). Safari counts it until it sweeps, and it sweeps late.
+- A picture file that small pictures are cut from is a guest: `stillSheet` files close by themselves when nothing was cut from them for a few seconds (`asleep`) and open again when `stillPic` needs them. The last scene stays on the screen meanwhile (`hmSheetsWaking`).
+- The painter works on one sheet, not on a stack of layers as big as the map, and keeps only a small stock of trees, rocks and stamps after each picture.
+- After a battle its close-up figures go, and its other figures shrink to their budget.
+
+The check `memory: zooming in and out keeps to its budget` counts every canvas and picture through six rounds of zooming at an iPhone's sharpness: about 300 MB now, 678 MB in v0.138.0. Saves, prices and rules are unchanged.
+
 ### The Gate of the mountain at Bluecross (v0.138.0)
 
 A castle carved into its cliff: a glowing gate between two stone guardians, wards above it and the keep on the summit. Castle level 1 has the gate and a first ward, level 2 adds the guardians, both wings and a keep, and level 4 the high keep with its spire. It has winter pictures, roofs and banners in the owner's color, and answers taps up to the spire. The four halls stand beside it on flat ground. `HM_CRAG` in `landscape.js` holds one line for each such castle. The pictures are modelled and lit in Blender: `tools/campaign-art/cliff_kit.py` (the pieces), `cliff_castle.py` (the designs), `cliff_pack.py` and `cliff_all.sh`. `MOUNTAIN_CASTLES.md` is the plan for the others.
