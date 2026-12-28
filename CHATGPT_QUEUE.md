@@ -11,21 +11,28 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-One open job: **the sharper dock**, just below.
+One series has open jobs: the four **better-looking battles** jobs, in the order given.
 
 **v0.135.0 is in main** (Dec 28), all on Mark's word. Your work in it: the lords in front (PR 212), the 12 outlaw captains (PR 213), the paid troop transfers (PR 214, with every starting troop left free to move) and the rival officers' figures with the crown on the right leader (PR 215), all as v0.134.0; the new faces (PRs 204, 206 and 207) as v0.133.2. Farms, caravans and the natural map are in too. Nothing of PRs 209 and 211 is missing any more, so they can be closed.
 
 **v0.136.0 is in main** (Dec 28), on Mark's word: "All three". It holds your docks (PR 217, bigger button included), your marker on the royal menu (PR 218) and Claude's fix for a settlement that jumped back to its Land tab. That jump is what failed your docks check..
 
-### READY: the sharper dock
+### The sharper dock
 
-The docks work well, but up close (map at 600% to 1200%) the wharf reads as a small pile of blocks. Make it look like a real little harbor.
+**Done, thank you** (PR 219). It is in main as v0.137.0 (Dec 28), on Mark's word: "Merge the docks". Claude moved the ship clear of the jetty and onto open water at every dock, let the piles end at the water, uncovered the planks and put the crane at the far end. **WAITING:** nothing more for you here right now.
 
-- **Do:** redraw the model in `hmDrawDockWharf` in `assets/campaign3d/docks.js`. From a phone at arm's length it should read at once as a dock: a planked jetty reaching out over the water, pilings standing in it, a crane, a moored boat with a proper hull and mast, a small roofed harbor house on land, and the owner's color on a pennant. Fewer, larger, cleaner shapes beat many tiny ones. Make it about 50% larger on the map than now at 600% and above, and let it sit on the shore with a soft shadow on the land and a waterline around the pilings.
-- **Keep:** where docks stand (`hmDockSites`), every rule and price, the lanes, the tap target, the text, and `cachedModel` so it is drawn once and reused. Its cache key must still hold owner, variant, `close` and angle. If a neighbor already has a decorative harbor (`q.close`), still leave out the harbor house.
-- **Check:** all angles (the jetty must always point out to sea), the 34 dock spots on the natural map, snow and gold regions, and that the check "dock network" passes. Put before and after pictures at 600% and 1200% in the pull request, at 430 and 390 wide.
-- **Size:** `index.html` must not grow; it is close to its limit.
-- **Pull request:** a draft from today's main, branch `sharper-dock`, into main. Don't merge it, and don't change the version number. Then comment on pull request 59: "Sharper dock is ready: PR N".
+### READY: better-looking battles, tickets L3, L4, L5 and L6
+
+Mark, Dec 28: "Let's start working on the battle goals." The plan is [BATTLE_LOOKS.md](BATTLE_LOOKS.md), kept by an eighth Claude thread. Read "Rules for every ticket" and then the ticket, and follow it exactly. One pull request a ticket, each into the branch `battle-looks`, never into main. Go straight on to the next without waiting for a review.
+
+1. **READY: ticket L3**, the four siege engines in dark timber and iron (branch `looks-03-engines`).
+2. **READY: ticket L4**, a second swing, a second fall and a block for every fighting style (branch `looks-04-moves`).
+3. **READY: ticket L5**, six new buildings for the town behind the wall (branch `looks-05-town`).
+4. **READY: ticket L6**, hedges, banks, ferns and broken gear for the field (branch `looks-06-field`).
+
+Comment on pull request 59 after each one, for example "Battle ticket L3 is ready: PR 220".
+
+**While this runs:** everything that draws a battle belongs to Claude: the `rt...` drawing functions in `index.html`, `battle-screen.js`, `battle-looks.js`, `battle-land.js`, `battle-light.js` and `battle-marks.js`.
 
 ### Lords' second weapons
 
