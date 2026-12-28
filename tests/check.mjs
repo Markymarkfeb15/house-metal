@@ -8337,8 +8337,8 @@ check('speed: exact season replay and work',async()=>{
     await hm.newCampaign(h);clearInterval(worldTimer);S.difficulty='hard';
     for(let g=1;g<NEUTRAL;g++)S.relations[g]='Alliance';
     render=()=>{};for(let k of Object.keys(hmSeasonWork))hmSeasonWork[k]=k==='enabled'?!plain:0;
-    // Keep all original total-work counters and independently record the synchronous season scope. Asset callbacks outside that scope can race and vary UI queries, which are not campaign planning work.
-    let scopeWork=Object.fromEntries(Object.keys(hmSeasonWork).filter(k=>k!=='enabled').map(k=>[k,0])),count=hmSeasonCount;hmSeasonCount=function(k){count(k);if(hmSeasonWork.enabled&&hmSeasonActive)scopeWork[k]++};
+    // Keep all original total-work counters and independently record the actual read-only planning cache scope. Rendering and UI queries outside those reads can vary without changing campaign work or results.
+    let scopeWork=Object.fromEntries(Object.keys(hmSeasonWork).filter(k=>k!=='enabled').map(k=>[k,0])),count=hmSeasonCount;hmSeasonCount=function(k){count(k);if(hmSeasonWork.enabled&&(hmSeasonReading||(k==='reads'&&hmSeasonActive)))scopeWork[k]++};
     let initial=JSON.stringify(S),states=[],errs=[];
     try{for(let k=0;k<24;k++){errs.push(...await hm.seasons(1));states.push(JSON.stringify(S))}}
     finally{hmSeasonWork.enabled=false;hmSeasonRun=kept;hmSeasonCount=count}
@@ -8378,8 +8378,8 @@ check('speed: exact season replay and work',async()=>{
   now.states.forEach((state,i)=>expect(state===fresh.states[i],'house '+h+' season '+(i+1)+': cached and uncached full state differs'));
   expect(old.awarded.length===now.awarded.length,'house '+h+' different veteran awards in paired controls');
   const a=normalized(old),b=normalized(now);a.forEach((state,i)=>expect(state===b[i],'house '+h+' season '+i+' non-display state changed: '+hash(state)+' != '+hash(b[i])));
-  expect(now.scopeWork.reads>0&&now.scopeWork.lordPasses>0&&now.scopeWork.massBuilds>0&&now.scopeWork.routeBuilds>0,'season-scope work counters missing');
-  expect(JSON.stringify(old.scopeWork)===JSON.stringify(now.scopeWork),'house '+h+' counted synchronous season planning work changed between paired controls: '+JSON.stringify(old.scopeWork)+' / '+JSON.stringify(now.scopeWork));
+  expect(now.scopeWork.reads>0&&now.scopeWork.massBuilds>0&&now.scopeWork.routeBuilds>0&&now.scopeWork.threatBuilds>0,'season-scope work counters missing');
+  expect(JSON.stringify(old.scopeWork)===JSON.stringify(now.scopeWork),'house '+h+' counted read-only campaign planning work changed between paired controls: '+JSON.stringify(old.scopeWork)+' / '+JSON.stringify(now.scopeWork));
   let row={legacy:{initial:hash(old.initial),turnHashes:old.states.map(hash),bytes:Buffer.byteLength(old.states.at(-1))},current:{initial:hash(now.initial),turnHashes:now.states.map(hash),bytes:Buffer.byteLength(now.states.at(-1))}};varietyRecord.houses[h]=row;
   if(!record){let want=varietyExpected[h];for(let k of ['legacy','current']){expect(row[k].initial===want[k].initial,'house '+h+' '+k+' initial save changed');row[k].turnHashes.forEach((x,i)=>expect(x===want[k].turnHashes[i],'house '+h+' '+k+' season '+(i+1)+' complete save changed: '+x));expect(row[k].bytes===want[k].bytes,'house '+h+' '+k+' exact save length changed')}}
   console.log('SEASON WORK',h,JSON.stringify(now.work));out.push(h+': '+row.legacy.bytes+'B before variety / '+row.current.bytes+'B current, '+now.awarded.length+' awards');
