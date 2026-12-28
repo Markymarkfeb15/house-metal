@@ -195,7 +195,7 @@ function hmCragScale(i,z){return hmCragOf(i).size*Math.pow(z/.30,.55)}
 // A tap anywhere on the walls and towers, up to the spire, means this castle, also where they stand in front of the next province.
 function hmCragTap(x,y){if(!hmLandNew||mapZoom<2.5)return -1;for(let i=0;i<S.p.length;i++){if(!hmCragSeat(i))continue;let q=hmCragOf(i),{site,z}=campaignSeat(i),k=hmCragScale(i,z),u=(x-site.x)/k,v=(site.y+1.5-y)/k,top=q.top[hmCragStage(S.p[i])-1];if(v<-3||v>top)continue;if(Math.abs(u)<q.wide.find(w=>v<w[0])[1])return i}return -1}
 // People on the road behind it stay out of sight.
-function hmCragFigureGap(i){let q=hmCragOf(i),{site,z}=campaignSeat(i),k=hmCragScale(i,z),top=q.top[hmCragStage(S.p[i])-1]*k;return {x:site.x,y:site.y-top*.5,rx:q.wide[0][1]*k,ry:top*.55+3}}
+function hmCragFigureGap(i){let q=hmCragOf(i),{site,z}=campaignSeat(i),k=hmCragScale(i,z),top=q.top[2]*k;return {x:site.x,y:site.y-top*.5,rx:q.wide[0][1]*k,ry:top*.55+3}}
 // Its roads meet at the gate and go round the rock.
 function hmCragGate(i){let c=drySettlementSite(i);return {x:c.x-1+hmCragOf(i).gate*hmCragOf(i).size,y:c.y+3.4}}
 globalThis.hmDistrictRoadBoxes=(halls=>i=>{if(!hmCragSeat(i))return halls(i);let c=drySettlementSite(i),w=hmCragWide(i);return [{l:c.x-w,r:c.x+w,t:c.y-w*1.9,b:c.y+1.9}]})(hmDistrictRoadBoxes);
