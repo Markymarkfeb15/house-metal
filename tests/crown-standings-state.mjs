@@ -11,6 +11,7 @@ const {snapshot,markup}=ctx.hmCrownStandings;
 function checked(){let before=JSON.stringify(S),x=snapshot(),html=markup(x);assert.equal(JSON.stringify(S),before);return {x,html}}
 let {x,html}=checked();
 assert.equal(x.need,6);assert.equal(x.total,10);assert.equal(x.free,3);assert.equal(x.own.rank,3);assert.deepEqual(Array.from(x.leaders,e=>e.h),[1,2]);assert.deepEqual(Array.from(x.entries,e=>e.rank),[1,1,3]);assert.match(html,/Joint lead · 2 houses/);
+assert.ok(html.indexOf('class="crownRaceOwn"')<html.indexOf('class="crownRaceLead"'));assert.ok(html.indexOf('class="crownRaceOwn"')<html.indexOf('class="crownRaceRule"'));
 assert.match(html,/6 of 10 provinces needed/);assert.match(html,/Rival houses need only the provinces/);assert.match(html,/3 unclaimed provinces/);assert.match(html,/Claim[s]? happen automatically/);
 S.rivalCrownClaim={h:1,turn:2};assert.match(checked().html,/Claim at risk/);assert.match(checked().html,/will lapse/);
 for(let p of S.p.slice(1,7))p.owner=1;({x,html}=checked());assert.equal(x.leaders[0].held,6);assert.match(html,/Claim active/);assert.match(html,/Current lead/);assert.equal(x.entries.find(e=>e.h===1).ready,true);

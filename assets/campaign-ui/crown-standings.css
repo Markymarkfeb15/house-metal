@@ -38,3 +38,13 @@
 .crownRaceRowState{display:block;font:10px/1.25 system-ui,sans-serif;color:#e2c78d;margin-top:3px}
 .crownRaceCount{text-align:right;min-width:0}.crownRaceCount b{display:block;font:700 18px/1 Georgia,serif;color:#f2dfb4}.crownRaceCount small{display:block;font:10px/1.2 system-ui,sans-serif;color:#c8c5c0;margin-top:4px}
 .crownRaceFoot{font:11px/1.4 system-ui,sans-serif!important;color:#c6c1b8;padding:7px 0;margin:8px 1px 0!important;overflow-wrap:anywhere}
+
+/* Keep the player's rank and holdings above long tied-house lists and rule copy.
+   Reduce only decorative spacing on short mobile screens; the back target stays intact. */
+@media(max-height:730px){
+ .crownRaceMasthead{padding:6px 8px;margin-bottom:7px}
+ .crownRaceMasthead h2{font-size:23px!important;margin:3px 0!important}
+ .crownRaceOwn{padding:8px 9px;margin-bottom:7px}
+ .crownRaceOwnTop{margin-bottom:5px}
+ .crownRaceLead{padding:8px;margin-bottom:7px}
+}
