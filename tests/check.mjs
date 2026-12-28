@@ -4046,6 +4046,86 @@ check('army limits', async () => {
   return '3/4/5 base, cap 20, appointment moves bonus, rival strongest, officers 1/2/3, legacy roster and notice';
 });
 
+// Paid recruits may leave even below the standing guard health target. A free local guard cannot travel.
+check('local standing guards and paid troop shipments', async () => {
+  const {ctx,page,problems}=await openGame(null,{classic:false,mobile:{width:390,height:844}});
+  try {
+    const fixture=await page.evaluate(()=>{
+      let origin=playerCapital(),p=S.p[origin],dest=S.p.findIndex(v=>v.name==='Ashencross'),mid=S.p.findIndex(v=>v.name==='Cedarcross');
+      let starting=regimentsOf(p).filter(localGuard).length;
+      let startingTotal=regimentsOf(p).length;
+      for(let i of [mid,dest]){S.p[i].owner=0;S.p[i].occupiedUntil=0}
+      S.sieges=S.sieges.filter(z=>![origin,mid,dest].includes(z.target));S.armies=S.armies.filter(a=>a.owner===0||![origin,mid,dest].includes(a.loc));S.defenseQueue=[];
+      p.b[0]=6;clearRegimentRoster(p);
+      let guards=[9,26,41,58,3,3,8].map((hp,k)=>{let r=regimentAdd(p,k%2?0:5,hp,hp,0);r.localGuard=true;return r});
+      let troops=[{type:6,maxHp:164},{type:0,maxHp:107},{type:5,maxHp:115}].map(spec=>completeRecruitOrder(p,recruitHealthOrder(spec,0),0));
+      let before=regimentsOf(p).map(r=>({...r})),ids=regimentIds(troops),guardIds=regimentIds(guards);
+      let oldFloor=transferTotal(regimentTypeWeights(guards))<standingGarrison(p),can=checkTroopTransfer(origin,dest,ids),locked=checkTroopTransfer(origin,dest,[guardIds[0]]).reason;
+      let forbidden=dispatchTroopTransfer(origin,dest,[guardIds[0]]).reason;
+      S.p[mid].owner=NEUTRAL;let unsafe=checkTroopTransfer(origin,dest,ids).reason;S.p[mid].owner=0;
+      let mark=lordArmy('Mark'),extra=[],type=regimentsOf(mark)[0].type;
+      while(regimentCount(mark)<armyLimit(S.heroes.Mark))extra.push(regimentAdd(mark,type));
+      let tooFull=checkTroopTransfer(origin,origin,ids,'Mark').reason;for(let r of extra)regimentRemove(mark,r.id);
+      openTroopTransfer(origin);
+      return {origin,dest,mid,ids,guardIds,before,oldFloor,allowed:!can.reason,route:can.route,locked,forbidden,unsafe,tooFull,starting,startingTotal};
+    });
+    expect(fixture.starting>0&&fixture.starting<=fixture.startingTotal,'fresh opening does not identify local guards');
+    expect(fixture.oldFloor&&fixture.allowed,'paid troops still blocked by old aggregate health floor');
+    expect(/Local standing guards/.test(fixture.locked)&&/Local standing guards/.test(fixture.forbidden),'free local guard could be sent');
+    expect(fixture.route.path.includes(fixture.mid),'expected friendly route through Cedarcross');
+    expect(/No safe route.*Cedarcross/.test(fixture.unsafe),'unsafe route was allowed: '+fixture.unsafe);
+    expect(/Mark cannot receive/.test(fixture.tooFull),'lord capacity restriction changed: '+fixture.tooFull);
+    for(const id of fixture.guardIds){let input=page.locator('#troopTransferDialog input[value="'+id+'"]');expect(await input.isDisabled(),'local guard checkbox is selectable')}
+    for(const id of fixture.ids){let input=page.locator('#troopTransferDialog input[value="'+id+'"]');await input.tap();expect(await input.isChecked(),'paid recruit could not be selected')}
+    await page.locator('#transferDestination + .hmPickerTrigger').tap();
+    await page.locator('#hmPickerSearch').fill('Ashencross');
+    await page.locator('#hmPickerList').getByRole('option',{name:/Ashencross/}).tap();
+    expect(await page.locator('#transferSend').isEnabled(),'actual mobile Send button did not become enabled');
+    let footer=await page.locator('#troopTransferDialog .transferPreview').innerText();
+    expect(footer.includes('3 troops will depart')&&footer.includes('7 local standing guards stay')&&footer.includes('Ashencross'),'wrong shipment footer: '+footer);
+    await page.locator('#transferSend').scrollIntoViewIfNeeded();
+    await saveShot(page,'paid-troop-shipment-local-guards.png',problems);
+    await page.locator('#transferSend').tap();
+    let out=await page.evaluate(f=>{
+      let p=S.p[f.origin],sent=S.troopTransfers.find(t=>t.origin===f.origin&&t.destination===f.dest),original=f.before.filter(r=>f.ids.includes(r.id));
+      let same=JSON.stringify(regimentsOf(sent))===JSON.stringify(original),guardCount=localGuardCount(p),guardHp=regimentsOf(p).filter(localGuard).reduce((n,r)=>n+r.hp,0);
+      // Newly refilled free regiments cannot be moved away; paid recruits added afterwards can.
+      let seen=new Set(regimentIds(regimentsOf(p)));refillStandingGarrison(p);let newGuards=regimentsOf(p).filter(r=>!seen.has(r.id));
+      let blocked=newGuards.length>0&&newGuards.every(r=>localGuard(r)&&/Local standing guards/.test(checkTroopTransfer(f.origin,f.dest,[r.id]).reason||''));
+      let oldUnmarked=regimentAdd(p,0,107,107,0),eligible=!checkTroopTransfer(f.origin,f.dest,[oldUnmarked.id]).reason;
+      openRetinue('Mark');let localCanAssign=retinueRegiments().some(localGuard),paidCanAssign=retinueRegiments().some(r=>r.id===oldUnmarked.id);retinueDraft=null;closePanel();
+      return {same,guardCount,guardHp,blocked,eligible,localCanAssign,paidCanAssign,newGuardCount:newGuards.length,errors:hm.regimentProblems()};
+    },fixture);
+    expect(out.same&&out.guardCount===7&&out.guardHp===148,'troop ids or health changed '+JSON.stringify(out));
+    expect(out.blocked&&out.eligible&&!out.localCanAssign&&out.paidCanAssign,'free guard farming or legacy paid recruit regression '+JSON.stringify(out));
+    expect(!out.errors.length&&!problems.length,'game errors '+JSON.stringify({out,problems}));
+    return '534 HP mixed roster, paid 386 HP shipment, 148 HP local defense stays, new free guards locked, actual iPhone-size picker/Send';
+  }finally{await ctx.close()}
+});
+
+check('local guard provenance through reload and defense', async () => {
+  const {ctx,page,problems}=await openGame(null,{classic:false,mobile:{width:390,height:844}});
+  try{
+    const fixture=await page.evaluate(()=>{let origin=playerCapital(),p=S.p[origin],before=regimentIds(regimentsOf(p));raiseLocalGuard(p,houseUnits(0,200));
+      let guards=regimentsOf(p).filter(r=>!before.includes(r.id)&&localGuard(r)).map(r=>r.id),paid=completeRecruitOrder(p,recruitHealthOrder({type:5,maxHp:115},0),0).id;
+      p.b[0]=6;let enemy=S.armies.find(q=>q.owner>0&&q.owner<NEUTRAL&&q.lordId);S.relations[enemy.owner]='War';clearRegimentRoster(enemy);regimentAdd(enemy,0,110,35,0);
+      enemy.loc=neighbors(origin).find(i=>S.p[i].owner!==0)||origin;S.defenseQueue=[{armyId:enemy.id,target:origin}];save();return {origin,guards,paid};
+    });
+    await page.reload({waitUntil:'load',timeout:120000});
+    await page.waitForFunction(()=>typeof S==='object'&&S&&Array.isArray(S.p),null,{timeout:60000});
+    await page.evaluate(HELPERS);
+    const result=await page.evaluate(async f=>{let p=S.p[f.origin],before=regimentsOf(p).filter(r=>f.guards.includes(r.id));
+      let loaded=before.length===f.guards.length&&before.length>0&&before.every(localGuard)&&!localGuard(regimentsOf(p).find(r=>r.id===f.paid));
+      let prev=bpAutoSimLimit;bpAutoSimLimit=-1;try{await resolveDefense('auto')}finally{bpAutoSimLimit=prev}
+      p=S.p[f.origin];let survivors=regimentsOf(p).filter(r=>f.guards.includes(r.id)),paid=regimentsOf(p).find(r=>r.id===f.paid);
+      let tagged=survivors.length>0&&survivors.every(localGuard),stillLocked=survivors.every(r=>/Local standing guards/.test(checkTroopTransfer(f.origin,f.origin,[r.id],'Mark').reason||''));
+      return {loaded,outcome:document.querySelector('#battleResult h2').textContent,owner:p.owner,tagged,stillLocked,paidSurvives:!!paid,paidNotLocal:!localGuard(paid)};
+    },fixture);
+    expect(result.loaded&&result.owner===0&&result.tagged&&result.stillLocked&&result.paidSurvives&&result.paidNotLocal&&result.outcome==='Settlement defended!'&&!problems.length,JSON.stringify({result,problems}));
+    return 'actual saved reload, defensive battle result and surviving guard identities';
+  }finally{await ctx.close()}
+});
+
 // ---------- BP-06. Regiment limits and identity-preserving transfers ----------
 check('lord regiment cap and moves', async () => {
   const { ctx, page, problems } = await openGame();
@@ -8310,8 +8390,10 @@ check('taxes and loyalty', async()=>{
 // Combined release: new campaign rules change historical saves; retain the old fixtures and check both exact release fingerprints and fresh cached/uncached equality.
 check('speed: exact season replay and work',async()=>{
  const expected=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','speed04-v1259-season-hashes.json'))).houses;
- const varietyFile=path.join(root,'tests','fixtures','release-v1321-season-hashes.json'),record=process.env.RECORD_RELEASE_SEASON_BASELINE==='1';
- const varietyExpected=record?null:JSON.parse(fs.readFileSync(varietyFile)).houses, varietyRecord={source:'combined 0.132.1; previous historical fixtures retained',scenario:'Hard 24-season deterministic replays for houses 0, 10, 11, 72 exact new full state hashes for both legacy names and current names. Current cached and uncached states byte-identical; pre-variety/current normalized gameplay and counted work equal.',houses:{}};
+ const varietyFile=path.join(root,'tests','fixtures','release-v1322-season-hashes.json'),record=process.env.RECORD_RELEASE_SEASON_BASELINE==='1';
+ const varietyExpected=record?null:JSON.parse(fs.readFileSync(varietyFile)).houses, varietyRecord={source:'combined 0.132.2; previous historical fixtures retained',scenario:'Hard 24-season deterministic replays for houses 0, 10, 11, 72 exact new full state hashes for both legacy names and current names. Current cached and uncached states byte-identical; pre-variety/current normalized gameplay and counted work equal.',houses:{}};
+ const previousRelease=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','release-v1321-season-hashes.json'))).houses;
+ const withoutLocalGuard=raw=>{const state=JSON.parse(raw);let labels=0;function visit(x){if(!x||typeof x!=='object')return;if(x.localGuard===true&&typeof x.id==='string'&&Number.isInteger(x.type)){delete x.localGuard;labels++}for(const v of Object.values(x))visit(v)}visit(state);return {state:JSON.stringify(state),labels}};
  const helper=fs.readFileSync(path.join(root,'assets','campaign3d','season-speed.js')),digest=createHash('sha256').update(helper).digest(),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  expect(html.includes('season-speed.js?sha256='+digest.toString('hex')+'" integrity="sha256-'+digest.toString('base64')+'"'),'season helper fingerprint mismatch');
  const hash=x=>createHash('sha256').update(x).digest('hex'),out=[];
@@ -8383,6 +8465,8 @@ check('speed: exact season replay and work',async()=>{
   // Cached power/roster hits can vary with redundant query paths, but do not build anything. Require exact counts for every actual planning computation and each cache miss, not the number of successful cache-hit lookups. The original full-work budget assertions above still run on both controls.
   function computed(w){let v={...w,lordMisses:w.lordLookups-w.lordHits};delete v.lordLookups;delete v.lordHits;delete v.power;return v}
   let oldComputed=computed(old.scopeWork),nowComputed=computed(now.scopeWork);expect(old.scopeWork.power>=old.scopeWork.powerBuilds&&now.scopeWork.power>=now.scopeWork.powerBuilds&&JSON.stringify(oldComputed)===JSON.stringify(nowComputed),'house '+h+' exact actual planning computation differences: '+JSON.stringify(Object.keys(oldComputed).filter(k=>oldComputed[k]!==nowComputed[k]).map(k=>[k,oldComputed[k],nowComputed[k]])));
+  // Guard provenance is the sole intentional difference from v0.132.1 in this replay (which issues no transfer orders). All other state bytes must match the already-locked release.
+  for(const [name,r] of [['legacy',old],['current',now]]){let prior=previousRelease[h][name],first=withoutLocalGuard(r.initial);expect(first.labels>0&&hash(first.state)===prior.initial,'house '+h+' '+name+' initial state changed outside local guard provenance');r.states.forEach((raw,i)=>{let projected=withoutLocalGuard(raw);expect(hash(projected.state)===prior.turnHashes[i],'house '+h+' '+name+' season '+(i+1)+' state changed outside local guard provenance: '+hash(projected.state))});expect(Buffer.byteLength(withoutLocalGuard(r.states.at(-1)).state)===prior.bytes,'house '+h+' '+name+' projected state bytes changed')}
   let row={legacy:{initial:hash(old.initial),turnHashes:old.states.map(hash),bytes:Buffer.byteLength(old.states.at(-1))},current:{initial:hash(now.initial),turnHashes:now.states.map(hash),bytes:Buffer.byteLength(now.states.at(-1))}};varietyRecord.houses[h]=row;
   if(!record){let want=varietyExpected[h];for(let k of ['legacy','current']){expect(row[k].initial===want[k].initial,'house '+h+' '+k+' initial save changed');row[k].turnHashes.forEach((x,i)=>expect(x===want[k].turnHashes[i],'house '+h+' '+k+' season '+(i+1)+' complete save changed: '+x));expect(row[k].bytes===want[k].bytes,'house '+h+' '+k+' exact save length changed')}}
   console.log('SEASON WORK',h,JSON.stringify(now.work));out.push(h+': '+row.legacy.bytes+'B before variety / '+row.current.bytes+'B current, '+now.awarded.length+' awards');

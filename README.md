@@ -369,3 +369,8 @@ Province management separates construction, recruitment, troop gear, defenses an
 ### v0.132.1 integrated release
 
 The campaign and tactical clarity updates, real-time lord powers and second-weapon figures are combined with season-report governor cards, the Gear tab, individual named veteran faces and epithets, unique house elite portraits, and complete individually fitted officer portraits. Previous map and iPhone sea-cache changes are preserved.
+
+
+### v0.132.2: paid troop transfers
+
+Paid and other assignable troops can travel on safe friendly routes even when the source settlement is below its old garrison strength floor. Free local standing guards stay at their settlement. The transfer picker labels those guards, shows the actual guarded count, and preserves route, recipient-capacity and individual troop identity rules.
