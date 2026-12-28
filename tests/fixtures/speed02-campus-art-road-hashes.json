@@ -7,38 +7,38 @@
   "historicalFixtureSHA256": "87ff51f55e45d35b3e49f984124bee49314e14d304de5ce7698ff015f269125e",
   "cases": {
     "new": {
-      "road": "e7834b73f214b831451ca781f76ba2c9e68feff451b7c907633da61bbd88e460",
-      "sites": "d60c21b4d67e0c33abccadd6aa9240d8e219093eaf1e0302cfa3f46dbc9241fc",
+      "road": "67af1742a597e0dd402db3491341987f48305fd9fb2644d96ed9c1050008c0e8",
+      "sites": "16c8548e6659e5d7375294169f455dbbebbb7c242df787e12c681e8422ee8f89",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.29-house0.json.gz": {
-      "road": "787d3641f5503a418254313bc04bb5631cbbd123e60fde8f738aeb9e066d026f",
-      "sites": "9ae98be4b19fb4b27850ca08b5f0a2c0c55561995437ed8ca23ddd52a5cbddc7",
+      "road": "b1ebfd9558892a2318abe43d12ab800f9b5938682b1e4aec67c03173a8aed214",
+      "sites": "6c3fafb36915ecdaec6c7e9c0cdbf63bd4a2d3a60f026b12a1544c7536783e22",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.29-house12.json.gz": {
-      "road": "787d3641f5503a418254313bc04bb5631cbbd123e60fde8f738aeb9e066d026f",
-      "sites": "9ae98be4b19fb4b27850ca08b5f0a2c0c55561995437ed8ca23ddd52a5cbddc7",
+      "road": "b1ebfd9558892a2318abe43d12ab800f9b5938682b1e4aec67c03173a8aed214",
+      "sites": "6c3fafb36915ecdaec6c7e9c0cdbf63bd4a2d3a60f026b12a1544c7536783e22",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.30-house13.json.gz": {
-      "road": "787d3641f5503a418254313bc04bb5631cbbd123e60fde8f738aeb9e066d026f",
-      "sites": "9ae98be4b19fb4b27850ca08b5f0a2c0c55561995437ed8ca23ddd52a5cbddc7",
+      "road": "b1ebfd9558892a2318abe43d12ab800f9b5938682b1e4aec67c03173a8aed214",
+      "sites": "6c3fafb36915ecdaec6c7e9c0cdbf63bd4a2d3a60f026b12a1544c7536783e22",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.34-house0.json.gz": {
-      "road": "787d3641f5503a418254313bc04bb5631cbbd123e60fde8f738aeb9e066d026f",
-      "sites": "9ae98be4b19fb4b27850ca08b5f0a2c0c55561995437ed8ca23ddd52a5cbddc7",
+      "road": "b1ebfd9558892a2318abe43d12ab800f9b5938682b1e4aec67c03173a8aed214",
+      "sites": "6c3fafb36915ecdaec6c7e9c0cdbf63bd4a2d3a60f026b12a1544c7536783e22",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.34-house14.json.gz": {
-      "road": "787d3641f5503a418254313bc04bb5631cbbd123e60fde8f738aeb9e066d026f",
-      "sites": "9ae98be4b19fb4b27850ca08b5f0a2c0c55561995437ed8ca23ddd52a5cbddc7",
+      "road": "b1ebfd9558892a2318abe43d12ab800f9b5938682b1e4aec67c03173a8aed214",
+      "sites": "6c3fafb36915ecdaec6c7e9c0cdbf63bd4a2d3a60f026b12a1544c7536783e22",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.114.0-layout7-house0.json.gz": {
-      "road": "e7834b73f214b831451ca781f76ba2c9e68feff451b7c907633da61bbd88e460",
-      "sites": "d60c21b4d67e0c33abccadd6aa9240d8e219093eaf1e0302cfa3f46dbc9241fc",
+      "road": "67af1742a597e0dd402db3491341987f48305fd9fb2644d96ed9c1050008c0e8",
+      "sites": "16c8548e6659e5d7375294169f455dbbebbb7c242df787e12c681e8422ee8f89",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     }
   },
