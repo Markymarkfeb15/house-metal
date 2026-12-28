@@ -11,6 +11,7 @@ Kept by the landscape thread (Claude). Nothing goes into main without Mark's wor
 - Pale warm stone, tall towers with flared roofs, lit windows, real light from the upper left, gray rock like the map's mountains.
 - Roofs, banners and shields carry the owner's color. Snow never does.
 - Three stages: castle level 1, levels 2 and 3, level 4 and up. Each stage must look like a clear step up.
+- No modelled trees: every tree on the map is one of ChatGPT's (`reliefTree`), Mark, Dec 28.
 - Nothing copied from a known film, game or real castle.
 
 ## The castles
@@ -33,7 +34,7 @@ Claude also keeps the kit, fits every castle to the map (ground, roads, halls, t
 ## How a castle is made
 
 1. `python -m pip install bpy numpy pillow` in its own environment (Blender 5 as a Python package).
-2. Model it with the pieces in `tools/campaign-art/cliff_kit.py`: towers, walls, halls, keeps, gatehouses, bridges, stairs, trees, rock. New pieces are welcome in the castle's own file.
+2. Model it with the pieces in `tools/campaign-art/cliff_kit.py`: towers, walls, halls, keeps, gatehouses, bridges, stairs, rock. New pieces are welcome in the castle's own file.
 3. One file for each castle: `tools/campaign-art/cliff-castles/<seat>.py`, taking `out-prefix stage snow ppu samples` like `cliff_castle.py`. The gate stands at 0,0,0 and the cliff rises behind it.
 4. `cliff_pack.py` cuts each picture and its roof layer. Names: `assets/campaign3d/cliff-<seat>-1.webp`, `-2`, `-3`, each with `-snow`, and each with `-roof`.
 5. Size: at most 850 x 1200 pixels a picture and 1.6 MB for all twelve files of a castle. Bluecross stays the largest.

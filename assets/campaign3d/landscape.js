@@ -120,46 +120,13 @@ function hmLandColor(out,tones,x,y,h,slope,light,shade,hollow,rib,season){
 function drawHmRanges(){let ppu=mapZoom>=10?6:mapZoom>=4.5?4.5:hmCloseLand()?3:Math.max(1,rasterScale),T=HM_LAND.tile,b=frameBounds||{x0:0,y0:0,x1:MAPW,y1:MAPH},season=landscapeSeason()===3?3:0;ctx.save();clipToLand();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  for(let y=Math.max(0,Math.floor(b.y0/T));y<=Math.min(MAPH,b.y1)/T;y++)for(let x=Math.max(0,Math.floor(b.x0/T));x<=Math.min(MAPW,b.x1)/T;x++){let q=hmLandTile(x,y,ppu,season);if(q)ctx.drawImage(q.cv,q.x,q.y,q.w,q.h)}ctx.restore()}
 
-// Woods. Trees stand in groves and forests that follow the land, thick where the province is a forest, in belts up the lower slopes of the
-// mountains, and never on a road, a river, a field or a town. A tree is as tall as a house, not as a castle.
-const HM_WOOD={cell:3.1,kept:new Map(),pics:new Map()};
-const HM_TREE_TALL={pine:37,fir:37,birch:37,poplar:37,barebirch:50,bareoak:50};
-function hmTreeKind(x,y,seed,terrain,season,h){
- let p=hmGeoPoint({x,y}),south=massifSmooth((p.y-470)/300),r=jx(seed,7711),g=hmLandNoise(x/22+40,y/22+11),high=h>1.5||terrain==='mountain',pine=.10+south*.72+(high?.45:0)+(g-.5)*.9;
- if(r<pine)return jx(seed,7713)<.5?'fir':jx(seed,7728)<.12?'cedar':'pine';
- if(season===3&&jx(seed,7719)<.72)return jx(seed,7712)<.4?'barebirch':'bareoak';
- let q=jx(seed,7726),autumn=season===2;if(terrain==='river'&&q<.22)return 'willow';if(q<.13)return 'poplar';if(south>.3&&q<.42)return 'birch';
- if(q<.62)return autumn?'autumn':'oak';if(q<.80)return autumn?'maple-autumn':'maple';return 'beech'}
-// All the trees of one province, the same at every zoom.
-function hmWoods(i,season){
- let key=[hmLandKeyOf().length,S.startLayoutVersion,i,season,S.p[i].b.join('.'),towerAt(i)?1:0].join(':'),kept=HM_WOOD.kept.get(key);if(kept)return kept;return hmSteady(()=>hmWoodsMake(i,season,key))}
-function hmWoodsMake(i,season,key){
- let F=hmLandField(),b=provinceBounds[i],c=HM_WOOD.cell,terrain=S.p[i].terrain,cl=climateAt(i),out=[],keep=sceneTreeReservations(i).filter(q=>q.r<40),wood=terrain==='forest',ash=cl==='ashland',sites=drySettlementSite(i);
- for(let v=Math.floor(b.y0/c);v<=b.y1/c;v++)for(let u=Math.floor(b.x0/c);u<=b.x1/c;u++){
-  let seed=u*7919+v*104729&0xfffffff,x=(u+.12+jx(seed,31)*.76)*c,y=(v+.12+jx(seed,37)*.76)*c,X=Math.round(x/F.s),Y=Math.round(y/F.s),k=Y*F.W+X;if(F.land[k]!==i+1)continue;
-  let free=F.room[k];if(free<2)continue;let h=F.z[k],lift0=h*HM_LIFT,rock=F.far[k],n=hmLandNoise(x/30,y/30)*.62+hmLandNoise(x/11+20,y/11)*.38,want;
-  if(rock>0&&h>.8){if(h>9.5)continue;want=massifSmooth((n-.44)*4.2)*.8*(1-massifSmooth((h-5)/4.5))}
-  else want=wood?massifSmooth((n-.24)*4)*.93:massifSmooth((n-(terrain==='river'?.55:.585))*7)*.86+.012;
-  if(cl==='drylands')want*=.45;if(ash)want*=.4;if(cl==='tundra')want*=.8;
-  if(jx(seed,41)>want)continue;
-  if(hmCragSeat(i)&&Math.hypot((x-sites.x)/17,(y-lift0-sites.y+7)/13)<1)continue;
-  if(keep.some(q=>Math.hypot(x-q.x,y-1.5-q.y)<q.r*.82+1.6))continue;
-  let kind=hmTreeKind(x,y,seed,terrain,season,h),tall=HM_TREE_TALL[kind]||32,size=(3.5+jx(seed,43)*1.9+(want>.5?.5:0))*(kind.startsWith('bare')?.95:1)*(['pine','fir'].includes(kind)?1.18:1),lift=h*HM_LIFT;
-  // A crest in front hides what stands behind it.
-  if(h>.5||rock>0){let hid=false;for(let d=2;d<26;d+=2){let q=Math.min(F.H-1,Math.round((y+d)/F.s))*F.W+X;if(F.z[q]*HM_LIFT-d>lift+size*.35){hid=true;break}}if(hid)continue}
-  out.push({x,y:y-lift,at:y,z:size/tall,kind,seed:seed%11,cold:season===3||cl==='tundra'})}
- out.sort((a,b)=>a.at-b.at);if(HM_WOOD.kept.size>600)HM_WOOD.kept.clear();HM_WOOD.kept.set(key,out);return out}
-// One picture for each kind, shape and size on screen, drawn once.
-function hmTreePic(t,scale){let px=t.z*scale,size=Math.max(.05,Math.pow(1.19,Math.ceil(Math.log(px)/Math.log(1.19)))),key=t.kind+':'+t.seed+':'+(t.cold?1:0)+':'+size.toFixed(3),pic=HM_WOOD.pics.get(key);if(pic)return pic;
- let cv=document.createElement('canvas');cv.width=Math.ceil(62*size);cv.height=Math.ceil(80*size);let g=cv.getContext('2d');
- // Each tree stands on its own soft shade; together they make a forest floor.
- if(size>=.45)g.drawImage(hmGroveShade(),(31-16.5)*size,(55-12.6)*size,40*size,28*size);
- if(size<.45){let big=hmTreePic({...t,z:.9/scale},scale);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(big.cv,0,0,62*size,80*size)}else{g.scale(size,size);g.translate(31,55);let live=closeViewActive;closeViewActive=false;try{reliefTree(g,t.seed,t.cold,t.kind,false)}finally{closeViewActive=live}}
- pic={cv,k:size};if(HM_WOOD.pics.size>1500)HM_WOOD.pics.clear();HM_WOOD.pics.set(key,pic);return pic}
-function drawHmWoods(onlyVisible){let season=landscapeSeason(),b=frameBounds,m=typeof ctx.getTransform==='function'?ctx.getTransform():null,scale=m?Math.hypot(m.a,m.b):rasterScale,all=[];
- for(let i=0;i<S.p.length;i++){if(onlyVisible&&!inView(i)||ashborneTreeProvince(i))continue;for(let t of hmWoods(i,season))if(!b||t.x>b.x0-4&&t.x<b.x1+4&&t.y>b.y0-2&&t.y<b.y1+8)all.push(t)}
- ctx.save();ctx.imageSmoothingEnabled=true;all.sort((a,b)=>a.at-b.at);for(let t of all){let q=hmTreePic(t,scale),z=t.z/q.k;ctx.drawImage(q.cv,t.x-31*t.z,t.y-55*t.z,q.cv.width*z,q.cv.height*z)}ctx.restore();return all.length}
-let hmGrovePic=null;function hmGroveShade(){if(hmGrovePic)return hmGrovePic;let cv=document.createElement('canvas');cv.width=cv.height=48;let g=cv.getContext('2d'),q=g.createRadialGradient(24,24,2,24,24,24);q.addColorStop(0,'#22422e66');q.addColorStop(.6,'#28483238');q.addColorStop(1,'#2a4a3400');g.fillStyle=q;g.fillRect(0,0,48,48);return hmGrovePic=cv}
+// Woods. The trees, their kinds, sizes and groves are ChatGPT's (reliefTree, woodlandTrees and scatterTreeArt in the game's script; Mark, Dec 28: "I want
+// every tree in the map to go back to our trees chat designed"). The natural land only lifts them onto its slopes and leaves out what a crest hides.
+const HM_WOOD=new Map();
+function hmWoods(i){let p=S.p[i],key=[hmLandKeyOf().length,S.startLayoutVersion,i,p.terrain,landscapeSeason(),p.b.join('.'),towerAt(i)?1:0].join(':'),kept=HM_WOOD.get(key);if(kept)return kept;
+ let out=hmSteady(()=>woodlandTrees(i)).filter(t=>{if(hmCragSeat(i)){let c=drySettlementSite(i),w=hmCragWide(i);if(Math.abs(t.x-c.x)<w&&t.y>c.y-w*1.6&&t.y<c.y+4)return false}
+  let up=hmLandHeight(t.x,t.y)*HM_LIFT;for(let d=2;d<26;d+=2)if(hmLandHeight(t.x,t.y+d)*HM_LIFT-d>up+4)return false;return true}).map(t=>({...t,y:t.y-hmLandHeight(t.x,t.y)*HM_LIFT}));
+ if(HM_WOOD.size>600)HM_WOOD.clear();HM_WOOD.set(key,out);return out}
 
 // Open land: low swells, tufts and patches of grass, in one tile sharp enough for the closest view.
 let hmMeadowTile=null;
@@ -258,5 +225,5 @@ function hmLavaColor(out,x,y,light,shade,site){let q=ashborneVolcanoSample(x,y,s
 function hmOnVolcano(p){let q=hmLandNew&&hmLandFieldCache?.fire||ashborneVolcanoSite();return hmLandNew&&ashborneVolcanoSample(p.x,p.y,q).z>26}
 
 // Pictures a phone may empty behind the game's back (see hmPicturesHeld): the last of each kind is looked at, and all are let go together.
-function hmLandPictures(){let last=m=>[...m.values()].at(-1);return [hmMeadowTile,hmGrovePic,last(HM_WOOD.pics)?.cv,[...hmLandTiles.values()].findLast(q=>q.full)?.cv,Object.values(HM_CRAG.pics).findLast(q=>q.getContext)]}
-function hmForgetLandPictures(){hmMeadowTile=hmGrovePic=null;HM_WOOD.pics.clear();hmLandTiles.clear();hmLandBytes=0;for(let k of Object.keys(HM_CRAG.pics))if(HM_CRAG.pics[k].getContext)delete HM_CRAG.pics[k]}
+function hmLandPictures(){return [hmMeadowTile,[...hmLandTiles.values()].findLast(q=>q.full)?.cv,Object.values(HM_CRAG.pics).findLast(q=>q.getContext)]}
+function hmForgetLandPictures(){hmMeadowTile=null;hmLandTiles.clear();hmLandBytes=0;for(let k of Object.keys(HM_CRAG.pics))if(HM_CRAG.pics[k].getContext)delete HM_CRAG.pics[k]}
