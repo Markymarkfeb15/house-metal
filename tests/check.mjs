@@ -8050,6 +8050,31 @@ check('season report', async()=>{
   expect(!problems.length,problems.join(' | '));return 'own news first, nothing lost, places open on the map'
  }finally{await ctx.close()}
 });
+check('season report noble arrival cards',async()=>{
+ for(const mobile of [{width:430,height:873},{width:390,height:664}]){
+  const {ctx,page,problems}=await openGame(undefined,{mobile,classic:false});try{
+   const fixture=await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);if(advisorState().on)toggleAdvisor();document.querySelectorAll('dialog[open]').forEach(d=>d.close());let i=playerCapital(),p=S.p[i],ash=S.p.findIndex(q=>q.name==='Ashenbank');if(ash<0)throw Error('no Ashenbank fixture');S.p[ash].owner=0;
+    let g=governorById(territoryOf(i).seat)||governorCreate(territoryOf(i),i,0);if(!g||governorSpec(g).name!=='Architect')throw Error('expected real local Architect');let noble='Local nobility: '+g.name+' ('+governorSpec(g).name+') is ready for appointment at '+p.name+'.';
+    let foreign=[];for(let h=1;h<=9;h++)foreign.push('House '+houses[h]+' declares war on House '+houses[h===9?10:h+1]+' · border rivalry.');
+    let lines=['House Shade declares war on House Metal · border rivalry.',...foreign,S.p[ash].name+': Smithy completed.',p.name+': Smithy completed.',noble];
+    let a=S.armies.find(a=>a.owner===0);for(let turn=0;turn<4&&!campaignWeatherReport().length;turn++){S.turn=turn;let j=S.p.findIndex((q,i)=>q.owner!==0&&battleSky({target:i,terrain:q.terrain}).weather!=='clear'&&neighbors(i).length);if(j>=0){a.loc=neighbors(j)[0];a.mp=9}}
+    S.seasonNews={...hmSeasonNews.sort(lines),gold:274,food:25,lands:0};S.seasonReport=['Treasury change: 274 G',...S.seasonNews.alert.map(x=>x.text),...S.seasonNews.mine.map(x=>x.text),...S.seasonNews.realm];let before=JSON.stringify(S);showSeasonReport();return {i,name:g.name,role:governorSpec(g).name,desc:governorSpec(g).desc,portrait:governorPortraitArt[g.portrait],noble,foreign,lines,before,weather:campaignWeatherReport()};
+   });
+   const report=page.locator('#seasonReport'),card=report.locator('.newsArrival'),review=card.locator('.newsReview');expect(await card.count()===1,'missing unique noble card');
+   await page.waitForFunction(()=>{let p=document.querySelector('.newsArrival img.governorPortrait');return p?.complete&&p.naturalWidth>0});
+   let metrics=await page.evaluate(()=>{let d=document.getElementById('seasonReport'),r=d.getBoundingClientRect(),c=d.querySelector('.newsArrival').getBoundingClientRect(),b=d.querySelector('.newsReview').getBoundingClientRect(),f=d.querySelector('form button').getBoundingClientRect(),n=d.querySelector('.seasonNews');return {fit:r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight,card:c.bottom<=f.top,review:b.height>=44&&b.width>=44&&b.bottom<=f.top,footer:f.height>=44&&f.bottom<=innerHeight,wide:n.scrollWidth<=n.clientWidth+1,first:d.querySelector('.newsAlert').getBoundingClientRect().top<c.top,counts:d.querySelectorAll('.newsCategory .newsLine').length}});
+   expect(metrics.fit&&metrics.card&&metrics.review&&metrics.footer&&metrics.wide&&metrics.first,'first viewport '+mobile.width+' '+JSON.stringify(metrics));
+   let text=await report.textContent();expect(text.includes(fixture.name)&&text.includes(fixture.desc)&&text.includes(fixture.noble)&&text.includes('House Shade declared war on you.')&&text.includes('Construction complete')&&text.includes('Ashenbank: Smithy completed.')&&text.includes('Metalhold: Smithy completed.')&&fixture.weather.every(t=>text.includes(t))&&fixture.foreign.every(t=>text.includes(t)),'news hidden or lost');
+   expect(await card.locator('.governorPortrait').getAttribute('src')===fixture.portrait,'wrong portrait');
+   expect(await page.evaluate(()=>JSON.stringify(S))===fixture.before,'opening report changed saved state');await saveShot(page,'season-noble-'+mobile.width+'.png',problems);
+   let foreign=report.locator('.newsRealm');expect(await foreign.evaluate(d=>!d.open),'foreign news initially expanded');await foreign.locator('summary').scrollIntoViewIfNeeded();await foreign.locator('summary').tap();expect(await foreign.evaluate(d=>d.open)&&await foreign.locator('.newsLine').count()===fixture.foreign.length,'foreign events missing or expansion failed');await saveShot(page,'season-noble-foreign-'+mobile.width+'.png',problems);
+   await review.scrollIntoViewIfNeeded();await review.tap();expect(await page.evaluate(({i,name})=>!document.getElementById('seasonReport').open&&sel===i&&tab==='Settlement'&&document.querySelector('[data-settlement-tab="Land"]').getAttribute('aria-selected')==='true'&&document.querySelector('.governorProvince').open&&governorRecords().find(g=>g.name===name).status==='candidate'&&document.querySelector('.governorAssignHere')?.innerText.includes(name),fixture),'Review did not reach actual governor or appointed without permission');
+   await saveShot(page,'season-noble-review-'+mobile.width+'.png',problems);expect(!problems.length,problems.join(' | '));
+  }finally{await ctx.close()}
+ }
+ return 'portrait and specialty, urgent war first, two grouped smithies, nine foreign events retained, native 430/390 first view, no saved state mutation or automatic appointment';
+});
+
 // CLARITY.md C2 and C4 (v0.128.0). High tax pays now and costs loyalty; the same moods hold for every house; old campaigns start content; winter bites in the snow.
 check('taxes and loyalty', async()=>{
  const {ctx,page,problems}=await openGame();try{
