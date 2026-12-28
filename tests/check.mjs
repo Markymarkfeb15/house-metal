@@ -7554,6 +7554,9 @@ check('trade caravans', async () => {
       let rest = caravanRest([3, 0], 0, m), parts = rest && caravanParts(S.wagons[0], rest.line, rest.d, m, rest.both); q(parts?.length === 2 && parts[0].kind === 'wagon' && parts[1].kind === 'cart', 'wagon and cart'); q(wagonHits.length === 1 && Math.hypot(wagonHits[0].x - parts[0].x, wagonHits[0].y - parts[0].y) < .01, 'the tap spot is not on the wagon');
       return bad });
     expect(!start.length, start.join(' | ')); await page.waitForTimeout(300); await saveShot(page, 'caravan.png', problems);
+    // However small it is drawn, a finger that lands beside it still opens its card.
+    const beside = await page.evaluate(() => { let h = wagonHits[0], r = c.getBoundingClientRect(); return { x: r.left + h.x / MAPW * r.width - 18, y: r.top + h.y / MAPH * r.height + 18 } });
+    await page.mouse.click(beside.x, beside.y); expect(await page.evaluate(() => { let d = document.getElementById('wagonDialog'), open = d.open; d.close(); return open }), 'a tap beside the wagon did not open its card');
     const walk = await page.evaluate(async () => {
       let m = caravanMetre(), w = S.wagons[0], seen = new Set();
       // From Metalhold's side back to Westwatch's: a full stretch of road, then its place on the next one.

@@ -1,7 +1,7 @@
 // House Metal: the trade caravans on the campaign map. A covered wagon with two horses leads, an open cart follows where the road has room for it.
 // The pictures (caravans-stand.webp, caravans-walk.webp) show both in 24 directions from the map's own angle, made by tools/campaign-art/caravans.c.
 // Looks only: routes, gold, raids and taps are the trade wagon rules in index.html. Mapped here: S.wagons, wagonMotion (who moved this season), wagonHits (taps).
-const CARAVAN={dir:'./assets/campaign3d/caravans-',from:1.8,wagon:3,cart:2,gap:7.9,stride:1.55,cadence:2.1,pace:95,kept:140},caravanSheets={},caravanPics=new Map();
+const CARAVAN={dir:'./assets/campaign3d/caravans-',size:.75,from:1.8,wagon:3,cart:2,gap:7.9,stride:1.55,cadence:2.1,pace:95,kept:140},caravanSheets={},caravanPics=new Map();
 let caravanLosses=0;
 // A phone short of memory can empty pictures behind the game's back. They are quick to make again, so they are, whenever the map has lost any or you come back to it.
 document.addEventListener?.('visibilitychange',()=>{if(!document.hidden)caravanPics.clear()});
@@ -16,7 +16,7 @@ function caravanPic(name,kind,n,owner,half){let key=[name,kind,n,colors[owner],h
  let px=g.getImageData(0,0,w,h),d=px.data,c=parseInt((colors[owner]||'#ae9971').slice(1),16),t=[c>>16&255,c>>8&255,c&255].map(v=>Math.max(.16,v/255*1.5));for(let i=0;i<d.length;i+=4){let a=m[i]/255;if(a>.04&&d[i+3])for(let j=0;j<3;j++)d[i+j]*=1-a+a*t[j]}g.putImageData(px,0,0);
  let out=document.createElement('canvas'),k=half?.5:1;out.width=Math.ceil(w*k);out.height=Math.ceil(h*k);let o=out.getContext('2d');o.imageSmoothingQuality='high';o.drawImage(cv,0,0,w*k,h*k);if(caravanPics.size>=CARAVAN.kept)caravanPics.delete(caravanPics.keys().next().value);hit={cv:out,w:out.width/k,h:out.height/k,ox,oy,ppm:b.ppm};caravanPics.set(key,hit);return hit}
 // A metre of caravan in screen points, and in map units: it grows slowly as you come closer, like the townsfolk.
-function caravanMetre(){return Math.min(15,2.6*Math.pow(mapZoom,.68))*MAPW/Math.max(1,c.clientWidth)}
+function caravanMetre(){return CARAVAN.size*Math.min(15,2.6*Math.pow(mapZoom,.68))*MAPW/Math.max(1,c.clientWidth)}
 // The road through a row of provinces, as one line with the distance to every point.
 function caravanLine(ids){let geo=mergedRoadGeometry();if(caravanLines.geo!==geo)caravanLines={geo,map:new Map()};let key=ids.join(),hit=caravanLines.map.get(key);if(hit!==undefined)return hit;let pts=[],ends=[0];
  for(let k=1;k<ids.length;k++){let e=wagonEdge(ids[k-1],ids[k]);if(!e)return null;e=ids[k-1]>ids[k]?[...e].reverse():e;pts.push(...(k>1?e.slice(1):e));ends.push(pts.length-1)}if(pts.length<2)return null;
@@ -33,7 +33,7 @@ function caravanPaint(g,p){let step=p.step,name=step==null?'stand':'walk',n=step
 // Only if the pictures cannot be loaded: a small cart that at least stands upright.
 function caravanPlain(g,p){if(p.kind!=='wagon')return;g.save();g.translate(p.x,p.y);g.scale(p.m,p.m);g.fillStyle='#64442d';g.fillRect(-1.6,-1.4,3.2,.8);g.fillStyle=colors[p.owner]||'#ae9971';g.beginPath();g.ellipse(0,-1.4,1.5,1.4,0,Math.PI,0);g.fill();g.fillStyle='#39302a';for(let x of [-1,1]){g.beginPath();g.arc(x,-.5,.5,0,6.3);g.fill()}g.restore()}
 // Your own carry a gold coin above the cloth.
-function caravanCoin(g,p){if(p.owner!==0||p.alpha<.5)return;let u=MAPW/Math.max(1,c.clientWidth),r=Math.min(6,3.9+mapZoom*.16)*u,x=p.x,y=p.y-(p.top||3*p.m)-r*.9;g.save();g.fillStyle='#2a2116';g.beginPath();g.arc(x,y,r*1.16,0,6.3);g.fill();g.fillStyle='#b8862b';g.beginPath();g.arc(x,y,r,0,6.3);g.fill();g.fillStyle='#f0cd68';g.beginPath();g.arc(x-r*.05,y-r*.07,r*.86,0,6.3);g.fill();g.fillStyle='#5b431c';g.font='bold '+r*1.35+'px Georgia';g.textAlign='center';g.textBaseline='middle';g.fillText('G',x,y+r*.06);g.restore()}
+function caravanCoin(g,p){if(p.owner!==0||p.alpha<.5)return;let u=MAPW/Math.max(1,c.clientWidth),r=Math.max(3.5,CARAVAN.size*Math.min(6,3.9+mapZoom*.16))*u,x=p.x,y=p.y-(p.top||3*p.m)-r*.9;g.save();g.fillStyle='#2a2116';g.beginPath();g.arc(x,y,r*1.16,0,6.3);g.fill();g.fillStyle='#b8862b';g.beginPath();g.arc(x,y,r,0,6.3);g.fill();g.fillStyle='#f0cd68';g.beginPath();g.arc(x-r*.05,y-r*.07,r*.86,0,6.3);g.fill();g.fillStyle='#5b431c';g.font='bold '+r*1.35+'px Georgia';g.textAlign='center';g.textBaseline='middle';g.fillText('G',x,y+r*.06);g.restore()}
 function caravanShow(g,list,more){let room=list.map(p=>({x:p.x,y:p.y-p.m*.6,rx:p.m*(p.kind==='wagon'?4.6:3.2),ry:p.m*(p.kind==='wagon'?3.6:2.8)}));caravanRoom=more?caravanStill.concat(room):caravanStill=room;list.sort((a,b)=>a.y-b.y);for(let p of list)caravanPaint(g,p);for(let p of list)if(p.kind==='wagon')caravanCoin(g,p)}
 // With the map's other figures. A caravan that moved this season is handed to the living layer, which rolls it along its road without painting the map again.
 function drawWagons(){wagonHits=[];if(caravanLosses!==hmPictureLosses){caravanLosses=hmPictureLosses;caravanPics.clear()}if(mapZoom<CARAVAN.from||startupOverview){wagonMotion.clear();return}let m=caravanMetre(),list=[];if(wagonMotion.size)caravanSheet('walk');
