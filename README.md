@@ -9,6 +9,10 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
+### A crown that counts what waits for you, and tabs that stay put (v0.136.0)
+
+The crown button carries a count of what waits for a decision: an open war council, a noble without a seat, points to spend, a promotion, a captive, a free research slot. The royal menu lists them at the top, and each line opens the right page (`assets/campaign-ui/royal-actions.js`; it reads the campaign and never changes it). A settlement's tab stays where the player put it: Master Orrin's tips and lessons point at another tab instead of switching to it. ChatGPT's PR 218, and a fix of Claude's.
+
 ### Campaign castle courtyards (PR 190, v0.125.2)
 Every campaign castle uses original, province-seeded decorative courtyard architecture: level-one territorial castles have alternate 3–6-building arrangements, starting seats have house-specific compounds, and levels 2–3 and 4+ have distinct upgraded layouts. A few variants include small decorative towers. Original wall progression, scale, location, collision reservation, ownership color, gameplay and tactical keep art stay unchanged; captured or upgraded castles choose the correct current owner and stage without a new save field. New atlases are tightly packed and loaded through a bounded campaign-only source cache.
 
