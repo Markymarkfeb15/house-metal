@@ -24,7 +24,7 @@ export function figures(root){let box={};vm.runInNewContext(fs.readFileSync(path
  for(let [key,a] of Object.entries(box.hmCampaign3dManifest.models)){let style=Object.keys(STYLE).find(s=>STYLE[s].includes(key))||'slash';out.push({id:'lord-'+key.split(':')[0]+'-'+slug(key.split(':')[1]),key,style,file:'assets/campaign3d/'+a.file,height:a.height,scale:a.scaleFactor})}
  let have=f=>fs.existsSync(path.join(root,f));
  // A lord who took up his second weapon: the same figure with other things in his hands (HOUSE_ART.md, ticket 17).
- for(let [id,a] of Object.entries(secondArms(root))){let f=out.find(f=>f.id===id),file=ARMS+'/'+id+'.glb';if(f&&have(file)){let {key,...body}=f;out.push({...body,id:id+'-second',style:a.style,arms:file,hide:a.hide||[],room:a.room})}}
+ for(let [id,a] of Object.entries(secondArms(root))){let f=out.find(f=>f.id===id),file=ARMS+'/'+id+'.glb';if(f&&have(file)){let {key,...body}=f;out.push({...body,id:id+'-second',style:a.style,arms:file,hide:a.hide||[],haft:a.haft,room:a.room})}}
  for(let [n,style] of Object.entries(TROOPS)){let file='assets/battle3d/models/troops/'+n+'.glb';if(have(file))for(let tier of [0,1,2])out.push({id:'troop-'+n+'-'+tier,style,file,tier,mask:true,...(n==='cavalry'?{rich:.95}:{})})
   // Gear needs an Armory, so nobody without armor carries any.
   if(have(file)){let names=nodes(path.join(root,file));for(let g of ['a','b'])if(names.some(x=>x.startsWith('Gear'+g.toUpperCase())))for(let tier of [1,2])out.push({id:'troop-'+n+'-'+g+'-'+tier,style:GEAR_STYLE[n+'-'+g]||style,file,tier,gear:g,mask:true,room:GEAR_ROOM[n+'-'+g],...(n==='cavalry'?{rich:.95}:{})})}}

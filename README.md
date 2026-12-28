@@ -117,7 +117,7 @@ Mark took battle orders out on 27 December 2026: battle plans, jobs and fallback
 
 Every lord's specialty and masteries work in real-time battles, for your lords and for rivals', with one rule each in metres and seconds (`assets/battle3d/lord-powers.js`, `hmPowers`; check `lord powers`). The name of a power rises over the lord who uses it, and small signs show who is pinned, marked, cursed, staggered or wounded. Lords' quests count hits, last blows and marks in these battles again. What did nothing before, the rules and the balance runs are in [LORD_POWERS.md](LORD_POWERS.md).
 
-Since v0.131.0 a lord can fight with his second weapon: select him by himself and tap it on the field, or choose on his page what he carries (`assets/battle3d/second-weapons.js`, `hmArms`; check `second weapons`). Rivals' lords choose theirs.
+Since v0.131.0 a lord can fight with his second weapon: select him by himself and tap it on the field, or choose on his page what he carries (`assets/battle3d/second-weapons.js`, `hmArms`; check `second weapons`). Rivals' lords choose theirs. Since v0.132.0 his figure holds the weapon he fights with (HOUSE_ART.md, ticket 17).
 
 ## Max health by troop type
 

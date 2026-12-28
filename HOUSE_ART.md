@@ -256,6 +256,7 @@ Done when: each passes `node tools/battle-art/check-model.mjs <file>`, and pictu
 3. `style` in `arms.json` says how he fights and is filled in. Change it only if another one of `slash`, `chop` (both hands on a haft), `thrust`, `shoot`, `cast` and `punch` clearly looks better, and say so.
 4. The painted picture in the last column shows this lord with this weapon. Match its shape, metal and colors, and the look of the figure he is on: same materials, same amount of detail. Use fixed colors, no `House*` material. About 15 percent larger than life, light enough to read on dark ground.
 5. A long weapon ends within 1.6 m of the hand.
+6. A scythe or another weapon whose tip lies far off its haft gets `"haft"` in `arms.json`: the name of the haft's mesh, so he holds it by the haft and not along the blade (added by Claude for Nyra).
 
 **Limits:** at most 150 KB and 8,000 triangles a file (Mark, Vorrak, Granite and Ollo may use 12,000), Meshopt compressed, no picture textures. The finished battle picture of each lord has to stay under 700 KB, which these limits keep; Claude makes those pictures.
 

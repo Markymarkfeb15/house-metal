@@ -16,7 +16,7 @@ window.look=async(fig,shots,C,cols,y0,label)=>{let gltf=await new GLTFLoader().s
  if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});showGear(o,fig.gear);showVet(o,fig.vet);showLook(o,fig.look||0);
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
  // His size comes from the whole figure as he was, so a longer weapon can't shrink him.
- if(fig.arms)takeArms(o,(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.arms)).scene,fig.hide);
+ if(fig.arms)takeArms(o,(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.arms)).scene,fig.hide,fig.haft);
  let mixer=new THREE.AnimationMixer(o),clip=n=>gltf.animations.find(a=>a.name===n),play=(n,t)=>{mixer.stopAllAction();mixer.clipAction(clip(n)).play();mixer.setTime(t*clip(n).duration)};
  play('Idle',.02);o.updateMatrixWorld(true);let house=new Set();o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;for(let q of [].concat(m.material||[]))if(/^House/.test(q.name||''))house.add(q)}});for(let q of house)q.color.multiply(new THREE.Color(fig.tint||0xb03030));
  let own=fig.style==='own',rig=own?null:battleRig(o,{style:fig.style,two:fig.style==='chop'}),arms=!fig.id.startsWith('lord-'),hb=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')hb=b});let H=hb.getWorldPosition(new THREE.Vector3()).y-lowest(o)+.3;

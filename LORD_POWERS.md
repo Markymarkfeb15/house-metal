@@ -67,7 +67,7 @@ Now you select your lord by himself and tap the other weapon on the field, while
 
 Balance: hands off, 384 battles, 61% won (59% before rivals chose). With your lord leading, 192 battles each: 84% with first weapons, 78% with second ones. No second weapon is simply better.
 
-His figure still shows the first weapon until it has one of its own: `lord-HOUSE-NAME-second` sheets are used as soon as `assets/battle3d/index.js` lists them.
+Since v0.132.0 his figure holds the weapon he fights with. ChatGPT modeled the 24 weapons (HOUSE_ART.md, ticket 17; `assets/battle3d/models/arms/`), and the picture maker puts them into the hands of the same figure: sheets `lord-HOUSE-NAME-second`, ordinary and close up. Both sets are fetched before the fight (`hmArms.sheet`).
 
 Check: `second weapons`.
 

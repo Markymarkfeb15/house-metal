@@ -9,7 +9,7 @@
  "lord-10-tavian-stoneward": {"style": "chop", "hide": ["Garrick hand-carried spear ornament"]},
  "lord-11-tyler": {"style": "slash", "hide": ["Tyler_Mace_GripMounted"]},
  "lord-11-vorrak-ironskull": {"style": "chop", "hide": ["Vorrak_Giant_Mace_Grip"]},
- "lord-11-nyra": {"style": "chop", "hide": ["Real hands and closed staff grip", "Anatomical closed right grip with four curled fingers and thumb", "Hammered dark bronze blood staff central shaft", "Engraved gold-hammered staff collar", "Bronze spiraled grip ferrule", "Sculpted curling gilt staff prong", "Raised twisted bronze filigree at staff prong", "Gold curved leaf terminal", "Forged spiral of blood staff gilding", "Ruby seat gold central stem", "Great faceted blood-red ruby orb", "Gilded ruby socket"]},
+ "lord-11-nyra": {"style": "chop", "haft": "Long dark scythe shaft", "hide": ["Real hands and closed staff grip", "Anatomical closed right grip with four curled fingers and thumb", "Hammered dark bronze blood staff central shaft", "Engraved gold-hammered staff collar", "Bronze spiraled grip ferrule", "Sculpted curling gilt staff prong", "Raised twisted bronze filigree at staff prong", "Gold curved leaf terminal", "Forged spiral of blood staff gilding", "Ruby seat gold central stem", "Great faceted blood-red ruby orb", "Gilded ruby socket"]},
  "lord-11-garrick": {"style": "thrust", "hide": ["Garrick hand-carried spear ornament"]},
  "lord-12-kyle": {"style": "shoot", "hide": ["kyle weapon grip socket", "Left twin dagger socket"]},
  "lord-12-fenrik-nightveil": {"style": "slash", "hide": ["fenrik weapon grip socket"]},

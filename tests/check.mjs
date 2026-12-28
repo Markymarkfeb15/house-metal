@@ -4835,8 +4835,8 @@ check('second weapons', async () => {
     await step('Glenn Pearce','C',0,a=>{a.put(a.w.units.find(u=>u.side===1&&u!==a.v&&u.type===1&&!u.lord),42.5,42);a.put(a.w.units.find(u=>u.side===1&&u!==a.v&&u.type===5&&!u.lord),43,38.5);dice(.9,()=>a.hit(a.L,a.v,10))});await step('Glenn Pearce','C',1,a=>dice(.9,()=>a.hit(a.L,a.v,10)));await step('Glenn Pearce','C',2,down);
     a=await second('Alicia');dice(.9,()=>a.hit(a.L,a.v,5));S.heroes.Alicia.quests.B.s=1;S.heroes.Alicia.level=7;questBattleEnd(a.t,true);q(S.heroes.Alicia.quests.B.s===2,'"Win a battle after fighting with the Rapier" can not be done');
     a=await arena('Vorrak Ironskull','Executioner',0);S.heroes['Vorrak Ironskull'].quests.C.s=0;hmPowers.gate(a.w,a.L);q(S.heroes['Vorrak Ironskull'].quests.C.s===1,'"Strike a castle gate" can not be done');
-    // His figure with the other weapon in hand is used as soon as there is one.
-    a=await second('Mark');let sheets=hmBattle3d.sheets,id0=rt3dId(a.t,a.L);try{hmBattle3d.sheets=[...sheets,id0+'-second'];rt3dIds.delete(a.L);q(rt3dId(a.t,a.L)===id0+'-second','his figure keeps the first weapon');hmArms.change(a.w,hmArms.lords(a.w,a.t).find(l=>l.u===a.L),0,true);q(rt3dId(a.t,a.L)===id0,'his figure keeps the second weapon')}finally{hmBattle3d.sheets=sheets}
+    // His figure holds the weapon he fights with, and both sets of pictures are there before he changes.
+    for(let n of Object.keys(lordWeaponSets))for(let s of [0,1]){a=await second(n,s);let id=rt3dId(a.t,a.L);q(/^lord-.*-second$/.test(id||'')&&hmBattle3d.sheets.includes(id)&&hmBattle3d.close.sheets.includes(id),n+' has no figure with the second weapon: '+id);if(s)continue;rt3dWarm(a.t);q(rt3dSheets.has(id)&&rt3dSheets.has(id.slice(0,-7)),n+' waits for his pictures when he changes weapon');hmArms.change(a.w,hmArms.lords(a.w,a.t).find(l=>l.u===a.L),0,true);q(rt3dId(a.t,a.L)===id.slice(0,-7),n+' keeps the second weapon in hand')}
     // A rival: far off he shoots, close up he draws his blade, and he does not change his mind every second.
     hmArms.tick=own;a=await arena('Alicia','EagleEye',1);a.w.tick=100;own(a.w,a.t);q(a.L.arm===1,'a rival archer keeps his bow with a man on him');let at=a.w.tick;a.w.units.filter(u=>u.side===0).forEach((u,i)=>a.put(u,85,5+i*3));a.w.tick=110;own(a.w,a.t);q(a.L.arm===1,'he changes back at once');a.w.tick=160;own(a.w,a.t);q(a.L.arm===0,'he never takes his bow again');
     a=await arena('Alicia','EagleEye',0);a.w.tick=100;own(a.w,a.t);q(!a.L.arm,'your own lord changes weapon by himself');hmArms.tick=()=>{};
@@ -5766,7 +5766,7 @@ check('battle figure sheets', async () => {
   // House art ticket 17: what each lord holds after changing weapon. Files may come a few at a time.
   {const at=path.join(models,'arms'),book=JSON.parse(fs.readFileSync(path.join(at,'arms.json'))),src=box.hmCampaign3dManifest.models,own=Object.fromEntries(keys.map(k=>[idx.lords[k],path.join(root,'assets/campaign3d',src[k].file)]));q(Object.keys(book).length===24&&Object.keys(book).every(id=>own[id]),'arms.json does not name the 24 lords');
    for(const [id,a] of Object.entries(book))q(['slash','chop','thrust','shoot','crossbow','cast','punch'].includes(a.style)&&Array.isArray(a.hide),id+' has no way to fight in arms.json');
-   for(const f of fs.readdirSync(at).filter(f=>f.endsWith('.glb'))){const id=f.slice(0,-4);if(!book[id]){q(false,'arms/'+f+' belongs to nobody');continue}seen++;for(const m of checkArms(path.join(at,f),own[id],book[id].hide))q(false,'arms/'+f+': '+m)}}
+   for(const f of fs.readdirSync(at).filter(f=>f.endsWith('.glb'))){const id=f.slice(0,-4);if(!book[id]){q(false,'arms/'+f+' belongs to nobody');continue}seen++;q(onDisk.includes(id+'-second')&&idx.close.sheets.includes(id+'-second'),id+' has no pictures with his second weapon; run tools/battle-art/bake.mjs '+id+'-second, once more with CLOSE=1');for(const m of checkArms(path.join(at,f),own[id],book[id].hide))q(false,'arms/'+f+': '+m)}}
   if(fs.existsSync(models))for(const g of fs.readdirSync(models))if(!['scenery','castles','arms'].includes(g)&&fs.statSync(path.join(models,g)).isDirectory())for(const f of fs.readdirSync(path.join(models,g)))if(f.endsWith('.glb')){seen++;for(const m of checkModel(path.join(models,g,f)))q(false,g+'/'+f+': '+m)}
   expect(!bad.length,bad.join(' | '));return keys.length+' lords, '+onDisk.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB in all, '+seen+' other models checked';
 });
@@ -6579,7 +6579,7 @@ check('battle figures in a battle', async () => {
       // A picture for the pull request: both lords close up.
       foe.x=54;foe.y=38;foe.face=Math.PI;mine.face=0;mine.state='fight';mine.lastAct=w.tick-1;st.cam.s=st.s0*2;st.cam.x=52;st.cam.y=36;rtDrawFrame(t,1);return {bad,ids:[rt3dId(t,mine),rt3dId(t,foe)]}});
     await saveShot(page,'art-lords-in-battle.png',problems);await page.evaluate(()=>{S.tactical=null;closeDialog('tactical')});
-    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(asked.every(x=>!/^lord/.test(x)||res.ids.includes(x)),'the battle downloaded lords who are not in it: '+asked);
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(asked.every(x=>!/^lord/.test(x)||res.ids.includes(x.replace(/-second$/,''))),'the battle downloaded lords who are not in it: '+asked);
     return 'Mark and '+res.ids[1]+' fight as 3D figures';
   }finally{await ctx.close()}
 });
