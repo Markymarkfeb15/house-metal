@@ -6601,6 +6601,41 @@ check('still pictures', async () => {
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,8).join(' | '));return ids.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB: 16 castles, 21 towns, scenery, engines, outlaws and officers';
   }finally{await ctx.close()}
 });
+// Every persistent outlaw portrait has the corresponding native real-time fighter.
+// Regional fallback only covers a missing identity or an unavailable asset.
+check('named outlaw commanders have individual figures', async () => {
+ const {ctx,page,problems}=await openGame();try{
+  const res=await page.evaluate(async()=>{
+   await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},lands=Object.keys(BRIGAND_CLOTH),ids=[],native=[],t={target:0,units:[]},old=JSON.stringify(S);
+   for(let i=0;i<outlawPortraitAtlas.length;i++){
+    const id='chief-person-'+String(i).padStart(2,'0'),u={type:outlawSpriteWeapons[i]};
+    ids.push(id);
+    for(let land of lands){let own={brigandLeader:'Outlaw '+i,brigandCulture:land,brigandPortraitIndex:i};q(rt3dOutlawId(t,u,own)===id,'portrait '+i+' changed when culture changed to '+land);q(outlawArtForBattle(t,own,true)===outlawPortraitAtlas[i],'portrait identity changed');}
+    q(hmBattle3d.sheets.includes(id)&&hmBattle3d.close.sheets.includes(id),'missing native normal/close sheet for '+id);
+   }
+   for(let land of lands){q(rt3dOutlawId(t,{type:0},{brigandLeader:'Old',brigandCulture:land})==='chief-'+land.toLowerCase(),'old chief fallback lost');q(rt3dOutlawId(t,{type:0},{brigandLeader:'Old',brigandCulture:land,brigandPortraitIndex:99})==='chief-'+land.toLowerCase(),'invalid-index fallback lost');for(let type=0;type<7;type++)q(rt3dOutlawId(t,{type,brigandCulture:land})==='brigand-'+BRIGAND_FIGURES[type]+'@'+BRIGAND_CLOTH[land],'ordinary brigand changed');}
+   for(let i=0;i<ids.length;i++){
+     let id=ids[i],regular=rt3dLoad(id,t),book=hmBattle3d.close,close=rt3dLoad(id,t,new Map(),RT3D.close,book.v);
+     for(let k=0;k<220&&!(regular.ready&&close.ready)&&!(regular.failed||close.failed);k++)await hm.wait(30);
+     q(regular.ready&&close.ready,'actual sprite decode failed for '+id);if(!(regular.ready&&close.ready))continue;
+     q(regular.j.frames.length===close.j.frames.length&&regular.j.ppm<close.j.ppm,'animation or zoom mismatch '+id);
+     // Compare native pixel hashes (not filenames): no shared figure paintings.
+     const c=regular.im.getContext('2d'),d=c.getImageData(0,0,regular.im.width,regular.im.height).data;
+     let hash=2166136261;for(let k=0;k<d.length;k++)hash=Math.imul(hash^d[k],16777619);
+     native.push(hash);
+   }
+   q(ids.length===12&&new Set(native).size===12,'individual sheets missing or identical');q(JSON.stringify(S)===old,'art lookup changed campaign state');
+   // Real Wrenwood encounter: the game's own battle construction and leader indicator
+   // must select the same named native sprite, not another regional model.
+   globalThis.hmGridBattles=false;if(advisorState().on)toggleAdvisor();
+   let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),g=S.p.findIndex(p=>p.name==='Wrenwood'),o=neighbors(g)[0];A.loc=o;S.p[o].owner=0;for(let k of [1,1,2])regimentAdd(A,k,105,105,3);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(g);await hm.wait(300);
+   let battle=S.tactical,boss=battle.units.find(u=>u.brigandLeader),unit=battle.rt.units.find(u=>u.id===boss?.id);
+   q(!!boss&&!!unit&&rt3dId(battle,unit)===ids[boss.brigandPortraitIndex],'real battle did not select portrait-bound native commander');
+   q(hmLeaders.read(battle).lead===boss?.id,'commander indicator changed');if(unit&&boss){let st=rtCamState(battle);st.follow=false;st.goal=null;Object.assign(st.cam,{x:unit.x,y:unit.y,s:st.s0*2});rtDrawFrame(battle,1);}
+   return {bad,loaded:native.length};
+  });expect(!res.bad.length,res.bad.join(' | '));await saveShot(page,'native-outlaw-commander.png',problems);expect(!problems.length,problems.join(' | '));return res.loaded+' unique native commander sheets in both normal and close zoom, 60 culture/identity checks, actual Wrenwood encounter';
+ }finally{await ctx.close()}
+});
 check('baseline settlement variety', async () => {
   const {TOWN_SMALL_LAYOUTS}=await import('../tools/battle-art/town-layouts.mjs'),dir=path.join(root,'assets/battle3d/still'),styles=['battlement','spire','steep','gabled','timber','dome','coast'],names=['three','four','six','split'];
   expect(names.map(n=>TOWN_SMALL_LAYOUTS[n].length).join()==='3,4,6,5','incorrect village footprints');
