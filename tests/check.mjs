@@ -7316,6 +7316,38 @@ check('specialty badge and card', async () => {
     return texts[4].slice(0, 60);
   } finally { await ctx.close() }
 });
+// The caravans' looks: pictures for every heading, house colours, both vehicles on the road, and a walk that ends where the wagon stands.
+check('trade caravans', async () => {
+  const { ctx, page, problems } = await openGame();
+  try {
+    const start = await page.evaluate(async () => {
+      await hm.newCampaign(0); for (let d of document.querySelectorAll('dialog[open]')) d.close(); closePanel(); S.armies = S.armies.filter(a => a.owner !== 0 || a.loc !== 3); for (let h of Object.values(S.heroes)) if (h.loc === 3) h.loc = 0;
+      S.wagons = [{ id: 1, owner: 0, from: 3, path: [3, 0], at: 0, gold: 60, born: 0 }]; locateWagon(1); setZoom(8); locateWagon(1);
+      for (let k = 0; k < 100 && !(caravanSheets.stand?.ready && caravanSheets.walk?.ready); k++) await hm.wait(100);
+      draw(); let bad = [], q = (v, m) => { if (!v) bad.push(m) }, book = hmCaravanBook, m = caravanMetre();
+      q(caravanSheets.stand?.ready && caravanSheets.walk?.ready, 'the pictures did not load');
+      for (let name of ['stand', 'walk']) for (let kind of ['wagon', 'cart']) { let list = book[name][kind], s = caravanSheets[name].im; q(list.length === 24 * book[name].steps, name + ' ' + kind + ' has ' + list.length + ' pictures'); q(list.every(f => f[0] >= 0 && f[1] >= 0 && f[0] + f[2] <= s.naturalWidth && f[1] + f[3] <= s.naturalHeight && f[4] > 0 && f[4] < f[2] && f[5] > 0 && f[5] < f[3]), name + ' ' + kind + ' leaves its sheet') }
+      let line = (dx, dy) => ({ pts: [{ x: 0, y: 0 }, { x: dx, y: dy }], at: [0, Math.hypot(dx, dy)], len: Math.hypot(dx, dy) });
+      for (let [dx, dy, n] of [[100, 0, 0], [0, -100, 6], [-100, 0, 12], [0, 100, 18], [100, -60, 3], [-100, 60, 15]]) q(caravanPose(line(dx, dy), 50, 10).n === n, 'heading ' + [dx, dy] + ' shows picture ' + caravanPose(line(dx, dy), 50, 10).n);
+      let tint = o => { let p = caravanPic('stand', 'wagon', 0, o, false), d = p.cv.getContext('2d').getImageData(0, 0, p.cv.width, p.cv.height).data, s = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) s[j] += d[i + j] * d[i + 3] / 255; return s.map(Math.round).join() };
+      q(new Set([0, 1, 3, 4, 5].map(tint)).size === 5, 'houses share a colour');
+      let rest = caravanRest([3, 0], 0, m), parts = rest && caravanParts(S.wagons[0], rest.line, rest.d, m, rest.both); q(parts?.length === 2 && parts[0].kind === 'wagon' && parts[1].kind === 'cart', 'wagon and cart'); q(wagonHits.length === 1 && Math.hypot(wagonHits[0].x - parts[0].x, wagonHits[0].y - parts[0].y) < .01, 'the tap spot is not on the wagon');
+      return bad });
+    expect(!start.length, start.join(' | ')); await page.waitForTimeout(300); await saveShot(page, 'caravan.png', problems);
+    // However small it is drawn, a finger that lands beside it still opens its card.
+    const beside = await page.evaluate(() => { let h = wagonHits[0], r = c.getBoundingClientRect(); return { x: r.left + h.x / MAPW * r.width - 18, y: r.top + h.y / MAPH * r.height + 18 } });
+    await page.mouse.click(beside.x, beside.y); expect(await page.evaluate(() => { let d = document.getElementById('wagonDialog'), open = d.open; d.close(); return open }), 'a tap beside the wagon did not open its card');
+    const walk = await page.evaluate(async () => {
+      let m = caravanMetre(), w = S.wagons[0], seen = new Set();
+      // From Metalhold's side back to Westwatch's: a full stretch of road, then its place on the next one.
+      let from = neighbors(3).find(i => i !== 0 && wagonEdge(3, i)); S.p[from].owner = 0; w.path = [from, 3, 0]; w.from = from; w.at = 1; wagonMotion.set(1, { path: [from, 3], started: null }); mapLifeTouched = performance.now(); draw(); let living = mapLife.on, t0 = performance.now();
+      while (wagonMotion.size && performance.now() - t0 < 12000) { let h = wagonHits[0]; if (h) seen.add(h.x.toFixed(1) + ',' + h.y.toFixed(1)); await hm.wait(60) }
+      let took = performance.now() - t0; await hm.wait(400); draw(); let rest = caravanRest(w.path, 1, m), a = wagonHits[0], b = rest && caravanPose(rest.line, rest.d, CARAVAN.wagon * m);
+      return { living, places: seen.size, took, left: wagonMotion.size, off: a && b ? Math.hypot(a.x - b.x, a.y - b.y) : -1 } });
+    expect(walk.living, 'the living map is off'); expect(walk.places >= 8 && walk.left === 0 && walk.took > 1500 && walk.took < 11000, 'the walk: ' + JSON.stringify(walk)); expect(walk.off >= 0 && walk.off < .01, 'it did not end where it stands: ' + JSON.stringify(walk));
+    expect(!problems.length, problems.join(' | ')); return walk.places + ' places in ' + Math.round(walk.took) + ' ms';
+  } finally { await ctx.close() }
+});
 check('trade wagons', async () => {
   const {ctx,page,problems}=await openGame();
   try {
