@@ -465,7 +465,10 @@ check('new campaign native troops and cleanup', async()=>{
       q(S.playerHouse===h&&S.turn===0&&S.regimentSchema===2&&!legacyBoot,label+' did not start as native roster');
       q(mine.length===4,label+' missing player lord armies');q(rivals.length===56,label+' missing rival lord armies: '+rivals.length);
       let economy={0:[103,74],10:[43,24],11:[-94,28],12:[63,75],13:[-10,-33],14:[-80,66]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
-      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])]);
+      // The original fingerprint remains exact for IDs, HP, levels, order and every pre-existing field. Local guard provenance is checked independently below.
+      if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])],(k,v)=>k==='localGuard'?undefined:v);
+      for(let p of S.p){let remaining=p.owner===0?standingGarrison(p):0;for(let r of regimentsOf(p)){let expected=remaining>0;q(localGuard(r)===expected,label+' unexpected opening local-guard provenance '+p.name+' '+r.id);if(expected)remaining-=regimentWeight(r)}}
+      q(S.armies.every(a=>regimentsOf(a).every(r=>!localGuard(r))),label+' opening field army was marked as local guard');
       // Nobody starts hurt: every troop of every side has his type's full health, and no house has many more troops than another.
       let sides=houses.map(()=>0),hurt=regimentHolders().flatMap(x=>(x.regiments||[]).map(r=>{sides[x.owner]=(sides[x.owner]||0)+1;return r})).filter(r=>r.hp!==r.maxHp||r.maxHp!==TROOP_HEALTH[r.type]);
       q(!hurt.length,label+' starts with '+hurt.length+' troops below full health: '+hurt.slice(0,3).map(r=>unitNames[r.type]+' '+r.hp+'/'+r.maxHp).join(', '));
