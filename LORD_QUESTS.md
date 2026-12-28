@@ -2,6 +2,9 @@
 
 Every one of the 24 named lords has three personal quests (A, B and C), all active at once. Each quest has three steps. Finishing a quest gives the lord a **title** and **one small permanent boost**. A lord can finish all three quests, collect three titles and keep all three boosts.
 
+
+Since v0.130.0 (LORD_POWERS.md) hits, last blows, marks and defeated lords count in real-time battles. Where the tables below say a tile, a round or "next to", the game now says metres and seconds; the lord's card has the exact words.
+
 ## Rules (decided by Mark, 2026-12-20)
 
 - **Several quests per lord:** all three quests are in the game for every lord.
