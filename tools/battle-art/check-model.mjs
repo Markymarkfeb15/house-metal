@@ -460,6 +460,28 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   if((j.images||[]).length)bad.push('original town art should use geometry/materials, not picture textures');
   return bad;
  }
+ // Battle Looks L6: lightweight field props are static and retain seasonal tint slots.
+ if(group==='scenery'&&/^(?:bank-[123]|hedge-[12]|rail-fence|fern-[12]|reeds-1|log-1|stump-1|debris-(?:shield|spear|helmet|arrows))$/.test(name)){
+  const nodes=j.nodes||[],meshes=j.meshes||[],materials=j.materials||[];
+  const prims=nodes.flatMap(n=>n.mesh==null?[]:meshes[n.mesh].primitives),tri=prims.reduce((n,p)=>n+j.accessors[p.indices??p.attributes.POSITION].count/3,0);
+  if(!tri||tri>5000)bad.push('field scenery triangles: '+tri+' (limit 5000)');
+  if(b.length>120000)bad.push('field scenery bytes: '+b.length+' (limit 120000)');
+  if(j.skins?.length||j.animations?.length)bad.push('field scenery must be static without a skeleton');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('field scenery must use Meshopt');
+  if(j.images?.length)bad.push('field scenery must use original geometry and materials, no picture textures');
+  const uses=re=>prims.some(p=>re.test(materials[p.material]?.name||''));
+  if(/^bank-|^log-|^stump-/.test(name)&&!uses(/^Grass/))bad.push('field bank and moss need Grass seasonal material');
+  if(/^(?:hedge|fern|reeds)-/.test(name)&&!uses(/^Leaf/))bad.push('field foliage needs Leaf seasonal material');
+  if(name==='debris-shield'&&!uses(/^HouseShield$/))bad.push('split shield needs neutral HouseShield');
+  if(name==='debris-arrows'&&nodes.filter(n=>/^Five standing decorative arrow-stick silhouettes [1-5]$/.test(n.name||'')).length!==5)bad.push('debris-arrows must have five standing decorative silhouettes');
+  // These native simple meshes have no transformed geometry nodes; accessors are in metres.
+  const positions=prims.map(p=>j.accessors[p.attributes.POSITION]),min=[0,1,2].map(k=>Math.min(...positions.map(a=>a.min?.[k]??Infinity))),max=[0,1,2].map(k=>Math.max(...positions.map(a=>a.max?.[k]??-Infinity)));
+  if(!Number.isFinite(min[1])||Math.abs(min[1])>.002)bad.push('field model is not grounded at y=0');
+  if(/^(?:bank|hedge)-|^rail-fence$/.test(name)&&Math.abs(max[0]-min[0]-4)>.01)bad.push('repeating field model must be 4m long');
+  let height=/^bank-/.test(name)?.8:/^hedge-/.test(name)?1.2:name==='rail-fence'?1:null;
+  if(height!=null&&Math.abs(max[1]-height)>.03)bad.push('repeating field model height is wrong');
+  return bad;
+ }
  if(group==='scenery'&&['ladder','ladder-carried','siege-tower','siege-tower-broken','wall-walk','wall-walk-stair'].includes(name)){
   const ladder=name.startsWith('ladder'),tower=name.startsWith('siege-tower'),animated=name==='siege-tower';
   if(j.skins?.length)bad.push('siege scenery must have no skeleton');

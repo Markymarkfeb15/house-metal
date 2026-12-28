@@ -19,8 +19,9 @@
  const put=(g,q,x,y,k,ky=k)=>q.w?g.drawImage(q.cv,q.sx,q.sy,q.w,q.h,x-q.x*k,y-q.y*ky,q.w*k,q.h*ky):g.drawImage(q.cv,x-q.x*k,y-q.y*ky,q.cv.width*k,q.cv.height*ky);
  // Which picture stands there and how tall, in metres.
  const stands=(w,o)=>{if(o.kind==='tree'||o.kind==='bush'||o.kind==='rock'){const a=rtTreeStill(o);return a&&{pic:a.pic,tall:a.k*a.pic.oy}}
+  if(o.kind==='thing'){const pic=hmLand.pic(o);return pic&&!/^bank/.test(o.n)?{pic,tall:o.wide/pic.w*pic.oy}:null}
   if(o.kind==='tower'){const pic=stillPic('field-siege','tower');return pic&&{pic,tall:8.6*.9,wide:o.r*2.35/pic.w}}
-  if(o.kind==='prop'){if(o.p==='keep'){const pic=stillPic('keep-'+o.house,'1',o.tint);return pic&&{pic,tall:o.r*3.1/pic.w*pic.oy}}const s=RT_PROP_STILL[o.p],pic=s&&stillPic(s[2]||'field-places',s[0],['#a08a62','#8f6a4a','#7c7f5c','#9a7f6c'][(o.v||0)%4]);return pic&&o.p!=='fire'?{pic,tall:o.r*s[1]/pic.w*pic.oy}:null}return null};
+  if(o.kind==='prop'){if(o.p==='keep'){const pic=stillPic('keep-'+o.house,'1',o.tint);return pic&&{pic,tall:o.r*3.1/pic.w*pic.oy}}const s=globalThis.hmLand?.still(o)||RT_PROP_STILL[o.p],pic=s&&stillPic(s[2]||'field-places',s[0],['#a08a62','#8f6a4a','#7c7f5c','#9a7f6c'][(o.v||0)%4],s[3]);return pic&&o.p!=='fire'?{pic,tall:o.r*s[1]/pic.w*pic.oy}:null}return null};
  let sheet=null;
  globalThis.hmLight={rules:R,sky,
   key:w=>w?(w.light||'')+(w.weather||''):'',

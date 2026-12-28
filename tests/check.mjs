@@ -9028,7 +9028,7 @@ check('battle looks: land to the edge', async () => {
         for(let i=0;i<300&&(i<20||!st.land?.done||st.landMissing);i++){rtDrawFrame(t,1);await hm.wait(15)}q(st.land?.done,'the far ground is never finished');
         // Above and below the field there is country, not one flat colour.
         const el=document.getElementById('rtField'),g=el.getContext('2d'),k=el.width/cw,spread=y=>{const d=g.getImageData(0,Math.round(y*k),el.width,Math.round(30*k)).data;let s=0,s2=0,n=0;for(let i=0;i<d.length;i+=16){const v=d[i]+d[i+1]+d[i+2];s+=v;s2+=v*v;n++}return Math.sqrt(s2/n-(s/n)**2)};for(const y of [ch*.2,ch*.84])q(spread(y)>22,'blank land at '+Math.round(y)+' ('+spread(y).toFixed(0)+')');
-        q(P.items.length>300,'only '+P.items.length+' things out there');q(P.items.every(o=>o.kind==='wall'||o.low&&['rock','bush'].includes(o.kind)&&o.r<.85||o.x<0||o.y<0||o.x>w.W||o.y>w.H),'something of the far land stands on the field');
+        q(P.items.length>300,'only '+P.items.length+' things out there');q(P.items.every(o=>o.kind==='wall'||o.low&&['rock','bush','thing'].includes(o.kind)&&o.r<.85||o.x<0||o.y<0||o.x>w.W||o.y>w.H),'something of the far land stands on the field');
         q(P.items.every(o=>!(o.y>w.H&&o.y<w.H+8&&['tree','prop','tower'].includes(o.kind))),'something tall in front hides the near edge of the field');
         if(siege){q(P.walls.some(o=>o.y<-60)&&P.walls.some(o=>o.y>w.H+60),'the wall stops at the edge of the field');q(P.items.some(o=>o.p==='hut'),'no town behind the wall')}
         // A still view paints nothing again, and a gliding one far less than once a picture.
