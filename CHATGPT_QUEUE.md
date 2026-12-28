@@ -9,19 +9,15 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: READY
+## Status: WAITING
 
-One job: **art ticket 17, every lord with his second weapon**, just below.
+No open job right now.
 
 ### Lords' second weapons
 
 From v0.131.0 a lord can change weapon in the middle of a battle, but his figure still shows the first one. The plan is [HOUSE_ART.md on the branch second-weapon-figures](https://github.com/Markymarkfeb15/house-metal/blob/second-weapon-figures/HOUSE_ART.md), kept by a seventh Claude thread.
 
-**READY, art ticket 17:** do exactly this:
-
-> Open HOUSE_ART.md on the branch `second-weapon-figures`. Do "Ticket 17 (ChatGPT): every lord with his second weapon". Work on the branch `art-17-second-weapons`, made from `second-weapon-figures`, and open a pull request into `second-weapon-figures`, never into main. When it is ready, comment on pull request 59, for example "Art ticket 17 is ready: PR 210".
-
-It is 24 small weapon models (at most 150 KB and 8,000 triangles each), one for each lord. The lords' own figures don't change. Claude makes the battle pictures from them.
+**Art ticket 17 (PR 208) is done, thank you.** All 24 weapons sit well in their hands. Claude changed one thing: Nyra now holds her scythe by its haft. The battle pictures are made, and it waits for Mark's yes. **WAITING:** nothing more for you in this series right now.
 
 ### Clearer campaign, simpler battles
 
@@ -65,7 +61,8 @@ Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPE
 
 ## Done
 
-- Dec 27: clarity ticket C3 (PR 201, the settlement screen in four parts) passed review and is part of the campaign update, which waits for Mark. Art ticket 17 (24 second weapons for the lords' battle figures) is READY.
+- Dec 27: art ticket 17 (PR 208, the lords' 24 second weapons) merged into `second-weapon-figures`. Claude added a name for the haft of a scythe, so Nyra holds hers upright, and made the battle pictures.
+- Dec 27: clarity ticket C3 (PR 201, the settlement screen in four parts) passed review and is part of the campaign update, which waits for Mark.
 - Dec 27: v0.126.3, the quicker season end (PR 199, your PR 197), is live in main on Mark's word. The speed series is finished. `index.html` has about 3 KB left under 3 MB, so new code goes into files under `assets/`.
 - Dec 27: v0.126.2, the much faster map (PR 198), is live in main on Mark's word. Speed ticket 4 (PR 197, a quicker season end, about half the time with byte-identical results) passed review and becomes v0.126.3 when Mark says yes.
 - Dec 27: speed tickets 2 (PR 195, roads and scenery) and 3 (PR 196, 3D lords without a stop) merged into `speed` with no change needed; every test passed on both together. Speed ticket 4 is READY.
