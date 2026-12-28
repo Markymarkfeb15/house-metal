@@ -75,7 +75,7 @@ function hmLandTile(tx,ty,ppu,season){
  {let base=z.slice(),d=Math.max(1,Math.round(1.1*ppu));for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,h=base[i];if(h<.25)continue;let X=gx0+x/ppu,Y=gy0+y/ppu,a=base[y*W+Math.max(0,x-d)],b=base[y*W+Math.min(W-1,x+d)],c=base[Math.max(0,y-d)*W+x],e=base[Math.min(H-1,y+d)*W+x],sx=(b-a)/(2*d)*ppu,sy=(e-c)/(2*d)*ppu,l=Math.hypot(sx,sy)+.08,ux=-sy/l,uy=sx/l,across=X*ux+Y*uy;
   // Noise stretched along the fall line.
   let g1=reliefNoiseAt((X+ux*0)*1.7+hmLandNoise(X/9,Y/9)*3,Y*1.7)-.5,g2=reliefNoiseAt(X*4.1+31,Y*4.1+7)-.5,g3=reliefNoiseAt(X*9+3,Y*9+60)-.5,r=(g1*.9+g2*.55+g3*.28)*fine;rib[i]=r;z[i]=Math.max(0,h+r*Math.min(1.7,h*.16)*Math.min(1,l*1.3))}}
- let ink=HM_LAND.style==='b'&&ppu>=1?new Int16Array(N*N).fill(-1):null,[lx,ly,lz]=HM_LAND.light,cv=document.createElement('canvas');cv.width=cv.height=N;let g=cv.getContext('2d'),im=g.createImageData(N,N),d=im.data,tone=hmLandTones(),rgb=[0,0,0],taps=[1,2,3.4,5.2,7.6,10.4,13.4].map(v=>[Math.max(1,Math.round(v*ppu*.755)),Math.max(1,Math.round(v*ppu*.655)),v*.77]),lift=HM_LIFT*ppu,any=0;
+ let [lx,ly,lz]=HM_LAND.light,cv=document.createElement('canvas');cv.width=cv.height=N;let g=cv.getContext('2d'),im=g.createImageData(N,N),d=im.data,tone=hmLandTones(),rgb=[0,0,0],taps=[1,2,3.4,5.2,7.6,10.4,13.4].map(v=>[Math.max(1,Math.round(v*ppu*.755)),Math.max(1,Math.round(v*ppu*.655)),v*.77]),lift=HM_LIFT*ppu,any=0;
  for(let x=L;x<L+N;x++){let last=1e9;
   // From the front (south) to the back: whatever a nearer slope already covers stays hidden.
   for(let y=H-2;y>=1;y--){let i=y*W+x,h=z[i],top=Math.round(y-h*lift)-A;if(y-A<0&&top<0)break;if(top>=last&&h>0.02){continue}
@@ -88,9 +88,7 @@ function hmLandTile(tx,ty,ppu,season){
     // Hollows lie darker than crests.
     let w=Math.max(1,Math.round(2.4*ppu)),hollow=(z[i-Math.min(w,x)]+z[i+Math.min(w,W-1-x)]+z[Math.max(0,y-w)*W+x]+z[Math.min(H-1,y+w)*W+x])/4-h;
     hmLandColor(rgb,tone,gx0+x/ppu,gy0+y/ppu,h,Math.sqrt(sx*sx+sy*sy),light,shade,hollow,rib[i],season);let vx=gx0+x/ppu-F.fire.x,vy=gy0+y/ppu-F.fire.y;if(vx*vx+vy*vy<F.hot)hmLavaColor(rgb,gx0+x/ppu,gy0+y/ppu,light,shade,F.fire);a=alpha+dim;r=(rgb[0]*alpha+34*dim)/a;gg=(rgb[1]*alpha+50*dim)/a;b=(rgb[2]*alpha+62*dim)/a}
-   for(let yy=Math.max(0,top);yy<bottom&&yy<N;yy++){let o=(yy*N+x-L)*4;d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=a*255;if(ink&&alpha>.3)ink[yy*N+x-L]=y}any+=bottom-Math.max(0,top);if(top<last)last=top}}
- // The storybook style draws the crests with a dark line wherever a slope hides what lies behind it.
- if(ink)for(let x=0;x<N;x++)for(let y=1;y<N;y++){let a=ink[y*N+x],b=ink[(y-1)*N+x];if(a<0)continue;let gap=(b<0?6:(a-b)/ppu)-2.4;if(gap<=0)continue;let k=Math.min(.78,gap*.3);for(let j=0,w=Math.max(1,Math.round(ppu*.34));j<w&&y+j<N;j++){let o=((y+j)*N+x)*4,q=k*(1-j/w*.5);d[o]+=(30-d[o])*q;d[o+1]+=(34-d[o+1])*q;d[o+2]+=(48-d[o+2])*q}}
+   for(let yy=Math.max(0,top);yy<bottom&&yy<N;yy++){let o=(yy*N+x-L)*4;d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=a*255}any+=bottom-Math.max(0,top);if(top<last)last=top}}
  let tile=any?{cv,x:x0,y:y0,w:T,h:T,full:any>N*N*.15}:{};if(any){g.putImageData(im,0,0);hmLandBytes+=N*N*4}hmLandTiles.set(key,tile);
  for(let [k,v] of hmLandTiles){if(hmLandBytes<=80e6||k===key)break;if(v.cv){hmLandBytes-=v.cv.width*v.cv.height*4;v.cv.width=v.cv.height=1}hmLandTiles.delete(k)}
  return any?tile:null}
@@ -104,16 +102,15 @@ function hmLandTones(){if(hmLandToneGrid?.geom===geom)return hmLandToneGrid;let 
 const hmTone=new Float32Array(8);
 function hmLandTone(q,x,y){let u=Math.max(0,Math.min(q.W-2,x/q.s)),v=Math.max(0,Math.min(q.H-2,y/q.s)),i=u|0,j=v|0;u-=i;v-=j;let k=(j*q.W+i)*8,d=q.W*8,a=(1-u)*(1-v),b=u*(1-v),c=(1-u)*v,e=u*v;for(let n=0;n<8;n++)hmTone[n]=q.v[k+n]*a+q.v[k+8+n]*b+q.v[k+d+n]*c+q.v[k+d+8+n]*e;return hmTone}
 function hmLandColor(out,tones,x,y,h,slope,light,shade,hollow,rib,season){
- let t=hmLandTone(tones,x,y),south=t[6],gold=t[7],winter=season===3?1:0,cold=Math.max(south,winter),bold=HM_LAND.style==='b';
+ let t=hmLandTone(tones,x,y),south=t[6],gold=t[7],winter=season===3?1:0,cold=Math.max(south,winter);
  let steep=massifSmooth((slope-.50-rib*.35)/.6),high=massifSmooth((h-6-rib*6)/10),rock=Math.max(steep*.9*massifSmooth((h-1)/5),high),lit=Math.max(0,light),n=hmLandNoise(x/5,y/5);
  // Snow lies on the high ground, thinner on steep and sunny faces.
- let line=cold?1.5+(1-cold)*12:(bold?13:17)+n*4,snow=massifSmooth((h-line-rib*4)/(cold?4:6))*(1-massifSmooth((slope-1.25-rib*.6)/.8)*(cold?.5:.6));
+ let line=cold?1.5+(1-cold)*12:17+n*4,snow=massifSmooth((h-line-rib*4)/(cold?4:6))*(1-massifSmooth((slope-1.25-rib*.6)/.8)*(cold?.5:.6));
  let sun=.60+.62*lit,cool=1-Math.min(1,lit*1.45);sun*=1-shade*.26;sun*=1-Math.max(0,Math.min(.26,hollow*.05))+Math.max(0,Math.min(.18,-hollow*.05));
- if(bold)sun=.40+.86*(.30*Math.min(1.2,(sun-.5)/.7)+.35*massifSmooth((sun-.70)/.09)+.35*massifSmooth((sun-.96)/.09));
  let bed=Math.sin(h*1.5+x*.10+rib*3)*.035+rib*.12;
  for(let k=0;k<3;k++){let R=t[k]*.55+[160,158,154][k]*.45+gold*[24,8,-14][k],G=t[3+k]*.5+[98,128,76][k]*.5+gold*[30,12,-10][k];G*=1.04-.12*n;
   let col=G+(R*(1.08+bed)-G)*rock;col+=([240,244,247][k]-col)*snow;
-  col*=sun;col+=([78,94,128][k]-col)*cool*((bold?.46:.34)+.12*shade)*(snow>.5?.75:1);col+=[18,11,-5][k]*Math.max(0,lit-.55)*1.6;
+  col*=sun;col+=([78,94,128][k]-col)*cool*(.34+.12*shade)*(snow>.5?.75:1);col+=[18,11,-5][k]*Math.max(0,lit-.55)*1.6;
   out[k]=col<0?0:col>255?255:col}}
 function drawHmRanges(){let ppu=mapZoom>=10?6:mapZoom>=4.5?4.5:hmCloseLand()?3:Math.max(1,rasterScale),T=HM_LAND.tile,b=frameBounds||{x0:0,y0:0,x1:MAPW,y1:MAPH},season=landscapeSeason()===3?3:0;ctx.save();clipToLand();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  for(let y=Math.max(0,Math.floor(b.y0/T));y<=Math.min(MAPH,b.y1)/T;y++)for(let x=Math.max(0,Math.floor(b.x0/T));x<=Math.min(MAPW,b.x1)/T;x++){let q=hmLandTile(x,y,ppu,season);if(q)ctx.drawImage(q.cv,q.x,q.y,q.w,q.h)}ctx.restore()}
