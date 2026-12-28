@@ -15,7 +15,7 @@ function hmSheetRest(all=false){let now=performance.now(),open=[...stillSheets.e
 // Is a sheet that was closed on its way back?
 function hmSheetsWaking(){for(let s of stillSheets.values())if(s.opening&&s.waking)return true;for(let k in HM_CRAG.pics)if(HM_CRAG.pics[k].ready===false)return true;return false}
 function hmSheetBytes(s){return hmBytes(s.im)+(s.maskReady?hmBytes(s.mask):0)}
-function hmSheetSleep(id,s){if(castleStillSources.get(id)===s){castleStillSources.delete(id);castleStillSourceBytes-=s.j.w*s.j.h*8}hmLetGo(s.im);hmLetGo(s.mask);s.im=s.mask=null;s.maskReady=false;s.asleep=true}
+function hmSheetSleep(id,s){if(castleStillSources.get(id)===s){castleStillSources.delete(id);castleStillSourceBytes-=s.j.w*s.j.h*8}hmLetGo(s.im);hmLetGo(s.mask);s.im=s.mask=null;s.maskReady=false;s.asleep=true;if(isCampaignCastleSheet(id)&&id!=='castle-campaign-site-overview')stillSheets.delete(id)}
 // The figures that stand on the map and in battle, each with its house's colors.
 function hmFigureRest(){let now=performance.now(),battle=!!S?.tactical;if(battle)return;for(let [k,o] of rt3dNear)hmFigureDrop(rt3dNear,k,o);let kept=[...rt3dSheets.entries()].filter(([,s])=>s.ready).sort((a,b)=>(a[1].used||0)-(b[1].used||0)),held=kept.reduce((n,[,s])=>n+hmBytes(s.im)+hmBytes(s.hd),0);
  for(let [k,s] of kept){if(held<=HM_MEMORY.figures)break;if(now-(s.used||0)<HM_MEMORY.figureRest)continue;held-=hmBytes(s.im)+hmBytes(s.hd);hmFigureDrop(rt3dSheets,k,s)}}

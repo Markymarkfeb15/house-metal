@@ -6500,12 +6500,12 @@ check('site native identity while individual atlas decodes',async()=>{
   release();expect(await page.evaluate(()=>hmPaperSettle(60000)),'detail painter did not settle');let high=await page.evaluate(({i})=>{let a=hmCaptureCampusProof[i],pic=stillPic(a.source,a.stage,campaignCastleArt(S.p[i],i).tint);return {native:a.native,source:a.source,stage:a.stage,ppm:pic?.ppm}},f);
   expect(high.native===low.native&&high.source===low.native&&high.stage===low.stage&&high.ppm===13&&!problems.length,'same native site identity did not sharpen '+name+' '+JSON.stringify({low,high,problems}));await saveShot(page,'site-loading-native-detail-'+name+'.png',problems);
   if(name==='Crowfield'){
-   let eviction=await page.evaluate(async()=>{let names=Object.values(hmExpandedDistrictPlans.plans).map(q=>q.campus.siteArt.id).filter(id=>id!==CIVIC_SITE_OVERVIEW&&!id.includes('crowfield')&&!id.includes('windmere')).slice(0,16),old=draw;draw=()=>{};try{for(let id of names){for(let k=0;k<320&&!stillSheet(id);k++)await hm.wait(25);if(!stillSheet(id))throw Error('real native source not available '+id)}}finally{draw=old};return {requested:names.length,bytes:castleStillSourceBytes,overview:!!stillSheets.get(CIVIC_SITE_OVERVIEW)?.ready,evicted:names.filter(id=>!stillSheets.has(id)).length}});
-   expect(eviction.requested===16&&eviction.evicted>0&&eviction.overview&&eviction.bytes<=36e6,'real source pressure lost overview '+JSON.stringify(eviction));
+   let eviction=await page.evaluate(async()=>{let names=Object.values(hmExpandedDistrictPlans.plans).map(q=>q.campus.siteArt.id).filter(id=>id!==CIVIC_SITE_OVERVIEW&&!id.includes('crowfield')&&!id.includes('windmere')).slice(0,24),old=draw;draw=()=>{};try{for(let id of names){for(let k=0;k<320&&!stillSheet(id);k++)await hm.wait(25);if(!stillSheet(id))throw Error('real native source not available '+id)}}finally{draw=old};return {requested:names.length,bytes:castleStillSourceBytes,overview:!!stillSheets.get(CIVIC_SITE_OVERVIEW)?.ready,evicted:names.filter(id=>!stillSheets.has(id)).length}});
+   expect(eviction.requested===24&&eviction.evicted>0&&eviction.overview&&eviction.bytes<=36e6,'real source pressure lost overview '+JSON.stringify(eviction));
    for(let target of ['Windmere','Crowfield']){let r=await page.evaluate(async target=>{let i=S.p.findIndex(p=>p.name===target),p=S.p[i],id=hmDistrictPlanData(i).campus.siteArt.id;p.b[0]=6;for(let k=3;k<7;k++)p.b[k]=0;globalThis.hmCaptureCampusProof={};sel=i;let q=drySettlementSite(i);scrollMapTo(q.x,q.y-4);draw();let ok=await hmPaperSettle(60000);return {ok,expected:id,actual:hmCaptureCampusProof[i]?.native,overview:!!stillSheets.get(CIVIC_SITE_OVERVIEW)?.ready,bytes:castleStillSourceBytes}},target);expect(r.ok&&r.expected===r.actual&&r.overview&&r.bytes<=36e6,'repeat native pan after eviction lost identity '+JSON.stringify(r))}
   }
  }finally{release();await ctx.close()}}
- return 'four real delayed individual atlas requests at 600%, correct same-site 4ppm native architecture sharpened to 13ppm without old design swaps; retained shared overview through 16 real native source requests, evictions and two repeated map pans within unchanged36MB';
+ return 'four real delayed individual atlas requests at 600%, correct same-site 4ppm native architecture sharpened to 13ppm without old design swaps; retained shared overview through 24 real native source requests, evictions and two repeated map pans within unchanged36MB';
 });
 check('native castle captions follow only completed foreground halls',async()=>{
  const {ctx,page,problems}=await openGame(undefined,{mobile:true});try{
@@ -6635,7 +6635,7 @@ check('campaign castle courtyard layouts', async()=>{
       for(let [id,stages] of expected){if(!(await waitFor(id))){q(false,'native castle atlas failed '+id);continue}ready++;
         for(let stage of stages){let pic=stillPic(id,stage,'#64457e');q(pic&&pic.w>100&&pic.h>100&&pic.cv.width===pic.w,'invalid native figure '+id+'/'+stage);if(id===firstId&&stage===firstStage)first=pic}
         peak=Math.max(peak,castleStillSourceBytes);q(castleStillSourceBytes<=STILL.castleSourceMax,'new castle source LRU exceeded budget');
-        if(!closed&&stillSheets.get(firstId).asleep){closed=id;q(first===stillPic(firstId,firstStage,'#64457e'),'evicted source forced needless recolor')}
+        if(!closed&&!stillSheets.has(firstId)){closed=id;q(first===stillPic(firstId,firstStage,'#64457e'),'evicted source forced needless recolor')}
       }
       q(closed,'no castle source was ever closed');q([...stillPics.values()].reduce((n,v)=>n+v.cv.width*v.cv.height*4,0)<=HM_MEMORY.stills,'painted castles exceeded their budget');q(castleStillSources.size<expected.length,'all castle source sheets stayed resident');
       const cv=document.createElement('canvas');cv.width=190;cv.height=174;const g=cv.getContext('2d',{willReadFrequently:true});let i=playerCapital(),p=S.p[i];
