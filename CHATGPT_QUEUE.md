@@ -13,9 +13,9 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 No open job right now.
 
-**v0.132.0 is in main** (Dec 27, 10:34 PM CT, on Mark's word). It holds everything PR 210 has, and PRs 201, 203 and 205. Next into main, also on Mark's word and one at a time: the farms, the caravans, then the new faces (Claude's branch `portraits`, with PRs 204, 206 and the repainted 207).
+**v0.135.0 is in main** (Dec 28), all on Mark's word. Your work in it: the lords in front (PR 212), the 12 outlaw captains (PR 213), the paid troop transfers (PR 214, with every starting troop left free to move) and the rival officers' figures with the crown on the right leader (PR 215), all as v0.134.0; the new faces (PRs 204, 206 and 207) as v0.133.2. Farms, caravans and the natural map are in too. Nothing of PRs 209 and 211 is missing any more, so they can be closed.
 
-**PRs 209 and 211** were built before that. What only they have is your lord-front and card-first change and the paid transfer fix. Please bring those two as small pull requests made from today's main, without the faces, so nothing goes in twice.
+**Docks (PR 217) and the marker on the royal menu (PR 218) are reviewed, thank you. WAITING:** please push nothing more to these two. Both work, on the natural map as well. Your docks check failed only because of a mistake of Claude's in the live game (a settlement jumped back to its Land tab), which is fixed. Claude's branch `docks-and-marker` holds that fix, both pull requests and small repairs to the marker's check and words. Mark decides what goes in, the docks above all, because they change the full-season sea crossing. If he takes the docks, a sharper dock model comes to you next.
 
 ### Lords' second weapons
 
