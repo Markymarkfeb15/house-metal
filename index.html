@@ -1743,8 +1743,7 @@ function wholeTroops(share,n,due=share.slice()){let out=[];for(let j=0;j<n;j++){
 function raiseLocalGuard(p,weights,bound=true){let share=weights.map((n,k)=>n/unitSize[k]),worth=share.reduce((a,b)=>a+b,0);if(worth<=0)return;for(let k of wholeTroops(share,Math.max(1,Math.round(worth)))){let r=regimentAdd(p,k,TROOP_HEALTH[k],TROOP_HEALTH[k],0);if(r&&p.owner===0&&bound)r.localGuard=true}}
 function finishOpeningTroopIds(){wholeOpeningTroops();let near=new Set(S.p.flatMap((p,i)=>p.owner===0?neighbors(i):[])),near2=new Set([...near,...Array.from(near).flatMap(neighbors)]),priority=[...near2].filter(i=>S.p[i]?.owner===NEUTRAL&&defenseWeight(i)>=18).map(i=>S.p[i]),holders=new Set([...priority,...regimentHolders()]);
  S.regimentSerial=0;for(let h of holders)for(let r of h.regiments||[])r.id='r'+(++S.regimentSerial)
- // The opening garrison may contain surplus field troops; only its standing allocation is local.
- for(let p of S.p.filter(own)){let remaining=standingGarrison(p);for(let r of regimentsOf(p)){if(remaining<=0)break;r.localGuard=true;remaining-=regimentWeight(r)}}
+ // Everything you start with is yours to move (no local guards yet); only guards raised for free later stay put.
 }
 function freshOpeningArmies(opening){for(let a of opening){let name=a.commander,p=S.p[a.loc],id=S.nextArmy++,cap=armyLimit(S.heroes[name]),types=new Set(),rs=[];
  for(let r of a.regiments){if(rs.length<cap&&(types.has(r.type)||types.size<commandSlots(name))){rs.push(r);types.add(r.type)}else p.regiments.push(r)}

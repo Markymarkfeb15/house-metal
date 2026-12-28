@@ -467,7 +467,9 @@ check('new campaign native troops and cleanup', async()=>{
       let economy={0:[103,74],10:[43,24],11:[-94,28],12:[63,75],13:[-10,-33],14:[-80,66]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
       // The original fingerprint remains exact for IDs, HP, levels, order and every pre-existing field. Local guard provenance is checked independently below.
       if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])],(k,v)=>k==='localGuard'?undefined:v);
-      for(let p of S.p){let remaining=p.owner===0?standingGarrison(p):0;for(let r of regimentsOf(p)){let expected=remaining>0;q(localGuard(r)===expected,label+' unexpected opening local-guard provenance '+p.name+' '+r.id);if(expected)remaining-=regimentWeight(r)}}
+      // Every troop you start with may be sent away or join a lord: none is a local guard.
+      for(let p of S.p.filter(p=>p.owner===0)){q(!localGuardCount(p),label+' starts with '+localGuardCount(p)+' troops bound to '+p.name);q(transferAvailable(S.p.indexOf(p))===regimentsOf(p).length,label+' cannot send every starting troop from '+p.name)}
+      q(S.p.every(p=>regimentsOf(p).every(r=>!localGuard(r))),label+' a rival or free place starts with local guards');
       q(S.armies.every(a=>regimentsOf(a).every(r=>!localGuard(r))),label+' opening field army was marked as local guard');
       // Nobody starts hurt: every troop of every side has his type's full health, and no house has many more troops than another.
       let sides=houses.map(()=>0),hurt=regimentHolders().flatMap(x=>(x.regiments||[]).map(r=>{sides[x.owner]=(sides[x.owner]||0)+1;return r})).filter(r=>r.hp!==r.maxHp||r.maxHp!==TROOP_HEALTH[r.type]);
@@ -4072,7 +4074,7 @@ check('local standing guards and paid troop shipments', async () => {
       openTroopTransfer(origin);
       return {origin,dest,mid,ids,guardIds,before,oldFloor,allowed:!can.reason,route:can.route,locked,forbidden,unsafe,tooFull,starting,startingTotal};
     });
-    expect(fixture.starting>0&&fixture.starting<=fixture.startingTotal,'fresh opening does not identify local guards');
+    expect(fixture.starting===0&&fixture.startingTotal>0,'a new campaign binds '+fixture.starting+' of '+fixture.startingTotal+' starting troops to the capital');
     expect(fixture.oldFloor&&fixture.allowed,'paid troops still blocked by old aggregate health floor');
     expect(/Local standing guards/.test(fixture.locked)&&/Local standing guards/.test(fixture.forbidden),'free local guard could be sent');
     expect(fixture.route.path.includes(fixture.mid),'expected friendly route through Cedarcross');
@@ -8338,7 +8340,7 @@ check('speed: exact season replay and work',async()=>{
   if(recordGuard==='base')guardBaseline.houses[h]={base:row};
   else {
    const prior=guardBaseline.houses[h].base, projected=withoutLocalGuard(r.initial);
-   expect(projected.labels>0&&hash(projected.state)===prior.initial,'house '+h+' initial state changed outside local guard provenance');
+   expect(projected.labels===0&&hash(projected.state)===prior.initial,'house '+h+' initial state changed outside local guard provenance');
    r.states.forEach((raw,i)=>expect(hash(withoutLocalGuard(raw).state)===prior.turnHashes[i],'house '+h+' season '+(i+1)+' state changed outside local guard provenance'));
    expect(Buffer.byteLength(withoutLocalGuard(r.states.at(-1)).state)===prior.bytes,'house '+h+' projected save length changed');
    if(recordGuard==='candidate')guardBaseline.houses[h].candidate=row;
