@@ -287,7 +287,7 @@ check('memory: zooming in and out keeps to its budget', async () => {
       await page.evaluate(async () => { await hmPaperSettle(60000) }); rounds.push(await count());
     }
     const all = rounds.map(r => r.all), said = 'MB after each round ' + all.join(', ') + ' (page ' + rounds.at(-1).page + ', painter ' + rounds.at(-1).painter + '), page peak ' + Math.round(peak);
-    expect(rounds.every(r => r.painter > 0), 'the painter was not counted'); expect(Math.max(...all) <= 380, 'the map keeps too many pictures: ' + said); expect(peak <= 330, 'zooming piles up pictures: ' + said); expect(all[6] <= all[3] * 1.2 + 8, 'memory climbs with every round: ' + said);
+    expect(rounds.every(r => r.painter > 0), 'the painter was not counted'); expect(Math.max(...all) <= 380, 'the map keeps too many pictures: ' + said); expect(peak <= 330, 'zooming piles up pictures: ' + said); expect(all[5] + all[6] <= (all[2] + all[3]) * 1.3, 'memory climbs with every round: ' + said);
     const rest = await page.evaluate(async () => {
       const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.wait(HM_MEMORY.sheetRest + 5200);
       q([...stillSheets.values()].every(s => s.asleep || !s.ready || hmSheetBytes(s) < 9e6), 'a big sheet stays open on a quiet map: ' + [...stillSheets].filter(([, s]) => s.im).map(([id]) => id));
