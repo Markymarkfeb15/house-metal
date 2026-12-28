@@ -28,7 +28,7 @@
     if(e.fallen)return 'No provinces';
     if(e.claim!=null&&!e.ready)return 'Claim at risk';
     if(e.claim!=null)return 'Claim active';
-    if(e.ready&&!x.winner&&x.defeated==null)return 'At crown threshold';
+    if(e.ready&&!x.winner&&x.defeated==null)return 'Enough for the crown';
     return '';
   }
   function progress(e,x){
@@ -37,7 +37,7 @@
   }
   function ownCard(x){
     const e=x.own,missing=Math.max(0,x.need-e.held);
-    const detail=e.crowned?'Your claim has succeeded.':x.defeated!=null?'Your campaign has ended.':x.winner?'The crown is already awarded.':!x.seatHeld?'Reclaim '+x.seat+' before the council can crown you.':e.claim!=null&&!e.ready?'Restore the required provinces before season end or your claim lapses.':e.claim!=null?'Hold the requirement through the end of the next season.':e.ready?'At the next season end, the council will convene.':missing+' more '+(missing===1?'province':'provinces')+' to reach the threshold.';
+    const detail=e.crowned?'Your claim has succeeded.':x.defeated!=null?'Your campaign has ended.':x.winner?'The crown is already awarded.':!x.seatHeld?'Reclaim '+x.seat+' before the council can crown you.':e.claim!=null&&!e.ready?'Win back enough provinces before the season ends, or your claim lapses.':e.claim!=null?'Still hold them at the end of the next season and the crown is yours.':e.ready?'At the next season end, the council will convene.':missing+' more '+(missing===1?'province':'provinces')+' for the crown.';
     return '<section class="crownRaceOwn"><div class="crownRaceOwnTop"><span class="crownRaceOwnCrest">'+houseEmblemMarkup(0)+'</span><div><small>Your house</small><b>'+esc(houseName(e))+' · '+ranks(e)+'</b></div><strong>'+e.held+' <small>/ '+x.need+' needed</small></strong></div>'+progress(e,x)+'<div class="crownRaceSeat '+(x.seatHeld?'seatHeld':'seatLost')+'">'+(x.seatHeld?'✓':'!')+' '+esc(x.seat)+(x.seatHeld?' held':' lost')+'</div><p>'+esc(detail)+'</p></section>';
   }
   function outcome(x){
@@ -48,18 +48,21 @@
     if(x.defeated!=null)return '<div class="crownRaceOutcome"><b>Your house has fallen</b><small>'+esc(seasonName(x.defeated))+' · The campaign has ended.</small></div>';
     const claimant=x.entries.find(e=>e.claim!=null);
     if(!claimant)return '';
-    return '<div class="crownRaceOutcome"><b>'+esc(houseName(claimant))+' claims the crown</b><small>'+esc(seasonName(claimant.claim))+' · '+(claimant.ready?'Must still meet the requirement at the next season end.':'Claim will lapse at season end unless the requirement is restored.')+'</small></div>';
+    return '<div class="crownRaceOutcome"><b>'+esc(houseName(claimant))+' claims the crown</b><small>'+esc(seasonName(claimant.claim))+' · '+(claimant.ready?'If it still holds enough at the next season end, it is crowned.':'It has too few provinces now, so its claim will lapse at season end.')+'</small></div>';
   }
   function markup(x=snapshot()){
     let names=x.leaders.map(houseName).join(' · ');
     let leadTitle=x.leaders.length>1?'Joint lead · '+x.leaders.length+' houses':x.leaders.length?names:'No house leads';
-    let leadDetail=x.leaders.length?x.leaders[0].held+' of '+x.total+' provinces held · '+Math.max(0,x.need-x.leaders[0].held)+' to the crown threshold':'No provinces controlled by a house.';
+    // Early on nearly every house is level: a wall of fifteen names says nothing, the table has them all.
+    if(x.leaders.length>4)names=x.leaders.length===x.entries.length?'Every house holds the same number.':'';
+    const short=x.leaders.length?Math.max(0,x.need-x.leaders[0].held):0;
+    let leadDetail=x.leaders.length?x.leaders[0].held+(x.leaders[0].held===1?' province':' provinces')+(x.leaders.length>1?' each':'')+' · '+(short?short+' short of the crown':'enough for the crown'):'No house holds a province.';
     const rankRows=x.entries.map(e=>{
       const tied=x.entries.filter(v=>v.held===e.held).length>1,state=stateLabel(e,x);
       const marker=e.rank===1&&x.leaders.length?' leadRow':'';
       return '<li class="crownRaceRow'+marker+(e.h===0?' ownRow':'')+'" data-crown-house="'+e.h+'" data-rank="'+e.rank+'" data-held="'+e.held+'" style="--race-house:'+esc(colors[e.h])+'"><span class="crownRaceRank" aria-label="'+(tied?'Tied rank ':'Rank ')+e.rank+'">'+e.rank+(tied?'=':'')+'</span><span class="crownRaceCrest">'+houseEmblemMarkup(e.h)+'</span><div class="crownRaceHouse"><b>'+esc(houseName(e))+(e.h===0?' <i>YOU</i>':'')+'</b>'+progress(e,x)+(state?'<small class="crownRaceRowState">'+esc(state)+'</small>':'')+'</div><div class="crownRaceCount"><b>'+e.held+'</b><small>'+pct(e.held,x.total)+'%</small></div></li>';
     }).join('');
-    return '<section class="royalCrownStandings"><button type="button" class="councilBack" onclick="openRealmMenu()">‹ Royal council</button><div class="crownRaceMasthead"><small>Royal council · '+esc(seasonName(x.turn))+'</small><h2>Race for the Crown</h2><p>The current standings by provinces held.</p></div>'+outcome(x)+'<section class="crownRaceLead"><span class="crownRaceSeal" aria-hidden="true">♔</span><div><small>Current lead</small><h3>'+esc(leadTitle)+'</h3>'+(x.leaders.length>1?'<p class="crownRaceTieNames">'+esc(names)+'</p>':'')+'<p>'+esc(leadDetail)+'</p></div></section><div class="crownRaceRule"><b>'+x.need+' of '+x.total+' provinces needed · '+x.share+'%</b><small>Hold the requirement at two consecutive season ends. You must also hold '+esc(x.seat)+'. Rival houses need only the provinces; their crowning ends your campaign. Claims happen automatically.</small></div>'+ownCard(x)+'<div class="crownRaceTableTitle"><span>Realm standings</span><small>Land held · share</small></div><ol class="crownRaceTable">'+rankRows+'</ol><p class="crownRaceFoot">'+x.free+' unclaimed '+(x.free===1?'province':'provinces')+' are included in the realm total but not ranked. Equal province counts share the same rank. Bars show progress toward the crown threshold, not the size of an army or treasury.</p></section>';
+    return '<section class="royalCrownStandings"><button type="button" class="councilBack" onclick="openRealmMenu()">‹ Royal council</button><div class="crownRaceMasthead"><small>Royal council · '+esc(seasonName(x.turn))+'</small><h2>Race for the Crown</h2></div>'+outcome(x)+'<section class="crownRaceLead"><span class="crownRaceSeal" aria-hidden="true">♔</span><div><small>Current lead</small><h3>'+esc(leadTitle)+'</h3>'+(x.leaders.length>1&&names?'<p class="crownRaceTieNames">'+esc(names)+'</p>':'')+'<p>'+esc(leadDetail)+'</p></div></section>'+ownCard(x)+'<div class="crownRaceTableTitle"><span>Realm standings</span><small>Land held · share</small></div><ol class="crownRaceTable">'+rankRows+'</ol><div class="crownRaceRule"><b>'+x.need+' of '+x.total+' provinces needed · '+x.share+'%</b><small>Hold them at two consecutive season ends. You must also hold '+esc(x.seat)+'. Rival houses need only the provinces, and if one is crowned your campaign ends. Claims happen automatically.</small></div><p class="crownRaceFoot">'+(x.free?x.free+' unclaimed '+(x.free===1?'province counts':'provinces count')+' toward the realm’s '+x.total+'. ':'')+'Houses with the same number of provinces share a rank.'+'</p></section>';
   }
   let last=null;
   function refresh(){

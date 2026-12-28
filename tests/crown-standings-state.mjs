@@ -16,7 +16,7 @@ S.rivalCrownClaim={h:1,turn:2};assert.match(checked().html,/Claim at risk/);asse
 for(let p of S.p.slice(1,7))p.owner=1;({x,html}=checked());assert.equal(x.leaders[0].held,6);assert.match(html,/Claim active/);assert.match(html,/Current lead/);assert.equal(x.entries.find(e=>e.h===1).ready,true);
 S.rivalCrownClaim=null;S.rivalCrowned={h:1,turn:3};S.defeated=3;assert.match(checked().html,/House Moon is crowned/);assert.match(checked().html,/Your campaign was defeated/);
 delete S.rivalCrowned;delete S.defeated;S.crownClaim=2;S.p[0].owner=3;for(let p of S.p.slice(1,7))p.owner=0;({x,html}=checked());assert.equal(x.own.ready,false);assert.match(html,/Reclaim Province 0/);
-S.p[0].owner=0;({x,html}=checked());assert.equal(x.own.ready,true);assert.match(html,/Hold the requirement through the end of the next season/);
+S.p[0].owner=0;({x,html}=checked());assert.equal(x.own.ready,true);assert.match(html,/Still hold them at the end of the next season/);
 S.crowned=3;S.crownClaim=null;assert.match(checked().html,/You won; the campaign continues/);
 houses[0]='Stone';assert.match(checked().html,/House Stone/);
 console.log('Crown standings state passed: current ranks/ties, true crown rules, own seat, claim/crowning distinction, remapped house, no mutation');
