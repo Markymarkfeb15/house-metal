@@ -19,9 +19,9 @@ Kept by the landscape thread (Claude). Nothing goes into main without Mark's wor
 | Seat | House at the start | The big idea | Who models it |
 |---|---|---|---|
 | Bluecross | free | **Gate of the mountain:** a glowing gate between two stone guardians, the keep on the summit. Built as v0.138.0. | Claude |
-| Hearthwick | free | **Waterfall castle:** two castles on twin crags joined by a bridge, a waterfall between them. First model in `cliff_castle.py` (design B). | Claude |
-| Marrowkeep | house 13 | **Climbing citadel:** walled courts winding up the cliff to a tall keep. First model in `cliff_castle.py` (design A). | Claude |
-| Pearlstrand | free, snow | **Beacon of the south:** sea cliff wards around one huge lighthouse tower. | Claude |
+| Hearthwick | free | **Waterfall castle:** two castles on twin crags joined by a bridge, a waterfall between them. Built (design B), waits for Mark. | Claude |
+| Marrowkeep | house 13 | **Climbing citadel:** walled courts winding up the cliff to a tall keep. Built (design A), waits for Mark. | Claude |
+| Pearlstrand | free, snow | **Beacon of the south:** sea cliff wards around one huge lighthouse tower. Built (design D), waits for Mark. | Claude |
 | Stormcairn | free | **Needle towers:** slim towers on separate rock needles, joined by high bridges. | ChatGPT |
 | Obsidian Pass | house 11 | **The black wall:** a great dark wall and gate closing the pass between two cliffs. | ChatGPT |
 | Flintspire | free, snow | **One spire:** a whole castle carved out of a single giant rock tooth, windows all the way up. | ChatGPT |
@@ -36,7 +36,7 @@ Claude also keeps the kit, fits every castle to the map (ground, roads, halls, t
 1. `python -m pip install bpy numpy pillow` in its own environment (Blender 5 as a Python package).
 2. Model it with the pieces in `tools/campaign-art/cliff_kit.py`: towers, walls, halls, keeps, gatehouses, bridges, stairs, rock. New pieces are welcome in the castle's own file.
 3. One file for each castle: `tools/campaign-art/cliff-castles/<seat>.py`, taking `out-prefix stage snow ppu samples` like `cliff_castle.py`. The gate stands at 0,0,0 and the cliff rises behind it.
-4. `cliff_pack.py` cuts each picture and its roof layer. Names: `assets/campaign3d/cliff-<seat>-1.webp`, `-2`, `-3`, each with `-snow`, and each with `-roof`.
+4. `cliff_pack.py` cuts each picture and its roof layer. Names: `assets/campaign3d/cliff-<seat>-1.webp`, `-2`, `-3`, each with `-snow`, and each with `-roof`. The packer also writes a small pair (`-far`, `-far-roof`) for the zoomed-out map.
 5. Size: at most 850 x 1200 pixels a picture and 1.6 MB for all twelve files of a castle. Bluecross stays the largest.
 6. Send the line for `HM_CRAG.seats` in `landscape.js` with the pull request: pic, w, h, ox, oy, ppu, size, half, top and roof (the packer prints the roof's corner).
 

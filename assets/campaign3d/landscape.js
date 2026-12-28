@@ -177,8 +177,8 @@ function drawHmTracks(){if(mapZoom<2.6)return;ctx.save();ctx.lineCap='round';ctx
 const HM_CRAG={seats:{
  Bluecross:{pic:'cliff-gate',w:992,h:1440,ox:31,oy:84,ppu:16,size:.95,gate:0,flag:[-6.4,10.2],top:[46,62,79],wide:[[46,17],[62,8.5],[99,4.25]],roof:{'cliff-gate-1':[225,592],'cliff-gate-1-snow':[225,592],'cliff-gate-2':[208,316],'cliff-gate-2-snow':[208,316],'cliff-gate-3':[209,106],'cliff-gate-3-snow':[211,106]}},
  Hearthwick:{pic:'cliff-hearthwick',w:838,h:1037,ox:29.5,oy:68,ppu:14.2,size:.82,gate:-11,flag:[-13.5,10],top:[47,51,62],wide:[[47,20],[99,18]],roof:{'cliff-hearthwick-1':[106,278],'cliff-hearthwick-1-snow':[106,278],'cliff-hearthwick-2':[106,161],'cliff-hearthwick-2-snow':[106,179],'cliff-hearthwick-3':[106,57],'cliff-hearthwick-3-snow':[106,57]}},
- Marrowkeep:{pic:'cliff-marrowkeep',w:838,h:1136,ox:29.5,oy:75,ppu:14.2,size:.86,gate:0,flag:[-2.5,10],top:[30,49,72],wide:[[50,18],[60,10],[99,6]],roof:{'cliff-marrowkeep-1':[180,628],'cliff-marrowkeep-1-snow':[180,628],'cliff-marrowkeep-2':[169,370],'cliff-marrowkeep-2-snow':[169,370]}},
- Pearlstrand:{pic:'cliff-pearlstrand',w:832,h:1198,ox:29.5,oy:80,ppu:14.1,size:.84,gate:0,flag:[-2.5,10],top:[57,69,78],wide:[[34,18],[48,12],[99,5]],roof:{}}},pics:{}};
+ Marrowkeep:{pic:'cliff-marrowkeep',w:838,h:1136,ox:29.5,oy:75,ppu:14.2,size:.86,gate:0,flag:[-2.5,10],top:[30,49,72],wide:[[50,18],[60,10],[99,6]],roof:{'cliff-marrowkeep-1':[180,628],'cliff-marrowkeep-1-snow':[180,628],'cliff-marrowkeep-2':[169,370],'cliff-marrowkeep-2-snow':[169,370],'cliff-marrowkeep-3':[169,37],'cliff-marrowkeep-3-snow':[169,37]}},
+ Pearlstrand:{pic:'cliff-pearlstrand',w:832,h:1198,ox:29.5,oy:80,ppu:14.1,size:.84,gate:0,flag:[-2.5,10],top:[57,69,78],wide:[[34,18],[48,12],[99,5]],roof:{'cliff-pearlstrand-1-snow':[204,494],'cliff-pearlstrand-2-snow':[96,158],'cliff-pearlstrand-3-snow':[96,27]}}},pics:{}};
 function hmCragOf(i){return HM_CRAG.seats[S.p[i]?.name]}
 function hmCragSeat(i){return hmLandNew&&!!hmCragOf(i)&&S.p[i].terrain==='mountain'}
 function hmCragImage(name){let q=HM_CRAG.pics[name];if(!q){q=HM_CRAG.pics[name]={im:new Image,ready:false};q.im.onload=()=>{q.ready=true;if(typeof hmPaperScene!=='undefined'&&hmPaperScene)hmPaperScene.art=-1;if(!S.tactical)queueMapDraw()};q.im.src='./assets/campaign3d/'+name+'.webp'}return q.ready?q.im:null}
@@ -188,12 +188,14 @@ function hmCragStage(p){let L=p.b[0]||1;return L>=4?3:L>=2?2:1}
 function hmCragPic(i,cold,far){let p=S.p[i],q=hmCragOf(i),plain=q.pic+'-'+hmCragStage(p)+(cold?'-snow':''),name=plain+(far?'-far':''),color=p.owner===NEUTRAL?'#5b6886':colors[p.owner],key=name+color,pics=HM_CRAG.pics,done=pics[key];if(done){done.used=++hmCragUse;return done}let base=hmCragImage(name),roof=hmCragImage(name+'-roof');if(!base||!roof)return null;
  let w=roof.width,h=roof.height,a=document.createElement('canvas'),b=document.createElement('canvas');a.width=w;a.height=h;let g=a.getContext('2d');g.fillStyle=castleMix(color,'#ffffff',.02);g.fillRect(0,0,w,h);g.globalCompositeOperation='multiply';g.drawImage(roof,0,0);g.globalCompositeOperation='lighter';g.globalAlpha=.38;g.drawImage(a,0,0);g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(roof,0,0);
  let kept=Object.keys(pics).filter(k=>pics[k].getContext&&!!pics[k].far===!!far),same=kept.filter(k=>k.startsWith(q.pic)),large=far?[]:kept.filter(k=>!same.includes(k)).sort((m,n)=>pics[n].used-pics[m].used).slice(1);for(let k of same.concat(large))delete pics[k];
- b.width=base.width;b.height=base.height;b.far=!!far;b.used=++hmCragUse;g=b.getContext('2d');g.drawImage(base,0,0);g.drawImage(a,...(far?[0,0]:q.roof[name]));delete pics[name];delete pics[name+'-roof'];return pics[key]=b}
+ b.width=base.width;b.height=base.height;b.far=!!far;b.used=++hmCragUse;g=b.getContext('2d');g.drawImage(base,0,0);g.drawImage(a,...(far?[0,0]:q.roof[name]));for(let k of Object.keys(pics))if(pics[k].im&&k.startsWith(q.pic)&&k.includes('-far')===!!far)delete pics[k];return pics[key]=b}
 let hmCragUse=0;
 function hmCragWide(i){let q=hmCragOf(i);return q.wide[0][1]*q.size*1.3}
 function hmCragScale(i,z){return hmCragOf(i).size*Math.pow(z/.30,.55)}
 // A tap anywhere on the walls and towers, up to the spire, means this castle, also where they stand in front of the next province.
 function hmCragTap(x,y){if(!hmLandNew||mapZoom<2.5)return -1;for(let i=0;i<S.p.length;i++){if(!hmCragSeat(i))continue;let q=hmCragOf(i),{site,z}=campaignSeat(i),k=hmCragScale(i,z),u=(x-site.x)/k,v=(site.y+1.5-y)/k,top=q.top[hmCragStage(S.p[i])-1];if(v<-3||v>top)continue;if(Math.abs(u)<q.wide.find(w=>v<w[0])[1])return i}return -1}
+// People on the road behind it stay out of sight.
+function hmCragFigureGap(i){let q=hmCragOf(i),{site,z}=campaignSeat(i),k=hmCragScale(i,z),top=q.top[hmCragStage(S.p[i])-1]*k;return {x:site.x,y:site.y-top*.5,rx:q.wide[0][1]*k,ry:top*.55+3}}
 // Its roads meet at the gate and go round the rock.
 function hmCragGate(i){let c=drySettlementSite(i);return {x:c.x-1+hmCragOf(i).gate*hmCragOf(i).size,y:c.y+3.4}}
 globalThis.hmDistrictRoadBoxes=(halls=>i=>{if(!hmCragSeat(i))return halls(i);let c=drySettlementSite(i),w=hmCragWide(i);return [{l:c.x-w,r:c.x+w,t:c.y-w*1.9,b:c.y+1.9}]})(hmDistrictRoadBoxes);

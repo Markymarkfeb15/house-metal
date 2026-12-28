@@ -55,7 +55,7 @@ Mark, Dec 28: "I want every tree in the map to back to our trees chat designed."
 
 ### The Gate of the mountain at Bluecross (v0.138.0)
 
-A castle carved into its cliff: a glowing gate between two stone guardians, wards above it and the keep on the summit. Castle level 1 has the gate and a first ward, level 2 adds the guardians, both wings and a keep, and level 4 the high keep with its spire. It has winter pictures, roofs and banners in the owner's color, and answers taps up to the spire. The four halls stand beside it on flat ground. `HM_CRAG` in `landscape.js` holds one line for each such castle. The pictures are modelled and lit in Blender: `tools/campaign-art/cliff_kit.py` (the pieces), `cliff_castle.py` (the designs), `cliff_pack.py` and `cliff_all.sh`. `MOUNTAIN_CASTLES.md` is the plan for the others.
+A castle carved into its cliff: a glowing gate between two stone guardians, wards above it and the keep on the summit. Castle level 1 has the gate and a first ward, level 2 adds the guardians, both wings and a keep, and level 4 the high keep with its spire. It has winter pictures, roofs and banners in the owner's color, and answers taps up to the spire. The four halls stand beside it on flat ground. `HM_CRAG` in `landscape.js` holds one line for each such castle. The pictures are modelled and lit in Blender: `tools/campaign-art/cliff_kit.py` (the pieces), `cliff_castle.py` (the designs), `cliff_pack.py` and `cliff_all.sh`. Hearthwick has the waterfall castle, Marrowkeep the climbing citadel and Pearlstrand the beacon lighthouse. At most two large castle pictures are kept; from far away a small pair does. `MOUNTAIN_CASTLES.md` is the plan for the others.
 
 ### Natural landscape (v0.135.0)
 
