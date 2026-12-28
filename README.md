@@ -12,6 +12,10 @@ The 60 named lords look the same at every zoom. From 350% up they are live 3D mo
 ### Campaign castle courtyards (PR 190, v0.125.2)
 Every campaign castle uses original, province-seeded decorative courtyard architecture: level-one territorial castles have alternate 3–6-building arrangements, starting seats have house-specific compounds, and levels 2–3 and 4+ have distinct upgraded layouts. A few variants include small decorative towers. Original wall progression, scale, location, collision reservation, ownership color, gameplay and tactical keep art stay unchanged; captured or upgraded castles choose the correct current owner and stage without a new save field. New atlases are tightly packed and loaded through a bounded campaign-only source cache.
 
+### Faces of their own (v0.133.2)
+
+Named veterans, house elites and lieutenants no longer share a few portraits. Each job has new painted veteran faces, spread so two veterans of one house look alike only when the faces run out, and no two veterans of a house share a last name until the list does. All 15 house elites show their own full figure. Each of the 32 lieutenants is one whole painting, with armor fitted to the neck and cloth in the house color. Lieutenants already serving in a saved campaign keep their names and faces. The new veterans' shoulder plates are steel (`tools/battle-art/steel-shoulders.py`).
+
 ### Evolving castle districts and expanded campaign (v0.125.7)
 Completed Barracks, Armories, Stables and Mage Towers add six distinct native architectural tiers, matched to every house's castle stonework, roof forms and heraldry. All 54 original territorial and royal seats have four full-sized exterior assembly sites (216 possible finished districts), each joined to an actual castle wall by a paved, double-sided low masonry corridor. Armories have working-yard details and a donkey, stables grow into two-horse paddocks, barracks have training yards, and mage towers grow balconies and an ornate crystal crown. Construction in progress does not prematurely change the picture.
 
