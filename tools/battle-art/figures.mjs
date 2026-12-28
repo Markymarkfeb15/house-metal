@@ -36,5 +36,7 @@ export function figures(root){let box={};vm.runInNewContext(fs.readFileSync(path
  for(let [i,style] of ['chop','slash','slash','chop','slash','slash','slash','chop','chop','slash','slash','slash'].entries()){let id='chief-person-'+String(i).padStart(2,'0'),file='assets/battle3d/models/outlaws/'+id+'.glb';if(have(file))out.push({id,style,file,...([1,5,9].includes(i)?{weapon:'sword'}:{})})}
  // A named troop's armor (RANKS_AND_ARMOR.md) lies over his ordinary picture: one extra sheet for each figure whose model has the parts.
  out.push(...out.filter(f=>/^(troop|special)-/.test(f.id)&&nodes(path.join(root,f.file)).some(n=>/^(?:Tier\d )?(?:Look\d )?(?:(?:No)?Gear[AB]? )?Vet /.test(n))).map(f=>({...f,id:f.id+'-vet',vet:true})));
+ // Four native heads per officer group, three weapons; the runtime canonical portrait index selects the head.
+ for(let group=0;group<8;group++)for(let [weapon,style] of Object.entries(OFFICER_WEAPONS)){let file='assets/battle3d/models/outlaws/officer-identity-'+group+'.glb';if(have(file))out.push({id:'officer-identity-'+group+'-'+weapon,style,file,weapon,mask:true})}
  for(let who of ['man','woman'])for(let [weapon,style] of Object.entries(OFFICER_WEAPONS)){let file='assets/battle3d/models/outlaws/officer-'+who+'.glb';if(have(file))out.push({id:'officer-'+who+'-'+weapon,style,file,weapon,mask:true})}
  return out}
