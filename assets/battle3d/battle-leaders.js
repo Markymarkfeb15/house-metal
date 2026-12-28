@@ -8,8 +8,13 @@
  // Everyone on the enemy's side who is somebody: {lead, names: Map(id, name), name, title}. The leader is the one the game's own rules
  // call the commander: an outlaw captain, a rival lord, or a mission's commander.
  const read=t=>{const w=t.rt,had=seen.get(w);if(had&&had.at===(w.tick>>3)&&had.n===t.units.length)return had;
-  const c=battleUnitCommand(t,1),a=rivalBattleArmy(t),names=new Map();let name='',title='';
-  for(const g of t.units)if(g.side===1&&(g.brigandLeader||g.hero||g.id===t.rivalCommandId))names.set(g.id,rtDuelName(t,g));else if(g.side===1&&g.officerLeader){const o=S.armies.find(v=>v.id===g.officerArmyId);if(o?.commander)names.set(g.id,o.commander)}
+  const command=battleUnitCommand(t,1),a=rivalBattleArmy(t),names=new Map();let name='',title='';
+  // A primary enemy officer is already marked by officerPrepareBattle. A
+  // province garrison may have been selected by the combat command rules, but
+  // the player should see the named officer, not that anonymous regiment.
+  // Do not change those rules or replace an explicit mission/outlaw commander.
+  const officer=a?.aiOfficer&&!command?.brigandLeader&&t.mission?.commanderId==null?t.units.find(g=>g.side===1&&g.officerLeader&&g.officerArmyId===a.id):null,c=officer||command;
+  for(const g of t.units)if(g.side===1&&(g.brigandLeader||g.hero||(!officer&&g.id===t.rivalCommandId)))names.set(g.id,rtDuelName(t,g));else if(g.side===1&&g.officerLeader){const o=S.armies.find(v=>v.id===g.officerArmyId);if(o?.commander)names.set(g.id,o.commander)}
   if(c){name=names.get(c.id)||'Their commander';names.set(c.id,name);
    if(c.brigandLeader){const h=battleXPActor(t,c)?.h,rank=(h?.rank||S.p[t.target]?.brigandCommander?.rank||'Captain').toLowerCase();title='Outlaw '+rank}else title=a&&a.owner!==NEUTRAL&&houses[a.owner]?'House '+houses[a.owner]:'Leads them'}
   const now={at:w.tick>>3,n:t.units.length,lead:c?.id??null,name,title,names};seen.set(w,now);return now};
