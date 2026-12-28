@@ -5,6 +5,9 @@
 // water then cuts it (a few rounds of stream erosion), which gives crests, spurs and side valleys. Looks only: provinces, borders,
 // movement and terrain rules never read it.
 const HM_LAND={step:1.5,tile:96,style:(()=>{try{return new URLSearchParams(typeof paperBase!=='undefined'&&paperBase?new URL(paperBase).search:location.search).get('land')||'a'}catch(e){return 'a'}})(),light:[-.56,-.52,.645],cut:.42,rise:3.4};
+// The great mountain northwest of Metalhold (Mark's own map sketch has one): paths and the river climb its shoulders instead of cutting it into hills.
+const HM_GREAT={x:1008,y:1674,rx:160,ry:104,path:34,road:22,river:17,crown:42,on:(()=>{try{return new URLSearchParams(typeof paperBase!=='undefined'&&paperBase?new URL(paperBase).search:location.search).get('peak')!=='small'}catch(e){return true}})()};
+function hmGreat(x,y){if(!HM_GREAT.on)return 0;let d=Math.hypot((x-HM_GREAT.x)/HM_GREAT.rx,(y-HM_GREAT.y)/HM_GREAT.ry);return d>=1?0:1-d}
 const hmLandNew=HM_LAND.style!=='old';
 let hmLandFieldCache=null;
 const hmLandNoise=(x,y)=>reliefNoiseAt(x*8,y*8); // one bump for each unit given
@@ -22,18 +25,18 @@ function hmLandFieldMake(){
  let land=new Uint8Array(n);for(let i=0;i<geom.polys.length;i++)hmLandFill(geom.polys[i],s,W,H,k=>{land[k]=i+1});for(let k=0;k<n;k++)if(!land[k])mask[k]=0;
  // Low ground: the distance (in map units) to the nearest road, river, town or foot of the range.
  let far=new Float32Array(n).fill(1e9),low=(x,y,r,rise=0)=>{let X0=Math.max(0,Math.floor((x-r)/s)),X1=Math.min(W-1,Math.ceil((x+r)/s)),Y0=Math.max(0,Math.floor((y-r)/s)),Y1=Math.min(H-1,Math.ceil((y+r)/s));for(let Y=Y0;Y<=Y1;Y++)for(let X=X0;X<=X1;X++){let d=Math.max(0,Math.hypot(X*s-x,Y*s-y)-r);if(d<=s)far[Y*W+X]=Math.min(far[Y*W+X],(d*d+rise*rise)/s/s)}},
-  line=(pts,r,rise)=>{for(let k=1;k<pts.length;k++){let a=pts[k-1],b=pts[k],l=Math.hypot(b.x-a.x,b.y-a.y),m=Math.max(1,Math.ceil(l/s*1.4));for(let j=0;j<=m;j++)low(a.x+(b.x-a.x)*j/m,a.y+(b.y-a.y)*j/m,typeof r==='function'?r(k):r,rise)}};
- let roads=mergedRoadGeometry();for(let q of roads.segments)line(q.pts,q.major?2:1.2);for(let q of roads.trackLines)line(q.pts,.8);
- for(let r of terrainLandscape().rivers)line(riverShape(r),k=>riverShape(r)[k].w*.35+.6);
+  line=(pts,r,rise=0,climb=0)=>{for(let k=1;k<pts.length;k++){let a=pts[k-1],b=pts[k],l=Math.hypot(b.x-a.x,b.y-a.y),m=Math.max(1,Math.ceil(l/s*1.4));for(let j=0;j<=m;j++){let x=a.x+(b.x-a.x)*j/m,y=a.y+(b.y-a.y)*j/m,g=climb&&hmGreat(x,y);low(x,y,(typeof r==='function'?r(k):r)*(1-g),Math.max(rise,climb*g))}}};
+ let roads=mergedRoadGeometry();for(let q of roads.segments)line(q.pts,q.major?2:1.2,0,HM_GREAT.road);for(let q of roads.trackLines)line(q.pts,.8,0,HM_GREAT.path);
+ for(let r of terrainLandscape().rivers)line(riverShape(r),k=>riverShape(r)[k].w*.35+.6,0,HM_GREAT.river);
  for(let i=0;i<S.p.length;i++){let c=drySettlementSite(i);
   let crag=hmCragSeat(i);if(crag)for(let q of hmCragHalls(i))for(let x of [-4,0,4])for(let y of [-4,0])low(q.x+x,q.y+y,3);low(c.x,crag?c.y+7:c.y-2,crag?5:isCapital(i)?13:7);if(!crag)for(let q of hmDistrictPlanData(i)?.terraceGround||[])for(let x=q.l;x<=q.r;x+=3)for(let y=q.t;y<=q.b;y+=3)low(x,y,3);
   for(let q of hmFarmFields(i).concat(hmFarmsOf(i)))low(q.x,q.y+1,7.5);
-  for(let t of provinceLocalTrails(i))line(t,.6,4.5);if(specialtyOf(i)){let q=specialtySite(i);low(q.x,q.y,5)}}
+  for(let t of provinceLocalTrails(i))line(t,.6,4.5,HM_GREAT.path);if(specialtyOf(i)){let q=specialtySite(i);low(q.x,q.y,5)}}
  let room=far.slice();for(let k=0;k<n;k++){if(!land[k])room[k]=0;if(!mask[k])far[k]=0}
  hmLandDistance(room,W,H);for(let k=0;k<n;k++)room[k]=Math.sqrt(room[k])*s;
  hmLandDistance(far,W,H);
  // Valley floors are wide in some places and narrow in others.
- for(let k=0;k<n;k++){if(!far[k])continue;let x=k%W*s,y=(k/W|0)*s,wide=massifSmooth(hmLandNoise(x/34+3,y/34)*1.9-.72);far[k]=Math.max(0,Math.sqrt(far[k])*s-.8-wide*5.5-hmLandNoise(x/7,y/7)*2.2)}
+ for(let k=0;k<n;k++){if(!far[k])continue;let x=k%W*s,y=(k/W|0)*s,wide=massifSmooth(hmLandNoise(x/34+3,y/34)*1.9-.72)*(1-Math.min(1,hmGreat(x,y)*3));far[k]=Math.max(0,Math.sqrt(far[k])*s-.8-wide*5.5-hmLandNoise(x/7,y/7)*2.2)}
  // The cells that carry rock, and how fast each is raised.
  let at=new Int32Array(n).fill(-1),cells=[];for(let k=0;k<n;k++)if(far[k]>.01){at[k]=cells.length;cells.push(k)}
  let m=cells.length,z=new Float32Array(m),up=new Float32Array(m),recv=new Int32Array(m),run=new Float32Array(m),area=new Float32Array(m),order=new Int32Array(m),first=new Int32Array(m+1),next=new Int32Array(m),near=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]].map(([x,y])=>[y*W+x,Math.hypot(x,y)*s]);
@@ -47,7 +50,7 @@ function hmLandFieldMake(){
   for(let o=0;o<c;o++){let j=order[o],r=recv[j];if(r===-1){z[j]+=.4;continue}let f=HM_LAND.cut*Math.sqrt(area[j]*s*s)/run[j];z[j]=(z[j]+HM_LAND.rise*up[j]+f*(r<0?0:z[r]))/(1+f)}
  }
  // No crest rises more than its own distance from the valley: nothing leans over a road behind it.
- let fire=ashborneVolcanoSite();let out=new Float32Array(n),top=0,crags=S.p.map((p,i)=>i).filter(hmCragSeat).map(drySettlementSite);for(let j=0;j<m;j++){let d=far[cells[j]],cap=d*1.3+.6,h=z[j];for(let c of crags){let x=cells[j]%W*s-c.x,y=(cells[j]/W|0)*s-c.y+13,r=Math.hypot(x/34,y/16);if(r<1)h=Math.max(h,26*Math.pow(1-r,1.2)*(.7+.6*hmLandNoise(x/7+50,y/7+50)))}h*=(.10+.90*massifSmooth(d/11));h=h<cap*.55?h:cap*(1-.45*Math.exp(-(h/cap-.55)/.45));out[cells[j]]=h;if(h>top)top=h}
+ let fire=ashborneVolcanoSite();let out=new Float32Array(n),top=0,crags=S.p.map((p,i)=>i).filter(hmCragSeat).map(drySettlementSite);for(let j=0;j<m;j++){let d=far[cells[j]],cap=d*1.3+.6,h=z[j];for(let c of crags){let x=cells[j]%W*s-c.x,y=(cells[j]/W|0)*s-c.y+13,r=Math.hypot(x/34,y/16);if(r<1)h=Math.max(h,26*Math.pow(1-r,1.2)*(.7+.6*hmLandNoise(x/7+50,y/7+50)))}{let g=hmGreat(cells[j]%W*s,(cells[j]/W|0)*s);if(g){h+=HM_GREAT.crown*Math.pow(g,1.25)*massifSmooth(d/16);cap*=1+.7*g}}h*=(.10+.90*massifSmooth(d/11));h=h<cap*.55?h:cap*(1-.45*Math.exp(-(h/cap-.55)/.45));out[cells[j]]=h;if(h>top)top=h}
  // The volcano stands on its own: a steep cone with a crater, its flanks cut by the same kind of gullies.
  {let R=40*WORLD_EXPANSION,vx=fire.x,vy=fire.y;for(let y=Math.floor((vy-R)/s);y<=(vy+R)/s;y++)for(let x=Math.floor((vx-R)/s);x<=(vx+R)/s;x++){let k=y*W+x;if(!land[k]||land[k]<203||land[k]>227)continue;let q=ashborneVolcanoSample(x*s,y*s,fire);if(q.z<=0)continue;let g=1+.34*(reliefNoiseAt(q.a*9+Math.sin(q.r*7)*.6+200,q.r*5+40)-.5)*massifSmooth((q.r-.24)/.2)+.10*(hmLandNoise(x*s/6,y*s/6)-.5),h=q.z*.80*g;if(h>out[k])out[k]=h;if(h>top)top=h}}
  return hmLandFieldCache={key,s,W,H,z:out,far,room,land,mask,fire,hot:(42*WORLD_EXPANSION)**2,top,ms:Math.round(performance.now()-t0),cells:m}
