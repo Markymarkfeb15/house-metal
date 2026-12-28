@@ -5757,7 +5757,7 @@ check('battle figure sheets', async () => {
   q(new Set(Object.values(idx.lords)).size===keys.length,'two lords share a battle sheet');
   const onDisk=fs.readdirSync(path.join(dir,'sheets')).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort();q(JSON.stringify(onDisk)===JSON.stringify([...idx.sheets].sort()),'index.js does not list exactly the sheets on disk; run tools/battle-art/bake.mjs');
   // Visual ticket 9: each ordinary troop has four heads on a sheet of their own, in step with the body's pictures.
-  const worn=id=>id.endsWith('-vet'),headFiles=(at,id,j,h)=>{if(!/^troop-/.test(id)||worn(id)&&!j.heads){q(!j.heads,id+' has heads it should not have');return 0}let n=0;for(const x of ['-heads','-heads-house']){const f=path.join(at,id+x+'.webp');if(!fs.existsSync(f)){q(false,id+' has no '+x.slice(1)+' sheet; run tools/battle-art/bake.mjs');continue}const b=fs.readFileSync(f);h.update(b);n+=b.length}
+  const worn=id=>id.endsWith('-vet'),headFiles=(at,id,j,h)=>{if(!/^(troop-|officer-identity-)/.test(id)||worn(id)&&!j.heads){q(!j.heads,id+' has heads it should not have');return 0}let n=0;for(const x of ['-heads','-heads-house']){const f=path.join(at,id+x+'.webp');if(!fs.existsSync(f)){q(false,id+' has no '+x.slice(1)+' sheet; run tools/battle-art/bake.mjs');continue}const b=fs.readFileSync(f);h.update(b);n+=b.length}
    q(n<700*1024,id+' heads are '+Math.round(n/1024)+' KB (limit 700)');q(j.heads?.length===4&&j.heads.every(l=>l.length===j.frames.length&&l.filter(Boolean).length>l.length*.8&&l.every(c=>!c||c.length===6&&c[0]+c[2]<=j.w)),id+' lacks one of its four heads');return n};
   // Ranks, ticket 4: what a named troop wears lies on a small sheet of its own beside every troop and house unit, frame for frame in step with the body.
   for(const id of onDisk){if(/^(troop|special)-/.test(id)&&!worn(id))q(onDisk.includes(id+'-vet'),id+' has no picture of what a named one wears; run tools/battle-art/bake.mjs '+id+'-vet');if(worn(id)){const body=id.slice(0,-4),at=JSON.parse(fs.readFileSync(path.join(dir,'sheets',id+'.json')));q(onDisk.includes(body),id+' has no body to go on');if(onDisk.includes(body)){const b=JSON.parse(fs.readFileSync(path.join(dir,'sheets',body+'.json')));q(at.ppm===b.ppm&&at.frames.length===b.frames.length&&JSON.stringify(at.moves)===JSON.stringify(b.moves),id+' is out of step with '+body)}}}
@@ -6514,6 +6514,54 @@ check('still pictures', async () => {
       return {bad}});
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,8).join(' | '));return ids.length+' sheets, '+(bytes/1048576).toFixed(1)+' MB: 16 castles, 21 towns, scenery, engines, outlaws and officers';
   }finally{await ctx.close()}
+});
+// The 32 fitted portrait identities use 24 shared native body/head families.
+check('enemy officer portrait identities on the battlefield', async () => {
+ const dir=path.join(root,'assets/battle3d/sheets'),files=fs.readdirSync(dir).filter(n=>n.startsWith('officer-identity-')),bytes=files.reduce((n,f)=>n+fs.statSync(path.join(dir,f)).size,0);
+ expect(files.length===24*5&&bytes<15*1048576,'officer art must use 24 compact body/head/mask families, not 96 full bodies ('+files.length+' files, '+(bytes/1048576).toFixed(1)+' MB)');
+ const {ctx,page,problems}=await openGame();try{
+  const res=await page.evaluate(async()=>{
+   await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},mapped=new Set(),bodies=new Set(),heads=new Map(),owner=1,old=JSON.stringify(S);
+   // Always call the canonical portrait resolver; it changed since PR 207's
+   // initial preview. All 64 persistent IDs correctly map to their actual face.
+   for(let face=0;face<64;face++)for(let type of [0,1,5]){
+    const h={officerFaceId:face,troopType:type},u={},head=officerHeadIndex(face),group=RT3D_OFFICER_INDEX.get(head),id=rt3dOfficerId(h,owner,u),want='officer-identity-'+group.g+'-'+OFFICER_ARMS[type]+'@'+colors[owner];
+    q(id===want&&rt3dOfficerLooks.get(u)===group.look,'officer portrait '+face+' / weapon '+type+' does not use its own native head');
+    q((group.g>=6)===OFFICER_WOMEN.includes(head),'canonical portrait gender mismatch '+face);
+    q(!id||!id.includes('officer-identity')||rt3dFigureLook({id,hd:true},u)===group.look,'wrong head selected by drawing');
+    mapped.add(group.g+'/'+group.look);bodies.add(want);
+    q(!rt3dOfficerId(h,0,u)?.startsWith('officer-identity-'),'player victory officer art changed');
+   }
+   q(mapped.size===32&&bodies.size===24,'native identity or weapon coverage incomplete');
+   for(let id of bodies){
+     let sheet=rt3dLoad(id,null,new Map());for(let k=0;k<200&&!sheet.ready&&!sheet.failed;k++)await hm.wait(30);
+     q(sheet.ready&&sheet.hd&&sheet.j.heads?.length===4,'missing native body or heads '+id);if(!sheet.ready||!sheet.hd)continue;
+     q(rt3dCloseUp(null,sheet,100000)===sheet,'normal officer art must remain at close zoom if no close sheet exists');
+     let canvas=sheet.hd.getContext('2d'),hashes=[];
+     for(let look=0;look<4;look++){
+      let hash=2166136261;
+      for(let dir of [0,1,2,3,4]){
+       let f=sheet.j.heads[look][dir];q(!!f,'empty head frame '+id+' '+look+' '+dir);if(!f)continue;
+       let data=canvas.getImageData(f[0],f[1],f[2],f[3]).data;for(let v of data)hash=Math.imul(hash^v,16777619);
+      }hashes.push(hash);
+     }
+     q(new Set(hashes).size===4,'identical native heads '+id);heads.set(id,hashes);
+   }
+   q(JSON.stringify(S)===old,'officer art lookup changed saved campaign state');
+   // Fresh real enemy officer army: the battlefield's officer branch selects
+   // that named officer's native head, not another regimental or gender model.
+   globalThis.hmGridBattles=false;if(advisorState().on)toggleAdvisor();
+   let foe=Array.from({length:NEUTRAL-1},(_,j)=>j+1).find(h=>!protectedHouse(h))??owner,A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),i=neighbors(A.loc).find(j=>S.p[j].owner===NEUTRAL)??neighbors(A.loc)[0],id=S.nextArmy++,name='Native Officer Test',B={id,owner:foe,loc:i,commander:name,name,...regimentEmpty(),morale:100,xp:0,mp:0,supply:100,aiOfficer:{officer:true,officerId:id,name,officerFaceId:18,officerRank:0,troopType:0,level:1,xp:0,record:{wins:0,losses:0,hardWins:0,sieges:0}}};
+   for(let k of [0,0,0])regimentAdd(B,k,105,105,3);statEnsureAIOfficer(B);S.armies.push(B);S.p[i].owner=foe;S.p[i].b[0]=0;A.mp=8;sel=A.loc;selectedArmy=A.id;startTactical(i);await hm.wait(300);
+   let t=S.tactical,v=t?.units.find(u=>u.officerLeader&&u.officerArmyId===B.id),u=t?.rt?.units.find(x=>x.id===v?.id);
+   if(!u)bad.push('actual battle omitted enemy officer');else{
+    let id=rt3dId(t,u),wanted=rt3dOfficerId(B.aiOfficer,foe);q(id===wanted&&rt3dOfficerLooks.get(u)===RT3D_OFFICER_INDEX.get(officerHeadIndex(18)).look,'actual battle routed a different officer head');
+    q(hmLeaders.read(t).names.get(u.id)===name,'actual officer name indicator does not match');let raw=battleUnitCommand(t,1)?.id,l=hmLeaders.read(t);q(l.lead===u.id,'sole enemy officer lacks commander crown');q([...l.names.values()].filter(x=>x===name).length===1,'officer name duplicated over the anonymous garrison');q(battleUnitCommand(t,1)?.id===raw,'display changed the combat command rules');let s=rt3dLoad(id,t);for(let k=0;k<150&&!s.ready;k++)await hm.wait(30);q(s.ready,'actual battle native officer never decoded');
+    let st=rtCamState(t);st.follow=false;st.goal=null;Object.assign(st.cam,{x:u.x,y:u.y,s:st.s0*2});rtDrawFrame(t,1);
+   }
+   return {bad,mapped:mapped.size,sheets:heads.size};
+  });expect(!res.bad.length,res.bad.slice(0,12).join(' | '));await saveShot(page,'native-enemy-officer.png',problems);expect(!problems.length,problems.join(' | '));return res.mapped+' canonical native heads, '+res.sheets+' modular weapon sheets ('+(bytes/1048576).toFixed(1)+' MB), all 192 persistent identity/weapon routes and real encounter';
+ }finally{await ctx.close()}
 });
 check('baseline settlement variety', async () => {
   const {TOWN_SMALL_LAYOUTS}=await import('../tools/battle-art/town-layouts.mjs'),dir=path.join(root,'assets/battle3d/still'),styles=['battlement','spire','steep','gabled','timber','dome','coast'],names=['three','four','six','split'];
