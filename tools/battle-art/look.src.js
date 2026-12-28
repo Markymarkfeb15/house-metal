@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
-import {battleRig,robe,showGear,showLook,showVet} from './moves.js';
+import {battleRig,robe,showGear,showLook,showVet,takeArms} from './moves.js';
 let r,scene,cam;
 function shown(m){for(let o=m;o;o=o.parent)if(!o.visible)return false;return true}
 function lowest(o){let low=Infinity,v=new THREE.Vector3();o.traverse(m=>{if(!m.isMesh||!shown(m))return;if(m.isSkinnedMesh)m.skeleton.update();let n=m.geometry.attributes.position.count,step=Math.max(1,Math.floor(n/260));for(let i=0;i<n;i+=step){m.getVertexPosition(i,v);v.applyMatrix4(m.matrixWorld);if(v.y<low)low=v.y}});return low}
@@ -15,6 +15,8 @@ window.look=async(fig,shots,C,cols,y0,label)=>{let gltf=await new GLTFLoader().s
  if(fig.robe)robe(o);
  if(fig.tier!=null)o.traverse(n=>{let m=/^Tier(\d)/.exec(n.name||'');if(m)n.visible=+m[1]===fig.tier});showGear(o,fig.gear);showVet(o,fig.vet);showLook(o,fig.look||0);
  o.updateMatrixWorld(true);if(fig.scale)o.scale.setScalar(fig.scale);else if(fig.height){let b=new THREE.Box3().setFromObject(o);o.scale.setScalar(fig.height/(b.max.y-b.min.y))}
+ // His size comes from the whole figure as he was, so a longer weapon can't shrink him.
+ if(fig.arms)takeArms(o,(await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/'+fig.arms)).scene,fig.hide,fig.haft);
  let mixer=new THREE.AnimationMixer(o),clip=n=>gltf.animations.find(a=>a.name===n),play=(n,t)=>{mixer.stopAllAction();mixer.clipAction(clip(n)).play();mixer.setTime(t*clip(n).duration)};
  play('Idle',.02);o.updateMatrixWorld(true);let house=new Set();o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false;for(let q of [].concat(m.material||[]))if(/^House/.test(q.name||''))house.add(q)}});for(let q of house)q.color.multiply(new THREE.Color(fig.tint||0xb03030));
  let own=fig.style==='own',rig=own?null:battleRig(o,{style:fig.style,two:fig.style==='chop'}),arms=!fig.id.startsWith('lord-'),hb=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')hb=b});let H=hb.getWorldPosition(new THREE.Vector3()).y-lowest(o)+.3;
