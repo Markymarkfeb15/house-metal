@@ -17,6 +17,8 @@
   const now=performance.now(),e=rtAirMoves()?1-Math.exp(-(now-k.at)/1000/L.ease*(w.speed>1?w.speed:1)):1;k.at=now;
   for(const id of new Set([...k.now.keys(),...k.goal.keys()])){const g=k.goal.get(id)||none,o=k.now.get(id)||none,x=o.x+(g.x-o.x)*e,y=o.y+(g.y-o.y)*e;if(g===none&&Math.abs(x)+Math.abs(y)<.02)k.now.delete(id);else k.now.set(id,{x,y})}
   return k.now};
+ // A ring is painted once for each size and kept: fifty of them drawn afresh cost a third of a picture.
+ const kinds=[[L.mine,'rgba(255,205,80,.2)',1],[L.foe,'rgba(205,40,30,.24)',1],['#fffbe6','rgba(255,240,190,.42)',1.5]],made=new Map(),ring=(k,r,wide,dpr)=>{const R=Math.max(2,Math.round(r*2)/2),W=Math.round(wide*4)/4,key=k+'|'+R+'|'+W+'|'+dpr;let q=made.get(key);if(q)return q;if(made.size>120)made.clear();const [line,fill,thick]=kinds[k],cv=document.createElement('canvas'),pad=W*thick/2+2,w=Math.ceil((R+pad)*2),h=Math.ceil((R*.5+pad)*2);cv.width=Math.ceil(w*dpr);cv.height=Math.ceil(h*dpr);const c=cv.getContext('2d');if(!c)return null;c.scale(dpr,dpr);c.beginPath();c.ellipse(w/2,h/2,R,R*.5,0,0,Math.PI*2);c.fillStyle=fill;c.fill();c.strokeStyle='rgba(20,14,6,.5)';c.lineWidth=W*thick+1.6;c.stroke();c.strokeStyle=line;c.lineWidth=W*thick;c.stroke();made.set(key,q={cv,w:cv.width/dpr,h:cv.height/dpr});return q};
  globalThis.hmLooks={rules:L,
   // For the length of one picture every fighter stands where he is shown, so his ring, bar, wounds, name and light all go with him.
   // The way back is handed to the caller, who takes it whatever happens: the battle itself never moves.
@@ -26,7 +28,7 @@
   shown(t,u){const o=inside?null:u.state==='dead'?null:kept.get(t?.rt)?.now.get(u.id);return o?{x:u.x+o.x,y:u.y+o.y}:u},
   // A gold ring under yours, a red one under the enemy's, white and thicker under whoever you picked.
   rings(g,t,cam,items){const s=cam.s,sel=rtSelection(t),sets=[[],[],[]];for(const it of items){const u=it.u;if(!u||u.climb||u.left||u.yielded||u.state==='dead')continue;const p=rtToScreen(it.pos.x,it.pos.y,cam),r=(u.kind==='engine'?u.r*1.35:u.kind==='hero'?1.12:u.type===3?1.5:.95)*s;(sel.has(u.id)?sets[2]:sets[u.side?1:0]).push([p.x,p.y,r])}
-   const path=list=>{g.beginPath();for(const [x,y,r] of list){g.moveTo(x+r,y);g.ellipse(x,y,r,r*.5,0,0,Math.PI*2)}},wide=Math.max(1.5,s*.12);g.save();
-   for(const [k,line,fill] of [[0,L.mine,'rgba(255,205,80,.2)'],[1,L.foe,'rgba(205,40,30,.24)'],[2,'#fffbe6','rgba(255,240,190,.42)']]){if(!sets[k].length)continue;path(sets[k]);g.fillStyle=fill;g.fill();g.strokeStyle='rgba(20,14,6,.5)';g.lineWidth=(k===2?wide*1.5:wide)+1.6;g.stroke();g.strokeStyle=line;g.lineWidth=k===2?wide*1.5:wide;g.stroke()}g.restore()},
+   const dpr=Math.min(RT_DRAW.maxDpr,globalThis.devicePixelRatio||1),wide=Math.max(1.5,s*.12);
+   for(let k=0;k<3;k++)for(const [x,y,r] of sets[k]){const q=ring(k,r,wide,dpr);if(q)g.drawImage(q.cv,x-q.w/2,y-q.h/2,q.w,q.h)}},
   // Two gold chevrons rise from whoever gained a level.
   level(g,x,y,s,age){const r=Math.max(6,s*.44);g.save();g.globalAlpha=age<.6?1:Math.max(0,1-(age-.6)*2.4);g.lineJoin='round';for(const k of [0,1]){const path=()=>{g.beginPath();g.moveTo(x-r,y+r*.7-k*r*.75);g.lineTo(x,y-k*r*.75);g.lineTo(x+r,y+r*.7-k*r*.75)};path();g.strokeStyle='#322513';g.lineWidth=r*.62;g.stroke();g.strokeStyle='#ffe27a';g.lineWidth=r*.34;g.stroke()}g.restore()}}}

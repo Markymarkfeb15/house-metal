@@ -1,7 +1,7 @@
 // House Metal: land to the edge of the screen (battle looks 2 and 3, Mark, 28 Dec 2026). Drawing only: no rule, save or result depends on this file.
 // The country goes on past the edge of the field: woods, farms and rocks round a battle in the open, and the wall and the town round a siege.
 // All of it is painted into the kept picture of the ground, so it costs nothing while the view stands still.
-{const N={reach:130,step:2.9,px:1500000,ppm:9.5,ms:5,near:9,front:9.5,town:8.7,grow:1.18};
+{const N={reach:130,step:2.9,px:520000,ppm:9.5,ms:5,near:9,front:9.5,town:8.7,grow:1.18};
  const plans=new WeakMap(),S01=(a,b,x)=>{x=(x-a)/(b-a);x=x<0?0:x>1?1:x;return x*x*(3-2*x)},away=(w,x,y)=>Math.max(-x,x-w.W,-y,y-w.H),within=(w,x)=>!!w.siege&&(x-w.siege.x)*w.siege.inside>-3.6;
  const seedOf=w=>((w.seed||1)*53)%911;
  // How thick the wood is at a place outside the field, 0 to 1. The ground's paint asks the same question, so the leafy floor lies under the trees.
