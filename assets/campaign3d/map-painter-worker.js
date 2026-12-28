@@ -36,21 +36,29 @@ onmessage=async({data:m})=>{
 let paperHouse=null,paperArt=0;
 function mapPaperSet(j){let s=j.state;S=Object.assign({armies:[],heroes:{},sieges:[],fleets:[],wagons:[],log:[]},s);if(paperHouse!==s.playerHouse+':'+s.startLayoutVersion){paperHouse=s.playerHouse+':'+s.startLayoutVersion;configureCampaignHouse(s.playerHouse)}
  [mapDetailMode,atmosphereMode]=j.modes;mapZoom=j.zoom;startupOverview=false;paperDpr=j.screen.dpr;paperView={w:j.screen.w,h:j.screen.h};let w=baseMapWidth()*mapZoom*hmCameraBoost(mapZoom);paperMap={x:0,y:0,w,h:w*MAPH/MAPW}}
-function mapPaperOnce(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;prepareMapRaster();landForce=true;try{drawStaticLandscape()}finally{landForce=false}
- if(j.kind==='whole')return mapSheet.transferToImageBitmap();
- let q=j.q,out=new OffscreenCanvas(q.cw,q.ch),view={left:0,top:0,width:q.width,height:q.height,offsetX:q.left,offsetY:q.top,sx:q.sx,sy:q.sy,dpr:q.dpr};paperView={w:q.width,h:q.height};paperMap={x:-q.left,y:-q.top,w:q.w,h:q.h};
- ctx=out.getContext('2d');ctx.setTransform(q.sx*q.dpr,0,0,q.sy*q.dpr,-q.left*q.dpr,-q.top*q.dpr);ctx.imageSmoothingEnabled=true;ctx.drawImage(mapFrameCache.canvas,0,0,MAPW,MAPH);closeViewActive=true;try{drawLiveRelief(view)}finally{closeViewActive=false}return out.transferToImageBitmap()}
+// The whole land goes straight onto one sheet: no layer of it is kept for later, for each is as big as the map (25 MB).
+function mapPaperLand(){prepareMapRaster();ctx.clearRect(0,0,MAPW,MAPH);paintLandUnder();drawOwnershipTint();paintLandOver()}
+function mapPaperTake(){let picture=mapSheet.transferToImageBitmap();mapSheet.width=mapSheet.height=1;return picture}
+// The land under a close view, small, for as long as only the view moves.
+let paperBase0=null;
+function mapPaperBase(){let k=landKeys(),key=[mapGeoKey(),k.under,k.over,S.p.map(p=>ownershipTintOpacity(p)?p.owner:'-').join()].join('|');if(paperBase0?.key!==key){paperBase0?.bmp.close();paperBase0=null;mapPaperLand();paperBase0={key,bmp:mapPaperTake()}}return paperBase0.bmp}
+function mapPaperOnce(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;
+ if(j.kind==='whole'){paperBase0?.bmp.close();paperBase0=null;mapPaperLand();return mapPaperTake()}
+ let q=j.q,base=mapPaperBase(),out=new OffscreenCanvas(q.cw,q.ch),view={left:0,top:0,width:q.width,height:q.height,offsetX:q.left,offsetY:q.top,sx:q.sx,sy:q.sy,dpr:q.dpr};paperView={w:q.width,h:q.height};paperMap={x:-q.left,y:-q.top,w:q.w,h:q.h};
+ ctx=out.getContext('2d');ctx.setTransform(q.sx*q.dpr,0,0,q.sy*q.dpr,-q.left*q.dpr,-q.top*q.dpr);ctx.imageSmoothingEnabled=true;ctx.drawImage(base,0,0,MAPW,MAPH);closeViewActive=true;try{drawLiveRelief(view)}finally{closeViewActive=false;hmEmpty(liveReliefCache?.canvas);liveReliefCache=null}let picture=out.transferToImageBitmap();out.width=out.height=1;return picture}
 // The very first picture of a visit: sea, ground and mountains, before the woods and all they must keep clear of.
-function mapPaperEarly(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;prepareMapRaster();landUnder=paintLandLayer(landUnder,paintLandUnder,landKeys().under);ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(landUnder.canvas,0,0);ctx.setTransform(rasterScale,0,0,rasterScale,0,0);drawOwnershipTint();if(!hmCloseLand()){drawGeographicRidges();if(!hmLandNew){drawMetalMassif();drawAshborneWesternRidge();drawAshborneVolcano()}}if(!mapPaperSound())return;let early=mapSheet.transferToImageBitmap();postMessage({id:j.id,picture:early,more:true},[early])}
+function mapPaperEarly(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;prepareMapRaster();ctx.clearRect(0,0,MAPW,MAPH);paintLandUnder();drawOwnershipTint();if(!hmCloseLand()){drawGeographicRidges();if(!hmLandNew){drawMetalMassif();drawAshborneWesternRidge();drawAshborneVolcano()}}if(!mapPaperSound(mapSheet))return;let early=mapPaperTake();postMessage({id:j.id,picture:early,more:true},[early])}
 // Pictures this worker keeps can be emptied behind its back when a phone runs short of memory. It then says so instead of
 // sending what it painted, and the page starts a new worker, which reads and paints everything afresh.
 let paperLosses=0;
-function mapPaperSound(){return hmPictureLosses===paperLosses&&hmPicturesHeld()&&hmSeaSound(landUnder?.canvas)}
+function mapPaperSound(sheet){return hmPictureLosses===paperLosses&&hmPicturesHeld()&&(!sheet||hmSeaSound(sheet))}
 async function mapPaperPaint(j){if(j.early)mapPaperEarly(j);let picture=mapPaperOnce(j);if(!mapPaperSound()){postMessage({id:j.id,lost:true});return}
  // Pictures the painters asked for while painting (trees, farms, stones) come later: wait for them, then paint what is final.
- for(let k=0;k<4&&waiting;k++){let slow=setTimeout(()=>{if(!picture)return;postMessage({id:j.id,picture,more:true},[picture]);picture=null},1200);await Promise.race([new Promise(z=>arrived.push(z)),new Promise(z=>setTimeout(z,9000))]);clearTimeout(slow);picture?.close();mapFrameCache=landUnder=landOver=liveReliefCache=null;picture=mapPaperOnce(j)}
+ for(let k=0;k<4&&waiting;k++){let slow=setTimeout(()=>{if(!picture)return;postMessage({id:j.id,picture,more:true},[picture]);picture=null},1200);await Promise.race([new Promise(z=>arrived.push(z)),new Promise(z=>setTimeout(z,9000))]);clearTimeout(slow);picture?.close();paperBase0?.bmp.close();paperBase0=null;picture=mapPaperOnce(j)}
  if(!mapPaperSound()){postMessage({id:j.id,lost:true});return}
- postMessage({id:j.id,picture},[picture])}
+ postMessage({id:j.id,picture},[picture]);mapPaperTidy()}
+// After each picture only a small stock of trees, rocks and stamps stays, and the sheets they were cut from are closed.
+function mapPaperTidy(){hmSheetRest(true);hmTrimLand(HM_MEMORY.trees,HM_MEMORY.rocks)}
 async function mapPaperKeepArt({store,id,picture}){let cv=new OffscreenCanvas(picture.width,picture.height);cv.getContext('2d').drawImage(picture,0,0);picture.close();let blob=await cv.convertToBlob({type:'image/webp',quality:.94});
  let db=await new Promise((ok,no)=>{let q=indexedDB.open(store,1);q.onupgradeneeded=()=>q.result.createObjectStore('art');q.onsuccess=()=>ok(q.result);q.onerror=q.onblocked=()=>no(Error('no store'))});let t=db.transaction('art','readwrite');t.objectStore('art').put({id,blob},'overview');await new Promise((z,no)=>{t.oncomplete=z;t.onerror=t.onabort=()=>no(Error('not kept'))});db.close()}
-function mapPaperRest(){for(let q of [landUnder,landOver,mapFrameCache,liveReliefCache])if(q?.canvas)q.canvas.width=q.canvas.height=1;landUnder=landOver=mapFrameCache=liveReliefCache=null;for(let v of RELIEF.kept.values()){let cv=v?.canvas||v?.cv||v;if(cv&&'width' in cv)try{cv.width=cv.height=1}catch{}}RELIEF.kept.clear();RELIEF.bytes=0;hmReliefWindows.clear()}
+function mapPaperRest(){paperBase0?.bmp.close();paperBase0=null;mapSheet.width=mapSheet.height=1;hmSheetRest(true);for(let v of RELIEF.kept.values())hmEmpty(v?.canvas||v?.cv);RELIEF.kept.clear();RELIEF.bytes=0;hmReliefWindows.clear();hmTrimLand(0,0);for(let m of [campaignModels,castleModels,treeModels]){for(let v of m.values())hmEmpty(v);m.clear();m.bytes=0}for(let v of stillPics.values())hmEmpty(v.cv);stillPics.clear()}

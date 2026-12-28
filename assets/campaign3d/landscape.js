@@ -64,7 +64,8 @@ function hmLandFill(poly,s,W,H,paint){let y0=1e9,y1=-1e9;for(let p of poly){y0=M
 function hmLandDistance(f,W,H){let m=Math.max(W,H),v=new Int32Array(m),e=new Float64Array(m+1),line=new Float64Array(m),one=(get,put,n)=>{let k=-1;for(let q=0;q<n;q++){line[q]=get(q);if(line[q]>=1e8)continue;let s=-1e20;while(k>=0){let p=v[k];s=(line[q]+q*q-line[p]-p*p)/(2*q-2*p);if(s<=e[k])k--;else break}if(k<0)s=-1e20;v[++k]=q;e[k]=s;e[k+1]=1e20}if(k<0)return;for(let q=0,j=0;q<n;q++){while(e[j+1]<q)j++;let p=v[j];put(q,(q-p)*(q-p)+line[p])}};
  for(let x=0;x<W;x++)one(y=>f[y*W+x],(y,d)=>{f[y*W+x]=d},H);for(let y=0;y<H;y++){let o=y*W;one(x=>f[o+x],(x,d)=>{f[o+x]=d},W)}}
 // Height at one point, for trees and castles that stand on the slopes.
-function hmLandHeight(x,y){let f=hmLandField(),u=x/f.s,v=y/f.s,i=u|0,j=v|0;if(i<0||j<0||i>=f.W-1||j>=f.H-1)return 0;u-=i;v-=j;let k=j*f.W+i,z=f.z;return (z[k]*(1-u)+z[k+1]*u)*(1-v)+(z[k+f.W]*(1-u)+z[k+f.W+1]*u)*v}
+let hmLandHeld=null; // while one province is planted the field is looked up once
+function hmLandHeight(x,y){let f=hmLandHeld||hmLandField(),u=x/f.s,v=y/f.s,i=u|0,j=v|0;if(i<0||j<0||i>=f.W-1||j>=f.H-1)return 0;u-=i;v-=j;let k=j*f.W+i,z=f.z;return (z[k]*(1-u)+z[k+1]*u)*(1-v)+(z[k+f.W]*(1-u)+z[k+f.W+1]*u)*v}
 const HM_LIFT=.62;
 
 // One square of mountains, painted point by point: light from the upper left, shadows across the valleys, height lifting each point up the map.
@@ -95,7 +96,7 @@ function hmLandTile(tx,ty,ppu,season){
     hmLandColor(rgb,tone,gx0+x/ppu,gy0+y/ppu,h,Math.sqrt(sx*sx+sy*sy),light,shade,hollow,rib[i],season);let vx=gx0+x/ppu-F.fire.x,vy=gy0+y/ppu-F.fire.y;if(vx*vx+vy*vy<F.hot)hmLavaColor(rgb,gx0+x/ppu,gy0+y/ppu,light,shade,F.fire);a=alpha+dim;r=(rgb[0]*alpha+34*dim)/a;gg=(rgb[1]*alpha+50*dim)/a;b=(rgb[2]*alpha+62*dim)/a}
    for(let yy=Math.max(0,top);yy<bottom&&yy<N;yy++){let o=(yy*N+x-L)*4;d[o]=r;d[o+1]=gg;d[o+2]=b;d[o+3]=a*255}any+=bottom-Math.max(0,top);if(top<last)last=top}}
  let tile=any?{cv,x:x0,y:y0,w:T,h:T,full:any>N*N*.15}:{};if(any){g.putImageData(im,0,0);hmLandBytes+=N*N*4}hmLandTiles.set(key,tile);
- for(let [k,v] of hmLandTiles){if(hmLandBytes<=80e6||k===key)break;if(v.cv){hmLandBytes-=v.cv.width*v.cv.height*4;v.cv.width=v.cv.height=1}hmLandTiles.delete(k)}
+ for(let [k,v] of hmLandTiles){if(hmLandBytes<=40e6||k===key)break;if(v.cv){hmLandBytes-=v.cv.width*v.cv.height*4;v.cv.width=v.cv.height=1}hmLandTiles.delete(k)}
  return any?tile:null}
 // The field read smoothly (Catmull-Rom) on a finer grid.
 function hmLandSample(F,x0,y0,W,H,ppu){let s=F.s,cub=(t,o)=>{let a=t*t,b=a*t;o[0]=.5*(-b+2*a-t);o[1]=.5*(3*b-5*a+2);o[2]=.5*(-3*b+4*a+t);o[3]=.5*(b-a)},o=[0,0,0,0],out=new Float32Array(W*H),j0=Math.floor(y0/s)-1,j1=Math.floor((y0+H/ppu)/s)+3,R=j1-j0+1,mid=new Float32Array(W*R),cl=(v,m)=>v<0?0:v>m?m:v;
@@ -124,9 +125,20 @@ function drawHmRanges(){let ppu=mapZoom>=10?6:mapZoom>=4.5?4.5:hmCloseLand()?3:M
 // every tree in the map to go back to our trees chat designed"). The natural land only lifts them onto its slopes and leaves out what a crest hides.
 const HM_WOOD=new Map();
 function hmWoods(i){let p=S.p[i],key=[hmLandKeyOf().length,S.startLayoutVersion,i,p.terrain,landscapeSeason(),p.b.join('.'),towerAt(i)?1:0].join(':'),kept=HM_WOOD.get(key);if(kept)return kept;
+ hmLandHeld=hmLandField();try{
  let out=hmSteady(()=>woodlandTrees(i)).filter(t=>{if(hmCragSeat(i)){let c=drySettlementSite(i),w=hmCragWide(i);if(Math.abs(t.x-c.x)<w&&t.y>c.y-w*1.6&&t.y<c.y+4)return false}
   let up=hmLandHeight(t.x,t.y)*HM_LIFT;for(let d=2;d<26;d+=2)if(hmLandHeight(t.x,t.y+d)*HM_LIFT-d>up+4)return false;return true}).map(t=>({...t,y:t.y-hmLandHeight(t.x,t.y)*HM_LIFT}));
- if(HM_WOOD.size>600)HM_WOOD.clear();HM_WOOD.set(key,out);return out}
+ if(HM_WOOD.size>600)HM_WOOD.clear();HM_WOOD.set(key,out);return out}finally{hmLandHeld=null}}
+
+// Mark, Dec 28: "That's great on the trees but increase the amounts!" The trees that stood before stay where they are; more join them. Woods close
+// up, and small copses stand in open country, on river banks and on the lower slopes. HM_THICK: map units of land for each tree, for each terrain.
+const HM_THICK={forest:30,river:150,plains:210,mountain:170};
+function hmThickenWoods(i,wood,stood,plant){let terrain=S.p[i].terrain,b=provinceBounds[i],poly=geom.polys[i],area=0;for(let k=0;k<poly.length;k++){let p=poly[k],q=poly[(k+1)%poly.length];area+=p.x*q.y-q.x*p.y}area=Math.abs(area)/2;
+ let dry={drylands:2.2,tundra:1.25}[climateAt(i)]||1,most=Math.min(wood?420:130,stood+Math.round(area/HM_THICK[terrain]/dry)),n=Math.min(2600,Math.ceil((b.x1-b.x0)*(b.y1-b.y0)/(wood?9:14))),c=drySettlementSite(i),sites=[];
+ for(let j=0;j<n;j++){let x=b.x0+jx(i*223+j,5209)*(b.x1-b.x0),y=b.y0+jx(i*223+j,5227)*(b.y1-b.y0);if(!pointInPoly(x,y,poly)||Math.hypot(x-c.x,y-c.y)<9)continue;sites.push({x,y,k:jx(i*223+j,5231)*.8,wood:groundNoise(x/18,y/18)*.74+groundNoise(x/5,y/5)*.26})}
+ sites.sort((p,q)=>q.wood-p.wood);plant(sites,most,wood?.22:.46,wood?.25:.36,2.6)}
+// The rocks painted for one picture are kept until it is done; then all but the latest go, and most trees.
+function hmTrimLand(trees,rocks){for(let [k,v] of treeModels){if((treeModels.bytes||0)<=trees)break;treeModels.delete(k);treeModels.bytes-=v.bytes||0;hmEmpty(v)}for(let [k,v] of hmLandTiles){if(hmLandBytes<=rocks)break;if(v.cv){hmLandBytes-=v.cv.width*v.cv.height*4;hmEmpty(v.cv)}hmLandTiles.delete(k)}}
 
 // Open land: low swells, tufts and patches of grass, in one tile sharp enough for the closest view.
 let hmMeadowTile=null;
@@ -181,8 +193,8 @@ function hmCragImage(name){let q=HM_CRAG.pics[name];if(!q){q=HM_CRAG.pics[name]=
 function hmCragStage(p){let L=p.b[0]||1;return L>=4?3:L>=2?2:1}
 function hmCragPic(i,cold){let p=S.p[i],q=hmCragOf(i),name=q.pic+'-'+hmCragStage(p)+(cold?'-snow':''),color=p.owner===NEUTRAL?'#5b6886':colors[p.owner],key=name+color,done=HM_CRAG.pics[key];if(done)return done;let base=hmCragImage(name),roof=hmCragImage(name+'-roof');if(!base||!roof)return null;
  let w=roof.width,h=roof.height,a=document.createElement('canvas'),b=document.createElement('canvas');a.width=w;a.height=h;let g=a.getContext('2d');g.fillStyle=castleMix(color,'#ffffff',.02);g.fillRect(0,0,w,h);g.globalCompositeOperation='multiply';g.drawImage(roof,0,0);g.globalCompositeOperation='lighter';g.globalAlpha=.38;g.drawImage(a,0,0);g.globalAlpha=1;g.globalCompositeOperation='destination-in';g.drawImage(roof,0,0);
- for(let k of Object.keys(HM_CRAG.pics))if(k.startsWith(q.pic)&&HM_CRAG.pics[k].getContext)delete HM_CRAG.pics[k]; // one large picture for a castle
- b.width=q.w;b.height=q.h;g=b.getContext('2d');g.drawImage(base,0,0);g.drawImage(a,...q.roof[name]);return HM_CRAG.pics[key]=b}
+ for(let k of Object.keys(HM_CRAG.pics))if(k.startsWith(q.pic)&&HM_CRAG.pics[k].getContext){hmEmpty(HM_CRAG.pics[k]);delete HM_CRAG.pics[k]} // one large picture for a castle
+ b.width=q.w;b.height=q.h;g=b.getContext('2d');g.drawImage(base,0,0);g.drawImage(a,...q.roof[name]);hmEmpty(a);for(let n of [name,name+'-roof']){hmLetGo(HM_CRAG.pics[n].im);delete HM_CRAG.pics[n]}return HM_CRAG.pics[key]=b} // the files are opened again for another level, winter or owner
 function hmCragWide(i){let q=hmCragOf(i);return q.half*q.size*1.3}
 function hmCragScale(i,z){return hmCragOf(i).size*Math.pow(z/.30,.55)}
 // A tap anywhere on the walls and towers, up to the spire, means this castle, also where they stand in front of the next province.
