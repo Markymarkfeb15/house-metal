@@ -8390,7 +8390,7 @@ check('officer recruitment portrait diversity', async()=>{
    if(new Set(ids).size!==64)bad.push('repeat exact ID before 64');
    if(new Set(ids.slice(0,32).map(officerHeadIndex)).size!==32)bad.push('repeat underlying face before 32');
    for(let i=0;i<64;i++)if(OFFICER_WOMEN.includes(officerHeadIndex(i))!==[2,6,10,14].includes(i%16))bad.push('changed officer gender '+i);
-   if(officerFaceAtlas.length!==32||new Set(officerFaceAtlas).size!==32||officerFaceDetails.length!==32||officerUniformAtlas.length!==4)bad.push('atlas incomplete');
+   if(officerFaceAtlas.length!==32||new Set(officerFaceAtlas).size!==32||officerFaceDetails.length!==32||officerFullAtlas.length!==32||new Set(officerFullAtlas).size!==32)bad.push('atlas incomplete');
    if(![2,6,18,30].every(id=>rt3dOfficerId({officerFaceId:id,troopType:0},0)?.startsWith('officer-woman-')))bad.push('new female model mapping');
    if(![0,1,16,63].every(id=>rt3dOfficerId({officerFaceId:id,troopType:0},0)?.startsWith('officer-man-')))bad.push('new male model mapping');
    // Recruit via the actual event path, then commission through the mobile UI.
@@ -8403,8 +8403,24 @@ check('officer recruitment portrait diversity', async()=>{
   expect(new Set(setup.names.map(n=>n.split(' ').at(-1))).size===32&&new Set(setup.names.map(n=>n.split(' ')[0])).size===32,'candidate first or last names repeat');
   expect(new Set(setup.ids.map(i=>(i%16)+16*(((i>>4)&1)^(i&1)^((i>>2)&1)))).size===32,'actual event candidates repeated');
   await page.waitForFunction(()=>document.querySelectorAll('.officerCandidateRow .officerCandidatePortrait').length===32&&[...document.querySelectorAll('.officerCandidateRow .officerCandidatePortrait')].every(i=>i.complete&&i.naturalWidth===256&&i.src.startsWith('data:image/png')),null,{timeout:30000});
+  const art=await page.evaluate(()=>{
+   let bad=[],totalTint=0,distinct=new Set();
+   for(let id=0;id<32;id++){
+    const head=officerHeadIndex(id),im=officerFullImages.get(head),tinted=officerFullPortraitImage(id,'#d7bd67');
+    if(!im?.complete||im.naturalWidth!==256||im.naturalHeight!==256||!tinted){bad.push('missing full bust '+head);continue}
+    const raw=document.createElement('canvas');raw.width=raw.height=256;let g=raw.getContext('2d');g.drawImage(im,0,0);let a=g.getImageData(0,0,256,256).data,b=tinted.getContext('2d').getImageData(0,0,256,256).data;
+    distinct.add(raw.toDataURL());let changed=0;
+    for(let i=0;i<a.length;i+=4){if(a[i]===b[i]&&a[i+1]===b[i+1]&&a[i+2]===b[i+2]&&a[i+3]===b[i+3])continue;changed++;if(i/4<Math.floor(256*.45)*256)bad.push('upper portrait altered '+head);}
+    if(changed<25)bad.push('no cloth tint '+head);totalTint+=changed;
+   }
+   if(distinct.size!==32)bad.push('full portrait reused');return {bad,totalTint};
+  });
+  expect(!art.bad.length,art.bad.slice(0,12).join(' | '));
   const visual=await page.evaluate(()=>[...document.querySelectorAll('.officerCandidateRow .officerCandidatePortrait')].map(i=>({src:i.src,w:i.getBoundingClientRect().width})));
   expect(new Set(visual.map(i=>i.src)).size===32&&visual.every(i=>i.w>=80),'recruitment portraits reused or too small');
+  expect(await page.evaluate(()=>[...document.querySelectorAll('.officerCandidateRow')].every(e=>e.scrollWidth<=e.clientWidth+1)),'recruitment card overflows on 430px phone');
+  await page.locator('.officerCandidateRow').first().evaluate(e=>e.scrollIntoView({block:'center'}));
+  await saveShot(page,'officer-recruitment-fitted-430.png',problems);
   await page.setViewportSize({width:390,height:844});
   await page.locator('.officerCandidateRow').first().evaluate(e=>e.scrollIntoView({block:'center'}));
   await page.waitForTimeout(250);
@@ -8417,7 +8433,7 @@ check('officer recruitment portrait diversity', async()=>{
   expect(q&&q.id===setup.ids[0]&&q.src===source,'commission changed portrait');
   const h=await page.evaluate(n=>{S.turn++;completeOfficers();let h=S.heroes[n];return h?{id:h.officerFaceId,src:officerArt(h,true)}:null},setup.first);
   expect(h&&h.id===q.id&&h.src===source,'graduation changed portrait');
-  expect(!problems.length,problems.join(' | '));return '32 unique real candidates, 64 identity IDs, 64 unchanged tactical gender mappings, commission and graduation preserve image';
+  expect(!problems.length,problems.join(' | '));return '32 complete fitted busts with '+art.totalTint+' cloth-tinted pixels, 64 identity IDs and unchanged tactical gender mappings, commission and graduation preserve image';
  }finally{await ctx.close()}
 });
 
