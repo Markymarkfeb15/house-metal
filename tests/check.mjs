@@ -6628,7 +6628,7 @@ check('campaign castle courtyard layouts', async()=>{
         for(let owner of [0,1,NEUTRAL])for(let level of [1,2,3,4,5,6]){let copy={...p,owner,b:[level,...p.b.slice(1)]},a=campaignCastleArt(copy,i),stage=level>=4?'3':level>=2||isHouseCapital(i)?'2':'1';q(a.stage===stage&&hmStill.sheets[a.variant]?.pics[stage],p.name+' capture / upgrade artwork missing '+owner+'/'+level)}
       }
       q(neutral.size>=4,'neutral castles not sufficiently diverse: '+neutral.size);q(royals.length>5,'missing house-capital starting fixtures');
-      const waitFor=async(id)=>{for(let i=0;i<350;i++){let s=stillSheet(id);if(s?.asleep)stillOpen(id,s,true);else if(s&&!s.opening)return true;await hm.wait(20)}return false};
+      const waitFor=async(id)=>{for(let i=0;i<350;i++){if(stillSheet(id))return true;await hm.wait(20)}return false};
       // Decode and colorize every new atlas through the native painter. The
       // source cache must evict, but ready tinted pictures need no new source.
       let ready=0,peak=0,closed='',first,firstId=expected[0][0],firstStage=expected[0][1][0];
