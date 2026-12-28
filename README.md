@@ -13,7 +13,7 @@ The 60 named lords look the same at every zoom. From 350% up they are live 3D mo
 
 The crown button carries a count of what waits for a decision: an open war council, a noble without a seat, points to spend, a promotion, a captive, a free research slot. The royal menu lists them at the top, and each line opens the right page (`assets/campaign-ui/royal-actions.js`; it reads the campaign and never changes it). A settlement's tab stays where the player put it: Master Orrin's tips and lessons point at another tab instead of switching to it. ChatGPT's PR 218, and a fix of Claude's.
 
-A dock can be built at any settlement with a sea lane: 250 gold, one season, no building slot. A crossing between two places of the same house then takes 1 movement instead of 2, or half a movement with a dock on both shores; enemy shores, blockades and every other rule of the sea stay as they were. Rival houses don't build docks yet, but use the ones they take (`assets/campaign3d/docks.js`). ChatGPT's PR 217.
+A dock can be built at any settlement with a sea lane: 250 gold, one season, no building slot. A crossing between two places of the same house then takes 1 movement instead of 2, or half a movement with a dock on both shores; enemy shores, blockades and every other rule of the sea stay as they were. Rival houses don't build docks yet, but use the ones they take (`assets/campaign3d/docks.js`). ChatGPT's PR 217. Since v0.137.0 the dock is drawn as a small harbor: whole planks on piles that stop at the water, a crane at the far end, a harbor house in the owner's colors and a moored ship, about half as large again up close. The ship lies on the side of the jetty with open water (`hmDockBerth`). ChatGPT's PR 219, with changes by Claude.
 
 ### Campaign castle courtyards (PR 190, v0.125.2)
 Every campaign castle uses original, province-seeded decorative courtyard architecture: level-one territorial castles have alternate 3–6-building arrangements, starting seats have house-specific compounds, and levels 2–3 and 4+ have distinct upgraded layouts. A few variants include small decorative towers. Original wall progression, scale, location, collision reservation, ownership color, gameplay and tactical keep art stay unchanged; captured or upgraded castles choose the correct current owner and stage without a new save field. New atlases are tightly packed and loaded through a bounded campaign-only source cache.
@@ -49,7 +49,7 @@ Season planning reuses exact calculations only while their campaign inputs are u
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
 
-### The Gate of the mountain at Bluecross (v0.137.0)
+### The Gate of the mountain at Bluecross (v0.138.0)
 
 A castle carved into its cliff: a glowing gate between two stone guardians, wards above it and the keep on the summit. Castle level 1 has the gate and a first ward, level 2 adds the guardians, both wings and a keep, and level 4 the high keep with its spire. It has winter pictures, roofs and banners in the owner's color, and answers taps up to the spire. The four halls stand beside it on flat ground. `HM_CRAG` in `landscape.js` holds one line for each such castle. The pictures are modelled and lit in Blender: `tools/campaign-art/cliff_kit.py` (the pieces), `cliff_castle.py` (the designs), `cliff_pack.py` and `cliff_all.sh`. `MOUNTAIN_CASTLES.md` is the plan for the others.
 

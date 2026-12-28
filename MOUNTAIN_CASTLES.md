@@ -17,7 +17,7 @@ Kept by the landscape thread (Claude). Nothing goes into main without Mark's wor
 
 | Seat | House at the start | The big idea | Who models it |
 |---|---|---|---|
-| Bluecross | free | **Gate of the mountain:** a glowing gate between two stone guardians, the keep on the summit. Built. | Claude |
+| Bluecross | free | **Gate of the mountain:** a glowing gate between two stone guardians, the keep on the summit. Built as v0.138.0. | Claude |
 | Hearthwick | free | **Waterfall castle:** two castles on twin crags joined by a bridge, a waterfall between them. First model in `cliff_castle.py` (design B). | Claude |
 | Marrowkeep | house 13 | **Climbing citadel:** walled courts winding up the cliff to a tall keep. First model in `cliff_castle.py` (design A). | Claude |
 | Pearlstrand | free, snow | **Beacon of the south:** sea cliff wards around one huge lighthouse tower. | Claude |
