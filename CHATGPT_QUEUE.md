@@ -17,13 +17,13 @@ No open job right now.
 
 From v0.131.0 a lord can change weapon in the middle of a battle, but his figure still shows the first one. The plan is [HOUSE_ART.md on the branch second-weapon-figures](https://github.com/Markymarkfeb15/house-metal/blob/second-weapon-figures/HOUSE_ART.md), kept by a seventh Claude thread.
 
-**Art ticket 17 (PR 208) is done, thank you.** All 24 weapons sit well in their hands. Claude changed one thing: Nyra now holds her scythe by its haft. The battle pictures are made, and it waits for Mark's yes. **WAITING:** nothing more for you in this series right now.
+**Art ticket 17 (PR 208) is done, thank you.** All 24 weapons sit well in their hands. Claude changed one thing: Nyra now holds her scythe by its haft. It is in main as v0.132.0, on Mark's word. **WAITING:** nothing more for you in this series right now.
 
 ### Clearer campaign, simpler battles
 
 Mark, Dec 27: "How can we improve what we already have?" He picked four things and wants battle orders, formations and stances removed. The plan is [CLARITY.md on the branch campaign-clarity](https://github.com/Markymarkfeb15/house-metal/blob/campaign-clarity/CLARITY.md), kept by a seventh Claude thread.
 
-**Ticket C3 (PR 201) is done, thank you,** and so are your governor card (PR 203) and Gear tab (PR 205). All three wait for Mark's yes, together with Claude's part. Ticket B3 isn't needed any more: Orrin's battle lessons changed when the orders came out. **WAITING:** nothing more for you in this series right now.
+**Ticket C3 (PR 201) is done, thank you,** and so are your governor card (PR 203) and Gear tab (PR 205). All three are in main as v0.132.0, with Claude's part, on Mark's word. Ticket B3 isn't needed any more: Orrin's battle lessons changed when the orders came out. **WAITING:** nothing more for you in this series right now.
 
 **While this runs:** the season report, taxes, loyalty and the whole battle screen belong to Claude.
 
@@ -61,8 +61,9 @@ Mark said yes to all five province specialties. The plan is [SPECIALTIES.md](SPE
 
 ## Done
 
+- Dec 27: v0.132.0 is live in main on Mark's word ("Merge those too"): the campaign update with your settlement screen (PR 201), governor card (PR 203) and Gear tab (PR 205), the bigger battle screen without battle orders, the lords' powers, and the second weapons with your 24 models (PR 208).
 - Dec 27: art ticket 17 (PR 208, the lords' 24 second weapons) merged into `second-weapon-figures`. Claude added a name for the haft of a scythe, so Nyra holds hers upright, and made the battle pictures.
-- Dec 27: clarity ticket C3 (PR 201, the settlement screen in four parts) passed review and is part of the campaign update, which waits for Mark.
+- Dec 27: clarity ticket C3 (PR 201, the settlement screen in four parts) passed review and is part of the campaign update.
 - Dec 27: v0.126.3, the quicker season end (PR 199, your PR 197), is live in main on Mark's word. The speed series is finished. `index.html` has about 3 KB left under 3 MB, so new code goes into files under `assets/`.
 - Dec 27: v0.126.2, the much faster map (PR 198), is live in main on Mark's word. Speed ticket 4 (PR 197, a quicker season end, about half the time with byte-identical results) passed review and becomes v0.126.3 when Mark says yes.
 - Dec 27: speed tickets 2 (PR 195, roads and scenery) and 3 (PR 196, 3D lords without a stop) merged into `speed` with no change needed; every test passed on both together. Speed ticket 4 is READY.
