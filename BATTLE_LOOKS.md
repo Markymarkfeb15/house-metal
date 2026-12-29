@@ -29,7 +29,7 @@ The look stays Mark's words from the start: "I want it to look like how AOE figh
 | L7 | Putting L3 and L5 into the sieges | Claude (built) | Nothing |
 | L8 | Sun and moonlight | Claude (built) | Nothing |
 | L9 | Hills, grass, trampled ground and what a fight leaves | Claude (built) | Nothing |
-| L10 | The new moves in battle: baking the pictures, choosing between them | Claude | L4 (done), and the crash fix: half as many pictures again for each figure need the memory first |
+| L10 | The new moves in battle: baking the pictures, choosing between them | Claude (built) | Nothing |
 
 ## Rules for every ticket
 

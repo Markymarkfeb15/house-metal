@@ -9070,6 +9070,28 @@ check('battle looks: marks of battle', async () => {
     await saveShot(page,'battle-looks-marks.png',problems);expect(!problems.length,problems.join(' | '));expect(!r.bad.length,[...new Set(r.bad)].join(' | '));return JSON.stringify(r.k);
   }finally{await ctx.close()}
 });
+// Goal 7 (BATTLE_LOOKS.md, L10): a second swing, a second fall and a block, on small sheets that come in while a battle lasts.
+check('battle looks: second swings and falls', async () => {
+  const dir=path.join(root,'assets/battle3d'),box={},off=[],say=(ok,m)=>{if(!ok&&off.length<12)off.push(m)};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);const idx=box.hmBattle3d,list=idx.second?.sheets||[],h=createHash('sha1');let bytes=0;
+  say(JSON.stringify(fs.readdirSync(path.join(dir,'second')).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort())===JSON.stringify(list),'index.js does not list exactly the second sheets on disk; run SECOND=1 tools/battle-art/bake.mjs');
+  for(const id of idx.sheets)if(!/^captive|^brigand-rider|^special-(crimson|sun)/.test(id))say(list.includes(id),id+' has no second moves; run SECOND=1 MISSING=1 tools/battle-art/bake.mjs');
+  for(const id of list){const at=x=>path.join(dir,'second',id+x),j=JSON.parse(fs.readFileSync(at('.json'))),im=fs.readFileSync(at('.webp')),base=JSON.parse(fs.readFileSync(path.join(dir,'sheets',id+'.json')));for(const x of ['-house','-heads','-heads-house'])if(fs.existsSync(at(x+'.webp'))){const b=fs.readFileSync(at(x+'.webp'));h.update(b);bytes+=b.length}h.update(im).update(fs.readFileSync(at('.json')));bytes+=im.length;
+    say(j.ppm===base.ppm&&j.tall===base.tall&&!!j.heads===!!base.heads&&fs.existsSync(at('-house.webp'))===fs.existsSync(path.join(dir,'sheets',id+'-house.webp')),id+' does not match its ordinary sheet');say(j.moves.fall2?.[1]===5&&(!j.moves.attack2||j.moves.attack2[1]===6)&&(id.includes('cavalry')||j.moves.block?.[1]===1),id+' lacks a second move');say(j.dirs===5&&j.frames.length===5*Object.values(j.moves).reduce((n,m)=>n+m[1],0),id+' lacks pictures')}
+  say(h.digest('hex').slice(0,8)===idx.second?.v,'the second sheets have an old version mark; run tools/battle-art/bake.mjs');expect(!off.length,off.join(' | '));
+  const {ctx,page,problems}=await openGame();
+  try{
+    await crowdedBattle(page);
+    const r=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok&&bad.length<9)bad.push(m)},t=S.tactical,w=t.rt,M=hmMoves,cap=M.rules.cap;w.paused=true;rtDrawFrame(t,1);for(let i=0;i<120&&!(M.store.size>=4&&[...M.store.values()].every(s=>s.ready));i++){M.load();await hm.wait(80)}
+      q(M.store.size>=4,'only '+M.store.size+' second sheets came in');q([...M.store.values()].every(s=>!s.failed),'a second sheet is missing');
+      const seen={},blow=new Map(),fell=new Map();const step=()=>{for(const u of w.units){if(u.kind==='engine')continue;const sheet=rt3dFor(t,u);if(!sheet)continue;const [move,n]=rt3dPose(w,u,w.tick,0),a=M.at(t,u,sheet,w.tick,move,n),k=a?a.move:move;seen[k]=(seen[k]||0)+1;if(a)q(a.n<a.sheet.j.moves[a.move][1],'a picture past the end of '+a.move);
+          if(move==='fall'&&n>0&&u.state==='dead'&&M.store.get(sheet.id)?.ready){const was=fell.get(u);if(was&&was!==k)q(false,'a fallen fighter changed his fall');fell.set(u,k)}
+          const since=u.lastAct!=null?w.tick-u.lastAct:99,on=since>=0&&since<RT_ANIM.follow+1;if(on&&k!=='block'&&move==='attack'&&M.store.get(sheet.id)?.ready){const key=u.id+'|'+u.lastAct,was=blow.get(key);if(was&&was!==k)q(false,'a blow changed halfway');blow.set(key,k)}}};
+      w.paused=false;let most=0;for(let i=0;i<420&&rtOutcome(w)==null;i++){rtStep(w,t);step();if(i%6===0){const was=i%60===0?JSON.stringify(w):null;rtDrawFrame(t,1);if(was)q(was===JSON.stringify(w),'drawing the moves changed the battle')}if(i%30===0){M.load();await hm.wait(5);most=Math.max(most,M.held())}}w.paused=true;
+      {const u={id:'p',parryAt:w.tick,lastAct:null};q(M.pick(w,u,w.tick,'attack',1)?.[0]==='block'&&M.pick(w,{...u,parryAt:w.tick-9},w.tick,'attack',1)?.[0]!=='block','a parry shows no block')}q(seen.attack2>20&&seen.attack>20,'swings are not mixed: '+JSON.stringify(seen));q(seen.fall2>5&&seen.fall>5,'falls are not mixed: '+JSON.stringify(seen));q(most<=cap+1e6,'the second sheets took '+Math.round(most/1e6)+' MB');q(M.held()+hmFigures.total(rt3dSheets)<=hmFigures.rules.base+M.rules.guess,'the battle holds more than its share');
+      S.tactical=null;closeDialog('tactical');for(let i=0;i<20&&M.store.size;i++){M.load();await hm.wait(60)}q(M.store.size===0,'the second sheets stay after the battle');return {bad,seen,most:Math.round(most/1e6)}});
+    expect(!problems.length,problems.join(' | '));expect(!r.bad.length,r.bad.join(' | '));return `${list.length} sheets, ${(bytes/1048576).toFixed(1)} MB; ${r.seen.attack2} of ${r.seen.attack+r.seen.attack2} swings and ${r.seen.fall2} of ${r.seen.fall+r.seen.fall2} falls are the other one, ${r.seen.block||0} blocks, ${r.most} MB held`;
+  }finally{await ctx.close()}
+});
 // Compare the sharper waterfront against the untouched v0.136 painter in the actual game.
 // Both views retain the same completed docks, roads, weather, camera, map and house ownership.
 check('sharper dock art',async()=>{

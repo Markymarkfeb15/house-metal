@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js';
-import {battleRig,robe,showGear,showLook,showVet,takeArms} from './moves.js';
+import {SECOND,battleRig,robe,showGear,showLook,showVet,takeArms} from './moves.js';
 import {applyTownSmallLayout} from './town-layouts.mjs';
 
 export let PPM=52;export const ALL_DIRS=[0,45,90,135,180],CHEER_DIRS=[0,40],WALK=8,ATTACK=[.18,.34,.5,.62,.78,.92],FALL=[0,.22,.45,.68,.84,1],SS=2.5;
@@ -44,7 +44,11 @@ export async function bake(fig){if(!renderer)setup();PPM=fig.ppm||52;let DIRS=fi
  let clip=n=>{let c=gltf.animations.find(a=>a.name===n);if(!c)throw Error(fig.id+' has no '+n+' clip');return c},mixer=new THREE.AnimationMixer(o),play=(n,t)=>{mixer.stopAllAction();mixer.clipAction(clip(n)).play();mixer.setTime(t)};
  let own=fig.style==='own',shots=[],still=()=>play('Idle',.02*clip('Idle').duration);still();o.updateMatrixWorld(true);o.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=true;m.frustumCulled=false}});let headBone=null;o.traverse(b=>{if(b.isBone&&b.name==='Head')headBone=b});let headTop=(headBone?headBone.getWorldPosition(new THREE.Vector3()).y-lowest(o):1.6)+.34;room(fig.room||(headTop>2.35||own?7.2:5.2));let rig=own?null:battleRig(o,{style:fig.style,two:fig.style==='chop'}),arms=!fig.id.startsWith('lord-'),hand=()=>{mixer.stopAllAction();rig.rest()};
  // The victory scene needs only a few pictures of him: standing with his weapon lifted, seen from the front and a little from the side.
- if(fig.cheer)for(let k of [0,.35,.7,1])shots.push(['cheer',own?()=>play('Idle',clip('Idle').duration*k*.96):()=>{hand();rig.pose('cheer',k)}]);else{
+ if(fig.cheer)for(let k of [0,.35,.7,1])shots.push(['cheer',own?()=>play('Idle',clip('Idle').duration*k*.96):()=>{hand();rig.pose('cheer',k)}]);
+ // The other moves (BATTLE_LOOKS.md, L10): a second swing where the style has one, one of the two other falls, and the block.
+ else if(fig.second){let mv=SECOND[fig.style],falls=fig.falls;if(own?gltf.animations.some(a=>a.name==='Attack2'):mv)for(let t of ATTACK)shots.push(['attack2',own?()=>play('Attack2',clip('Attack2').duration*Math.min(.99,t)):()=>{hand();rig.pose(mv,t)}]);
+  if(!own||gltf.animations.some(a=>a.name==='Death2'))for(let t of FALL.slice(1))shots.push(['fall2',own?()=>play('Death2',clip('Death2').duration*Math.min(.995,.1+t*.9)):()=>{hand();rig.pose(falls,t)}]);
+  if(!own)shots.push(['block',()=>{hand();rig.pose('block',1)}]);if(!shots.length){scene.remove(turn);dispose(o);return null}}else{
  for(let k=0;k<2;k++)shots.push(['idle',()=>{play('Idle',clip('Idle').duration*(k?.52:.02));rig?.carry(k*.25,arms)}]);
  for(let k=0;k<WALK;k++)shots.push(['walk',()=>{play('Walk',clip('Walk').duration*(k+.01)/WALK);rig?.carry(k/WALK,arms)}]);
  if(!fig.walker){if(fig.style==='captive'){for(let k=0;k<2;k++)shots[k]=['idle',()=>{hand();rig.pose('kneel',k?.94:1)}];for(let t of [.05,.45,.8])shots.push(['fall',()=>{hand();rig.pose('kneel',t)}])}
