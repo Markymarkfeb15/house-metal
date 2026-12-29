@@ -11,7 +11,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-One series has an open job: **a castle of its own for each house**. H1 (PR 234) is accepted, with three small touches; those and H2 are READY, in that order. H3 to H5 follow one by one. Thank you for the four mountain castles.
+Two series have open jobs. First, **a castle of its own for each house**. H1 (PR 234) is accepted, with three small touches; those and H2 are READY, in that order. H3 to H5 follow one by one. Thank you for the four mountain castles. Then the new one, **scene screens**: S1 (the courts of the rival rulers) and after it S3 (the grand tournament).
 
 The three legendary figures (tickets F1 and F2) are done, thank you. **WAITING:** nothing more for you there right now.
 
@@ -88,6 +88,20 @@ For every job: read "The rules", "How each house builds", "The 46", "The climb: 
 Claude opens the next ticket as soon as the one before it is looked over. Of the castles, do only the small touches to H1 and then H2 now.
 
 **While this runs:** the map itself, `landscape.js`, `map-memory.js` and the 23 regular castles that already have their own look belong to Claude.
+
+### READY: scene screens, tickets S1 to S3
+
+Mark saw five concept pictures on Dec 29 and said "PERFECT!!! All of these are AMAZING". Five plain screens get a place of their own that you can visit. Claude builds the throne room, meeting the houses and the crowning. **Yours are the courts of the rival rulers and the grand tournament.** Do them after the castle jobs that are READY above.
+
+Read [SCENE_SCREENS.md on the branch throne-room](https://github.com/Markymarkfeb15/house-metal/blob/throne-room/SCENE_SCREENS.md) from top to bottom first: the rules, each job, its concept picture and the script behind it. The working example is `assets/scenes/throne-room.js` on the same branch, and the drawing kit is `tools/scene-art/`.
+
+**The menus stay.** After the first throne room pictures Mark said: "I also still want the council menu". So nothing you build replaces a screen. It opens from one new button on it.
+
+- **S1. READY: the courts, with Frost, Wolf and Crown.** Branch `rival-courts-s1` from `throne-room`, pull request into `throne-room`.
+- **S2. WAITING for S1: Crimson, Raven, Thorn, Sun, Dragon and Moon.**
+- **S3. READY after S1 is sent: the grand tournament.** Branch `grand-tournament-s3` from `throne-room`, pull request into `throne-room`.
+
+Never into main: each screen goes in only when Mark has seen it and says so.
 
 ### The three legendary figures, tickets F1 and F2
 
