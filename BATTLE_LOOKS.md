@@ -2,7 +2,7 @@
 
 > **ChatGPT: before any work, open [CHATGPT_QUEUE.md](CHATGPT_QUEUE.md) on main. Do only the jobs it marks READY.**
 
-> Written by Claude (project manager), 28 Dec 2026. Mark that day: "Let's also make goals to improve visuals of the tactical battles." Shown seven goals with pictures, Mark said: "Let's start working on the battle goals". All seven are built, in this order. Main waits for Mark's own yes.
+> Written by Claude (project manager), 28 Dec 2026. Mark that day: "Let's also make goals to improve visuals of the tactical battles." Shown seven goals with pictures, Mark said: "Let's start working on the battle goals". All seven are built and in main as v0.142.0, on Mark's word of the same day: "No crash, merge all".
 
 ## The seven goals
 
