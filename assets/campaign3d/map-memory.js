@@ -1,7 +1,7 @@
 // House Metal: how much memory the pictures may take. An iPhone closes a page that holds too much, without a word
 // (v0.137.0, Dec 28: "A problem repeatedly occurred" while zooming in and out). Read by the page and by the map's painter.
 // Bytes of painted pictures each keeper may hold. What is not on the screen goes first.
-const HM_MEMORY={stills:26e6,towns:26e6,models:18e6,relief:24e6,rocks:24e6,trees:16e6,sheets:24e6,sheetRest:6000,figures:18e6,figureRest:8000,lordRest:9000};
+const HM_MEMORY={stills:26e6,towns:26e6,models:18e6,relief:24e6,rocks:24e6,trees:12e6,treesAtWork:26e6,sheets:24e6,sheetRest:6000,figures:18e6,figureRest:8000,lordRest:9000};
 // A canvas nobody shows any more is emptied at once. Safari counts it until it is swept up, and it sweeps late.
 function hmEmpty(cv){if(cv&&typeof cv.getContext==='function')try{cv.width=cv.height=0}catch(e){}return null}
 // A decoded picture file is given back the same way.
@@ -21,6 +21,6 @@ function hmFigureRest(){let now=performance.now(),battle=!!S?.tactical;if(battle
  for(let [k,s] of kept){if(held<=HM_MEMORY.figures)break;if(now-(s.used||0)<HM_MEMORY.figureRest)continue;held-=hmBytes(s.im)+hmBytes(s.hd);hmFigureDrop(rt3dSheets,k,s)}}
 function hmFigureDrop(store,k,s){if(!s.ready&&!s.failed)return;store.delete(k);hmEmpty(s.im);hmEmpty(s.hd);s.im=s.hd=null;s.ready=false}
 // The stamps of towns, harbors and castles are painted again after a battle.
-function hmStampsRest(){for(let m of [campaignModels,castleModels]){for(let v of m.values())hmEmpty(v);m.clear();m.bytes=0}}
+function hmStampsRest(){for(let m of [campaignModels,castleModels,treeModels]){for(let v of m.values())hmEmpty(v);m.clear();m.bytes=0}}
 // The page looks round every few seconds; the painter does so after each picture.
 if(typeof document!=='undefined'&&typeof importScripts==='undefined')setInterval(()=>{if(typeof S==='undefined'||!S||S.tactical)return;hmSheetRest();hmFigureRest()},2500);
