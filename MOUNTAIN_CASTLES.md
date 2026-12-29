@@ -10,7 +10,7 @@ Kept by the landscape thread (Claude). Nothing goes into main without Mark's wor
 - One big idea you can name from far away (a glowing gate, a waterfall, a black wall across a pass). It has to read on an iPhone at 300% zoom.
 - Pale warm stone, tall towers with flared roofs, lit windows, real light from the upper left, no rock of its own.
 - Roofs, banners and shields carry the owner's color. Snow never does.
-- Three stages: castle level 1, levels 2 and 3, level 4 and up. Mark, Dec 29: "I need the lower level castles to look a lot less working their way up to those grand castles." So stage 1 is small and plain (at most a third of stage 3's height, at most two towers), stage 2 a solid castle still short of grand, and only stage 3 is grand. The four castles built before that message start grander than this.
+- Three stages: castle level 1, levels 2 and 3, level 4 and up. Mark, Dec 29: "I need the lower level castles to look a lot less working their way up to those grand castles." So stage 1 is small and plain (at most a third of stage 3's height, at most two towers), stage 2 a solid castle still short of grand, and only stage 3 is grand. Bluecross, Hearthwick, Marrowkeep and Pearlstrand have six looks since v0.144.0, one for each castle level: 4, 5 and 6 are their old stages 1, 2 and 3.
 - Memory: keep to `HM_MEMORY` in `assets/campaign3d/map-memory.js`. An open picture costs width x height x 4 bytes.
 - No modelled trees: every tree on the map is one of ChatGPT's (`reliefTree`), Mark, Dec 28.
 - Nothing copied from a known film, game or real castle.
