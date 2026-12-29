@@ -11,7 +11,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-One series has an open job: **a castle of its own for each house**. Ticket H1 came in fast (PR 234) and has a round of changes that is READY; H2 to H5 follow one by one. Thank you for the four mountain castles.
+One series has an open job: **a castle of its own for each house**. H1 (PR 234) is accepted, with three small touches; those and H2 are READY, in that order. H3 to H5 follow one by one. Thank you for the four mountain castles.
 
 A second, separate job is READY too: **the three legendary figures, ticket F1** (below the castle tickets). The two share no files, so do them in either order, each in its own pull request.
 
@@ -44,16 +44,15 @@ For every job: read "The rules", "How each house builds", "The 46", "The climb: 
 - Run `ONLY='house castles: every one an original,house castles: on the map,memory: zooming in and out keeps to its budget' node tests/check.mjs`; all three must pass.
 - Put two contact sheets in the pull request, at one scale: each castle at levels 1 to 6 side by side in its house's color, in summer and in snow; and one picture of each on the map at level 1, 3 and 6. Then comment on pull request 59 that the job is ready.
 
-**H1, changes. READY: Crimson and Raven (4 castles).** Same branch `house-castles-h1`, same pull request 234. Merge `castle-six-levels` into it first. Claude's review: the climb is right at every level, the files are clean, and all tests pass here too. What is missing is the one bold thing; right now three of the four are towers in an empty court.
+**H1 is accepted: Crimson and Raven (4 castles), pull request 234. Thank you, this is what the bar means.** The tournament ground, the lance and shield, the nest and the two ravens can each be named from far away. Mark sees them before they go into the game.
 
-- **Bluedale, the best of the four:** keep the two leaning keeps and the stack of bridges. Make them two ravens face to face: each keep's gable ends in a big dark hooked beak pointing at the other, with one lit round window as the eye. The beaks and eyes are there from level 2; the one house of level 1 has them too.
-- **Redcliff, a castle that is a tournament ground:** the ring is one tiny tent now, and the court is empty. Fill the whole court with a sand ring and its long striped rail, stands of benches under striped awnings (`cloth`) down both sides, a row of tents, lances in racks. Lower the front wall so you look into it. The galleries between the towers are grandstands with pennants. Level 1 already has a short rail, a tent and one small stand.
-- **Ashenfield, a giant's lance and shield (now the plainest, a lighthouse on a plate):** the round roof becomes a shield: a low dome with ribs, a broad gold rim and a gold boss where the tower comes through. The tower becomes the lance: no hat, one long taper from the shield to a gold point, a flared hand guard at its foot and a spiral stripe in `cloth` all the way up. Level 1 is a round hut with the shield roof and a short lance.
-- **Willowbank, a giant raven's nest:** the ravens are good, but there is no nest. Take the roof off the middle tower and put a huge nest of woven beams on it, a third as wide as the castle, ragged at the rim, with lamplight from inside, and ravens on the rim and round it. Turn the gables inward so they look up at it, and make them black at the edges. Level 1 has a small nest on a post beside the house.
-- **For all four:** a real gatehouse from level 4 (a plain arch in a flat wall is for level 3), and something in every yard. Level 6 must have more to see than level 5, not only more height.
-- **New pictures:** draw them as before. If your Blender has no denoiser, say so again; Claude can redraw the final pictures.
+**H1, small touches. READY.** Same branch `house-castles-h1`, same pull request:
 
-**H2. WAITING for H1: Thorn and Sun (4 castles).**
+- **Bluedale:** the beaks read as dark lumps at levels 5 and 6. Make each one clean and pointed: a smooth hook that narrows to a tip, clear air between the two tips, the eye on the side of the roof.
+- **Ashenfield:** the spiral stripe on the lance is a thin thread. Make it a broad band, about a third of the height of each turn.
+- **Willowbank:** the tower under the nest is a bare block at level 6. Give it narrow lit windows, buttresses that flare out to carry the nest, and perches with ravens.
+
+**H2. READY, after the small touches: Thorn and Sun (4 castles).** Branch `house-castles-h2` from `house-castles-h1`, pull request into `house-castles-h1`, so the list of pictures holds both. The rest as for H1.
 
 - **Oldmill** (House Thorn): the mill that is a castle. A timber hall on stilts over its own millrace, with a waterwheel as tall as the hall turning at its side.
 - **Briar Glen** (House Thorn): one giant hollow log, as wide as a keep, stands on end. A ramp of galleries winds round it from the gate to the top, with lamps in its knot holes. It is a building of cut timber, not a tree.
@@ -84,7 +83,7 @@ For every job: read "The rules", "How each house builds", "The 46", "The climb: 
 - **Winterbarrow** (House Char): a furnace as big as a keep, shaped like a bell and glowing through its slits, in a black round ward whose moat is melted iron.
 - **Saltfang** (House Vein): a castle upside down. Terraces with houses in their walls go down into an open mine, blue crystal shining at the bottom, copper cranes leaning over the rim. No wheel: that is Coldwater's.
 
-Claude opens the next ticket as soon as the one before it is looked over. Of the castles, do only the changes to H1 now.
+Claude opens the next ticket as soon as the one before it is looked over. Of the castles, do only the small touches to H1 and then H2 now.
 
 **While this runs:** the map itself, `landscape.js`, `map-memory.js` and the 23 regular castles that already have their own look belong to Claude.
 
