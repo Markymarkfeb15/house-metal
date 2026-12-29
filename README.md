@@ -49,6 +49,10 @@ Season planning reuses exact calculations only while their campaign inputs are u
 Since the campaign world grew, names and armies were blurry between about 280% and 450%. The sharp close layer now starts by the size of the land on screen instead of the zoom number: names, armies and castles from about 265%, the land itself from about 320%.
 
 
+### The race for the crown (v0.139.0)
+
+"Claim to the crown" in the royal menu opens the standings: who leads, the player's own house with what it still needs, and all fifteen houses ranked by the provinces they hold, with ties, claims and crownings. It shows the real rules (`crownStatus`, `crownNeed`) and changes nothing (`assets/campaign-ui/crown-standings.js`). ChatGPT's PR 220, laid out again by Claude.
+
 ### A budget for the map's pictures (v0.138.1)
 An iPhone closes a page that holds too much memory, and zooming in and out reached that. `assets/campaign3d/map-memory.js` now says how many bytes each keeper of painted pictures may hold (`HM_MEMORY`), on the page and in the map's painter. Rules for new art:
 - A canvas that is no longer shown is emptied at once with `hmEmpty` (width and height 0). Safari counts it until it sweeps, and it sweeps late.
@@ -58,7 +62,7 @@ An iPhone closes a page that holds too much memory, and zooming in and out reach
 
 The check `memory: zooming in and out keeps to its budget` counts every canvas and picture through six rounds of zooming at an iPhone's sharpness: about 300 MB now, 678 MB in v0.138.0. Saves, prices and rules are unchanged.
 
-### ChatGPT's trees on the natural land
+### ChatGPT's trees on the natural land (v0.140.0)
 
 Mark, Dec 28: "I want every tree in the map to back to our trees chat designed." Every tree on the map is drawn by `reliefTree` again (oak, pine, maple, cedar and the others of PR 188), with the kinds, sizes, groves and spots the map had up to v0.134.0 (`woodlandTrees`, `scatterTreeArt`). On the natural land `hmWoods` only lifts them onto the slopes and leaves out those a crest hides. The Blender castles have no modelled trees. Tree pictures have a store of their own (`treeModels`) with a budget in `HM_MEMORY`.
 

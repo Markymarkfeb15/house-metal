@@ -9037,6 +9037,71 @@ check('sharper dock art',async()=>{
  return summaries.join('; ')
 });
 
+// Crown standings: actual Royal menu tap on both phone widths, owner-slot remapping,
+// honest land ties and current claim state, and no use of the decision / victory machinery.
+check('royal council crown standings', async()=>{
+ const tested=[];
+ for(const [width,height,chosen] of [[430,873,0],[390,664,10]]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile:{width,height},classic:false});
+  try{
+   const crown=page.locator('#realmMenu'),claim=page.locator('#drawerExtra .royalFeature').filter({hasText:'Claim to the crown'}),screen=page.locator('.royalCrownStandings');
+   async function tap(loc){
+    await loc.scrollIntoViewIfNeeded();
+    await loc.evaluate(e=>{if(e.id!=='realmMenu')e.scrollIntoView({block:'center',inline:'nearest'})});await page.waitForTimeout(120);
+    const r=await loc.evaluate(e=>{let b=e.getBoundingClientRect();return {w:b.width,h:b.height,hit:e.contains(document.elementFromPoint(b.left+b.width/2,b.top+b.height/2))}});
+    expect(r.w>=44&&r.h>=44&&r.hit,'crown action not a reachable 44px target '+JSON.stringify(r));await loc.tap();
+   }
+   const shot=n=>saveShot(page,'crown-standings-'+width+'-'+n+'.png',problems);
+   await page.evaluate(async h=>{await hm.newCampaign(h);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());render()},chosen);
+   await tap(crown);
+   const before=await page.evaluate(()=>JSON.stringify({S,save:localStorage.getItem(campaignSlot(S.playerHouse))}));
+   await tap(claim);expect(await screen.isVisible(),'claim tile did not open standings');
+   expect(await page.evaluate(()=>JSON.stringify({S,save:localStorage.getItem(campaignSlot(S.playerHouse))}))===before,'opening standings changed campaign or save');
+   const real=await page.evaluate(()=>{
+    const count=Array(NEUTRAL).fill(0);for(let p of S.p)if(p.owner!==NEUTRAL)count[p.owner]++;
+    const actual=[...document.querySelectorAll('.crownRaceRow')].map(e=>({h:+e.dataset.crownHouse,held:+e.dataset.held,rank:+e.dataset.rank}));
+    const correct=actual.length===NEUTRAL&&actual.every((e,i)=>e.held===count[e.h]&&e.rank===1+count.filter(n=>n>e.held).length&&(!i||actual[i-1].held>=e.held));
+    const d=document.querySelector('#campaignDrawer'),r=d.getBoundingClientRect(),own=document.querySelector('.crownRaceOwn').getBoundingClientRect();
+    return {correct,need:crownNeed(),total:S.p.length,house:houses[0],own:actual.find(e=>e.h===0),leader:Math.max(...count),doc:document.documentElement.scrollWidth,viewport:innerWidth,drawer:d.scrollWidth,client:d.clientWidth,ownVisible:own.bottom<=innerHeight&&own.top>=0,overflow:[...document.querySelectorAll('.royalCrownStandings *')].filter(e=>{let b=e.getBoundingClientRect();return b.width>0&&b.right>r.right+1}).length,unclaimed:S.p.filter(p=>p.owner===NEUTRAL).length}
+   });
+   expect(real.correct&&await page.locator('.crownRaceOwn').innerText().then(t=>t.includes('House '+real.house)),'real ranked ownership, ties or own-house mapping wrong '+JSON.stringify(real));
+   expect(await page.locator('.crownRaceRule').innerText().then(t=>t.includes(real.need+' of '+real.total)&&t.includes('two consecutive season ends')&&t.includes('Rival houses need only the provinces')),'actual victory rules not shown');
+   expect(real.doc<=real.viewport+1&&real.drawer<=real.client+1&&!real.overflow&&real.ownVisible,'mobile standings overflow or own position below fold '+JSON.stringify(real));
+   await shot('current');
+   await tap(page.locator('.royalCrownStandings .councilBack'));expect(await claim.isVisible()&&!(await screen.count()),'back to council failed');await tap(claim);
+   const tie=await page.evaluate(()=>{
+    let cap=playerCapital(),pool=S.p.map((_,i)=>i).filter(i=>i!==cap);
+    for(let p of S.p)p.owner=NEUTRAL;S.p[cap].owner=0;
+    for(let i of pool.slice(0,12))S.p[i].owner=1;for(let i of pool.slice(12,24))S.p[i].owner=2;for(let i of pool.slice(24,28))S.p[i].owner=0;
+    let raw=JSON.stringify(S);hmCrownStandings.refresh();const x=hmCrownStandings.snapshot();
+    return {unchanged:raw===JSON.stringify(S),leaders:x.leaders.map(e=>({h:e.h,rank:e.rank,held:e.held})),own:x.own,free:x.free}
+   });
+   expect(tie.unchanged&&tie.leaders.length===2&&tie.leaders.every(e=>e.rank===1&&e.held===12)&&tie.own.rank===3&&tie.own.held===5,'joint lead/competition ranking not exact '+JSON.stringify(tie));
+   expect(await page.locator('.crownRaceLead').innerText().then(t=>t.includes('Joint lead · 2 houses'))&&await page.locator('.crownRaceRow.leadRow').count()===2,'actual joint leader screen wrong');await shot('joint-lead');
+   // Active and at-risk claim labels are facts, not changes to season results.
+   const states=await page.evaluate(()=>{
+    const cap=playerCapital(),need=crownNeed(),pool=S.p.map((_,i)=>i).filter(i=>i!==cap),save=()=>{
+     let raw=JSON.stringify(S);hmCrownStandings.refresh();let x=hmCrownStandings.snapshot();
+     return {same:raw===JSON.stringify(S),leader:x.leaders[0]?.h,own:x.own.ready,outcome:document.querySelector('.crownRaceOutcome')?.innerText||'',ownText:document.querySelector('.crownRaceOwn')?.innerText||'',state:document.querySelector('[data-crown-house="1"] .crownRaceRowState')?.innerText||''}
+    };
+    S.rivalCrownClaim={h:1,turn:S.turn};let risk=save();
+    for(let i of pool.slice(0,need))S.p[i].owner=1;let active=save();
+    S.rivalCrownClaim=null;S.rivalCrowned={h:1,turn:S.turn,held:need};S.defeated=S.turn;let crowned=save();
+    delete S.rivalCrowned;delete S.defeated;S.crownClaim=S.turn;
+    for(let p of S.p)p.owner=NEUTRAL;for(let i of pool.slice(0,need))S.p[i].owner=0;S.p[cap].owner=NEUTRAL;let seatLost=save();
+    S.p[cap].owner=0;let ready=save();return {risk,active,crowned,seatLost,ready}
+   });
+   expect(Object.values(states).every(s=>s.same),'claim status display mutated campaign');
+   expect(states.risk.state==='Claim at risk'&&states.risk.outcome.includes('will lapse')&&states.active.state==='Claim active'&&states.active.leader===1,'rival claim status incorrect');
+   expect(states.crowned.outcome.includes('is crowned')&&states.crowned.outcome.includes('Your campaign was defeated'),'crowned outcome missing');
+   expect(!states.seatLost.own&&states.seatLost.ownText.includes('Reclaim')&&states.ready.own&&states.ready.ownText.includes('next season'),'own home-seat requirement or current claim status incorrect');
+   await shot('own-claim');
+   expect(!problems.length,problems.join(' | '));tested.push(width+'×'+height+' '+real.house+' '+real.total+' provinces, '+real.need+' required, honest rank/leader/claim states');
+  }finally{await ctx.close()}
+ }
+ return tested.join(' | ');
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
