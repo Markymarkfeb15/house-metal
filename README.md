@@ -57,6 +57,12 @@ Since the campaign world grew, names and armies were blurry between about 280% a
 
 "Claim to the crown" in the royal menu opens the standings: who leads, the player's own house with what it still needs, and all fifteen houses ranked by the provinces they hold, with ties, claims and crownings. It shows the real rules (`crownStatus`, `crownNeed`) and changes nothing (`assets/campaign-ui/crown-standings.js`). ChatGPT's PR 220, laid out again by Claude.
 
+### Promotions that explain themselves, and rival armies with a character (v0.144.0)
+
+Before a lord spends 350 G on a class, and before an officer is promoted, the card, its press-and-hold help and the question all show what it gives: every stat before and after, the extra troops, troop types and officers, and the class's own bonus (`assets/campaign-ui/class-promotions.js`, which only reads the real rules). The stat words follow the real-time battles: Speed quickens steps and blows. ChatGPT's PR 226, corrected by Claude.
+
+Rival houses recruit more of their own kind of troops (`rivalRecruitmentTraditions`, 80% house and 20% lord), and lean up to eight points toward a counter when an enemy army stands next door. Starting armies, costs and limits are as before. ChatGPT's PR 227.
+
 ### A castle waits for its picture (v0.143.1)
 When a castle was upgraded or captured while its picture file was closed to save memory, the older castle showed for about half a second. The map now keeps the last scene until every picture that was there before is back (`stillMissed` in `index.html`, `job.held` in `map-painter.js`). The check `memory: a castle that changes waits for its picture to open again` does this with all 23 castles that have a look of their own.
 
