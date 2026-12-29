@@ -1,7 +1,7 @@
 // House Metal: the battle screen (Mark, 27 Dec 2026: the field fills the phone, the view follows the fight, and what you need is in reach).
 // The field takes all the room between a thin bar at the top (time, both strengths, menu, Retreat) and your troops and buttons at the bottom.
 // The view keeps to the fighting by itself. A drag, a pinch or a tap on the small map gives it to you; Follow gives it back.
-{const F={near:14,pad:5,settle:1.1,again:.5,hold:1500,dead:.1,zoom:1.18,min:8.6};
+{const F={near:14,pad:5,settle:1.1,again:.5,hold:1500,dead:.1,zoom:1.18,min:12.4,wide:24,stay:.8};
  const field=()=>document.getElementById('rtField');
  // The part of the field that the clock, the small map and the banners leave free.
  const free=(t,cw,ch)=>({top:Math.min(ch*.22,rtMiniRect(t.rt).h*.55+10),bottom:26});
@@ -12,9 +12,9 @@
   if(!hot.size){for(const u of mine)hot.add(u);const cx=mine.reduce((a,u)=>a+u.x,0)/mine.length,cy=mine.reduce((a,u)=>a+u.y,0)/mine.length;for(const v of foes.sort((a,b)=>Math.hypot(a.x-cx,a.y-cy)-Math.hypot(b.x-cx,b.y-cy)).slice(0,3))hot.add(v)}
   return [...hot]};
  // The view that holds them. When they are too far apart to be seen well together, it goes where most of them are.
- const frame=(t,us,cw,ch)=>{const w=t.rt,st=rtCamState(t),{lo,hi}=rtZoomLimits(st),f=free(t,cw,ch),h=ch-f.top-f.bottom,least=Math.max(lo,Math.min(F.min,hi)),most=Math.max(least,Math.min(hi,cw/26));
+ const frame=(t,us,cw,ch)=>{const w=t.rt,st=rtCamState(t),{lo,hi}=rtZoomLimits(st),f=free(t,cw,ch),h=ch-f.top-f.bottom,least=Math.max(lo,Math.min(F.min,hi)),most=Math.max(least,Math.min(hi,cw/F.wide));
   let x0=Math.min(...us.map(u=>u.x))-F.pad,x1=Math.max(...us.map(u=>u.x))+F.pad,y0=Math.min(...us.map(u=>u.y))-F.pad,y1=Math.max(...us.map(u=>u.y))+F.pad,s=Math.min(cw/(x1-x0),h/((y1-y0)*RT_DRAW.depth+RT_DRAW.tree));
-  if(s<least){s=least;const hw=cw/s/2-F.pad*.5,hh=h/(s*RT_DRAW.depth)/2-F.pad*.5;let best=null,most=-1;for(const u of us){const n=us.filter(v=>Math.abs(v.x-u.x)<=hw&&Math.abs(v.y-u.y)<=hh),k=n.reduce((q,v)=>q+(rtStat(v.type,'range',v)?.35:1),0)+(n.some(v=>v.kind==='hero'&&v.side===0)?.5:0);if(k>most){most=k;best=n}}us=best;x0=Math.min(...us.map(u=>u.x));x1=Math.max(...us.map(u=>u.x));y0=Math.min(...us.map(u=>u.y));y1=Math.max(...us.map(u=>u.y))}
+  if(s<least){s=least;const hw=cw/s/2-F.pad*.5,hh=h/(s*RT_DRAW.depth)/2-F.pad*.5;let best=null,most=-1;for(const u of us){const n=us.filter(v=>Math.abs(v.x-u.x)<=hw&&Math.abs(v.y-u.y)<=hh),k=n.reduce((q,v)=>q+(rtStat(v.type,'range',v)?.35:1),0)+(n.some(v=>v.kind==='hero'&&v.side===0)?.5:0)+(Math.abs(u.x-st.cam.x)<=hw*.7&&Math.abs(u.y-st.cam.y)<=hh*.7?F.stay:0);if(k>most){most=k;best=n}}us=best;x0=Math.min(...us.map(u=>u.x));x1=Math.max(...us.map(u=>u.x));y0=Math.min(...us.map(u=>u.y));y1=Math.max(...us.map(u=>u.y))}
   s=Math.min(s,most);const mid=f.top+h/2;return {x:(x0+x1)/2,y:(y0+y1)/2-(mid-st.cam.cy)/(s*RT_DRAW.depth),s}};
  const quiet=t=>{const st=rtCamState(t);return performance.now()-(st.touchAt??-1e9)<F.hold||st.boxMode||st.box};
  globalThis.hmView={
