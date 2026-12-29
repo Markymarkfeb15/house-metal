@@ -94,15 +94,20 @@ There are 54 castle places. Eight are mountain castles (MOUNTAIN_CASTLES.md). Th
 
 Claude 23, ChatGPT 23. Claude also fits every castle to the map (streets, name, lords, taps, winter, far zoom) and tests the whole set.
 
-## The three sizes
+## The six levels
 
-The size follows the castle's level: 1, then 2 and 3, then 4 and up. A house's own seat starts at the second size.
+A castle goes from level 1 to 6 in the game, and every level shows. Mark, Dec 28, on three sizes: "I also want levels two and five. Maybe just take away something small to add for those and then isn't there a castle number 6?" So no new castles, only small steps:
 
-1. **First size:** the outer wall, one main building and a tower or two. It already shows the big idea.
-2. **Second size:** about three quarters of the final height, with the side towers and the statues.
-3. **Full size:** the castle as planned.
+1. **Level 1:** the outer wall, one main building and a tower or two. It already shows the big idea.
+2. **Level 2:** level 3 with one small part less.
+3. **Level 3:** about three quarters of the final height, with the side towers and the statues.
+4. **Level 4:** level 6 with two small parts less.
+5. **Level 5:** level 6 with one small part less.
+6. **Level 6:** the castle as planned, the grandest it gets.
 
-The outer wall and the gate stand in the same place in all three.
+The outer wall and the gate stand in the same place at every level, and nothing that stands at one level is missing at the next. The step from one level to the next must be plain to see on the map: a tower, a roof, a pair of statues, never only a window.
+
+**Being tried on six castles** (Metalhold, Redwater, Windmere, Southwatch, Breakwater, Gloamwatch). The other 17 of Claude's follow after Mark has seen those. The game still shows three sizes until then.
 
 ## Limits
 

@@ -1,11 +1,12 @@
 # Great castles for the campaign map, each house in a building style of its own (the plan is HOUSE_CASTLES.md).
-# Level 1 is castle level 1, level 2 is castle levels 2 and 3 (and every house's seat from the start), level 3 is castle level 4 and up.
-# python house_castles.py castle out-prefix [level 1..3] [snow 0|1] [ppu] [samples]  -> out.png and out-roof.png (the parts in the owner's color)
+# python house_castles.py castle out-prefix [level 1..6] [snow 0|1] [ppu] [samples]  -> out.png and out-roof.png (the parts in the owner's color)
 import sys,os;sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import bpy;bpy.ops.wm.read_factory_settings(use_empty=True)
 from house_kit import *
 import house_kit as H
-L=3
+# G is the castle's own level in the game, 1 to 6, and L the size it is built in: 1, then 2 (levels 2 and 3), then 3 (levels 4 to 6). Between two
+# levels of one size a small part is still missing, so every level shows (Mark, Dec 28: "take away something small").
+G=6;L=3;SIZE=(1,2,2,3,3,3)
 def lv(a,b,c):return (a,b,c)[L-1]
 def style(stone,trim=None,floor=None):H.STYLE.update(stone=stone,trim=trim or stone,floor=floor or stone)
 def metalhold():
@@ -16,7 +17,7 @@ def metalhold():
     for i in(-1,1):
         for j in(-1,1):sqtower(i*a,j*b,3.0,Z-1.2,oz+2.6,0,band='iron',win=False,spikes=True,ban=2.2 if j<0 else 0)
         sqtower(i*a,0,2.4,Z-1.2,oz+1.8,0,band='iron',win=False,spikes=True)
-    for s in(-1,1):sqtower(s*3.0,-b,2.8,Z-1.2,oz+4.8,3.8,band='iron',ban=2.6,spikes=True);bear(s*3.5,-b-m-1.2,-.1,1.15) if L>1 else None
+    for s in(-1,1):sqtower(s*3.0,-b,2.8,Z-1.2,oz+4.8,3.8,band='iron',ban=2.6,spikes=True);bear(s*3.5,-b-m-1.2,-.1,1.15) if G>2 else None
     arch(0,-b-.3,Z,2.3,3.4,1.5,3.4,5.8,ring='iron');ramp('plank',(0,-b-m-1.0,.5),(0,-b-.8,Z+.05),2.3,.25)
     for s in(-1,1):
         for k in range(12):t=k/11;box('iron',(s*1.1,-b-1.0-m*t,Z+4.6-4.1*t),(.13,.32,.17))
@@ -24,9 +25,9 @@ def metalhold():
         hall(0,1.2,13.4,6.4,Z,Z+6.2,5.0,ww=.6,wh=1.9);sqtower(-7.6,3.6,4.2,Z,Z+11.5,5.4,ban=3,band='iron');sqtower(4.6,4.6,4.8,Z,Z+14.5,6.6,True,3.8,band='iron');return
     c,d,y0=8.8,6.0,.9;ring_wall(rect(c,d,0,y0),Z,iz,1.2,ban=(0,1))
     for i in(-1,1):
-        for j in(-1,1):sqtower(i*c,y0+j*d,3.9,Z,iz+(lv(0,2.6,4.6) if j<0 else lv(0,4.4,7.6)),lv(0,4.6,5.4),fl=j>0,ban=3.6,band='iron',spikes=True)
-    hall(0,y0+.6,12.2,6.0,Z,iz+1.8,5.4,ww=.6,wh=1.9);sqtower(0,y0+3.4,5.0,Z,iz+lv(0,8.0,13.5),lv(0,6.6,8.0),True,4.4,band='iron',spikes=True)
-    for s in(-1,1) if L>2 else ():sqtower(s*4.5,y0-d,2.5,Z,iz+3.2,4.2,ban=2.6,band='iron')
+        for j in(-1,1):sqtower(i*c,y0+j*d,3.9,Z,iz+(lv(0,2.6,4.6) if j<0 else lv(0,4.4,7.6 if G>4 else 5.4)),lv(0,4.6 if G>2 or j>0 else 0,5.4),fl=j>0,ban=3.6,band='iron',spikes=True)
+    hall(0,y0+.6,12.2,6.0,Z,iz+1.8,5.4,ww=.6,wh=1.9);sqtower(0,y0+3.4,5.0,Z,iz+lv(0,8.0,13.5 if G>5 else 10.0),lv(0,6.6,8.0),True,4.4,band='iron',spikes=True)
+    for s in(-1,1) if G>4 else ():sqtower(s*4.5,y0-d,2.5,Z,iz+3.2,4.2,ban=2.6,band='iron')
 def highmere():
     # House Crimson: a knights' castle. A huge round keep crowded by slim towers, and a jousting field with tents at the gate.
     style((1.28,.98,.74),(1.12,.80,.58),(1.05,.88,.68));P=poly(10,11.8,8.6,0,1.4);yard(P,.12);ring_wall(P,0,5.4,1.0,gap=(0,),gate=2.4,ban=(1,9))
@@ -80,8 +81,8 @@ def redwater():
         for q in np.arange(2.6,z-1.4,3.0):[window(x+k*w*.24,f,q,.50,2.0,-PI/2) for k in(-1,0,1)]
         window(x,f-.28,z+1.0,.8,h*.62,-PI/2)
         if x>0:[window(x+w/2,y+k*2.4,z-2.2,.46,1.9,0) for k in(-1,0,1)]
-    for x,y,r,z in((-12.6,-6.8,1.6,8.4),(12.6,-6.8,1.6,8.4),(-12.0,6.2,1.9,lv(9,12,17)),(11.8,6.2,1.9,lv(9,12,14.5))):rtower(x,y,r,.4,z,rh=r*4.2,ban=2.4 if y<0 else 3,fl=y>0)
-    if L>1:rtower(2.6,6.4,2.1,.8,lv(0,21.5,27.5),rh=9.5,fl=True,ban=3.4)
+    for x,y,r,z in((-12.6,-6.8,1.6,8.4),(12.6,-6.8,1.6,8.4),(-12.0,6.2,1.9,lv(9,12,17 if G>5 else 12.6)),(11.8,6.2,1.9,lv(9,12,14.5))):rtower(x,y,r,.4,z,rh=r*4.2,ban=2.4 if y<0 else 3,fl=y>0)
+    if G>2:rtower(2.6,6.4,2.1,.8,lv(0,21.5,27.5 if G>4 else 23.6),rh=9.5,fl=True,ban=3.4)
     for k in range(26):x=-12.4+k*1.0;add('ice',[(x-.16,-b-.72,5.0),(x+.16,-b-.72,5.0),(x,-b-.70,5.0-.6-.5*abs(math.sin(k*2.3)))],[(0,2,1)])
 def kingsrest():
     # House Thorn: a timber hold for archers, on an old stone foot inside a living wall of briars. High galleries joined by bridges.
@@ -123,13 +124,13 @@ def windmere():
     stairs([(0,-11.6,0),(0,-8.4,2.6)],4.6);stairs([(0,-7.6,2.6),(0,-4.4,6.4)],3.8);stairs([(0,-4.2,6.4),(0,-1.8,10.4)],3.2) if L>1 else None
     for s in(-1,1):
         for y,z in((-11.0,.4),(-7.6,3.0),(-4.2,6.8)):brazier(s*(3.1 if y<-10 else 2.6),y,z,.6)
-        for x,y,z0,z,r in((13.0,-8.6,0,lv(6.4,7.6,8.6),1.7),(12.8,8.4,0,lv(8,10,12.0),1.8),(9.8,-4.6,2,11.8,1.35),(9.9,7.2,2,17.0,1.6))[:L+1]:
+        for x,y,z0,z,r in((13.0,-8.6,0,lv(6.4,7.6,8.6),1.7),(12.8,8.4,0,lv(8,10,12.0),1.8),(9.8,-4.6,2,11.8,1.35),(9.9,7.2,2,17.0,1.6))[:(2,2,3,3,3,4)[G-1]]:
             lathe('stone',s*x,y,[(r*1.12,z0-.1),(r,z0+1.2),(r*.96,z-1),(r*1.15,z-.4),(r*1.15,z)],26);[window(s*x+r*.98*math.cos(a),y+r*.98*math.sin(a),z-2.8,.42,1.5,a) for a in LIT];dome(s*x,y,r*1.05,z+.2,r*1.35,8,onion=.12)
         banner(s*4.4,-2.75,12.6,1.2,3.6,off=.3) if L>1 else None
     if L==1:
         lathe('stone',0,2.4,[(3.9,6.2),(3.9,9.6),(4.15,9.8),(4.15,10.1)],34);[window(3.9*math.cos(a),2.4+3.9*math.sin(a),6.9,.55,2.1,a) for a in np.linspace(-PI,.3,13)];dome(0,2.4,3.8,10.2,4.4,14);window(0,-1.55,6.5,1.4,2.8,-PI/2,'ember');disc('gild',0,-1.75,11.4,.9,rays=14,rm='gild');return
-    lathe('stone',0,2.6,[(4.9,10.2),(4.9,14.6),(5.2,14.9),(5.2,15.3)],36);[window(4.9*math.cos(a),2.6+4.9*math.sin(a),11.2,.62,2.6,a) for a in np.linspace(-PI,.3,15)];dome(0,2.6,4.8,15.4,lv(0,5.0,5.6),16,lantern=lv(0,0,1.0))
-    for a in(-2.5,-.6,.7,2.4)[:lv(0,2,4)]:x,y=5.9*math.cos(a),2.6+4.6*math.sin(a);lathe('stone',x,y,[(1.0,10),(1.0,14.6)],18);dome(x,y,1.1,14.6,1.4,8,onion=.12)
+    lathe('stone',0,2.6,[(4.9,10.2),(4.9,14.6),(5.2,14.9),(5.2,15.3)],36);[window(4.9*math.cos(a),2.6+4.9*math.sin(a),11.2,.62,2.6,a) for a in np.linspace(-PI,.3,15)];dome(0,2.6,4.8,15.4,lv(0,5.0,5.6),16,lantern=1.0 if G>4 else 0)
+    for a in(-2.5,-.6,.7,2.4)[:(0,0,2,2,4,4)[G-1]]:x,y=5.9*math.cos(a),2.6+4.6*math.sin(a);lathe('stone',x,y,[(1.0,10),(1.0,14.6)],18);dome(x,y,1.1,14.6,1.4,8,onion=.12)
     box('stone',(0,-2.2,10.2),(4.6,1.0,5.6));window(0,-2.72,10.5,1.7,3.6,-PI/2,'ember');disc('gild',0,-2.85,16.6,1.25,rays=16,rm='gild');disc('gold',0,-2.9,16.6,.8)
 def gullwatch():
     # House Dragon: one long back of ridged roofs curling up to a horned tower with a fire on top, and a gate with teeth.
@@ -167,14 +168,14 @@ def southwatch():
         lathe('log',s*2.3,-9.6,[(.55,0),(.48,6.8)],10);horn('bone',s*2.3,-9.6,6.6,s*1.0,-.6,2.2,.34,.9);ball('timber',s*2.3,-9.9,6.6,.62,.9,.7);[horn('timber',s*2.3+i*.35,-9.5,7.1,0,.1,.9,.2,.4) for i in(-1,1)]
     box('beam',(0,-9.6,4.6),(5.2,.7,.7));banner(0,-9.9,4.6,1.7,2.0);[lathe('cloth',s*3.8,-10.0,[(.02,1)],6,False) for s in(-1,1)]
     slab(rect(9.6,4.6,.2,3.4),.4,3.4,out=1.05,top='floor');stairs([(0,-3.6,.7),(0,-1.2,3.4)],3.0);longhouse(.2,3.4,lv(13,16,17.6),lv(6.4,7.2,7.4),3.4,lv(7.2,8.2,8.8),lv(5.6,6.4,6.6),tier=L>1,wins=lv(5,6,7))
-    longhouse(-9.0,-3.4,5.0,3.0,.7,3.2,3.2,rot=PI/2);longhouse(9.2,-3.6,5.0,3.0,.7,3.2,3.2,rot=PI/2);L>1 and [longhouse(-4.8,-5.6,3.6,2.4,.7,2.5,2.4),longhouse(5.0,-5.8,3.6,2.4,.7,2.5,2.4)]
+    longhouse(-9.0,-3.4,5.0,3.0,.7,3.2,3.2,rot=PI/2);longhouse(9.2,-3.6,5.0,3.0,.7,3.2,3.2,rot=PI/2);G>2 and [longhouse(-4.8,-5.6,3.6,2.4,.7,2.5,2.4),longhouse(5.0,-5.8,3.6,2.4,.7,2.5,2.4)]
     def watch(x,y,z,f=0):
         for i in(-1,1):
             for j in(-1,1):lathe('log',x+i*1.25,y+j*1.25,[(.34,0),(.28,z+3.2)],8)
         for q in np.arange(2,z-1,2.6):[box('beam',(x,y+j*1.25,q),(2.9,.22,.26)) for j in(-1,1)];[box('beam',(x+i*1.25,y,q),(.22,2.9,.26)) for i in(-1,1)]
         box('beam',(x,y,z),(3.8,3.8,.35));palisade(rect(1.75,1.75,x,y),z+.2,1.1);pyramid(x,y,3.4,3.4,z+3.3,3.8,.5,eave='beam',fin=False);horn('bone',x,y,z+6.6,.5,-.3,1.5,.2,.8)
         if f:flag(x,y,z+7)
-    watch(-12.0,4.6,lv(7.5,10.5,12.5),1);L>1 and watch(12.2,4.4,lv(0,8.5,10.0));L>2 and sqtower(6.4,6.6,4.0,0,19.5,6.4,True,3.8);porch(13.6,0,0,'timber')
+    watch(-12.0,4.6,lv(7.5,10.5,12.5),1);G>2 and watch(12.2,4.4,lv(0,8.5,10.0));G>4 and sqtower(6.4,6.6,4.0,0,19.5 if G>5 else 16.8,6.4 if G>5 else 0,G>5,3.8);porch(13.6,0,0,'timber')
     # the bonfire
     for k in range(7):a=k*.9;horn('log',.2+1.0*math.cos(a),-5.6+1.0*math.sin(a),.7,-.9*math.cos(a),-.9*math.sin(a),1.9,.18,.5)
     flames(.2,-5.6,.9,.8);lamp((.2,-6.4,3.2),260)
@@ -360,8 +361,8 @@ def breakwater():
             add('cloth',V,[(j*(m+1)+i,(j+1)*(m+1)+i,(j+1)*(m+1)+i+1,j*(m+1)+i+1) for j in range(5) for i in range(m)]);add('gold',[(x-.6,y-r*1.3-1.0,q-hh*.5),(x,y-r*1.3-1.0,q-hh*.5-.8),(x+.6,y-r*1.3-1.0,q-hh*.5),(x,y-r*1.3-1.0,q-hh*.5+.8)],[(0,1,2,3)])
     if L==1:mast(1,0,1.9,15,6.4,7,(12.6,))
     else:
-        mast(1.4,.6,2.1,lv(0,20,25.5),lv(0,7,8.4),8.4,lv(0,(17.5,),(23,16.6)));mast(7.6,0,1.6,lv(0,14.5,18.5),lv(0,5.6,6.8),5.6,(lv(0,12.4,16.2),))
-        if L>2:mast(-4.2,.6,1.7,20.5,7.4,6.0,(18.2,))
+        mast(1.4,.6,2.1,lv(0,20,25.5),lv(0,7,8.4),8.4,lv(0,(17.5,),(23,16.6) if G>5 else (23,)));G>2 and mast(7.6,0,1.6,lv(0,14.5,18.5),lv(0,5.6,6.8),5.6,(lv(0,12.4,16.2),))
+        if G>4:mast(-4.2,.6,1.7,20.5,7.4,6.0,(18.2,))
     x=-9.0;hall(x,.2,6.0,7.0,z-.3,z+lv(4,5.6,7),3.8,rot=0,ww=.5,wh=1.7);stepgable(x,.2,6.2,7.0,z+lv(4,5.6,7),3.8,0,5);[rtower(-11.8,s*3.8,1.15,1,z+lv(5,7.4,9.4),rh=4.6) for s in(-1,1)]
     L>1 and hall(4.6,2.6,5.0,2.6,z-.3,z+2.6,2,butt=False,ww=.36,wh=1.1)
 def northgale():
@@ -393,10 +394,10 @@ def gloamwatch():
         for k in range(m):p,q=Q[k],Q[(k+1)%m];wall(p,q,0,wz,1.2,slits=False);lathe('stone',p[0],p[1],[(1.4,-.1),(1.1,2),(1.05,wz+1.6),(1.25,wz+2)],8);cone(p[0],p[1],1.15,wz+2,lv(3.6,4.6,5.4),8)
     def cluster(x,y,T):
         for u,v,r,z,hh in T:lathe('stone',x+u,y+v,[(r*1.35,-.1),(r*1.05,3),(r*.95,z-1.2),(r*1.25,z-.5),(r*1.25,z)],8);cone(x+u,y+v,r*1.1,z,hh,8);[window(x+u+r*.95*math.cos(a),y+v+r*.95*math.sin(a),z-3.4,.32,1.9,a) for a in(-1.57,-.4)]
-    f=lv(.62,.82,1);box('stone',(-9.0,1.4,0),(5.0,8.0,15*f));gable(-9.0,1.4,8.0,5.0,15*f,8*f,PI/2,.4);window(-9.0,-2.6,15*f-4.6,1.2,5.4,-PI/2);[window(-9.0+k*1.3,-2.6,2.4,.5,5.6*f,-PI/2) for k in(-1,1)]
-    cluster(-9.0,1.4,((3.2,-3.0,1.2,25*f,11*f),(-3.0,3.6,1.3,21*f,9.6*f),(-3.2,-3.4,.95,15.5*f,7.6*f))[:lv(2,3,3)])
+    f=lv(.62,.82,1);e=1 if G!=4 else .84;t=1 if G not in(2,4,5) else .86;box('stone',(-9.0,1.4,0),(5.0,8.0,15*f));gable(-9.0,1.4,8.0,5.0,15*f,8*f,PI/2,.4);window(-9.0,-2.6,15*f-4.6,1.2,5.4,-PI/2);[window(-9.0+k*1.3,-2.6,2.4,.5,5.6*f,-PI/2) for k in(-1,1)]
+    cluster(-9.0,1.4,((3.2,-3.0,1.2,25*f*e,11*f),(-3.0,3.6,1.3,21*f*e,9.6*f),(-3.2,-3.4,.95,15.5*f,7.6*f))[:2 if G<3 else 3])
     box('stone',(8.6,2.0,0),(6.0,6.0,11*f));gable(8.6,2.0,6.0,6.0,11*f,8.6*f,0,.4);[window(8.6+k*1.6,-1.0,3.0,.5,4.8*f,-PI/2) for k in(-1,0,1)]
-    cluster(8.6,2.0,((-3.4,-2.8,1.25,23*f,10.4*f),(2.6,2.8,1.75,30*f,13*f),(3.6,-3.4,1.0,14.5*f,7*f))[:lv(2,3,3)]);flag(11.2,4.8,43*f+.7,2.8,2.4,1.2)
+    cluster(8.6,2.0,((-3.4,-2.8,1.25,23*f,10.4*f),(2.6,2.8,1.75,30*f*t,13*f),(3.6,-3.4,1.0,14.5*f,7*f))[:2 if G<3 else 3]);flag(11.2,4.8,(30*t+13)*f+.7,2.8,2.4,1.2)
     zb=12.4*f;bridge((-5.0,-1.6),(4.6,-.8),zb,1,2.2,1.2,foot=lambda x,y:0,rise=lv(3,4,5));gable(-.2,-1.2,9.0,2.2,zb+2.4,1.9,.083,.3);[box('stone',(-.2+u,-1.2+u*.083-.95,zb+.2),(.4,.3,2.4),.083) for u in np.linspace(-4.3,4.3,6)]
     arch(-9.0,-8.9,0,1.7,4.4,1.7,3.8,wz+1.0,glow=False);add('black',[(-9.85,-8.1,0),(-8.15,-8.1,0),(-8.15,-8.1,4.4),(-9.85,-8.1,4.4)],[(0,1,2,3)]);banner(-5.8,-2.9,20*f,1.2,5*f,off=.2)
     if L>1:lathe('iron',-4.9,-1.6,[(.1,zb),(.1,zb+3)],6,False)
@@ -448,7 +449,7 @@ def barleydale():
     if L>2:fist(-9.0+18.4,-1.0,z*.0+z,.9);[brazier(s*7.4,-1.6,z,.9) for s in(-1,)]
     L==1 and flag(-9.8,5.6,z,4,2.6,1.4)
 if __name__=='__main__':
-    A=sys.argv[1:]+[None]*6;D,OUT=A[:2];L=int(A[2] or 3);f=os.path.join(os.path.dirname(os.path.abspath(__file__)),'house-castles',D+'.py')
+    A=sys.argv[1:]+[None]*6;D,OUT=A[:2];G=int(A[2] or 6);L=SIZE[G-1];f=os.path.join(os.path.dirname(os.path.abspath(__file__)),'house-castles',D+'.py')
     if D in globals():globals()[D]()
-    else:q={'__name__':'castle'};exec(compile(open(f).read(),f,'exec'),q);q['castle'](L)
+    else:q={'__name__':'castle'};exec(compile(open(f).read(),f,'exec'),q);q['castle'](G)
     picture(OUT,float(A[4] or 16),int(A[5] or 32),int(A[3] or 0))
