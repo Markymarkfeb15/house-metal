@@ -9,6 +9,10 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
+### Meet the houses (v0.149.0)
+
+The list of houses for a new game has one new button at its top. It opens a full picture of each house you can play: its great hall, its leader and its lords, side by side to swipe through. Tap a lord to read who they are and what they are good at. The buttons under the picture are the list's own, so choosing a house, the difficulty and the way back work as they always have, and the list itself stays as it was (`assets/scenes/choose-house.js`, pictures from `tools/scene-art/choose_house.py`).
+
 ### Your throne room (v0.148.0)
 
 The royal council's menu has one new button, with a glimpse of your hall. It opens the throne room: a hall you swipe through, with your leader on the throne and your lords about the room. A lord who is captured or healing leaves an empty place. All 15 of the menu's entries have a place in the hall and press the menu's own buttons, with the same counts; leaving the hall leads back to the menu, which stays as it was. The hall grows with your capital's castle, from a smoky hut at level 1 to a golden great hall at level 6, and each of the six houses you can play builds in its own stone, under its own beast or sign (`assets/scenes/throne-room.js`, pictures from `tools/scene-art/`). Plans for the other scenes: `SCENE_SCREENS.md`.
