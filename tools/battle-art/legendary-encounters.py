@@ -229,6 +229,69 @@ def draw_gauntlet(d,b,bone,mat,metal,scale=1.0):
  tube(m,[(5*scale,2*scale,0),(6.5*scale,8*scale,2*scale),(4.7*scale,11*scale,4.6*scale)],[1.7*scale,2*scale,1.4*scale])
  m.add(d,b,parent(d,bone),'Four folded sculpted knuckles and thumb',metal)
 
+def mountain_free_hand(d,b,bone,hide_mat,granite,slate):
+ # The free left hand has a broad tapered palm that stops at the knuckles,
+ # then five separate, thick half-curled digits. The finger tips extend clear
+ # of the palm, so they read as a hand from the back as well as the front.
+ # Do not alter the accepted closed hammer hand or the native hand rig.
+ hand=parent(d,bone);m=Mesh()
+ rings(m,[(0,-3,0,5.1,5.4),(0,1,0,6.1,6.1),(0,6,0,8.0,6.3),(0,10.5,0,8.0,5.7),(0,13.1,-.25,7.5,4.6)],14,.13,(0,6,0))
+ soften(m,.48).add(d,b,hand,'Broad taper left gauntlet palm with separate finger roots',hide_mat)
+ digits=Mesh();knuckles=Mesh()
+ for j,x in enumerate([-6.15,-2.05,2.12,6.0]):
+  length=[7.1,9.6,9.25,7.55][j];r=[1.75,1.9,1.88,1.70][j]
+  pts=[(x,10.9,-1.35),(x*1.035,14.2,-2.0),(x*1.035,14.2+length*.54,-1.25),
+       (x*1.02,14.2+length*.83,1.9),(x*.98,14.2+length*.70,5.0),(x*.93,14.2+length*.39,6.5)]
+  pts.append((x*.90,14.2+length*.25,6.1))
+  digits.strand(pts,[r*.94,r*1.07,r,r*.96,r*.86,r*.61,r*.15],10)
+  face(digits,list(digits.v[-10:]),pts[-2])
+  # Small dorsal knuckle caps sit atop their own proximal phalanges,
+  # separated by clear channels rather than a single massive block.
+  stone_chunk(knuckles,(x*1.025,14.2,-3.5),r*.87,2.1,1.15,1930+j)
+ # Thumb branches from side, bends towards the curled fingers and has a fleshy
+ # rounded tip, leaving a readable half-open gap between thumb and index.
+ pts=[(6.35,2.8,1.7),(8.6,5.8,2.3),(10.1,9.5,3.4),(9.2,13.1,5.25),(6.9,15.1,6.5),(6.3,15.2,6.25)]
+ digits.strand(pts,[2.6,2.65,2.45,2.1,1.45,.28],11)
+ face(digits,list(digits.v[-11:]),pts[-2])
+ digits.add(d,b,hand,'Four individually sculpted half-closed fingers and separate curled thumb',hide_mat)
+ knuckles.add(d,b,hand,'Four weathered rough-iron knuckle plates',granite)
+ # Three articulated metacarpal splints are visible on the dorsum, leaving
+ # the touch side and flexion joints as the same hide material as the other hand.
+ splints=Mesh()
+ for k,x in enumerate([-4.1,0,4.1]):
+  stone_chunk(splints,(x,6.0,-5.6),1.6,3.5,1.15,1950+k)
+ splints.add(d,b,hand,'Fitted dorsal slate gauntlet splints',slate)
+
+def rear_leg_bindings(d,b,bone,levels,burnished,slate,granite,calf,side):
+ # +z is the posterior surface of each downward-pointing native leg joint.
+ # Curved straps wrap the back and sides and terminate under the accepted
+ # front plates. Stone splints continue down the calves, stopping short of
+ # the ankle/knee motion seams. The thighs already have center-back slabs;
+ # these two flanking layers and straps finish their outer exposed hide.
+ plates=Mesh();plates2=Mesh();seed=1980+(30 if side=='Right' else 0)+(10 if calf else 0)
+ if calf:
+  for j,(pos,rad) in enumerate([((-2.0,8.0,11.4),(9.0,8.2,5.2)),((2.2,21.0,10.5),(8.6,8.0,5.1)),((-0.8,32.1,9.5),(7.4,7.0,4.6))]):
+   stone_chunk(plates if j%2 else plates2,pos,*rad,seed+j)
+ else:
+  for j,(pos,rad) in enumerate([((-8.0,13.5,10.5),(4.8,8.6,4.0)),((8.0,17.5,9.9),(4.8,8.3,4.0)),((-6.7,31.0,9.2),(4.2,6.4,3.8))]):
+   stone_chunk(plates if j%2 else plates2,pos,*rad,seed+j)
+ plates.add(d,b,parent(d,bone),'Posterior slate leg splints and braces',slate)
+ plates2.add(d,b,parent(d,bone),'Rear irregular granite leg splints',granite)
+ # Raised curved rough-iron ligatures wrap around the actual hide profile.
+ # No front leg geometry is modified. Strap volume has a double-beveled lip
+ # and real side clasps anchoring into the existing front/side plates.
+ band=Mesh();rivets=Mesh()
+ for j,(y,rx,rz) in enumerate(levels):
+  rows=[]
+  for dy,offset in [(-1.75,0),(-1.18,.70),(1.18,.70),(1.75,0)]:
+   rows.append([(math.sin(a)* (rx+offset),y+dy,math.cos(a)*(rz+offset)) for a in [-1.60+3.20*q/16 for q in range(17)]])
+  for a,z in zip(rows,rows[1:]):
+   for k in range(16):face(band,[a[k],a[k+1],z[k+1],z[k]],(0,y,0))
+  for side_x in [-1,1]:
+   stone_chunk(rivets,(side_x*(rx-.5),y,.65),1.65,2.25,1.6,seed+8+j*2+(side_x==1))
+ band.add(d,b,parent(d,bone),'Round-back weathered iron and rawhide fastening straps',burnished)
+ rivets.add(d,b,parent(d,bone),'Rounded rock plate fastening buckles',slate)
+
 def replace_mountain_body(d,b,hide_mat,slate,granite,basalt,burnished,rune):
  # The giant's entire visible body is newly constructed. The original skin remains
  # only as the animation joint table; no Vorrak plate, head or footwear is drawn.
@@ -285,7 +348,8 @@ def replace_mountain_body(d,b,hide_mat,slate,granite,basalt,burnished,rune):
   m.add(d,b,parent(d,fore),'Irregular slate bracer splints on hide wrap',slate)
   for y in [4,lower-4]:
    bone_ring(d,b,fore,'Rough iron binding hoops for bracer',burnished,[(0,y-1.3,0,12,13),(0,y+1.3,0,12,13)],10)
-  draw_gauntlet(d,b,hand,hide_mat,granite,1.30)
+  if side=='Left':mountain_free_hand(d,b,hand,hide_mat,granite,slate)
+  else:draw_gauntlet(d,b,hand,hide_mat,granite,1.30)
   # Complete thick legs protected by uneven quarry stone panels; no knight-thigh plates.
   thigh,shin,foot,toe=(side+x for x in ['UpLeg','Leg','Foot','ToeBase'])
   u=d['nodes'][parent(d,shin)]['translation'][1];v=d['nodes'][parent(d,foot)]['translation'][1]
@@ -295,6 +359,8 @@ def replace_mountain_body(d,b,hide_mat,slate,granite,basalt,burnished,rune):
    m=Mesh();m2=Mesh()
    for j,(pos,rad) in enumerate(jobs):stone_chunk(m if j%2 else m2,pos,*rad,1710+j+(20 if side=='Right' else 0))
    m.add(d,b,parent(d,bn),'Quarry-stone irregular plates and knee cap',slate);m2.add(d,b,parent(d,bn),'Natural exposed granite plates with split edges',granite)
+  rear_leg_bindings(d,b,thigh,[(13,15.0,15.0),(30,12.9,13.6)],burnished,slate,granite,False,side)
+  rear_leg_bindings(d,b,shin,[(10,11.7,12.3),(26,10.6,11.1)],burnished,slate,granite,True,side)
   bone_ring(d,b,foot,'Deep hide ankle fitting',hide_mat,[(0,-4,0,9,10),(0,2,0,11,11),(0,14,0,11,10),(0,18,0,8,9)],12,.1,True)
   foot_plate(d,b,toe,'Massive wide rock-soled hide boot',hide_mat,12,15,-13,7)
   foot_plate(d,b,toe,'Thick fractured iron and granite toe cap',granite,10.8,15,-4,8.8)
@@ -680,8 +746,8 @@ def witch():
  fray=addmat(d,'Witch burnt black hems and frayed seams','#292f32',.99,0)
  for i in range(len(d['nodes'])):d['nodes'][i].setdefault('children',[])
  witch_ragged_clothes(d,b,cloth,light_cloth,dark_cloth,fray,obs,brass,ember)
- # Fitted copper wrist sigil; left hand conjures a small glowing cinder as part of its pose.
- palm=parent(d,'LeftHand');d['nodes'][palm].setdefault('children',[]);m=Mesh();rings(m,[(0,-.023,.01,.035,.03),(0,-.009,.01,.043,.032),(0,.011,.01,.035,.03)],10,0,(0,-.009,.01));m.add(d,b,palm,'Copper cinder-channel wrist cuff',brass)
+ # F2: omit the loose orange cuff entirely. The accepted native bare hand
+ # and its fitted sleeve end remain; no floating ring or new accessory.
  remove_invisible_mesh_refs(d);write(OUT/'ash-witch.glb',d,clean_meshes(d,b))
 
 if __name__=='__main__':
