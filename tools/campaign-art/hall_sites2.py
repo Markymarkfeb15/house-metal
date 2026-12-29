@@ -428,7 +428,7 @@ class charhold:
 def dirt(P,mat,z=.10):yard(P,z,mat)
 def stall(x,y,a=0,s=1.05,post='timber',floor='cobble',curb='stone',alt='canvas',goods=('red','orange','loaf'),table='plank'):
     with at(x,y,a,s):ground(2.9,2.3,floor,curb);[rod(post,(i*2.4,j*1.5,0),(i*2.4,j*1.5,4.4),.17,6) for i in(-1,1) for j in(-1,1)];awning(4.8,2.8,4.3,1.8,n=9,alt=alt);box(table,(0,-1.1,0),(4.6,1.0,1.5));[ball(goods[q%3],-1.9+.55*q,-1.1,1.75,.28,.28,.28,8) for q in range(8)];barrel(2.4,.8,1.1)
-H.PLAIN.update({'moon':(.88,.80,.56,.7),'moonb':(.62,.55,.40,.85),'pearl':(.30,.34,.62,.45),'turf':(.15,.25,.06,.95),'menhir':(.40,.40,.375,.95),'hull':(.050,.040,.046,.7),'hullb':(.115,.080,.070,.8),'sail':(.16,.06,.09,.95),'ice':(.50,.76,.86,.16),'iced':(.22,.55,.70,.18),'snowy':(.86,.90,.94,.9),'stem':(.075,.135,.045,.75),'stemb':(.13,.21,.07,.8),'thorn':(.46,.25,.13,.6),'leaf':(.12,.33,.07,.8),'rose':(.50,.035,.055,.7),'roseb':(.30,.015,.035,.75),'sunny':(.90,.55,.12,.3),'bluefire':(.2,.7,1,1)})
+H.PLAIN.update({'mould':(.17,.115,.066,1),'moon':(.88,.80,.56,.7),'moonb':(.62,.55,.40,.85),'pearl':(.30,.34,.62,.45),'turf':(.15,.25,.06,.95),'menhir':(.40,.40,.375,.95),'hull':(.050,.040,.046,.7),'hullb':(.115,.080,.070,.8),'sail':(.16,.06,.09,.95),'ice':(.50,.76,.86,.16),'iced':(.22,.55,.70,.18),'snowy':(.86,.90,.94,.9),'stem':(.075,.135,.045,.75),'stemb':(.13,.21,.07,.8),'thorn':(.46,.25,.13,.6),'leaf':(.12,.33,.07,.8),'rose':(.50,.035,.055,.7),'roseb':(.30,.015,.035,.75),'sunny':(.90,.55,.12,.3),'bluefire':(.2,.7,1,1)})
 H.METAL['sunny']=.8
 HS.SMOOTH+=['moon','stem','sunny','ice','silver']
 def frame_tube(P,k,R,a):
@@ -527,7 +527,7 @@ class thornwall:
         lay(P,1.05,lambda x,y,a,j:box('plank' if j%3 else 'hullb',(x,y,.1),(.92,4.5+.35*(j%2),.30),a+.03*(j%3-1)))
     def castle():
         # the great black ship broke in two on this castle. The halves never let go: the stern leans on it from the left and the bow from the right, and the walls between them are pinched like a waist
-        n=LV;w=(3.4,7.4,9.8,14*.86,14*.94,14.0)[n-1];k=(.30,.44,.56,.70,.77,.82)[n-1];q=.78;top=(5,5,8,17,20,22)[n-1]
+        n=LV;w=(3.4,7.4,9.8,14*.86,14*.94,14.0)[n-1];k=(.30,.44,.56,.68,.74,.785)[n-1];q=.78;top=(5,5,8,17,20,22)[n-1]
         with own():
             with squeeze(q,.95,(2.5,3,4,6,7,7)[n-1],top):
                 if n<4:house_small.thornwall(n)
@@ -536,24 +536,33 @@ class thornwall:
                     with at(0,0,0,(.86,.94,1)[n-4]):house_castles.thornwall()
                     thornwall.cracks(-9.0*w/14,-6.72*w/14,5.8,4.6,33,-.31);thornwall.cracks(9.2*w/14,-6.72*w/14,5.8,4.8,31,.31);thornwall.cracks(-6.0*w/14,-7.70*w/14,5.4,3.0,35,-.31);thornwall.cracks(6.4*w/14,-7.62*w/14,5.4,3.2,37,.31)
             e=w*q
-            thornwall.half(-1,(-e+.9*k,-.2,-.3),k,n);thornwall.half(1,(e-.9*k,-.2,-.3),k,n)
+            thornwall.half(-1,(-e+.9*k,-.2,-1.1*k),k,n);thornwall.half(1,(e-.9*k,-.2,-1.1*k),k,n);[thornwall.bank(q_,e,k) for q_ in(-1,1)]
             # what the walls lost where the hull came in
             for x,y,rx,ry,m,sz,sd in((-e-.4,-5.6*w/14,2.6,1.7,18,.9,4),(e+.4,-5.6*w/14,2.8,1.8,22,1.0,5),(-e-8*k,-5.4*k,6*k,1.4*k,12,.8,6),(e+9*k,-4.6*k,6*k,1.4*k,14,.8,7)):rocks(x,y,rx*w/14 if abs(x)<e+1 else rx,ry*w/14 if abs(x)<e+1 else ry,m,sz*max(.45,w/14),sd,'stone')
             g=np.random.default_rng(8)
             for c in range(14 if n>2 else 6):q_=-1 if c%2 else 1;box('hull' if c%3 else 'hullb',(q_*(e+(-1.4+9*g.random())*k),-6.6*k-1.6*g.random()*k,.15+.3*g.random()),((2.2+1.4*g.random())*k,.44*k,.2),2.4*g.random())
         if n>3:
             f=w/14
-            thornwall.chain([(16.6*f,-9.9*f,6.6*f),(17.0*f,-11.8*f,3.8*f),(17.4*f,-13.6*f,1.1),(17.4*f,-15.4*f,.5)])
+            thornwall.chain([(16.4*f,-9.7*f,5.6*f),(17.0*f,-11.8*f,3.4*f),(17.4*f,-13.6*f,1.1),(17.4*f,-15.4*f,.5)])
     def cracks(x,y,z,h,seed,a=0):
         # a crack runs down a wall from where the weight came
         g=np.random.default_rng(seed);c,d=math.cos(a),math.sin(a);u=0;L=[];n=7
         for k in range(n+1):L.append((x+u*c,y+u*d,z-h*k/n,.20*(1-k/n)+.03));u+=(g.random()-.5)*1.3
         for p,q in zip(L,L[1:]):add('black',[(p[0]-p[3]*c,p[1]-p[3]*d,p[2]),(p[0]+p[3]*c,p[1]+p[3]*d,p[2]),(q[0]+q[3]*c,q[1]+q[3]*d,q[2]),(q[0]-q[3]*c,q[1]-q[3]*d,q[2])],[(0,1,2,3),(3,2,1,0)])
+    def bank(q,e,k):
+        # the earth each half ploughed up when it came down: it lies in it like in a cradle, with stones, planks and a few props against the side
+        g=np.random.default_rng(21+q);N,M=26,15;L=(18.6 if q<0 else 20.0)*k;V=[];f=np.array([g.random() for _ in range(64)]);wob=lambda t,c:np.interp(t%1*8,range(9),[*f[c:c+8],f[c]])
+        for i in range(N+1):
+            u=i/N;x=q*(e-1.2*k+L*u);W=k*(7.3-1.6*u**2)*(1 if u<.7 else max(.25,1-((u-.7)/.3)**2*.75))*(.92+.16*wob(u*1.7,0));H=k*(1.5+2.9*u**1.5)*(1 if u<.66 else max(.02,math.cos((u-.66)/.34*PI/2)**.8))
+            for j in range(M+1):v=2*j/M-1;h=H*(1-abs(v)**2.2)*(.82+.36*g.random())+.05;V.append((x+(g.random()-.5)*.5*k,-.4*k+W*v,h if 0<j<M else -.05))
+        A=[(i*(M+1)+j,i*(M+1)+j+1,(i+1)*(M+1)+j+1,(i+1)*(M+1)+j) for i in range(N) for j in range(M)];add('mould',V,A if q<0 else [a[::-1] for a in A])
+        for i in range(30):u=g.random();v=-1.02+.35*g.random();x=q*(e+L*u);r=(.35+.55*g.random())*k;ball('stone' if i%3==0 else 'mould',x,-.4*k+k*(7.3-1.6*u**2)*v,.1+.3*k*g.random(),r,r*.8,r*.7,7)
+        for u in(.42,.62,.80):x=q*(e+L*u);rod('beam',(x+q*.8*k,-8.0*k+1.6*u*k,0),(x,-(4.9-2.6*max(0,u-.5))*k,(5.4+2*u)*k),.28*k,6)
     def half(q,p,k,n):
         # one half of the ship, its torn end against the wall; q is -1 for the stern, 1 for the bow, and the far end stands a little higher
         S=[(-17,3.5,10.4,4.2),(-14.5,4.6,9.6,1.8),(-9.5,5.5,8.2,.4),(-3,5.9,7.4,0),(0,5.9,7.3,0)] if q<0 else [(0,5.8,7.3,0),(3,5.7,7.4,0),(9,4.8,8.2,.4),(13.5,3.2,9.6,1.9),(17,1.5,11.4,4.6),(19.2,.18,12.8,8.0)]
         B=lambda u,c=1:np.interp(u,[a[0] for a in S],[a[c] for a in S]);g=np.random.default_rng(3+q)
-        with pose(p,7,-q*7,0,k):
+        with pose(p,6,-q*3.5,0,k):
             thornwall.hull(S);D=S if q<0 else S[:-1];yard([(x,-w*.93) for x,w,h,z in D]+[(x,w*.93) for x,w,h,z in D][::-1],6.6,'plank')
             for x in np.arange(-13 if q<0 else 1.2,-1 if q<0 else 15,1.25):w=B(x)*.92;box('hullb',(x,0,6.56),(.10,2*w,.1))
             # the torn end: ribs and planks of all lengths, and the dark hold behind them
