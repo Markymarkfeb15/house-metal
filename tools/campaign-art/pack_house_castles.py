@@ -9,15 +9,19 @@ ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..');D=os.pat
 # where the street meets the castle's gate or bridge, in castle units from the middle: to the right, to the front
 GATE={'Metalhold':(0,11.6),'Oakford':(0,9.9),'Ashenbank':(0,8.4),'Highmere':(12.4,.4),'Thornwall':(0,8.6),'Redwater':(0,9.9),'Stormhaven':(0,9.0),'Breakwater':(0,9.6),'Kingsrest':(0,9.8),'Windmere':(0,11.6),'Gullwatch':(0,9.4),'Elderwood':(0,9),'Southwatch':(14.2,0),'Crowfield':(13.6,0),'Stonehold':(0,12.6),'Charhold':(0,8.6),'Ashenhold':(0,8.6),'Northgale':(0,9.4),'Gloamwatch':(-9,9.7),'Coldwater':(0,9.6),'Vesperhold':(0,11.2),'Pinebarrow':(0,11.2),'Barleydale':(0,9.3)}
 # castles with a file of their own (house-castles/<name>.py) say theirs there: NAME='Redcliff' and GATE=(0,9.5)
-O=os.path.join(os.path.dirname(os.path.abspath(__file__)),'house-castles')
-for f in sorted(os.listdir(O)) if os.path.isdir(O) else []:
-    if f.endswith('.py'):t=open(os.path.join(O,f)).read();GATE[re.search(r"^NAME='(.+?)'",t,re.M)[1]]=eval(re.search(r"^GATE=(\(.+?\))",t,re.M)[1])
-PPM=16;FAR=4;data=json.loads(open(F).read().split('hmHouseCastles=')[1].rstrip().rstrip(';')) if os.path.exists(F) else {'v':'','far':{},'seats':{}}
+OWN=os.path.join(os.path.dirname(os.path.abspath(__file__)),'house-castles')
+for f in sorted(os.listdir(OWN)) if os.path.isdir(OWN) else []:
+    if f.endswith('.py'):t=open(os.path.join(OWN,f)).read();GATE[re.search(r"^NAME='(.+?)'",t,re.M)[1]]=eval(re.search(r"^GATE=(\(.+?\))",t,re.M)[1])
+PPM=16;FAR=4;KEYS3=('1','2','3','1s','2s','3s');KEYS=tuple(str(i)+s for s in('','s') for i in range(1,7));data=json.loads(open(F).read().split('hmHouseCastles=')[1].rstrip().rstrip(';')) if os.path.exists(F) else {'v':'','far':{},'seats':{}}
 slug=lambda n:n.lower().replace(' ','-');stem=lambda n,k,half=0:D+'castle-campaign-seat-'+slug(n)+'-'+k[0]+('-snow' if 's' in k else '')+('-half' if half else '')
 def save(im,m,f):im.save(f+'.webp',quality=86,method=6,alpha_quality=90);m.convert('RGB').save(f+'-mask.webp',quality=74,method=6)
 def pack(R,n):
     q=data['seats'].setdefault(n,{'gate':list(GATE[n]),'at':{},'flag':{},'side':{}});q['gate']=list(GATE[n])
-    for k in('1','2','3','1s','2s','3s'):
+    six=os.path.exists(f'{R}/{slug(n)}-6-roof.png')
+    if six:
+        # a look for each of the six levels: the gate of 1 to 3 is in house_small.py, 4 and 5 are a little smaller than 6 (house_castles.py)
+        t=open(os.path.join(os.path.dirname(OWN),'house_small.py')).read();s=eval(re.search(r'^GATES=(.+)$',t,re.M)[1]).get(slug(n)) or eval(re.search(r'^GATES=(.+)$',open(os.path.join(OWN,slug(n)+'.py')).read(),re.M)[1]);q.update(at={},flag={},side={});q['gates']={**{str(i+1):list(v) for i,v in enumerate(s)},**{k:[round(v*z,2) for v in GATE[n]] for k,z in(('4',.86),('5',.94),('6',1))}}
+    for k in KEYS if six else KEYS3:
         r=f'{R}/{slug(n)}-{k[0]}'+('-snow' if 's' in k else '')
         if not os.path.exists(r+'-roof.png') or 'VIEW' not in open(r+'.log').read():continue
         v=eval(re.search(r'VIEW (\(.*?\))',open(r+'.log').read())[1]);im=np.asarray(Image.open(r+'.png').convert('RGBA')).astype(float);m=np.asarray(Image.open(r+'-roof.png').convert('RGBA')).astype(float);al=m[...,3]/255;m=np.where(al>0,m[...,0]/255,0).clip(0,1);ppu=im.shape[1]/(v[1]-v[0])
@@ -34,7 +38,7 @@ def pack(R,n):
         q['at'][k]=out+q['at'].get(k,[])[2:]
     return q
 def far():
-    for k in('1','2','3','1s','2s','3s'):
+    for k in KEYS:
         P=[(n,Image.open(stem(n,k,1)+'.webp').convert('RGBA'),Image.open(stem(n,k,1)+'-mask.webp').convert('RGB')) for n in data['seats'] if k in data['seats'][n]['at']]
         if not P:continue
         z=FAR/(PPM/2);P=[(n,a.resize((round(a.width*z),round(a.height*z)),Image.LANCZOS),m.resize((round(a.width*z),round(a.height*z)),Image.LANCZOS)) for n,a,m in P];P.sort(key=lambda p:(-p[1].height,p[0]));W=1024;x=y=1;row=0;at={}

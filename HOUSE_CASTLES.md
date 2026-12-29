@@ -94,20 +94,22 @@ There are 54 castle places. Eight are mountain castles (MOUNTAIN_CASTLES.md). Th
 
 Claude 23, ChatGPT 23. Claude also fits every castle to the map (streets, name, lords, taps, winter, far zoom) and tests the whole set.
 
-## The six levels
+## The climb: six levels
 
-A castle goes from level 1 to 6 in the game, and every level shows. Mark, Dec 28, on three sizes: "I also want levels two and five. Maybe just take away something small to add for those and then isn't there a castle number 6?" So no new castles, only small steps:
+A castle goes from level 1 to 6 in the game, and every level has its own look. Mark, Dec 29, on a first try with small steps: "I need the lower level castles to look a lot less working their way up to those grand castles". So the steps are big:
 
-1. **Level 1:** the outer wall, one main building and a tower or two. It already shows the big idea.
-2. **Level 2:** level 3 with one small part less.
-3. **Level 3:** about three quarters of the final height, with the side towers and the statues.
-4. **Level 4:** level 6 with two small parts less.
-5. **Level 5:** level 6 with one small part less.
-6. **Level 6:** the castle as planned, the grandest it gets.
+1. **Level 1, a homestead:** a fence of wood or a garden wall, one small house or tower, a shed with a straw roof. Under half as wide as the grand castle.
+2. **Level 2, a strong house:** a low wall or a stockade, a bigger house, still some timber and straw. About six tenths as wide.
+3. **Level 3, a small keep:** stone, a real gate, a hall and at most one tower or a pair of small ones. About seven tenths as wide.
+4. **Level 4, a true castle:** the castle in its smallest size, 86 percent as wide.
+5. **Level 5, a great castle:** its middle size, 94 percent as wide.
+6. **Level 6, the grand castle:** as planned, and the only one that looks like that.
 
-The outer wall and the gate stand in the same place at every level, and nothing that stands at one level is missing at the next. The step from one level to the next must be plain to see on the map: a tower, a roof, a pair of statues, never only a window.
+Each castle's one idea is there from level 1: Metalhold's strapped tower and stone bear, Redwater's stepped hall and frozen water, Windmere's dome, Southwatch's longhouse and fire, Breakwater's ship, Gloamwatch's two houses on either side of a crack. No two level 1 castles look alike.
 
-**Being tried on six castles** (Metalhold, Redwater, Windmere, Southwatch, Breakwater, Gloamwatch). The other 17 of Claude's follow after Mark has seen those. The game still shows three sizes until then.
+Levels 1 to 3 are in tools/campaign-art/house_small.py, with the gate of each; levels 4 to 6 are the three sizes in house_castles.py. The game takes the picture by castle level once a castle has six, and by size as before for the others. A house's seat shows its own level too, so Metalhold starts as level 1.
+
+**Tried on six castles** (Metalhold, Redwater, Windmere, Southwatch, Breakwater, Gloamwatch). The other 17 of Claude's, and ChatGPT's 23, follow after Mark has said yes to the pictures.
 
 ## Limits
 
