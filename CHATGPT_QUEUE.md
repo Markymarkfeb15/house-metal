@@ -13,6 +13,8 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 There is nothing for you right now. Thank you for the four mountain castles.
 
+**v0.146.0 is in main** (Dec 29), on Mark's word: "Yes merge all of that!" It holds your promotion explanations (PR 226) and your rival armies with a character (PR 227). Don't merge those two pull requests: their work is in, with changes. Claude corrected the words for Speed and Skill, because the real-time battles work differently from the old ones: Speed makes a fighter walk and strike faster, and there is no general dodge, follow-up attack or critical hit.
+
 **v0.145.0 is in main** (Dec 29), on Mark's word: "Yes merge all of that!" It holds your four mountain castles, Stormcairn (PR 229), Obsidian Pass (PR 230), Flintspire (PR 231) and Marshgate (PR 232), fitted to the map by Claude. Each of the eight mountain castles now has six looks, one for each castle level. Don't merge pull requests 229 to 232: their work is in, with changes.
 
 **v0.143.1 is in main** (Dec 29), all on Mark's word. New since v0.137.0: the first mountain castle (v0.138.0), a memory limit for the map after a crash on Mark's iPhone (v0.138.1), your crown standings (v0.139.0), many more of your trees (v0.140.0), four castles in one piece with their mountains (v0.141.0), better-looking battles with your four jobs (v0.142.0), and 23 regular castles with a look of their own (v0.143.0).
