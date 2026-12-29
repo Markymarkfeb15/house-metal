@@ -1,0 +1,49 @@
+/* Court audience: layered native stills, the original diplomacy actions, no sideways page scroll. */
+#campaignDrawer .rivalCourtDoor{margin:10px 0 14px}
+#campaignDrawer .rcCrestDoor{display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;min-width:44px!important;min-height:44px!important;padding:2px 3px!important;margin:0 4px 0 0;vertical-align:middle;border:1px solid #bca06a!important;border-radius:6px;background:#2a2933!important}
+.rcCrestDoor img{width:32px;height:34px;object-fit:contain;pointer-events:none}
+#panel.hasRivalCourt>:not(.rivalCourtScene){display:none!important}
+.rivalCourtScene{position:relative;min-width:0;width:100%;box-sizing:border-box;background:linear-gradient(145deg,#282732,#14242e);border:1px solid #a98e5b;border-radius:8px;overflow:hidden;color:#f2e6c7;font-family:Georgia,serif}
+.rcNav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:7px;padding:8px;}
+#campaignDrawer .rivalCourtScene button,#campaignDrawer .rcSelect{min-height:44px!important;min-width:44px!important;box-sizing:border-box;border:1px solid #bba06b!important;border-radius:6px!important;color:#f0dbac;background:linear-gradient(#3e3c47,#242b37)!important;box-shadow:0 2px 4px #0005}
+#campaignDrawer .rcPrev,#campaignDrawer .rcNext{font-size:26px!important;line-height:1!important;padding:0!important}
+#campaignDrawer .rcSelect{font:700 16px/1.2 Georgia,serif!important;width:100%;padding:6px 9px!important;text-align:center}
+.rcHeading{display:flex;align-items:center;gap:10px;margin:0 10px 9px;padding:0 1px}
+.rcCrest{width:43px;height:47px;object-fit:contain;flex:none}
+.rcHeading strong{font-size:21px;display:block;color:#f7dfab}
+.rcHeading small{font:600 11px/1.3 system-ui,sans-serif;display:block;color:#c8c5b6;margin-top:2px}
+.rcStage{position:relative;width:100%;isolation:isolate;overflow:hidden;aspect-ratio:1200/1120;background:#111b25;touch-action:pan-y}
+.rcStage.rcHall{aspect-ratio:1200/1120}
+.rcHall .rcBackdrop{inset:auto;left:-40.909%;top:-17.647%;width:181.818%;height:117.647%}
+.rcBackdrop,.rcActor{position:absolute;display:block;object-fit:fill;user-select:none;-webkit-user-drag:none;pointer-events:none}
+.rcBackdrop{inset:0;width:100%;height:100%;z-index:0}
+.rcActor{z-index:1;filter:drop-shadow(0px 2px 2px #0009)}
+.rcActor.rcPortrait{object-fit:cover;border:1px solid #d9b66f;border-radius:5px;box-sizing:border-box;background:#272331}
+.rcMood{position:absolute;inset:0;z-index:2;background:#3a709315;mix-blend-mode:screen;pointer-events:none}
+.rivalCourtScene[data-relation="Alliance"] .rcMood{background:#c78b3528;mix-blend-mode:screen}
+.rivalCourtScene[data-relation="War"] .rcMood{background:#7c101f54;mix-blend-mode:multiply;box-shadow:inset 0 0 70px #30020866}
+.rcStageCaption{padding:4px 10px 3px;background:linear-gradient(#262935,#171e29);text-align:center;pointer-events:none;border-bottom:1px solid #b7995c40}
+.rcStageCaption strong{display:block;color:#ffe4ac;text-shadow:0 2px 4px #000;font-size:18px;line-height:1.15}
+.rcStageCaption small{display:block;font:500 11px/1.25 system-ui,sans-serif;color:#e5dcc5}
+.rcPending{background:radial-gradient(ellipse at 50% 31%,var(--rcHouse),#252531 54%,#121d25 90%);aspect-ratio:1200/850}
+.rcPending::before{content:'';position:absolute;inset:3% 5%;border:4px double #d7b67277;border-radius:38% 38% 4px 4px;opacity:.8}
+.rcPendingSeal{position:absolute;width:26%;height:29%;left:37%;top:4%;object-fit:contain;opacity:.55}
+.rcPendingDais{position:absolute;left:27%;right:27%;bottom:17%;height:50%;background:linear-gradient(#30303a88,#181c25bd);border:3px double #ae8e55;border-radius:45% 45% 8px 8px}
+.rcPendingNote{position:absolute;left:6%;right:6%;top:4%;font:600 10px/1.3 system-ui,sans-serif;text-align:center;text-shadow:0 1px 3px #000;color:#eee0be}
+.rcBreath{position:absolute;z-index:2;left:49%;top:67%;width:11%;height:6%;opacity:.25;background:radial-gradient(ellipse,#d0f4fd80 0,#d0f4fd00 64%);pointer-events:none;animation:rcBreath 4.2s ease-in-out infinite}
+@keyframes rcBreath{0%,100%{opacity:.08;transform:translate(0,0) scale(.5)}50%{opacity:.42;transform:translate(-5%,-18%) scale(1.2)}}
+.rcSpeech{display:flex;align-items:flex-start;gap:3px;margin:0 10px;padding:10px 7px 9px;border-bottom:1px solid #b7995c55;color:#f4e4bb;background:linear-gradient(90deg,#c6a4650a,transparent)}
+.rcSpeech p{font:italic 16px/1.28 Georgia,serif;margin:0!important;padding:0!important;min-width:0}
+.rcQuoteMark{color:#b6985e;font:600 28px/1 Georgia,serif;flex:none}
+.rcDetails{padding:8px 10px 5px;font-family:system-ui,sans-serif;font-size:12px}
+.rcTreaties{color:#e7d6b3;font-weight:600;margin-bottom:5px}
+.rcIntel{font:400 12px/1.3 system-ui,sans-serif;color:#cdcec8;overflow-wrap:anywhere;margin:0 0 8px!important;padding:0!important}
+.rcIntel p{font:inherit!important;margin:2px 0!important}
+.rcActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
+#campaignDrawer .rivalCourtScene .rcAction{font:700 14px/1.15 Georgia,serif!important;padding:6px 5px!important;overflow-wrap:anywhere}
+#campaignDrawer .rivalCourtScene .rcAction[data-action=war]{background:linear-gradient(#642b31,#45262b)!important;border-color:#bc746e!important}
+#campaignDrawer .rivalCourtScene .rcAction[data-action=peace]{grid-column:1/-1}
+#campaignDrawer .rivalCourtScene .rcBack{display:block;width:calc(100% - 20px);margin:4px 10px 10px;font:700 15px/1.15 Georgia,serif!important}
+@media(prefers-reduced-motion:reduce){.rcBreath{animation:none!important;opacity:.22}}
+
+#campaignDrawer.overRivalCourt .drawerTop>button:last-of-type{min-width:44px!important;width:44px!important;min-height:44px!important;height:44px!important}
