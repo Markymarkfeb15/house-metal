@@ -9102,6 +9102,46 @@ check('royal council crown standings', async()=>{
  return tested.join(' | ');
 });
 
+
+// Promotion explanations in both player-facing panels use the actual class/stat rules.
+check('class promotion explanations',async()=>{
+ const results=[];
+ for(const [width,height] of [[430,873],[390,664]]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile:{width,height},classic:false});
+  try{
+   await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());for(const h of Object.values(S.heroes))h.level=Math.max(3,h.level);S.gold=1000;openRoyalPanel('Heroes')});
+   const audit=await page.evaluate(()=>{
+    const before=JSON.stringify(S);let total=0,bad=[];
+    for(const h of Object.values(S.heroes)){if(h.officer)continue;for(const cls of heroClasses[h.baseClass]||[]){
+     const p=hmPromotions.preview(h,cls),card=document.getElementById('hero-'+h.name)?.querySelector('[data-promotion="'+cls+'"]'),b=classBonus[cls];total++;
+     if(!card||p.stats.length!==b.filter(Boolean).length||p.stats.some(q=>!card.textContent.includes('+'+q.delta+' '+q.name)))bad.push(cls);
+     if(p.capacity[0]!==armyLimit(h)||p.capacity[1]!==armyLimit({...h,cls})||!card.querySelector('button').getAttribute('data-help').includes(cls==='Pathfinder'?'archers gain':'Permanent choice'))bad.push(cls+' capacity/help');
+     let btn=card.querySelector('button');if(btn.getBoundingClientRect().height<44||card.scrollWidth>card.clientWidth+1)bad.push(cls+' mobile geometry');
+    }}
+    return {total,bad,same:JSON.stringify(S)===before};
+   });
+   expect(audit.total===8&&audit.same&&!audit.bad.length,'promotion cards mismatch '+JSON.stringify(audit));
+   const chooser=page.locator('#hero-Reuben [data-promotion="Assassin"] button');
+   await chooser.scrollIntoViewIfNeeded();await saveShot(page,'class-promotion-'+width+'.png',problems);
+   const before=await page.evaluate(()=>({gold:S.gold,cls:S.heroes.Reuben.cls,stats:heroStats(S.heroes.Reuben),special:JSON.stringify({gear:S.heroes.Reuben.gear,mastery:S.heroes.Reuben.masteryPath,xp:S.heroes.Reuben.xp})}));
+   await chooser.tap();await page.locator('#hmNoticeDialog').waitFor({state:'visible'});
+   expect((await page.locator('#hmNoticeDetail').innerText()).includes('+3 Strength')&&(await page.locator('#hmNoticeDetail').innerText()).includes('Permanent choice'),'confirmation lacks exact class preview');
+   await page.locator('#hmNoticeCancel').tap();
+   expect(await page.evaluate(()=>S.gold===1000&&S.heroes.Reuben.cls===S.heroes.Reuben.baseClass),'cancel spent gold or promoted');
+   await chooser.tap();await page.locator('#hmNoticeConfirm').tap();await page.waitForFunction(()=>S.heroes.Reuben.cls==='Assassin');
+   const after=await page.evaluate(()=>({gold:S.gold,stats:heroStats(S.heroes.Reuben),special:JSON.stringify({gear:S.heroes.Reuben.gear,mastery:S.heroes.Reuben.masteryPath,xp:S.heroes.Reuben.xp})}));
+   expect(after.gold===before.gold-350&&after.special===before.special&&after.stats.every((v,i)=>v-before.stats[i]===[3,3,1,0,0][i]),'promotion changed rules or progression');
+   expect(await page.locator('#hero-Reuben [data-promotion="Assassin"]').innerText().then(t=>t.includes('Chosen'))&&await page.locator('#hero-Reuben .hmPromotionCard button').count()===0,'chosen class explanation not retained');
+   const army=await page.evaluate(()=>{const a=lordArmy('Mark');if(!a)return false;sel=a.loc;selectedArmy=a.id;openPanel('Army');return !!document.querySelector('.hmPromotionFold')});
+   expect(army,'army screen missing promotion explanations');
+   await page.locator('.hmPromotionFold summary').tap();
+   expect(await page.locator('.hmPromotionFold [data-promotion="Warlord"]').isVisible(),'army promotion options not visible');
+   expect(!problems.length,problems.join(' | '));results.push(width+'×'+height+' all eight classes, correct purchase/cancel and army fold');
+  }finally{await ctx.close()}
+ }
+ return results.join(' | ');
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
