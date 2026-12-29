@@ -7,8 +7,8 @@
  hmStill.v+='-'+q.v}}
 // Is this castle in the list? The castles built into mountains have their own (landscape.js).
 function hmHouseSeat(i){let p=S.p[i],q=globalThis.hmHouseCastles?.seats[p?.name];return q&&isCapital(i)&&!hmCragSeat(i)&&hmDistrictPlanData(i)?.campus?q:null}
-// Which of its pictures: one for each castle level from 1 to 6; a castle still drawn in three sizes goes by its size.
-function hmHouseLook(q,art){return q.at['6']?String(Math.max(1,Math.min(6,art.level||1))):art.stage}
+// Which of its pictures: one for each castle level, from a homestead at 1 to the grand castle at 6.
+function hmHouseLook(q,art){return String(Math.max(1,Math.min(6,art.level||1)))}
 function hmHouseCold(i){return landscapeSeason()===3||climateAt(i)==='tundra'}
 function hmHouseScale(i){return campaignCastleArt(S.p[i],i).k*settlementMapScale(i)*hmOverviewSize()}
 // The castle's foot point on the map: its middle, on the ground.
@@ -21,7 +21,7 @@ function hmHousePic(i,art,mapLook=true){let n=S.p[i].name,q=hmHouseCastles.seats
 function hmHouseFailed(i,art){let s=stillSheets.get('castle-campaign-seats-far-'+hmHouseLook(hmHouseCastles.seats[S.p[i].name],art)+(hmHouseCold(i)?'-snow':''));return !!s?.failed}
 // The street starts at this castle's own gate.
 const hmHouseCampusKept=new Map();
-function hmHouseCampus(i,q){let c=hmDistrictPlanData(i).campus,kept=hmHouseCampusKept.get(i),g=q.gates?.[hmHouseLook(q,campaignCastleArt(S.p[i],i))]||q.gate;if(kept?.of===c&&kept.g===g)return kept.c;let own={...c,siteArt:{...c.siteArt,stageGatePoints:{1:g,2:g,3:g}}};hmHouseCampusKept.set(i,{of:c,g,c:own});return own}
+function hmHouseCampus(i,q){let c=hmDistrictPlanData(i).campus,kept=hmHouseCampusKept.get(i),g=q.gates[hmHouseLook(q,campaignCastleArt(S.p[i],i))];if(kept?.of===c&&kept.g===g)return kept.c;let own={...c,siteArt:{...c.siteArt,stageGatePoints:{1:g,2:g,3:g}}};hmHouseCampusKept.set(i,{of:c,g,c:own});return own}
 // The shadow it throws on the grass, no brown yard.
 function hmHouseShade(g,q,k,look){let w=5;for(let n=0;n<16;n++)w=Math.max(w,Math.abs(q.side[look][n]));w*=k;g.save();g.translate(w*.07,w*.04);g.scale(1,.62);let s=g.createRadialGradient(0,0,w*.45,0,0,w*1.12);s.addColorStop(0,'#16261fb0');s.addColorStop(.55,'#16261f70');s.addColorStop(1,'#16261f00');g.fillStyle=s;g.beginPath();g.arc(0,0,w*1.12,0,7);g.fill();g.restore()}
 globalThis.civicCampusDraw=(draw=>(g,p,i,detail,art)=>{let q=hmHouseSeat(i);if(!q||hmHouseFailed(i,art))return draw(g,p,i,detail,art);

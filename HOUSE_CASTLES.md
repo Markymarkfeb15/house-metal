@@ -13,7 +13,7 @@ Kept by Claude. Dec 28, 9:42 PM: "Merge the 23", and Claude's 23 are in the game
 3. As grand as the mountain castles: same stone, light, windows and scale, from the same kit.
 4. A castle keeps the shape its builders gave it. When it changes hands, its roofs, banners and flags take the new owner's color (`roof` and `cloth` are the only parts that do).
 5. Free castles are built in the style of the house nearest to them.
-6. It grows: castle level 1, levels 2 and 3, level 4 and up. Each step is a clear step up and stands on the same ground.
+6. It climbs through six levels, from a homestead to the grand castle ("The climb" below).
 7. Winter: every castle also has a snow picture, used in winter and where the snow never melts.
 8. No modelled trees. Nothing copied from a known film, game or real castle. Campaign screens say "troops".
 
@@ -107,22 +107,36 @@ A castle goes from level 1 to 6 in the game, and every level has its own look. M
 
 Each castle's one idea is there from level 1: Metalhold's strapped tower and stone bear, Redwater's stepped hall and frozen water, Windmere's dome, Southwatch's longhouse and fire, Breakwater's ship, Gloamwatch's two houses on either side of a crack. No two level 1 castles look alike.
 
-Levels 1 to 3 are in tools/campaign-art/house_small.py, with the gate of each; levels 4 to 6 are the three sizes in house_castles.py. The game takes the picture by castle level once a castle has six, and by size as before for the others. A house's seat shows its own level too, so Metalhold starts as level 1.
+Levels 1 to 3 are in tools/campaign-art/house_small.py, with the gate of each; levels 4 to 6 are the three sizes in house_castles.py, 4 and 5 made a little smaller on the ground. The game takes the picture by castle level. A house's seat shows its own level too, so Metalhold starts as level 1.
 
-**Tried on six castles** (Metalhold, Redwater, Windmere, Southwatch, Breakwater, Gloamwatch). The other 17 of Claude's, and ChatGPT's 23, follow after Mark has said yes to the pictures.
+Mark saw the climb on six castles on Dec 29 and said: "Yes merge all of that!" So all 46 get it. Claude's 23 are drawn; he sees their pictures before they go into the game.
+
+How to keep the climb clear (the check "house castles: every one an original" measures the first three):
+
+- From each level to the next the picture grows by at least 8 percent, better 20.
+- Level 1 covers less than 30 percent of what level 6 covers, and is less than 62 percent as wide.
+- A gate for every level: the street comes up to it.
+- What gives the castle away is never missing at a later level: a statue, a pool, a fire or tents that stand at level 2 also stand at level 4.
+- Level 3 must not look like level 4: leave out the corner towers, or the hall, or half the height.
 
 ## Limits
 
 - Ground: at most 14.8 units to each side and 9.6 to front and back (11.9 by 11.8 where the place is square); the gate is in the middle of the front. Highmere, Southwatch and Crowfield have their halls on the right, so they have a side door there.
 - Height: 25 to 45 units at the full size.
-- Pictures: 16 pixels a unit, one file for each size and season with its color mask, so only the one on show is opened. At most 110 KB a picture and 4 MB opened. The packer also makes half-size copies for the middle zooms and one small sheet for the far map.
+- Pictures: 16 pixels a unit, one file for each level and season with its color mask, so only the one on show is opened. At most 110 KB a picture and 4 MB opened. The packer also makes half-size copies for the middle zooms and one small sheet for the far map.
 - The map keeps to the budgets in `assets/campaign3d/map-memory.js`, and "memory: zooming in and out keeps to its budget" must pass. Measured on Dec 28 on a computer with the first 23 castles: 246 MB at the most, the limit is 380; zooming takes as long as before.
 - Code goes in a file of its own, never in `index.html`.
 
 ## How a castle is made
 
-`python -m pip install bpy numpy pillow` in its own environment. The pieces are in `tools/campaign-art/house_kit.py` (it builds on `cliff_kit.py`); the first 23 castles are in `house_castles.py`, later ones have a file each, `house-castles/<name>.py`, with `NAME`, `GATE` (where the street meets the gate, in units to the right and to the front) and `castle(level)`.
+`python -m pip install bpy numpy pillow` in its own environment. The pieces are in `tools/campaign-art/house_kit.py` (it builds on `cliff_kit.py`), and the pieces for small castles (fence, hut, tent, loft, wheel, wrestling ring, posts for low walls) in `house_small.py`. The first 23 castles are in `house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3). Later ones have a file each, `house-castles/<name>.py`, with
 
-1. `python house_castles.py metalhold /tmp/r/metalhold-3 3 0 20 20` draws the full size in summer; `... /tmp/r/metalhold-3-snow 3 1 20 20` the same in snow. It writes the picture, `-roof.png` (what takes the owner's color) and, if you send its output there, the `.log` that the packer needs. Use 10 pixels and 8 samples for a quick look.
-2. `python pack_house_castles.py /tmp/r Metalhold` packs all six pictures and rewrites the list `assets/campaign3d/house-castles-art.js`. It says if a picture is too big.
+- `NAME='Redcliff'`
+- `GATE=(0,9.5)`: where the street meets the gate at full size, in units to the right and to the front
+- `GATES=((0,5),(0,6.5),(0,8))`: the same for levels 1, 2 and 3, on one line
+- `castle(size)`: the castle in its sizes 1, 2 and 3, which become levels 4, 5 and 6
+- `small(level)`: levels 1, 2 and 3
+
+1. `python house_castles.py metalhold /tmp/r/metalhold-6 6 0 20 20 > /tmp/r/metalhold-6.log` draws level 6 in summer; `... /tmp/r/metalhold-6-snow 6 1 20 20 > /tmp/r/metalhold-6-snow.log` the same in snow. It writes the picture and `-roof.png` (what takes the owner's color); the packer needs the `.log`. Use 10 pixels and 6 samples for a quick look.
+2. `python pack_house_castles.py /tmp/r Metalhold` packs all twelve pictures and rewrites the list `assets/campaign3d/house-castles-art.js`. It says if a picture is too big.
 3. `assets/campaign3d/house-castles.js` puts it on the map: street, shadow, name, flag, taps, and which size of picture each zoom uses. A castle that isn't in the list keeps ChatGPT's castle from before.

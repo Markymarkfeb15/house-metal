@@ -37,7 +37,7 @@ def highmere():
     for a,r,q,z,rh in((-2.75,3.9,1.5,20.5,9),(-.15,4.3,1.4,17.5,8),(1.1,4.6,1.9,27.5,11.5),(2.35,4.4,1.6,23.5,10),(-1.0,5.2,1.1,11.5,6))[:lv(0,3,5)]+((( 1.9,4.4,1.7,16.5,8),) if L==1 else ()):rtower(x+r*1.1*math.cos(a),y+r*1.0*math.sin(a),q,-.1,z*lv(1,.84,1),rh=rh*lv(1,.9,1),fl=z>22,ban=2.4)
     hall(-7.3,1.2,5.6,3.4,0,5.6,3.4,rot=1.2);hall(7.4,.4,5.0,3.2,0,5.0,3.2,rot=-1.2)
     porch(11.7,.4,0)
-    if L==1:return
+    if L==1:tent(8.2,-8.6,1.3,3.6);tent(-7.0,-9.4,1.2,3.4);return
     # the jousting field
     F=[(3.6,-13.2),(13.6,-11.4),(12.8,-8.0),(3.6,-9.8)];F=[(4.0,-12.6),(13.4,-12.6),(13.4,-8.6),(4.0,-8.6)];yard(F,.05,'sand')
     for k in range(9):box('timber',(4.7+k*1.0,-10.6,0),(.16,.16,1.1))
@@ -204,7 +204,7 @@ def stonehold():
     # House Stone: ring inside ring of low, thick, round towers. Nothing here falls over. Two lions guard the way in.
     style((1.34,1.30,1.24),(1.18,1.14,1.05),(1.15,1.1,1.0));P=poly(8,12.0,8.8,0,.3);slab(poly(8,12.9,9.6,0,.3),-.2,1.4,out=1.07,top='floor');H8=lv(6.8,7.8,8.6);ring_wall(P,1.2,lv(5,6,6.6),1.8,gap=(0,),gate=2.3)
     for k,(x,y) in enumerate(P):drum(x,y,2.35 if k>1 else 2.0,1.0,H8,rows=1,ban=2.4 if k in(0,1,2,7) else 0);[lathe('roof',x,y,[(1.7,H8),(1.6,H8+.7),(1.0,H8+1.6),(.03,H8+2.2)],24,False)] if k%2 else None
-    y=P[0][1];arch(0,y-.4,1.3,2.8,3.8,2.2,5.0,7.0);ramp('floor',(0,y-4.4,0),(0,y-1.4,1.4),3.4);[lion(s*3.2,y-3.2,-.1,1.25) for s in(-1,1) if L>1]
+    y=P[0][1];arch(0,y-.4,1.3,2.8,3.8,2.2,5.0,7.0);ramp('floor',(0,y-4.4,0),(0,y-1.4,1.4),3.4);[lion(s*3.2,y-3.2,-.1,1.25) for s in(-1,1)]
     if L==1:drum(0,1.4,4.6,1.2,11.5,rows=2,batter=.16,ban=4.2);dome(0,1.4,4.2,11.6,3.4,14);flag(0,1.4,16.2,2.6,2.2,1.2);return
     Q=poly(6,6.9,5.0,0,1.4);slab(poly(6,7.4,5.5,0,1.4),1.2,4.4,out=1.06,top='floor');ring_wall(Q,4.2,lv(0,9.4,11.2),1.5,ban=(0,1,5))
     for k,(x,y) in enumerate(Q):zz=lv(0,11.6,14.0+(k in(3,4))*2.2);drum(x,y,1.9,4.0,zz,rows=lv(0,1,2),batter=.16);dome(x,y,1.75,zz+.2,1.7,8)
@@ -299,7 +299,7 @@ def oakford():
     for i in(-1,1):
         for j in(-1,1):sqtower(i*a,j*b,3.0,-.1,wz+lv(2,3,3.6),lv(0,3.6,4.2) if j>0 else 0,band='iron',spikes=L>1,ban=2.2 if j<0 else 0,win=False)
         sqtower(i*2.9,-b,2.3,-.1,wz+lv(1.6,2.4,3),lv(0,3,3.6),band='iron',spikes=L>1,win=False)
-    arch(0,-b-.2,0,2.2,3.4,1.5,3.4,wz+1,ring='iron');L>1 and anvil(4.6,-b-2.0,-.1,.95)
+    arch(0,-b-.2,0,2.2,3.4,1.5,3.4,wz+1,ring='iron');anvil(4.6,-b-2.0,-.1,.95)
     T=lv(12,17,22);sqtower(-4.4,3.6,7.2,0,T,lv(6,0,0),L==1,lv(3.6,4.6,5.2),band='iron',spikes=True)
     if L>1:box('stone',(-4.4,3.6,T),(5.0,5.0,lv(0,3,4.2)));[window(-4.4+k*1.4,1.1,T+.5,.7,lv(0,2,2.8),-PI/2,'ember') for k in(-1,0,1)];[window(-1.9,3.6+k*1.4,T+.5,.7,lv(0,2,2.8),0,'ember') for k in(-1,0,1)];pyramid(-4.4,3.6,5.0,5.0,T+lv(0,3,4.2),lv(0,7,8.4),.8);flag(-4.4,3.6,T+lv(0,10,12.6)+.4);lamp((-4.4,-.4,T+2),200)
     hall(5.2,5.4,8.6,4.6,0,lv(5,6,7),3.8,ww=.6,wh=2.0);[chimney(x,y,1.05,z) for x,y,z in((2.4,8.2,lv(9,12,14)),(5.4,8.4,lv(0,13.5,16.5)),(8.4,8.0,lv(0,0,14)))[:L]]
@@ -419,7 +419,7 @@ def pinebarrow():
         p,q=C[k%4],C[(k+1)%4];ramp('floor',(*p,z),(*q,z+st),1.5,z-1.2)
         for t in np.linspace(.08,.92,6):c=(p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t);o=(q[1]-p[1],-(q[0]-p[0]));m=math.hypot(*o);box('stone',(c[0]+o[0]/m*.65,c[1]+o[1]/m*.65,z+st*t-.3),(.5,.5,1.3),0);box('stone',(c[0]+o[0]/m*.2,c[1]+o[1]/m*.2,z+st*t-1.9),(.45,.45,1.1))
         z+=st
-    if L>1:box('stone',(0,0,T),(3.6,3.6,3.2));[window(k*1.0,-1.8,T+.6,.6,1.9,-PI/2,'ember') for k in(-1,1)];window(1.8,0,T+.6,.7,1.9,0,'ember');pyramid(0,0,3.8,3.8,T+3.2,lv(0,4,4.8),.7);flag(0,0,T+3.4+lv(0,4,4.8))
+    box('stone',(0,0,T),(3.6,3.6,3.2));[window(k*1.0,-1.8,T+.6,.6,1.9,-PI/2,'ember') for k in(-1,1)];window(1.8,0,T+.6,.7,1.9,0,'ember');pyramid(0,0,3.8,3.8,T+3.2,lv(3.4,4,4.8),.7);flag(0,0,T+3.4+lv(3.4,4,4.8))
     if L>2:[brazier(i*2.9,-2.9,T,.8) for i in(-1,1)]
 def barleydale():
     # House Shade: a wide gate like a clenched fist, four knuckles in front, and a wrestling ring on its roof.
@@ -446,7 +446,7 @@ def barleydale():
         T=lv(0,15,19);sqtower(-9.0,6.0,4.2,-.1,T,0,band='bronze',ban=3.6);L==2 and flag(-9,6,T+.3,4,2.6,1.4);L>2 and (box('stone',(-9,6,T),(3,3,2.8)),pyramid(-9,6,3.2,3.2,T+2.8,4.4,.6),flag(-9,6,T+7.4))
         sqtower(9.4,6.4,3.8,-.1,lv(0,12,14.5),lv(0,0,4.4),band='bronze',ban=3.0,fl=L==2)
     if L>2:fist(-9.0+18.4,-1.0,z*.0+z,.9);[brazier(s*7.4,-1.6,z,.9) for s in(-1,)]
-    L==1 and flag(-9.8,5.6,z,4,2.6,1.4)
+    L==1 and (hall(-2.6,5.2,10.4,2.4,z-.2,z+2.6,2.2,ww=.42,wh=1.3),sqtower(9.2,5.4,3.4,-.1,z+4.4,3.4,True,2.4,band='bronze'),flag(-9.8,5.6,z,3,2.4,1.3))
 if __name__=='__main__':
     # six levels in the game: 1 to 3 are the small beginnings (house_small.py, or small(level) in the castle's own file), 4 to 6 the castles above in
     # their three sizes, 4 and 5 a little smaller on the ground too, so only level 6 is the full castle
