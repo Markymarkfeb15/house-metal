@@ -171,6 +171,8 @@ function drawHmMeadow(){if(typeof ctx.createPattern!=='function')return;let p=ct
 
 // Rivers: a thread at the spring that gathers water on the way, with damp banks, a pale edge and light on the water.
 function drawHmRivers(){ctx.save();clipToLand();let rivers=terrainLandscape().rivers;for(let r of rivers)hmRiverShape(r);
+ // A brook that runs only behind a castle's own mountain is out of sight.
+ rivers=rivers.filter(r=>!r.spring||!hmOnCragFace(r.spring.x,r.spring.y,true)||Math.hypot(r.pts.at(-1).x-r.spring.x,r.pts.at(-1).y-r.spring.y)>45);
  for(let [k,extra,color] of [[1,1.5,'#5a7a4a30'],[1,.62,'#8d8a5f70'],[1,.16,'#2c5560'],[.80,0,'#3f7787'],[.42,0,'#6ea6ae88']]){ctx.beginPath();for(let r of rivers)hmRibbon(r,k,extra);ctx.fillStyle=color;ctx.fill()}
  for(let r of rivers)if(r.spring&&!hmOnCragFace(r.spring.x,r.spring.y,true))hmSpring(r.spring);ctx.restore()}
 // A mountain spring: a small pool among stones.
