@@ -9081,7 +9081,7 @@ check('battle looks: second swings and falls', async () => {
   const {ctx,page,problems}=await openGame();
   try{
     await crowdedBattle(page);
-    const r=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok&&bad.length<9)bad.push(m)},t=S.tactical,w=t.rt,M=hmMoves,cap=M.rules.cap;w.paused=true;rtDrawFrame(t,1);for(let i=0;i<120&&!(M.store.size>=4&&[...M.store.values()].every(s=>s.ready));i++){M.load();await hm.wait(80)}
+    const r=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok&&bad.length<9)bad.push(m)},t=S.tactical,w=t.rt,M=hmMoves,cap=M.rules.cap;w.paused=true;rtDrawFrame(t,1);for(let i=0,same=0,was=0;i<160&&same<6;i++){M.load();await hm.wait(80);same=M.store.size&&M.store.size===was&&[...M.store.values()].every(s=>s.ready||s.failed)?same+1:0;was=M.store.size}
       q(M.store.size>=4,'only '+M.store.size+' second sheets came in');q([...M.store.values()].every(s=>!s.failed),'a second sheet is missing');
       const seen={},blow=new Map(),fell=new Map();const step=()=>{for(const u of w.units){if(u.kind==='engine')continue;const sheet=rt3dFor(t,u);if(!sheet)continue;const [move,n]=rt3dPose(w,u,w.tick,0),a=M.at(t,u,sheet,w.tick,move,n),k=a?a.move:move;seen[k]=(seen[k]||0)+1;if(a)q(a.n<a.sheet.j.moves[a.move][1],'a picture past the end of '+a.move);
           if(move==='fall'&&n>0&&u.state==='dead'&&M.store.get(sheet.id)?.ready){const was=fell.get(u);if(was&&was!==k)q(false,'a fallen fighter changed his fall');fell.set(u,k)}

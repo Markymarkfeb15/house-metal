@@ -6017,7 +6017,7 @@ function rtFieldShow(t){let el=document.getElementById('rtField'),pan=document.g
  let last=null,acc=0,step=ts=>{let dlg=document.getElementById('tactical');if(S.tactical!==t||!t.rt||el.hidden||dlg&&!dlg.open){st.loop=null;return}let w=t.rt;if(last==null)last=ts;let dt=Math.min(.25,(ts-last)/1000);last=ts;if(!rtDeploying(t)&&!w.paused&&rtOutcome(w)==null)acc+=dt*(w.speed||1)*RT_FLOW.pace*2;
   while(!rtDeploying(t)&&!w.paused&&acc>=RT_TICK&&rtOutcome(w)==null){st.prev=new Map(w.units.map(u=>[u.id,[u.x,u.y]]));rtTrackShots(w);rtStep(w,t);rtTrackShots(w);rtPresentEvents(t);acc-=RT_TICK;if(w.tick%RT_FLOW.saveEvery===0&&rtLive(t))save()}
   if(rtLive(t)&&rtOutcome(w)!=null&&!w.done)rtEndBattle(t);if(w.tick!==st.shownTick){st.shownTick=w.tick;if(w.speed<=.5||ts-(st.statusAt??-1e9)>=90||w.paused||w.done){st.statusAt=ts;rtArmyRefresh(t);rtSpecialRefresh(t)}}
-  rtPresentEvents(t);rtDuelPanel(t);globalThis.hmLeaders?.refresh(t);globalThis.hmArms?.refresh(t);rtDrawFrame(t,acc/RT_TICK);st.loop=requestAnimationFrame(step)};st.loop=requestAnimationFrame(step)}
+  rtPresentEvents(t);rtDuelPanel(t);if(!(ts-st.leadAt<100)){st.leadAt=ts;globalThis.hmLeaders?.refresh(t);globalThis.hmArms?.refresh(t)}rtDrawFrame(t,acc/RT_TICK);st.loop=requestAnimationFrame(step)};st.loop=requestAnimationFrame(step)}
 function rtSideLord(w,side=0){return w?.units.find(u=>u.side===side&&u.kind==='hero'&&rtFieldOn(u))||null}
 // A short line across the top of the battlefield, for a lord's trait moment and other news.
 function rtBanner(t,text,queued=false){let st=rtCamState(t);if(!st)return;let now=performance.now();if(queued&&st.banner?.until>now){if(st.banner.text!==text)(st.bannerQueue||(st.bannerQueue=[])).push(text);return}st.banner={text,until:now+2200}}
