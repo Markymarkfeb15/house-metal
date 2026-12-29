@@ -155,6 +155,43 @@ def bridge(p,q,z,n=3,t=2.0,thick=1.0,foot=lambda x,y:0,z2=None,rise=None):
     for k in range(N):
         m=p+d*((k+.5)/N);zz=z+(z2-z)*(k+.5)/N;box('floor',(m[0],m[1],zz-.1),(L/N*1.02,t,.16),a)
         for sd in(-1,1):box('stone',(m[0]+nx*sd*(t/2-.1),m[1]+ny*sd*(t/2-.1),zz),(L/N*1.02,.24,.38),a);box('stone',(m[0]+nx*sd*(t/2-.1),m[1]+ny*sd*(t/2-.1),zz+.38),(L/N*.55,.26,.34),a)
+def brazier(x,y,z,s=1):
+    lathe('dark',x,y,[(.42*s,z),(.18*s,z+.3*s),(.14*s,z+1.3*s),(.5*s,z+1.7*s),(.55*s,z+2.0*s)],10);lathe('fire',x,y,[(.42*s,z+1.95*s),(.46*s,z+2.3*s),(.22*s,z+2.9*s),(.03,z+3.5*s)],9,False);lamp((x,y-.5,z+2.8*s),60*s)
+# ---- the humble pieces of the low levels: timber, thatch and one plain wall ----
+def post(x,y,z,h,r=.2,tip=0,mat='wood'):lathe(mat,x,y,[(r,z),(r,z+h)]+([(.02,z+h+tip)] if tip else [(.02,z+h+.02)]),7)
+def palisade(pts,h=2.7,z=0,step=.52):
+    # sharpened stakes along the points, with a rail
+    for a,b in zip(pts,pts[1:]):
+        a=np.array(a,float);b=np.array(b,float);d=b-a;L=math.hypot(*d);n=max(1,int(L/step));t=math.atan2(d[1],d[0]);c=(a+b)/2
+        for k in range(n):m=a+d*((k+.5)/n);post(m[0],m[1],z-2,h+2+.22*math.sin(k*2.3+a[0]),.25,.55)
+        box('wood',(c[0]+math.sin(t)*.28,c[1]-math.cos(t)*.28,z+h*.62),(L,.16,.22),t)
+def timbergate(x,y,z,w=3.2,h=4.0):
+    for q in(-1,1):post(x+q*w/2,y,z-2,h+2.5,.34,.5)
+    box('wood',(x,y,z+h-.3),(w+1.4,.5,.5));box('thatch',(x,y,z+h+.2),(w+2.0,1.5,.32),0,.2)
+    for q in(-1,1):box('wood',(x+q*(w/2+.1),y-.95,z),(.2,1.9,h-1.1),q*.25)
+    banner(x,y-.3,z+h-.25,.95,1.7,off=.12)
+def hut(x,y,z,w=5.2,d=3.4,h=2.9,rh=2.5,rot=0,mat='thatch'):
+    # daub walls between posts under a deep thatch
+    co,si=math.cos(rot),math.sin(rot);box('daub',(x,y,z-1.5),(w,d,h+1.5),rot)
+    for a in(-w/2,-w/6,w/6,w/2):box('wood',(x+a*co+d/2*si,y+a*si-d/2*co,z-1.5),(.2,.2,h+1.5),rot)
+    box('wood',(x+d/2*si,y-d/2*co,z+h-.2),(w,.22,.2),rot);gable(x,y,w,d,z+h,rh,rot,.38,mat,'daub');out=rot-math.pi/2
+    window(x-w*.33*co+(d/2+.04)*si,y-w*.33*si-(d/2+.04)*co,z+.75,.62,1.25,out,'glow',False);window(x+w*.33*co+(d/2+.04)*si,y+w*.33*si-(d/2+.04)*co,z+.75,.62,1.25,out,'glow',False);box('dark',(x+(d/2+.02)*si,y-(d/2+.02)*co,z),(1.0,.1,1.95),rot)
+def lookout(x,y,z,h=6.5,w=1.9,fire=0,mat='roof'):
+    # four legs, a railed platform and a small roof, or an open fire
+    for a in(-1,1):
+        for b in(-1,1):post(x+a*w/2,y+b*w/2,z-2.5,h+2.5+(0 if fire else 2.3),.19)
+    for k in(.32,.68):
+        for q in(-1,1):box('wood',(x,y+q*w/2,z+h*k),(w,.14,.18));box('wood',(x+q*w/2,y,z+h*k),(.14,w,.18))
+    box('wood',(x,y,z+h),(w+.9,w+.9,.28))
+    for q in(-1,1):box('wood',(x,y+q*(w/2+.4),z+h+.28),(w+.9,.12,.75));box('wood',(x+q*(w/2+.4),y,z+h+.28),(.12,w+.9,.75))
+    if fire:brazier(x,y,z+h+.2,fire)
+    else:lathe(mat,x,y,[(w*1.0,z+h+2.2),(w*.5,z+h+3.4),(.03,z+h+4.7)],4,False);flag(x,y,z+h+4.5,1.7,1.5,.85)
+def wheel(x,y,z,r=2.0,w=.8,n=16):
+    # a mill wheel, seen from the front
+    for a,b in zip(np.linspace(0,2*math.pi,n+1),np.linspace(0,2*math.pi,n+1)[1:]):
+        for yy in(y-w/2,y+w/2):add('wood',[(x+q*math.cos(t),yy,z+q*math.sin(t)) for t in(a,b) for q in(r*.82,r)],[(0,1,3,2)])
+        c,s=math.cos(a),math.sin(a);add('wood',[(x+q*c,yy,z+q*s) for q in(r*.8,r*1.1) for yy in(y-w/2,y+w/2)],[(0,1,3,2)])
+    for a in np.linspace(0,math.pi,5)[:-1]:c,s=math.cos(a),math.sin(a);add('wood',[(x-r*.85*c-.09*s,y-w/2-.03,z-r*.85*s+.09*c),(x+r*.85*c-.09*s,y-w/2-.03,z+r*.85*s+.09*c),(x+r*.85*c+.09*s,y-w/2-.03,z+r*.85*s-.09*c),(x-r*.85*c+.09*s,y-w/2-.03,z-r*.85*s-.09*c)],[(0,1,2,3)])
 def stairs(pts,w=1.3,step=.42):
     # points are (x,y,z); flat treads with a low kerb
     for (a,b) in zip(pts,pts[1:]):
@@ -200,6 +237,8 @@ def material(name,snow):
         if snow:x=node('ShaderNodeMix',data_type='RGBA');L.new(drift(N,L,*ROOF_SNOW),x.inputs['Factor']);L.new(col,x.inputs[6]);x.inputs[7].default_value=(.86,.90,.95,1);col=x.outputs[2]
         L.new(col,b.inputs['Base Color']);b.inputs['Roughness'].default_value=.5
         bu=node('ShaderNodeBump',Strength=.4,Distance=.05);L.new(br.outputs['Fac'],bu.inputs['Height']);bu.invert=True;L.new(bu.outputs[0],b.inputs['Normal'])
+    elif name=='thatch':
+        w=node('ShaderNodeTexNoise',Scale=1.0,Detail=5);mp=node('ShaderNodeMapping');mp.inputs['Scale'].default_value=(5.5,.9,1);L.new(tc.outputs['UV'],mp.inputs['Vector']);L.new(mp.outputs[0],w.inputs['Vector']);q=node('ShaderNodeValToRGB');q.color_ramp.elements[0].position=.34;q.color_ramp.elements[0].color=(.14,.095,.045,1);q.color_ramp.elements[1].position=.66;q.color_ramp.elements[1].color=(.47,.35,.17,1);L.new(w.outputs['Fac'],q.inputs[0]);L.new(snowed(q.outputs[0],.95,.35,.7),b.inputs['Base Color']);bu=node('ShaderNodeBump',Strength=.6,Distance=.10);L.new(w.outputs['Fac'],bu.inputs['Height']);L.new(bu.outputs[0],b.inputs['Normal'])
     elif name=='rock':
         g=node('ShaderNodeNewGeometry');s=node('ShaderNodeSeparateXYZ');L.new(g.outputs['True Normal'],s.inputs[0]);n=node('ShaderNodeTexNoise',Scale=.55,Detail=9,Roughness=.62);mp=node('ShaderNodeMapping');mp.inputs['Scale'].default_value=(1,1,.42);L.new(tc.outputs['Object'],mp.inputs['Vector']);L.new(mp.outputs[0],n.inputs['Vector'])
         r=node('ShaderNodeValToRGB');e=r.color_ramp.elements;e[0].position=.30;e[0].color=(.085,.085,.092,1);e[1].position=.72;e[1].color=(.335,.32,.305,1);L.new(n.outputs['Fac'],r.inputs[0])
@@ -211,7 +250,7 @@ def material(name,snow):
     elif name=='water':
         n=node('ShaderNodeTexNoise',Scale=1.2,Detail=6);mp=node('ShaderNodeMapping');mp.inputs['Scale'].default_value=(2.4,1,.16);L.new(tc.outputs['Object'],mp.inputs['Vector']);L.new(mp.outputs[0],n.inputs['Vector']);r=node('ShaderNodeValToRGB');r.color_ramp.elements[0].position=.36;r.color_ramp.elements[0].color=(.20,.42,.52,1);r.color_ramp.elements[1].position=.60;r.color_ramp.elements[1].color=(.92,.97,1,1);L.new(n.outputs['Fac'],r.inputs[0]);L.new(r.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.35;L.new(r.outputs[0],b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value=.30
     else:
-        col={'trim':(.74,.69,.58),'floor':(.50,.44,.34),'cloth':(.62,.62,.62),'gold':(.86,.60,.20),'dark':(.10,.08,.065),'black':(.012,.012,.016),'statue':(.34,.335,.33),'rubble':(.23,.225,.22),'foam':(.93,.96,1)}[name];c=node('ShaderNodeRGB');c.outputs[0].default_value=(*col,1);L.new(snowed(c.outputs[0],.9,.35,.8) if name in('floor','trim','statue','rubble') else c.outputs[0],b.inputs['Base Color'])
+        col={'trim':(.74,.69,.58),'floor':(.50,.44,.34),'cloth':(.62,.62,.62),'gold':(.86,.60,.20),'dark':(.10,.08,.065),'black':(.012,.012,.016),'statue':(.34,.335,.33),'rubble':(.23,.225,.22),'foam':(.93,.96,1),'wood':(.27,.165,.09),'daub':(.60,.53,.42)}[name];c=node('ShaderNodeRGB');c.outputs[0].default_value=(*col,1);L.new(snowed(c.outputs[0],.9,.35,.8) if name in('floor','trim','statue','rubble','wood','daub') else c.outputs[0],b.inputs['Base Color'])
         if name=='foam':b.inputs['Emission Color'].default_value=(.8,.92,1,1);b.inputs['Emission Strength'].default_value=.30
         if name=='gold':b.inputs['Metallic'].default_value=.7;b.inputs['Roughness'].default_value=.35
     return m
