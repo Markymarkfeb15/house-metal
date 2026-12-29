@@ -5,12 +5,12 @@
 // x to the right and y toward the viewer. parts: the ground a building takes: left, right, back, front. keep: ground the land's own roads go round.
 // roads: the buildings with a street of their own, drawn at that building's level. ground and front: pieces under and over the castle that grow with a building.
 const HM_PLACES={
- Metalhold:{label:[0,16.4],parts:{armory:[20,39,-1,19],barracks:[-45,-29,17,33],stables:[7,23,47,61],magetower:[-35,-25,-9,1],market:[-25,0,45,60]},ground:{ground:'armory'},roads:['barracks','stables'],
+ Metalhold:{label:[13.5,10.6],parts:{armory:[20,39,-1,19],barracks:[-45,-29,17,33],stables:[7,23,47,61],magetower:[-35,-25,-9,1],market:[-25,0,45,60]},ground:{ground:'armory'},roads:['barracks','stables'],
   keep:[[-34,-22,36,47],[-22,-12,30,38],[-12,0,29,37],[0,10,29,38],[10,18,24,35],[17,25,17,29]]},
- Coldwater:{label:[-1,17.6],parts:{armory:[35,55,-7,11],barracks:[31,51,26,45],stables:[-54,-32,-10,8],magetower:[-32,2,42,76],market:[13,43,60,80]},ground:{ground:'armory'},front:{front:'armory'},roads:['barracks'],
+ Coldwater:{label:[-15,11.5],parts:{armory:[35,55,-7,11],barracks:[31,51,26,45],stables:[-54,-32,-10,8],magetower:[-32,2,42,76],market:[13,43,60,80]},ground:{ground:'armory'},front:{front:'armory'},roads:['barracks'],
   keep:[[-38,-28,-15,20],[-32,-14,14,31],[-14,8,26,34],[8,28,16,32],[26,37,-14,18],[-32,-12,-38,-18],[-12,14,-40,-31],[14,33,-36,-18],[-40,-30,27,37]]},
- Highmere:{label:[0,22.4],parts:{barracks:[-20,16,33,45],armory:[20,37,1,19],stables:[-41,-19,44,66],magetower:[17,29,-33,-21],market:[-31,-18,-10,17]},roads:['armory','barracks'],keep:[]},
- Pinebarrow:{label:[2,20],parts:{armory:[20,47,24,44],barracks:[-48,-24,5,31],stables:[-29,8,42,55],magetower:[33,53,-8,2],market:[11,40,51,67]},roads:['barracks','magetower'],keep:[]}
+ Highmere:{label:[-1,10.6],parts:{barracks:[-20,16,33,45],armory:[20,37,1,19],stables:[-41,-19,44,66],magetower:[17,29,-33,-21],market:[-31,-18,-10,17]},roads:['armory','barracks'],keep:[]},
+ Pinebarrow:{label:[4,11.4],parts:{armory:[20,47,24,44],barracks:[-48,-24,5,31],stables:[-29,8,42,55],magetower:[33,53,-8,2],market:[11,40,51,67]},roads:['barracks','magetower'],keep:[]}
 };
 function hmPlace(i){let n=S?.p?.[i]?.name;return n&&hmExpandedDistrictPlans.plans[i]?HM_PLACES[n]||null:null}
 function hmPlaceSheet(i,part,level){let id='castle-campaign-place-'+S.p[i].name.toLowerCase()+'-'+part+'-'+level,s=globalThis.hmStill?.sheets;return !s?.[id]&&!s?.[id+'_snow']?null:hmHallCold(i)&&s[id+'_snow']||!s[id]?id+'_snow':id}
@@ -29,5 +29,3 @@ for(let row of Object.values(hmExpandedDistrictPlans.plans)){let q=HM_PLACES[row
  all(q.front);halls.filter(r=>q.parts[r][3]>=4).forEach(r=>put(r,lv(r)));return true}}
 {const older=hmHallMarket;hmHallMarket=function(i,site,z){return hmPlace(i)&&mapZoom>=3.2?true:older(i,site,z)}}
 {const older=civicLabelOffset;civicLabelOffset=function(i){let q=!startupOverview&&mapZoom>=4.5&&hmPlace(i);if(!q)return older(i);let b=civicCaptionRect(i,[0,0]),k=hmHouseScale(i);return [q.label[0]*k,hmHouseSite(i).y+q.label[1]*k-b.t]}}
-// Lords wait below the castle's name, not on it.
-{const older=civicLordAvoidRect;civicLordAvoidRect=function(i){let r=older(i);if(!r||!hmPlace(i))return r;let b=civicCaptionRect(i,civicLabelOffset(i));return {...r,y1:Math.max(b.b,Math.min(r.y1,b.b))}}}
