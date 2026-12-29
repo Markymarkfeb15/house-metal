@@ -107,7 +107,7 @@ class street:
     # A street of the castle's own, from its gate to a building. It climbs with that building: a trodden path, then loose stones, then paving, then curbs, then lamps.
     # It starts under the castle, so that it meets the gate of a small castle and of a great one.
     def __init__(s,P,w=3.6,stone=('cobble','cobble','stone'),curb='stone',lamp_=None,edge=None,every=9.0,seed=1,skip=()):
-        P=spl(P,8);W=w*lvl(.42,.55,.72,.86,.94,1.0);g=np.random.default_rng(seed);E=even([np.append(p[:2],0) for p in P],lvl(1.7,1.3,1.02,.98,.98,.98))
+        P=spl(P,8);W=w*lvl(.50,.62,.75,.86,.94,1.0);g=np.random.default_rng(seed);E=even([np.append(p[:2],0) for p in P],lvl(1.7,1.3,1.02,.98,.98,.98))
         near=lambda p:any((p[0]-x)**2+(p[1]-y)**2<r*r for x,y,r in skip)
         L,R=[],[]  # the bed it lies in, with a ragged edge
         for p,a in E:
@@ -121,7 +121,19 @@ class street:
                     if g.random()<lvl(1,.30,.10,0,0,0):continue
                     u=((k+.5)/m-.5+(0 if m<2 else (.10 if j%2 else -.10)/m))*W;t=stone[g.integers(len(stone))]
                     box(t,(p[0]-u*math.sin(a),p[1]+u*math.cos(a),-.05),(lvl(1,1.0,.90,.88,.88,.88)*(.92+.1*g.random()),W/m*.90,.14+.07*g.random()),a+.06*(g.random()-.5)*lvl(1,4,2,1,1,1))
-        else:[box(stone[0],(p[0]+.3*(g.random()-.5),p[1]+.3*(g.random()-.5),-.05),(.8,.7,.13),6.28*g.random()) for p,a in E[::2] if not near(p)]
+        else:
+            # logs along both sides and a round flagstone at every step: nobody takes it for a road of the land
+            for j,(p,a) in enumerate(E):
+                if near(p):continue
+                r=.62+.12*g.random();lathe('stone',p[0]+.2*(g.random()-.5),p[1]+.2*(g.random()-.5),[(r,-.05),(r*.95,.16),(.05,.18)],9,False)
+        if LV<4:
+            # low posts and logs, then a row of rough stones
+            for j,(p,a) in enumerate(E):
+                if near(p) or LV<3 and j%2:continue
+                for q in(-1,1):
+                    x,y=p[0]-q*(W/2+.34)*math.sin(a),p[1]+q*(W/2+.34)*math.cos(a)
+                    if LV<3:box('timber',(x,y,-.05),(lvl(3.0,2.2,1,1,1,1),.34,.36),a+.05*(g.random()-.5));j%8==0 and box('timber',(x,y,0),(.36,.36,1.0),a)
+                    else:box('stone' if j%3 else stone[0],(x,y,-.05),(.72+.2*g.random(),.42,.30+.1*g.random()),a+.3*(g.random()-.5))
         if LV>3:
             for j,(p,a) in enumerate(E):
                 if near(p):continue
@@ -145,14 +157,14 @@ class metalhold:
         # the river of iron follows the forge: a short channel at level 5, all the way to the troops' pool at level 6
         if LV<5:return
         P=spl(metalhold.flow,10)
-        if LV==5:P=P[:26]
+        if LV==5:P=P[:17]
         ribbon('stone',P,4.6,.55,.6);ribbon('iron',P,3.5,.60,.1);ribbon('black',P,3.0,.63);ribbon('lava',P,2.6,.68);ribbon('fire',side(P,.25),.55,.72);g=np.random.default_rng(4)
         for q,(p,a) in enumerate(even([np.append(q,0) for q in P],2.2)):
             for s in(-1,1):box('stone',(p[0]-s*2.25*math.sin(a),p[1]+s*2.25*math.cos(a),0),(1.7,.75,1.0+.25*g.random()),a,.05)
             if q%2==0:lamp((p[0],p[1]-.4,2.0),95)
-        if LV==5:pool(P[-1][0]-2.6,P[-1][1]-.6,4.2,3.2,.25,'stone','ice');return
-        # two bridges over the fire, the road's and the street's
-        for x,y,r in((-17.6,-34.2,1.35),(6.5,-33.6,1.45)):
+        if LV==5:pool(P[-1][0]-2.0,P[-1][1]-1.0,3.5,2.7,.25,'stone','ice');return
+        # three bridges over the fire: two for the land's roads, one for the street
+        for x,y,r in((-17.6,-34.2,1.35),(-9.0,-33.1,1.62),(6.5,-33.6,1.45)):
             with at(x,y,r):
                 N=9
                 for k in range(N):t=(k+.5)/N;h=1.7*math.sin(PI*t);box('trim',((t-.5)*9.2,0,h-.6),(1.12,3.6,1.3),0);[box('stone',((t-.5)*9.2,s*1.75,h+.5),(1.12,.4,.75),0) for s in(-1,1)]
@@ -477,7 +489,7 @@ class pinebarrow:
         for k,(p,a) in enumerate(even([np.append(q[:2],0) for q in spl(P,8)],3.7)):
             x,y=p[0],p[1];lathe('gild' if k%2 else 'bronze',x,y,[(1.55,.1),(1.5,.34),(1.22,.36),(1.2,.28),(.1,.28)],22,False);add('giant' if k%2 else 'gild',[(x+r*math.cos(b),y+r*math.sin(b),.33) for r,b in((.8,.4),(.34,1.18),(.8,1.97),(.34,2.75),(.8,3.54),(.34,4.32),(.8,5.11),(.34,5.9))],[tuple(range(8))])
     def road_barracks():pinebarrow.coins([(-2,-3),(-4.5,-12.5),(-8.8,-21),(-16,-27.2),(-24,-30.6),(-31.5,-31.8),(-35.6,-30.2)],2)
-    def road_magetower():pinebarrow.coins([(9,-2.6),(16,-2.8),(20,-2.8),(25.5,-2.4)],4,0)
+    def road_magetower():pinebarrow.coins([(9,-2.8),(15,-2.4),(20.5,-.2),(25.0,1.6)],4,0);ramp('plank',(23.4,.95,.2),(26.6,2.05,1.0),2.9)
     def ground():
         # his sword, lying as he dropped it, is the way down to the beach
         pass
