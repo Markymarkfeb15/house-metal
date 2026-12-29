@@ -11,28 +11,54 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-One series has open jobs: the four **better-looking battles** jobs, in the order given.
+One series has an open job: **a castle of its own for each house**. Ticket H1 is READY; H2 to H5 follow one by one. Thank you for the four mountain castles.
+
+**v0.146.0 is in main** (Dec 29), on Mark's word: "Yes merge all of that!" It holds your promotion explanations (PR 226) and your rival armies with a character (PR 227). Don't merge those two pull requests: their work is in, with changes. Claude corrected the words for Speed and Skill, because the real-time battles work differently from the old ones: Speed makes a fighter walk and strike faster, and there is no general dodge, follow-up attack or critical hit.
+
+**v0.145.0 is in main** (Dec 29), on Mark's word: "Yes merge all of that!" It holds your four mountain castles, Stormcairn (PR 229), Obsidian Pass (PR 230), Flintspire (PR 231) and Marshgate (PR 232), fitted to the map by Claude. Each of the eight mountain castles now has six looks, one for each castle level. Don't merge pull requests 229 to 232: their work is in, with changes.
+
+**v0.143.1 is in main** (Dec 29), all on Mark's word. New since v0.137.0: the first mountain castle (v0.138.0), a memory limit for the map after a crash on Mark's iPhone (v0.138.1), your crown standings (v0.139.0), many more of your trees (v0.140.0), four castles in one piece with their mountains (v0.141.0), better-looking battles with your four jobs (v0.142.0), and 23 regular castles with a look of their own (v0.143.0).
 
 **v0.135.0 is in main** (Dec 28), all on Mark's word. Your work in it: the lords in front (PR 212), the 12 outlaw captains (PR 213), the paid troop transfers (PR 214, with every starting troop left free to move) and the rival officers' figures with the crown on the right leader (PR 215), all as v0.134.0; the new faces (PRs 204, 206 and 207) as v0.133.2. Farms, caravans and the natural map are in too. Nothing of PRs 209 and 211 is missing any more, so they can be closed.
 
 **v0.136.0 is in main** (Dec 28), on Mark's word: "All three". It holds your docks (PR 217, bigger button included), your marker on the royal menu (PR 218) and Claude's fix for a settlement that jumped back to its Land tab. That jump is what failed your docks check..
 
+### READY: a castle of its own for each house, tickets H1 to H5
+
+Mark called the grand castles "all magnificent" and then asked for a real climb: "I need the lower level castles to look a lot less working their way up to those grand castles". He saw that climb on six castles, and on Dec 29 he said "Yes merge all of that!", which covers building it for all 46. Claude has drawn 23; these are the other 23, all yours to design.
+
+For every job: read "The rules", "How each house builds", "The 46", "The climb: six levels" and "Limits" in [HOUSE_CASTLES.md on the branch castle-six-levels](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md) first. Look at the house's castles in `tools/campaign-art/house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3). Branch from `castle-six-levels`, pull request into `castle-six-levels`, never into main.
+
+- One file for each castle, `tools/campaign-art/house-castles/<name>.py` (small letters, a hyphen for a space), with `NAME`, `GATE`, `GATES`, `castle(size)` and `small(level)` as "How a castle is made" says. New pieces are welcome in your own files.
+- **The six levels:** 1 is a homestead: a fence or garden wall, one small house or tower, a shed with a straw roof, under half as wide as the grand castle. 2 is a strong house behind a low wall or stockade. 3 is a small stone keep with a real gate and at most one main tower. 4, 5 and 6 are `castle(1)`, `castle(2)` and `castle(3)`: a true castle, a great castle, the grand castle. Every step must be plain to see on the map.
+- The castle's one big idea (the table) is there from level 1, small. Nothing that gives the castle away may be missing at a later level. No two level 1 castles may look alike.
+- `roof` and `cloth` take the owner's color, so level 1 needs a roof in `roof`; sheds have `thatch`.
+- Draw and pack twelve pictures a castle: six levels, summer and snow, at 20 pixels and 20 samples. Commit the packed pictures and the list `assets/campaign3d/house-castles-art.js`. The castle is then on the map by itself.
+- Don't change the kits, `house_castles.py`, `house_small.py`, `house-castles.js`, `index.html`, `landscape.js`, the tests or another castle. If a kit lacks something, say so in the pull request.
+- Run `ONLY='house castles: every one an original,house castles: on the map,memory: zooming in and out keeps to its budget' node tests/check.mjs`; all three must pass.
+- Put two contact sheets in the pull request, at one scale: each castle at levels 1 to 6 side by side in its house's color, in summer and in snow; and one picture of each on the map at level 1, 3 and 6. Then comment on pull request 59 that the job is ready.
+
+**H1. READY: Crimson and Raven (4 castles).** Branch name: `house-castles-h1`. Redcliff, Ashenfield (House Crimson); Willowbank, Bluedale (House Raven).
+
+**H2. WAITING for H1: Thorn and Sun (4 castles).** Oldmill, Briar Glen (House Thorn); Brackenfield, Glenwatch (House Sun).
+
+**H3. WAITING for H2: Dragon and Moon (5 castles).** Wildmere, Amber Downs, Stormrest (House Dragon); Stonebrook, Birch Hollow (House Moon).
+
+**H4. WAITING for H3: Wolf and Crown (6 castles).** Northpass, Copperhill, Thistledown (House Wolf); Whitewater, Mistvale, Sableford (House Crown).
+
+**H5. WAITING for H4: Stone, Char and Vein (4 castles).** Westmere, Amberbank (House Stone); Winterbarrow (House Char); Saltfang (House Vein).
+
+Claude opens the next ticket as soon as the one before it is looked over. Do only H1 now.
+
+**While this runs:** the map itself, `landscape.js`, `map-memory.js` and the 23 regular castles that already have their own look belong to Claude.
+
 ### The sharper dock
 
 **Done, thank you** (PR 219). It is in main as v0.137.0 (Dec 28), on Mark's word: "Merge the docks". Claude moved the ship clear of the jetty and onto open water at every dock, let the piles end at the water, uncovered the planks and put the crane at the far end. **WAITING:** nothing more for you here right now.
 
-### READY: better-looking battles, tickets L3, L4, L5 and L6
+### Better-looking battles, tickets L3, L4, L5 and L6
 
-Mark, Dec 28: "Let's start working on the battle goals." The plan is [BATTLE_LOOKS.md](BATTLE_LOOKS.md), kept by an eighth Claude thread. Read "Rules for every ticket" and then the ticket, and follow it exactly. One pull request a ticket, each into the branch `battle-looks`, never into main. Go straight on to the next without waiting for a review.
-
-1. **READY: ticket L3**, the four siege engines in dark timber and iron (branch `looks-03-engines`).
-2. **READY: ticket L4**, a second swing, a second fall and a block for every fighting style (branch `looks-04-moves`).
-3. **READY: ticket L5**, six new buildings for the town behind the wall (branch `looks-05-town`).
-4. **READY: ticket L6**, hedges, banks, ferns and broken gear for the field (branch `looks-06-field`).
-
-Comment on pull request 59 after each one, for example "Battle ticket L3 is ready: PR 220".
-
-**While this runs:** everything that draws a battle belongs to Claude: the `rt...` drawing functions in `index.html`, `battle-screen.js`, `battle-looks.js`, `battle-land.js`, `battle-light.js` and `battle-marks.js`.
+**Done, thank you** (PRs 221, 222, 223 and 224). All four are in main as v0.142.0, on Mark's word: "No crash, merge all". Your engines stand at the sieges, your moves give nearly every figure a second swing and a second fall, your houses fill the town behind the wall, and your banks, hedges, ferns and dropped gear lie on the field. Claude toned the hides on the engines to brown. **WAITING:** nothing more for you here right now.
 
 ### Lords' second weapons
 

@@ -232,16 +232,36 @@ def fist(x,y,z,s=1,mat='bronze'):
     lathe('stone',x,y,[(1.5*s,z),(1.3*s,z+.6*s),(1.1*s,z+.8*s)],12);z+=.8*s;lathe(mat,x,y,[(.95*s,z),(.72*s,z+.5*s),(.78*s,z+1.6*s),(1.0*s,z+2.1*s)],14);box(mat,(x,y,z+1.9*s),(2.3*s,1.7*s,1.9*s),0,.12)
     for k in range(4):ball(mat,x+(k-1.5)*.56*s,y-.85*s,z+3.3*s,.31*s,.42*s,.42*s);box(mat,(x+(k-1.5)*.56*s,y-.95*s,z+2.15*s),(.5*s,.5*s,1.1*s),0,.05)
     ball(mat,x+1.0*s,y-.95*s,z+2.6*s,.42*s,.45*s,.75*s)
+def porch(x,y,z,mat='stone',w=3.2,hh=5.0):
+    # a side door toward the right, where the street to the barracks begins at some places
+    box(mat,(x,y,z-.1),(2.2,w,hh));window(x+1.1,y,z+.1,1.7,3.2,0,'ember');box('trim',(x,y,z+hh-.15),(2.6,w+.4,.3))
+    for k in range(4):box(mat,(x+.95,y+(k-1.5)*w/4,z+hh+.1),(.3,w/4*.56,.6))
+def bentcone(x,y,r,z,hh,dx,dy,n=10,mat='roof'):
+    # a hooded roof whose tip droops over to one side
+    V=[];F=[];U=[];P=((1.02,-.05,0),(1.30,-.18,0),(1.02,.10,0),(.80,.34,.04),(.56,.60,.16),(.32,.82,.42),(.14,.95,.78),(.03,.93,1.12))
+    for q,t,b in P:V+=[(x+dx*b+r*q*math.cos(2*PI*i/n),y+dy*b+r*q*math.sin(2*PI*i/n),z+(hh*t if t>0 else t)) for i in range(n)]
+    for k in range(len(P)-1):
+        for i in range(n):j=(i+1)%n;F.append((k*n+i,k*n+j,k*n+n+j,k*n+n+i));w=2*PI*r*P[k][0]/n;U.append([(i*w,hh*P[k][1]),((i+1)*w,hh*P[k][1]),((i+1)*w,hh*P[k+1][1]),(i*w,hh*P[k+1][1])])
+    add(mat,V,F,U);ball('gold',x+dx*1.12,y+dy*1.12,z+hh*.92,.16)
+def anvil(x,y,z,s=1):
+    box('stone',(x,y,z),(3.0*s,2.4*s,.9*s));z+=.9*s;box('iron',(x,y,z),(2.0*s,1.5*s,.5*s),0,.12*s);box('iron',(x,y,z+.5*s),(1.1*s,.9*s,.7*s));box('iron',(x+.15*s,y,z+1.2*s),(2.7*s,1.3*s,.8*s));horn('iron',x-1.1*s,y,z+1.6*s,-1.6*s,0,.5*s,.5*s,.5)
+def chimney(x,y,r,z,glow=80):
+    lathe('stone',x,y,[(r*1.5,0),(r*1.1,z*.3),(r*.9,z-1),(r*1.1,z-.5),(r*1.1,z)],16);lathe('ember',x,y,[(r*.88,z+.02),(.02,z+.25)],12,False);lathe('iron',x,y,[(r*1.02,z*.6),(r*1.12,z*.6),(r*1.12,z*.6+.5),(r*1.02,z*.6+.5)],16,False);lamp((x,y-.8,z+1.2),glow,(1,.4,.12))
+def dummy(x,y,z=0):box('log',(x,y,z),(.18,.18,1.7));box('log',(x,y,z+1.1),(1.1,.16,.16));ball('timber',x,y,z+1.85,.26);box('cloth',(x,y,z+.7),(.55,.35,.8))
 # ---- materials ----
-PLAIN={'timber':(.30,.185,.10,.8),'beam':(.13,.075,.04,.8),'log':(.36,.245,.15,.85),'plank':(.20,.12,.06,.8),'plaster':(.74,.68,.56,.9),'iron':(.10,.11,.13,.45),'bronze':(.42,.25,.09,.4),'gild':(.90,.62,.17,.38),'copper':(.62,.27,.12,.42),'bone':(.80,.76,.66,.7),'earth':(.22,.17,.10,1),'sand':(.62,.50,.32,1),'grass':(.13,.20,.06,1),'silver':(.74,.78,.86,.3),'slate':(.20,.25,.33,.6)}
+PLAIN={'timber':(.30,.185,.10,.8),'beam':(.13,.075,.04,.8),'log':(.36,.245,.15,.85),'plank':(.20,.12,.06,.8),'plaster':(.74,.68,.56,.9),'iron':(.10,.11,.13,.45),'bronze':(.42,.25,.09,.4),'gild':(.90,.62,.17,.38),'copper':(.62,.27,.12,.42),'bone':(.80,.76,.66,.7),'earth':(.22,.17,.10,1),'sand':(.62,.50,.32,1),'grass':(.13,.20,.06,1),'thatch':(.47,.36,.17,.95),'silver':(.74,.78,.86,.3),'slate':(.20,.25,.33,.6)}
 METAL={'iron':.6,'bronze':.65,'gild':.6,'copper':.55,'silver':.5};STYLE=dict(stone=None,trim=None,floor=None);_mat=K.material
+def roofsnow(N,L):
+    # snow on a roof: more where it is flatter, slid down in long tongues where it is steep
+    g=N.new('ShaderNodeNewGeometry');s=N.new('ShaderNodeSeparateXYZ');L.new(g.outputs['Normal'],s.inputs[0]);t=N.new('ShaderNodeTexCoord');p=N.new('ShaderNodeMapping');p.inputs['Scale'].default_value=(1.15,1.15,.22);L.new(t.outputs['Object'],p.inputs['Vector']);n=N.new('ShaderNodeTexNoise');n.inputs['Scale'].default_value=.62;n.inputs['Detail'].default_value=2.5;L.new(p.outputs[0],n.inputs['Vector'])
+    a=N.new('ShaderNodeMath');a.operation='MULTIPLY_ADD';L.new(n.outputs['Fac'],a.inputs[0]);a.inputs[1].default_value=1.7;x=N.new('ShaderNodeMath');x.operation='MAXIMUM';x.inputs[1].default_value=.42;L.new(s.outputs['Z'],x.inputs[0]);L.new(x.outputs[0],a.inputs[2]);r=N.new('ShaderNodeMapRange');r.inputs['From Min'].default_value=1.19;r.inputs['From Max'].default_value=1.41;L.new(a.outputs[0],r.inputs['Value']);return r.outputs[0]
 def material(name,snow):
     def plain(c,rough,metal=0,em=None):
         m=bpy.data.materials.new(name);m.use_nodes=True;N=m.node_tree.nodes;L=m.node_tree.links;b=N['Principled BSDF'];b.inputs['Roughness'].default_value=rough;b.inputs['Metallic'].default_value=metal
         n=N.new('ShaderNodeTexNoise');n.inputs['Scale'].default_value=2.2;n.inputs['Detail'].default_value=5;t=N.new('ShaderNodeTexCoord');L.new(t.outputs['Object'],n.inputs['Vector'])
         if name in('timber','log','plank'):p=N.new('ShaderNodeMapping');p.inputs['Scale'].default_value=(3.4,3.4,.35);L.new(t.outputs['Object'],p.inputs['Vector']);L.new(p.outputs[0],n.inputs['Vector'])
         r=N.new('ShaderNodeValToRGB');e=r.color_ramp.elements;e[0].position=.3;e[0].color=(*[v*.68 for v in c],1);e[1].position=.7;e[1].color=(*[min(1,v*1.25) for v in c],1);L.new(n.outputs['Fac'],r.inputs[0]);out=r.outputs[0]
-        if snow and not metal and name not in('ice','moat','lava','crystal'):x=N.new('ShaderNodeMix');x.data_type='RGBA';L.new(drift(N,L,.45,.75),x.inputs['Factor']);L.new(out,x.inputs[6]);x.inputs[7].default_value=(.86,.90,.95,1);out=x.outputs[2]
+        if snow and not metal and name not in('ice','moat','lava','crystal'):x=N.new('ShaderNodeMix');x.data_type='RGBA';L.new(drift(N,L,.35,.70),x.inputs['Factor']);L.new(out,x.inputs[6]);x.inputs[7].default_value=(.86,.90,.95,1);out=x.outputs[2]
         L.new(out,b.inputs['Base Color'])
         if em:b.inputs['Emission Color'].default_value=(*em[0],1);b.inputs['Emission Strength'].default_value=em[1]
         return m
@@ -251,14 +271,19 @@ def material(name,snow):
     if name=='ice':return plain((.52,.74,.84),.18,0,((.45,.72,.85),.10))
     if name=='lava':return plain((.5,.10,.02),.6,0,((1,.22,.02),1.7))
     if name=='crystal':return plain((.10,.34,.62),.15,0,((.12,.50,1),.75))
-    m=_mat(name,snow);t=STYLE.get(name)
+    m=_mat(name,snow and name not in LATE);t=STYLE.get(name)
     if name in('ember','fire','hearth'):b=m.node_tree.nodes['Principled BSDF'];c,e={'ember':((1,.30,.04),.95),'fire':((1,.55,.10),1.05),'hearth':((1,.46,.12),.95)}[name];b.inputs['Emission Color'].default_value=(*c,1);b.inputs['Emission Strength'].default_value=e
     if t:
         N=m.node_tree.nodes;L=m.node_tree.links;b=N['Principled BSDF'];src=b.inputs['Base Color'].links[0].from_socket;h=N.new('ShaderNodeMix');h.data_type='RGBA';h.blend_type='MULTIPLY';h.clamp_result=False;h.inputs['Factor'].default_value=1
-        if snow and name!='roof':src=b.inputs['Base Color'].links[0].from_socket
         L.new(src,h.inputs[6]);h.inputs[7].default_value=(*t,1);L.new(h.outputs[2],b.inputs['Base Color'])
+    if snow and name in LATE:N=m.node_tree.nodes;L=m.node_tree.links;b=N['Principled BSDF'];x=N.new('ShaderNodeMix');x.data_type='RGBA';L.new(roofsnow(N,L) if name=='roof' else drift(N,L,*LATE[name]),x.inputs['Factor']);L.new(b.inputs['Base Color'].links[0].from_socket,x.inputs[6]);x.inputs[7].default_value=(.86,.90,.95,1);L.new(x.outputs[2],b.inputs['Base Color'])
     return m
+LATE={'stone':(.6,.9),'floor':(.35,.75),'trim':(.35,.8),'roof':()}
 K.material=material
+def grow(k):
+    # the whole castle a little smaller, on the same spot
+    for q in K.M.values():q[0][:]=[(v[0]*k,v[1]*k,v[2]*k) for v in q[0]]
+    K.LAMPS[:]=[((p[0]*k,p[1]*k,p[2]*k),w*k*k,c) for p,w,c in K.LAMPS]
 def turn(deg):
     t=math.radians(deg);co,si=math.cos(t),math.sin(t);R=lambda v:(v[0]*co-v[1]*si,v[0]*si+v[1]*co,v[2])
     for q in K.M.values():q[0][:]=[R(v) for v in q[0]]
@@ -266,10 +291,10 @@ def turn(deg):
 def picture(out,ppu,spp,snow=0,deg=-24,pad=1.2):
     # the castle turned like all others on the map, its picture cut to its own size, and the parts that take the owner's color
     turn(deg);e=math.asin(.6);P=np.array([v for q in K.M.values() for v in q[0]]);X=P[:,0];Y=P[:,1]*.6+P[:,2]*.8;view=(math.floor(X.min()-pad),math.ceil(X.max()+pad),math.floor(Y.min()-pad),math.ceil(Y.max()+pad))
-    build(snow);scene(view,ppu,spp,elev=math.degrees(e));s=bpy.context.scene;s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RGBA';s.render.filepath=out+'.png';bpy.ops.render.render(write_still=True)
+    build(snow);scene(view,ppu,spp,elev=math.degrees(e));s=bpy.context.scene;s.cycles.use_denoising=True;s.cycles.denoiser='OPENIMAGEDENOISE';s.cycles.denoising_input_passes='RGB_ALBEDO_NORMAL';s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RGBA';s.render.filepath=out+'.png';bpy.ops.render.render(write_still=True)
     def flat(n,c):m=bpy.data.materials.new(n);m.use_nodes=True;N=m.node_tree.nodes;N.clear();q=N.new('ShaderNodeEmission');q.inputs[0].default_value=c;o=N.new('ShaderNodeOutputMaterial');m.node_tree.links.new(q.outputs[0],o.inputs[0]);return m
     on=flat('on',(1,1,1,1));off=flat('off',(0,0,0,1))
     for ob in bpy.data.objects:
         if ob.type=='MESH':ob.data.materials[0]=on if ob.name in OWNED else off
-    if snow and 'roof' in bpy.data.objects:N=on.copy();n=N.node_tree;q=next(q for q in n.nodes if q.type=='EMISSION');v=n.nodes.new('ShaderNodeMath');v.operation='SUBTRACT';v.inputs[0].default_value=1;n.links.new(drift(n.nodes,n.links,*ROOF_SNOW),v.inputs[1]);n.links.new(v.outputs[0],q.inputs[0]);bpy.data.objects['roof'].data.materials[0]=N
-    s.cycles.samples=16;s.render.filepath=out+'-roof.png';bpy.ops.render.render(write_still=True);print('VIEW',view,'triangles',sum(len(q[1]) for q in K.M.values()))
+    if snow and 'roof' in bpy.data.objects:N=on.copy();n=N.node_tree;q=next(q for q in n.nodes if q.type=='EMISSION');v=n.nodes.new('ShaderNodeMath');v.operation='SUBTRACT';v.inputs[0].default_value=1;n.links.new(roofsnow(n.nodes,n.links),v.inputs[1]);n.links.new(v.outputs[0],q.inputs[0]);bpy.data.objects['roof'].data.materials[0]=N
+    s.cycles.samples=16;s.cycles.use_denoising=False;s.render.filepath=out+'-roof.png';bpy.ops.render.render(write_still=True);print('VIEW',view,'triangles',sum(len(q[1]) for q in K.M.values()))
