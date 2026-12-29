@@ -13,7 +13,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 One series has an open job: **a castle of its own for each house**. H1 (PR 234) is accepted, with three small touches; those and H2 are READY, in that order. H3 to H5 follow one by one. Thank you for the four mountain castles.
 
-A second, separate job is READY too: **the three legendary figures, ticket F2, three small touches** (below the castle tickets). The two share no files, so do them in either order, each in its own pull request.
+The three legendary figures (tickets F1 and F2) are done, thank you. **WAITING:** nothing more for you there right now.
 
 **v0.147.1 is in main** (Dec 29), on Mark's word: "Merge the shield fix". Braxton's shield no longer floats beside the hand in battle.
 
@@ -89,21 +89,9 @@ Claude opens the next ticket as soon as the one before it is looked over. Of the
 
 **While this runs:** the map itself, `landscape.js`, `map-memory.js` and the 23 regular castles that already have their own look belong to Claude.
 
-### READY: the three legendary figures, last touches, ticket F2
+### The three legendary figures, tickets F1 and F2
 
-**F1 is done, and it is a big step. Thank you.** Claude looked at all three from every side and in every move. The Mountain King is a real giant with armor of his own, the Hollow Knight's skull closes round the helmet and his broken mark reads at battle size, and nobody would take the Ash Witch for Nyra. Keep all of that exactly as it is.
-
-Three small things are left. Work on your own branch `legendary-encounter-art` and update **pull request 233**. It stays a draft; don't merge it. Change only `assets/legendary3d/models/`, `tools/battle-art/legendary-encounters.py` and `LEGENDARY_ENCOUNTERS.md`.
-
-1. **Mountain King, left hand:** the free arm ends in a brown block with no hand. Give it a big hand with thick fingers, half closed, that suits the one on the hammer.
-2. **Mountain King, back of the legs:** seen from behind, both legs are smooth brown tubes from hip to heel. Carry the stone or rough hide round the back: two or three slabs on each calf and thigh, or straps that hold the front ones on.
-3. **Ash Witch, left wrist:** an orange piece floats in the air in front of the left wrist. Make it a bracelet that closes round the wrist, or take it off.
-
-**Limits:** as before, at most 2.5 MB and 90,000 triangles for each figure, `Idle` and `Walk` stay, and `node tools/battle-art/check-model.mjs assets/legendary3d/models/*.glb` says GOOD for all three.
-
-**Put in the pull request:** the Mountain King from behind and from his left, a close look at both his hands, and the Ash Witch's left wrist from two sides, standing and attacking. Then comment on pull request 59 that ticket F2 is ready.
-
-How the encounters work in the game isn't decided. That is Mark's choice, so build no rules, places or rewards.
+**Done, thank you** (PR 233, head 60d76769). Claude looked at all three again: the Mountain King has a real left hand and stone and straps round the back of his legs, and the Ash Witch's loose bracelet is gone. Leave the pull request as it is; don't merge it. How these three come into the game is Mark's choice. **WAITING:** nothing more for you here right now.
 
 ### The sharper dock
 
