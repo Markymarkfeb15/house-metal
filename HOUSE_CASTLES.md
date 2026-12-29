@@ -4,7 +4,7 @@ Mark, Dec 28: the mountain castles were "MUCH more extravagant than other castle
 
 On the first castle of each house he said: "Those are all magnificent." So all 46 are built in these styles.
 
-Kept by Claude. Dec 28, 9:42 PM: "Merge the 23", and Claude's 23 are in the game since v0.143.0. ChatGPT's 23 go in later, each batch on his own word after he has seen the pictures.
+Kept by Claude. Dec 28, 9:42 PM: "Merge the 23", and Claude's 23 are in the game since v0.143.0. Dec 29, 12:35 PM: "Merge the 23 climbs", and they have all six levels since v0.147.0. ChatGPT's 23 go in later, each batch on his own word after he has seen the pictures.
 
 ## The rules
 
@@ -124,7 +124,7 @@ Each castle's one idea is there from level 1: Metalhold's strapped tower and sto
 
 Levels 1 to 3 are in tools/campaign-art/house_small.py, with the gate of each; levels 4 to 6 are the three sizes in house_castles.py, 4 and 5 made a little smaller on the ground. The game takes the picture by castle level. A house's seat shows its own level too, so Metalhold starts as level 1.
 
-Mark saw the climb on six castles on Dec 29 and said: "Yes merge all of that!" So all 46 get it. Claude's 23 are drawn; he sees their pictures before they go into the game.
+Mark saw the climb on six castles on Dec 29 and said: "Yes merge all of that!" So all 46 get it. Claude's 23 are in the game (v0.147.0).
 
 How to keep the climb clear (the check "house castles: every one an original" measures the first three):
 
