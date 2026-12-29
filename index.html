@@ -10978,7 +10978,7 @@ const guides={
  council:()=>mapCovered()?{step:'Close this panel with <b>✕</b>, then tap the <b>♛</b> crown.',point:{el:closeBtn()}}:{step:'Tap the <b>♛</b> crown in the upper-left corner.',point:{el:document.getElementById('realmMenu')}},
  research:()=>{let r=recommendResearch();let rec=r?'I recommend <b>'+esc(r.name)+'</b> ('+r.cost+' G): '+r.why:'';
   if(drawerOpen()&&panelScope==='realm'&&tab==='Research'&&document.getElementById('panel').offsetParent)return {rec,step:r?'Tap <b>'+r.cost+' G</b> beside '+esc(r.name)+'.':'You cannot afford any research yet — come back after a season.',point:r?{el:buttonFor('#panel button',b=>b.getAttribute('onclick')==='research('+r.i+')'),scroll:true}:null};
-  if(document.querySelector('#drawerExtra .royalCouncilMenu'))return {rec,step:'Tap <b>Research</b> under Realm.',point:{el:buttonFor('#drawerExtra .royalTile',b=>b.textContent.includes('Research')),scroll:true}};
+  if(document.querySelector('#drawerExtra .royalCouncilMenu')){let desk=globalThis.hmThroneRoom?.show('Research');return desk?{rec,step:'Tap <b>Research</b>, the scholar’s desk in your throne room.',point:{el:desk}}:{rec,step:'Tap <b>Research</b> under Realm.',point:{el:buttonFor('#drawerExtra .royalTile',b=>b.textContent.includes('Research')),scroll:true}}}
   return {rec,...guides.council()}},
  season:()=>dlgOpen('seasonReport')?{step:'Read the report, then tap <b>Continue campaign</b>.',point:{el:document.querySelector('#seasonReport form button')}}:{step:'Tap <b>End season ›</b> at the top right.',point:{el:document.querySelector('header>button')}},
  battle:()=>marchGuide(true),
@@ -11399,4 +11399,4 @@ tick();setInterval(()=>{if(!document.hidden)tick()},900);
 })();
 </script><script>
 (()=>{let busy=false;const version="0.147.1";async function check(){if(busy||!navigator.onLine)return;busy=true;try{const url=new URL("index.html",location.href);url.searchParams.set("_check",Date.now());const res=await fetch(url,{cache:"no-store"});if(!res.ok)return;const r=res.body.getReader(),d=new TextDecoder();let t="",m;while(!(m=t.match(/house-metal-version" content="([^"]+)"/))&&t.length<65536){const q=await r.read();if(q.done)break;t+=d.decode(q.value,{stream:true})}r.cancel().catch(()=>{});const latest=m?.[1];if(latest&&latest!==version&&new URL(location.href).searchParams.get("release")!==latest){const next=new URL(location.href);next.searchParams.set("release",latest);location.replace(next.href)}}catch(e){}finally{busy=false}}window.addEventListener("pageshow",check);document.addEventListener("visibilitychange",()=>{if(!document.hidden)check()});window.addEventListener("online",check);setInterval(()=>{if(!document.hidden)check()},60000)})();
-</script></body></html>
+</script><link rel="stylesheet" href="./assets/scenes/throne-room.css?v=0.147.1"><script src="./assets/scenes/throne-room.js?v=0.147.1"></script></body></html>
