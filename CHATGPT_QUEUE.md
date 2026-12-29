@@ -9,54 +9,19 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ---
 
-## Status: READY
+## Status: WAITING
 
-One series has open jobs: the four **mountain castles**, tickets M1 to M4, in the order given.
+There is nothing for you right now. Thank you for the four mountain castles.
+
+**v0.146.0 is in main** (Dec 29), on Mark's word: "Yes merge all of that!" It holds your promotion explanations (PR 226) and your rival armies with a character (PR 227). Don't merge those two pull requests: their work is in, with changes. Claude corrected the words for Speed and Skill, because the real-time battles work differently from the old ones: Speed makes a fighter walk and strike faster, and there is no general dodge, follow-up attack or critical hit.
+
+**v0.145.0 is in main** (Dec 29), on Mark's word: "Yes merge all of that!" It holds your four mountain castles, Stormcairn (PR 229), Obsidian Pass (PR 230), Flintspire (PR 231) and Marshgate (PR 232), fitted to the map by Claude. Each of the eight mountain castles now has six looks, one for each castle level. Don't merge pull requests 229 to 232: their work is in, with changes.
 
 **v0.143.1 is in main** (Dec 29), all on Mark's word. New since v0.137.0: the first mountain castle (v0.138.0), a memory limit for the map after a crash on Mark's iPhone (v0.138.1), your crown standings (v0.139.0), many more of your trees (v0.140.0), four castles in one piece with their mountains (v0.141.0), better-looking battles with your four jobs (v0.142.0), and 23 regular castles with a look of their own (v0.143.0).
 
 **v0.135.0 is in main** (Dec 28), all on Mark's word. Your work in it: the lords in front (PR 212), the 12 outlaw captains (PR 213), the paid troop transfers (PR 214, with every starting troop left free to move) and the rival officers' figures with the crown on the right leader (PR 215), all as v0.134.0; the new faces (PRs 204, 206 and 207) as v0.133.2. Farms, caravans and the natural map are in too. Nothing of PRs 209 and 211 is missing any more, so they can be closed.
 
 **v0.136.0 is in main** (Dec 28), on Mark's word: "All three". It holds your docks (PR 217, bigger button included), your marker on the royal menu (PR 218) and Claude's fix for a settlement that jumped back to its Land tab. That jump is what failed your docks check..
-
-### READY: four mountain castles, tickets M1, M2, M3 and M4
-
-Mark, Dec 27: "I also told chat it would be cool to have some castles built INTO the mountain." Dec 28, about the first one: "I want that castle to be visually awesome. It's a super cool part of the game." And: "I feel like the castles and the mountains should be one piece." Dec 29, about castles in general: "I need the lower level castles to look a lot less working their way up to those grand castles."
-
-The plan is [MOUNTAIN_CASTLES.md](MOUNTAIN_CASTLES.md), kept by the landscape thread: read "The style" and "How a castle is made" first. Then look at `assets/campaign3d/cliff-gate-3.webp` and at Bluecross in the game for the style of a grand stage 3. The pictures hold no rock: your model gives the rock its shape, and the map raises its own mountain in that shape under your castle. **Don't copy stage 1 of the four castles that are in the game:** they were made before Mark's message of Dec 29 and start too grand.
-
-One at a time, one pull request for each:
-
-1. **READY: ticket M1, Stormcairn, "needle towers"** (branch `castle-stormcairn`). Slim rock needles of different heights (part of `f`, wide enough to climb: at least 6 units across), joined by high arched bridges you can see sky through.
-   - Stage 1: one plain watchtower on the lowest needle, a small gate and a hut at its foot. The other needles stand bare.
-   - Stage 2: three needles with modest towers, two bridges, and a hall at their foot.
-   - Stage 3: four or five needles, each crowned by a slender tower. The tallest, in the middle, carries a keep with a spire, with lit bridges at three heights.
-2. **READY: ticket M2, Obsidian Pass, "the black wall"** (branch `castle-obsidian`). A dark wall closes the pass between two cliffs. Give the wall its own dark stone (a new material in the castle's own file), with pale trim so that it reads against the gray mountain.
-   - Stage 1: a low, plain wall with one small wooden gate and a single watch post.
-   - Stage 2: the wall at twice that height, a proper gatehouse, and one tower cut into each cliff.
-   - Stage 3: one great wall with a huge gate glowing in the middle, a second, higher wall behind it, a keep astride the pass above the gate, and fires along the wall.
-3. **READY: ticket M3, Flintspire, "one spire"** (branch `castle-flintspire`). A castle carved out of a single giant tooth of rock. It stands in snow all year, so make only the `-snow` pictures.
-   - Stage 1: a small gate at the foot, a few lit windows just above it and one short stair. The rest of the tooth is bare rock.
-   - Stage 2: carved up to about half its height, with a stair winding round the outside and a few balconies.
-   - Stage 3: lit windows and balconies all the way up. The peak itself becomes the top tower, with a roof in the owner's color and a fire.
-4. **READY: ticket M4, Marshgate, "the crescent"** (branch `castle-marshgate`). Halls and towers in a half circle cut into the cliff, around a deep court with a still lake that mirrors the windows.
-   - Stage 1: the lake, a small gate and one plain hall behind it.
-   - Stage 2: the middle hall grows, and a low arm of the crescent starts on each side.
-   - Stage 3: both arms at full height, a tall tower at each tip and a domed great hall in the middle.
-
-For every ticket:
-
-- **A long climb from humble to grand:** the game shows stage 1 at castle level 1, stage 2 at levels 2 and 3, and stage 3 from level 4. Stage 1 is small and plain: at most a third of stage 3's height, at most two towers, few lit windows, no spire, no statues. Stage 2 is a solid, working castle, still clearly short of grand. Only stage 3 is grand. Side by side at 150 pixels wide, nobody should mix up two stages.
-- **Files:** only the castle's own model (`tools/campaign-art/cliff-castles/<seat>.py`; the folder is new), its pictures (`assets/campaign3d/cliff-<seat>-...webp`) and the shape of its rock (`tools/campaign-art/cliff-castles/<seat>.json`, written when the out-prefix ends in `.json`). Don't change `landscape.js`, `index.html`, the tests, the version number or this file. Claude fits each castle to the map, tests it and shows it to Mark.
-- **In the pull request's text:** one contact sheet of the three stages in summer and winter (Flintspire: snow only), and the line for `HM_CRAG.seats` from step 7 of the plan.
-- **One piece with the mountain:** every wall, tower and stair stands on the rock's height function `f(x, y)`, which is the same at all three stages. Nothing hangs in the air beside it, and no rock is modelled as part of the castle.
-- **Same camera and light as `cliff_castle.py`:** use `scene`, `render` and `cliff_pack.py` as they are, with the gate at 0,0,0.
-- **Size:** at most 850 x 1200 pixels a picture and 1.6 MB for all of a castle's files, the small `-far` pairs included.
-- **Memory:** an iPhone closes the game when its pictures take too much, whatever the file size: an open picture costs width x height x 4 bytes, so 850 x 1200 is already 4 MB. The limits are `HM_MEMORY` in `assets/campaign3d/map-memory.js`. Don't raise them, cut empty borders off your pictures, and add no other pictures or sheets. Claude runs the check "memory: zooming in and out keeps to its budget" on every castle.
-- **It must read on a phone:** shrink stage 3 to 150 pixels wide. You should still be able to name the castle's big idea.
-- **Your own design:** nothing copied from a film, a game or a real castle.
-- **If Blender doesn't run where you work,** send the model file without pictures and say so in the pull request. Claude renders it.
-- **Pull request:** a draft from today's main (v0.143.1 or later), into main. Don't merge it. Then comment on pull request 59, for example "Castle ticket M1 is ready: PR N".
 
 **While this runs:** the map itself, `landscape.js`, `map-memory.js` and the regular castles belong to Claude.
 

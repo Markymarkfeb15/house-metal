@@ -4815,6 +4815,50 @@ check('AI regiment decisions', async () => {
   expect(!res.bad.length,res.bad.join(' | '));
 });
 
+// The actual recruitment and reinforcement paths share the new traditions. Opening allocations,
+ // building availability, soldier caps and the payment system remain separate.
+check('distinct AI house recruitment',async()=>{
+ const {ctx,page,problems}=await openGame();try{
+  const r=await page.evaluate(async()=>{
+   await hm.newCampaign(0);clearInterval(worldTimer);
+   const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},d=(a,b)=>a.reduce((n,v,k)=>n+Math.abs(v-b[k]),0)/2;
+   const late={b:[3,3,3,3,3,3,3]},early={b:[1,0,0,1,0,0,0]};
+   const lord={personality:'Veteran'},find=name=>houses.indexOf(name);
+   let rows=[];
+   for(let h=1;h<NEUTRAL;h++){
+    const name=houses[h],old=rivalDoctrineWeights(h,lord,late),now=rivalDoctrineWeights(h,lord,late,true),base=rivalRecruitmentTraditions[name];
+    q(base?.reduce((a,b)=>a+b,0)===100,name+' lacks normalized tradition');
+    q(now.every((v,k)=>Math.abs(v-(base[k]*.8+rivalDoctrine(lord).mix[k]*.2)/100)<1e-9),name+' incorrect 80/20 weights');
+    const low=rivalDoctrineWeights(h,lord,early,true);
+    q(low.every((v,k)=>v===0||houseMilitary[h].mix[k]>0||[0,1,5].includes(k)||troopRecruitmentReady(early,k)),name+' unlocked a foreign advanced type');
+    q(d(now,rivalDoctrineWeights(h,{personality:'Reckless'},late,true))>.02,name+' lost lord variation');
+    for(let n of [1,8,40,120,1000]){let u=rivalRecruitUnits(h,lord,early,n);q(u.reduce((a,b)=>a+b,0)===n&&u.every((v,k)=>Number.isInteger(v)&&v>=0&&(!v||low[k]>0)),name+' failed exact eligible allocation '+n)}
+    const p=S.p.find(p=>p.owner===h&&p.b[0]>0),a={owner:h,...regimentEmpty()},made=aiRecruitMass(a,p,h,2,lord,true);
+    q(made>0&&made<=2&&regimentCount(a)<=holderCap(a)&&a.regiments.every(v=>v.hp===v.maxHp),name+' failed actual recruitment/cap');
+    rows.push({name,old,now,actual:forceTypeWeights(a)});
+   }
+   const get=name=>rows.find(x=>x.name===name);
+   for(let [a,b] of [['Raven','Thorn'],['Char','Vein'],['Ashborne','Vein'],['Dragon','Moon'],['Char','Shade']])q(d(get(a).now,get(b).now)>d(get(a).old,get(b).old),a+' and '+b+' not more distinct');
+   // A nearby war army made of cavalry shifts the mix to spears, not an ally or a distant army.
+   let h=find('Sun'),i=S.p.findIndex(p=>p.owner===h&&p.b[0]),p=S.p[i];
+   let keep=S.armies;S.armies=[];S.relations[h]='Alliance';const before=rivalDoctrineWeights(h,lord,p,true);
+   let foe={owner:0,loc:i,...regimentEmpty()};foe.regiments=legacyRosterFromWeights([0,0,0,120,0,0,0]);S.armies=[foe];
+   const unopposed=rivalDoctrineWeights(h,lord,p,true);
+   q(d(unopposed,before)<1e-9,'allied army changed recruitment');
+   S.relations[h]='War';S.pacts[h]=0;delete kingdomState().playerTruce[h];
+   const alert=rivalDoctrineWeights(h,lord,p,true);
+   q(alert[1]>unopposed[1]&&d(alert,unopposed)<=.080000001,'cavalry threat did not produce bounded spear response');
+   foe.loc=S.p.findIndex((_,j)=>j!==i&&!neighbors(i).includes(j));
+   q(d(rivalDoctrineWeights(h,lord,p,true),unopposed)<1e-9,'distant army changed recruitment');
+   S.armies=keep;
+   // Actual non-Metal campaign: the former player house must keep its own identity.
+   await hm.newCampaign(find('Char'));let metal=houses.indexOf('Metal');
+   q(metal>0&&rivalDoctrineWeights(metal,lord,late,true)[5]>.5,'Metal tradition follows player slot instead of house');
+   return {bad,rows:rows.map(r=>r.name+': '+r.actual.join('/'))};
+  });
+  expect(!r.bad.length,r.bad.join(' | '));expect(!problems.length,problems.join(' | '));return r.rows.join('; ');
+ }finally{await ctx.close()}
+});
 check('AI spends like the player', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
@@ -6580,24 +6624,24 @@ check('house castles: on the map',async()=>{
  }finally{await ctx.close()}
 });
 // The mountain castles grow out of their cliffs (Mark, Dec 27; MOUNTAIN_CASTLES.md). Their four halls stand on flat ground beside the gate.
-for(const seat of ['Bluecross','Hearthwick','Marrowkeep','Pearlstrand'])check('the cliff castle stands in its mountain with its halls beside the gate: '+seat,async()=>{
+for(const seat of ['Bluecross','Hearthwick','Marrowkeep','Pearlstrand','Stormcairn','Obsidian Pass','Flintspire','Marshgate'])check('the cliff castle stands in its mountain with its halls beside the gate: '+seat,async()=>{
  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:true});try{
   expect(await page.evaluate(()=>hmPaperSettle(60000)),'map not settled');
   let r=await page.evaluate(async seat=>{let i=S.p.findIndex(p=>p.name===seat),p=S.p[i],Q=hmCragOf(i),always=climateAt(i)==='tundra',bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},c=drySettlementSite(i),halls=hmCragHalls(i),g=mergedRoadGeometry(),old=JSON.stringify(p),drawn={};
    q(hmCragSeat(i),'no cliff castle at '+seat);q(halls.length===4&&new Set(halls.map(h=>h.role)).size===4,'halls missing '+JSON.stringify(halls));
    for(let h of halls){for(let x of [-4,0,4])for(let y of [-5,-2,1]){let v={x:h.x+x,y:h.y+y};q(hmLandHeight(v.x,v.y)<1.2,h.role+' stands on a slope '+hmLandHeight(v.x,v.y).toFixed(1));q(pointInPoly(v.x,v.y,geom.polys[i])&&sceneWaterDistance(i,v)>1,h.role+' off its land');q(g.segments.concat(g.trackLines).every(s=>hmRoadMinPath(v.x,v.y,s.pts,false,9)>.9),h.role+' on a road')}
-    q(Math.abs(h.x-c.x)>hmCragWide(i)+1,h.role+' inside the rock');for(let o of halls)if(o!==h)q(Math.abs(o.x-h.x)>=11||Math.abs(o.y-h.y)>=9,'halls overlap');for(let f of hmFarmsOf(i))q(hmFarmGap(f,h,4)>0,'farm on '+h.role)}
+    q(Math.abs(h.x-c.x)>hmCragWide(i)+1||h.y>c.y+20,h.role+' inside the rock');for(let o of halls)if(o!==h)q(Math.abs(o.x-h.x)>=11||Math.abs(o.y-h.y)>=9,'halls overlap');for(let f of hmFarmsOf(i))q(hmFarmGap(f,h,4)>0,'farm on '+h.role)}
    let peak=0;for(let y=-60;y<-10;y+=2)peak=Math.max(peak,hmLandHeight(c.x+4,c.y+y));q(peak>20,'no mountain behind the castle '+peak);
-   for(let [name,s,cold] of [['gate',1],['wings',2],['spire',4],['gate in winter',1,1],['wings in winter',3,1],['spire in winter',6,1]])for(let owner of always&&!cold?[]:[NEUTRAL,0]){p.b[0]=s;p.owner=owner;let im;for(let k=0;k<300&&!(im=hmCragPic(i,!!cold));k++)await hm.wait(25);q(im&&im.width===hmCragOf(i).w,'no picture '+name);if(!im)continue;let d=im.getContext('2d').getImageData(0,0,im.width,im.height).data,n=0,h=0;for(let k=0;k<d.length;k+=4){if(d[k+3]>200)n++;h=(h*31+d[k]+d[k+1]*3+d[k+2]*7)|0}drawn[name+owner]=[n,h]}
-   q(new Set(Object.values(drawn).map(v=>v[1])).size===(always?6:12),'castle level, winter or owner does not show');let full=()=>Object.values(HM_CRAG.pics).filter(v=>v.getContext&&!v.far).length;q(full()<=1,'too many castle pictures kept');
+   for(let [name,s,cold] of [1,2,3,4,5,6].flatMap(L=>[['level '+L,L],['level '+L+' in winter',L,1]]))for(let owner of always&&!cold?[]:[NEUTRAL,0]){p.b[0]=s;p.owner=owner;let im;for(let k=0;k<300&&!(im=hmCragPic(i,!!cold));k++)await hm.wait(25);q(im&&im.width===hmCragOf(i).w,'no picture '+name);if(!im)continue;let d=im.getContext('2d').getImageData(0,0,im.width,im.height).data,n=0,h=0;for(let k=0;k<d.length;k+=4){if(d[k+3]>200)n++;h=(h*31+d[k]+d[k+1]*3+d[k+2]*7)|0}drawn[name+owner]=[n,h]}
+   q(new Set(Object.values(drawn).map(v=>v[1])).size===(always?12:24),'castle level, winter or owner does not show');let full=()=>Object.values(HM_CRAG.pics).filter(v=>v.getContext&&!v.far).length;q(full()<=1,'too many castle pictures kept');
    for(let n of Object.keys(HM_CRAG.seats)){let j=S.p.findIndex(p=>p.name===n);for(let k=0;k<300&&!hmCragPic(j,climateAt(j)==='tundra');k++)await hm.wait(25)}q(full()===2,'more than two large castle pictures kept '+full());q(!Object.values(HM_CRAG.pics).some(v=>v.im&&v.ready&&v.im.naturalWidth>400),'the files of finished castles are still held');
    let far=null;for(let k=0;k<300&&!(far=hmCragPic(i,always,true));k++)await hm.wait(25);q(far&&far.width<400,'no small picture for the zoomed-out map');
    // Every wall and tower answers a tap, the spire too; the ground beside them stays with its own province.
-   for(let zoom of [3,6,12]){mapZoom=zoom;let site=hmCragSite(i),k=hmCragScale(i),at=(u,v)=>hitCastle(site.x+u*k,site.y-v*k);for(let s of [1,2,4]){p.b[0]=s;let top=Q.top[hmCragStage(p)-1],w=v=>Q.wide.find(q=>v<q[0])[1];for(let [u,v] of [[Q.gate,2],[-w(6)*.75,6],[w(6)*.75,6],[0,top*.55],[0,top-4]])q(at(u,v)===i,'no tap at '+[zoom,s,u,v]);for(let [u,v] of [[w(20)+8,20],[-w(20)-8,20],[0,top+8]])q(hmCragTap(site.x+u*k,site.y-v*k)!==i,'tap beside the castle at '+[zoom,s,u,v])}}
+   for(let zoom of [3,6,12]){mapZoom=zoom;let site=hmCragSite(i),k=hmCragScale(i),at=(u,v)=>hitCastle(site.x+u*k,site.y-v*k);for(let s of [1,2,3,4,5,6]){p.b[0]=s;let top=Q.top[hmCragStage(p)-1],w=v=>Q.wide.find(q=>v<q[0])[1];for(let [u,v] of [[Q.gate,2],[-w(6)*.75,6],[w(6)*.75,6],[0,top*.55],[0,top-4]])q(at(u,v)===i,'no tap at '+[zoom,s,u,v]);for(let [u,v] of [[w(20)+8,20],[-w(20)-8,20],[0,top+8]])q(hmCragTap(site.x+u*k,site.y-v*k)!==i,'tap beside the castle at '+[zoom,s,u,v])}}
    Object.assign(p,JSON.parse(old));return {bad:[...new Set(bad)],drawn,halls}},seat);
   expect(!r.bad.length,r.bad.slice(0,8).join(' | '));
   await page.evaluate(async seat=>{let i=S.p.findIndex(p=>p.name===seat),p=S.p[i];clearInterval(worldTimer);p.owner=0;p.b[0]=4;for(let n=3;n<7;n++)p.b[n]=6;closePanel();sel=i;setZoom(9);let q=drySettlementSite(i);scrollMapTo(q.x,q.y-12);await hmPaperSettle(60000)},seat);await saveShot(page,'cliff-castle-'+seat+'.png',problems);
-  expect(!problems.length,problems.join(' | '));return 'four halls on flat ground, three stages, winter, roofs in the owner\'s color, taps from gate to spire';
+  expect(!problems.length,problems.join(' | '));return 'four halls on flat ground, six levels, winter, roofs in the owner\'s color, taps from gate to spire';
  }finally{await ctx.close()}
 });
 check('site-specific castle native ground and ownership',async()=>{
@@ -6626,10 +6670,10 @@ check('campus map built role taps and independence',async()=>{
  for(let mobile of [{width:430,height:900},{width:390,height:844}]){let {ctx,page,problems}=await openGame(undefined,{classic:false,mobile});try{
   // Hold the decorative world clock fixed for exact cached/fresh pixel proof.
   await page.evaluate(()=>clearInterval(worldTimer));
-  for(let [i,role] of [[0,'armory'],[10,'magetower'],[174,'stables'],[194,'barracks']]){let hit=await page.evaluate(async({i,role})=>{let p=S.p[i],row=hmDistrictPlanData(i),q=row.roles[role],a=S.armies.find(a=>a.owner===0&&a.commander==='Mark');globalThis.hmCaptureCampusProof={};p.b[0]=6;for(let k=3;k<7;k++)p.b[k]=0;p.b[3+CIVIC_ROLES.indexOf(role)]=6;closePanel();selectedArmy=a.id;march=true;sel=a.loc;setZoom(6);scrollMapTo(q.anchor[0],q.anchor[1]-4);let art=campaignCastleArt(p,i),h=civicHouse(p),ids=[...civicCampusAssets(i,art,h),'castle-campaign-civic-halls-'+h];for(let k=0;k<300&&!ids.every(v=>stillSheet(v));k++)await hm.wait(25);mapFrameCache=null;draw();if(typeof hmPaperSettle==='function'&&hmPaperOn()){if(!await hmPaperSettle(60000))throw Error('native map painter did not settle')}else{await hm.wait(180);draw()}let native=hmCaptureCampusProof[i],parity=null;if(i===174&&native&&hmPaperOn()){let old=hmPaperScene,hash=async cv=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,cv.width,cv.height).data)),x=>x.toString(16).padStart(2,'0')).join(''),before=await Promise.all([hash(old.under),hash(old.over)]);hmPaperScene=null;draw();if(!await hmPaperSettle(60000))throw Error('fresh native scene did not settle');let after=await Promise.all([hash(hmPaperScene.under),hash(hmPaperScene.over)]);parity=before.every((h,n)=>h===after[n]);for(let cv of [old.under,old.over])cv.width=cv.height=0}let e=civicCampusHall(p,i,art,role,6,q,row.campus),r=c.getBoundingClientRect(),pp=r.width/MAPW,u=e.u*e.k/e.pic.ppm,left=e.origin.x+e.at.x*e.k-e.pic.ox*u,top=e.origin.y+e.at.y*e.k-e.pic.oy*u,before=JSON.stringify(S),choices=[];for(let f of [.5,.35,.65,.2,.8])for(let g of [.5,.35,.65,.2,.8]){let x=left+e.pic.w*u*f,y=top+e.pic.h*u*g,cx=r.left+x*pp,cy=r.top+y*pp;if(cx<25||cy<210||cx>innerWidth-25||cy>innerHeight-50||armyHits.some(v=>Math.abs(v.x-x)<v.w/2&&Math.abs(v.y-y)<v.h/2)||heroHits.some(v=>Math.hypot(x-v.x,y-v.y)<v.r))continue;if(civicCampusTapped(x,y)===i)choices.push({cx,cy})}return {i,role,before,point:choices[0],native,parity,physical:e.u/CIVIC_SCALE[role]}},{i,role});expect(hit.point&&hit.native?.roles.length===1&&hit.native.roles[0]===role&&hit.physical===1.275&&(hit.i!==174||hit.parity===true),'independent native role missing or no clear tap '+JSON.stringify({...hit,before:undefined}));await page.touchscreen.tap(hit.point.cx,hit.point.cy);let after=await page.evaluate(()=>({sel,selectedArmy,march,tab,unchanged:JSON.stringify(S)}));expect(after.sel===i&&after.selectedArmy===null&&!after.march&&after.tab==='Settlement'&&after.unchanged===hit.before,'actual tap moved army or did not open owning settlement '+JSON.stringify({...after,unchanged:undefined}));await page.evaluate(()=>closePanel());}
+  for(let [i,role] of [[0,'armory'],[10,'magetower'],[186,'stables'],[194,'barracks']]){let hit=await page.evaluate(async({i,role})=>{let p=S.p[i],row=hmDistrictPlanData(i),q=row.roles[role],a=S.armies.find(a=>a.owner===0&&a.commander==='Mark');globalThis.hmCaptureCampusProof={};p.b[0]=6;for(let k=3;k<7;k++)p.b[k]=0;p.b[3+CIVIC_ROLES.indexOf(role)]=6;closePanel();selectedArmy=a.id;march=true;sel=a.loc;setZoom(6);scrollMapTo(q.anchor[0],q.anchor[1]-4);let art=campaignCastleArt(p,i),h=civicHouse(p),ids=[...civicCampusAssets(i,art,h),'castle-campaign-civic-halls-'+h];for(let k=0;k<300&&!ids.every(v=>stillSheet(v));k++)await hm.wait(25);mapFrameCache=null;draw();if(typeof hmPaperSettle==='function'&&hmPaperOn()){if(!await hmPaperSettle(60000))throw Error('native map painter did not settle')}else{await hm.wait(180);draw()}let native=hmCaptureCampusProof[i],parity=null;if(i===186&&native&&hmPaperOn()){let old=hmPaperScene,hash=async cv=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,cv.width,cv.height).data)),x=>x.toString(16).padStart(2,'0')).join(''),before=await Promise.all([hash(old.under),hash(old.over)]);hmPaperScene=null;draw();if(!await hmPaperSettle(60000))throw Error('fresh native scene did not settle');let after=await Promise.all([hash(hmPaperScene.under),hash(hmPaperScene.over)]);parity=before.every((h,n)=>h===after[n]);for(let cv of [old.under,old.over])cv.width=cv.height=0}let e=civicCampusHall(p,i,art,role,6,q,row.campus),r=c.getBoundingClientRect(),pp=r.width/MAPW,u=e.u*e.k/e.pic.ppm,left=e.origin.x+e.at.x*e.k-e.pic.ox*u,top=e.origin.y+e.at.y*e.k-e.pic.oy*u,before=JSON.stringify(S),choices=[];for(let f of [.5,.35,.65,.2,.8])for(let g of [.5,.35,.65,.2,.8]){let x=left+e.pic.w*u*f,y=top+e.pic.h*u*g,cx=r.left+x*pp,cy=r.top+y*pp;if(cx<25||cy<210||cx>innerWidth-25||cy>innerHeight-50||armyHits.some(v=>Math.abs(v.x-x)<v.w/2&&Math.abs(v.y-y)<v.h/2)||heroHits.some(v=>Math.hypot(x-v.x,y-v.y)<v.r))continue;if(civicCampusTapped(x,y)===i)choices.push({cx,cy})}return {i,role,before,point:choices[0],native,parity,physical:e.u/CIVIC_SCALE[role]}},{i,role});expect(hit.point&&hit.native?.roles.length===1&&hit.native.roles[0]===role&&hit.physical===1.275&&(hit.i!==186||hit.parity===true),'independent native role missing or no clear tap '+JSON.stringify({...hit,before:undefined}));await page.touchscreen.tap(hit.point.cx,hit.point.cy);let after=await page.evaluate(()=>({sel,selectedArmy,march,tab,unchanged:JSON.stringify(S)}));expect(after.sel===i&&after.selectedArmy===null&&!after.march&&after.tab==='Settlement'&&after.unchanged===hit.before,'actual tap moved army or did not open owning settlement '+JSON.stringify({...after,unchanged:undefined}));await page.evaluate(()=>closePanel());}
  expect(!problems.length,problems.join(' | '));
  }finally{await ctx.close()}}
- return '8 actual 430/390 phone taps on independent normal, long-side, rooftop and restructured-campus roles; cached/forced-fresh native Obsidian Pass pixels match; no movement or state change';
+ return '8 actual 430/390 phone taps on independent normal, long-side, rooftop and restructured-campus roles; cached/forced-fresh native Stormrest pixels match; no movement or state change';
 });
 
 check('civic district all-site geometry and capture',async()=>{
@@ -8677,6 +8721,9 @@ check('speed: exact season replay and work',async()=>{
   // The same 24 seasons twice, each on a page of its own: with every calculation done afresh, then with the season's caches. Every saved state must be identical.
   const run=async(plain,page)=>page.evaluate(async([h,plain])=>{
    let kept=hmSeasonRun;if(plain)hmSeasonRun=f=>f();
+   // Recorded pre-recruitment-change saves use the exact original 64/36 weights.
+   // Only this historical replay selects those rules; the current-rule replay below does not.
+   let recruit=rivalDoctrineWeights;rivalDoctrineWeights=(h,l,p)=>recruit(h,l,p,false);
    let die=12345;drawAiSeed=()=>difficultyMod().noise?(die=die*48271%2147483647)%99991+1:0;
    Math.random=battleRandom(12345+h);Date.now=()=>1700000000000+(S?.turn||0)*1000;
    await hm.newCampaign(h);clearInterval(worldTimer);S.difficulty='hard';
@@ -8684,7 +8731,7 @@ check('speed: exact season replay and work',async()=>{
    render=()=>{};for(let k of Object.keys(hmSeasonWork))hmSeasonWork[k]=k==='enabled'?!plain:0;
    let initial=JSON.stringify(S),states=[],errs=[];
    try{for(let k=0;k<24;k++){errs.push(...await hm.seasons(1));states.push(JSON.stringify(S))}}
-   finally{hmSeasonWork.enabled=false;hmSeasonRun=kept}
+   finally{hmSeasonWork.enabled=false;hmSeasonRun=kept;rivalDoctrineWeights=recruit}
    return {initial,states,errs,turn:S.turn,work:{...hmSeasonWork},clean:hmSeasonReading===null&&hmSeasonRoster===null&&hmSeasonActive===0}
   },[h,plain]);
   const other=await openGame(undefined,{older:true});let fresh,r;try{[fresh,r]=await Promise.all([run(true,other.page),run(false,page)])}finally{await other.ctx.close()}
@@ -8713,6 +8760,21 @@ check('speed: exact season replay and work',async()=>{
  }finally{await ctx.close()}}
  if(recordGuard)fs.writeFileSync(guardBaselineFile,JSON.stringify(guardBaseline,null,2)+'\n');
  return '72 complete saves, cached and uncached alike, and counted work guards; '+out.join(', ')
+});
+// With the new recruitment policy enabled, the season cache must still be exactly transparent.
+check('distinct AI recruitment season replay',async()=>{
+ const play=async plain=>{const {ctx,page,problems}=await openGame(undefined,{older:true});try{
+  const r=await page.evaluate(async plain=>{
+   let die=12345;drawAiSeed=()=>difficultyMod().noise?(die=die*48271%2147483647)%99991+1:0;
+   Math.random=battleRandom(12345);Date.now=()=>1700000000000+(S?.turn||0)*1000;
+   await hm.newCampaign(0);clearInterval(worldTimer);S.difficulty='hard';
+   for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';
+   if(plain)hmSeasonRun=f=>f();render=()=>{};
+   const states=[],errs=[];for(let k=0;k<12;k++){errs.push(...await hm.seasons(1));states.push(JSON.stringify(S))}
+   return {states,errs,clean:hmSeasonReading===null&&hmSeasonRoster===null&&hmSeasonActive===0};
+  },plain);expect(!problems.length,problems.join(' | '));expect(!r.errs.length&&r.clean,r.errs.join(' | '));return r.states;
+ }finally{await ctx.close()}};
+ const [a,b]=await Promise.all([play(true),play(false)]);expect(a.length===12&&a.every((x,k)=>x===b[k]),'new recruitment differs with cached planning');return '12 exact cached/uncached season saves under the new recruitment rules';
 });
 // ChatGPT's PR 204: new names and faces are for show. A campaign with the old naming plays out the same, season by season.
 check('named veterans: names and faces never change the game',async()=>{
@@ -9285,6 +9347,49 @@ check('royal council crown standings', async()=>{
   }finally{await ctx.close()}
  }
  return tested.join(' | ');
+});
+
+
+// Promotion explanations in both player-facing panels use the actual class/stat rules.
+check('class promotion explanations',async()=>{
+ const results=[];
+ for(const [width,height] of [[430,873],[390,664]]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile:{width,height},classic:false});
+  try{
+   await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());for(const h of Object.values(S.heroes))h.level=Math.max(3,h.level);S.gold=1000;openRoyalPanel('Heroes')});
+   const audit=await page.evaluate(()=>{
+    const before=JSON.stringify(S);let total=0,bad=[];
+    for(const h of Object.values(S.heroes)){if(h.officer)continue;for(const cls of heroClasses[h.baseClass]||[]){
+     const p=hmPromotions.preview(h,cls),card=document.getElementById('hero-'+h.name)?.querySelector('[data-promotion="'+cls+'"]'),b=classBonus[cls];total++;
+     if(!card||p.stats.length!==b.filter(Boolean).length||p.stats.some(q=>!card.textContent.includes('+'+q.delta+' '+q.name)))bad.push(cls);
+     if(p.capacity[0]!==armyLimit(h)||p.capacity[1]!==armyLimit({...h,cls})||!card.querySelector('button').getAttribute('data-help').includes(cls==='Pathfinder'?'Archers in this army: +12% attack':'The choice is permanent'))bad.push(cls+' capacity/help');
+     let btn=card.querySelector('button');if(btn.getBoundingClientRect().height<44||card.scrollWidth>card.clientWidth+1)bad.push(cls+' mobile geometry');
+    }}
+    return {total,bad,same:JSON.stringify(S)===before};
+   });
+   // The words follow the real-time fight: Speed quickens steps and blows (it once said it did not).
+   const quick=await page.evaluate(()=>{const u=n=>({type:0,stats:[8,n,6,7]});return rtStat(0,'speed',u(9))>rtStat(0,'speed',u(6))&&rtStat(0,'interval',u(9))<rtStat(0,'interval',u(6))&&/faster/.test(hmPromotions.meaning[1])});
+   expect(quick,'Speed does not do what its words say');
+   expect(audit.total===8&&audit.same&&!audit.bad.length,'promotion cards mismatch '+JSON.stringify(audit));
+   const chooser=page.locator('#hero-Reuben [data-promotion="Assassin"] button');
+   await chooser.scrollIntoViewIfNeeded();await saveShot(page,'class-promotion-'+width+'.png',problems);
+   const before=await page.evaluate(()=>({gold:S.gold,cls:S.heroes.Reuben.cls,stats:heroStats(S.heroes.Reuben),special:JSON.stringify({gear:S.heroes.Reuben.gear,mastery:S.heroes.Reuben.masteryPath,xp:S.heroes.Reuben.xp})}));
+   await chooser.tap();await page.locator('#hmNoticeDialog').waitFor({state:'visible'});
+   expect((await page.locator('#hmNoticeDetail').innerText()).includes('+3 Strength')&&(await page.locator('#hmNoticeDetail').innerText()).includes('The choice is permanent'),'confirmation lacks exact class preview');
+   await page.locator('#hmNoticeCancel').tap();
+   expect(await page.evaluate(()=>S.gold===1000&&S.heroes.Reuben.cls===S.heroes.Reuben.baseClass),'cancel spent gold or promoted');
+   await chooser.tap();await page.locator('#hmNoticeConfirm').tap();await page.waitForFunction(()=>S.heroes.Reuben.cls==='Assassin');
+   const after=await page.evaluate(()=>({gold:S.gold,stats:heroStats(S.heroes.Reuben),special:JSON.stringify({gear:S.heroes.Reuben.gear,mastery:S.heroes.Reuben.masteryPath,xp:S.heroes.Reuben.xp})}));
+   expect(after.gold===before.gold-350&&after.special===before.special&&after.stats.every((v,i)=>v-before.stats[i]===[3,3,1,0,0][i]),'promotion changed rules or progression');
+   expect(await page.locator('#hero-Reuben [data-promotion="Assassin"]').innerText().then(t=>t.includes('Chosen'))&&await page.locator('#hero-Reuben .hmPromotionCard button').count()===0,'chosen class explanation not retained');
+   const army=await page.evaluate(()=>{const a=lordArmy('Mark');if(!a)return false;sel=a.loc;selectedArmy=a.id;openPanel('Army');return !!document.querySelector('.hmPromotionFold')});
+   expect(army,'army screen missing promotion explanations');
+   await page.locator('.hmPromotionFold summary').tap();
+   expect(await page.locator('.hmPromotionFold [data-promotion="Warlord"]').isVisible(),'army promotion options not visible');
+   expect(!problems.length,problems.join(' | '));results.push(width+'×'+height+' all eight classes, correct purchase/cancel and army fold');
+  }finally{await ctx.close()}
+ }
+ return results.join(' | ');
 });
 
 // ---------- run ----------
