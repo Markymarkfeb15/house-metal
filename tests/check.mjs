@@ -9115,17 +9115,20 @@ check('class promotion explanations',async()=>{
     for(const h of Object.values(S.heroes)){if(h.officer)continue;for(const cls of heroClasses[h.baseClass]||[]){
      const p=hmPromotions.preview(h,cls),card=document.getElementById('hero-'+h.name)?.querySelector('[data-promotion="'+cls+'"]'),b=classBonus[cls];total++;
      if(!card||p.stats.length!==b.filter(Boolean).length||p.stats.some(q=>!card.textContent.includes('+'+q.delta+' '+q.name)))bad.push(cls);
-     if(p.capacity[0]!==armyLimit(h)||p.capacity[1]!==armyLimit({...h,cls})||!card.querySelector('button').getAttribute('data-help').includes(cls==='Pathfinder'?'archers gain':'Permanent choice'))bad.push(cls+' capacity/help');
+     if(p.capacity[0]!==armyLimit(h)||p.capacity[1]!==armyLimit({...h,cls})||!card.querySelector('button').getAttribute('data-help').includes(cls==='Pathfinder'?'Archers in this army: +12% attack':'The choice is permanent'))bad.push(cls+' capacity/help');
      let btn=card.querySelector('button');if(btn.getBoundingClientRect().height<44||card.scrollWidth>card.clientWidth+1)bad.push(cls+' mobile geometry');
     }}
     return {total,bad,same:JSON.stringify(S)===before};
    });
+   // The words follow the real-time fight: Speed quickens steps and blows (it once said it did not).
+   const quick=await page.evaluate(()=>{const u=n=>({type:0,stats:[8,n,6,7]});return rtStat(0,'speed',u(9))>rtStat(0,'speed',u(6))&&rtStat(0,'interval',u(9))<rtStat(0,'interval',u(6))&&/faster/.test(hmPromotions.meaning[1])});
+   expect(quick,'Speed does not do what its words say');
    expect(audit.total===8&&audit.same&&!audit.bad.length,'promotion cards mismatch '+JSON.stringify(audit));
    const chooser=page.locator('#hero-Reuben [data-promotion="Assassin"] button');
    await chooser.scrollIntoViewIfNeeded();await saveShot(page,'class-promotion-'+width+'.png',problems);
    const before=await page.evaluate(()=>({gold:S.gold,cls:S.heroes.Reuben.cls,stats:heroStats(S.heroes.Reuben),special:JSON.stringify({gear:S.heroes.Reuben.gear,mastery:S.heroes.Reuben.masteryPath,xp:S.heroes.Reuben.xp})}));
    await chooser.tap();await page.locator('#hmNoticeDialog').waitFor({state:'visible'});
-   expect((await page.locator('#hmNoticeDetail').innerText()).includes('+3 Strength')&&(await page.locator('#hmNoticeDetail').innerText()).includes('Permanent choice'),'confirmation lacks exact class preview');
+   expect((await page.locator('#hmNoticeDetail').innerText()).includes('+3 Strength')&&(await page.locator('#hmNoticeDetail').innerText()).includes('The choice is permanent'),'confirmation lacks exact class preview');
    await page.locator('#hmNoticeCancel').tap();
    expect(await page.evaluate(()=>S.gold===1000&&S.heroes.Reuben.cls===S.heroes.Reuben.baseClass),'cancel spent gold or promoted');
    await chooser.tap();await page.locator('#hmNoticeConfirm').tap();await page.waitForFunction(()=>S.heroes.Reuben.cls==='Assassin');

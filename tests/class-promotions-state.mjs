@@ -8,6 +8,7 @@ vm.createContext(ctx);
 vm.runInContext(game.match(/const heroClasses=.*?;\nconst classBonus=.*?;/s)[0]+'\n'+game.match(/const officerRanks=\[[\s\S]*?\];/)[0]+'\nglobalThis.heroClasses=heroClasses;globalThis.classBonus=classBonus;globalThis.officerRanks=officerRanks;',ctx);
 ctx.heroStats=h=>h.stats.map((v,i)=>v+(ctx.classBonus[h.cls]?.[i]||0));
 ctx.armyLimit=h=>Math.min(20,3+Math.floor(ctx.heroStats(h)[4]/2));
+ctx.officerLeadershipLimit=n=>n>=9?3:n>=6?2:1;
 ctx.officerRankInfo=h=>ctx.officerRanks[h.officerRank];
 vm.runInContext(src,ctx);
 const {preview,detail,markup,officerDetail}=ctx.hmPromotions;
@@ -30,7 +31,7 @@ for(const [baseClass,opts] of Object.entries(ctx.heroClasses)){
  assert.match(markup(h,true),/Advanced class/);assert.equal(markup({...h,officer:true}),'');
 }
 assert.equal(count,8);
-assert.match(detail({name:'Hannah',baseClass:'Tactician',cls:'Tactician',stats:[5,7,9,5,8]},'Archmage'),/battle mages gain 16 percentage points/);
-assert.match(officerDetail({officerRank:0},ctx.officerRanks[1]),/Troop capacity 1 → 2.*army attack \+0% → \+2%.*personal HP \+0 → \+3.*20 G per season/);
-assert.match(officerDetail({officerRank:1},ctx.officerRanks[2]),/Troop capacity 2 → 3.*army attack \+2% → \+4%.*personal HP \+3 → \+6.*32 G per season/);
+assert.match(detail({name:'Hannah',baseClass:'Tactician',cls:'Tactician',stats:[5,7,9,5,8]},'Archmage'),/Battle mages in this army: \+16% attack/);
+assert.match(officerDetail({officerRank:0},ctx.officerRanks[1]),/Troops 1 → 2.*army attack \+2%.*own health \+3 HP.*from 12 to 20 G per season/);
+assert.match(officerDetail({officerRank:1},ctx.officerRanks[2]),/Troops 2 → 3.*army attack \+2% → \+4%.*own health \+3 HP.*from 20 to 32 G per season/);
 console.log('All 8 class promotion previews and two rank bonuses match the source tables; no state writes.');
