@@ -125,7 +125,38 @@ const REFINED_VET=Object.freeze({
  maceman:{head:/helmet |^fitted rear mail neck curtain$/,headCount:2,neckCurtain:true,headMats:['HouseCrest',/polished.*steel/i,/gold.*trim/i],retained:'03cb295c638c436bd45bb8b03f4b994675b4a07c3bdd0f3964540821857b4bd4',gearCount:{NoGear:1,GearA:1,GearB:1},gear:{NoGear:['HouseStone',/polished.*steel/i,/gold.*trim/i],GearA:['HouseCrest',/polished.*steel/i,/gold.*trim/i],GearB:['HouseStone',/polished.*steel/i,/gold.*trim/i]}},
  mage:{head:/circlet /,headCount:1,extraHeads:{'0:2':[['circlet retained original wide hat','HouseHood']],'1:2':[['circlet retained original wide hat','Dark oiled belt and boot leather']],'2:2':[['circlet retained original wide hat','HouseHood']]},headMats:['HouseStone',/gold.*trim/i],retained:'d5280034ea0798c213579eebb6fecae85cfa6c4c5b29fd56641a0d155f4f8149',gearCount:{Vet:1,NoGear:1,GearA:1,GearB:1},gear:{Vet:[/gold.*trim/i],NoGear:[/gold.*trim/i,/bright pale crystal/i],GearA:[/gold.*trim/i,/bright storm blue crystal/i],GearB:['HouseStone',/gold.*trim/i,/bright pale crystal/i]}}
 });
+// Battle looks L4: the rider's second moves are animation-only additions. Restore the
+// exact pre-L4 model only after proving every original JSON field and compressed byte
+// is unchanged, so the existing Head/Gear/Vet budgets still check the same source.
+const CAVALRY_MOVE_BASE={bytes:1500216,moves:17440,bin:1100664,fallback:1428012,accessors:1218,views:931,
+ jsonHash:'7e25f9d30ec5388f011cf4d6585aefb2e35ef49ed38d46ef1e69860ab9e8d04a',
+ binHash:'c22ecdea349328cc613b263425de389600030f533121d380d07a4c0d47115b80'};
+export function checkCavalryMoves(j,bytes,bin){
+ const b=CAVALRY_MOVE_BASE,bad=[],hash=v=>createHash('sha256').update(v).digest('hex'),same=(a,c)=>JSON.stringify(a)===JSON.stringify(c),old=JSON.parse(JSON.stringify(j));
+ if(bytes<=b.bytes||bytes>b.bytes+150000)bad.push('second rider moves must add at most 150 KB');
+ if(!same(j.animations?.map(a=>a.name),['Idle','Walk','Attack','Hit','Death','Attack2','Death2']))bad.push('cavalry must retain originals and append Attack2 and Death2');
+ old.animations=old.animations?.slice(0,5);old.accessors=old.accessors?.slice(0,b.accessors);old.bufferViews=old.bufferViews?.slice(0,b.views);old.buffers[0].byteLength=b.bin;old.buffers[1].byteLength=b.fallback;
+ if(hash(JSON.stringify(old))!==b.jsonHash||bin.length<b.bin||hash(bin.subarray(0,b.bin))!==b.binHash)bad.push('second rider moves changed existing geometry, clips or compressed bytes');
+ const used=new Set();
+ for(const [first,second,changed,hips] of [['Attack','Attack2',['Spine02','Head','RightArm','RightForeArm','RightHand'],false],['Death','Death2',['Hips','Spine02'],true]]){
+  let a=j.animations?.find(x=>x.name===first),c=j.animations?.find(x=>x.name===second);if(!a||!c)continue;
+  if(c.channels.length!==a.channels.length+(hips?1:0)||c.samplers.length!==a.samplers.length+(hips?1:0))bad.push(second+' changes the track layout');
+  for(let i=0;i<c.channels.length;i++){let ch=c.channels[i],target=ch.target,node=j.nodes[target.node]?.name,sampler=c.samplers[ch.sampler],p=a.channels[i],src=p&&a.samplers[p.sampler],input=j.accessors[sampler?.input],out=j.accessors[sampler?.output],view=j.bufferViews[out?.bufferView],ext=view?.extensions?.EXT_meshopt_compression,baseInput=j.accessors[a.samplers[0].input],allowed=target.path==='rotation'&&changed.includes(node)||hips&&target.path==='translation'&&node==='Hips';
+   if(p&&!same(ch,p)||!p&&!(hips&&target.path==='translation'&&node==='Hips'))bad.push(second+' has a changed channel: '+node);
+   if(!same(input?.min,baseInput?.min)||!same(input?.max,baseInput?.max)||input?.count!==baseInput?.count||sampler?.interpolation!=='LINEAR')bad.push(second+' has wrong duration/timing for '+node);
+   if(!allowed){if(!same(sampler,src))bad.push(second+' changed the old track for '+node);continue}
+   if(sampler?.output<b.accessors||!out||out.count!==input?.count||out.type!==(target.path==='rotation'?'VEC4':'VEC3')||out.componentType!==5126||out.bufferView<b.views||!ext||ext.buffer!==0||ext.byteOffset<b.bin||ext.byteOffset+ext.byteLength>bin.length||ext.mode!=='ATTRIBUTES'||ext.count!==out.count||ext.byteStride!==(target.path==='rotation'?16:12))bad.push(second+' invalid new compressed rider track: '+node);
+   used.add(sampler?.output);
+  }
+ }
+ if(j.accessors.length!==b.accessors+used.size||j.bufferViews.length!==b.views+used.size||used.size!==8)bad.push('only the eight new rider tracks may be appended');
+ return {bad,original:old};
+}
 export function checkTroopVet(j,name,bytes,tri,bin){
+ if(name==='cavalry'&&j.animations?.some(a=>a.name==='Attack2'||a.name==='Death2')){
+  // The older rules still say what they find in the rest of the model, whatever else is wrong with it.
+  const x=checkCavalryMoves(j,bytes,bin),q=checkTroopVet(x.original,name,bytes===CAVALRY_MOVE_BASE.bytes+CAVALRY_MOVE_BASE.moves?CAVALRY_MOVE_BASE.bytes:bytes,tri,bin.subarray(0,CAVALRY_MOVE_BASE.bin));return {...q,bad:[...x.bad,...q.bad]};
+ }
  const refined=REFINED_VET[name],base=VET_BASE[name],nodes=j.nodes||[],added=nodes.filter(n=>(refined?/^(?:(?:Tier[012](?: Look[0123])?|(?:No)?Gear[AB]?) )?Vet(?: |$)/:/^(?:Tier[012] )?Vet(?: |$)/).test(n.name||''));
  if(!base)return {bad:[],bytes,tri};
  if(!added.length)return {bad:['named troop armor missing all Vet parts'],bytes,tri};
@@ -400,6 +431,57 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
   }
   return bad;
  }
+ // Battle Looks L3: the five dark-oak game props have a strict shared scenery budget.
+ if(group==='scenery'&&['catapult','ram','scorpion','siege-tower','siege-tower-broken'].includes(name)){
+  const meshes=j.meshes||[],nodes=j.nodes||[],materials=j.materials||[],clips=j.animations||[];
+  const tri=nodes.reduce((n,o)=>n+(o.mesh==null?0:meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  if(!tri||tri>30000)bad.push('battle looks engine triangles: '+tri+' (limit 30000)');
+  if(b.length>500000)bad.push('battle looks engine bytes: '+b.length+' (limit 500000)');
+  if(j.skins?.length)bad.push('battle looks engine must not have a skeleton');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('battle looks engine must use Meshopt');
+  const house=materials.findIndex(m=>m.name==='HouseCloth');
+  if(house<0||!nodes.some(n=>n.mesh!=null&&meshes[n.mesh].primitives.some(p=>p.material===house)))bad.push('battle looks engine needs visible HouseCloth');
+  const rgb=materials[house]?.pbrMetallicRoughness?.baseColorFactor?.slice(0,3)||[];
+  if(rgb.length!==3||Math.min(...rgb)<.25||Math.max(...rgb)-Math.min(...rgb)>.25)bad.push('battle looks engine HouseCloth must be light neutral');
+  const durations=name==='siege-tower-broken'?{}:{Idle:name==='siege-tower'?1.4:1.6,Walk:1,Attack:name==='siege-tower'?1:.9};
+  if(clips.length!==Object.keys(durations).length||clips.some(a=>!Object.hasOwn(durations,a.name)||Math.abs(Math.max(...a.samplers.map(s=>j.accessors[s.input].max?.[0]||0))-durations[a.name])>.001))bad.push('battle looks engine original clip names and lengths must be retained');
+  for(const im of j.images||[]){if(im.uri){bad.push('engine texture must be embedded');continue}const v=j.bufferViews[im.bufferView],size=imageSize(bin.subarray(v.byteOffset||0,(v.byteOffset||0)+v.byteLength));if(size&&Math.max(...size)>LIMIT.texture)bad.push('engine texture exceeds '+LIMIT.texture+' px')}
+ }
+ // Battle Looks L5: six new original static buildings and cart, distinct from campaign-town models.
+ if(group==='scenery'&&['town-house-1','town-house-2','town-house-3','town-smithy','town-chapel','town-cart'].includes(name)){
+  const cart=name==='town-cart',maxTri=cart?6000:14000,maxBytes=cart?150000:350000;
+  const nodes=j.nodes||[],meshes=j.meshes||[],materials=j.materials||[];
+  const tri=nodes.reduce((n,o)=>n+(o.mesh==null?0:meshes[o.mesh].primitives.reduce((t,p)=>t+j.accessors[p.indices??p.attributes.POSITION].count/3,0)),0);
+  if(!tri||tri>maxTri)bad.push('town scenery triangles: '+tri+' (limit '+maxTri+')');
+  if(b.length>maxBytes)bad.push('town scenery bytes: '+b.length+' (limit '+maxBytes+')');
+  if(j.skins?.length||j.animations?.length)bad.push('town scenery must be static, no skeleton or clips');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('town scenery must use Meshopt');
+  if(!cart&&!nodes.some(n=>n.mesh!=null&&meshes[n.mesh].primitives.some(p=>/^Roof/.test(materials[p.material]?.name||''))))bad.push('town building needs visible Roof material for snow');
+  if((j.images||[]).length)bad.push('original town art should use geometry/materials, not picture textures');
+  return bad;
+ }
+ // Battle Looks L6: lightweight field props are static and retain seasonal tint slots.
+ if(group==='scenery'&&/^(?:bank-[123]|hedge-[12]|rail-fence|fern-[12]|reeds-1|log-1|stump-1|debris-(?:shield|spear|helmet|arrows))$/.test(name)){
+  const nodes=j.nodes||[],meshes=j.meshes||[],materials=j.materials||[];
+  const prims=nodes.flatMap(n=>n.mesh==null?[]:meshes[n.mesh].primitives),tri=prims.reduce((n,p)=>n+j.accessors[p.indices??p.attributes.POSITION].count/3,0);
+  if(!tri||tri>5000)bad.push('field scenery triangles: '+tri+' (limit 5000)');
+  if(b.length>120000)bad.push('field scenery bytes: '+b.length+' (limit 120000)');
+  if(j.skins?.length||j.animations?.length)bad.push('field scenery must be static without a skeleton');
+  if(!j.extensionsUsed?.includes('EXT_meshopt_compression'))bad.push('field scenery must use Meshopt');
+  if(j.images?.length)bad.push('field scenery must use original geometry and materials, no picture textures');
+  const uses=re=>prims.some(p=>re.test(materials[p.material]?.name||''));
+  if(/^bank-|^log-|^stump-/.test(name)&&!uses(/^Grass/))bad.push('field bank and moss need Grass seasonal material');
+  if(/^(?:hedge|fern|reeds)-/.test(name)&&!uses(/^Leaf/))bad.push('field foliage needs Leaf seasonal material');
+  if(name==='debris-shield'&&!uses(/^HouseShield$/))bad.push('split shield needs neutral HouseShield');
+  if(name==='debris-arrows'&&nodes.filter(n=>/^Five standing decorative arrow-stick silhouettes [1-5]$/.test(n.name||'')).length!==5)bad.push('debris-arrows must have five standing decorative silhouettes');
+  // These native simple meshes have no transformed geometry nodes; accessors are in metres.
+  const positions=prims.map(p=>j.accessors[p.attributes.POSITION]),min=[0,1,2].map(k=>Math.min(...positions.map(a=>a.min?.[k]??Infinity))),max=[0,1,2].map(k=>Math.max(...positions.map(a=>a.max?.[k]??-Infinity)));
+  if(!Number.isFinite(min[1])||Math.abs(min[1])>.002)bad.push('field model is not grounded at y=0');
+  if(/^(?:bank|hedge)-|^rail-fence$/.test(name)&&Math.abs(max[0]-min[0]-4)>.01)bad.push('repeating field model must be 4m long');
+  let height=/^bank-/.test(name)?.8:/^hedge-/.test(name)?1.2:name==='rail-fence'?1:null;
+  if(height!=null&&Math.abs(max[1]-height)>.03)bad.push('repeating field model height is wrong');
+  return bad;
+ }
  if(group==='scenery'&&['ladder','ladder-carried','siege-tower','siege-tower-broken','wall-walk','wall-walk-stair'].includes(name)){
   const ladder=name.startsWith('ladder'),tower=name.startsWith('siege-tower'),animated=name==='siege-tower';
   if(j.skins?.length)bad.push('siege scenery must have no skeleton');
@@ -522,7 +604,7 @@ export function checkModel(file){let bad=[],b;try{b=fs.readFileSync(file)}catch{
    if(Math.max(...rgb)-Math.min(...rgb)>.25||Math.min(...rgb)<.25)bad.push('HouseCloth must be light neutral cloth');}
   if((j.nodes||[]).some(n=>n.mesh!=null&&(/^(?:Tier|Gear|NoGear|Weapon)/i.test(n.name||'')||/\b(?:sword|shield|helmet|armor|armour|dagger|spear|mace|warhammer|scabbard|breastplate|pauldron|gauntlet)\b/i.test(n.name||''))))bad.push('folk must not carry arms or wear armor');
  }
- if(group==='troops'){const vet=checkTroopVet(j,name,b.length,tri,bin);bad.push(...vet.bad,...checkTroopGear(j,name,vet.bytes,vet.tri),...checkTroopHeads(j,name,vet.bytes,vet.tri));}
+ if(group==='troops'){if(name==='cavalry'&&!['Attack2','Death2'].every(n=>clips.includes(n)))bad.push('cavalry needs Attack2 and Death2');const vet=checkTroopVet(j,name,b.length,tri,bin);bad.push(...vet.bad,...checkTroopGear(j,name,vet.bytes,vet.tri),...checkTroopHeads(j,name,vet.bytes,vet.tri));}
  if(group==='special')bad.push(...checkSpecialVet(j,name,b.length,tri,bin));
  if(captive){
   if(!(j.materials||[]).some(m=>/^HouseCloth/.test(m.name||'')))bad.push('the coat needs HouseCloth');

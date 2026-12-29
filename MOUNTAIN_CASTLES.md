@@ -10,7 +10,8 @@ Kept by the landscape thread (Claude). Nothing goes into main without Mark's wor
 - One big idea you can name from far away (a glowing gate, a waterfall, a black wall across a pass). It has to read on an iPhone at 300% zoom.
 - Pale warm stone, tall towers with flared roofs, lit windows, real light from the upper left, no rock of its own.
 - Roofs, banners and shields carry the owner's color. Snow never does.
-- Three stages: castle level 1, levels 2 and 3, level 4 and up. Each stage must look like a clear step up.
+- Three stages: castle level 1, levels 2 and 3, level 4 and up. Mark, Dec 29: "I need the lower level castles to look a lot less working their way up to those grand castles." So stage 1 is small and plain (at most a third of stage 3's height, at most two towers), stage 2 a solid castle still short of grand, and only stage 3 is grand. The four castles built before that message start grander than this.
+- Memory: keep to `HM_MEMORY` in `assets/campaign3d/map-memory.js`. An open picture costs width x height x 4 bytes.
 - No modelled trees: every tree on the map is one of ChatGPT's (`reliefTree`), Mark, Dec 28.
 - Nothing copied from a known film, game or real castle.
 
@@ -19,9 +20,9 @@ Kept by the landscape thread (Claude). Nothing goes into main without Mark's wor
 | Seat | House at the start | The big idea | Who models it |
 |---|---|---|---|
 | Bluecross | free | **Gate of the mountain:** a glowing gate between two stone guardians, the keep on the summit. Built as v0.138.0. | Claude |
-| Hearthwick | free | **Waterfall castle:** two castles on twin crags joined by a bridge, a waterfall between them. Built (design B), waits for Mark. | Claude |
-| Marrowkeep | house 13 | **Climbing citadel:** walled courts winding up the cliff to a tall keep. Built (design A), waits for Mark. | Claude |
-| Pearlstrand | free, snow | **Beacon of the south:** sea cliff wards around one huge lighthouse tower. Built (design D), waits for Mark. | Claude |
+| Hearthwick | free | **Waterfall castle:** two castles on twin crags joined by a bridge, a waterfall between them. Built as v0.141.0 (design B). | Claude |
+| Marrowkeep | house 13 | **Climbing citadel:** walled courts winding up the cliff to a tall keep. Built as v0.141.0 (design A). | Claude |
+| Pearlstrand | free, snow | **Beacon of the south:** sea cliff wards around one huge lighthouse tower. Built as v0.141.0 (design D). | Claude |
 | Stormcairn | free | **Needle towers:** slim towers on separate rock needles, joined by high bridges. | ChatGPT |
 | Obsidian Pass | house 11 | **The black wall:** a great dark wall and gate closing the pass between two cliffs. | ChatGPT |
 | Flintspire | free, snow | **One spire:** a whole castle carved out of a single giant rock tooth, windows all the way up. | ChatGPT |

@@ -4,7 +4,7 @@ Mark, Dec 28: the mountain castles were "MUCH more extravagant than other castle
 
 On the first castle of each house he said: "Those are all magnificent." So all 46 are built in these styles.
 
-Kept by Claude. Dec 28, 9:42 PM: "Merge the 23", so Claude's 23 go into main after the standings, the trees, the mountain castles and the battle goals, once every check passes. ChatGPT's 23 go in later, each batch on his own word after he has seen the pictures.
+Kept by Claude. Dec 28, 9:42 PM: "Merge the 23", and Claude's 23 are in the game since v0.143.0. ChatGPT's 23 go in later, each batch on his own word after he has seen the pictures.
 
 ## The rules
 
