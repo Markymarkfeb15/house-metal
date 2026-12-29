@@ -2,7 +2,7 @@
 
 > **ChatGPT: before any work, open [CHATGPT_QUEUE.md](CHATGPT_QUEUE.md) on main. Do only the jobs it marks READY.**
 
-> Written by Claude (project manager), 28 Dec 2026. Mark that day: "Let's also make goals to improve visuals of the tactical battles." Shown seven goals with pictures, Mark said: "Let's start working on the battle goals". All seven are built, in this order. Main waits for Mark's own yes.
+> Written by Claude (project manager), 28 Dec 2026. Mark that day: "Let's also make goals to improve visuals of the tactical battles." Shown seven goals with pictures, Mark said: "Let's start working on the battle goals". All seven are built and in main as v0.142.0, on Mark's word of the same day: "No crash, merge all".
 
 ## The seven goals
 
@@ -22,14 +22,14 @@ The look stays Mark's words from the start: "I want it to look like how AOE figh
 | --- | --- | --- | --- |
 | L1 | Fights you can read | Claude (built) | Nothing |
 | L2 | Land to the edge, castle wall and town included | Claude (built) | Nothing |
-| L3 | Models: the four siege engines in dark timber and iron | ChatGPT | Nothing |
-| L4 | Moves: a second swing, a second fall and a block for every fighting style | ChatGPT | Nothing |
-| L5 | Models: more houses for the town behind the wall | ChatGPT | Nothing |
-| L6 | Models: hedges, banks, ferns, reeds and broken gear for the field | ChatGPT | Nothing |
-| L7 | Putting L3 and L5 into the sieges | Claude | L3 and L5 for the final pictures |
-| L8 | Sun and moonlight | Claude | Nothing |
-| L9 | Hills, grass and trampled ground | Claude | L6 for the final pictures |
-| L10 | The new moves in battle: baking the pictures, choosing between them | Claude | L4 |
+| L3 | Models: the four siege engines in dark timber and iron | ChatGPT (done, PR 221) | Nothing |
+| L4 | Moves: a second swing, a second fall and a block for every fighting style | ChatGPT (done, PR 222) | Nothing |
+| L5 | Models: more houses for the town behind the wall | ChatGPT (done, PR 223) | Nothing |
+| L6 | Models: hedges, banks, ferns, reeds and broken gear for the field | ChatGPT (done, PR 224) | Nothing |
+| L7 | Putting L3 and L5 into the sieges | Claude (built) | Nothing |
+| L8 | Sun and moonlight | Claude (built) | Nothing |
+| L9 | Hills, grass, trampled ground and what a fight leaves | Claude (built) | Nothing |
+| L10 | The new moves in battle: baking the pictures, choosing between them | Claude (built) | Nothing |
 
 ## Rules for every ticket
 
@@ -111,3 +111,11 @@ Branch `looks-06-field`. New static models in `assets/battle3d/models/scenery/`.
 - `assets/battle3d/battle-looks.js` (`hmLooks`): where each fighter is shown, the rings, the level sign. A drawing step only: `apart()` moves the figures for the length of one picture and puts them back, and a tap goes by where they are shown.
 - `assets/battle3d/battle-land.js` (`hmLand`): the country past the edge. The ground's own painter paints it a few rows at a time, and trees, farms, wall and town go into the kept picture of the ground, so a still view costs nothing more.
 - `rtBlitGround` stretches the kept picture while the view glides to another zoom instead of painting it again for every frame.
+
+## What Claude built in L7, L8 and L9
+
+- `assets/battle3d/battle-light.js` (`hmLight`): every fighter's shadow is his own figure laid flat, painted once for each pose and kept. Shadows of trees, houses and towers go into the kept picture of the ground. Down and to the right by day, longer in the evening, fainter by moonlight; rain, mist and snowfall keep the round soft ones. At night a light burns in every third house.
+- `assets/battle3d/battle-marks.js` (`hmMarks`): ground trodden to earth, arrows that stay, gear beside the fallen, holes from stones. Each is painted into the kept picture of the ground once. Nothing of it is saved.
+- `assets/battle3d/battle-land.js`: stones and bushes along the foot of the hills, tufts of longer grass.
+- The four siege engines are ChatGPT's models of L3 (PR 221), with the hides toned from bright red to brown and baked onto the `engine-*` sheets.
+- The town's houses, the banks, hedges, ferns, reeds and dropped gear are on the sheets `field-town`, `field-nature` and `field-debris`. In their masks blue marks a roof that takes snow. Tall houses stand only where they hide nobody.
