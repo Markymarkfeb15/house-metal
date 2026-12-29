@@ -57,10 +57,13 @@ Since the campaign world grew, names and armies were blurry between about 280% a
 
 "Claim to the crown" in the royal menu opens the standings: who leads, the player's own house with what it still needs, and all fifteen houses ranked by the provinces they hold, with ties, claims and crownings. It shows the real rules (`crownStatus`, `crownNeed`) and changes nothing (`assets/campaign-ui/crown-standings.js`). ChatGPT's PR 220, laid out again by Claude.
 
+### A castle waits for its picture (v0.143.1)
+When a castle was upgraded or captured while its picture file was closed to save memory, the older castle showed for about half a second. The map now keeps the last scene until every picture that was there before is back (`stillMissed` in `index.html`, `job.held` in `map-painter.js`). The check `memory: a castle that changes waits for its picture to open again` does this with all 23 castles that have a look of their own.
+
 ### A budget for the map's pictures (v0.138.1)
 An iPhone closes a page that holds too much memory, and zooming in and out reached that. `assets/campaign3d/map-memory.js` now says how many bytes each keeper of painted pictures may hold (`HM_MEMORY`), on the page and in the map's painter. Rules for new art:
 - A canvas that is no longer shown is emptied at once with `hmEmpty` (width and height 0). Safari counts it until it sweeps, and it sweeps late.
-- A picture file that small pictures are cut from is a guest: `stillSheet` files close by themselves when nothing was cut from them for a few seconds (`asleep`) and open again when `stillPic` needs them. The last scene stays on the screen meanwhile (`hmSheetsWaking`).
+- A picture file that small pictures are cut from is a guest: `stillSheet` files close by themselves when nothing was cut from them for a few seconds (`asleep`) and open again when `stillPic` needs them. The last scene stays on the screen until no picture in the new one is missing (`stillMissed`, `hmSheetsWaking`).
 - The painter works on one sheet, not on a stack of layers as big as the map, and keeps only a small stock of trees, rocks and stamps after each picture.
 - After a battle its close-up figures go, and its other figures shrink to their budget.
 
