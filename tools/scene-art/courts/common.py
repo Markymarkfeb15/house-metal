@@ -9,11 +9,14 @@ from scene_kit import *
 from bpy_extras.object_utils import world_to_camera_view
 # Fixed camera and seat across all three tiers (seating is genuine geometry, not cut-out of the room).
 CAM=((0,-7.8,2.95),(0,3.6,3.4),43)
-SIZE=(1200,1120)
+# Portrait audience: keep the authentic court perspective and move its film gate
+# downward to leave the stone floor for the diplomatic controls.
+SHIFT_Y=-.235
+SIZE=(1080,1900)
 SEAT=(0,4.1,.66)
 # two visible courtiers beside the raised throne; all three standing slots can be used there
-LEFT=(-2.15,2.0,0,15,1.14)
-RIGHT=(2.15,2.0,0,-15,1.14)
+LEFT=(-1.57,3.15,0,15,.98)
+RIGHT=(1.57,3.15,0,-15,.98)
 # actual seated model's floor-normalized feet rest at the footboard, not on the cushion
 SIT=(0,3.7,.32,0,1.16)
 NAMES={3:['halvard','sigrid','eirik','sten'],8:['ragnar','astrid','ulf','hakon'],9:['aurelian','theon','marcus','gideon']}
@@ -49,9 +52,9 @@ def banner_safe(h,x,y,z,w,l):
     if os.path.exists(C+'crests/%d-s.png'%h):bigbanner(h,x,y,z,w,l,crestk=.75)
     else:banner(x,y,z,w,l)
 def camera():
-    s=bpy.context.scene;c=bpy.data.cameras.new('Court camera');c.sensor_fit='VERTICAL';c.angle=math.radians(CAM[2]);c.clip_end=100
+    s=bpy.context.scene;c=bpy.data.cameras.new('Court camera');c.sensor_fit='VERTICAL';c.angle=math.radians(CAM[2]);c.shift_y=SHIFT_Y;c.clip_end=100
     o=bpy.data.objects.new('Court camera',c);bpy.context.collection.objects.link(o);o.location=CAM[0];o.rotation_euler=(Vector(CAM[0])-Vector(CAM[1])).to_track_quat('Z','Y').to_euler();s.camera=o
-    s.render.resolution_x,s.render.resolution_y=SIZE;s.render.resolution_percentage=100
+    s.render.resolution_x,s.render.resolution_y=SIZE;s.render.resolution_percentage=int(os.environ.get("SCENE_SCALE","100"))
     return s,o
 def render(out,spp,transparent=False,rect=None,expo=.4):
     s=bpy.context.scene

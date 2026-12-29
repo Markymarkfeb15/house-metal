@@ -25,6 +25,8 @@ def room(t):
     EXTRA['ruby']=mat_plain((.55,.03,.025),.18,.35);EXTRA['ivory']=mat_plain((.94,.91,.81),.26)
     rr=[4.15,5.1,6.15][t-1];height=[3.8,5.2,6.8][t-1];center=2.6
     slab(poly(80,rr+.55,rr+.55,0,center),-.14,0,'tile')
+    # The lower portrait frame includes a paved approach outside the rotunda.
+    slab(rect(3.2,5.5,0,-3.5),-.16,-.02,'tile')
     # Inlaid radiating floor tracery.
     for r in (1.45,2.25,rr-.52):band('gold',0,center,r,.012,.025,.035)
     for a in np.linspace(0,2*PI,12,endpoint=False):
@@ -64,7 +66,7 @@ def room(t):
             if y<-.6 and abs(x)<3.5:continue
             ball('gold',x,y,height+.69,.13,.13,.17)
     # Crown-shaped hanging canopy; still iconic at humble tier, rising with the room.
-    cr=[1.14,1.65,2.16][t-1];cz=[2.55,3.62,4.72][t-1]
+    cr=[1.14,1.65,2.16][t-1];cz=[2.55,2.96,3.15][t-1]
     cy=3.82
     for z,w,h in [(cz,.22,.15),(cz+.18,.17,.10),(cz+.32,.20,.12)]:
         band('gold',0,cy,cr,z,h,w)
@@ -73,10 +75,10 @@ def room(t):
         a=2*PI*j/N;ox=math.cos(a);oy=math.sin(a);tx=-oy;ty=ox
         p=(cr*ox,cy+cr*oy,cz+.40)
         # Three-dimensional fleur points, not a flat silhouette.
-        P=[(p[0]+tx*u+ox*v,p[1]+ty*u+oy*v,p[2]+z) for v in(-.09,.09) for u,z in ((-.37*cr,0),(-.16*cr,.30*cr),(0,.84*cr),(.16*cr,.30*cr),(.37*cr,0))]
+        P=[(p[0]+tx*u+ox*v,p[1]+ty*u+oy*v,p[2]+z) for v in(-.09,.09) for u,z in ((-.37*cr,0),(-.16*cr,.30*cr),(0,.54*cr),(.16*cr,.30*cr),(.37*cr,0))]
         add('gold',P,[(0,1,2,3,4),(9,8,7,6,5)]+[(k,(k+1)%5,(k+1)%5+5,k+5) for k in range(5)])
         ball('ruby' if j%2 else 'blue',p[0]+ox*.12,p[1]+oy*.12,cz+.25,.13+.03*t,.13+.03*t,.15+.03*t)
-        ball('gold',p[0],p[1],cz+.42+.84*cr,.10+.02*t)
+        ball('gold',p[0],p[1],cz+.42+.54*cr,.10+.02*t)
     for j in range(4):
         a=PI/4+j*PI/2;beam('iron',(cr*math.cos(a),cy+cr*math.sin(a),cz+.27),(rr*math.cos(a),center+rr*math.sin(a),height+.32),.032)
     # low central throne on the steps, airy white draped royal court.

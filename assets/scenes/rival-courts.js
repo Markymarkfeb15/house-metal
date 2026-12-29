@@ -3,8 +3,10 @@
 (()=>{
 'use strict';
 const BASE=document.currentScript.src.replace(/[^/]*$/,''),VERSION=new URL(document.currentScript.src).search;
-const native=/*@courts*/{"3":{"0":{"x":0.42447,"y":0.62422,"w":0.14836,"h":0.24933,"right":0.68771},"1":{"x":0.15383,"y":0.66925,"w":0.14664,"h":0.28609,"right":0.68031},"2":{"x":0.16945,"y":0.62589,"w":0.14071,"h":0.33805,"right":0.69592},"3":{"x":0.16611,"y":0.61772,"w":0.14238,"h":0.34833,"right":0.69259}},"8":{"0":{"x":0.42802,"y":0.63494,"w":0.14476,"h":0.23893,"right":0.69126},"1":{"x":0.18622,"y":0.6358,"w":0.10971,"h":0.31913,"right":0.7127},"2":{"x":0.16128,"y":0.63989,"w":0.15354,"h":0.32553,"right":0.68776},"3":{"x":0.17618,"y":0.5955,"w":0.12116,"h":0.36921,"right":0.70266}},"9":{"0":{"x":0.42194,"y":0.62535,"w":0.1485,"h":0.24871,"right":0.68518},"1":{"x":0.16993,"y":0.56412,"w":0.13466,"h":0.40269,"right":0.69641},"2":{"x":0.16458,"y":0.58013,"w":0.1516,"h":0.38684,"right":0.69106},"3":{"x":0.16401,"y":0.65649,"w":0.14145,"h":0.30671,"right":0.69049}}};
+const native=/*@courts*/{"3":{"0":{"x":0.36472,"y":0.38922,"w":0.2655,"h":0.24933,"right":0.68859},"1":{"x":0.06763,"y":0.45296,"w":0.19939,"h":0.22312,"right":0.71537},"2":{"x":0.08442,"y":0.4202,"w":0.19592,"h":0.26168,"right":0.73215},"3":{"x":0.08236,"y":0.41425,"w":0.19611,"h":0.26905,"right":0.7301}},"8":{"0":{"x":0.3714,"y":0.39994,"w":0.2587,"h":0.23893,"right":0.69527},"1":{"x":0.10174,"y":0.42792,"w":0.15887,"h":0.24787,"right":0.74948},"2":{"x":0.07409,"y":0.43003,"w":0.21321,"h":0.25285,"right":0.72183},"3":{"x":0.09626,"y":0.39734,"w":0.16645,"h":0.28506,"right":0.744}},"9":{"0":{"x":0.35994,"y":0.39035,"w":0.26575,"h":0.24871,"right":0.68381},"1":{"x":0.08719,"y":0.37342,"w":0.18613,"h":0.31039,"right":0.73492},"2":{"x":0.0741,"y":0.38566,"w":0.21545,"h":0.29825,"right":0.72184},"3":{"x":0.07044,"y":0.44301,"w":0.20289,"h":0.23838,"right":0.71817}}};
 const hall=/*@halls*/{"0":[[0.4756,0.4773,0.049,0.1276],[0.3905,0.675,0.0546,0.1931],[0.5793,0.5639,0.0514,0.1536],[0.3542,0.5906,0.0657,0.1342]],"10":[[0.4794,0.4899,0.0389,0.1138],[0.3855,0.689,0.0539,0.1735],[0.574,0.5327,0.0657,0.189],[0.3631,0.5459,0.0575,0.1791]],"11":[[0.4789,0.5017,0.0401,0.1021],[0.365,0.5741,0.094,0.3054],[0.578,0.5771,0.0539,0.137],[0.3631,0.5414,0.0576,0.1837]],"12":[[0.4821,0.4974,0.0425,0.1067],[0.3796,0.6434,0.0699,0.2308],[0.5787,0.5663,0.0539,0.1526],[0.3663,0.5739,0.0475,0.1454]],"13":[[0.4815,0.5002,0.0372,0.1034],[0.385,0.6866,0.0548,0.176],[0.562,0.5328,0.0693,0.1848],[0.3642,0.566,0.0555,0.1586]],"14":[[0.4815,0.4959,0.0397,0.1083],[0.382,0.6291,0.065,0.2434],[0.5819,0.5692,0.0478,0.1476],[0.3573,0.5188,0.0738,0.2118]]};
+const RATIO=1080/1900;
+const reused=/*@reused*/{"0":[[0.4130634,0.2983544,0.1740733,0.5104],[0.4130634,0.2983544,0.1740733,0.5104],[0.4130634,0.2885544,0.1740733,0.5104],[0.4130634,0.2787544,0.1740733,0.5104],[0.4130634,0.2689544,0.1740733,0.5104],[0.4130634,0.2590544,0.1740733,0.5104]],"10":[[0.4212264,0.3324272,0.1552472,0.4552],[0.4212264,0.3324272,0.1552472,0.4552],[0.4212264,0.3226272,0.1552472,0.4552],[0.4212264,0.3128272,0.1552472,0.4552],[0.4212264,0.3030272,0.1552472,0.4552],[0.4212264,0.2931272,0.1552472,0.4552]],"11":[[0.4293071,0.3624324,0.1392859,0.4084],[0.4293071,0.3624324,0.1392859,0.4084],[0.4293071,0.3526324,0.1392859,0.4084],[0.4293071,0.3428324,0.1392859,0.4084],[0.4293071,0.3330324,0.1392859,0.4084],[0.4293071,0.3231324,0.1392859,0.4084]],"12":[[0.4305694,0.3509748,0.1455613,0.4268],[0.4305694,0.3509748,0.1455613,0.4268],[0.4305694,0.3411748,0.1455613,0.4268],[0.4305694,0.3313748,0.1455613,0.4268],[0.4305694,0.3215748,0.1455613,0.4268],[0.4305694,0.3116748,0.1455613,0.4268]],"13":[[0.4295703,0.3589096,0.1410594,0.4136],[0.4295703,0.3589096,0.1410594,0.4136],[0.4295703,0.3491096,0.1410594,0.4136],[0.4295703,0.3393096,0.1410594,0.4136],[0.4295703,0.3295096,0.1410594,0.4136],[0.4295703,0.3196096,0.1410594,0.4136]],"14":[[0.427478,0.3469852,0.147744,0.4332],[0.427478,0.3469852,0.147744,0.4332],[0.427478,0.3371852,0.147744,0.4332],[0.427478,0.3273852,0.147744,0.4332],[0.427478,0.3175852,0.147744,0.4332],[0.427478,0.3076852,0.147744,0.4332]]}; // portrait crops of the six existing throne rooms
 const existingHalls=/*@available-halls*/[0,10,11,12,13,14]; // complete six-level hall sets supplied by throne-room
 const voices={
  0:['The bear does not forget a challenge.','Our shields stand beside yours.','The time granted by our pact is worth respecting.','Honest commerce strengthens both our halls.','Even a wounded bear defends its den.','We stand on firm ground.','A smaller host can still have a stout heart.','Speak plainly; I will answer in kind.'],
@@ -27,6 +29,7 @@ const el=(tag,cls,words)=>{let q=document.createElement(tag);if(cls)q.className=
 const drawer=()=>document.getElementById('campaignDrawer'),panel=()=>document.getElementById('panel'),room=()=>document.querySelector('.rivalCourtScene');
 const here=()=>!drawer().hidden&&!panel().hidden&&typeof tab!=='undefined'&&tab==='Diplomacy';
 const living=()=>Array.from({length:NEUTRAL-1},(_,i)=>i+1).filter(h=>S.p.some(p=>p.owner===h));
+const visitable=()=>living().filter(h=>native[actualHouseId(h)]||existingHalls.includes(actualHouseId(h)));
 let selected=null;
 function button(cls,words,act){let q=el('button',cls,words);q.type='button';q.onclick=act;return q}
 function actualSeat(h){
@@ -52,15 +55,15 @@ function line(h){
  return theirs>mine?v[5]:theirs<mine?v[6]:v[7]
 }
 function listRow(h){return [...panel().querySelectorAll(':scope > .line')].find(r=>r.querySelector('button[onclick^="diplomacyAction('+h+',"]'))}
-function clearImages(r){if(!r)return;for(const i of r.querySelectorAll('img')){i.onload=i.onerror=null;i.removeAttribute('src')}r.remove()}
+function clearImages(r){if(!r)return;r.rcResize?.disconnect();for(const i of r.querySelectorAll('img')){i.onload=i.onerror=null;i.removeAttribute('src')}r.remove()}
 function clear(){const r=room();if(r)clearImages(r);panel()?.classList.remove('hasRivalCourt');drawer()?.classList.remove('overRivalCourt');const t=document.getElementById('drawerTitle');if(t?.dataset.rcWas!=null){if(t.textContent==='Rival courts')t.textContent=t.dataset.rcWas;delete t.dataset.rcWas}selected=null}
 function leave(){let d=drawer();clear();install();d.scrollTop=0;panel()?.querySelector('.rivalCourtDoor')?.focus({preventScroll:true})}
 function crest(h){let i=el('img','rcCrest');i.alt='';i.draggable=false;i.src=houseHeraldryImage(h);return i}
 function addPicture(r,stage,path){
  let i=el('img','rcBackdrop');i.alt='';i.draggable=false;i.decoding='async';i.onload=()=>{if(r.isConnected)r.dataset.ready='1'};i.onerror=()=>{if(r.isConnected)leave()};i.src=BASE+path+VERSION;stage.append(i);
 }
-function actor(r,stage,src,coords,l,side,portrait=false){
- const i=el('img','rcActor'+(portrait?' rcPortrait':''));i.alt=l.name;i.draggable=false;i.decoding='async';i.dataset.slot=l.slot;i.dataset.name=l.name;i.dataset.side=side;i.style.cssText='left:'+coords.x*100+'%;top:'+coords.y*100+'%;width:'+coords.w*100+'%;height:'+coords.h*100+'%';i.onerror=()=>{if(r.isConnected)leave()};i.src=src;stage.append(i)
+function actor(r,stage,src,coords,l,side){
+ const i=el('img','rcActor');i.alt=l.name;i.draggable=false;i.decoding='async';i.dataset.anchorX=coords.x;i.dataset.slot=l.slot;i.dataset.name=l.name;i.dataset.side=side;i.style.cssText='left:'+coords.x*100+'%;top:'+coords.y*100+'%;width:'+coords.w*100+'%;height:'+coords.h*100+'%';i.onerror=()=>{if(r.isConnected)leave()};i.src=src;stage.append(i)
 }
 function draw(r,h){
  const id=actualHouseId(h),lv=level(h),t=Math.ceil(lv/2),a=audience(h),stage=el('div','rcStage');
@@ -70,31 +73,24 @@ function draw(r,h){
   if(a.seated)actor(r,stage,BASE+'ruler-'+id+'-0.webp'+VERSION,native[id][0],a.ruler,'throne');
   a.sides.forEach((l,i)=>{let c=native[id][l.slot];if(!c)return;actor(r,stage,BASE+'ruler-'+id+'-'+l.slot+'.webp'+VERSION,{...c,x:i?c.right:c.x},l,i?'right':'left')});
  }else if(existingHalls.includes(id)&&hall[id]){
-  stage.classList.add('rcHall');addPicture(r,stage,'hall-'+id+'-'+lv+'.webp');
-  const artSlot=l=>id===0?([0,1,3,2][l.slot]):l.slot;
+  stage.classList.add('rcHall');addPicture(r,stage,'court-hall-'+id+'-'+lv+'.webp');
+  const artSlot=l=>id===0?([0,1,3,2][l.slot]):l.slot, crop=reused[id][lv-1];
   const add=(l,side)=>{let i=artSlot(l),c=hall[id][i];if(!c)return;let [x,y,w,ht]=c;
-   if(!l.slot)y+=([0,.0196,.0196,.0098,0,-.0098,-.0197][lv]||0);
-   else{x=side==='right'?.58-w*.5:.39-w*.5;}
-   // The panoramic council hall becomes an audience crop, retaining its own throne and crest.
-   actor(r,stage,BASE+'lord-'+id+'-'+i+'.webp'+VERSION,{x:(x-.225)/.55,y:(y-.15)/.85,w:w/.55,h:ht/.85},l,side)
+   let coords;
+   if(!l.slot){y+=([0,.0196,.0196,.0098,0,-.0098,-.0197][lv]||0);coords={x:(x-crop[0])/crop[2],y:(y-crop[1])/crop[3],w:w/crop[2],h:ht/crop[3]}}
+   else { // Stand the original standing pose beside the audience throne; preserve its aspect.
+    const proportion=(w/ht)/(RATIO/(1980/1188)),height=Math.min(.285,.31/proportion),width=height*proportion;
+    coords={x:(side==='right'?.795:.205)-width*.5,y:.65-height,w:width,h:height};
+   }
+   actor(r,stage,BASE+'lord-'+id+'-'+i+'.webp'+VERSION,coords,l,side);
   };
   if(a.seated)add(a.ruler,'throne');a.sides.forEach((l,i)=>add(l,i?'right':'left'));
- }else{
-  // S2 has not been drawn (and a future incomplete hall set can also use this reception).
-  // These audiences still work, with the exact existing lord portraits or native cutouts,
-  // while honestly showing a temporary reception (no invented or substituted ruler).
-  stage.classList.add('rcPending');
-  const seal=crest(h);seal.className='rcPendingSeal';stage.append(seal,el('div','rcPendingDais'));
-  const add=(l,side)=>{let idSlot=id===0?([0,1,3,2][l.slot]):l.slot,nativeCut=!!hall[id],src=nativeCut?BASE+'lord-'+id+'-'+idSlot+'.webp'+VERSION:rivalLordArtFor(l,true),x=side==='throne'?.39:side==='left'?.09:.70;
-   actor(r,stage,src,{x,y:side==='throne'?.29:.40,w:.21,h:nativeCut?.55:.32},l,side,!nativeCut)};
-  if(a.seated)add(a.ruler,'throne');a.sides.forEach((l,i)=>add(l,i?'right':'left'));
-  stage.append(el('small','rcPendingNote','Reception hall · dedicated court artwork pending'));r.dataset.ready='1'
  }
  stage.append(el('div','rcMood'));
- if(id===3&&native[id]&&a.seated)stage.append(el('div','rcBreath'));
+ if(id===3&&native[id]&&a.seated){let c=native[id][0],b=el('div','rcBreath');b.style.left=(c.x+c.w*.46)*100+'%';b.style.top=(c.y+c.h*.15)*100+'%';stage.append(b)}
  const caption=el('div','rcStageCaption');caption.append(el('strong','',a.seated?a.ruler.name:(a.speaker?a.speaker.name+' · speaking for the house':'The throne stands empty')),el('small','',a.seated?'Ruler of House '+houses[h]:a.speaker?'Ruler absent · House '+houses[h]:'No lord is available to receive you'));
- r.append(stage,caption);
- let words=el('div','rcSpeech');words.append(el('span','rcQuoteMark','“'),el('p','',a.speaker?line(h):'No audience is available. You may still send a diplomatic message.'));r.append(words)
+ const foot=el('div','rcFoot');r.append(stage,foot);foot.append(caption);
+ let words=el('div','rcSpeech');words.append(el('span','rcQuoteMark','“'),el('p','',a.speaker?line(h):'No audience is available. You may still send a diplomatic message.'));foot.append(words)
 }
 function actions(r,h){
  let row=listRow(h),details=el('div','rcDetails'),summary=el('div','rcTreaties');
@@ -105,35 +101,52 @@ function actions(r,h){
   const id=b.getAttribute('onclick').match(/diplomacyAction\(\d+,'([^']+)'\)/)?.[1];if(!id)continue;
   const q=button('rcAction',b.textContent,()=>{const src=listRow(h)?.querySelector('button[onclick="diplomacyAction('+h+',\''+id+'\')"]');src?.click()});
   q.dataset.action=id;q.disabled=b.disabled;controls.append(q)
- }details.append(controls);r.append(details)
+ }controls.append(button('rcBack','Back to diplomacy',leave));details.append(controls);r.querySelector('.rcFoot').append(details)
 }
-function build(h,{keepScroll=false}={}){
- if(!here()||!living().includes(h))return false;
- const old=room(),top=drawer().scrollTop;if(old)clearImages(old);selected=h;const r=el('section','rivalCourtScene');r.setAttribute('aria-label','Visit House '+houses[h]+' court');r.style.setProperty('--rcHouse',colors[h]);
- const all=living(),idx=all.indexOf(h),nav=el('div','rcNav');
+// Full-height portrait picture, cropped (not stretched) to the phone. Keep the
+// seated ruler's entire layer above the controls even on shorter phones.
+function fit(r){
+ const d=drawer(),stage=r.querySelector('.rcStage'),head=d.querySelector('.drawerTop'),w=r.clientWidth,h=r.clientHeight;
+ if(!w||!h)return;
+ r.style.setProperty('--rcTop',(head?.getBoundingClientRect().height||44)+'px');
+ const aw=Math.max(w,h*RATIO),ah=aw/RATIO;
+ let top=(h-ah)*.42;
+ const f=r.querySelector('.rcFoot');r.style.setProperty('--rcFootHeight',(f?.offsetHeight||190)+'px');const a=stage.querySelector('.rcActor[data-slot="0"]');
+ if(f&&a){const bottom=(parseFloat(a.style.top)+parseFloat(a.style.height))/100*ah;top=Math.max(h-ah,Math.min(top,h-f.offsetHeight-bottom-5))}
+ const left=(w-aw)/2,clip=-left/aw;
+ // On the taller phones the portrait is a little wider than the screen.
+ // Keep each attendant's existing pose and height, moving only the lateral
+ // anchor the few pixels needed to keep their weapon and shoulders visible.
+ for(const i of stage.querySelectorAll('.rcActor')){let x=+i.dataset.anchorX,iw=parseFloat(i.style.width)/100;if(i.dataset.side!=='throne')x=Math.max(clip+.008,Math.min(1-clip-iw-.008,x));i.style.left=x*100+'%'}
+ stage.style.width=aw+'px';stage.style.height=ah+'px';stage.style.left=left+'px';stage.style.top=top+'px';
+}
+function build(h){
+ if(!here()||!visitable().includes(h))return false;
+ const old=room();if(old)clearImages(old);selected=h;const r=el('section','rivalCourtScene');r.setAttribute('aria-label','Visit House '+houses[h]+' court');r.style.setProperty('--rcHouse',colors[h]);
+ const all=visitable(),idx=all.indexOf(h),nav=el('div','rcNav');
  const left=button('rcPrev','‹',()=>build(all[(idx+all.length-1)%all.length]));left.setAttribute('aria-label','Previous court');
  const right=button('rcNext','›',()=>build(all[(idx+1)%all.length]));right.setAttribute('aria-label','Next court');
- const sel=el('select','rcSelect');sel.setAttribute('aria-label','Choose a living rival house');
+ const sel=el('select','rcSelect');sel.setAttribute('aria-label','Choose a rival court');
  all.forEach(i=>{const o=el('option','', 'House '+houses[i]);o.value=i;o.selected=i===h;sel.append(o)});sel.onchange=()=>build(+sel.value);
  nav.append(left,sel,right);r.append(nav);
  const heading=el('div','rcHeading'),text=el('div');text.append(el('strong','','House '+houses[h]),el('small','',S.relations[h]+' · Castle level '+level(h)+' · '+(S.p[actualSeat(h)]?.name||'Court')));heading.append(crest(h),text);r.append(heading);
  let x=null,y=null;r.addEventListener('touchstart',e=>{if(e.target.closest('button,select'))return;x=e.changedTouches[0].clientX;y=e.changedTouches[0].clientY},{passive:true});
  r.addEventListener('touchend',e=>{if(x===null)return;let dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;x=y=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.5)build(all[(idx+(dx<0?1:-1)+all.length)%all.length])},{passive:true});
- draw(r,h);actions(r,h);const back=button('rcBack','Back to diplomacy',leave);r.append(back);
+ draw(r,h);actions(r,h);
  // Leave the real buttons in place, hidden visually and removed from keyboard tab order by display:none.
  panel().prepend(r);panel().classList.add('hasRivalCourt');drawer().classList.add('overRivalCourt');
  // The preview is not kept resident underneath the room.
  panel().querySelector('.rivalCourtDoor')?.style.removeProperty('background-image');
  const title=document.getElementById('drawerTitle');if(title.textContent!=='Rival courts'){title.dataset.rcWas=title.textContent;title.textContent='Rival courts'}
- drawer().scrollTop=keepScroll?top:0;return true
+ drawer().scrollTop=0;fit(r);r.rcResize=new ResizeObserver(()=>{if(r.isConnected)fit(r)});r.rcResize.observe(drawer());r.rcResize.observe(r.querySelector('.rcFoot'));return true
 }
-function open(h){let a=living();if(!a.length)return false;const first=a.find(i=>native[actualHouseId(i)])??a.find(i=>existingHalls.includes(actualHouseId(i)))??a[0];return build(a.includes(h)?h:first)}
+function open(h){let a=visitable();if(!a.length||h!=null&&!a.includes(h))return false;const first=a.find(i=>native[actualHouseId(i)])??a[0];return build(h??first)}
 function install(){
  if(!here())return;
- const p=panel(),a=living();if(!p.querySelector('.rivalCourtDoor')){
+ const p=panel(),a=visitable();if(!p.querySelector('.rivalCourtDoor')){
   const b=button('throneDoor rivalCourtDoor','',()=>open());b.disabled=!a.length;
   if(a.length)b.style.setProperty('background-image','linear-gradient(90deg,#171320f2 0,#171320b8 53%,#17132033 100%),url("'+BASE+'court-door.webp'+VERSION+'")','important');
-  const words=el('span');words.append(el('strong','','Visit the courts'),el('small','',a.length?a.length+' living rival houses · receive an audience':'No rival house holds land'));b.append(words,el('span','royalChevron','›'));
+  const words=el('span');words.append(el('strong','','Visit the courts'),el('small','',a.length?a.length+' rival courts · receive an audience':'No court is open'));b.append(words,el('span','royalChevron','›'));
   const first=listRow(1)||p.querySelector(':scope > .line');if(first)first.before(b);else p.append(b)
  }
  const door=p.querySelector('.rivalCourtDoor');if(door&&a.length&&!room())door.style.setProperty('background-image','linear-gradient(90deg,#171320f2 0,#171320b8 53%,#17132033 100%),url("'+BASE+'court-door.webp'+VERSION+'")','important');
@@ -143,7 +156,7 @@ function install(){
 }
 const wrap=(name,fn)=>{const f=globalThis[name];if(typeof f==='function')globalThis[name]=function(...a){return fn.call(this,f,a)}};
 wrap('render',function(f,a){
- const h=selected,top=drawer().scrollTop,r=room();if(r)clearImages(r);const result=f.apply(this,a);if(h!=null&&here()&&living().includes(h)){selected=h;install();build(h);drawer().scrollTop=top}
+ const h=selected,r=room();if(r)clearImages(r);const result=f.apply(this,a);if(h!=null&&here()&&visitable().includes(h)){selected=h;install();build(h);drawer().scrollTop=0}
  else {clear();install()}return result
 });
 for(const name of ['closePanel','openPanel','openRoyalPanel','openExtra','openRealmMenu'])wrap(name,function(f,a){clear();const result=f.apply(this,a);install();return result});
@@ -151,5 +164,5 @@ drawer().querySelector('.drawerTop')?.addEventListener('click',e=>{
  if(room()&&e.target.closest('button')?.matches('.drawerTop>button:last-of-type')){e.stopImmediatePropagation();e.preventDefault();leave()}
 },true);
 install();
-globalThis.hmRivalCourts={open,leave,room,living,level,actualSeat,audience,line};
+globalThis.hmRivalCourts={open,leave,room,living,visitable,level,actualSeat,audience,line};
 })();

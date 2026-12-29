@@ -54,7 +54,14 @@ def room(t):
             if a<1:beam('wood',(x,-7,z),(x,7.8,z),.22)
         # plank roof panels, separate beams above the open passage
         add('timber',[(s*W,-7,height*.66),(s*W,8,height*.66),(0,8,height),(0,-7,height)],[(0,1,2,3)])
+    # Continuous overlapping underlay behind the ridge closes the triangular cracks
+    # between the two inclined board fields. The carved ridge stays visible inside.
+    for side in (-1,1):
+        add('timber',[(side*(W+.08),-7.20,height*.66-.06),(side*(W+.08),8.15,height*.66-.06),(-side*.14,8.15,height-.035),(-side*.14,-7.20,height-.035)],[(0,1,2,3)])
+    beam('timber',(0,-7.20,height-.12),(0,8.15,height-.12),.34,.35)
     for x in np.linspace(-W,W,21):box('wood',(x,7.6,0),(.55,.32,height*.82))
+    # Join the back planks all the way to the roof ridge.
+    add('wood',[(-W,7.60,height*.65),(W,7.60,height*.65),(0,7.60,height+.06)],[(0,1,2)])
     # keel-style gable, layered crossbeams and a carved ship prow behind the seat
     beam('trim',(-W,7.1,height*.65),(0,7.1,height),.28)
     beam('trim',(W,7.1,height*.65),(0,7.1,height),.28)
