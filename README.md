@@ -56,7 +56,7 @@ Since the campaign world grew, names and armies were blurry between about 280% a
 ### A budget for the map's pictures (v0.138.1)
 An iPhone closes a page that holds too much memory, and zooming in and out reached that. `assets/campaign3d/map-memory.js` now says how many bytes each keeper of painted pictures may hold (`HM_MEMORY`), on the page and in the map's painter. Rules for new art:
 - A canvas that is no longer shown is emptied at once with `hmEmpty` (width and height 0). Safari counts it until it sweeps, and it sweeps late.
-- A picture file that small pictures are cut from is a guest: `stillSheet` files close by themselves when nothing was cut from them for a few seconds (`asleep`) and open again when `stillPic` needs them. The last scene stays on the screen meanwhile (`hmSheetsWaking`).
+- A picture file that small pictures are cut from is a guest: `stillSheet` files close by themselves when nothing was cut from them for a few seconds (`asleep`) and open again when `stillPic` needs them. The last scene stays on the screen until no picture in the new one is missing (`stillMissed`, `hmSheetsWaking`).
 - The painter works on one sheet, not on a stack of layers as big as the map, and keeps only a small stock of trees, rocks and stamps after each picture.
 - After a battle its close-up figures go, and its other figures shrink to their budget.
 

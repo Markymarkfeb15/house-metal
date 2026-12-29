@@ -96,10 +96,12 @@ function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.t
  // The zoom or the view changed since: the next draw asks again.
  if(job.q!==hmPaperRegion||job.q.zoom!==mapZoom){if(!gesture)queueMapDraw();return}
  // Short slices; longer ones the longer it takes, so a slow phone gets its scene as well.
- let start=performance.now(),room=Math.min(gesture?14:1e9,Math.max(9,(start-job.begun)/5)),keep={ctx,mapLife,rasterScale,frameBounds,closeViewActive},done=false;
+ let missed=stillMissed,start=performance.now(),room=Math.min(gesture?14:1e9,Math.max(9,(start-job.begun)/5)),keep={ctx,mapLife,rasterScale,frameBounds,closeViewActive},done=false;
  try{rasterScale=job.q.sx*job.q.dpr;frameBounds=job.q.bounds;closeViewActive=true;let a=job.under.getContext('2d'),b=job.over.getContext('2d');hmPaperFace(a,job.q);hmPaperFace(b,job.q);if(!job.life){ctx=b;mapLifeBegin();job.life=mapLife}mapLife=job.life;
   while(job.at<job.steps.length){let s=job.steps[job.at++];ctx=s.over?b:a;s.paint();if(!all&&performance.now()-start>room)break}done=job.at>=job.steps.length}
  finally{({ctx,mapLife,rasterScale,frameBounds,closeViewActive}=keep)}
+ // Something in this scene had to do without its picture, also if the file is back by now.
+ if(stillMissed!==missed)job.held=true;
  if(!done){hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
  // A closed sheet is being opened again for this scene: the last one stays on the screen until its picture can be cut.
  if(!all&&performance.now()-job.begun<4000){let waking=hmSheetsWaking();if(waking){job.held=true;setTimeout(()=>{if(hmPaperJob===job&&!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)},40);return}

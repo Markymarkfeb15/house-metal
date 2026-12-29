@@ -297,6 +297,29 @@ check('memory: zooming in and out keeps to its budget', async () => {
   } finally { painterFirst = ''; await ctx.close() }
 });
 
+// Picture files close when nothing is cut from them. A castle that changes meanwhile must wait for its picture, not show the older drawing for a moment.
+check('memory: no castle falls back to the older drawing while its picture opens again', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 } });
+  try {
+    await page.evaluate(async () => { await hm.newCampaign(0); closePanel(); await hmPaperSettle(60000) }); let slow = 0; await page.route(/castle-campaign.*webp/, async r => { if (slow) await new Promise(z => setTimeout(z, slow)); await r.continue() });
+    const seen = []; let stoodIn = 0;
+    for (const wait of [0, 500]) {
+      slow = wait;
+      const r = await page.evaluate(async () => {
+        const real = castle, sheet = hmPaperSheet, old = new WeakSet(), i = playerCapital(), at = drySettlementSite(i), keep = S.p[i].b[0], bad = []; let drawn = 0;
+        castle = (...a) => { drawn++; if (hmPaperJob) old.add(hmPaperJob.over); return real(...a) }; hmPaperSheet = (cv, w, h) => { const out = sheet(cv, w, h); old.delete(out); return out };
+        try { for (const z of [2, 4, 8]) { setZoom(z); scrollMapTo(at.x, at.y); await hmPaperSettle(60000); for (const lvl of [5, 3, 1]) {
+          for (const [id, s] of [...stillSheets]) if (/^castle/.test(id) && s.ready && !s.asleep && !s.opening) hmSheetSleep(id, s); for (const v of [stillPics, campaignModels, castleModels]) v.clear();
+          const was = hmPaperStats.scenes, t = performance.now(); S.p[i].b[0] = lvl; draw(); let shown = 0; while (performance.now() - t < 6000 && (performance.now() - t < 700 || hmPaperStats.scenes === was || hmPaperJob)) { await new Promise(z => setTimeout(z, 12)); if (hmPaperScene && old.has(hmPaperScene.over)) shown++ }
+          if (shown) bad.push('level ' + lvl + ' at ' + z + ' showed the older castle'); if (hmPaperStats.scenes === was) bad.push('level ' + lvl + ' at ' + z + ' never got its scene') } } } finally { castle = real; hmPaperSheet = sheet; S.p[i].b[0] = keep }
+        return { bad, drawn };
+      });
+      seen.push(...r.bad.map(b => b + ' (file after ' + wait + ' ms)')); stoodIn += r.drawn;
+    }
+    expect(stoodIn > 0, 'no closed picture was ever asked for: the check proves nothing'); expect(!seen.length, seen.join('; ')); expect(!problems.length, problems.join('; ')); return '18 castle changes with every file closed; the older drawing was started ' + stoodIn + ' times and never reached the screen';
+  } finally { await ctx.close() }
+});
+
 // The phone may still close the page one day: what was played must be there when it opens again.
 check('memory: the campaign survives a page the phone closes', async () => {
   const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 } });
@@ -6665,8 +6688,8 @@ check('still pictures', async () => {
       await hm.newCampaign(0);globalThis.hmGridBattles=false;const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},ready=async(...ids)=>{for(let k=0;k<200&&!ids.every(i=>stillSheet(i));k++)await hm.wait(40);return ids.every(i=>stillSheet(i))};
       // Castles and towns: every house has its own castle in three sizes and a town style, and the map draws them.
       q(await ready(...CASTLE_STILL.map(h=>'castle-'+h),'castle-free',...new Set(TOWN_STILL.map(s=>'town-'+s))),'a castle or town picture does not load');q(new Set(CASTLE_STILL).size===15,'two houses share a castle');
-      let i=playerCapital(),p=S.p[i],cv=document.createElement('canvas');cv.width=190;cv.height=174;let g=cv.getContext('2d',{willReadFrequently:true}),area=lvl=>{p.b[0]=lvl;g.clearRect(0,0,190,174);g.save();g.translate(95,120);reliefVillage(g,p,true,false,true,i);g.restore();let d=g.getImageData(0,0,190,174).data,n=0;for(let k=3;k<d.length;k+=4)if(d[k]>40)n++;return n},keep=p.b[0],a1=area(3),a2=area(5);p.b[0]=keep;q(a1>3000&&a2>a1*1.05,'a castle does not grow with its level ('+a1+', '+a2+')');
-      let roof=o=>{let c=stillPic('castle-metal','3',colors[o]),d=c.cv.getContext('2d').getImageData(0,0,c.w,c.h).data,s=0;for(let k=0;k<d.length;k+=4)s+=d[k]*3+d[k+1]*5+d[k+2]*7;return s};q(roof(0)!==roof(1),'banners ignore the owner\u2019s colour');q(!castleStill(g,{...p,owner:0},i,true)===false,'the castle picture is not used');
+      let i=playerCapital(),p=S.p[i],cv=document.createElement('canvas');cv.width=190;cv.height=174;let g=cv.getContext('2d',{willReadFrequently:true}),older=0,oldCastle=castle,area=async lvl=>{p.b[0]=lvl;let art=campaignCastleArt(p,i);q(await ready(CIVIC_SITE_OVERVIEW,...civicCampusAssets(i,art,civicHouse(p))),'the picture of a level '+lvl+' castle does not load');g.clearRect(0,0,190,174);g.save();g.translate(95,120);castle=(...a)=>{older++;return oldCastle(...a)};try{reliefVillage(g,p,true,false,true,i)}finally{castle=oldCastle}g.restore();let d=g.getImageData(0,0,190,174).data,n=0;for(let k=3;k<d.length;k+=4)if(d[k]>40)n++;return n},keep=p.b[0],a1=await area(3),a2=await area(5);p.b[0]=keep;q(!older,'the older drawing stood in for a castle whose picture is open');q(a1>3000&&a2>a1*1.05,'a castle does not grow with its level ('+a1+', '+a2+')');
+      q(await ready('castle-metal'),'the castle picture closed and did not open again');let roof=o=>{let c=stillPic('castle-metal','3',colors[o]),d=c.cv.getContext('2d').getImageData(0,0,c.w,c.h).data,s=0;for(let k=0;k<d.length;k+=4)s+=d[k]*3+d[k+1]*5+d[k+2]*7;return s};q(roof(0)!==roof(1),'banners ignore the owner\u2019s colour');q(!castleStill(g,{...p,owner:0},i,true)===false,'the castle picture is not used');
       // Scenery in battle: trees, rocks and camp pieces use the pictures, snow whitens the leaves, and drawing never touches the world.
       q(await ready('field-trees','field-places','field-siege','engine-catapult','engine-ram','engine-scorpion'),'battle scenery does not load');for(let v of [0,1,2,3])q(rtTreeStill({kind:'tree',v,r:.8}),'no picture for tree '+v);q(rtTreeStill({kind:'rock',r:1})&&rtTreeStill({kind:'bush',r:.5}),'no picture for a rock or a bush');
       let was=rtTreeClimate,lum=()=>{let s=rtTreeStill({kind:'tree',v:1,r:.8}).pic,d=s.cv.getContext('2d').getImageData(0,0,s.w,s.h).data,t=0,n=0;for(let k=0;k<d.length;k+=4)if(d[k+3]>200){t+=d[k+1];n++}return t/n};rtTreeClimate='temperate';let green=lum();rtTreeClimate='tundra';let white=lum();rtTreeClimate=was;q(white>green+30,'snow does not whiten the trees');
