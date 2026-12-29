@@ -57,6 +57,12 @@ Since the campaign world grew, names and armies were blurry between about 280% a
 
 "Claim to the crown" in the royal menu opens the standings: who leads, the player's own house with what it still needs, and all fifteen houses ranked by the provinces they hold, with ties, claims and crownings. It shows the real rules (`crownStatus`, `crownNeed`) and changes nothing (`assets/campaign-ui/crown-standings.js`). ChatGPT's PR 220, laid out again by Claude.
 
+### Promotions that explain themselves, and rival armies with a character (v0.146.0)
+
+Before a lord spends 350 G on a class, and before an officer is promoted, the card, its press-and-hold help and the question all show what it gives: every stat before and after, the extra troops, troop types and officers, and the class's own bonus (`assets/campaign-ui/class-promotions.js`, which only reads the real rules). The stat words follow the real-time battles: Speed quickens steps and blows. ChatGPT's PR 226, corrected by Claude.
+
+Rival houses recruit more of their own kind of troops (`rivalRecruitmentTraditions`, 80% house and 20% lord), and lean up to eight points toward a counter when an enemy army stands next door. Starting armies, costs and limits are as before. ChatGPT's PR 227.
+
 ### Four more mountain castles (v0.145.0)
 
 Stormcairn, Obsidian Pass, Flintspire and Marshgate stand in their own mountains, each with six looks from thatched homes behind a fence to the grand castle of level 6. ChatGPT designed them (`tools/campaign-art/cliff-castles/`); Claude redrew the levels, gave Marshgate its shore gate, causeway and medieval hall, and fitted all four to the map. `cliff_wild.py` writes their rock as nature left it. Behind them the great mountain breaks into buttresses and gullies (`hmCragWild`), and steep faces everywhere are drawn as cracked rock instead of flat bands. Where a province is narrow, as at Obsidian Pass, some of the four halls stand in front of the castle. Paths that go round the rock are curved.

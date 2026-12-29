@@ -12,7 +12,7 @@ __helpers=runpy.run_path(str(Path(__file__).with_name("outlaw-commanders.py")))
 read,write,c3,material,Mesh,append_accessor,norm,cross,vec_sub=(__helpers[k] for k in ("read","write","c3","material","Mesh","append_accessor","norm","cross","vec_sub"))
 ROOT=Path(__file__).resolve().parents[2]
 MODELS=ROOT/'assets/campaign3d'
-OUT=MODELS/'models/legendary'
+OUT=ROOT/'assets/legendary3d/models'
 
 def addmat(d,name,color,rough=.8,metal=.1,glow=None):
  i=material(d,name,color,rough,metal)
