@@ -7,7 +7,19 @@ import cliff_kit as K
 D,OUT=sys.argv[1:3];LEVEL=int(sys.argv[3]) if len(sys.argv)>3 else 6;STAGE=max(1,LEVEL-3);SNOW=int(sys.argv[4]) if len(sys.argv)>4 else 0;PPU=float(sys.argv[5]) if len(sys.argv)>5 else 14;SPP=int(sys.argv[6]) if len(sys.argv)>6 else 32
 def inside(t,x,y):
     (cx,cy),(rx,ry)=t[0],t[1];return (abs((x-cx)/rx)**2.8+abs((y-cy)/ry)**2.8)**(1/2.8)
+PAD={'D':(0,25.6,6.5)}.get(D,(0,-99,1))  # level ground for the light
+WILD=False  # the game's mountain: ledges as nature left them, broken and sloping, because at the low levels nothing stands on them yet
+def wild_ledge(h,x,y,t):
+    (cx,cy),(rx,ry),z=t;hi=smooth(4,9,z);u=(x-cx)/rx;w=(y-cy)/ry;s=cx*1.7+z*3.1
+    q=inside(t,x,y)+(fbm(x*.23+s,y*.23,4)-.5)*.95+(fbm(x*.7+s,y*.7+3,3)-.5)*.30;f=1-smooth(.92,1.12+.55*fbm(x*.3+s+9,y*.3,3),q)
+    m=.72 if D=='C' else 1.;horn=m*np.clip(ridged(x*.20*m+s,y*.17*m+s,4)-.22,0,None)*smooth(-.35,.75,w)*(5.0+z*.08)*(1-.8*np.exp(-((x-PAD[0])**2+(y-PAD[1])**2)/PAD[2]**2))      # crags along the back of the ledge
+    scree=(ridged(x*.33*m+s,y*.33*m,3 if D=='C' else 4)-.45)*2.1*m+(fbm(x*.9,y*.9+s,3)-.5)*1.1;slope=1.7*w-.8*u*math.sin(s)  # it slopes to the front and to one side
+    scree=scree*(1-.75*np.exp(-((x-PAD[0])**2+(y-PAD[1])**2)/PAD[2]**2));return h+(z+horn+scree+slope-.6-h)*f
 def terraces(h,x,y,T,edge=.16,rough=.10):
+    if WILD:
+        for t in T:
+            if t[2]>4:h=wild_ledge(h,x,y,t)
+        T=[t for t in T if t[2]<=4]
     for t in T:
         q=inside(t,x,y)+(fbm(x*.45+t[2],y*.45,3)-.5)*rough*2;f=1-smooth(1.0,1.0+edge,q);h=h+(t[2]-h)*f
     return h
@@ -184,7 +196,10 @@ if D=='C':
     def f(x,y):
         h=crag(x,y,P,5)*smooth(3.5,12,y+abs(x)*.03+(fbm(x*.3,y*.1,3)-.5)*3);h=np.maximum(h,crag(x,y,[(0,2,3.5,24,.7)],1));h=terraces(h,x,y,T)
         # the carved bay for the great gate
-        b=smooth(6.4,5.6,abs(x))*smooth(16.2,15.6,y);return h+(np.minimum(h,2.6)-h)*b
+        b=smooth(6.4,5.6,abs(x))*smooth(16.2,15.6,y)
+        if WILD:  # a cleft in the cliff with a slope of fallen rock at its back
+            d=(ridged(x*.34+5,y*.10+h*.05,4)-.45)*3.2+(fbm(x*.8,y*.5,3)-.5)*1.6;b=smooth(6.6+d*.5,4.9+d*.5,abs(x))*smooth(17.2+d,12.4+d,y);h=h+(fbm(x*.24,y*.18+2,3)-.5)*3.2*smooth(6,12,h)
+        return h+(np.minimum(h,2.6)-h)*b
     if LEVEL<4:
         # a small house of stone shuts the mouth of the cave; it grows with each level until the great gate is cut
         W=5.75;H,aw,ah,fy={1:(5.0,1.25,2.0,12.6),2:(8.6,1.7,3.4,12.2),3:(13.6,2.4,6.4,11.6)}[LEVEL];z=2.6;rh={1:3.2,2:3.8,3:4.2}[LEVEL]
@@ -316,7 +331,7 @@ if D=='D':
     view=(-29.5,29.5,-5,{1:80,2:80,3:80}[STAGE]);X=(-33,33,-8,58)
 base_f=f
 if OUT.endswith('.json'):  # only the rock's shape, for the game's own mountain (the same at every stage)
-    import json;json.dump(land(f,X),open(OUT,'w'));sys.exit()
+    import json;WILD=True;json.dump(land(f,X),open(OUT,'w'));sys.exit()
 heightfield('rock',f,*X,n=560,cut=lambda x,y,z:z>-.9)
 build(SNOW);scene(view,PPU,SPP)
 if os.environ.get('DRAFT'):bpy.context.scene.render.image_settings.file_format='PNG';bpy.context.scene.render.filepath=OUT+'.png';bpy.ops.render.render(write_still=True);sys.exit()  # a quick look, with a rock
