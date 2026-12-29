@@ -13,9 +13,9 @@ H.METAL['bear']=.55
 H.PLAIN.update({'bear':(.125,.135,.165,.42),'rust':(.30,.13,.06,.8),'white':(.86,.82,.74,.85),'spoil':(.21,.22,.25,1),'cut':(.25,.27,.32,.95),'steam':(.9,.92,.95,1)})
 _was=H.material
 def _mat2(name,snow):
-    if name in('wolf','wolfb'):
-        # the castle's masonry again, in weathered grey
-        was=dict(H.STYLE);H.STYLE.update(stone=(.60,.64,.73) if name=='wolf' else (.92,.95,1.0));m=_was('stone',snow);H.STYLE.clear();H.STYLE.update(was);m.name=name;return m
+    if name in('wolf','wolfb','figure'):
+        # the castle's masonry again, in a stone of its own: weathered grey, or black
+        was=dict(H.STYLE);H.STYLE.update(stone={'wolf':(.60,.64,.73),'wolfb':(.92,.95,1.0),'figure':(.34,.33,.36)}[name]);m=_was('stone',snow);H.STYLE.clear();H.STYLE.update(was);m.name=name;return m
     if name in('scale','scaleb','bone','fur','furb'):snow=0  # a living thing keeps its snow off
     if name in('giant','giantb','clear'):
         m=bpy.data.materials.new(name);m.use_nodes=True;N=m.node_tree.nodes;L=m.node_tree.links

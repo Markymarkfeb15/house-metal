@@ -15,10 +15,16 @@ const HM_PLACES={
  Southwatch:{label:[-15,15],parts:{armory:[5,27,43,57],barracks:[24,47,-4,11],stables:[36,58,-42,-28],magetower:[-32,-17,-33,-23],market:[-15,0,39,49]},roads:['barracks','armory'],keep:[]},
  Crowfield:{label:[5,13.2],parts:{armory:[16,40,12,27],barracks:[-14,8,57,71],stables:[14,33,57,69],magetower:[30,45,-30,-20],market:[1,17,36,47]},roads:['barracks','armory'],keep:[]},
  Charhold:{label:[-22,21.6],parts:{armory:[-3,26,57,76],barracks:[-40,-21,20,32],stables:[-40,-20,-22,-9],magetower:[15,28,-28,-20],market:[-29,-11,50,62]},roads:['barracks','armory'],keep:[]},
- Thornwall:{label:[12,34],parts:{armory:[24,52,20,38],barracks:[-21,-2,31,43],stables:[-46,-24,-19,-5],magetower:[26,41,-20,-11],market:[4,19,40,50]},roads:['barracks','armory'],keep:[]},
+ Thornwall:{label:[12,34],parts:{armory:[27,48,27,41],barracks:[-13,17,27,46],stables:[-47,-23,-18,-2],magetower:[26,41,-20,-11],market:[11,25,44,53]},roads:['barracks'],keep:[]},
  Stormhaven:{label:[-2,13],parts:{armory:[21,45,16,31],barracks:[-45,-21,13,29],stables:[-43,-17,-26,-9],magetower:[15,27,-28,-20],market:[-3,11,44,54]},roads:['barracks','armory'],keep:[]},
- Kingsrest:{label:[-13,11.5],parts:{armory:[17,47,18,38],barracks:[2,27,32,48],stables:[10,39,-43,-24],magetower:[-29,-16,1,10],market:[-18,-6,36,44]},roads:['barracks','armory'],keep:[]},
- Windmere:{label:[-10,27],parts:{armory:[17,39,9,23],barracks:[-30,-12,18,30],stables:[-36,-20,-8,3],magetower:[12,29,-22,-12],market:[12,28,42,53]},roads:['barracks','armory'],keep:[]}
+ Kingsrest:{label:[-13,11.5],parts:{armory:[31,51,-6,7],barracks:[4,21,26,38],stables:[10,39,-43,-24],magetower:[-29,-16,1,10],market:[-18,-6,36,44]},roads:['barracks','armory'],keep:[]},
+ Windmere:{label:[4,27],parts:{armory:[17,39,4,18],barracks:[-31,-12,12,25],stables:[-39,-17,-10,4],magetower:[12,29,-27,-17],market:[-38,-22,40,51]},roads:['barracks','armory'],keep:[]},
+ // House Moon: the full moon stands on the mage's tower, and the forge road crosses the river
+ Elderwood:{label:[2,57],parts:{armory:[13,32,62,75],barracks:[-33,-12,38,51],stables:[-36,-18,96,108],magetower:[-36,-25,6,13],market:[-29,-10,57,70]},roads:['barracks','armory'],keep:[]},
+ // House Stone: an old stone gate with the crystal hanging in it
+ Stonehold:{label:[17,8],parts:{armory:[-42,-25,-14,-2],barracks:[-27,-3,46,62],stables:[10,32,35,49],magetower:[-52,-34,56,68],market:[-5,14,66,79]},roads:['barracks','stables'],keep:[]},
+ // House Ashborne: a hooded figure holds up the crystal for a lantern
+ Ashenhold:{label:[-30,-6],parts:{armory:[22,44,34,49],barracks:[-9,14,68,83],stables:[27,50,-21,-6],magetower:[-31,-16,40,50],market:[-34,-14,64,77]},roads:['armory','magetower'],keep:[]}
 };
 function hmPlace(i){let n=S?.p?.[i]?.name;return n&&hmExpandedDistrictPlans.plans[i]?HM_PLACES[n]||null:null}
 function hmPlaceSheet(i,part,level){let id='castle-campaign-place-'+S.p[i].name.toLowerCase()+'-'+part+'-'+level,s=globalThis.hmStill?.sheets;return !s?.[id]&&!s?.[id+'_snow']?null:hmHallCold(i)&&s[id+'_snow']||!s[id]?id+'_snow':id}
@@ -39,5 +45,5 @@ for(let row of Object.values(hmExpandedDistrictPlans.plans)){let q=HM_PLACES[row
 {const older=civicLabelOffset;civicLabelOffset=function(i){let q=!startupOverview&&mapZoom>=4.5&&hmPlace(i);if(!q)return older(i);let b=civicCaptionRect(i,[0,0]),k=hmHouseScale(i);return [q.label[0]*k,hmHouseSite(i).y+q.label[1]*k-b.t]}}
 // Townsfolk who walk behind a hall of a place are not drawn on its roof: they come out on the other side.
 globalThis.document?.addEventListener('DOMContentLoaded',()=>{if(typeof mapFolkDraw!=='function')return;const older=mapFolkDraw;mapFolkDraw=function(g,q){for(let i=0;i<S.p.length;i++){let v=hmPlace(i);if(!v)continue;let o=hmHouseSite(i),k=hmHouseScale(i),x=(q.x-o.x)/k,y=(q.y-o.y)/k,p=S.p[i];
- for(let [r,[l,e,t,b]] of Object.entries(v.parts))if((r==='market'?p.b[2]>0:civicLevel(p,r)>0)&&x>l-1&&x<e+1&&y>t*.6-(r==='magetower'?18:9)&&y<b*.6+.5)return}
+ for(let [r,[l,e,t,b]] of Object.entries(v.parts))if((r==='market'?p.b[2]>0:civicLevel(p,r)>0)&&x>l-1&&x<e+1&&y>t*.6-(r==='magetower'?18:14)&&y<b*.6+.5)return}
  return older(g,q)}});
