@@ -9,7 +9,7 @@ import bpy
 from cliff_kit import *
 import cliff_kit as K
 bpy.ops.wm.read_factory_settings(use_empty=True)
-OUT=sys.argv[1];STAGE=int(sys.argv[2]) if len(sys.argv)>2 else 3;SNOW=int(sys.argv[3]) if len(sys.argv)>3 else 0;PPU=float(sys.argv[4]) if len(sys.argv)>4 else 13;SPP=int(sys.argv[5]) if len(sys.argv)>5 else 28
+OUT=sys.argv[1];STAGE=int(sys.argv[2]) if len(sys.argv)>2 else 6;SNOW=int(sys.argv[3]) if len(sys.argv)>3 else 0;PPU=float(sys.argv[4]) if len(sys.argv)>4 else 13;SPP=int(sys.argv[5]) if len(sys.argv)>5 else 28
 X=(-31,31,-7,50);VIEW=(-25,27,-4,48)
 # The lake has its own glassier water, distinct from the shared moving waterfall material.
 base_material=K.material
@@ -23,7 +23,7 @@ def material(name,snow):
 K.material=material
 PEAKS=[(-19,19,19,13,.9),(19,19,19,13,.9),(-13,29,31,16,.93),(13,31,32,16,.94),(0,34,35,18,.94)]
 # x,y,radius x/y, terrace floor for the crescent arc and the great hall.
-T=[(0,14.7,6.5,4.8,.85),(-15,8.7,4.4,4.1,3.8),(15,8.7,4.4,4.1,3.8),(-12.0,16.5,4.4,4.2,5.2),(12.0,16.5,4.4,4.2,5.2),(-6.5,21,5.0,4.4,6.0),(6.5,21,5.0,4.4,6.0),(0,22.6,5,4.4,7.0)]
+T=[(0,15.6,9.5,4.4,1.0),(-15,8.7,4.4,4.1,3.8),(15,8.7,4.4,4.1,3.8),(-12.0,16.5,4.4,4.2,5.2),(12.0,16.5,4.4,4.2,5.2),(-6.5,21,5.0,4.4,6.0),(6.5,21,5.0,4.4,6.0),(0,22.6,5,4.4,7.0)]
 def f(x,y):
     x=np.asarray(x);y=np.asarray(y);z=np.maximum(0,1.4*np.exp(-((x/22)**2+((y-6)/19)**2)))
     for px,py,h,R,p in PEAKS:
@@ -31,27 +31,64 @@ def f(x,y):
     for tx,ty,rx,ry,tz in T:
         d=(abs((x-tx)/rx)**2.8+abs((y-ty)/ry)**2.8)**(1/2.8);k=1-smooth(.74,1.18,d);z=z+(tz-z)*k
     # A low, open court cut out of the cliff; the lake occupies the centre.
-    court=(np.abs(x/11.0)**3+np.abs((y-6.4)/7.0)**3)**(1/3);z=z*(1-(1-smooth(.72,1.16,court)))
+    court=(np.abs(x/14.0)**2.6+np.abs((y-7.6)/7.4)**2.6)**(1/2.6);z=z*(1-(1-smooth(.72,1.16,court)))
     gate=(1-smooth(2.8,4.6,abs(x)))*(1-smooth(2.1,4.5,abs(y)));z*=1-gate
     return z
 def at(x,y):return float(f(np.array(x),np.array(y)))
 
-def lake(stage):
-    # shallow, reflective water in the excavated court; fixed footprint at every stage.
-    cx,cy=0,6.9;rx,ry=9.0,5.1;z=.26;n=64;V=[(cx,cy,z)]+[(cx+rx*math.cos(2*math.pi*k/n),cy+ry*math.sin(2*math.pi*k/n),z) for k in range(n)];F=[(0,1+k,1+(k+1)%n) for k in range(n)];add('water',V,F)
-    # Stages II and III add an elegant retaining curb, integrated with the court ground.
-    if stage>1:
-        for k in range(36):
-            a=2*math.pi*k/36;b=2*math.pi*(k+1)/36;p=(rx*math.cos(a),cy+ry*math.sin(a));q=(rx*math.cos(b),cy+ry*math.sin(b));m=((p[0]+q[0])/2,(p[1]+q[1])/2);angle=math.atan2(q[1]-p[1],q[0]-p[0]);L=math.dist(p,q);box('trim',(m[0],m[1],z-.08),(L*1.12,.32,.24),angle)
+CX,CY,RX,RY=0,8.2,10.4,4.9;WATER=.30
+def shore(a):
+    # An uneven natural shore: the lake was here before the castle.
+    k=1+.045*math.sin(3*a+.6)+.035*math.sin(5*a+2.1);return CX+RX*k*math.cos(a),CY+RY*k*math.sin(a)
+def lake(level):
+    n=96;R=[shore(2*math.pi*k/n) for k in range(n)];add('water',[(CX,CY,WATER)]+[(x,y,WATER) for x,y in R],[(0,1+k,1+(k+1)%n) for k in range(n)])
+    if level<4:
+        # Low levels: a few boulders and reeds along the edge.
+        for k in range(26):
+            a=2*math.pi*(k+.35*math.sin(k*5.1))/26;x,y=shore(a);u=.24+.22*abs(math.sin(k*2.7))
+            if abs(x)>1.9:box('stone',(x*1.02,CY+(y-CY)*1.03,WATER-.3),(u*2.0,u*1.5,.3+u*.9),a+k,.35)
+        return
+    for k in range(60):
+        a,b=2*math.pi*k/60,2*math.pi*(k+1)/60;p,q=shore(a),shore(b);m=((p[0]+q[0])/2,(p[1]+q[1])/2);box('stone',(m[0],m[1],WATER-.5),(math.dist(p,q)*1.12,.55,.85),math.atan2(q[1]-p[1],q[0]-p[0]))
+def causeway(level):
+    # From the gate on the south shore straight over the water to the castle's own shore.
+    y0,y1=CY-RY-.7,CY+RY+.7;L=y1-y0
+    if level==1:
+        for k in range(int(L/.42)):box('wood',(0,y0+(k+.5)*.42,WATER+.42),(1.75,.36,.14),.03*math.sin(k*3.1))
+        for k in range(6):
+            for s in (-1,1):post(s*.85,y0+(k+.5)*L/6,WATER-.6,1.75,.13)
+        return
+    w=2.0 if level<4 else 2.7;h=.75 if level<4 else 1.05;n=5
+    # Stone piers with open arches between them, seen from the side as dark water gaps.
+    box('floor',(0,(y0+y1)/2,WATER+h-.32),(w,L,.32))
+    for s in (-1,1):box('stone',(s*w/2,(y0+y1)/2,WATER+h-.35),(.26,L,.35+(.30 if level<4 else .55)))
+    for k in range(n+1):box('stone',(0,y0+k*L/n,WATER-.5),(w+.5,.62,h+.25))
+    if level>=4:
+        for k in range(n+1):
+            for s in (-1,1):box('trim',(s*(w/2+.05),y0+k*L/n,WATER+h+.1),(.42,.42,.75))
+    if level>=5:
+        for k in range(1,n):
+            for s in (-1,1):
+                x,y,z=s*(w/2+.05),y0+k*L/n,WATER+h+.85;box('ember',(x,y,z),(.30,.30,.42));lamp((x,y,z+.3),46)
 
-def gate(stage):
-    # One simple ceremonial doorway at the road datum, not another tower.
-    half=1.15;h=2.75;w=2.2;y=0;z=0;P=[(-w,0),(-half,0),(-half,1.6)]+[(half*math.cos(t),1.6+1.05*math.sin(t)) for t in np.linspace(math.pi,0,13)[1:-1]]+[(half,1.6),(half,0),(w,0),(w,h+.45),(-w,h+.45)];n=len(P)
-    add('stone',[(x,y-.45,z+a) for x,a in P]+[(x,y+.85,z+a) for x,a in P],[tuple(range(n)),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)])
-    for s in (-1,1):box('trim',(s*1.37,y-.57,z),(.21,.27,1.65))
-    box('trim',(0,y,z+h+.40),(w*2+.22,1.65,.20));flag(1.55,y,z+h+.6,1.4,1.2,.5)
-    if stage>2:
-        for s in (-1,1):box('stone',(s*2.0,y-.13,z),(1.0,1.35,4.4));cone(s*2.0,y-.13,.63,4.42,1.7)
+def gate(level):
+    # It stands on the south shore, on dry ground, where the road ends and the causeway begins.
+    if level==1:timbergate(0,-.4,0,3.0,3.6);return
+    if level>=5:gatehouse(0,-.6,0,.82 if level==5 else .98);return
+    half=1.15;h=2.9 if level<4 else 3.7;w=2.3;y=-.4;P=[(-w,0),(-half,0),(-half,1.6)]+[(half*math.cos(t),1.6+1.05*math.sin(t)) for t in np.linspace(math.pi,0,13)[1:-1]]+[(half,1.6),(half,0),(w,0),(w,h+.45),(-w,h+.45)];n=len(P)
+    add('stone',[(x,y-.7,a) for x,a in P]+[(x,y+.9,a) for x,a in P],[tuple(range(n)),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)])
+    for s in (-1,1):box('trim',(s*1.37,y-.80,0),(.21,.27,1.65))
+    box('trim',(0,y+.1,h+.40),(w*2+.22,1.85,.20))
+    for k in range(5):box('stone',(-1.9+k*.95,y-.55,h+.6),(.5,.45,.5))
+    if level==4:
+        for s in (-1,1):tower(s*2.7,y+.1,1.05,-.8,6.2,'cone',2.8,fl=s>0)
+def front_wall(level):
+    h=[0,0,1.9,2.4,3.0,3.8,4.6][level]
+    for s in (-1,1):
+        P=[(s*2.3,-.3),(s*7.6,.3),(s*12.6,2.6),(s*14.6,6.4)]
+        for a,b in zip(P,P[1:]):
+            if level==1:palisade([a,b],2.2,(at(*a)+at(*b))/2)
+            else:z=min(at(*a),at(*b));wall(a,b,z-1.3,z+h,t=.85 if level<4 else 1.15,slits=False)
 
 def hall_arc(x,y,w,d,height,angle,rows):
     z=at(x,y);hall(x,y,w,d,z-1.45,z+height,2.05 if rows==1 else 3.0,rot=angle,rows=rows,nwin=max(2,int(w/1.35)),ww=.48,wh=1.45 if rows==1 else 1.65,butt=True)
@@ -72,41 +109,45 @@ def dome(x,y,z,r,h):
     lathe('gold',x,y,[(.24,z+h+.4),(.16,z+h+1.2),(.02,z+h+2.1)],12)
     flag(x,y,z+h+1.5,1.5,1.6,.7)
 
-def palace(stage):
-    # The middle hall remains behind the lake throughout the castle's life.
-    x,y=0,14.6;z=at(x,y)
-    if stage==1:
-        y=13.7;z=at(x,y);hall(x,y,4.3,2.5,z-.55,z+1.9,.9,rows=1,nwin=2,ww=.33,wh=.6,butt=False);return
-    if stage==2:hall(x,y,7.7,4.8,z-1,z+6.0,3.1,rows=2,nwin=4,ww=.46,wh=1.3);return
-    # Grandeur only at stage III: broad white stone drum, many arched lights, crowned with the dome.
-    y=18.3;z=at(x,y);r=5.9;h=18.3;top=z+h
-    lathe('stone',x,y,[(r*1.16,z-.9),(r*1.06,z+1.2),(r,z+2.3),(r,top-.4),(r*1.10,top)],52)
-    for zz in (z+2.0,z+6.6,z+11.2,z+15.3):
-        for a in np.linspace(-math.pi,-.05,7):window(x+r*math.cos(a),y+r*math.sin(a),zz,.69,2.5,a)
-    for zz in (z+5.4,z+10.1,z+14.6,top-.35):lathe('trim',x,y,[(r*1.005,zz),(r*1.07,zz+.14),(r*1.07,zz+.34),(r*1.005,zz+.44)],48,False)
-    for a in np.linspace(0,2*math.pi,13)[:-1]:lathe('trim',x+(r+.13)*math.cos(a),y+(r+.13)*math.sin(a),[(.24,z+.6),(.19,z+1),(.19,top-.75),(.30,top-.25)],8)
-    lathe('stone',x,y,[(r*.89,top),(r*.89,top+3.2),(r*.96,top+3.55)],48)
-    for a in np.linspace(-math.pi,0,7):window(x+r*.89*math.cos(a),y+r*.89*math.sin(a),top+.6,.55,1.8,a)
-    dome(x,y,top+3.55,r*.94,6.4);banner(x,y-r-.08,z+16.8,1.4,4.5)
-
-def build_castle(stage):
-    lake(stage);gate(stage);palace(stage)
-    if stage==1:return
-    # Low wings hug the cliff in an open crescent. They start well below their final height.
+def great_hall(level):
+    # A broad stone hall whose back stands in the cliff: steep roof, buttresses, tall pointed lights, a round tower at each corner.
+    y=16.6;z=at(0,14.7)
+    w,d,h,r=(9.6,5.4,7.6,4.2) if level==4 else (11.4,6.0,10.0,5.0) if level==5 else (12.6,6.4,11.6,5.6)
+    hall(0,y,w,d,z-1.6,z+h,r,rows=2,nwin=5 if level==4 else 7,ww=.5,wh=1.75,butt=True)
+    # The porch the causeway leads to.
+    f=y-d/2;box('stone',(0,f-.9,z-1.4),(3.4,2.2,5.0));gable(0,f-.9,3.4,2.2,z+3.6,2.0,math.pi/2);box('dark',(0,f-2.02,z-.9),(1.3,.1,2.9));box('trim',(0,f-2.0,z+2.0),(1.9,.22,.3))
+    for s in (-1,1):box('trim',(s*.85,f-2.03,z-.9),(.24,.2,2.9))
+    if level==4:return
     for s in (-1,1):
-        if stage==2:
-            hall_arc(s*9.0,15.7,6.6,3.5,3.8,-s*.5,1);walkway((s*2.1,11.8),(s*7.5,12.0));walkway((s*7.5,12.),(s*10.5,15.1));continue
-        # The full arc uses three distinct curved sections, their bases sunk into the terraces.
-        pts=[(s*15,8.7),(s*13,15.5),(s*8.5,20.0),(s*3.6,22.0)]
+        tower(s*(w/2+.2),f+.7,1.35,z-1.8,z+h+(2.2 if level==5 else 4.2),'cone',4.4 if level==5 else 5.4,fl=True,ban=2.2);banner(s*2.9,f-.35,z+h-.6,1.1,3.4)
+    if level==6:
+        # Over the middle of the roof a short eight sided tower with the lead dome of the old chapel, and a spire on it.
+        yy=y+1.4;b=z+h+1.2;lathe('stone',0,yy,[(2.9,b-2.0),(2.9,b+4.4),(3.15,b+4.8)],8)
+        for a in np.linspace(-math.pi,0,5)[:-1]+math.pi/8:window(2.72*math.cos(a),yy+2.72*math.sin(a),b+1.5,.62,2.1,a)
+        lathe('trim',0,yy,[(3.0,b+4.3),(3.25,b+4.5),(3.25,b+4.9),(2.9,b+5.0)],8);dome(0,yy,b+4.7,2.6,2.9)
+def homes():
+    hut(-4.7,14.7,at(-4.7,14.7)-.3,5.6,3.6,2.8,2.7,.12);hut(4.6,15.0,at(4.6,15.0)-.3,4.8,3.3,2.4,2.3,-.14)
+def wings(level):
+    # Halls that follow the curve of the cliff round the lake.
+    two=level>4
+    for s in (-1,1):
+        pts=[(s*15.2,9.4),(s*13.2,15.6),(s*8.2,19.4)]
         for k,(a,b) in enumerate(zip(pts,pts[1:])):
-            x=(a[0]+b[0])/2;y=(a[1]+b[1])/2;angle=math.atan2(b[1]-a[1],b[0]-a[0]);L=math.dist(a,b);zz=at(x,y);hall_arc(x,y,L+1.0,4.3,7.0+k*1.5,angle,2)
-            # Arcades face the lake; pale lintels connect the curved halls visually.
-            for j in range(4):
-                t=(j+.5)/4;px=a[0]+(b[0]-a[0])*t;py=a[1]+(b[1]-a[1])*t;out=-math.pi/2+s*.35;window(px,py-2.28,at(px,py)+.6,.62,2.0,out)
-        # At both tips a tall slim Moon-style tower with a ribbed dome.
-        tx,ty=pts[0];tz=at(tx,ty);top=tz+18.0;tower(tx,ty,2.0,tz-1.8,top,'flat',fl=False,ban=3.0);lathe('stone',tx,ty,[(1.55,top),(1.55,top+1.45)],28);dome(tx,ty,top+1.45,1.75,5.0)
-        # Low perimeter walks follow the court without cutting through water.
-        for a,b in zip([(s*2.0,1.0),(s*8.8,2.9),(s*10.3,8),(s*9.1,12.4),(s*6,14)],[(s*8.8,2.9),(s*10.3,8),(s*9.1,12.4),(s*6,14),(s*2.5,14.6)]):walkway(a,b,1.15)
+            if level==4 and k==0:continue
+            x,y=(a[0]+b[0])/2,(a[1]+b[1])/2;hall_arc(x,y,math.dist(a,b)+.8,4.0,(5.2+k*1.3 if two else 4.4)*(1.12 if level==6 else 1),math.atan2(b[1]-a[1],b[0]-a[0]),2 if two else 1)
+        tx,ty=pts[0] if two else pts[1];tz=at(tx,ty);tower(tx,ty,1.9 if two else 1.6,tz-1.8,tz+[0,0,0,0,9.5,12.5,16.0][level],'cone',5.6 if two else 4.2,fl=True,ban=2.6 if two else 0)
+        if level==6:
+            tx,ty=pts[1];tz=at(tx,ty);tower(tx,ty+.6,1.6,tz-1.5,tz+17.5,'cone',5.4,fl=True,ban=2.4)
+
+def build_castle(level):
+    lake(level);gate(level);causeway(level);front_wall(level)
+    if level==1:homes();lookout(-9.4,14.4,at(-9.4,14.4)-.2,6.6,1.9);return
+    if level==2:hall(0,15.6,6.6,4.0,at(0,14.7)-1.2,at(0,14.7)+3.9,2.8,rows=1,nwin=3,ww=.44,wh=1.4,butt=False);hut(7.0,14.9,at(7.0,14.9)-.3,4.6,3.2,2.4,2.3,-.2);return
+    if level==3:
+        z=at(0,14.7);hall(0,16.0,8.2,4.6,z-1.3,z+5.6,3.4,rows=2,nwin=4,ww=.46,wh=1.4,butt=True)
+        for s in (-1,1):hall_arc(s*8.6,16.4,5.6,3.4,3.4,-s*.5,1)
+        tower(-5.0,15.2,1.45,z-1.5,z+10.0,'cone',3.8,fl=True);return
+    great_hall(level);wings(level)
 
 if OUT.endswith('.json'):
     with open(OUT,'w') as fp:json.dump(land(f,X),fp,separators=(',',':'))

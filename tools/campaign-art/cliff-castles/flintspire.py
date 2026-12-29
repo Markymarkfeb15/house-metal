@@ -8,7 +8,7 @@ import numpy as np
 import bpy
 from cliff_kit import *
 bpy.ops.wm.read_factory_settings(use_empty=True)
-OUT=sys.argv[1]; STAGE=int(sys.argv[2]) if len(sys.argv)>2 else 3;SNOW=int(sys.argv[3]) if len(sys.argv)>3 else 1;PPU=float(sys.argv[4]) if len(sys.argv)>4 else 13;SPP=int(sys.argv[5]) if len(sys.argv)>5 else 28
+OUT=sys.argv[1]; STAGE=int(sys.argv[2]) if len(sys.argv)>2 else 6;SNOW=int(sys.argv[3]) if len(sys.argv)>3 else 1;PPU=float(sys.argv[4]) if len(sys.argv)>4 else 13;SPP=int(sys.argv[5]) if len(sys.argv)>5 else 28
 X=(-25,25,-8,51);VIEW=(-23,24,-4,77)
 def f(x,y):
     x=np.asarray(x);y=np.asarray(y)
@@ -74,32 +74,43 @@ def stair_band(z0,z1,r0,r1,start_left=True,w=.88):
 def fire(x,y,z):
     lathe('dark',x,y,[(.45,z),(.23,z+.6),(.60,z+1.3)],12);lathe('fire',x,y,[(.45,z+1.3),(.57,z+1.65),(.35,z+2.45),(.02,z+3.0)],12,False);lamp((x,y,z+2.25),240)
 
-def castle(stage):
-    doorway(0,0,0,1.15,3.1,True)
-    # first little cut and stair: bare mountain above it.
-    low=carve(0,4.3,3.9,3.2,False,False);stair_band(1.6,4.2,2.3,2.3,True,.9)
-    if stage==1:return
-    # Stage II grows into the middle third with staggered balconies and lights.
-    rows=[(8.5,-3.8,3.6,3.0),(13.1,3.1,3.9,3.2),(17.4,-2.8,4.0,3.3),(21.6,1.4,4.8,3.3)]
-    for i,(z,x,w,h) in enumerate(rows):
-        yy=carve(x,z,w,h,True,stage>2)
+ROWS=[(8.5,-3.8,3.6,3.0),(13.1,3.1,3.9,3.2),(17.4,-2.8,4.0,3.3),(21.6,1.4,4.8,3.3)]
+HIGH=[(26,-2.5,5.9,3.2),(30.6,2.1,5.1,3.3),(35.2,-1.2,5.2,3.6),(40.0,0,5.3,3.1)]
+FLANK=[(7.4,9.4,5.0,3.7),(8.6,-10.2,4.6,3.6),(14.6,-9.2,4.4,3.6),(15.6,9.0,4.6,3.7),(21.2,-7.4,3.9,3.5),(23.4,6.9,3.9,3.6),(29.6,-5.6,3.0,3.2)]
+SLIM=[(-14.2,1.2,1.5,9.5),(14.0,1.0,1.5,8.8),(-12.6,9.0,1.3,9.6),(12.4,8.6,1.3,9.0),(-10.0,17.6,1.15,8.6),(10.0,18.6,1.15,8.4),(-7.3,26.4,1.0,7.6),(6.9,28.4,1.0,7.4)]
+def middle(n,grand):
+    for i,(z,x,w,h) in enumerate(ROWS[:n]):
+        yy=carve(x,z,w,h,True,grand)
         if i%2==0:banner(x,yy-1.15,z+1.95,.72,2.1,off=.10)
         stair_band(z-3.5,z-.18,3.7,3.9,i%2==0,.91)
-    if stage==2:return
-    # Stage III: the crown extends to the top; arcaded chambers and stepped galleries
-    # appear up the face, then a narrow roofed beacon tower meets the rocky peak.
-    for i,(z,x,w,h) in enumerate([(26,-2.5,5.9,3.2),(30.6,2.1,5.1,3.3),(35.2,-1.2,5.2,3.6),(40.0,0,5.3,3.1)]):
+def upper(n):
+    for i,(z,x,w,h) in enumerate(HIGH[:n]):
         yy=carve(x,z,w,h,True,True);stair_band(z-3.7,z-.18,2.8,2.95,i%2==0,.91)
         if i==1:banner(x,yy-1.12,z+2.8,.82,2.7)
-    # Claude: the whole width of the tooth is lived in. Chambers on both flanks, slim towers growing out of the face, and a gate worthy of it.
-    gatehouse(0,-.6,0,1.0)
-    for z,x,w,h in [(7.4,9.4,5.0,3.7),(8.6,-10.2,4.6,3.6),(14.6,-9.2,4.4,3.6),(15.6,9.0,4.6,3.7),(21.2,-7.4,3.9,3.5),(23.4,6.9,3.9,3.6),(29.6,-5.6,3.0,3.2)]:
-        yy=carve(x,z,w,h,True,True);banner(x,yy-1.12,z+h-.5,.8,2.4)
-    for x,z,r,up in [(-14.2,1.2,1.5,9.5),(14.0,1.0,1.5,8.8),(-12.6,9.0,1.3,9.6),(12.4,8.6,1.3,9.0),(-10.0,17.6,1.15,8.6),(10.0,18.6,1.15,8.4),(-7.3,26.4,1.0,7.6),(6.9,28.4,1.0,7.4)]:
-        yy=front(x*.93,z+.5)+r*.35;tower(x*.93,yy,r,z-3.0,z+up,'cone',r*3.7,fl=r>1.2,ban=2.0 if r>1.2 else 0)
-    # The summit itself is the base of the tower, not a separate castle beside the rock.
+def flanks(rooms,slim,up=1):
+    for z,x,w,h in FLANK[:rooms]:yy=carve(x,z,w,h,True,True);banner(x,yy-1.12,z+h-.5,.8,2.4)
+    for x,z,r,h in SLIM[:slim]:yy=front(x*.93,z+.5)+r*.35;tower(x*.93,yy,r,z-3.0,z+h*up,'cone',r*3.7,fl=r>1.2,ban=2.0 if r>1.2 else 0)
+def castle(level):
+    if level==1:
+        # A miner's home at the foot of the tooth, and one small door in the rock.
+        timbergate(0,-.6,0,3.0,3.6)
+        for s in (-1,1):palisade([(s*2.0,-.6),(s*6.0,-.2),(s*9.4,1.6)],2.2,.3)
+        x,y=-5.6,3.2;hut(x,y,at(x,y)-.3,5.4,3.6,2.7,2.7,.10);x,y=5.8,2.6;hut(x,y,at(x,y)-.3,4.4,3.2,2.3,2.2,-.12)
+        carve(0,3.6,2.5,2.5);stair_band(.8,3.5,1.9,1.4,True,.9);return
+    doorway(0,0,0,1.15,3.1,True) if level<5 else gatehouse(0,-.6,0,1.0 if level==6 else .86)
+    carve(0,4.3,3.9,3.2,False,level>4);stair_band(1.6,4.2,2.3,2.3,True,.9)
+    if level<5:
+        for s in (-1,1):wall((s*2.4,.3),(s*(7.0+level),1.4),-.6,1.9+level*.45,t=.9,slits=False)
+    if level==2:
+        middle(1,False);x,y=5.8,3.6;hut(x,y,at(x,y)-.3,4.4,3.2,2.3,2.2,-.12);return
+    if level==3:middle(3,False);flanks(0,2,.72);return
+    if level==4:middle(4,False);flanks(2,2,.95);return
+    middle(4,True)
+    if level==5:
+        upper(2);flanks(4,4);x=1.2;z=35.0;y=front(x,z);tower(x,y+1.0,1.45,z-3,z+7.5,'cone',4.6,fl=True,ban=1.8);return
+    # Level 6: the whole width of the tooth is lived in, from a gate worthy of it to a tower on its point.
+    upper(4);flanks(7,8)
     tower(0,28.5,2.75,42.5,53.2,'cone',8.3,lit=(-2.2,-1.57,-.93),fl=True,ban=3.8)
-    # Beacon flame on a small battlement ledge on the front of the peak, below the roof.
     z=43.0;y=front(0,z)-.66;box('floor',(0,y+.1,z-.35),(3.2,2.1,.37));fire(0,y-.44,z)
 
 if OUT.endswith('.json'):

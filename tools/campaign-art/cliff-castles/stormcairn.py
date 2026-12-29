@@ -1,5 +1,5 @@
 """Stormcairn (M1): five separate rocky needles, with a network of airy stone arches.
-Usage: python stormcairn.py out-prefix [stage 1..3] [snow 0|1] [ppu] [samples]
+Usage: python stormcairn.py out-prefix [castle level 1..6] [snow 0|1] [ppu] [samples]
 The world height function is independent of construction stage. Rock is a holdout only.
 """
 import os,sys,json,math
@@ -8,7 +8,7 @@ import numpy as np
 import bpy
 from cliff_kit import *
 bpy.ops.wm.read_factory_settings(use_empty=True)
-OUT=sys.argv[1]; STAGE=int(sys.argv[2]) if len(sys.argv)>2 else 3
+OUT=sys.argv[1]; STAGE=int(sys.argv[2]) if len(sys.argv)>2 else 6
 SNOW=int(sys.argv[3]) if len(sys.argv)>3 else 0
 PPU=float(sys.argv[4]) if len(sys.argv)>4 else 11
 SPP=int(sys.argv[5]) if len(sys.argv)>5 else 24
@@ -48,8 +48,9 @@ def small_gate(stage):
     for k in range(4):box('dark',(-.78+k*.52,y+.29,z),(.1,.13,h*.76))
     if stage>1:banner(1.9,y-.62,z+h-.2,.8,1.9)
 
-def hut(x,y,stage):
-    z=at(x,y);hall(x,y,4.0 if stage==1 else 6.3,2.7 if stage==1 else 3.6,z-1.2,z+(2.5 if stage==1 else 4.3),1.3 if stage==1 else 2.8,rows=1,nwin=2 if stage==1 else 3,ww=.42,wh=.8 if stage==1 else 1.4,butt=stage>1)
+def stone_hall(x,y,level):
+    # The hall in the yard grows with the castle.
+    z=at(x,y);w,d,h,r=[(5.2,3.4,2.9,2.4),(6.0,3.6,3.7,2.8),(6.8,3.9,4.6,3.1),(7.4,4.1,5.4,3.4),(7.8,4.2,6.4,3.8)][level-2];hall(x,y,w,d,z-1.3,z+h,r,rows=1 if h<5 else 2,nwin=3,ww=.44,wh=1.4,butt=level>3)
 
 def road(points,w=1.1):
     # Follow the same rock surface rather than inventing floating stairs.
@@ -74,23 +75,47 @@ def arch(a,b,z,z2,lamp_count=0,width=1.65):
             for sign in (-1,1):
                 px=x+sign*nx*(width*.43);py=y+sign*ny*(width*.43);box('dark',(px,py,zz+.24),(.20,.20,.90));box('gold',(px,py,zz+1.03),(.38,.38,.14));box('ember',(px,py,zz+1.15),(.30,.30,.40));lamp((px,py,zz+1.3),48)
 
-def build_castle(stage):
-    small_gate(stage);hut(-4.1,4.2,stage);road([(0,1),(-4,4),(-10,5),(-15,7),(-17.2,9)])
-    if stage==1:
-        shaft(0,11.0,1.10,'flat',grand=False);return
-    # Stage II: recognizable three-tower working fortress, with two crossings.
-    if stage==2:
-        shaft(0,16,1.38,'flat');shaft(1,25,1.62,'flat');shaft(3,29,1.65,'flat')
-        arch(0,1,13.4,19.8);arch(1,3,23.0,24.2,width=1.7);return
-    # Stage III: five independent silhouettes. The summit has a narrow keep and a spire.
+def yard(level):
+    # Two homes on the grass in front of the needles: the first thing that stands here.
+    hut(-7.4,5.2,at(-7.4,5.2)-.2,6.0,3.9,2.9,2.9,.12);hut_small=(7.0,5.8);hut(*hut_small,at(*hut_small)-.2,4.8,3.4,2.5,2.4,-.16)
+def ring_wall(h,t=.95,mat='stone'):
+    # Low wall that joins the gate to the feet of the outer needles.
+    for s in (-1,1):
+        P=[(s*2.4,0),(s*8.5,.9),(s*13.8,4.0)]
+        for a,b in zip(P,P[1:]):z=min(at(*a),at(*b));wall(a,b,z-1.4,z+h,t=t,slits=False,mat=mat)
+def fence():
+    for s in (-1,1):
+        P=[(s*2.0,0),(s*7.5,.7),(s*12.0,3.2),(s*13.2,7.4)]
+        for a,b in zip(P,P[1:]):palisade([a,b],2.3,(at(*a)+at(*b))/2)
+
+def build_castle(level):
+    if level==1:
+        timbergate(0,0,0,3.0,3.7);fence();yard(1);lookout(2.6,9.4,at(2.6,9.4)-.2,7.6,1.9);return
+    if level==2:
+        small_gate(1);ring_wall(2.3);yard(2);stone_hall(-1.2,8.2,2);shaft(0,12.0,1.35,'cone',3.4);road([(-3,1),(-8,3),(-13,6),(-17.2,9)]);return
+    small_gate(2);ring_wall(3.0 if level<5 else 4.2,1.1);stone_hall(-5.2,5.2,level);road([(0,1),(-4,3.4),(-10,4.4),(-15,7),(-17.2,9)])
+    if level==3:
+        # The first bridge: from the low needle up to the next.
+        shaft(0,15.5,1.45,'cone',3.8);shaft(1,23.4,1.6,'flat');arch(0,1,13.0,19.0);hut(7.0,5.8,at(7.0,5.8)-.2,4.8,3.4,2.5,2.4,-.16);return
+    stone_hall(6.4,5.6,4)
+    if level==4:
+        # Three needles, two bridges, and roofs on the outer towers.
+        shaft(0,17.5,1.5,'cone',4.2);shaft(1,26.5,1.7,'cone',4.6);shaft(3,29.5,1.7,'flat');arch(0,1,14.6,20.2);arch(1,3,23.6,24.6,width=1.7);banner(0,-.62,4.2,.9,1.9);return
+    road([(0,1),(5,3.6),(10,5),(15,8),(17.3,10)])
+    if level==5:
+        # Four needles joined; the highest carries only a watch fire.
+        shaft(0,19.5,1.58,'cone',4.6,True);shaft(1,30,1.82,'cone',5.4,True);shaft(3,33,1.85,'cone',5.8,True);shaft(4,21.5,1.5,'cone',4.4,True)
+        arch(0,1,16.2,21.2,2);arch(4,3,16.8,24.0,2);arch(1,3,25.0,26.6,3,1.8)
+        x,y,z,*_=NEEDLES[2];tower(x,y,1.9,z-1.5,z+7.0,'flat',lit=(-2.1,-1.57,-.95),fl=False);brazier(x,y,z+7.1,1.7);return
+    # Level 6: five peaks, one castle. The summit has a narrow keep and a spire.
     shaft(0,22,1.66,'cone',5.0,True);shaft(1,34.5,1.92,'cone',6.0,True)
     shaft(3,38.5,1.98,'cone',6.5,True);shaft(4,25.5,1.55,'cone',4.8,True)
     x,y,z,*_=NEEDLES[2];hall(x,y,5.3,4.1,z-1.2,z+10.4,3.2,rows=2,nwin=3,ww=.48,wh=1.7)
     tower(x,y+.7,2.15,z-1.5,z+23.2,'cone',8.0,lit=(-2.1,-1.57,-.95),fl=True,ban=4.0)
-    # Staggered connections: low, middle and high. Summit bridges meet opposing sides of the keep.
+    for q in (-1,1):tower(x+q*2.9,y-1.1,.95,z-1.0,z+13.2,'cone',4.2,lit=(-1.9,-1.2),fl=False)
     arch(0,1,18.0,22.0,2);arch(4,3,22.0,27.0,2);arch(1,3,26.0,29.0,4,1.85)
     arch(1,2,31.7,35.0,2,1.85);arch(3,2,35.4,36.3,2,1.85)
-    road([(0,1),(5,4),(10,6),(15,8),(17.3,10)])
+    for q in (-1,1):tower(q*3.4,.2,1.25,-1.0,8.2,'cone',4.0,fl=True,ban=1.8)
     banner(0,y-2.12,z+10.2,1.4,3.6,off=.17)
 
 if OUT.endswith('.json'):

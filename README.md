@@ -57,6 +57,10 @@ Since the campaign world grew, names and armies were blurry between about 280% a
 
 "Claim to the crown" in the royal menu opens the standings: who leads, the player's own house with what it still needs, and all fifteen houses ranked by the provinces they hold, with ties, claims and crownings. It shows the real rules (`crownStatus`, `crownNeed`) and changes nothing (`assets/campaign-ui/crown-standings.js`). ChatGPT's PR 220, laid out again by Claude.
 
+### Four more mountain castles (v0.145.0)
+
+Stormcairn, Obsidian Pass, Flintspire and Marshgate stand in their own mountains, each with six looks from thatched homes behind a fence to the grand castle of level 6. ChatGPT designed them (`tools/campaign-art/cliff-castles/`); Claude redrew the levels, gave Marshgate its shore gate, causeway and medieval hall, and fitted all four to the map. `cliff_wild.py` writes their rock as nature left it. Behind them the great mountain breaks into buttresses and gullies (`hmCragWild`), and steep faces everywhere are drawn as cracked rock instead of flat bands. Where a province is narrow, as at Obsidian Pass, some of the four halls stand in front of the castle. Paths that go round the rock are curved.
+
 ### Six levels for the mountain castles (v0.144.0)
 
 Mark, Dec 28 and 29: "I also want levels two and five" and "I need the lower level castles to look a lot less working their way up to those grand castles". Bluecross, Hearthwick, Marrowkeep and Pearlstrand have a picture for each castle level: a fenced yard at level 1, a low wall at 2, a small castle at 3, and from 4 to 6 the three looks they had before. `cliff_castle.py` takes the level; the low levels are built from `court`, `hut`, `lookout` and `palisade` in `cliff_kit.py`. The empty ledges above a small castle are broken rock (`WILD`), the same at every level, so the mountain never jumps when a castle grows. Province borders and trees behind a crag stay behind it, like the roads.

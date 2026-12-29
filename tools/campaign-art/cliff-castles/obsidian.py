@@ -9,7 +9,7 @@ import bpy
 from cliff_kit import *
 import cliff_kit as K
 bpy.ops.wm.read_factory_settings(use_empty=True)
-OUT=sys.argv[1];STAGE=int(sys.argv[2]) if len(sys.argv)>2 else 3;SNOW=int(sys.argv[3]) if len(sys.argv)>3 else 0;PPU=float(sys.argv[4]) if len(sys.argv)>4 else 12;SPP=int(sys.argv[5]) if len(sys.argv)>5 else 28
+OUT=sys.argv[1];STAGE=int(sys.argv[2]) if len(sys.argv)>2 else 6;SNOW=int(sys.argv[3]) if len(sys.argv)>3 else 0;PPU=float(sys.argv[4]) if len(sys.argv)>4 else 12;SPP=int(sys.argv[5]) if len(sys.argv)>5 else 28
 X=(-31,31,-8,48);VIEW=(-25,26,-4,48)
 # Local material, no shared kit changes: charcoal masonry with contrasting limestone bands.
 base_material=K.material
@@ -73,18 +73,45 @@ def arch_gate(y,half,height,depth,z0=0,grand=False):
 def fire(x,y,z,s=1):
     lathe('dark',x,y,[(.30*s,z),(.18*s,z+.6*s),(.45*s,z+1.2*s)],10);lathe('fire',x,y,[(.37*s,z+1.12*s),(.42*s,z+1.45*s),(.19*s,z+2.0*s),(.01,z+2.45*s)],10,False);lamp((x,y,z+1.9*s),90*s)
 
+def steading(k):
+    # Homes behind the gate, in the mouth of the pass.
+    hut(-4.6,7.2,-.1,5.6,3.7,2.8,2.7,.10);hut(4.9,8.6,-.1,4.8,3.4,2.5,2.4,-.14)
+    if k>1:hut(1.0,14.5,0,4.6,3.3,2.4,2.3,.05)
+def black_hall(y,w,d,h,r,rows=1):
+    # The lord's hall, of the same black stone, behind the gate.
+    box('obsidian',(0,y,-.8),(w,d,h+.8));box('trim',(0,y,h-.3),(w+.35,d+.35,.35));gable(0,y,w,d,h,r)
+    n=max(3,int(w/1.7))
+    for q in range(rows):
+        for k in range(n):window(-w/2+(k+.5)*w/n,y-d/2-.08,h-2.4-q*3.4,.46,1.7,-math.pi/2)
 def build_castle(stage):
     # The two ends meet the front ledges and the central arch meets the road at 0,0.
     if stage==1:
-        arch_gate(0,1.18,3.8,1.25);wall_to_cliff(0,3.0,-11.4,-1.8,.8);wall_to_cliff(0,3.0,1.8,11.4,.8)
-        dark_tower(-10.8,2.3,1.15,at(-10.8,2.3)-1.2,8.2,flag_on=True,plain=True);return
+        timbergate(0,0,0,3.2,3.8)
+        for s in (-1,1):palisade([(s*2.1,0),(s*7.2,.4),(s*10.6,2.2)],2.5,.3)
+        steading(1);lookout(-10.9,4.4,at(-10.9,4.4)-.3,6.4,1.9);return
     if stage==2:
+        arch_gate(0,1.18,3.8,1.25);wall_to_cliff(0,3.0,-11.4,-1.8,.8);wall_to_cliff(0,3.0,1.8,11.4,.8)
+        dark_tower(-10.8,2.3,1.25,at(-10.8,2.3)-1.2,8.0,2.0,flag_on=True,plain=True);black_hall(9.4,6.6,3.8,3.7,2.6);return
+    if stage==3:
+        arch_gate(0,1.55,5.8,1.7);wall_to_cliff(0,4.8,-12.4,-2.4,1.0);wall_to_cliff(0,4.8,2.4,12.4,1.0)
+        for s in (-1,1):dark_tower(s*11.4,3.4,1.6,at(s*11.4,3.4)-1.8,10.0,2.2,flag_on=s<0)
+        banner(0,-1.0,5.6,1.1,1.5);black_hall(10.0,8.0,4.4,5.6,3.0);return
+    if stage==4:
         arch_gate(0,1.9,8.3,2.1);wall_to_cliff(0,7.2,-14,-3.0,1.25);wall_to_cliff(0,7.2,3.0,14,1.25)
         for s in (-1,1):
-            dark_tower(s*12.4,4.5,1.9,at(s*12.4,4.5)-2,14.0,2.5,flag_on=True)
+            dark_tower(s*12.4,4.5,1.95,at(s*12.4,4.5)-2,14.5,3.2,flag_on=True)
             banner(s*6.3,-.8,6.9,1.25,3.2)
+        black_hall(11.0,9.6,5.0,11.0,3.8,2);return
+    if stage==5:
+        # The gate has become a gatehouse with towers of its own, and a keep looks over it.
+        arch_gate(0,2.7,12.4,3.3,grand=True);wall_to_cliff(0,11.0,-14.6,-4.3,1.7,1);wall_to_cliff(0,11.0,4.3,14.6,1.7,1)
+        for s in (-1,1):
+            dark_tower(s*12.8,4.6,2.25,at(s*12.8,4.6)-2.4,19.0,4.4,True)
+            dark_tower(s*4.9,-.1,1.4,-1.0,16.6,3.4,True);banner(s*8.3,-.95,10.2,1.35,4.2);fire(s*6.7,-.7,11.2,.75)
+        black_hall(12.6,11.4,6.0,17.4,4.6,3)
+        for s in (-1,1):dark_tower(s*5.9,10.4,1.25,-.8,20.0,3.4)
         return
-    # Stage III shifts the silhouette from a barrier to a fortified citadel over the pass.
+    # Level 6 shifts the silhouette from a barrier to a fortified citadel over the pass.
     arch_gate(0,3.45,17.0,4.5,grand=True);wall_to_cliff(0,16,-15.1,-5.3,2.15,2);wall_to_cliff(0,16,5.3,15.1,2.15,2)
     for s in (-1,1):
         dark_tower(s*13.1,4.7,2.55,at(s*13.1,4.7)-2.8,24.0,5.5,True)
