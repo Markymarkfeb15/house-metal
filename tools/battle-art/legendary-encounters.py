@@ -47,6 +47,16 @@ def hide(d,pred):
    n['children']=[j for j in n['children'] if not pred(d['nodes'][j])]
    if not n['children']:n.pop('children',None)
 
+def remove_invisible_mesh_refs(d):
+ visible=set()
+ def walk(i):
+  if i in visible:return
+  visible.add(i)
+  for j in d['nodes'][i].get('children',[]):walk(j)
+ for scene in d['scenes']:
+  for i in scene['nodes']:walk(i)
+ for i,n in enumerate(d['nodes']):
+  if i not in visible:n.pop('mesh',None);n.pop('skin',None)
 def face(m,verts,center=None):
  if len(verts)<3:return
  for i in range(1,len(verts)-1):
@@ -92,17 +102,27 @@ def ornament(d,b,bone,name,mat,lines,r):
  for pts in lines:tube(m,pts,r)
  m.add(d,b,bone,name,mat)
 
+def stone_chunk(m,c,rx,ry,rz,seed):
+ r=random.Random(seed);x,y,z=c;rs=[]
+ for level,sh in [(-.84,.72),(-.43,1.0),(.42,.92),(.91,.45)]:
+  rs.append([(x+rx*sh*math.sin(k*math.tau/7)*r.uniform(.84,1.15)+rx*.09*level,y+ry*(level+r.uniform(-.12,.12)),z+rz*sh*math.cos(k*math.tau/7)*r.uniform(.88,1.14)) for k in range(7)])
+ for a,b in zip(rs,rs[1:]):
+  for k in range(7):face(m,[a[k],a[(k+1)%7],b[(k+1)%7],b[k]],c)
+ face(m,rs[0],c);face(m,rs[-1],c)
+
 def mountain():
  d,b=read(MODELS/'models/char/vorrak-ironskull.glb')
  d['nodes'][0]['name']='Mountain King • ancient sovereign of stone'
  d['nodes'][0]['scale']=[s*1.18 for s in d['nodes'][0]['scale']]
  hide(d,lambda n:any(x in (n.get('name') or '') for x in ['Raised solid crimson solar insignia','Vorrak_Heavy_Mace_Head','Vorrak_Fantasy_Forged_Mace_Ornament']))
  for i,col in [(4,'#382f26'),(5,'#85857c'),(6,'#655d4e'),(7,'#a8a08c'),(8,'#57564f'),(9,'#dabd82'),(10,'#ad936b'),(13,'#635c48'),(14,'#9f8d67')]:recolor(d,i,col)
- texture_gray(d,b,7,'#444b4d','#a5aba8');texture_gray(d,b,9,'#4a4640','#b4a88d')
+ texture_gray(d,b,7,'#303b41','#808987');texture_gray(d,b,9,'#4a4640','#b4a88d')
  # Bright bronze over dark weathered granite. A custom sealed faceplate and crown
  # are one structure; the crown's low band rests on the helmet, rather than floating.
  iron=addmat(d,'Mountain sandstone-forged steel','#777c78',.67,.55)
- dark=addmat(d,'Mountain fractured slate','#3d4848',.91,.12)
+ dark=addmat(d,'Mountain fractured slate','#485858',.96,.03)
+ pale=addmat(d,'Mountain weathered exposed granite','#515a58',.96,.04)
+ basalt=addmat(d,'Mountain dark basalt armor crags','#354449',.93,.04)
  edge=addmat(d,'Mountain weathered bronze ridge','#8c805c',.61,.62)
  jade=addmat(d,'Mountain glacial rune','#69dbcc',.35,.15,[.12,.55,.48])
  void=addmat(d,'Mountain visor shadow','#161f23',.8,0)
@@ -132,16 +152,29 @@ def mountain():
    y=2+4*k
    rings(m,[(0,y-2,0,11.8,12.8),(0,y,0,15.7-k*.8,16.0-k*.8),(0,y+2.4,0,13.3,13.1)],9,.2,(0,y,0))
   m.add(d,b,p,'Layered irregular boulder pauldrons',dark)
+  # Stone growth wraps the shoulder at the surface, with a taller crag on one side.
+  rock=Mesh();rock2=Mesh()
+  for j,(pos,radii) in enumerate([((0,3,12),(9,6,6)),((-9,4,6),(6,8,5)),((9,4,6),(7,7,6)),((0,5,-11),(8,6,6)),((10,7,-5),(6,6,6))]):
+   stone_chunk(rock if j%2 else rock2,pos,*radii,830+j+(0 if bone=='RightArm' else 50))
+  if bone=='LeftArm':stone_chunk(rock2,(0,1,-13),7,12,7,812)
+  rock.add(d,b,p,'Dark crag formations on fitted shoulder',basalt);rock2.add(d,b,p,'Pale fracture planes on uneven pauldrons',pale)
+ # Torso has asymmetric raised basalt panels around the bronze peak sigil.
+ sp=parent(d,'Spine01');stone=Mesh()
+ for j,(pos,radii) in enumerate([((-12,4,15),(7,8,4)),((12,4,15),(7,8,4)),((-10,-5,16),(7,5,3)),((10,-5,16),(7,5,3))]):
+  stone_chunk(stone,pos,*radii,900+j)
+ stone.add(d,b,sp,'Four asymmetric granite cuirass slabs',basalt)
+ ornament(d,b,sp,'Glacial fissures between the granite chest slabs',jade,[[(-17,8,18),(-13,2,20),(-10,3,20),(-8,-3,18)],[(17,8,18),(13,2,20),(10,3,20),(8,-3,18)]],.48)
  # Distinct rectangular stone warhammer, held by original native closed grip.
  grip=parent(d,'Vorrak_Giant_Mace_Grip');m=Mesh()
  rings(m,[(0,.59,0,.20,.18),(0,.64,0,.37,.21),(0,.79,0,.37,.22),(0,.84,0,.20,.18)],8,math.pi/8,(0,.72,0))
  m.add(d,b,grip,'Monolithic split mountain warhammer',dark)
+ m=Mesh();stone_chunk(m,(-.30,.73,.008),.10,.128,.19,114);stone_chunk(m,(.30,.73,.004),.11,.132,.19,115);m.add(d,b,grip,'Irregular protruding split quarry faces',pale)
  m=Mesh()
  for x in [-.25,.25]:
   rings(m,[(x,.612,0,.046,.192),(x,.66,0,.049,.225),(x,.79,0,.049,.225),(x,.827,0,.046,.192)],8,math.pi/8,(x,.72,0))
  m.add(d,b,grip,'Bronze bands locked round stone hammer',edge)
  ornament(d,b,grip,'Glacial fissure across hammer',jade,[[(-.17,.69,.214),(-.06,.75,.222),(.02,.70,.222),(.11,.76,.216),(.17,.74,.21)]],.011)
- write(OUT/'mountain-king.glb',d,b)
+ remove_invisible_mesh_refs(d);write(OUT/'mountain-king.glb',d,b)
 
 def knight():
  d,b=read(MODELS/'braxton.glb');d['nodes'][0]['name']='Hollow Knight • revenant of the broken oath'
@@ -167,29 +200,47 @@ def knight():
  ornament(d,b,head,'Mask jaw carved vertical teeth',shadow,[[(x,3,14.8),(x,-1.8,14.8)] for x in [-4,-2,0,2,4]],.38)
  # Tall broken crown ridge wrapping the helmet from side to side.
  crest=Mesh()
- for x,h in [(-9,6),(-5,11),(0,15),(5,7),(9,5)]:
-  slab(crest,[(x-2,19-abs(x)*.25),(x+2,19-abs(x)*.25),(x+1,26+h*.65),(x-1,26+h*.65-2)],-4,1.6)
- crest.add(d,b,head,'Jagged broken crown forged into helmet',rim)
+ for side in [-1,1]:
+  # Two taller swept-back broken helmet fins form a single unmistakable outline.
+  tube(crest,[(side*9,22,-3),(side*13,28,-7),(side*15,39 if side==1 else 31,-12),(side*12,43 if side==1 else 33,-17)],[3.1,3.6,2.2,.22 if side==1 else 1.2])
+ crest.add(d,b,head,'Twin swept-back fractured helmet fins',steel)
  sp=parent(d,'Spine01')
  ornament(d,b,sp,'Carved skeletal breastplate ribs',rim,[[(s*2,10,21),(s*8,6,22),(s*14,7,17)] for s in [-1,1]]+[[(s*3,2,21),(s*9,-1,21),(s*13,1,17)] for s in [-1,1]],.9)
  shield=parent(d,'Braxton left-hand mounted curved Bear shield')
- ornament(d,b,shield,'Spectral broken oath shield mark',light,[[(-.14,.13,.133),(-.04,.20,.135),(.09,.17,.133)],[(.09,.17,.133),(.14,.04,.133),(.04,-.035,.13)],[(-.04,-.045,.13),(-.14,.035,.133),(-.14,.13,.133)]],.013)
+ # New long, notched grave-slab shield. Original grip remains; replace only visible shield plates.
+ d['nodes'][shield]['children']=[j for j in d['nodes'][shield]['children'] if 'leather arm loop' in (d['nodes'][j].get('name') or '')]
+ outline=[(-.23,.26),(-.13,.40),(.11,.40),(.24,.24),(.23,.03),(.18,-.09),(.23,-.23),(.12,-.44),(0,-.53),(-.16,-.42),(-.23,-.25),(-.20,-.05)]
+ prism(d,b,shield,'Tombstone shaped fractured shield',steel,outline,.025,.115)
+ inset=[(-.19,.24),(-.11,.35),(.09,.35),(.20,.21),(.19,.03),(.14,-.09),(.18,-.22),(.09,-.40),(0,-.48),(-.13,-.38),(-.19,-.23),(-.16,-.05)]
+ prism(d,b,shield,'Dark sea-glass inset shield field',addmat(d,'Hollow deep shadow shield field','#253c3e',.8,.25),inset,.115,.124)
+ ornament(d,b,shield,'Corroded grave-shield rim',rim,[[(*v,.127) for v in outline+[outline[0]]]],.016)
+ ornament(d,b,shield,'Spectral broken oath shield mark',light,[[(-.12,.09,.133),(-.03,.17,.135),(.10,.12,.133)],[(.10,.12,.133),(.13,-.01,.133),(.02,-.10,.13)],[(-.05,-.11,.13),(-.12,-.025,.133),(-.12,.09,.133)]],.012)
+ ornament(d,b,shield,'Runic downward shield cracks',light,[[(-.02,-.10,.132),(-.01,-.16,.132),(.025,-.23,.132),(-.01,-.31,.132)]],.009)
+ # Ghostly skeletal chains across the body and a war-torn shoulder mantle.
+ sp=parent(d,'Spine01')
+ chains=Mesh()
+ for side in [-1,1]:
+  for j in range(5):
+   x=side*(4+2.5*j);y=12-j*2.8;z=20-abs(x)*.12
+   pts=[(x+1.7*math.cos(k*math.tau/16),y+2.3*math.sin(k*math.tau/16),z+.8*math.sin(2*k*math.tau/16)) for k in range(17)]
+   tube(chains,pts,.38)
+ chains.add(d,b,sp,'Ancient broken oath chainwork on breastplate',rim)
  # New larger tapering jagged blade mounted on the original handle; no change to hands.
  grip=parent(d,'Braxton sword attached to closed gauntlet')
  prism(d,b,grip,'Hollow oathbreaker chipped great blade',steel,[(-.043,.086),(-.065,.20),(-.064,.59),(-.043,.74),(-.057,.84),(0,1.12),(.057,.84),(.045,.72),(.064,.59),(.065,.20),(.043,.086)],-.018,.018)
  prism(d,b,grip,'Long luminous spectral fuller',light,[(-.010,.20),(-.007,.94),(0,1.04),(.008,.94),(.010,.20)],.019,.022)
  ornament(d,b,grip,'Hollow silver chipped bevels',rim,[[(-.043,.086,.020),(-.065,.20,.020),(-.064,.59,.020),(-.043,.74,.020),(-.057,.84,.020),(0,1.12,.020)],[(.043,.086,.020),(.065,.20,.020),(.064,.59,.020),(.045,.72,.020),(.057,.84,.020),(0,1.12,.020)]],.006)
- write(OUT/'hollow-knight.glb',d,b)
+ remove_invisible_mesh_refs(d);write(OUT/'hollow-knight.glb',d,b)
 
 def witch():
  d,b=read(MODELS/'models/char/nyra.glb');d['nodes'][0]['name']='Ash Witch • keeper of the volcanic ruins'
  d['nodes'][0]['scale']=[1.02,1.05,1.02]
- hide(d,lambda n:any(x in (n.get('name') or '') for x in ['House Char','Round sun girdle clasp','Gold sun earring','Set ruby earring']))
+ hide(d,lambda n:any(x in (n.get('name') or '') for x in ['House Char','Round sun girdle clasp','Gold sun earring','Set ruby earring','Draped raven-red stitched hood','Deep oxblood cloth hood lining','Hood 0 wide crimson sewn border','Hood 0 raised rolled hem detail','Hood 1 wide crimson sewn border','Hood 1 raised rolled hem detail','Closed stitched hood crown apex','Sculpted curling gilt staff prong','Raised twisted bronze filigree at staff prong','Gold curved leaf terminal','Forged spiral of blood staff gilding','Ruby seat gold central stem','Gilded ruby socket','Great faceted blood-red ruby orb']))
  # Pale ash-stained skin, weathered smoky white hair, burnt linen, dark copper.
  for i,col in [(0,'#c2b8ac'),(1,'#6e6254'),(2,'#b28f6d'),(3,'#64584d'),(4,'#514c48'),(5,'#67574e'),(6,'#b4aba0'),(7,'#514842'),(8,'#9f6b4e'),(9,'#8e6a47'),(10,'#634531'),(11,'#ff9e37'),(12,'#c4bcb0'),(13,'#756c5e'),(14,'#bd914c'),(15,'#c0ab9f'),(17,'#a67c65')]:recolor(d,i,col)
  # Nyra's pigment map couples hair and face. Pull the hair lighter without bleaching facial detail.
- texture_gray(d,b,16,'#47312e','#b89378')
- if d['materials'][6].get('pbrMetallicRoughness',{}).get('baseColorTexture'):texture_gray(d,b,6,'#211f22','#8a8783');recolor(d,6,'#888783')
+ texture_gray(d,b,16,'#49382f','#d9bba2')
+ if d['materials'][6].get('pbrMetallicRoughness',{}).get('baseColorTexture'):texture_gray(d,b,6,'#211916','#8a5140');recolor(d,6,'#b5a59b')
  if d['materials'][7].get('pbrMetallicRoughness',{}).get('baseColorTexture'):texture_gray(d,b,7,'#1a171a','#746d63');recolor(d,7,'#9f9790')
  for mesh in d['meshes']:
   for prim in mesh['primitives']:
@@ -198,25 +249,57 @@ def witch():
  obs=addmat(d,'Ash Witch obsidian glass','#3d302a',.54,.3)
  brass=addmat(d,'Ash Witch worn copper','#996243',.56,.62)
  ember=addmat(d,'Ash Witch volcanic ember','#ffad52',.28,.15,[.9,.22,.035])
- ash=addmat(d,'Ash Witch ashen bone ivory','#c2b2a1',.85,.08)
+ ash=addmat(d,'Ash Witch ashen hair highlights','#6e675e',.87,.02)
+ hair_mid=addmat(d,'Ash Witch dark ash hair roots','#655c53',.91,.01)
+ hair_alt=addmat(d,'Ash Witch silver ash hair locks','#8b8171',.88,.02)
  # A forged flared tiara surrounds the front and sides of the fitted hood.
  head=parent(d,'Head');m=Mesh()
  # Local female skeleton is already in meters. Burner circlet follows skull.
- rings(m,[(0,.103,-.025,.114,.132),(0,.131,-.025,.120,.138),(0,.152,-.025,.116,.134)],16,0,(0,.13,-.025))
+ rings(m,[(0,.104,-.02,.113,.116),(0,.123,-.02,.116,.120),(0,.139,-.02,.109,.114)],24,0,(0,.12,-.02))
  m.add(d,b,head,'Ash Witch hammered copper hood circlet',brass)
  # Three obsidian horn-shaped peaks and a central live ember, all attached to band.
  spikes=Mesh()
- for s in [-1,1]:
-  rings(spikes,[(s*.101,.137,.026,.032,.031),(s*.115,.18,.018,.027,.029),(s*.135,.231,-.005,.018,.020),(s*.143,.265,-.030,.002,.004)],6,.25,(s*.113,.195,.0))
- rings(spikes,[(0,.132,.105,.045,.016),(0,.18,.10,.04,.017),(0,.23,.087,.022,.013),(0,.247,.08,.002,.005)],6,0,(0,.18,.1))
- spikes.add(d,b,head,'Three shaped volcanic glass crown spires',obs)
+ for side in [-1,1]:
+  for j in range(3):
+   x=side*(.06+j*.021);z=.064-j*.039
+   tube(spikes,[(x,.137,z),(side*(abs(x)+.026),.211,z-.021),(side*(abs(x)+.052),.28+j*.022,z-.05),(side*(abs(x)+.032),.34+j*.014,z-.088)],[.022,.026,.017,.0018])
+ rings(spikes,[(0,.132,.105,.036,.014),(0,.19,.10,.035,.017),(0,.27,.082,.018,.012),(0,.305,.065,.002,.005)],7,0,(0,.20,.1))
+ spikes.add(d,b,head,'Seven-pronged sweeping obsidian crown',obs)
+ # Long, loose pale hair strands frame her face instead of the ordinary mage hood.
+ scalp=Mesh();scalp.scalp((0,.019,-.024),(.142,.177,.150),.86,2.45);scalp.add(d,b,head,'Fully fitted swept ash-colored scalp',hair_mid)
+ hair=Mesh();hair2=Mesh();rng=random.Random(316)
+ # Sculpt the crown rather than leaving an untextured scalp surface. Locks
+ # curve over the top and sweep down/back, matching the lower strands.
+ for k in range(34):
+  a=math.tau*k/34;end=.91+1.38*(1-math.cos(a))/2
+  points=[]
+  for j in range(8):
+   t=j/7;th=.10+(end-.10)*t;aa=a+.16*math.sin(math.pi*t)
+   points.append((.145*math.sin(th)*math.sin(aa),.019+.179*math.cos(th),-.024+.151*math.sin(th)*math.cos(aa)))
+  tube(hair if k%4 else hair2,points,[.004,.009,.011,.012,.011,.010,.006,.001])
+ for side in [-1,1]:
+  for k in range(14):
+   x=side*(.090+rng.uniform(-.011,.023));z=-.030-rng.uniform(0,.115);end=-.18-rng.uniform(0,.07)
+   tube(hair if k%3 else hair2,[(x,.085,z),(side*(abs(x)+.020),.01,z-.005),(side*(abs(x)+.025),-.092,z+.012),(side*(abs(x)+.003),end,z-.018)],[.009,.016,.015,.001])
+ for k in range(23):
+  a=math.pi/2+math.pi*k/22;x=.120*math.sin(a);z=-.024+.142*math.cos(a);end=-.19-rng.uniform(0,.115)
+  tube(hair if k%3 else hair2,[(x*.78,.120,z*.73),(x,.02,z),(x*1.09,-.115,z-.013),(x*.85,end,z-.06)],[.012,.017,.014,.001])
+ hair.add(d,b,head,'Individually shaped flowing ashen hair locks',ash)
+ hair2.add(d,b,head,'Fine individual silvered ash hair strands',hair_alt)
+ # Large, broken volcanic crescent mounted around a living ember on the staff.
+ grip=parent(d,'RightHand');flame=Mesh()
+ for side in [-1,1]:
+  tube(flame,[(.01,.31,.03),(.01+side*.085,.39,.03),(.01+side*.14,.53,.03),(.01+side*.097,.66,.025),(.01+side*.032,.73,.005)],[.026,.035,.037,.025,.002])
+ flame.add(d,b,grip,'Obsidian crescent staff crown',obs)
+ m=Mesh();rings(m,[(.01,.38,.03,.004,.005),(.01,.44,.03,.048,.041),(.01,.51,.03,.065,.055),(.01,.63,.03,.027,.024),(.01,.69,.03,.003,.003)],7,0,(.01,.51,.03));m.add(d,b,grip,'Large suspended molten volcanic crystal',ember)
+ ornament(d,b,grip,'Molten fractures on obsidian staff crown',ember,[[(-.065,.405,.056),(-.117,.52,.056),(-.075,.635,.046)],[(.085,.405,.056),(.136,.52,.056),(.095,.635,.046)]],.009)
  prism(d,b,head,'Crown central molten teardrop',ember,[(-.022,.159),(0,.195),(.022,.159),(0,.137)],.118,.126)
  # New asymmetric ash mantle badges replace the house insignia.
  sp=parent(d,'Spine01');prism(d,b,sp,'Obsidian volcanic sigil plate',obs,[(-.057,-.02),(0,.056),(.057,-.02),(0,-.065)],.181,.195)
  prism(d,b,sp,'Burning ember sigil',ember,[(-.022,-.013),(0,.025),(.02,-.013),(0,-.04)],.196,.20)
  # Fitted copper wrist sigil; left hand conjures a small glowing cinder as part of its pose.
  palm=parent(d,'LeftHand');d['nodes'][palm].setdefault('children',[]);m=Mesh();rings(m,[(0,-.023,.01,.035,.03),(0,-.009,.01,.043,.032),(0,.011,.01,.035,.03)],10,0,(0,-.009,.01));m.add(d,b,palm,'Copper cinder-channel wrist cuff',brass)
- write(OUT/'ash-witch.glb',d,b)
+ remove_invisible_mesh_refs(d);write(OUT/'ash-witch.glb',d,b)
 
 if __name__=='__main__':
  OUT.mkdir(parents=True,exist_ok=True)
