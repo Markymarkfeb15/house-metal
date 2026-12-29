@@ -249,7 +249,7 @@ def chimney(x,y,r,z,glow=80):
     lathe('stone',x,y,[(r*1.5,0),(r*1.1,z*.3),(r*.9,z-1),(r*1.1,z-.5),(r*1.1,z)],16);lathe('ember',x,y,[(r*.88,z+.02),(.02,z+.25)],12,False);lathe('iron',x,y,[(r*1.02,z*.6),(r*1.12,z*.6),(r*1.12,z*.6+.5),(r*1.02,z*.6+.5)],16,False);lamp((x,y-.8,z+1.2),glow,(1,.4,.12))
 def dummy(x,y,z=0):box('log',(x,y,z),(.18,.18,1.7));box('log',(x,y,z+1.1),(1.1,.16,.16));ball('timber',x,y,z+1.85,.26);box('cloth',(x,y,z+.7),(.55,.35,.8))
 # ---- materials ----
-PLAIN={'timber':(.30,.185,.10,.8),'beam':(.13,.075,.04,.8),'log':(.36,.245,.15,.85),'plank':(.20,.12,.06,.8),'plaster':(.74,.68,.56,.9),'iron':(.10,.11,.13,.45),'bronze':(.42,.25,.09,.4),'gild':(.90,.62,.17,.38),'copper':(.62,.27,.12,.42),'bone':(.80,.76,.66,.7),'earth':(.22,.17,.10,1),'sand':(.62,.50,.32,1),'grass':(.13,.20,.06,1),'silver':(.74,.78,.86,.3),'slate':(.20,.25,.33,.6)}
+PLAIN={'timber':(.30,.185,.10,.8),'beam':(.13,.075,.04,.8),'log':(.36,.245,.15,.85),'plank':(.20,.12,.06,.8),'plaster':(.74,.68,.56,.9),'iron':(.10,.11,.13,.45),'bronze':(.42,.25,.09,.4),'gild':(.90,.62,.17,.38),'copper':(.62,.27,.12,.42),'bone':(.80,.76,.66,.7),'earth':(.22,.17,.10,1),'sand':(.62,.50,.32,1),'grass':(.13,.20,.06,1),'thatch':(.47,.36,.17,.95),'silver':(.74,.78,.86,.3),'slate':(.20,.25,.33,.6)}
 METAL={'iron':.6,'bronze':.65,'gild':.6,'copper':.55,'silver':.5};STYLE=dict(stone=None,trim=None,floor=None);_mat=K.material
 def roofsnow(N,L):
     # snow on a roof: more where it is flatter, slid down in long tongues where it is steep
@@ -280,6 +280,10 @@ def material(name,snow):
     return m
 LATE={'stone':(.6,.9),'floor':(.35,.75),'trim':(.35,.8),'roof':()}
 K.material=material
+def grow(k):
+    # the whole castle a little smaller, on the same spot
+    for q in K.M.values():q[0][:]=[(v[0]*k,v[1]*k,v[2]*k) for v in q[0]]
+    K.LAMPS[:]=[((p[0]*k,p[1]*k,p[2]*k),w*k*k,c) for p,w,c in K.LAMPS]
 def turn(deg):
     t=math.radians(deg);co,si=math.cos(t),math.sin(t);R=lambda v:(v[0]*co-v[1]*si,v[0]*si+v[1]*co,v[2])
     for q in K.M.values():q[0][:]=[R(v) for v in q[0]]

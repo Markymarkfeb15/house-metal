@@ -11,9 +11,11 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-One series has an open job: **a castle of its own for each house**. Ticket H1 is READY; H2 to H5 follow one by one. Thank you for the four mountain castles.
+One series has an open job: **a castle of its own for each house**. Ticket H1 came in fast (PR 234) and has a round of changes that is READY; H2 to H5 follow one by one. Thank you for the four mountain castles.
 
 A second, separate job is READY too: **the three legendary figures, ticket F1** (below the castle tickets). The two share no files, so do them in either order, each in its own pull request.
+
+**v0.147.0 is in main** (Dec 29), on Mark's word: "Merge the 23 climbs". Claude's 23 castles, Coldwater among them, have all six levels in the game now. Your castles still go into the branch `castle-six-levels`, which stays open for them.
 
 **v0.146.0 is in main** (Dec 29), on Mark's word: "Yes merge all of that!" It holds your promotion explanations (PR 226) and your rival armies with a character (PR 227). Don't merge those two pull requests: their work is in, with changes. Claude corrected the words for Speed and Skill, because the real-time battles work differently from the old ones: Speed makes a fighter walk and strike faster, and there is no general dodge, follow-up attack or critical hit.
 
@@ -31,6 +33,8 @@ Mark called the grand castles "all magnificent" and then asked for a real climb:
 
 For every job: read "The rules", "How each house builds", "The 46", "The climb: six levels" and "Limits" in [HOUSE_CASTLES.md on the branch castle-six-levels](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md) first. Look at the house's castles in `tools/campaign-art/house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3). Branch from `castle-six-levels`, pull request into `castle-six-levels`, never into main.
 
+**The bar is Coldwater.** Mark, Dec 29: "Cold water is SO COOL!!!! That's the originality I'm talking about!!!!" Read ["The bar: Coldwater"](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md) and look at [its six levels](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/tools/campaign-art/proofs/coldwater.webp) before you draw anything. It is `coldwater()` in `tools/campaign-art/house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3). Every castle needs **one bold thing of its own that you can read at map size,** as Coldwater has its mine wheel: a thing, not a way of placing towers. It takes up a quarter of the picture or more, stands clear of the walls, is there from level 1, and two or three small things in the yard tell the same story. Test: the level 6 picture, 90 pixels wide and black all over, must still show which castle it is. The ideas below are new since Dec 29, 12:30 PM; where an older text differs, these count. A bolder idea of your own is welcome if it fits the house and no other castle has it: say so in the pull request.
+
 - One file for each castle, `tools/campaign-art/house-castles/<name>.py` (small letters, a hyphen for a space), with `NAME`, `GATE`, `GATES`, `castle(size)` and `small(level)` as "How a castle is made" says. New pieces are welcome in your own files.
 - **The six levels:** 1 is a homestead: a fence or garden wall, one small house or tower, a shed with a straw roof, under half as wide as the grand castle. 2 is a strong house behind a low wall or stockade. 3 is a small stone keep with a real gate and at most one main tower. 4, 5 and 6 are `castle(1)`, `castle(2)` and `castle(3)`: a true castle, a great castle, the grand castle. Every step must be plain to see on the map.
 - The castle's one big idea (the table) is there from level 1, small. Nothing that gives the castle away may be missing at a later level. No two level 1 castles may look alike.
@@ -40,17 +44,47 @@ For every job: read "The rules", "How each house builds", "The 46", "The climb: 
 - Run `ONLY='house castles: every one an original,house castles: on the map,memory: zooming in and out keeps to its budget' node tests/check.mjs`; all three must pass.
 - Put two contact sheets in the pull request, at one scale: each castle at levels 1 to 6 side by side in its house's color, in summer and in snow; and one picture of each on the map at level 1, 3 and 6. Then comment on pull request 59 that the job is ready.
 
-**H1. READY: Crimson and Raven (4 castles).** Branch name: `house-castles-h1`. Redcliff, Ashenfield (House Crimson); Willowbank, Bluedale (House Raven).
+**H1, changes. READY: Crimson and Raven (4 castles).** Same branch `house-castles-h1`, same pull request 234. Merge `castle-six-levels` into it first. Claude's review: the climb is right at every level, the files are clean, and all tests pass here too. What is missing is the one bold thing; right now three of the four are towers in an empty court.
 
-**H2. WAITING for H1: Thorn and Sun (4 castles).** Oldmill, Briar Glen (House Thorn); Brackenfield, Glenwatch (House Sun).
+- **Bluedale, the best of the four:** keep the two leaning keeps and the stack of bridges. Make them two ravens face to face: each keep's gable ends in a big dark hooked beak pointing at the other, with one lit round window as the eye. The beaks and eyes are there from level 2; the one house of level 1 has them too.
+- **Redcliff, a castle that is a tournament ground:** the ring is one tiny tent now, and the court is empty. Fill the whole court with a sand ring and its long striped rail, stands of benches under striped awnings (`cloth`) down both sides, a row of tents, lances in racks. Lower the front wall so you look into it. The galleries between the towers are grandstands with pennants. Level 1 already has a short rail, a tent and one small stand.
+- **Ashenfield, a giant's lance and shield (now the plainest, a lighthouse on a plate):** the round roof becomes a shield: a low dome with ribs, a broad gold rim and a gold boss where the tower comes through. The tower becomes the lance: no hat, one long taper from the shield to a gold point, a flared hand guard at its foot and a spiral stripe in `cloth` all the way up. Level 1 is a round hut with the shield roof and a short lance.
+- **Willowbank, a giant raven's nest:** the ravens are good, but there is no nest. Take the roof off the middle tower and put a huge nest of woven beams on it, a third as wide as the castle, ragged at the rim, with lamplight from inside, and ravens on the rim and round it. Turn the gables inward so they look up at it, and make them black at the edges. Level 1 has a small nest on a post beside the house.
+- **For all four:** a real gatehouse from level 4 (a plain arch in a flat wall is for level 3), and something in every yard. Level 6 must have more to see than level 5, not only more height.
+- **New pictures:** draw them as before. If your Blender has no denoiser, say so again; Claude can redraw the final pictures.
 
-**H3. WAITING for H2: Dragon and Moon (5 castles).** Wildmere, Amber Downs, Stormrest (House Dragon); Stonebrook, Birch Hollow (House Moon).
+**H2. WAITING for H1: Thorn and Sun (4 castles).**
 
-**H4. WAITING for H3: Wolf and Crown (6 castles).** Northpass, Copperhill, Thistledown (House Wolf); Whitewater, Mistvale, Sableford (House Crown).
+- **Oldmill** (House Thorn): the mill that is a castle. A timber hall on stilts over its own millrace, with a waterwheel as tall as the hall turning at its side.
+- **Briar Glen** (House Thorn): one giant hollow log, as wide as a keep, stands on end. A ramp of galleries winds round it from the gate to the top, with lamps in its knot holes. It is a building of cut timber, not a tree.
+- **Brackenfield** (House Sun): a giant sundial. Two sunlit courts are its face, with gold hour stones round the edge, and the long gilded hall between them rises to a point like the blade that throws the shadow.
+- **Glenwatch** (House Sun): a gate as big as a castle. In its arch, between two dome towers, hangs a sun disc as tall as a house, with gold rays and a fire behind it.
 
-**H5. WAITING for H4: Stone, Char and Vein (4 castles).** Westmere, Amberbank (House Stone); Winterbarrow (House Char); Saltfang (House Vein).
+**H3. WAITING for H2: Dragon and Moon (5 castles).**
 
-Claude opens the next ticket as soon as the one before it is looked over. Do only H1 now.
+- **Wildmere** (House Dragon): a dragon with its wings spread. Two great wings of ribbed roof reach forward round the court, the hall between them is its back, the gate its open jaws.
+- **Amber Downs** (House Dragon): a coiled dragon. One ramped hall with a spined roof winds twice round a pit of fire, its tail at the gate and its head at the top.
+- **Stormrest** (House Dragon): two dragons' necks rise from two halls and cross high over the gate, each ending in a horned head with fire in its mouth.
+- **Stonebrook** (House Moon): a stair of round pools. White terraces, each with its own still pool, the water falling from one to the next down to the gate.
+- **Birch Hollow** (House Moon): a full moon and a new moon. One white dome that glows, one dark dome with only a thin bright crescent, joined by a bridge.
+
+**H4. WAITING for H3: Wolf and Crown (6 castles).**
+
+- **Northpass** (House Wolf): a giant's shield laid on a hill. One great round hall on a mound; its roof is a round shield of planks with an iron rim, the boss in the middle an open smoke hole with fire under it. Keep it clearly apart from Ashenfield: wood, iron and fire, no tower.
+- **Copperhill** (House Wolf): a giant's stair of longhouses, each roof starting where the last one ends, and at the top a copper war horn as long as a hall, its mouth out over the gate.
+- **Thistledown** (House Wolf): a longship turned upside down. The hall's roof is the hull, keel up, with ribs, planks and the carved prow, on posts over the marsh.
+- **Whitewater** (House Crown): the palace is a fountain. Water pours from under the middle tower down a grand stair as wide as the court and round both sides of the gate, with three crown-topped towers above it.
+- **Mistvale** (House Crown): the longest bridge in the land. A royal bridge of tall arches takes up most of the castle, lions and lamps along it, and the palace stands on the far end like a crown.
+- **Sableford** (House Crown): a chess king and a chess queen. Two towers shaped like the two pieces, on a court of black and white squares, with a hall of windows between them. Plain shapes of your own, not a known chess set.
+
+**H5. WAITING for H4: Stone, Char and Vein (4 castles).**
+
+- **Westmere** (House Stone): the rolling door. One unbroken ring of drum towers round a green, and beside its gate a round stone door as tall as the towers, standing on edge in its groove.
+- **Amberbank** (House Stone): a five-pointed star of sharp sloping bastions, plain from any height, and in its heart one low dome with a window of glowing amber at the top.
+- **Winterbarrow** (House Char): a furnace as big as a keep, shaped like a bell and glowing through its slits, in a black round ward whose moat is melted iron.
+- **Saltfang** (House Vein): a castle upside down. Terraces with houses in their walls go down into an open mine, blue crystal shining at the bottom, copper cranes leaning over the rim. No wheel: that is Coldwater's.
+
+Claude opens the next ticket as soon as the one before it is looked over. Of the castles, do only the changes to H1 now.
 
 **While this runs:** the map itself, `landscape.js`, `map-memory.js` and the 23 regular castles that already have their own look belong to Claude.
 

@@ -57,6 +57,10 @@ Since the campaign world grew, names and armies were blurry between about 280% a
 
 "Claim to the crown" in the royal menu opens the standings: who leads, the player's own house with what it still needs, and all fifteen houses ranked by the provinces they hold, with ties, claims and crownings. It shows the real rules (`crownStatus`, `crownNeed`) and changes nothing (`assets/campaign-ui/crown-standings.js`). ChatGPT's PR 220, laid out again by Claude.
 
+### The climb of the 23 castles (v0.147.0)
+
+Mark, Dec 29: "I need the lower level castles to look a lot less working their way up to those grand castles", then on Coldwater "That's the originality I'm talking about!!!!" and "Merge the 23 climbs". Each of the 23 castles with a look of its own now has a picture for every castle level, summer and snow: a fenced homestead at level 1, a strong house at 2, a small keep at 3, and at 4, 5 and 6 its three castle sizes, so only level 6 is the grand one. The castle's one idea (mine wheel, water, ship, longhouse) is there from level 1. The new models are in `tools/campaign-art/house_small.py`, the map takes the picture by level in `assets/campaign3d/house-castles.js`, and streets, taps, flag and name follow each level's gate and size. HOUSE_CASTLES.md has the rules, the limits and "The bar: Coldwater".
+
 ### Promotions that explain themselves, and rival armies with a character (v0.146.0)
 
 Before a lord spends 350 G on a class, and before an officer is promoted, the card, its press-and-hold help and the question all show what it gives: every stat before and after, the extra troops, troop types and officers, and the class's own bonus (`assets/campaign-ui/class-promotions.js`, which only reads the real rules). The stat words follow the real-time battles: Speed quickens steps and blows. ChatGPT's PR 226, corrected by Claude.
