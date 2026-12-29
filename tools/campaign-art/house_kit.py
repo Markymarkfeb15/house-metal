@@ -287,10 +287,10 @@ def turn(deg):
 def picture(out,ppu,spp,snow=0,deg=-24,pad=1.2):
     # the castle turned like all others on the map, its picture cut to its own size, and the parts that take the owner's color
     turn(deg);e=math.asin(.6);P=np.array([v for q in K.M.values() for v in q[0]]);X=P[:,0];Y=P[:,1]*.6+P[:,2]*.8;view=(math.floor(X.min()-pad),math.ceil(X.max()+pad),math.floor(Y.min()-pad),math.ceil(Y.max()+pad))
-    build(snow);scene(view,ppu,spp,elev=math.degrees(e));s=bpy.context.scene;s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RGBA';s.render.filepath=out+'.png';bpy.ops.render.render(write_still=True)
+    build(snow);scene(view,ppu,spp,elev=math.degrees(e));s=bpy.context.scene;s.cycles.use_denoising=True;s.cycles.denoiser='OPENIMAGEDENOISE';s.cycles.denoising_input_passes='RGB_ALBEDO_NORMAL';s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RGBA';s.render.filepath=out+'.png';bpy.ops.render.render(write_still=True)
     def flat(n,c):m=bpy.data.materials.new(n);m.use_nodes=True;N=m.node_tree.nodes;N.clear();q=N.new('ShaderNodeEmission');q.inputs[0].default_value=c;o=N.new('ShaderNodeOutputMaterial');m.node_tree.links.new(q.outputs[0],o.inputs[0]);return m
     on=flat('on',(1,1,1,1));off=flat('off',(0,0,0,1))
     for ob in bpy.data.objects:
         if ob.type=='MESH':ob.data.materials[0]=on if ob.name in OWNED else off
     if snow and 'roof' in bpy.data.objects:N=on.copy();n=N.node_tree;q=next(q for q in n.nodes if q.type=='EMISSION');v=n.nodes.new('ShaderNodeMath');v.operation='SUBTRACT';v.inputs[0].default_value=1;n.links.new(roofsnow(n.nodes,n.links),v.inputs[1]);n.links.new(v.outputs[0],q.inputs[0]);bpy.data.objects['roof'].data.materials[0]=N
-    s.cycles.samples=16;s.render.filepath=out+'-roof.png';bpy.ops.render.render(write_still=True);print('VIEW',view,'triangles',sum(len(q[1]) for q in K.M.values()))
+    s.cycles.samples=16;s.cycles.use_denoising=False;s.render.filepath=out+'-roof.png';bpy.ops.render.render(write_still=True);print('VIEW',view,'triangles',sum(len(q[1]) for q in K.M.values()))

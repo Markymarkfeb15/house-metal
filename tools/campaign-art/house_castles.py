@@ -118,7 +118,7 @@ def windmere():
     # House Sun: golden domes on rising terraces, honey stone, and a great sun over the stair.
     style((1.42,1.12,.68),(1.5,1.22,.80),(1.35,1.1,.72));slab(rect(13.6,9.2),-.2,2.6,out=1.03,top='floor');slab(rect(10.4,6.6,0,1.4),2.4,6.4,out=1.03,top='floor');slab(rect(7.0,4.8,0,2.2),6.2,10.4,out=1.03,top='floor') if L>1 else None
     for a,b,y,z in((13.5,9.1,0,2.6),(10.3,6.5,1.4,6.4),(6.9,4.7,2.2,10.4))[:lv(2,3,3)]:
-        for s in(-1,1):arcade((a-.3,y-b+.4),(a-.3,y+b),z,3.0,int(b*1.0)) if s>0 else None
+        for s in(-1,1):arcade((a-.3,y-b+.4),(a-.3,y+b),z,3.03,int(b*1.0)) if s>0 else None
         for q in((-a,-3.0),(3.0,a)):arcade((q[0],y-b+.4),(q[1],y-b+.4),z,3.0 if z<10 else 2.8,max(2,int((q[1]-q[0])/1.9)))
     stairs([(0,-11.6,0),(0,-8.4,2.6)],4.6);stairs([(0,-7.6,2.6),(0,-4.4,6.4)],3.8);stairs([(0,-4.2,6.4),(0,-1.8,10.4)],3.2) if L>1 else None
     for s in(-1,1):
@@ -443,9 +443,12 @@ def barleydale():
     for s in(-1,1):lathe('cloth' if s>0 else 'timber',rx+s*.7,ry,[(.42,z+1),(.34,z+2.2),(.02,z+2.3)],8,False);ball('timber',rx+s*.45,ry,z+2.5,.27)
     if L>1:
         for k in range(3):box('stone',(0,5.0+k*.0,z),(16-k*.2,1.2,1.0+k*0)) if k==0 else box('stone',(0,5.4+k*.7,z),(16,.8,1.0+k*.9))
-        T=lv(0,15,19);sqtower(-9.0,6.0,4.2,-.1,T,0,band='bronze',ban=3.6);L>2 and (box('stone',(-9,6,T),(3,3,2.8)),pyramid(-9,6,3.2,3.2,T+2.8,4.4,.6),flag(-9,6,T+7.4))
+        T=lv(0,15,19);sqtower(-9.0,6.0,4.2,-.1,T,0,band='bronze',ban=3.6);L==2 and flag(-9,6,T+.3,4,2.6,1.4);L>2 and (box('stone',(-9,6,T),(3,3,2.8)),pyramid(-9,6,3.2,3.2,T+2.8,4.4,.6),flag(-9,6,T+7.4))
         sqtower(9.4,6.4,3.8,-.1,lv(0,12,14.5),lv(0,0,4.4),band='bronze',ban=3.0,fl=L==2)
     if L>2:fist(-9.0+18.4,-1.0,z*.0+z,.9);[brazier(s*7.4,-1.6,z,.9) for s in(-1,)]
     L==1 and flag(-9.8,5.6,z,4,2.6,1.4)
 if __name__=='__main__':
-    A=sys.argv[1:]+[None]*6;D,OUT=A[:2];L=int(A[2] or 3);globals()[D]();picture(OUT,float(A[4] or 16),int(A[5] or 32),int(A[3] or 0))
+    A=sys.argv[1:]+[None]*6;D,OUT=A[:2];L=int(A[2] or 3);f=os.path.join(os.path.dirname(os.path.abspath(__file__)),'house-castles',D+'.py')
+    if D in globals():globals()[D]()
+    else:q={'__name__':'castle'};exec(compile(open(f).read(),f,'exec'),q);q['castle'](L)
+    picture(OUT,float(A[4] or 16),int(A[5] or 32),int(A[3] or 0))
