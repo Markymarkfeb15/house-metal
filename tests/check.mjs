@@ -8983,14 +8983,17 @@ check('officer recruitment portrait diversity', async()=>{
 });
 
 
-// The throne room over the council's menu: every place in the hall is one of the menu's own buttons.
+// The throne room: the council's menu stays as it is, with one button that opens the hall; every place in the hall is one of the menu's own buttons.
 check('throne room', async()=>{
  const notes=[];
  for(const mobile of [{width:430,height:873},{width:390,height:664}]){
   const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile,classic:false});
   try{
    await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.gold=5000;S.heroes.Mark.statPoints=1;S.research=[0];render()});
-   await page.locator('#realmMenu').click();await page.waitForSelector('.throneRoom.trReady',{timeout:15000});
+   await page.locator('#realmMenu').click();await page.waitForSelector('.throneDoor');
+   const menu=await page.evaluate(()=>{let m=document.querySelector('.royalCouncilMenu'),d=m.querySelector('.throneDoor'),r=d.getBoundingClientRect(),shown=[...m.querySelectorAll('.royalTile,.royalFeature,.royalMasthead,.royalSave,.newGameButton')];return {hall:!!document.querySelector('.throneRoom'),doors:m.querySelectorAll('.throneDoor').length,shown:shown.filter(e=>e.offsetParent).length,all:shown.length,h:r.height,title:document.getElementById('drawerTitle').textContent}});
+   expect(!menu.hall&&menu.doors===1&&menu.shown===menu.all&&menu.all>=18&&menu.h>=44,'the council menu is not as it was '+JSON.stringify(menu));await saveShot(page,'throne-door-'+mobile.width+'.png',problems);
+   await page.locator('.throneDoor').click();await page.waitForSelector('.throneRoom.trReady',{timeout:15000});
    const seen=await page.evaluate(()=>{let R=hmThroneRoom.room(),tiles=[...document.querySelectorAll('.royalCouncilMenu .royalTile,.royalCouncilMenu .royalFeature')],name=b=>b.querySelector('strong').textContent,bad=[];
     let tags=[...R.querySelectorAll('.trTag')];
     for(const b of tiles)if(!tags.some(t=>t.dataset.name===name(b)&&!t.hidden))bad.push(name(b)+' has no place in the hall');
@@ -9003,23 +9006,26 @@ check('throne room', async()=>{
    await saveShot(page,'throne-room-'+mobile.width+'.png',problems);
    // A place opens exactly what the menu's button opens.
    const same=await page.evaluate(async()=>{let bad=[],state=()=>{let d=document.querySelector('dialog[open]'),t=document.getElementById('campaignDrawer').innerText+(d?.id||'')+(d?.innerText||'');return t.replace(/\s+/g,' ')};
-    for(const name of hmThroneRoom.places){if(name==='Wizard advisor')continue;let out=[];for(const way of ['tile','place']){document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();openRealmMenu();
+    for(const name of hmThroneRoom.places){if(name==='Wizard advisor')continue;let out=[];for(const way of ['tile','place']){document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();openRealmMenu();if(way!=='tile')hmThroneRoom.open();
       if(way==='tile')[...document.querySelectorAll('.royalCouncilMenu .royalTile,.royalCouncilMenu .royalFeature')].find(b=>b.querySelector('strong').textContent===name).click();else hmThroneRoom.show(name).click();await new Promise(r=>setTimeout(r,120));out.push(state())}
-     if(out[0]!==out[1])bad.push(name);if(out[1].includes('See it all as a list'))bad.push(name+' opened nothing')}
+     if(out[0]!==out[1])bad.push(name);if(out[1].includes('Back to the council'))bad.push(name+' opened nothing')}
     document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();let left=document.querySelectorAll('.throneRoom').length;return {bad,left}});
    expect(!same.bad.length,'opens something else: '+same.bad.join());expect(!same.left,'the hall is still held after closing');
    // Taken and healing lords leave their places empty; the hall follows the castle; a lord's picture leads to him.
-   const away=await page.evaluate(()=>{let i=playerCapital();S.p[i].b[0]=6;S.heroes.Hannah.recoverUntil=S.turn+3;let sick=recoveryLeft('Hannah')>0;openRealmMenu();let R=hmThroneRoom.room(),a={sick,level:R.dataset.level,src:R.querySelector('.trHall').src,lords:[...R.querySelectorAll('.trLord')].map(b=>b.dataset.name).join()};R.querySelector('.trLord[data-name=Braxton]').click();a.shown=!!document.querySelector('#hero-Braxton');a.gone=!document.querySelector('.throneRoom');return a});
+   const away=await page.evaluate(()=>{let i=playerCapital();S.p[i].b[0]=6;S.heroes.Hannah.recoverUntil=S.turn+3;let sick=recoveryLeft('Hannah')>0;openRealmMenu();hmThroneRoom.open();let R=hmThroneRoom.room(),a={sick,level:R.dataset.level,src:R.querySelector('.trHall').src,lords:[...R.querySelectorAll('.trLord')].map(b=>b.dataset.name).join()};R.querySelector('.trLord[data-name=Braxton]').click();a.shown=!!document.querySelector('#hero-Braxton');a.gone=!document.querySelector('.throneRoom');return a});
    expect(away.sick,'fixture: Hannah is not healing');expect(away.level==='6'&&away.src.includes('hall-0-6.webp'),'level six hall '+JSON.stringify(away));expect(away.lords==='Mark,Braxton,Reuben','healing lord still in the hall: '+away.lords);expect(away.shown&&away.gone,'lord tap '+JSON.stringify(away));
-   // The whole menu is one tap below, saving and changing house with it.
-   await page.evaluate(()=>{closePanel();openRealmMenu()});await page.waitForSelector('.throneRoom.trReady');await page.locator('.trList').click();await page.waitForTimeout(700);
-   expect(await page.evaluate(()=>{let r=[...document.querySelectorAll('.royalFeature')][0].getBoundingClientRect(),t=document.getElementById('campaignDrawer').innerText;return r.top>0&&r.bottom<innerHeight&&/Save campaign/.test(t)&&/Choose house/.test(t)}),'the list is not under the hall');
+   // Leaving the hall leads back to the whole menu, by its button, by the matters that wait and by the drawer's own ✕; the ✕ then closes the menu.
+   for(const way of ['.trList','.trMatters','.drawerTop>button:last-of-type']){
+    await page.evaluate(()=>{closePanel();openRealmMenu();hmThroneRoom.open()});await page.waitForSelector('.throneRoom.trReady');expect(await page.locator('#drawerTitle').textContent()==='Throne room','hall title');await page.locator('#campaignDrawer '+way).click();
+    const back=await page.evaluate(()=>({hall:!!document.querySelector('.throneRoom'),open:!document.getElementById('campaignDrawer').hidden,title:document.getElementById('drawerTitle').textContent,tiles:[...document.querySelectorAll('.royalCouncilMenu .royalTile')].filter(e=>e.offsetParent).length,save:!!document.querySelector('.royalSave')?.offsetParent}));
+    expect(!back.hall&&back.open&&back.title===menu.title&&back.tiles>=13&&back.save,'leaving by '+way+' '+JSON.stringify(back))}
+   await page.locator('#campaignDrawer .drawerTop>button:last-of-type').click();expect(await page.evaluate(()=>document.getElementById('campaignDrawer').hidden),'the menu does not close');
    expect(!problems.length,problems.join(' | '));notes.push(mobile.width+' wide: 15 places');
   }finally{await ctx.close()}
  }
  // Every house you can play has its six halls and four lords, small enough to load on a phone.
  const dir=new URL('../assets/scenes/',import.meta.url),miss=[];let most=0;
- for(const h of [0,10,11,12,13,14]){for(const f of [1,2,3,4,5,6].map(l=>'hall-'+h+'-'+l).concat([0,1,2,3].map(i=>'lord-'+h+'-'+i))){let p=new URL(f+'.webp',dir);if(!fs.existsSync(p))miss.push(f);else most=Math.max(most,fs.statSync(p).size)}}
+ for(const h of [0,10,11,12,13,14]){for(const f of [1,2,3,4,5,6].flatMap(l=>['hall-'+h+'-'+l,'door-'+h+'-'+l]).concat([0,1,2,3].map(i=>'lord-'+h+'-'+i))){let p=new URL(f+'.webp',dir);if(!fs.existsSync(p))miss.push(f);else most=Math.max(most,fs.statSync(p).size)}}
  expect(!miss.length,'missing '+miss.join());expect(most<420000,'a hall of '+most+' bytes');
  return notes.join(', ')+'; largest picture '+Math.round(most/1024)+' KB';
 });
@@ -9043,8 +9049,6 @@ check('royal council pending actions', async()=>{
    const before=await page.evaluate(()=>JSON.stringify(S));
    await tap(crown);expect(await inbox.isVisible(),'no council inbox');
    expect((await page.locator('.royalActionRow').count())===4,'wrong category grouping');
-   // The council opens on the throne room; its own chip brings the matters into view.
-   const chip=page.locator('.trMatters');expect((await chip.innerText()).startsWith('4 '),'throne room chip '+await chip.innerText());await chip.click();await page.waitForFunction(()=>{let r=document.querySelector('.royalActionInbox').getBoundingClientRect();return r.top>0&&r.bottom<innerHeight},null,{timeout:4000}).catch(()=>{});
    expect(await page.evaluate(()=>JSON.stringify(S))===before,'opening council changed campaign');
    expect(await page.evaluate(()=>{let raw=JSON.stringify(S);let groups=hmRoyalActions.pending();hmRoyalActions.refresh();return JSON.stringify(S)===raw&&Object.values(groups).reduce((n,a)=>n+a.length,0)===4}),'summary mutated campaign');
    const compact=await page.evaluate(()=>{let d=document.querySelector('#campaignDrawer'),r=d.getBoundingClientRect(),box=document.querySelector('.royalActionInbox').getBoundingClientRect();return {width:d.scrollWidth,client:d.clientWidth,viewport:innerWidth,doc:document.documentElement.scrollWidth,top:box.top,bottom:box.bottom,h:innerHeight,rows:[...d.querySelectorAll('.royalActionRow')].map(b=>[b.getBoundingClientRect().width,b.getBoundingClientRect().height]),overflow:[...d.querySelectorAll('.royalActionInbox *, .royalTile')].filter(b=>{let q=b.getBoundingClientRect();return q.width>0&&q.right>r.right+1}).length,tiles:[...d.querySelectorAll('.royalTile[data-action-count]')].map(b=>b.querySelector('strong').textContent)}});

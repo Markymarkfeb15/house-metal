@@ -1,5 +1,6 @@
-// The throne room: the royal council as a hall you can walk through. It is a picture over the council menu, never a second menu:
-// every place in it presses the menu's own button below, and takes that button's words and count, so the two can't disagree.
+// The throne room: a place to visit from the royal council's menu. The menu itself stays as it is (Mark, Dec 29: "I also still want the
+// council menu"), with one new button that opens the hall. Every place in the hall presses the menu's own button and takes that button's
+// words and count, so the two can't disagree, and leaving the hall leads back to the menu.
 // The hall grows with the capital's castle, level 1 to 6. The pictures come from tools/scene-art (throne_room.py, throne_lords.py).
 (()=>{
  'use strict';
@@ -30,12 +31,12 @@
  const countOf=b=>+(b?.dataset.actionCount||0);
  const label=n=>n>99?'99+':String(n);
  function fit(room){
-  // The hall fills what the drawer shows below its title, and leaves the council's list just under it.
+  // The hall fills the drawer, from edge to edge and up behind its title.
   let d=drawer(),view=room.querySelector('.trView'),stage=room.querySelector('.trStage'),head=d.querySelector('.drawerTop'),D=d.getBoundingClientRect();
-  // From edge to edge, and up behind the title too unless the wizard's lesson stands between them.
-  room.style.margin='0 0 14px';let R=room.getBoundingClientRect(),H=head?.getBoundingClientRect(),free=!H||R.top-H.bottom<44,up=free?R.top-D.top+d.scrollTop:0;if(d.scrollTop)up=free?room.offsetTop:0;
-  room.style.margin=-Math.max(0,up)+'px '+-(D.left+d.clientLeft+d.clientWidth-R.right)+'px 14px '+-(R.left-D.left-d.clientLeft)+'px';room.classList.toggle('trUnder',free);room.style.setProperty('--trTop',(free&&H?H.height:0)+'px');
-  let w=view.clientWidth,h=Math.max(430,Math.min(d.clientHeight-(free?0:(H?.height||0)+60),1040));
+  // Something else at the drawer's top, like the wizard's lesson, stays above the hall.
+  room.style.margin='0';let R=room.getBoundingClientRect(),H=head?.getBoundingClientRect(),free=!H||R.top-H.bottom<44,up=free?R.top-D.top+d.scrollTop:0;if(d.scrollTop)up=free?room.offsetTop:0;
+  room.style.margin=-Math.max(0,up)+'px '+-(D.left+d.clientLeft+d.clientWidth-R.right)+'px 0 '+-(R.left-D.left-d.clientLeft)+'px';room.classList.toggle('trUnder',free);room.style.setProperty('--trTop',(free&&H?H.height:0)+'px');
+  let w=view.clientWidth,h=Math.max(430,Math.min(d.clientHeight-(free?0:R.top-D.top),1040));
   if(!w)return;let sw=Math.max(w,h*RATIO),keep=at??.5;view.style.height=h+'px';stage.style.width=sw+'px';stage.style.height=h+'px';
   // On a very wide window the picture is cut above and below, not stretched.
   let ph=sw/RATIO,art=room.querySelector('.trArt');art.style.height=ph+'px';art.style.top=(h-ph)*.6+'px';view.scrollLeft=keep*sw-w/2;edges(room)}
@@ -62,22 +63,30 @@
    let im=el('img');im.alt='';im.draggable=false;im.decoding='async';im.src=BASE+'lord-'+house+'-'+i+'.webp'+VERSION;b.append(im);b.onclick=()=>focusHero(name);if(i)art.append(el('i','trShade')),art.lastChild.style.cssText='left:'+(x+w*.5)*100+'%;top:'+(y+h*.95)*100+'%;width:'+w*140+'%';art.append(b)});
   let high=TAGS[lv]||[];for(let [key,name,x,y] of PLACES){y=Math.max(.17,{crown:high[0],dynasties:high[1],veterans:high[2]}[key]??y);let t=el('button','trTag trTag-'+key);t.type='button';t.dataset.name=name;t.dataset.x=x;t.style.left=x*100+'%';t.style.top=y*100+'%';t.append(el('b','',SHORT[name]||name),el('span','trCount'));t.onclick=()=>buttonFor(menuOf(),name)?.click();art.append(t)}
   stage.append(art);view.append(stage);room.append(view);
-  let matters=el('button','trMatters');matters.type='button';matters.onclick=()=>list(room);room.append(matters);
+  let matters=el('button','trMatters');matters.type='button';matters.onclick=()=>leave();room.append(matters);
   let edge=[];for(const [css,sign,d,words] of [['trLeft','‹',-1,'Look to the left of the hall'],['trRight','›',1,'Look to the right of the hall']]){let b=el('button','trEdge '+css);b.type='button';b.setAttribute('aria-label',words);b.append(el('b','',sign),el('span','trCount'));b.onclick=()=>step(room,d);edge.push(b)}
-  let foot=el('div','trFoot'),row=el('div','trRow'),dots=el('div','trDots'),all=el('button','trList','See it all as a list');for(const v of VIEWS)dots.append(el('i'));all.type='button';all.onclick=()=>list(room);row.append(edge[0],all,edge[1]);foot.append(dots,row);room.append(foot);
+  let foot=el('div','trFoot'),row=el('div','trRow'),dots=el('div','trDots'),all=el('button','trList','Back to the council');for(const v of VIEWS)dots.append(el('i'));all.type='button';all.onclick=()=>leave();row.append(edge[0],all,edge[1]);foot.append(dots,row);room.append(foot);
   let wait=0;view.addEventListener('scroll',()=>{if(!wait)wait=requestAnimationFrame(()=>{wait=0;if(room.isConnected)edges(room)})},{passive:true});
-  menu.prepend(room);menu.classList.add('hasThroneRoom');sync(room,menu);fit(room);scrolled();
+  menu.prepend(room);menu.classList.add('hasThroneRoom');sync(room,menu);fit(room);titled();
   watch?.disconnect();watch=new MutationObserver(list=>{if(list.some(m=>!room.contains(m.target)))sync(room,menu)});watch.observe(menu,{childList:true,subtree:true,attributes:true,attributeFilter:['data-action-count']});
   size?.disconnect();size=new ResizeObserver(()=>{if(room.isConnected&&!drawer().hidden)fit(room)});size.observe(drawer());return room}
- function list(room){let d=drawer(),y=room.getBoundingClientRect().bottom-d.getBoundingClientRect().top+d.scrollTop-(d.querySelector('.drawerTop')?.offsetHeight||0)-6;d.scrollTo({top:y,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
- // The title lies over the hall, and gets its own ground back over the list.
- function scrolled(){let d=drawer(),room=document.querySelector('.throneRoom');d.classList.toggle('overThrone',!!room?.classList.contains('trUnder')&&d.scrollTop<room.offsetHeight-90)}
+ // The way in: one button in the menu, with a glimpse of the hall as it stands today.
+ function door(menu){
+  let lv=castle(),house=S.playerHouse??0,b=el('button','throneDoor');b.type='button';b.style.setProperty('background-image','linear-gradient(90deg,#171320e8 0,#171320a6 46%,#17132000 78%),url("'+BASE+'door-'+house+'-'+lv+'.webp'+VERSION+'")','important');
+  let words=el('span');words.append(el('strong','','Throne room'),el('small','','Your hall at castle level '+lv));b.append(words,el('span','royalChevron','›'));b.onclick=()=>open();
+  menu.querySelector('.royalFeature')?.before(b)}
+ function open(){let menu=menuOf();if(!menu||drawer().hidden)return false;if(room())return true;try{build(menu)}catch(e){clear();console.error(e);return false}drawer().scrollTop=0;return true}
+ function leave(){clear();drawer().scrollTop=0;menuOf()?.querySelector('.throneDoor')?.focus({preventScroll:true})}
+ const room=()=>document.querySelector('.throneRoom');
+ // The title lies over the hall and names it.
+ function titled(){let r=room(),t=document.getElementById('drawerTitle');drawer().classList.toggle('overThrone',!!r?.classList.contains('trUnder'));if(r&&t.textContent!=='Throne room'){t.dataset.was=t.textContent;t.textContent='Throne room'}else if(!r&&t.dataset.was!=null){if(t.textContent==='Throne room')t.textContent=t.dataset.was;delete t.dataset.was}}
  // A hall nobody looks at keeps no picture in memory.
- function clear(){watch?.disconnect();size?.disconnect();watch=size=null;for(const room of document.querySelectorAll('.throneRoom')){for(const i of room.querySelectorAll('img')){i.onload=i.onerror=null;i.removeAttribute('src')}room.remove()}menuOf()?.classList.remove('hasThroneRoom');scrolled()}
+ function clear(){watch?.disconnect();size?.disconnect();watch=size=null;for(const room of document.querySelectorAll('.throneRoom')){for(const i of room.querySelectorAll('img')){i.onload=i.onerror=null;i.removeAttribute('src')}room.remove()}menuOf()?.classList.remove('hasThroneRoom');titled()}
  const wrap=(name,fn)=>{let f=globalThis[name];if(typeof f==='function')globalThis[name]=function(...a){return fn.call(this,f,a)}};
- wrap('openRealmMenu',function(f,a){let r=f.apply(this,a),menu=menuOf();if(menu&&!drawer().hidden&&!menu.querySelector('.throneRoom'))try{build(menu)}catch(e){clear();console.error(e)}return r});
+ wrap('openRealmMenu',function(f,a){let r=f.apply(this,a),menu=menuOf();if(menu&&!drawer().hidden&&!menu.querySelector('.throneDoor'))door(menu);return r});
  // Whatever opens or closes the drawer next takes the menu's place: let the pictures go.
  for(const name of ['closePanel','openPanel','openRoyalPanel','openExtra','render'])wrap(name,function(f,a){let r=f.apply(this,a);if(document.querySelector('.throneRoom')&&(drawer().hidden||!menuOf()?.offsetParent))clear();return r});
- drawer().addEventListener('scroll',scrolled,{passive:true});
- globalThis.hmThroneRoom={castle,present,places:PLACES.map(p=>p[1]),clear,room:()=>document.querySelector('.throneRoom'),show:name=>{let room=document.querySelector('.throneRoom'),t=[...(room?.querySelectorAll('.trTag')||[])].find(t=>t.dataset.name===name);if(!t)return null;let v=room.querySelector('.trView'),x=+t.dataset.x*v.scrollWidth;if(x<v.scrollLeft+50||x>v.scrollLeft+v.clientWidth-50)v.scrollLeft=x-v.clientWidth/2;return t}};
+ // The drawer's own ✕ leaves the hall first, back to the menu.
+ drawer().querySelector('.drawerTop').addEventListener('click',e=>{if(room()&&e.target.closest('button')?.matches('.drawerTop>button:last-of-type')){e.stopImmediatePropagation();e.preventDefault();leave()}},true);
+ globalThis.hmThroneRoom={castle,present,places:PLACES.map(p=>p[1]),clear,room,open,leave,show:name=>{let room=document.querySelector('.throneRoom'),t=[...(room?.querySelectorAll('.trTag')||[])].find(t=>t.dataset.name===name);if(!t)return null;let v=room.querySelector('.trView'),x=+t.dataset.x*v.scrollWidth;if(x<v.scrollLeft+50||x>v.scrollLeft+v.clientWidth-50)v.scrollLeft=x-v.clientWidth/2;return t}};
 })();

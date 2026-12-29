@@ -17,8 +17,8 @@ Set `SCENE_WORK` to a work folder. It needs `crests/<house>-s.png` (the house cr
 
 ## Rules for a scene screen
 
-- The scene is a picture over a screen that already works. Its buttons press that screen's own buttons, so the two never disagree, and the plain list stays one tap away.
+- The scene is an extra place, opened by one new button on a screen that already works and stays as it is. Its buttons press that screen's own buttons, so the two never disagree, and leaving it leads back there.
 - People are pictures of their own, so somebody who is captured or healing is simply not there.
 - One picture is about 2,000 by 1,200 pixels and under 420 KB. It opens with the screen and is let go when the screen closes.
 - Every tap is at least 44 by 44 pixels on a 390-pixel screen.
-- If the picture does not load, the plain screen shows instead.
+- If the picture does not load, the scene closes and the plain screen shows.

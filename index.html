@@ -10978,7 +10978,7 @@ const guides={
  council:()=>mapCovered()?{step:'Close this panel with <b>✕</b>, then tap the <b>♛</b> crown.',point:{el:closeBtn()}}:{step:'Tap the <b>♛</b> crown in the upper-left corner.',point:{el:document.getElementById('realmMenu')}},
  research:()=>{let r=recommendResearch();let rec=r?'I recommend <b>'+esc(r.name)+'</b> ('+r.cost+' G): '+r.why:'';
   if(drawerOpen()&&panelScope==='realm'&&tab==='Research'&&document.getElementById('panel').offsetParent)return {rec,step:r?'Tap <b>'+r.cost+' G</b> beside '+esc(r.name)+'.':'You cannot afford any research yet — come back after a season.',point:r?{el:buttonFor('#panel button',b=>b.getAttribute('onclick')==='research('+r.i+')'),scroll:true}:null};
-  if(document.querySelector('#drawerExtra .royalCouncilMenu')){let desk=globalThis.hmThroneRoom?.show('Research');return desk?{rec,step:'Tap <b>Research</b>, the scholar’s desk in your throne room.',point:{el:desk}}:{rec,step:'Tap <b>Research</b> under Realm.',point:{el:buttonFor('#drawerExtra .royalTile',b=>b.textContent.includes('Research')),scroll:true}}}
+  if(document.querySelector('#drawerExtra .royalCouncilMenu'))return {rec,step:'Tap <b>Research</b> under Realm.',point:{el:buttonFor('#drawerExtra .royalTile',b=>b.textContent.includes('Research')),scroll:true}};
   return {rec,...guides.council()}},
  season:()=>dlgOpen('seasonReport')?{step:'Read the report, then tap <b>Continue campaign</b>.',point:{el:document.querySelector('#seasonReport form button')}}:{step:'Tap <b>End season ›</b> at the top right.',point:{el:document.querySelector('header>button')}},
  battle:()=>marchGuide(true),

@@ -4,11 +4,13 @@ Mark, Dec 29, on five concept pictures: "PERFECT!!! All of these are AMAZING". E
 
 | Screen | Today | Becomes | Built by |
 | --- | --- | --- | --- |
-| Throne room | the royal council menu | the player's own hall, which grows with the capital's castle, level 1 to 6 | Claude (branch `throne-room`) |
+| Throne room | the royal council menu | a button in that menu opens the player's own hall, which grows with the capital's castle, level 1 to 6 | Claude (branch `throne-room`) |
 | Choose your house | a list of six cards | each house's four lords before their castle, swipe between them | Claude |
 | Rival rulers | the Diplomacy list | each rival's ruler receives you in a court of their own | ChatGPT, S1 and S2 |
 | The crowning | a victory window | your leader is crowned before the realm | Claude |
 | Grand tournament | a results table | you watch the jousts, round by round | ChatGPT, S3 |
+
+**The menus stay.** Mark, after the first throne room pictures: "I also still want the council menu". So every scene is an extra place to visit. The screen that is there today keeps working exactly as it does, with **one new button** that opens the scene, and leaving the scene leads back to it.
 
 **Nothing goes into main until Mark has seen that screen and says so.** Each screen has a branch and a pull request of its own.
 
@@ -16,12 +18,13 @@ Mark, Dec 29, on five concept pictures: "PERFECT!!! All of these are AMAZING". E
 
 Read `assets/scenes/throne-room.js` and `.css` first, then `tools/scene-art/README.md`. The rules in that README hold for every screen. In short:
 
-- The scene is a picture over the screen that already works. Its buttons **press that screen's own buttons**. It never changes a rule, a price or the save.
-- The plain screen stays below, one tap away.
+- One new button on the screen that is there today opens the scene, with a small glimpse of it (`.throneDoor`). Nothing else on that screen changes.
+- The scene's buttons **press that screen's own buttons**. It never changes a rule, a price or the save.
+- Its way out, and the drawer's ✕, lead back to that screen.
 - People are pictures of their own on a clear ground, so somebody who is captured, healing or beaten is not there.
 - Its own files in `assets/scenes/`. `index.html` gets the two tags at its end and nothing else: it is within 60 KB of its limit.
 - One picture at a time in memory, under 420 KB on disk and 2,000 pixels wide, let go when the screen closes. Every tap at least 44 by 44 on a 390-pixel screen. No sideways scroll of the page. `prefers-reduced-motion` respected.
-- If a picture fails to load, the plain screen shows.
+- If a picture fails to load, the scene closes and today's screen shows.
 - Plain words. Say "troops", never "soldiers".
 - The people are the game's own lords (`tools/scene-art/pose-figures.mjs`), never new faces.
 
@@ -31,7 +34,7 @@ Read `assets/scenes/throne-room.js` and `.css` first, then `tools/scene-art/READ
 
 Concept: `tools/scene-art/concepts/rival-court.webp`; the script behind it is `concepts/rival-court.py`.
 
-Open Diplomacy and the realm's other rulers are there to visit. Swipe from court to court (or tap a crest in a row, only houses that still hold land). Each court shows:
+Diplomacy stays the list it is, with one new button, "Visit the courts". It opens on the ruler you like: the realm's other rulers are there to visit. Swipe from court to court (or tap a crest in a row, only houses that still hold land). Each court shows:
 
 - **the ruler on their throne** and two of their lords beside them. A lord who is captured or healing is missing. If the ruler is away or taken, the second lord speaks for the house, standing beside the empty throne.
 - **one spoken line** that fits how things stand: at war, neutral, a pact with its seasons left, trade, alliance, beaten back, stronger or weaker than you. Write five or so for each ruler in that ruler's own voice, and pick by the real numbers. Never a promise the game doesn't keep.

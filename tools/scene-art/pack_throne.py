@@ -8,7 +8,7 @@ for h in map(int,sys.argv[2:] or [0,10,11,12,13,14]):
         f='%s/h%d-%d.png'%(W,h,l)
         if os.path.exists(f):
             im=Image.open(f).convert('RGB')
-            if im.width>=1900:im.save('%s/hall-%d-%d.webp'%(A,h,l),quality=80,method=6);print(h,l,im.size,os.path.getsize('%s/hall-%d-%d.webp'%(A,h,l))//1024,'KB')
+            if im.width>=1900:w_,h_=im.size;im.crop((int(w_*.06),int(h_*.24),int(w_*.94),int(h_*.24+w_*.88*.27))).resize((800,216),3).save('%s/door-%d-%d.webp'%(A,h,l),quality=78,method=6);im.save('%s/hall-%d-%d.webp'%(A,h,l),quality=80,method=6);print(h,l,im.size,os.path.getsize('%s/hall-%d-%d.webp'%(A,h,l))//1024,'KB')
     f='%s/lords/%d.json'%(W,h)
     if os.path.exists(f):
         d=json.load(open(f));L[h]=[[d['lords'][str(i)][k] for k in 'xywh'] for i in range(4)];seat=d['seat']

@@ -3,6 +3,8 @@
 from scene_kit import *
 from beasts import beasthead,guardian,rookbird,gauntlet
 CAM=((0,-17.5,6.4),(0,3,3.35),46);SIZE=(2200,1320)
+# each house's stone and wood (how it colors the kit's own), the light in its windows, and how strong the lamps are
+PALETTE={0:((1,1,1),(1,1,1),(.58,.74,1),1),10:((1.16,1.08,.90),(1.25,1.12,.86),(1,.95,.84),.85),11:((.22,.20,.22),(.52,.42,.40),(1,.42,.22),1.15),12:((.36,.33,.35),(.56,.50,.52),(1,.66,.40),1.1),13:((.60,.84,1.20),(.66,.78,.98),(.34,.66,1),1.12),14:((.98,.98,.62),(.92,.92,.62),(1,.88,.60),.9)}
 def main():
     r=np.random.default_rng(11);W=13.2;YB=11.0;tint(HO,2.4)
     def at(cx,cy,ang,fn,s=1):
@@ -15,7 +17,7 @@ def main():
     TC=({3:((.20,.165,.13),(.135,.11,.088),1.0,.6),4:((.17,.16,.17),(.115,.11,.12),1.3,.35),5:((.20,.18,.20),(.10,.095,.115),1.25,.16),6:((.30,.27,.29),(.075,.065,.095),1.25,.07)}.get(LV,((.17,.16,.17),(.12,.11,.12),1.3,.5)))
     H.STYLE['stone']={1:None,2:None,3:(.52,.50,.48),4:(.52,.52,.58),5:(.56,.55,.62),6:(.66,.64,.72)}[LV];H.STYLE['trim']={6:(.96,.93,.97),5:(.78,.76,.82)}.get(LV,(.62,.60,.64));H.STYLE['floor']=(.62,.60,.58)
     # each house builds in its own stone and wood, under its own light: Stone in warm ivory, Char in black, Ashborne in charcoal, Vein in blue slate, Shade in olive
-    st_,wd_,win,lit={0:((1,1,1),(1,1,1),(.58,.74,1),1),10:((1.16,1.08,.90),(1.25,1.12,.86),(1,.95,.84),.85),11:((.22,.20,.22),(.52,.42,.40),(1,.42,.22),1.15 if LV>2 else 1.9),12:((.36,.33,.35),(.56,.50,.52),(1,.66,.40),1.1 if LV>2 else 1.7),13:((.60,.84,1.20),(.66,.78,.98),(.34,.66,1),1.12),14:((.98,.98,.62),(.92,.92,.62),(1,.88,.60),.9)}[HO]
+    st_,wd_,win,lit=PALETTE[HO];lit=lit*{11:1.65,12:1.55}.get(HO,1) if LV<3 else lit
     T3=lambda c,k:None if c is None else tuple(a*b for a,b in zip(c,k));soft=tuple(.45+.55*v for v in st_);H.STYLE['trim']=T3(H.STYLE['trim'],soft);H.STYLE['floor']=T3(H.STYLE['floor'],soft);H.STYLE['stone']=T3(H.STYLE['stone'],st_)
     EXTRA['tile']=mat_tile(T3(TC[0],soft),T3(TC[1],soft),*TC[2:])
     for k_ in('timber','beam','plank','log','thatch'):PLAIN[k_]=T3(PLAIN[k_][:3],wd_)+(PLAIN[k_][3],)

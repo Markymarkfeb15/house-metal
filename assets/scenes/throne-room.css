@@ -1,6 +1,6 @@
-/* The throne room over the royal council's menu (throne-room.js). */
-.throneRoom{position:relative;margin:0 0 14px;overflow:hidden;background:radial-gradient(circle at 50% 45%,#5b4636,#241d24 70%);box-shadow:0 4px 18px #0009}
-.hasThroneRoom>.royalMasthead{display:none}
+/* The throne room, and its door in the royal council's menu (throne-room.js). */
+.throneRoom{position:relative;margin:0;overflow:hidden;background:radial-gradient(circle at 50% 45%,#5b4636,#241d24 70%);box-shadow:0 4px 18px #0009}
+.hasThroneRoom>:not(.throneRoom){display:none!important}
 .trView{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
 .trView::-webkit-scrollbar{display:none}
 .trStage{position:relative;overflow:hidden}
@@ -37,3 +37,8 @@
 .trFire{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,#ffb35a66,#ff8a2e26 45%,#ff7a1e00);opacity:.5;animation:trFlicker 2.4s ease-in-out infinite;will-change:opacity}
 @keyframes trFlicker{0%,100%{opacity:.35}18%{opacity:.85}31%{opacity:.5}47%{opacity:.95}62%{opacity:.4}80%{opacity:.75}}
 @media(prefers-reduced-motion:reduce){.trFire{animation:none}}
+#campaignDrawer .throneDoor{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:92px!important;margin:0 0 16px;padding:12px 14px!important;text-align:left;color:#f7e6bd;background-color:#2b2230!important;background-size:cover!important;background-position:center!important;border:1px solid #d2ae69!important;border-radius:6px;box-shadow:0 3px 10px #0007}
+.throneDoor strong{display:block;font:700 20px/1.15 Georgia,serif;color:#ffe7b0;text-shadow:0 1px 4px #000}
+.throneDoor small{display:block;margin-top:4px;font-size:13px;color:#efe2c8;text-shadow:0 1px 3px #000}
+.throneDoor .royalChevron{text-shadow:0 1px 4px #000}
+#campaignDrawer.overThrone{overflow:hidden!important}
