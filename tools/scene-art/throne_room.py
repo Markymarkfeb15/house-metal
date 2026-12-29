@@ -12,8 +12,14 @@ def main():
             for i in range(b.get(k,0),len(v[0])):x,y,z=v[0][i];v[0][i]=(cx+s*(x*co-y*si),cy+s*(x*si+y*co),z*s)
         for i in range(nf,len(FIRE)):x,y,z,q=FIRE[i];FIRE[i]=(cx+s*(x*co-y*si),cy+s*(x*si+y*co),z*s,q*s)
     EXTRA['dirt']=mat_plain((.12,.08,.05),1);EXTRA['fur']=mat_plain((.16,.10,.06),1);EXTRA['coin']=mat_plain((1,.62,.14),.25,.9)
-    EXTRA['tile']=mat_tile(*{3:((.20,.165,.13),(.135,.11,.088),1.0,.6),4:((.17,.16,.17),(.115,.11,.12),1.3,.35),5:((.20,.18,.20),(.10,.095,.115),1.25,.16),6:((.30,.27,.29),(.075,.065,.095),1.25,.07)}.get(LV,((.17,.16,.17),(.12,.11,.12),1.3,.5)))
+    TC=({3:((.20,.165,.13),(.135,.11,.088),1.0,.6),4:((.17,.16,.17),(.115,.11,.12),1.3,.35),5:((.20,.18,.20),(.10,.095,.115),1.25,.16),6:((.30,.27,.29),(.075,.065,.095),1.25,.07)}.get(LV,((.17,.16,.17),(.12,.11,.12),1.3,.5)))
     H.STYLE['stone']={1:None,2:None,3:(.52,.50,.48),4:(.52,.52,.58),5:(.56,.55,.62),6:(.66,.64,.72)}[LV];H.STYLE['trim']={6:(.96,.93,.97),5:(.78,.76,.82)}.get(LV,(.62,.60,.64));H.STYLE['floor']=(.62,.60,.58)
+    # each house builds in its own stone and wood, under its own light: Stone in warm ivory, Char in black, Ashborne in charcoal, Vein in blue slate, Shade in olive
+    st_,wd_,win,lit={0:((1,1,1),(1,1,1),(.58,.74,1),1),10:((1.16,1.08,.90),(1.25,1.12,.86),(1,.95,.84),.85),11:((.22,.20,.22),(.52,.42,.40),(1,.42,.22),1.15 if LV>2 else 1.9),12:((.36,.33,.35),(.56,.50,.52),(1,.66,.40),1.1 if LV>2 else 1.7),13:((.60,.84,1.20),(.66,.78,.98),(.34,.66,1),1.12),14:((.98,.98,.62),(.92,.92,.62),(1,.88,.60),.9)}[HO]
+    T3=lambda c,k:None if c is None else tuple(a*b for a,b in zip(c,k));soft=tuple(.45+.55*v for v in st_);H.STYLE['trim']=T3(H.STYLE['trim'],soft);H.STYLE['floor']=T3(H.STYLE['floor'],soft);H.STYLE['stone']=T3(H.STYLE['stone'],st_)
+    EXTRA['tile']=mat_tile(T3(TC[0],soft),T3(TC[1],soft),*TC[2:])
+    for k_ in('timber','beam','plank','log','thatch'):PLAIN[k_]=T3(PLAIN[k_][:3],wd_)+(PLAIN[k_][3],)
+    EXTRA['blaze']=mat_plain((1,.13,.02),.5,0,1.1);EXTRA['pane']=mat_plain(win if HO else (.62,.75,1),.5,0,3.2)
     HT={1:5.0,2:6.0,3:7.6,4:9.2,5:10.4,6:11.2}[LV]       # where the roof starts
     metal='bronze' if LV<6 else 'gild'
     # ---- floor
@@ -75,17 +81,17 @@ def main():
             for x in((7.0,10.6) if LV>3 else (8.8,)):
                 x*=s;w,z0,z1=(.8,4.9,HT-1.6) if LV>3 else (.7,3.6,5.8);y=YB-.03;pane='pane'
                 if LV>4:
-                    n=6;cs=['cp','cg','cw2'];EXTRA['cp']=mat_plain(tuple(min(1,v*1.8) for v in lin(HOUSE[HO])),.4,0,1.5);EXTRA['cg']=mat_plain((1,.55,.12),.4,0,1.3);EXTRA['cw2']=mat_plain((.62,.75,1),.4,0,1.6)
+                    n=6;cs=['cp','cg','cw2'];EXTRA['cp']=mat_plain(tuple(min(1,v*1.8) for v in lin(HOUSE[HO])),.4,0,1.5);EXTRA['cg']=mat_plain((1,.55,.12),.4,0,1.3);EXTRA['cw2']=mat_plain(win if HO else (.62,.75,1),.4,0,1.6)
                     for i in range(n):
                         for j in range(2):
                             a,b=z0+(z1-z0)*i/n,z0+(z1-z0)*(i+1)/n;add(cs[(i+j*2+(i//2))%3],[(x-w+j*w+.02,y,a+.02),(x+j*w-.02,y,a+.02),(x+j*w-.02,y,b-.02),(x-w+j*w+.02,y,b-.02)],[(0,1,2,3)])
                     add('cp',[(x-w+.03,y,z1),(x+w-.03,y,z1),(x,y,z1+.95)],[(0,1,2)])
                 else:add(pane,[(x-w,y,z0),(x+w,y,z0),(x+w,y,z1),(x,y,z1+.7),(x-w,y,z1)],[(0,1,2,3,4)])
                 for q in(-w,0,w):box('trim',(x+q,y-.05,z0-.05),(.13,.16,z1-z0+(.05 if q else .8)))
-                box('trim',(x,y-.05,z0-.15),(2*w+.4,.26,.18));light('AREA',(x,YB-.5,(z0+z1)/2),(260,420,560,680)[LV-3],(.58,.74,1),1.4,(x*.72,-3,0))
+                box('trim',(x,y-.05,z0-.15),(2*w+.4,.26,.18));light('AREA',(x,YB-.5,(z0+z1)/2),(260,420,560,680)[LV-3],win,1.4,(x*.72,-3,0))
     else:
         for s in(-1,1):
-            x=s*8.8;add('pane',[(x-.5,YB-.05,2.9),(x+.5,YB-.05,2.9),(x+.5,YB-.05,3.9),(x-.5,YB-.05,3.9)],[(0,1,2,3)]);box('beam',(x,YB-.1,2.8),(1.3,.14,.12));box('beam',(x,YB-.1,3.9),(1.3,.14,.12));box('beam',(x,YB-.1,2.9),(.08,.12,1.0));light('AREA',(x,YB-.6,3.4),150,(.62,.78,1),1,(x*.8,0,0))
+            x=s*8.8;add('pane',[(x-.5,YB-.05,2.9),(x+.5,YB-.05,2.9),(x+.5,YB-.05,3.9),(x-.5,YB-.05,3.9)],[(0,1,2,3)]);box('beam',(x,YB-.1,2.8),(1.3,.14,.12));box('beam',(x,YB-.1,3.9),(1.3,.14,.12));box('beam',(x,YB-.1,2.9),(.08,.12,1.0));light('AREA',(x,YB-.6,3.4),150,win,1,(x*.8,0,0))
     # ---- the dais and the throne
     n=(0,1,2,3,4,5)[LV-1];y0=8.4;st={1:'plank',2:'plank',3:'floor'}.get(LV,'trim')
     if LV==1:slab(rect(1.7,1.4,0,y0),0,.22,'plank');z=.22
@@ -122,6 +128,7 @@ def main():
             for y in(.9,5.4):box('iron',(sd*(W-.2),y,3.5),(.32,.09,.09));lathe('iron',sd*(W-.42),y,[(.05,3.4),(.17,3.8),(.19,3.98)],8);flames(sd*(W-.42),y,3.9,.28);light('POINT',(sd*(W-.8),y,4.4),95,(1,.56,.24),.18)
             box('trim',(sd*(W-.06),-2,0),(.2,26,.55));box('timber',(sd*(W-.04),-2,.55),(.14,26,1.9));box('gild' if LV==6 else 'beam',(sd*(W-.08),-2,2.45),(.24,26,.16))
     if LV>3:[(box('timber',(q*9.0,YB-.03,.55),(8.0,.12,1.9)),box('gild' if LV==6 else 'beam',(q*9.0,YB-.08,2.45),(8.0,.22,.16)),[box('beam',(q*9.0+x,YB-.1,.55),(.1,.08,1.9)) for x in np.arange(-3.9,4,.78)]) for q in(-1,1)]
+    adorn(HO,LV,W,YB)
     # ---- fires
     def basket(x,y,s=1,h=1.5):lathe('iron',x,y,[(.38*s,0),(.08,.25),(.07,h),(.42*s,h+.3),(.46*s,h+.5)],10);flames(x,y,h+.35,.5*s);light('POINT',(x,y-.25,h+1.1),150*s,(1,.52,.20),.25)
     if LV<3:
@@ -248,11 +255,11 @@ def main():
     for q in(.7,1.7):box('iron',(X,y-.1,q),(1.6,.07,.08))
     for s in(-1,1):box('trim' if LV>2 else 'beam',(X+s*.95,y-.06,0),(.3,.32,dh))
     box('trim' if LV>2 else 'beam',(X,y-.06,dh),(2.2,.34,.32));box('iron',(X+.42,y-.18,1.05),(.2,.08,.22))
+    lights(LV,lit)
     K.build(0)
     co,si=math.cos(EP[2]),math.sin(EP[2])
     for _,h,x,_y,zz,w in pics0:crest(h,EP[0]+x*co+.04*si,EP[1]+x*si-.04*co,zz,w,(si,-co,0),k='s')
     w,d=(2.0,2.4,2.9,3.4,3.7,4.0)[LV-1]-.35,(1.3,1.5,1.9,2.2,2.4,2.6)[LV-1]-.3;picplane(C+'map.png',0,TY,1.008,d,w,(0,0,1),(-1,0,0),alpha=False)
-    lights(LV)
 def beast(h,LV,x,y,z,m):
     # what crowns the throne: the house's own creature or sign, bigger with the level
     s=(.42,.5,.62,.72,.82,.95)[LV-1]
@@ -260,7 +267,7 @@ def beast(h,LV,x,y,z,m):
         for q in(-1,1):horn('bone',x+q*.35,y,z-.1,q*.45,0,.7,.09)
         return
     if h in(0,10):beasthead('bear' if h==0 else 'lion',x,y-.15*s,z-.12*s,1.12*s if h==0 else s,m)
-    elif h==11:disc('ember',x,y-.2,z+.75*s,.62*s,rays=14,rm=m)
+    elif h==11:disc('blaze',x,y-.2,z+.75*s,.62*s,rays=14,rm=m)
     elif h==12:rookbird(x,y-.1,z-.02,.80*s,'iron')
     elif h==13:[crystal(x+q*.55*s,y,z-.05,(.55 if q else .9)*s) for q in(-1,0,1)]
     elif h==14:gauntlet(x,y,z+.1*s,.85*s,m)
@@ -270,10 +277,47 @@ def statue(h,x,y,z,s,m):
     elif h==12:slab(rect(.7*s,.7*s,x,y),z,z+1.5*s,'stone');rookbird(x,y,z+1.42*s,.80*s,'iron')
     elif h==13:slab(rect(.7*s,.7*s,x,y),z,z+.7*s,'stone');[crystal(x+a,y+b,z+.7*s,q*s) for a,b,q in((0,0,1.5),(-.35,.1,.8),(.35,-.05,.95))]
     elif h==14:slab(rect(.8*s,.8*s,x,y),z,z+.9*s,'stone');gauntlet(x,y,z+1.1*s,1.25*s,m)
-    elif h==11:slab(rect(.7*s,.7*s,x,y),z,z+.9*s,'stone');spike(x,y,z+.9*s,3.4*s,.42*s,'iron');disc('ember',x,y-.55*s,z+2.4*s,.42*s,rays=12,rm=m)
-def lights(LV):
-    light('SPOT',(0,-1.5,9.5 if LV>3 else 7),(500,650,900,1500,2000,2500)[LV-1],(1,.88,.70),.3,(0,8.2,1.8),34);light('AREA',(0,-13,7.5),(300,280,230,190,190,200)[LV-1],(1,.80,.62),7,(0,3,1.5))
-    for s in(-1,1):light('AREA',(s*8.5,-9.5,6.5),(230,220,190,170,170,180)[LV-1],(1,.80,.60),4,(s*8.6,3,1.2))
+    elif h==11:slab(rect(.7*s,.7*s,x,y),z,z+.9*s,'stone');spike(x,y,z+.9*s,3.4*s,.42*s,'iron');disc('blaze',x,y-.55*s,z+2.4*s,.42*s,rays=12,rm=m)
+def adorn(h,LV,W,YB):
+    # what only this house would keep in its hall, more of it the higher the castle
+    r=np.random.default_rng(40+h);big=(.45,.6,.75,.95,1.1,1.25)[LV-1];feet=[(s*x,y) for s in(-1,1) for x,y in(((4.7,3.6),(4.7,8.6)) if LV>3 else ((4.4,8.9),))]
+    if h==10:
+        # evergreens and roses in tubs
+        EXTRA['leaf']=mat_plain((.055,.13,.03),.9);EXTRA['bloom']=mat_plain((.92,.72,.20),.6)
+        for x,y in((-3.3,6.2),(3.3,6.2)) if LV<4 else ((-6.1,2.4),(6.1,2.4),(-6.1,9.2),(6.1,9.2)):
+            lathe('timber',x,y,[(.30,0),(.38,.5*big),(.40,.55*big)],12);lathe('beam',x,y,[(.06,.4*big),(.05,1.2*big)],6)
+            for k in range(26):a=r.uniform(0,6.3);e=r.uniform(-1.2,1.5);q=.44*big;ball('leaf',x+q*math.cos(a)*math.cos(e),y+q*math.sin(a)*math.cos(e),1.55*big+q*math.sin(e),.17*big,n=7)
+            for k in range(14):a=r.uniform(PI,2*PI);e=r.uniform(-1,1.3);q=.60*big;ball('bloom',x+q*math.cos(a)*math.cos(e),y+q*math.sin(a)*math.cos(e),1.55*big+q*math.sin(e),.045*big,n=6)
+    elif h==11:
+        # melted iron runs down channels beside the carpet, under bars
+        EXTRA['melt']=mat_plain((1,.17,.015),.6,0,2.6)
+        for q in(-1,1):
+            x=q*(1.62+.16*LV);y0,y1=(-13,1.0) if LV>2 else (-6.4,-1.2);n=(3,4,6,8,10,12)[LV-1]
+            box('melt',(x,(y0+y1)/2,.02),((.10,.14,.20,.24,.28,.32)[LV-1],y1-y0,.03));[box('iron',(x+k*(.09+.022*LV),(y0+y1)/2,.02),(.05,y1-y0,.07)) for k in(-1,1)]
+            for y in np.linspace(y0+.4,y1-.2,n*2):box('iron',(x,y,.06),(.24+.05*LV,.05,.03))
+            for y in np.linspace(-6.5,.2,3):light('POINT',(x,y,.35),16*big,(1,.25,.05),.15)
+    elif h==12:
+        # black candles in clusters, and rooks on perches
+        EXTRA['wax']=mat_plain((.035,.03,.035),.35)
+        for x,y in feet:
+            sx=1 if x>0 else -1
+            for k in range(int(5+3*LV)):a=r.uniform(0,6.3);d=r.uniform(.72,1.0)+.02*k if LV>3 else r.uniform(0,.5);z=r.uniform(.14,.62)*(.8+.4*big);px,py=x+d*math.cos(a),y-abs(d*math.sin(a));lathe('wax',px,py,[(.055,0),(.045,z)],7);flames(px,py,z,.055)
+            light('POINT',(x,y-1.0,1.0),34*big,(1,.55,.22),.2)
+        for x,y in((-3.35,5.9),(3.35,5.9)) if LV<4 else ((-6.2,5.8),(6.2,5.8)):lathe('iron',x,y,[(.3,0),(.05,.12),(.045,1.7*big)],8);box('iron',(x,y,1.7*big),(.8,.06,.06));rookbird(x,y-.02,1.7*big+.02,.34*big,'iron',.05)
+    elif h==13:
+        # blue crystal breaks up through the floor
+        EXTRA['shard']=mat_plain((.10,.40,1),.12,0,1.0)
+        for x,y in feet:
+            for k in range(int(4+2.2*LV)):a=r.uniform(PI,2*PI) if LV>3 else r.uniform(0,6.3);d=r.uniform(.80,1.15) if LV>3 else r.uniform(0,.45);q=r.uniform(.4,1.25)*big;px,py=x+d*math.cos(a),y+d*math.sin(a);tx,ty=px+.32*q*math.cos(a),py+.32*q*math.sin(a);w=.13*q;lo=[(px+w*math.cos(i*PI/3),py+w*math.sin(i*PI/3),0) for i in range(6)];mi=[(px+(tx-px)*.75+w*1.12*math.cos(i*PI/3),py+(ty-py)*.75+w*1.12*math.sin(i*PI/3),q*.78) for i in range(6)];add('shard',lo+mi+[(tx,ty,q)],[(i,(i+1)%6,6+(i+1)%6,6+i) for i in range(6)]+[(6+i,6+(i+1)%6,12) for i in range(6)])
+            light('POINT',(x,y-1.3,.9),60*big,(.22,.55,1),.3)
+    elif h==14:
+        # iron fists on posts, wound with chain
+        for x,y in((-3.4,6.0),(3.4,6.0)) if LV<4 else ((-6.2,3.0),(6.2,3.0),(-6.2,8.6),(6.2,8.6)):
+            lathe('stone' if LV>2 else 'log',x,y,[(.42*big,0),(.36*big,.12),(.26*big,.2),(.24*big,1.15*big),(.34*big,1.25*big)],8);gauntlet(x,y,1.45*big,.62*big,'bronze' if LV<6 else 'gild',.03)
+            for k in range(40):a=k*.62;ball('iron',x+.29*big*math.cos(a),y+.29*big*math.sin(a),.24*big+k*.020*big,.045*big,.045*big,.028*big,6)
+def lights(LV,k=1):
+    light('SPOT',(0,-1.5,9.5 if LV>3 else 7),(500,650,900,1500,2000,2500)[LV-1]*k,(1,.88,.70),.3,(0,8.2,1.8),34);light('AREA',(0,-13,7.5),(300,280,230,190,190,200)[LV-1]*k,(1,.80,.62),7,(0,3,1.5))
+    for s in(-1,1):light('AREA',(s*8.5,-9.5,6.5),(230,220,190,170,170,180)[LV-1]*k,(1,.80,.60),4,(s*8.6,3,1.2))
     world((.022,.026,.055),1)
 def points():
     # where the taps go, as parts of the picture's width and height

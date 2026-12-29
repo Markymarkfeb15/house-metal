@@ -1,0 +1,10 @@
+# Puts the "choose your house" pictures into the game: python pack_houses.py <work folder>
+# ch-<house>.png and .json become assets/scenes/house-<house>.webp and the lords' places in choose-house.js.
+import sys,os,json,re
+from PIL import Image
+W=sys.argv[1];A=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/scenes');L={}
+for h in(0,10,11,12,13,14):
+    f='%s/ch-%d'%(W,h)
+    if os.path.exists(f+'.png'):
+        im=Image.open(f+'.png').convert('RGB');out='%s/house-%d.webp'%(A,h);im.save(out,quality=80,method=6);L[h]=json.load(open(f+'.json'))['lords'];print(h,im.size,os.path.getsize(out)//1024,'KB')
+js=os.path.join(A,'choose-house.js');s=open(js).read();s=re.sub(r'/\*@lords\*/\{.*?\};',lambda m:'/*@lords*/'+json.dumps({str(k):v for k,v in L.items()},separators=(',',':'))+';',s);open(js,'w').write(s)
