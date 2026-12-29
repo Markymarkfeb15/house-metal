@@ -1,0 +1,26 @@
+{
+  "mountain-king": {
+    "name": "Mountain King",
+    "file": "models/legendary/mountain-king.glb",
+    "height": 3.25,
+    "style": "slash",
+    "cameraRoom": 7.0,
+    "region": "mountain"
+  },
+  "hollow-knight": {
+    "name": "Hollow Knight",
+    "file": "models/legendary/hollow-knight.glb",
+    "height": 2.15,
+    "style": "slash",
+    "cameraRoom": 5.6,
+    "region": "ruins"
+  },
+  "ash-witch": {
+    "name": "Ash Witch",
+    "file": "models/legendary/ash-witch.glb",
+    "height": 1.95,
+    "style": "cast",
+    "cameraRoom": 5.4,
+    "region": "volcanic"
+  }
+}
