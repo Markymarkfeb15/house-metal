@@ -15,6 +15,8 @@ One series has an open job: **a castle of its own for each house**. Ticket H1 ca
 
 A second, separate job is READY too: **the three legendary figures, ticket F2, three small touches** (below the castle tickets). The two share no files, so do them in either order, each in its own pull request.
 
+**v0.147.1 is in main** (Dec 29), on Mark's word: "Merge the shield fix". Braxton's shield no longer floats beside the hand in battle.
+
 **v0.147.0 is in main** (Dec 29), on Mark's word: "Merge the 23 climbs". Claude's 23 castles, Coldwater among them, have all six levels in the game now. Your castles still go into the branch `castle-six-levels`, which stays open for them.
 
 **v0.146.0 is in main** (Dec 29), on Mark's word: "Yes merge all of that!" It holds your promotion explanations (PR 226) and your rival armies with a character (PR 227). Don't merge those two pull requests: their work is in, with changes. Claude corrected the words for Speed and Skill, because the real-time battles work differently from the old ones: Speed makes a fighter walk and strike faster, and there is no general dodge, follow-up attack or critical hit.
