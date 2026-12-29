@@ -10,7 +10,11 @@ const HM_PLACES={
  Coldwater:{label:[-15,11.5],parts:{armory:[35,55,-7,11],barracks:[31,51,26,45],stables:[-54,-32,-10,8],magetower:[-32,2,42,76],market:[13,43,60,80]},ground:{ground:'armory'},front:{front:'armory'},roads:['barracks'],
   keep:[[-38,-28,-15,20],[-32,-14,14,31],[-14,8,26,34],[8,28,16,32],[26,37,-14,18],[-32,-12,-38,-18],[-12,14,-40,-31],[14,33,-36,-18],[-40,-30,27,37]]},
  Highmere:{label:[-1,10.6],parts:{barracks:[-20,16,33,45],armory:[20,37,1,19],stables:[-41,-19,44,66],magetower:[17,29,-33,-21],market:[-31,-18,-10,17]},roads:['armory','barracks'],keep:[]},
- Pinebarrow:{label:[4,11.4],parts:{armory:[20,47,24,44],barracks:[-48,-24,5,31],stables:[-29,8,42,55],magetower:[33,53,-8,2],market:[11,40,51,67]},roads:['barracks','magetower'],keep:[]}
+ Pinebarrow:{label:[4,11.4],parts:{armory:[20,47,24,44],barracks:[-48,-24,5,31],stables:[-29,8,42,55],magetower:[33,53,-8,2],market:[11,40,51,67]},roads:['barracks','magetower'],keep:[]},
+ Gullwatch:{label:[-1,14.6],parts:{armory:[22,52,-4,38],barracks:[-58,-25,9,31],stables:[-48,-24,-26,-8],magetower:[28,44,-32,-17],market:[-13,13,44,56]},roads:['barracks','armory'],keep:[]},
+ Southwatch:{label:[-7,15.6],parts:{armory:[14,37,10,46],barracks:[-56,-27,-4,21],stables:[27,56,-16,7],magetower:[-29,-15,-38,-24],market:[-15,7,36,49]},roads:['barracks','armory'],keep:[]},
+ Crowfield:{label:[3,14],parts:{armory:[28,55,3,30],barracks:[-46,-16,22,45],stables:[-55,-28,-20,5],magetower:[24,42,-32,-13],market:[3,24,38,54]},roads:['barracks','armory','stables'],keep:[]},
+ Charhold:{label:[2,15.4],parts:{armory:[24,57,-10,23],barracks:[-42,-20,17,33],stables:[-48,-22,-25,-8],magetower:[16,32,-28,-18],market:[-23,-2,34,49]},roads:['barracks','armory'],keep:[]}
 };
 function hmPlace(i){let n=S?.p?.[i]?.name;return n&&hmExpandedDistrictPlans.plans[i]?HM_PLACES[n]||null:null}
 function hmPlaceSheet(i,part,level){let id='castle-campaign-place-'+S.p[i].name.toLowerCase()+'-'+part+'-'+level,s=globalThis.hmStill?.sheets;return !s?.[id]&&!s?.[id+'_snow']?null:hmHallCold(i)&&s[id+'_snow']||!s[id]?id+'_snow':id}
