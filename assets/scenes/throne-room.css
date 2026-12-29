@@ -32,7 +32,8 @@
 .trDots i.on{background:#f1cf86}
 #campaignDrawer .trList{min-height:44px!important;padding:0 18px!important;font:700 14px/1 Georgia,serif!important;color:#f4e1bb!important;background:#241f30e8!important;border:1px solid #b99a5f!important;border-radius:22px!important}
 @media(prefers-reduced-motion:reduce){.trHall,.trLord{transition:none!important}}
-#campaignDrawer.overThrone .drawerTop{background:linear-gradient(#120f17e0,#120f1780 60%,#120f1700)!important;border-color:transparent!important;box-shadow:none!important}
+#campaignDrawer.overThrone .drawerTop{background:none!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important}
+.trUnder::before{content:'';position:absolute;inset:0 0 auto;height:96px;background:linear-gradient(#120f17e6,#120f1799 55%,#120f1700);z-index:1;pointer-events:none}
 .trFire{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,#ffb35a66,#ff8a2e26 45%,#ff7a1e00);opacity:.5;animation:trFlicker 2.4s ease-in-out infinite;will-change:opacity}
 @keyframes trFlicker{0%,100%{opacity:.35}18%{opacity:.85}31%{opacity:.5}47%{opacity:.95}62%{opacity:.4}80%{opacity:.75}}
 @media(prefers-reduced-motion:reduce){.trFire{animation:none}}

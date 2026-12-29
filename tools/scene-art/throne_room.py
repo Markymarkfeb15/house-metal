@@ -111,7 +111,7 @@ def main():
         if LV==6:lathe('gild',s*1.25,ty+.7,[(.16,z),(.13,z+TH*.8),(.02,z+TH*1.2)],6)
     beast(HO,LV,0,ty+.66,z+TH,metal)
     # house banners behind the throne
-    if LV==1:bigbanner(HO,0,YB-.15,5.9,1.6,2.1)
+    if LV==1:bigbanner(HO,0,YB-.15,4.85,1.5,1.9)
     elif LV==2:bigbanner(HO,0,YB-.3,5.55,1.7,2.1)
     else:
         bigbanner(HO,0,YB-.15,(8.6,10.4,12.2,13.2)[LV-3],(2.7,3.4,4.2,4.8)[LV-3],(4.0,4.9,5.4,5.8)[LV-3],crestk=.84)

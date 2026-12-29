@@ -7,7 +7,7 @@
  const RATIO=5/3;
  // Where each place is, as parts of the picture's width and height, and the menu button it presses.
  const PLACES=[
-  ['crown','Claim to the crown',.5,.405],['armies','Field armies',.5,.70],['command','Command',.628,.705],['heroes','Heroes & family',.386,.59],['diplomacy','Diplomacy',.619,.452],
+  ['crown','Claim to the crown',.5,.405],['armies','Field armies',.5,.70],['command','Command',.62,.705],['heroes','Heroes & family',.386,.59],['diplomacy','Diplomacy',.619,.452],
   ['research','Research',.179,.65],['treasury','Chronicle & treasury',.3,.565],['dynasties','Dynasties',.281,.41],['advisor','Wizard advisor',.1316,.552],['governors','Governors',.223,.775],
   ['bounties','Bounty board',.886,.548],['officers','Officers',.778,.69],['navy','Navy',.715,.548],['veterans','Named veterans',.7205,.405],['prisoners','Prisoners',.785,.475]];
  // Short words for the tag where the button's own are long.
