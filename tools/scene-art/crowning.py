@@ -52,7 +52,7 @@ for s in(-1,1):
         light('POINT',(x,y-.1,z+2.9),45,(1,.6,.3),.2)
 box('stone',(0,6.2,z),(1.9,1.4,.3));box('trim',(0,3.75,z),(1.5,.9,.42));slab([(-.85,6.6),(.85,6.6),(.85,6.85),(-.85,6.85)],z,z+3.2,'timber');box('cloth',(0,6.55,z+.9),(1.3,.08,2.0));beast(HID,4,0,6.72,z+3.2,'gild')
 for k in range(260):
-    x,y=r.uniform(-3.2,3.2),r.uniform(-7,3);zz=r.uniform(1.2,9) if k%2 else (.06 if y<1.4 else 99);a=r.uniform(0,6.3);q=r.uniform(.035,.07)
+    x,y=r.uniform(-3.2,3.2),r.uniform(-3.5,4);zz=r.uniform(1.2,9) if k%2 else (.06 if y<1.4 else 99);a=r.uniform(0,6.3);q=r.uniform(.035,.07)
     if zz>50:continue
     add('cloth' if k%3 else 'gw2',[(x-q*math.cos(a),y-q*math.sin(a),zz),(x,y,zz+q*.5),(x+q*math.cos(a),y+q*math.sin(a),zz+.02),(x,y,zz-q*.6 if zz>1 else zz)],[(0,1,2,3)])
 EXTRA['gw2']=mat_plain((.95,.90,.86),.8)
@@ -71,20 +71,20 @@ EXTRA['gem']=mat_plain(G['gp'],.12,0,.6);EXTRA['ruby']=mat_plain((.75,.02,.04),.
 A,B_,C1,C2=CAST[HID];GUESTS=[g for g in('halvard','ragnar','aurelian','selene')]
 if ACT=='a':
     # the leader kneels, the second in command holds the crown over them, everybody else is on one knee
-    lead=fig(A+'-knee',0,2.45,z,0,1.12);two=fig(B_+'-crown',0,3.62,z+.42,0,1.16);V=verts(two);V=V[V[:,2]>z+.42+1.15];V=V[np.argsort(V[:,1])][:max(40,len(V)//60)];hx,hy,hz=V.mean(0);crown(float(hx),float(hy)-.02,float(hz)-.02)
-    for n_,x,y,a in((C1+'-knee',-1.75,.3,146),(C2+'-knee',1.75,.2,-146),(GUESTS[0]+'-knee',-1.62,-2.5,146),(GUESTS[1]+'-knee',1.62,-2.5,-150)):fig(n_,x,y,0,a,1.05)
+    lead=fig(A+'-knee',0,2.45,z,0,1.12);two=fig(B_+'-crown',0,3.62,z+.42,0,1.16);V=verts(two);V=V[V[:,2]>z+.42+1.15];V=V[np.argsort(V[:,1])][:max(40,len(V)//60)];hx,hy,hz=V.mean(0);crown(float(hx),float(hy)-.02,float(hz)-.17,.205)
+    for n_,x,y,a in((C1+'-knee',-1.66,.3,146),(C2+'-knee',1.66,.2,-146),(GUESTS[0]+'-knee',-1.36,-1.9,150),(GUESTS[1]+'-knee',1.36,-1.9,-150)):fig(n_,x,y,0,a,1.05)
 else:
     # crowned: the leader stands, the crown on their head, and the hall is on its feet
     lead=fig(A+'-crowned',0,2.35,z+.0,0,1.16);V=verts(lead,HEAD.get(HID,'eye|brow|beard'));V=V if len(V) else verts(lead);c0=V.mean(0);al=verts(lead);cx,cyy=float(c0[0]),float(c0[1])+.10*1.16;N=al[np.hypot(al[:,0]-cx,al[:,1]-cyy)<.13];top=float(np.sort(N[:,2])[-max(3,len(N)//200)]);band=al[(np.abs(al[:,2]-(top-.10))<.02)&(np.hypot(al[:,0]-cx,al[:,1]-cyy)<.24)];R_=float(np.quantile(np.hypot(band[:,0]-cx,band[:,1]-cyy),.9)) if len(band) else .16;crown(cx,cyy,top-.10,max(.15,min(.215,R_+.012)))
     fig(B_+'-cheer',-1.25,3.5,z,12,1.08)
-    for n_,x,y,a in((C1+'-cheer',-1.95,.3,150),(C2+'-cheer',1.95,.2,-150),(GUESTS[0]+'-cheer',-1.75,-2.6,150),(GUESTS[1]+'-cheer',1.75,-2.6,-150),(GUESTS[2]+'-cheer',1.55,3.3,-14)):fig(n_,x,y,z if y>3 else 0,a,1.05)
+    for n_,x,y,a in((C1+'-cheer',-1.72,.3,155),(C2+'-cheer',1.72,.2,-155),(GUESTS[0]+'-cheer',-1.40,-1.9,158),(GUESTS[1]+'-cheer',1.40,-1.9,-158),(GUESTS[2]+'-cheer',1.55,3.3,-14)):fig(n_,x,y,z if y>3 else 0,a,1.05)
 K.build(0)
-light('SPOT',(0,-1.5,12.5),4200,(1,.88,.66),.25,(0,2.8,1.8),19,.5);light('AREA',(0,8.6,cz),900,(.95,.80,1),4,(0,-2,0));light('AREA',(-2.5,-10,5),420,(1,.84,.72),4,(0,2,1.8))
+light('SPOT',(0,-1.5,12.5),6200,(1,.88,.66),.25,(0,2.8,1.8),19,.5);light('AREA',(0,8.6,cz),900,(.95,.80,1),4,(0,-2,0));light('AREA',(-2.5,-10,5),420,(1,.84,.72),4,(0,2,1.8))
 for s in(-1,1):
     for y in(-5,-1,3):light('AREA',(s*(W-.1),y,8),230,(.75,.78,1),1.6,(0,y-1,0))
-world((.05,.04,.09),1);fog((-5.6,-11,.02),(5.6,8.9,14.5),.004,(1,.93,.86))
+world((.05,.04,.09),1);fog((-5.6,-11,.02),(5.6,8.9,14.5),.0018,(1,.93,.86))
 for q in(-1,1):light('SPOT',(q*2.2,7.8,13.5),1500 if ACT=='b' else 700,(1,.90,.70),.3,(q*.4,1.5,1),16,.7)
-shoot(OUT,(0,-9.8,3.3),(0,2.6,3.65),50,W=1000,Hh=1720,spp=SPP,expo=.55 if ACT=='a' else .72,pct=PCT)
+shoot(OUT,(0,-8.8,3.3),(0,2.6,3.45),47,W=1000,Hh=1720,spp=SPP,expo=.42 if ACT=='a' else .55,look='AgX - Punchy',pct=PCT)
 from bpy_extras.object_utils import world_to_camera_view as wc
 import json
 S_=bpy.context.scene;q=wc(S_,S_.camera,Vector(CROWN[0]));json.dump(dict(crown=[round(q.x,4),round(1-q.y,4)]),open(OUT.replace('.png','.json'),'w'));print('DONE',OUT)
