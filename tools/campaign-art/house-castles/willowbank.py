@@ -5,22 +5,53 @@ NAME='Willowbank'
 GATE=(0,8.6)
 GATES=((0,4.2),(0,5.8),(0,7.1))
 def pigment():H.STYLE.update(stone=(.34,.33,.42),trim=(.46,.42,.50),floor=(.42,.40,.46))
-def rookery(x,y,z,w,rh,n=4):
-    # A central timber/stone lantern, visibly open so the rookery can be read.
-    box('stone',(x,y,0),(w*.76,w*.76,z))
-    for a,b in((0,-1),(1,0),(-1,0)):window(x+a*w*.38,y+b*w*.38,max(.9,z-2.7),.45,1.6,math.atan2(b,a))
-    box('trim',(x,y,z),(w*1.08,w*1.08,.36))
-    h=max(1.0,w*.74)
-    for i in(-1,1):
-        for j in(-1,1):box('stone',(x+i*w*.4,y+j*w*.4,z+.25),(.38,.38,h))
-    pyramid(x,y,w,w,z+.25+h,rh,.45)
-    for k in range(n):a=math.tau*k/max(1,n);rook(x+w*.55*math.cos(a),y+w*.55*math.sin(a),z+.43,.60 if w<3 else .95,a)
-    if z>9:banner(x,y-w*.4,z-1.0,w*.36,min(4,z*.3),off=.24)
+def twig(mat,a,b,r):
+    a=np.array(a,float);b=np.array(b,float);u=b-a;u/=np.linalg.norm(u)
+    v=np.cross(u,(0,0,1));v=np.cross(u,(1,0,0)) if np.linalg.norm(v)<.01 else v
+    v/=np.linalg.norm(v);w=np.cross(u,v);N=6
+    V=[tuple(q+r*(v*math.cos(t)+w*math.sin(t))) for q in(a,b) for t in np.linspace(0,2*PI,N,endpoint=False)]
+    add(mat,V,[(k,(k+1)%N,(k+1)%N+N,k+N) for k in range(N)]+[tuple(range(N)),tuple(range(N,N*2))])
+def nest(x,y,z,r,h,n):
+    # The nest is a genuinely open ragged timber bowl. A warm light spills out between its interleaved beams.
+    lathe('beam',x,y,[(r*.42,z),(r*.64,z+h*.36),(r*.89,z+h*.65),(r*.96,z+h*.82),(r*.83,z+h*.80),(r*.72,z+h*.54),(r*.50,z+h*.32),(r*.35,z+h*.18)],40,False)
+    yard(poly(32,r*.48,r*.48,x,y),z+h*.24,'ember')
+    C=22+3*n
+    for k in range(4+n):
+        t=k/(3+n);rr=r*(.47+.52*t)
+        for j in range(C):
+            a=2*PI*(j+.5*(k%2))/C;bb=a+2*PI*1.38/C
+            z0=z+h*(.13+.76*t)+h*.065*math.sin(j*2.6+k)
+            A=(x+rr*math.cos(a),y+rr*math.sin(a),z0)
+            B=(x+(rr+.10*r)*math.cos(bb),y+(rr+.10*r)*math.sin(bb),z0+h*.20*math.sin(j*2.3+k))
+            twig('timber' if (k+j)%3 else 'log',A,B,max(.09,r*.037))
+    for j in range(C):
+        a=2*PI*j/C;b=a+(.22 if j%2 else -.3)
+        A=(x+r*.58*math.cos(a),y+r*.58*math.sin(a),z+h*.30)
+        B=(x+r*math.cos(b),y+r*math.sin(b),z+h*(.85+.15*math.sin(j*3.3)))
+        twig('beam' if j%4 else 'log',A,B,r*.038)
+    lamp((x,y,z+h*.78),90*n,(1,.55,.16))
+    for j in range(max(2,n)):
+        a=2*PI*j/max(2,n)+.21;rook(x+r*.91*math.cos(a),y+r*.91*math.sin(a),z+h*(.94+.06*math.sin(j*2)),max(.32,r*.19),a+PI/2)
+def rookery(x,y,z,w,rh,n=4,post=False):
+    if post:
+        box('beam',(x,y,.08),(.37,.37,z));box('timber',(x,y,z-.3),(w*.55,w*.55,.28))
+    else:
+        box('stone',(x,y,0),(w*.67,w*.67,z))
+        for a,b in((0,-1),(1,0),(-1,0)):window(x+a*w*.335,y+b*w*.335,max(.9,z-2.7),.45,1.6,math.atan2(b,a))
+        box('trim',(x,y,z),(w*.78,w*.78,.36));banner(x,y-w*.35,max(.6,z-.9),w*.28,min(4,z*.3),off=.15)
+    nest(x,y,z+.2,w*.52,rh,n)
+def raven_gate(y,s):
+    gatehouse(0,y,0,s,depth=1.9);gable(0,y,3.3*s,1.7,7.6*s,2.7*s,0,.24,mat='roof',end='black')
+def perch(x,y,n):
+    box('beam',(x,y,.1),(.22,.22,2.0));box('timber',(x,y,1.8),(1.7,.22,.17));rook(x,y,2.0,.34+.05*n,PI/2)
 def inward(x,y,w,d,z,rh):
     # Gable ridge points at the central rookery rather than parallel to the wall.
     a=math.atan2(-y,-x);hall(x,y,w,d,0,z,rh,rot=a,ww=.38,wh=1.4,butt=False)
     u=np.array([math.cos(a),math.sin(a)]);c=np.array([x,y])+u*w/2
     window(c[0],c[1],z+rh*.20,.55,rh*.48,a)
+    # dark gable edge beneath the colored roof
+    u=np.array([math.cos(a),math.sin(a)]);v=np.array([-u[1],u[0]])
+    for ss in(-1,1):twig('black',(*tuple(c+v*ss*d/2),z),(*tuple(c),z+rh),.15+.03*rh)
 def small(level):
     from house_small import fence,hut,hay
     pigment();n=level;a,b=((5.6,4),(7.4,5.5),(9.5,6.8))[n-1];P=poly(12,a,b)
@@ -29,17 +60,17 @@ def small(level):
         fence(P,1.1,gap=(0,),gate=1.1)
         inward(-2.5,1.2,4.5,2.5,2.55,3.0)
         hut(2.9,1.9,2.6,2.1,1.8,1.0,rm='thatch')
-        rookery(.9,-.8,2.2,1.45,1.7,3);hay(3.4,-2.2,.65);return
+        rookery(1.45,-1.35,2.05,3.35,1.30,3,True);perch(-3.5,-2.5,1);hay(3.4,-2.2,.65);return
     ring_wall(P,0,1.9 if n==2 else 3.1,.65,gap=(0,),gate=1.35 if n==2 else 1.8)
     loc=[(-4.4,1.6),(4.5,1.6)] if n==2 else [(-5.8,1.7),(5.8,1.7),(0,4.8)]
     for x,y in loc:inward(x,y,4.4 if n==2 else 4.8,2.7 if n==2 else 3.0,3.3 if n==2 else 4.4,3.8 if n==2 else 4.6)
-    rookery(0,0,4.7 if n==2 else 8.6,2.25 if n==2 else 2.85,2.6 if n==2 else 4.3,n+2)
+    rookery(0,-.25,4.7 if n==2 else 8.6,4.75 if n==2 else 6.0,2.5 if n==2 else 3.1,n+2);perch(-3.2,-3,2);perch(3.2,-3,2)
     if n==3:arch(0,-6.65,0,2.0,2.95,1.0,3.4,4.3,glow=True)
     else:box('beam',(0,-5.35,2.0),(3.1,.34,.35));banner(0,-5.57,2.05,1.2,1.25)
 def castle(size):
     pigment();s=size;lv=lambda *v:v[s-1]
     P=poly(14,12.9,8.5,0,.15);yard(P,.1);ring_wall(P,0,lv(3.7,5.0,6.2),.9,gap=(0,),gate=2.0,ban=(0,7,12))
-    arch(0,-8.35,0,2.55,3.6,1.3,4.4,lv(5.5,6.4,7.4))
+    raven_gate(-7.6,lv(.64,.72,.80));perch(-5.0,-4.2,3);perch(5.0,-4.2,3)
     # A dark ring rather than a line of towers. Its roofs all converge on the court.
     # Leave the southern wedge open at every level for the main street.
     angles=np.linspace(.1,2*PI-.1,10,endpoint=False);angles=[a for a in angles if not 4.24<a<5.17]
@@ -48,7 +79,7 @@ def castle(size):
         x=9.0*math.cos(a);y=6.1*math.sin(a)
         # stagger the height very slightly so the wing roofs are legible.
         inward(x,y,lv(4.4,5.0,5.4),lv(2.8,3.1,3.3),lv(5.2,7.4,9.8)+(k%3)*.45,lv(4.3,5.3,6.2)+(k%2)*.45)
-    z=lv(11.7,17.2,25.0);rookery(0,.85,z,lv(3.25,3.55,4.1),lv(5.2,6.6,8.5),lv(5,7,9))
+    z=lv(10.8,16.0,24.0);rookery(0,.65,z,lv(7.4,9.2,11.4),lv(3.7,4.6,5.8),lv(5,7,9))
     if s>1:
         # High covered walks lead inward to the tower without hiding the ring.
         for side in(-1,1):
@@ -57,4 +88,5 @@ def castle(size):
     if s==3:
         for a in(.64,2.48,3.45,5.8):
             x=11.4*math.cos(a);y=7.5*math.sin(a);sqtower(x,y,1.8,0,10.5,5.4,head=False,win=False,flare=.27)
-        for i in(-1,1):rook(i*2.0,-1.1,31.4,.9,i)
+        for i in(-1,1):
+            rook(i*4.0,-3.9,29.6,.8,i);perch(i*6.1,-3.45,4);brazier(i*4.2,-4.9,.1,.65)
