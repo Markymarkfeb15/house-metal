@@ -1,15 +1,15 @@
 // The barracks, armory, stables, mage tower and market stalls round a castle, drawn in the style of the house that built the castle
 // (HOUSE_HALLS.md, tools/campaign-art/house_halls.py). A house without pictures of its own keeps the older buildings.
-// One small file for each building, level and season, castle-campaign-hall-<house>-<building>-<level>[-snow], so only the one on show is opened.
+// One small file for each building, level and season, castle-campaign-hall-<house>-<building>-<level>[_snow], so only the one on show is opened.
 // Sizes are in castle units: how far the ground reaches to each side of the middle, and to front and back.
 const HM_HALLS={ground:{barracks:[5.77,6.17],armory:[6.37,4.97],stables:[6.17,4.87],magetower:[3.87,3.12]},market:1.02};
 function hmHallHouse(i){let c=hmDistrictPlanData(i)?.campus?.siteArt;return c?.house&&c.house!=='free'?c.house:null}
 function hmHallCold(i){return typeof hmLandCold==='function'?hmLandCold(i):landscapeSeason()===3||typeof climateAt==='function'&&climateAt(i)==='tundra'}
-function hmHallSheet(i,what){let h=hmHallHouse(i),id=h&&'castle-campaign-hall-'+h+'-'+what,S2=globalThis.hmStill?.sheets;if(!id||!S2?.[id])return null;return hmHallCold(i)&&S2[id+'-snow']?id+'-snow':id}
+function hmHallSheet(i,what){let h=hmHallHouse(i),id=h&&'castle-campaign-hall-'+h+'-'+what,S2=globalThis.hmStill?.sheets;if(!id||!S2?.[id])return null;return hmHallCold(i)&&S2[id+'_snow']?id+'_snow':id}
 // Seen from further out everything on the map stands closer together, so the buildings give the castle some room.
 function hmHallSize(){return mapZoom>=9?1:mapZoom<=5?.86:.86+(mapZoom-5)*.035}
 function hmHouseHall(p,i,art,role,level,plan,c,geometryOnly){
- let id=!plan.special&&!plan.rot&&hmHallSheet(i,role+'-'+level),sheet=id&&hmStill.sheets[id],f=sheet?.pics.still;if(!f)return null;
+ let id=!plan.special&&!plan.rot&&hmHallSheet(i,role+'-'+level),sheet=id?hmStill.sheets[id]:null,f=sheet?.pics.still;if(!f)return null;
  let pic=geometryOnly?null:stillPic(id,'still',art.tint);if(!geometryOnly&&!pic)return null;
  let z=settlementMapScale(i),k=art.k*z,u=hmHallSize(),site=drySettlementSite(i),origin={x:site.x,y:site.y-8*mapIconScale()+2*z},a=civicUnproject((plan.anchor[0]-origin.x)/k,(plan.anchor[1]-origin.y)/k),[wx,wz]=HM_HALLS.ground[role].map(v=>v*u),at=civicP(a.x,a.z),uv=[[a.x-wx,a.z-wz],[a.x+wx,a.z-wz],[a.x+wx,a.z+wz],[a.x-wx,a.z+wz]].map(q=>civicCampusUV(...q,c.turn)),b={l:Math.min(...uv.map(q=>q[0])),r:Math.max(...uv.map(q=>q[0])),t:Math.min(...uv.map(q=>q[1])),b:Math.max(...uv.map(q=>q[1]))},unit=k*u/sheet.ppm,px=origin.x+at.x*k,py=origin.y+at.y*k;
  return {role,level,at,pic,u,k,origin,center:civicCampusUV(a.x,a.z,c.turn),b,height:f[5]/sheet.ppm/.8*u,depth:at.y,motif:id,visual:{l:px-f[4]*unit,r:px+(f[2]-f[4])*unit,t:py-f[5]*unit,b:py+(f[3]-f[5])*unit}};

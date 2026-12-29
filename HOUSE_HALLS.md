@@ -29,7 +29,7 @@ Until now they looked the same in every season, and one house's differed from an
 ## Limits
 
 - Ground, to each side and to front and back of the middle: barracks 5.6 by 6.0, armory 6.2 by 4.8, stables 6.0 by 4.7, mage tower 3.7 by 2.95, market 3.1 by 2.5. The front is -y.
-- Pictures: 16 pixels a unit. One sheet for each building and season with its six levels, `castle-campaign-hall-<house>-<building>` and `-snow`.
+- Pictures: 16 pixels a unit. One small file for each building, level and season, so only the one on show is opened: `castle-campaign-hall-<house>-<building>-<level>` and `_snow` after it; the market has one for its three stalls.
 - The map keeps to `assets/campaign3d/map-memory.js`, and "memory: zooming in and out keeps to its budget" must pass together with the new castles.
 - Code is in `assets/campaign3d/house-halls.js`. A house without its sheets keeps the older buildings, so houses can go in one at a time.
 
