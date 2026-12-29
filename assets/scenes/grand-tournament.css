@@ -35,3 +35,30 @@
 .gtEndStage{width:min(100%,max(192px,calc((100dvh - 420px)*.75)))}
 
 #campaignDrawer.overTournament .drawerTop button{min-width:44px!important;min-height:44px!important}
+
+
+/* Full-phone theatre: picture extends from the campaign title bar to the bottom.
+   Court navigation, names, result and controls float over the uninterrupted lists. */
+#campaignDrawer.overTournament{padding:0!important;overflow:hidden!important;border:0!important;box-shadow:none!important}
+#campaignDrawer.overTournament .drawerTop{position:absolute!important;inset:0 0 auto!important;margin:0!important;padding:6px 10px!important;z-index:8;background:linear-gradient(#141824ed,#181e2a80)!important;border:none!important;box-shadow:none!important}
+.gtScene{position:absolute;inset:0;width:100%;height:100%;max-height:none;overflow:hidden;padding:0;background:#20242c;isolation:isolate}
+.gtStage,.gtEndStage{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;margin:0;border:0;border-radius:0;z-index:0;overflow:hidden}
+.gtArt{position:absolute;width:max(100%,calc(100cqh * .75));height:max(100%,calc(100cqw / .75));aspect-ratio:3/4;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none}
+.gtStage{container-type:size}
+.gtHUD{position:absolute;top:56px;left:0;right:0;z-index:3;padding:9px 12px 15px;background:linear-gradient(#171b28da,#171c279b 76%,#171c2700);pointer-events:none}
+.gtHUD h2{font-size:22px;text-shadow:0 1px 3px #000}
+.gtHUD .gtName{background:#252a35ed;box-shadow:0 2px 8px #0009}
+.gtHUD .gtNames{margin:5px auto 0}
+.gtHUD .gtRound{margin:3px 0}
+.gtHUD .gtSub{margin:3px 0}
+.gtResult{bottom:calc(114px + env(safe-area-inset-bottom,0px));z-index:4;left:3%;width:94%;padding:7px 5px;font-size:17px}
+.gtControls{position:absolute;z-index:5;left:0;right:0;bottom:0;max-width:none;margin:0;padding:16px 12px calc(10px + env(safe-area-inset-bottom,0px));background:linear-gradient(#11151e00,#11151edb 35%,#11151ef5);gap:6px}
+.gtReward{position:absolute;left:3%;right:3%;bottom:calc(62px + env(safe-area-inset-bottom,0px));z-index:5;max-width:none;margin:0;padding:7px 9px;border-radius:4px;background:#151c28e6;border:1px solid #9a8054;font-size:12px}
+.gtEnd .gtResult{bottom:calc(136px + env(safe-area-inset-bottom,0px))}
+.gtChampion{bottom:12%;width:65%}
+@media(max-width:390px){.gtHUD{padding:4px 7px 12px}.gtHUD h2{font-size:20px}.gtName strong{font-size:14px}.gtName small{font-size:10px}.gtCrest{width:27px;height:31px}.gtName{padding:4px}.gtRound{font-size:12px}.gtControls{padding-left:7px;padding-right:7px}.gtResult{font-size:16px}}
+
+#campaignDrawer.overTournament .gtScene{border:0!important;margin:0!important;padding:0!important;border-radius:0!important;box-shadow:none!important}
+
+.gtHUD{display:block;flex:none;text-align:center;box-shadow:none;border:0;color:#f2dfb5}
+.gtHUD .gtName{justify-content:flex-start}

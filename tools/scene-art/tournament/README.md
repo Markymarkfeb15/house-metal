@@ -22,4 +22,4 @@ python tools/scene-art/tournament/pack.py
 ONLY='grand tournament,grand tournament scene,throne room' node tests/check.mjs
 ```
  
-Physical iPhone performance and Safari remain unverified; the live regression uses actual game entry points in Chromium's 430×873 and 390×664 mobile contexts with DPR2, real tap controls and the browser's reduced-motion media query.
+Physical iPhone performance and Safari remain unverified; the live regression uses actual game entry points in Chromium's 430×873, 390×844 and 375×667 mobile contexts with DPR2, edge-to-edge native picture, floating names and controls, real tap controls and the browser's reduced-motion media query.
