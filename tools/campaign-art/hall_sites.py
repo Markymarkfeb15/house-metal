@@ -13,6 +13,7 @@ H.METAL['bear']=.55
 H.PLAIN.update({'bear':(.125,.135,.165,.42),'rust':(.30,.13,.06,.8),'white':(.86,.82,.74,.85),'spoil':(.21,.22,.25,1),'cut':(.25,.27,.32,.95),'steam':(.9,.92,.95,1)})
 _was=H.material
 def _mat2(name,snow):
+    if name in('scale','scaleb','bone','fur','furb'):snow=0  # a living thing keeps its snow off
     if name in('giant','giantb','clear'):
         m=bpy.data.materials.new(name);m.use_nodes=True;N=m.node_tree.nodes;L=m.node_tree.links
         if name=='clear':
