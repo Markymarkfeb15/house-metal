@@ -5,11 +5,30 @@ NAME='Bluedale'
 GATE=(0,8.4)
 GATES=((0,4.5),(0,5.6),(0,7.0))
 def pigment():H.STYLE.update(stone=(.34,.33,.42),trim=(.46,.42,.50),floor=(.42,.40,.46))
-def raven_head(x,y,z,w,d,rh,side):
+def raven_head(x,y,z,w,d,rh,side,refined=False):
     # Ridge runs toward the facing raven. A solid dark hooked beak emerges
     # from the gable, with a large round glowing eye on both sides of the head.
     gable(x,y,w,d,z,rh,0,.35,mat='roof',end='black')
     sx=x+side*w*.46;headz=z+rh*.56
+    if refined:
+        # Smooth elliptical cross sections bend downward into a single pointed
+        # tip. At full scale the two hooks have over half a unit of clear air.
+        # The heavy roots are fused to the dark gable; no box-like face plate.
+        stations=((-.10,.08,.29,.22),(.00,.06,.27,.19),(.10,.095,.225,.155),
+                  (.20,.070,.177,.115),(.29,-.012,.133,.087),
+                  (.35,-.13,.090,.055),(.40,-.25,.045,.032),(.435,-.35,.007,.007))
+        N=16;V=[]
+        for u,zz,ry,rz in stations:
+            for t in np.linspace(0,2*PI,N,endpoint=False):
+                V.append((sx+side*w*u,y+d*ry*math.cos(t),headz+rh*(zz+rz*math.sin(t))))
+        add('black',V,[(i*N+j,i*N+(j+1)%N,(i+1)*N+(j+1)%N,(i+1)*N+j) for i in range(len(stations)-1) for j in range(N)]+[tuple(range(N)),tuple(range((len(stations)-1)*N,len(stations)*N))])
+        # Both eyes sit directly on the sloping roof panels beside the hook.
+        for ss in(-1,1):
+            xx=sx-side*w*.13;yy=y+ss*d*.29;zz=z+rh*.47
+            ball('black',xx,yy,zz,w*.155,d*.12,rh*.115,n=18)
+            ball('gild',xx,yy+ss*d*.085,zz,w*.105,d*.065,rh*.081,n=18)
+            ball('ember',xx,yy+ss*d*.125,zz,w*.065,d*.035,rh*.055,n=18)
+        return
     # Sloping forehead over the beak, angular and dark rather than another turret.
     vertices=[(sx-side*w*.18,y+v*d*.32,headz+t*rh*.28) for t in(-.55,.76) for v in(-1,1)]
     # variable cross-sections: heavy root, straight upper beak, sharply downturned black tip
@@ -25,7 +44,7 @@ def raven_head(x,y,z,w,d,rh,side):
         ball('ember',xx,yy+ss*d*.145,headz+rh*.13,w*.075,d*.04,rh*.076)
 def perch(x,y,n=2):
     box('beam',(x,y,.12),(.22,.22,2.2));box('timber',(x,y,1.95),(1.8,.25,.20));rook(x,y,2.18,.36+.04*n,PI/2)
-def leaning(x,y,w,d,z,rh,shift,flagged=False):
+def leaning(x,y,w,d,z,rh,shift,flagged=False,refined=False):
     # Vertical section shifts inward smoothly, so it really leans without tapering.
     P=rect(w/2,d/2);a=[(x+u,y+v,0) for u,v in P];b=[(x+shift+u,y+v,z) for u,v in P];V=a+b
     F=[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)]+[(4,5,6,7)]
@@ -39,7 +58,7 @@ def leaning(x,y,w,d,z,rh,shift,flagged=False):
         window(xx+w/2,y,zz,.43,1.6,0)
     for zz in (1.0,z*.38,z*.70,z-.28):
         xx=x+shift*zz/z;box('trim',(xx,y,zz),(w+.2,d+.2,.19))
-    xx=x+shift;raven_head(xx,y,z,w,d,rh,1 if x<0 else -1)
+    xx=x+shift;raven_head(xx,y,z,w,d,rh,1 if x<0 else -1,refined)
     window(xx,y-d/2-.03,z-.45,.56,.52,-PI/2)
     for i in(-1,1):spike(xx+i*w*.44,y-d*.5,z-.04,2.2,.28)
     if flagged:flag(xx,y,z+rh+.45,2.0,1.65,.85)
@@ -80,8 +99,8 @@ def castle(size):
     gatehouse(0,-7.65,0,lv(.65,.73,.80),depth=2.0)
     perch(-5.0,-4.5,3);perch(5.0,-4.5,3);yard(rect(2.0,2.7,0,-2.2),.18,'earth')
     lx,rx,y=-8.5,8.5,1.2;L=lv(13.8,17.5,26.0);R=lv(12.0,15.0,23.0);ls,rs=lv(1.4,2.2,3.6),lv(-1.0,-2.0,-3.0)
-    leaning(lx,y,5.7,6.1,L,lv(7.0,7.8,9.5),ls,True)
-    leaning(rx,y,5.3,5.9,R,lv(6.2,6.9,8.3),rs,True)
+    leaning(lx,y,5.7,6.1,L,lv(7.0,7.8,9.5),ls,True,s>=2)
+    leaning(rx,y,5.3,5.9,R,lv(6.2,6.9,8.3),rs,True,s>=2)
     for zz in lv([7.0],[7.0,13.0],[8.0,15.0,22.0]):
         xl=lx+ls*min(1,zz/L)+2.5;xr=rx+rs*min(1,zz/R)-2.4
         span((xl,y),(xr,y),zz,1.7,roof=s>1 and zz==lv(0,13.0,15.0))

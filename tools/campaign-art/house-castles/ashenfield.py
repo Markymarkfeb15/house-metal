@@ -30,10 +30,15 @@ def shield_lance(x,y,r,h,sh,shaft,base,loops,n):
     rad=lambda t:base*(.95-.72*t)
     lathe('stone',x,y,[(rad(t),z+t*length) for t in np.linspace(0,1,16)],36)
     # helically wound owner-colored stripe has width, not just a decal.
-    pts=[];N=loops*48
+    # A ribbon of actual pitch/3 vertical coverage, drawn on top of the
+    # taper. The two edges follow different heights at the same azimuth
+    # so the stripe stays broad even where the lance is narrow.
+    pts=[];N=loops*64;half=.20/loops
     for k in range(N+1):
-        t=k/N;rr=rad(t)+.065;ang=2*PI*loops*t
-        for off in(-.92,.92):pts.append((x+rr*math.cos(ang+off),y+rr*math.sin(ang+off),z+t*length))
+        t=k/N;ang=2*PI*loops*t
+        for off in(-half,half):
+            u=max(0,min(1,t+off));rr=rad(u)+.105
+            pts.append((x+rr*math.cos(ang),y+rr*math.sin(ang),z+u*length))
     add('cloth',pts,[(2*k,2*k+1,2*k+3,2*k+2) for k in range(N)])
     pz=z+length
     lathe('gild',x,y,[(base*.26,pz-.22),(base*.38,pz+.4*base),(base*.23,pz+base*1.0),(.02,pz+base*2.3)],24)

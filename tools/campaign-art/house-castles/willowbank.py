@@ -32,13 +32,32 @@ def nest(x,y,z,r,h,n):
     lamp((x,y,z+h*.78),90*n,(1,.55,.16))
     for j in range(max(2,n)):
         a=2*PI*j/max(2,n)+.21;rook(x+r*.91*math.cos(a),y+r*.91*math.sin(a),z+h*(.94+.06*math.sin(j*2)),max(.32,r*.19),a+PI/2)
-def rookery(x,y,z,w,rh,n=4,post=False):
+def rookery(x,y,z,w,rh,n=4,post=False,flared=False):
     if post:
         box('beam',(x,y,.08),(.37,.37,z));box('timber',(x,y,z-.3),(w*.55,w*.55,.28))
     else:
         box('stone',(x,y,0),(w*.67,w*.67,z))
         for a,b in((0,-1),(1,0),(-1,0)):window(x+a*w*.335,y+b*w*.335,max(.9,z-2.7),.45,1.6,math.atan2(b,a))
         box('trim',(x,y,z),(w*.78,w*.78,.36));banner(x,y-w*.35,max(.6,z-.9),w*.28,min(4,z*.3),off=.15)
+    if flared:
+        # Slots of lit masonry and four flared corbels that fan out to the
+        # nest's underside. Short wooden balconies bring ravens down the tower.
+        for k in(.27,.45,.63,.80):
+            for a,b in((0,-1),(1,0),(-1,0)):
+                window(x+a*w*.337,y+b*w*.337,z*k,.54,1.9,math.atan2(b,a))
+        for i in(-1,1):
+            for j in(-1,1):
+                sections=[(.27,.26,.42),(.49,.29,.46),(.70,.34,.58),(.88,.40,.82),(.99,.45,1.05)]
+                V=[(x+i*w*o+a*r,y+j*w*o+b*r,z*t) for t,o,r in sections for a,b in((-1,-1),(1,-1),(1,1),(-1,1))]
+                add('stone',V,[(m*4+k,m*4+(k+1)%4,(m+1)*4+(k+1)%4,(m+1)*4+k) for m in range(len(sections)-1) for k in range(4)]+[(0,1,2,3),(16,17,18,19)])
+                box('trim',(x+i*w*.42,y+j*w*.42,z*.92),(1.45,1.45,.28))
+        for k,side in((.39,-1),(.62,1),(.82,-1)):
+            xx=x+side*w*.372;yy=y-w*.18;zz=z*k
+            box('beam',(xx,yy,zz-.23),(1.35,1.7,.23))
+            twig('timber',(x+side*w*.33,yy,zz-1.1),(xx+side*.55,yy,zz-.12),.15)
+            rook(xx+side*.44,yy,zz,.69,PI/2)
+        box('beam',(x,y-w*.421,z*.54),(2.9,1.0,.26))
+        for i in(-1,1):rook(x+i*.89,y-w*.47,z*.54+.26,.56,PI/2)
     nest(x,y,z+.2,w*.52,rh,n)
 def raven_gate(y,s):
     gatehouse(0,y,0,s,depth=1.9);gable(0,y,3.3*s,1.7,7.6*s,2.7*s,0,.24,mat='roof',end='black')
@@ -79,7 +98,7 @@ def castle(size):
         x=9.0*math.cos(a);y=6.1*math.sin(a)
         # stagger the height very slightly so the wing roofs are legible.
         inward(x,y,lv(4.4,5.0,5.4),lv(2.8,3.1,3.3),lv(5.2,7.4,9.8)+(k%3)*.45,lv(4.3,5.3,6.2)+(k%2)*.45)
-    z=lv(10.8,16.0,24.0);rookery(0,.65,z,lv(7.4,9.2,11.4),lv(3.7,4.6,5.8),lv(5,7,9))
+    z=lv(10.8,16.0,24.0);rookery(0,.65,z,lv(7.4,9.2,11.4),lv(3.7,4.6,5.8),lv(5,7,9),flared=s==3)
     if s>1:
         # High covered walks lead inward to the tower without hiding the ring.
         for side in(-1,1):
