@@ -30,10 +30,10 @@ class tip:
         for m,q in K.M.items():n=s.n.get(m,0);q[0][n:]=[T(v) for v in q[0][n:]]
         K.LAMPS[s.l:]=[(T(p),w,c2) for p,w,c2 in K.LAMPS[s.l:]]
 _build=K.build
-_late={}
+_late={};SMOOTH=['giant','bear','giantb']  # smooth all over
 def build(snow=0):
     K.M.update(_late);_build(snow)
-    for n in('giant','bear','giantb'):
+    for n in SMOOTH:
         if n in bpy.data.objects:me=bpy.data.objects[n].data;me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
 H.build=K.build=build
 def ground_at(x,y,a,b):
@@ -578,10 +578,13 @@ class pinebarrow:
         for k,(x,y) in enumerate(((-13.0,-12.2),(2.4,-19.4),(8.8,-23.0))[:lvl(1,2,3,3,3,3)]):  # the gate and its road stay clear
             with at(x,y,T,.94):house_halls.metal.market(k+1)
 PARTS=('ground','front','magetower','armory','stables','barracks','market')
-if __name__=='__main__':
+def main(G):
     D,R,OUT=sys.argv[1:4];S=int(sys.argv[4]) if len(sys.argv)>4 else 0;PPU=float(sys.argv[5]) if len(sys.argv)>5 else 8;SPP=int(sys.argv[6]) if len(sys.argv)>6 else 24
-    h=globals()[D];h.look()
+    if D not in G:import hall_sites2;G=vars(hall_sites2)
+    h=G[D];h.look()
     for r in(PARTS if R=='all' else (R,)):hasattr(h,r) and getattr(h,r)()
     if not K.M:print('EMPTY');sys.exit()
     if 'clear' in K.M:_late['clear']=K.M.pop('clear')  # it must not widen the picture
     picture(OUT,PPU,SPP,S,0)
+if __name__=='__main__':
+    sys.modules['hall_sites']=sys.modules['__main__'];main(globals())
