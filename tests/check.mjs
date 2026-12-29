@@ -9030,6 +9030,36 @@ check('throne room', async()=>{
  return notes.join(', ')+'; largest picture '+Math.round(most/1024)+' KB';
 });
 
+// Meet the houses: the list of houses stays as it is, with one button that opens each house's lords before their castle.
+check('meet the houses', async()=>{
+ const notes=[],HOUSES=[0,10,11,12,13,14];
+ for(const mobile of [{width:430,height:873},{width:390,height:664}]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile,classic:false});
+  try{
+   await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());reset()});await page.waitForSelector('.houseDoor');
+   const list=await page.evaluate(()=>({hall:!!document.querySelector('.houseHall'),cards:[...document.querySelectorAll('#drawerExtra>.heroCard')].filter(e=>e.offsetParent).length,title:drawerTitle.textContent}));expect(!list.hall&&list.cards===7,'the list of houses is not as it was '+JSON.stringify(list));await saveShot(page,'houses-door-'+mobile.width+'.png',problems);
+   await page.locator('.houseDoor').click();await page.waitForSelector('.chSlide[data-house="0"].chReady',{timeout:15000});
+   for(const h of HOUSES){
+    await page.locator('.chCrest').nth(HOUSES.indexOf(h)).click();await page.waitForSelector('.chSlide[data-house="'+h+'"].chReady',{timeout:15000});await page.waitForFunction(i=>{let s=document.querySelector('.chStrip');return Math.abs(s.scrollLeft-i*s.clientWidth)<2},HOUSES.indexOf(h));
+    const v=await page.evaluate(h=>{let R=hmChooseHouse.room(),slide=R.querySelector('.chSlide[data-house="'+h+'"]'),card=[...document.querySelectorAll('#drawerExtra>.heroCard')].find(c=>c.querySelector('button[onclick^="switchCampaign('+h+',"]')),bad=[],panel=R.querySelector('.chPanel').getBoundingClientRect();
+     let lords=[...slide.querySelectorAll('.chLord')];if(lords.length!==4)bad.push(lords.length+' lords');for(const b of lords){let r=b.getBoundingClientRect();if(r.width<44||r.height<44)bad.push(b.dataset.name+' is small');let n=b.querySelector('b').getBoundingClientRect();if(n.left<0||n.right>innerWidth||n.top<0||n.bottom>panel.top)bad.push(b.dataset.name+' has no visible name')}
+     lords[1].click();if(!R.querySelector('.chLordName')?.textContent.startsWith(lords[1].dataset.name))bad.push('a tapped lord says nothing');lords[1].click();
+     let mine=[...R.querySelectorAll('.chActions button')],theirs=[...card.querySelectorAll('.tabs button')];if(mine.map(b=>b.textContent).join()!==theirs.map(b=>b.textContent).join())bad.push('buttons differ from the list');for(const b of R.querySelectorAll('.chPanel button')){let r=b.getBoundingClientRect();if(r.width<44||r.height<44||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth)bad.push(b.textContent+' is hard to tap')}
+     let held=[...R.querySelectorAll('.chSlide img')].filter(i=>i.getAttribute('src')).length;if(held>3)bad.push(held+' pictures held');if(R.querySelector('.chName').textContent!=='House '+canonicalHouseNames[h])bad.push('name '+R.querySelector('.chName').textContent);if(document.documentElement.scrollWidth>innerWidth+1)bad.push('sideways overflow');return bad},h);
+    expect(!v.length,'House '+h+': '+v.join(' | '));if(h===0||h===12)await saveShot(page,'meet-house-'+h+'-'+mobile.width+'.png',problems)}
+   // Difficulty redraws the list and stays in the picture; ✕ and the back button lead to the list.
+   await page.locator('.chLevels button',{hasText:'Hard'}).click();await page.waitForTimeout(200);expect(await page.evaluate(()=>!!hmChooseHouse.room()&&newCampaignDifficulty()==='hard'&&document.querySelector('.chName').textContent==='House Shade'),'difficulty from the picture');
+   for(const way of ['.chBack','.drawerTop>button:last-of-type']){await page.locator('#campaignDrawer '+way).click();const back=await page.evaluate(()=>[!!hmChooseHouse.room(),document.querySelectorAll('.houseHall img').length,!campaignDrawer.hidden,drawerTitle.textContent].join());expect(back==='false,0,true,'+list.title,'leaving by '+way+' '+back);await page.locator('.houseDoor').click();await page.waitForSelector('.houseHall')}
+   // Starting a house from its picture is the list's own start.
+   await page.locator('.chCrest').nth(2).click();await page.waitForSelector('.chSlide[data-house="11"].chReady');await page.locator('.chActions .chMain').click();await page.waitForTimeout(300);
+   expect(await page.evaluate(()=>S.playerHouse===11&&houses[0]==='Char'&&!hmChooseHouse.room()),'starting House Char from its picture');
+   expect(!problems.length,problems.join(' | '));notes.push(mobile.width+' wide: 6 houses');
+  }finally{await ctx.close()}
+ }
+ const dir=new URL('../assets/scenes/',import.meta.url);let most=0;for(const h of HOUSES)for(const f of ['house-'+h,'house-door-'+h]){let p=new URL(f+'.webp',dir);expect(fs.existsSync(p),'missing '+f);most=Math.max(most,fs.statSync(p).size)}expect(most<420000,'a picture of '+most+' bytes');
+ return notes.join(', ')+'; largest picture '+Math.round(most/1024)+' KB';
+});
+
 // Royal council decisions: actual mobile entry point, no unrelated news or state writes.
 check('royal council pending actions', async()=>{
  const sizes=[{width:430,height:873},{width:390,height:664}],details=[];

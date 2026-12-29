@@ -6,5 +6,5 @@ W=sys.argv[1];A=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../a
 for h in(0,10,11,12,13,14):
     f='%s/ch-%d'%(W,h)
     if os.path.exists(f+'.png'):
-        im=Image.open(f+'.png').convert('RGB');out='%s/house-%d.webp'%(A,h);im.save(out,quality=80,method=6);L[h]=json.load(open(f+'.json'))['lords'];print(h,im.size,os.path.getsize(out)//1024,'KB')
+        im=Image.open(f+'.png').convert('RGB');out='%s/house-%d.webp'%(A,h);w,g=im.size;im.crop((0,int(g*.52),w,int(g*.52)+int(w*.27))).resize((800,216),3).save('%s/house-door-%d.webp'%(A,h),quality=78,method=6);im.save(out,quality=80,method=6);L[h]=json.load(open(f+'.json'))['lords'];print(h,im.size,os.path.getsize(out)//1024,'KB')
 js=os.path.join(A,'choose-house.js');s=open(js).read();s=re.sub(r'/\*@lords\*/\{.*?\};',lambda m:'/*@lords*/'+json.dumps({str(k):v for k,v in L.items()},separators=(',',':'))+';',s);open(js,'w').write(s)
