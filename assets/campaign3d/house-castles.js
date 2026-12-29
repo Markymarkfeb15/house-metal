@@ -22,8 +22,8 @@ function hmHouseFailed(i,art){let s=stillSheets.get('castle-campaign-seats-far-'
 // The street starts at this castle's own gate.
 const hmHouseCampusKept=new Map();
 function hmHouseCampus(i,q){let c=hmDistrictPlanData(i).campus,kept=hmHouseCampusKept.get(i),g=q.gates[hmHouseLook(q,campaignCastleArt(S.p[i],i))];if(kept?.of===c&&kept.g===g)return kept.c;let own={...c,siteArt:{...c.siteArt,stageGatePoints:{1:g,2:g,3:g}}};hmHouseCampusKept.set(i,{of:c,g,c:own});return own}
-// The shadow it throws on the grass, no brown yard.
-function hmHouseShade(g,q,k,look){let w=5;for(let n=0;n<16;n++)w=Math.max(w,Math.abs(q.side[look][n]));w*=k;g.save();g.translate(w*.07,w*.04);g.scale(1,.62);let s=g.createRadialGradient(0,0,w*.45,0,0,w*1.12);s.addColorStop(0,'#16261fb0');s.addColorStop(.55,'#16261f70');s.addColorStop(1,'#16261f00');g.fillStyle=s;g.beginPath();g.arc(0,0,w*1.12,0,7);g.fill();g.restore()}
+// The shadow it throws on the grass, no brown yard. The open yards of levels 1 and 2 keep their green.
+function hmHouseShade(g,q,k,look){let w=5;for(let n=0;n<16;n++)w=Math.max(w,Math.abs(q.side[look][n]));w*=k;g.save();if(look<3)g.globalAlpha*=.5;g.translate(w*.07,w*.04);g.scale(1,.62);let s=g.createRadialGradient(0,0,w*.45,0,0,w*1.12);s.addColorStop(0,'#16261fb0');s.addColorStop(.55,'#16261f70');s.addColorStop(1,'#16261f00');g.fillStyle=s;g.beginPath();g.arc(0,0,w*1.12,0,7);g.fill();g.restore()}
 globalThis.civicCampusDraw=(draw=>(g,p,i,detail,art)=>{let q=hmHouseSeat(i);if(!q||hmHouseFailed(i,art))return draw(g,p,i,detail,art);
  let pic=hmHousePic(i,art),k=art.k;if(!pic)return true;let row=hmDistrictPlanData(i),c=hmHouseCampus(i,q),halls=[];
  if(mapZoom>=3.2&&!startupOverview)for(let role of CIVIC_ROLES){let level=civicLevel(p,role),e=level&&civicCampusHall(p,i,art,role,level,row.roles[role],c);if(e)halls.push(e)}
