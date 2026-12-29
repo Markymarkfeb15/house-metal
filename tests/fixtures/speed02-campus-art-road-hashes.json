@@ -7,41 +7,41 @@
   "historicalFixtureSHA256": "87ff51f55e45d35b3e49f984124bee49314e14d304de5ce7698ff015f269125e",
   "cases": {
     "new": {
-      "road": "b2ff49cb07056dd14469b818d1dc68fac37fe938e10e9e0b9dbb3b8a5201f7c5",
-      "sites": "eb9cc8c909442561b4dd920382e026397b92ea58c1bac1b7cfef818d51e90adf",
+      "road": "67af1742a597e0dd402db3491341987f48305fd9fb2644d96ed9c1050008c0e8",
+      "sites": "16c8548e6659e5d7375294169f455dbbebbb7c242df787e12c681e8422ee8f89",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.29-house0.json.gz": {
-      "road": "b1a52fce955b655bbb4a89c1cacbef29e71fd59fb2f0e426c2654b8b29f5f720",
-      "sites": "77413d137500264a02f89a9caf85d975acfce78c42c8e78a13fcd2b69278c42e",
+      "road": "b1ebfd9558892a2318abe43d12ab800f9b5938682b1e4aec67c03173a8aed214",
+      "sites": "6c3fafb36915ecdaec6c7e9c0cdbf63bd4a2d3a60f026b12a1544c7536783e22",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.29-house12.json.gz": {
-      "road": "b1a52fce955b655bbb4a89c1cacbef29e71fd59fb2f0e426c2654b8b29f5f720",
-      "sites": "77413d137500264a02f89a9caf85d975acfce78c42c8e78a13fcd2b69278c42e",
+      "road": "b1ebfd9558892a2318abe43d12ab800f9b5938682b1e4aec67c03173a8aed214",
+      "sites": "6c3fafb36915ecdaec6c7e9c0cdbf63bd4a2d3a60f026b12a1544c7536783e22",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.30-house13.json.gz": {
-      "road": "b1a52fce955b655bbb4a89c1cacbef29e71fd59fb2f0e426c2654b8b29f5f720",
-      "sites": "77413d137500264a02f89a9caf85d975acfce78c42c8e78a13fcd2b69278c42e",
+      "road": "b1ebfd9558892a2318abe43d12ab800f9b5938682b1e4aec67c03173a8aed214",
+      "sites": "6c3fafb36915ecdaec6c7e9c0cdbf63bd4a2d3a60f026b12a1544c7536783e22",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.34-house0.json.gz": {
-      "road": "b1a52fce955b655bbb4a89c1cacbef29e71fd59fb2f0e426c2654b8b29f5f720",
-      "sites": "77413d137500264a02f89a9caf85d975acfce78c42c8e78a13fcd2b69278c42e",
+      "road": "b1ebfd9558892a2318abe43d12ab800f9b5938682b1e4aec67c03173a8aed214",
+      "sites": "6c3fafb36915ecdaec6c7e9c0cdbf63bd4a2d3a60f026b12a1544c7536783e22",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.34-house14.json.gz": {
-      "road": "b1a52fce955b655bbb4a89c1cacbef29e71fd59fb2f0e426c2654b8b29f5f720",
-      "sites": "77413d137500264a02f89a9caf85d975acfce78c42c8e78a13fcd2b69278c42e",
+      "road": "b1ebfd9558892a2318abe43d12ab800f9b5938682b1e4aec67c03173a8aed214",
+      "sites": "6c3fafb36915ecdaec6c7e9c0cdbf63bd4a2d3a60f026b12a1544c7536783e22",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.114.0-layout7-house0.json.gz": {
-      "road": "b2ff49cb07056dd14469b818d1dc68fac37fe938e10e9e0b9dbb3b8a5201f7c5",
-      "sites": "eb9cc8c909442561b4dd920382e026397b92ea58c1bac1b7cfef818d51e90adf",
+      "road": "67af1742a597e0dd402db3491341987f48305fd9fb2644d96ed9c1050008c0e8",
+      "sites": "16c8548e6659e5d7375294169f455dbbebbb7c242df787e12c681e8422ee8f89",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     }
   },
-  "sitesUpdated": "v0.138.0: only Bluecross moved, to clear the ground of its larger castle; before that v0.133.0 (farms of one size).",
+  "sitesUpdated": "The mountain castles at Hearthwick, Marrowkeep and Pearlstrand cleared their ground; before that v0.138.0 (Bluecross).",
   "roadUpdated": "Landscape repaint: the same roads between the same towns bend with the land; the sea fingerprints are unchanged. The check campaign walks follow the roads covers their connections."
 }

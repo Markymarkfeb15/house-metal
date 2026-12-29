@@ -291,7 +291,7 @@ check('memory: zooming in and out keeps to its budget', async () => {
     const rest = await page.evaluate(async () => {
       const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.wait(HM_MEMORY.sheetRest + 5200);
       q([...stillSheets.values()].every(s => s.asleep || !s.ready || hmSheetBytes(s) < 9e6), 'a big sheet stays open on a quiet map: ' + [...stillSheets].filter(([, s]) => s.im).map(([id]) => id));
-      q((HM_WOOD.bytes || 0) < 60e6 && campaignModels.bytes <= HM_MEMORY.models && castleModels.bytes <= HM_MEMORY.towns, 'a stock of stamps is over its budget'); return bad;
+      q((treeModels.bytes || 0) <= HM_MEMORY.treesAtWork && campaignModels.bytes <= HM_MEMORY.models && castleModels.bytes <= HM_MEMORY.towns, 'a stock of stamps is over its budget'); return bad;
     });
     expect(!rest.length, rest.join('; ')); expect(!problems.length, problems.join('; ')); return said;
   } finally { painterFirst = ''; await ctx.close() }
@@ -6364,7 +6364,7 @@ check('civic district starting houses and native style map',async()=>{
  const off=page.getByText('Turn off advisor',{exact:true});if(await off.count())await off.first().click();
  let shots=[];
  for(let owner of await page.evaluate(()=>Array.from({length:NEUTRAL+1},(_,j)=>j))){
-  const info=await page.evaluate(async owner=>{let i=S.p.findIndex((p,i)=>p.owner===owner&&isHouseCapital(i));if(i<0)i=S.p.findIndex((p,i)=>isCapital(i)&&!isHouseCapital(i)&&p.owner===owner&&!hmCivicData.plans[i]);if(i<0)i=S.p.findIndex((p,i)=>isCapital(i)&&!isHouseCapital(i)&&!hmCivicData.plans[i]);let p=S.p[i];p.owner=owner;p.b[0]=6;p.b[1]=1;p.b[2]=3;for(let k of [3,4,5,6])p.b[k]=6;setZoom(10);closePanel();selectedArmy=null;sel=i;let q=drySettlementSite(i);scrollMapTo(q.x,q.y-3);
+  const info=await page.evaluate(async owner=>{let i=S.p.findIndex((p,i)=>p.owner===owner&&isHouseCapital(i)&&!hmCragSeat(i));if(i<0)i=S.p.findIndex((p,i)=>isCapital(i)&&!isHouseCapital(i)&&p.owner===owner&&!hmCivicData.plans[i]&&!hmCragSeat(i));if(i<0)i=S.p.findIndex((p,i)=>isCapital(i)&&!isHouseCapital(i)&&!hmCivicData.plans[i]&&!hmCragSeat(i));let p=S.p[i];p.owner=owner;p.b[0]=6;p.b[1]=1;p.b[2]=3;for(let k of [3,4,5,6])p.b[k]=6;setZoom(10);closePanel();selectedArmy=null;sel=i;let q=drySettlementSite(i);scrollMapTo(q.x,q.y-3);
    let art=campaignCastleArt(p,i),h=civicHouse(p),ids=[art.variant,art.variant.replace('castle-campaign-','castle-campaign-civic-'),'castle-campaign-civic-halls-'+h,'castle-campaign-civic-compact-'+h,...civicCampusAssets(i,art,h)];for(let k=0;k<300&&!ids.every(id=>stillSheet(id));k++)await hm.wait(25);
    let state=JSON.stringify(S),cv=document.createElement('canvas');cv.width=280;cv.height=260;let g=cv.getContext('2d');g.translate(140,170);let used=civicDrawCastle(g,p,i,true,art,null,{w:hmStill.sheets[art.base].pics[art.stage][2],ppm:13});if(!used)throw Error('actual compact art not loaded '+h);
    let rr=c.getBoundingClientRect();mapFrameCache=null;globalThis.hmCaptureCivicProof={};draw();let roles=globalThis.hmCaptureCivicProof[i]||[];return {house:h,name:p.name,owner,used,roles,unchanged:state===JSON.stringify(S),center:{x:rr.left+q.x*rr.width/MAPW,y:rr.top+q.y*rr.height/MAPH}}
@@ -6537,22 +6537,24 @@ check('native castle captions follow only completed foreground halls',async()=>{
   expect(!problems.length,problems.join(' | '));return 'actual Southwatch/Crowfield/Highmere side-only names stay near castle; Metalhold front hall clears name, at both 600%/1000%';
  }finally{await ctx.close()}
 });
-// The castle at Bluecross grows out of its mountain (Mark, Dec 27). Its four halls stand on flat ground beside the gate.
-check('the cliff castle stands in its mountain with its halls beside the gate',async()=>{
+// The mountain castles grow out of their cliffs (Mark, Dec 27; MOUNTAIN_CASTLES.md). Their four halls stand on flat ground beside the gate.
+for(const seat of ['Bluecross','Hearthwick','Marrowkeep','Pearlstrand'])check('the cliff castle stands in its mountain with its halls beside the gate: '+seat,async()=>{
  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:true});try{
   expect(await page.evaluate(()=>hmPaperSettle(60000)),'map not settled');
-  let r=await page.evaluate(async()=>{let i=S.p.findIndex(p=>p.name==='Bluecross'),p=S.p[i],bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},c=drySettlementSite(i),halls=hmCragHalls(i),g=mergedRoadGeometry(),old=JSON.stringify(p),drawn={};
-   q(hmCragSeat(i),'no cliff castle at Bluecross');q(halls.length===4&&new Set(halls.map(h=>h.role)).size===4,'halls missing '+JSON.stringify(halls));
+  let r=await page.evaluate(async seat=>{let i=S.p.findIndex(p=>p.name===seat),p=S.p[i],Q=hmCragOf(i),always=climateAt(i)==='tundra',bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},c=drySettlementSite(i),halls=hmCragHalls(i),g=mergedRoadGeometry(),old=JSON.stringify(p),drawn={};
+   q(hmCragSeat(i),'no cliff castle at '+seat);q(halls.length===4&&new Set(halls.map(h=>h.role)).size===4,'halls missing '+JSON.stringify(halls));
    for(let h of halls){for(let x of [-4,0,4])for(let y of [-5,-2,1]){let v={x:h.x+x,y:h.y+y};q(hmLandHeight(v.x,v.y)<1.2,h.role+' stands on a slope '+hmLandHeight(v.x,v.y).toFixed(1));q(pointInPoly(v.x,v.y,geom.polys[i])&&sceneWaterDistance(i,v)>1,h.role+' off its land');q(g.segments.concat(g.trackLines).every(s=>hmRoadMinPath(v.x,v.y,s.pts,false,9)>.9),h.role+' on a road')}
-    q(h.x<c.x-22||h.x>c.x+22,h.role+' inside the rock');for(let o of halls)if(o!==h)q(Math.abs(o.x-h.x)>=11||Math.abs(o.y-h.y)>=9,'halls overlap');for(let f of hmFarmsOf(i))q(hmFarmGap(f,h,4)>0,'farm on '+h.role)}
-   let peak=0;for(let y=-60;y<-10;y+=2)peak=Math.max(peak,hmLandHeight(c.x+4,c.y+y));q(peak>6,'no mountain behind the castle '+peak);
-   for(let [name,s,cold] of [['gate',1],['wings',2],['spire',4],['gate in winter',1,1],['wings in winter',3,1],['spire in winter',6,1]])for(let owner of [NEUTRAL,0]){p.b[0]=s;p.owner=owner;let im;for(let k=0;k<300&&!(im=hmCragPic(i,!!cold));k++)await hm.wait(25);q(im&&im.width===hmCragOf(i).w,'no picture '+name);if(!im)continue;let d=im.getContext('2d').getImageData(0,0,im.width,im.height).data,n=0,h=0;for(let k=0;k<d.length;k+=4){if(d[k+3]>200)n++;h=(h*31+d[k]+d[k+1]*3+d[k+2]*7)|0}drawn[name+owner]=[n,h]}
-   q(new Set(Object.values(drawn).map(v=>v[1])).size===12,'castle level, winter or owner does not show');q(Object.values(HM_CRAG.pics).filter(v=>v.getContext).length<=1,'too many castle pictures kept');
+    q(Math.abs(h.x-c.x)>hmCragWide(i)+1,h.role+' inside the rock');for(let o of halls)if(o!==h)q(Math.abs(o.x-h.x)>=11||Math.abs(o.y-h.y)>=9,'halls overlap');for(let f of hmFarmsOf(i))q(hmFarmGap(f,h,4)>0,'farm on '+h.role)}
+   let peak=0;for(let y=-60;y<-10;y+=2)peak=Math.max(peak,hmLandHeight(c.x+4,c.y+y));q(peak>20,'no mountain behind the castle '+peak);
+   for(let [name,s,cold] of [['gate',1],['wings',2],['spire',4],['gate in winter',1,1],['wings in winter',3,1],['spire in winter',6,1]])for(let owner of always&&!cold?[]:[NEUTRAL,0]){p.b[0]=s;p.owner=owner;let im;for(let k=0;k<300&&!(im=hmCragPic(i,!!cold));k++)await hm.wait(25);q(im&&im.width===hmCragOf(i).w,'no picture '+name);if(!im)continue;let d=im.getContext('2d').getImageData(0,0,im.width,im.height).data,n=0,h=0;for(let k=0;k<d.length;k+=4){if(d[k+3]>200)n++;h=(h*31+d[k]+d[k+1]*3+d[k+2]*7)|0}drawn[name+owner]=[n,h]}
+   q(new Set(Object.values(drawn).map(v=>v[1])).size===(always?6:12),'castle level, winter or owner does not show');let full=()=>Object.values(HM_CRAG.pics).filter(v=>v.getContext&&!v.far).length;q(full()<=1,'too many castle pictures kept');
+   for(let n of Object.keys(HM_CRAG.seats)){let j=S.p.findIndex(p=>p.name===n);for(let k=0;k<300&&!hmCragPic(j,climateAt(j)==='tundra');k++)await hm.wait(25)}q(full()===2,'more than two large castle pictures kept '+full());q(!Object.values(HM_CRAG.pics).some(v=>v.im&&v.ready&&v.im.naturalWidth>400),'the files of finished castles are still held');
+   let far=null;for(let k=0;k<300&&!(far=hmCragPic(i,always,true));k++)await hm.wait(25);q(far&&far.width<400,'no small picture for the zoomed-out map');
    // Every wall and tower answers a tap, the spire too; the ground beside them stays with its own province.
-   for(let zoom of [3,6,12]){mapZoom=zoom;let {site,z}=campaignSeat(i),k=hmCragScale(i,z),at=(u,v)=>hitCastle(site.x+u*k,site.y+1.5-v*k);for(let [s,top] of [[1,40],[2,56],[4,74]]){p.b[0]=s;for(let [u,v] of [[0,2],[-13,6],[13,6],[0,25],[-9,38],[0,top]])q(at(u,v)===i,'no tap at '+[zoom,s,u,v]);for(let [u,v] of [[27,20],[-27,20],[0,top+8],[14,72]])q(hmCragTap(site.x+u*k,site.y+1.5-v*k)!==i,'tap beside the castle at '+[zoom,s,u,v])}}
-   Object.assign(p,JSON.parse(old));return {bad:[...new Set(bad)],drawn,halls}});
+   for(let zoom of [3,6,12]){mapZoom=zoom;let site=hmCragSite(i),k=hmCragScale(i),at=(u,v)=>hitCastle(site.x+u*k,site.y-v*k);for(let s of [1,2,4]){p.b[0]=s;let top=Q.top[hmCragStage(p)-1],w=v=>Q.wide.find(q=>v<q[0])[1];for(let [u,v] of [[Q.gate,2],[-w(6)*.75,6],[w(6)*.75,6],[0,top*.55],[0,top-4]])q(at(u,v)===i,'no tap at '+[zoom,s,u,v]);for(let [u,v] of [[w(20)+8,20],[-w(20)-8,20],[0,top+8]])q(hmCragTap(site.x+u*k,site.y-v*k)!==i,'tap beside the castle at '+[zoom,s,u,v])}}
+   Object.assign(p,JSON.parse(old));return {bad:[...new Set(bad)],drawn,halls}},seat);
   expect(!r.bad.length,r.bad.slice(0,8).join(' | '));
-  await page.evaluate(async()=>{let i=S.p.findIndex(p=>p.name==='Bluecross'),p=S.p[i];clearInterval(worldTimer);p.owner=0;p.b[0]=4;for(let n=3;n<7;n++)p.b[n]=6;closePanel();sel=i;setZoom(9);let q=drySettlementSite(i);scrollMapTo(q.x,q.y-12);await hmPaperSettle(60000)});await saveShot(page,'cliff-castle.png',problems);
+  await page.evaluate(async seat=>{let i=S.p.findIndex(p=>p.name===seat),p=S.p[i];clearInterval(worldTimer);p.owner=0;p.b[0]=4;for(let n=3;n<7;n++)p.b[n]=6;closePanel();sel=i;setZoom(9);let q=drySettlementSite(i);scrollMapTo(q.x,q.y-12);await hmPaperSettle(60000)},seat);await saveShot(page,'cliff-castle-'+seat+'.png',problems);
   expect(!problems.length,problems.join(' | '));return 'four halls on flat ground, three stages, winter, roofs in the owner\'s color, taps from gate to spire';
  }finally{await ctx.close()}
 });
@@ -7007,7 +7009,7 @@ check('campaign land', async () => {
       // The painted tiles repeat without a seam: the step across the edge is no bigger than any other.
       let seam=cv=>{let g=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,n=cv.width,step=(x0,x1)=>{let t=0;for(let y=0;y<n;y++)t+=Math.abs(g[(y*n+x0)*4+3]-g[(y*n+x1)*4+3]);return t/n};let inner=0;for(let x=8;x<n-8;x+=16)inner=Math.max(inner,step(x,x+1));return step(n-1,0)<=inner*1.6+1};q(swellTile&&seam(swellTile),'the waves show a seam');q(groundRollTile&&seam(groundRollTile),'the ground shows a seam');
       // Woods: a forest province carries clearly more trees than a plain one, and none stands on a road.
-      setZoom(5);await hm.wait(200);let count=t=>{let n=0,k=0;for(let i=0;i<S.p.length;i++)if(S.p[i].terrain===t){n+=hmWoods(i,landscapeSeason()).length;k++}return k?n/k:0};setZoom(1.2);mapFrameCache=null;landOver=null;draw();q(count('forest')>count('plains')*2.2&&count('forest')>14,'the woods are thin ('+count('forest').toFixed(1)+' trees against '+count('plains').toFixed(1)+')');
+      setZoom(5);await hm.wait(200);let count=t=>{let n=0,k=0;for(let i=0;i<S.p.length;i++)if(S.p[i].terrain===t){n+=hmWoods(i).length;k++}return k?n/k:0};setZoom(1.2);mapFrameCache=null;landOver=null;draw();q(count('forest')>count('plains')*2.2&&count('forest')>14,'the woods are thin ('+count('forest').toFixed(1)+' trees against '+count('plains').toFixed(1)+')');
       let t0=performance.now();mapFrameCache=null;landUnder=landOver=null;draw();let paint=performance.now()-t0;setZoom(3.2);return {bad,tracks,trees:count('forest').toFixed(0),mb:Math.round(RELIEF.bytes/1e6),paint:Math.round(paint)}});
     await page.waitForTimeout(300);await saveShot(page,'art-campaign-land.png',problems);
     expect(!problems.length,problems.join(' | '));expect(!res.bad.length,[...new Set(res.bad)].slice(0,8).join(' | '));return res.tracks+' tracks, '+res.trees+' trees in a forest province, mountains '+res.mb+' MB, whole map painted in '+res.paint+' ms';
@@ -8369,7 +8371,7 @@ check('visuals: fuller forests', async () => {
       window.scatterTreeArt = (i, key, trees) => { let list = real(i, key, trees); all.set(i, list); return list }; scatteredTreeArtCache.clear();
       for (let i = 0; i < S.p.length; i++) { let trees = []; window.scatterTreeArt(i, 'check:' + i, trees) } window.scatterTreeArt = real; let n = 0, where = 0;
       for (let [i, list] of all) { if (list.length) where++; let site = beaconSite(i), z = settlementMapScale(i), stalls = (S.p[i].b[2] || 0) > 0 ? marketPlaces(i, drySettlementSite(i), z) : [];
-        for (let t of list) { n++; q(artRoadDistance(i, t) > t.rx + .5 && sceneWaterDistance(i, t) > t.rx + .4, 'a tree on a road or in water in ' + S.p[i].name); q(Math.hypot(t.cx - site.x, t.cy - site.y) > 3.5, 'a tree on the beacon of ' + S.p[i].name); q(!stalls.some(a => Math.hypot(t.x - a.x, t.y - a.y) < MARKET.wide * z * .5), 'a tree on a market stall in ' + S.p[i].name); q(massifHeight(t.x, t.y) <= 1.9, 'a tree on bare rock in ' + S.p[i].name) } }
+        for (let t of list) { n++; q(artRoadDistance(i, t) > t.rx + .5 && sceneWaterDistance(i, t) > t.rx + .4, 'a tree on a road or in water in ' + S.p[i].name); q(Math.hypot(t.cx - site.x, t.cy - site.y) > 3.5, 'a tree on the beacon of ' + S.p[i].name); q(!stalls.some(a => Math.hypot(t.x - a.x, t.y - a.y) < MARKET.wide * z * .5), 'a tree on a market stall in ' + S.p[i].name); q(!tooHighForTrees(i, t, 1.9, 1.3), 'a tree on bare rock in ' + S.p[i].name) } }
       let again = JSON.stringify([...all]); scatteredTreeArtCache.clear(); q(JSON.stringify([...all.keys()].map(i => [i, real(i, 'again:' + i, [])])) === again, 'the trees move between two drawings'); q(JSON.stringify(S) === saved, 'the trees changed the save'); q(n > 150, 'only ' + n + ' more trees'); return { bad, n, where };
     });
     expect(!problems.length, problems.join(' | ')); expect(!r.bad.length, r.bad.join(' | ')); return r.n + ' more trees in ' + r.where + ' provinces, clear of roads, water, stalls and beacons';

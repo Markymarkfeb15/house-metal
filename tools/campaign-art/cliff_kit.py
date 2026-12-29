@@ -163,8 +163,6 @@ def stairs(pts,w=1.3,step=.42):
         for s in(-1,1):
             nx,ny=-math.sin(r)*s*w/2,math.cos(r)*s*w/2
             for k in range(n):m=a+d*((k+.5)/n);box('stone',(m[0]+nx,m[1]+ny,m[2]-1.5),(L/n*1.05,.2,1.85),r)
-def tree(x,y,z,h):
-    for k,(r,b,t) in enumerate(((.34,.10,.62),(.26,.36,.84),(.17,.60,1.05))):lathe('tree',x,y,[(h*r,z+h*b),(h*r*.45,z+h*(b+t)/2),(.02,z+h*t)],9,False)
 def heightfield(mat,f,x0,x1,y0,y1,n=420,cut=None):
     m=int(n*(y1-y0)/(x1-x0));X,Y=np.meshgrid(np.linspace(x0,x1,n),np.linspace(y0,y1,m));Z=f(X,Y);V=list(zip(X.ravel(),Y.ravel(),Z.ravel()));F=[]
     keep=cut(X,Y,Z) if cut else np.ones_like(X,bool)
@@ -208,12 +206,13 @@ def material(name,snow):
         gr=node('ShaderNodeMapRange');gr.inputs['From Min'].default_value=.72;gr.inputs['From Max'].default_value=.90;L.new(s.outputs['Z'],gr.inputs['Value']);p=node('ShaderNodeSeparateXYZ');L.new(tc.outputs['Object'],p.inputs[0]);lo=node('ShaderNodeMapRange');lo.inputs['From Min'].default_value=17;lo.inputs['From Max'].default_value=3;L.new(p.outputs['Z'],lo.inputs['Value']);mu=node('ShaderNodeMath',operation='MULTIPLY');L.new(gr.outputs[0],mu.inputs[0]);L.new(lo.outputs[0],mu.inputs[1])
         n2=node('ShaderNodeTexNoise',Scale=1.7,Detail=5);L.new(tc.outputs['Object'],n2.inputs['Vector']);gc=node('ShaderNodeValToRGB');gc.color_ramp.elements[0].position=.3;gc.color_ramp.elements[0].color=(.075,.12,.05,1);gc.color_ramp.elements[1].position=.7;gc.color_ramp.elements[1].color=(.20,.25,.11,1);L.new(n2.outputs['Fac'],gc.inputs[0])
         x=node('ShaderNodeMix',data_type='RGBA');L.new(mu.outputs[0],x.inputs['Factor']);L.new(r.outputs[0],x.inputs[6]);L.new(gc.outputs[0],x.inputs[7]);L.new(snowed(x.outputs[2],1,.42,.70),b.inputs['Base Color']);bu=node('ShaderNodeBump',Strength=.75,Distance=.35);L.new(n.outputs['Fac'],bu.inputs['Height']);L.new(bu.outputs[0],b.inputs['Normal'])
-    elif name in('glow','ember','hearth','fire'):
-        b.inputs['Base Color'].default_value=(.02,.02,.02,1);c,e={'glow':((1,.47,.11,1),1.55),'ember':((1,.42,.10,1),2.4),'hearth':((1,.40,.08,1),1.5),'fire':((1,.36,.05,1),2.6)}[name];b.inputs['Emission Color'].default_value=c;b.inputs['Emission Strength'].default_value=e
+    elif name in('glow','ember','hearth','fire','beacon'):
+        b.inputs['Base Color'].default_value=(.02,.02,.02,1);c,e={'glow':((1,.47,.11,1),1.55),'ember':((1,.42,.10,1),2.4),'hearth':((1,.40,.08,1),1.5),'fire':((1,.36,.05,1),2.6),'beacon':((1,.74,.34,1),1.9)}[name];b.inputs['Emission Color'].default_value=c;b.inputs['Emission Strength'].default_value=e
     elif name=='water':
-        n=node('ShaderNodeTexNoise',Scale=1.2,Detail=6);mp=node('ShaderNodeMapping');mp.inputs['Scale'].default_value=(2.4,1,.16);L.new(tc.outputs['Object'],mp.inputs['Vector']);L.new(mp.outputs[0],n.inputs['Vector']);r=node('ShaderNodeValToRGB');r.color_ramp.elements[0].position=.36;r.color_ramp.elements[0].color=(.20,.42,.52,1);r.color_ramp.elements[1].position=.60;r.color_ramp.elements[1].color=(.92,.97,1,1);L.new(n.outputs['Fac'],r.inputs[0]);L.new(r.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.35
+        n=node('ShaderNodeTexNoise',Scale=1.2,Detail=6);mp=node('ShaderNodeMapping');mp.inputs['Scale'].default_value=(2.4,1,.16);L.new(tc.outputs['Object'],mp.inputs['Vector']);L.new(mp.outputs[0],n.inputs['Vector']);r=node('ShaderNodeValToRGB');r.color_ramp.elements[0].position=.36;r.color_ramp.elements[0].color=(.20,.42,.52,1);r.color_ramp.elements[1].position=.60;r.color_ramp.elements[1].color=(.92,.97,1,1);L.new(n.outputs['Fac'],r.inputs[0]);L.new(r.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.35;L.new(r.outputs[0],b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value=.30
     else:
-        col={'trim':(.74,.69,.58),'floor':(.50,.44,.34),'cloth':(.62,.62,.62),'gold':(.86,.60,.20),'dark':(.10,.08,.065),'black':(.012,.012,.016),'tree':(.045,.095,.045),'statue':(.34,.335,.33)}[name];c=node('ShaderNodeRGB');c.outputs[0].default_value=(*col,1);L.new(snowed(c.outputs[0],.9,.35,.8) if name in('floor','tree','trim','statue') else c.outputs[0],b.inputs['Base Color'])
+        col={'trim':(.74,.69,.58),'floor':(.50,.44,.34),'cloth':(.62,.62,.62),'gold':(.86,.60,.20),'dark':(.10,.08,.065),'black':(.012,.012,.016),'statue':(.34,.335,.33),'rubble':(.23,.225,.22),'foam':(.93,.96,1)}[name];c=node('ShaderNodeRGB');c.outputs[0].default_value=(*col,1);L.new(snowed(c.outputs[0],.9,.35,.8) if name in('floor','trim','statue','rubble') else c.outputs[0],b.inputs['Base Color'])
+        if name=='foam':b.inputs['Emission Color'].default_value=(.8,.92,1,1);b.inputs['Emission Strength'].default_value=.30
         if name=='gold':b.inputs['Metallic'].default_value=.7;b.inputs['Roughness'].default_value=.35
     return m
 OWNED=('roof','cloth')
@@ -223,7 +222,7 @@ def build(snow=0):
     for name,(V,F,U) in M.items():
         me=bpy.data.meshes.new(name);me.from_pydata(V,[],F);uv=me.uv_layers.new(name='UVMap');uv.data.foreach_set('uv',np.array(U,float).ravel());me.materials.append(material(name,snow));me.update()
         ob=bpy.data.objects.new(name,me);bpy.context.collection.objects.link(ob)
-        if name in('rock','water'):me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
+        if name in('rock','water','foam'):me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
 def scene(view,ppu,samples,elev=38,sun=4.2):
     # view: x0,x1 across; bottom and top in picture units, measured from the ground point (0,0,0)
     s=bpy.context.scene;s.render.engine='CYCLES';s.cycles.samples=samples;s.cycles.max_bounces=5;s.render.film_transparent=True;s.view_settings.view_transform='Standard';s.view_settings.look='None';s.cycles.use_denoising=False
@@ -234,18 +233,30 @@ def scene(view,ppu,samples,elev=38,sun=4.2):
     for p,pw,c in LAMPS:q=bpy.data.lights.new('lamp','POINT');q.energy=pw;q.color=c;q.shadow_soft_size=.6;qo=bpy.data.objects.new('lamp',q);qo.location=p;bpy.context.collection.objects.link(qo)
     w=bpy.data.worlds.new('w');s.world=w;w.use_nodes=True;w.node_tree.nodes['Background'].inputs[0].default_value=(.56,.66,.86,1);w.node_tree.nodes['Background'].inputs[1].default_value=.85
 def render(path,mask=None,snow=0):
-    s=bpy.context.scene;s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RGBA';s.render.filepath=path;bpy.ops.render.render(write_still=True)
+    # The rock itself is not in the picture: the game's own mountain is raised in the same shape (see land() below), so castle and mountain are one piece.
+    # Here it only hides what stands behind it, throws its shadow and takes the castle's.
+    s=bpy.context.scene;s.render.image_settings.file_format='PNG';s.render.image_settings.color_mode='RGBA';rock=bpy.data.objects['rock'];rock.is_holdout=True;s.render.filepath=path;bpy.ops.render.render(write_still=True)
+    def plain(name,c):
+        m=bpy.data.materials.new(name);m.use_nodes=True;n=m.node_tree.nodes;n.clear();q=n.new('ShaderNodeEmission');q.inputs[0].default_value=c;out=n.new('ShaderNodeOutputMaterial');m.node_tree.links.new(q.outputs[0],out.inputs[0]);return m
+    works=[ob for ob in bpy.data.objects if ob.type=='MESH' and ob is not rock]
+    # the castle's shadow on the rock: the rock in white clay with the castle unseen, over the same without it
+    rock.is_holdout=False;clay=bpy.data.materials.new('clay');clay.use_nodes=True;clay.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.8,.8,.8,1);clay.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value=1;rock.data.materials[0]=clay
+    for ob in works:ob.visible_camera=False
+    for ob in bpy.data.objects:
+        if ob.type=='LIGHT' and ob.data.type=='POINT':ob.hide_render=True
+    full=s.cycles.samples;s.cycles.samples=40;s.render.resolution_percentage=50
+    for k in(1,0):
+        for ob in works:ob.hide_render=not k
+        s.render.filepath=path.replace('.png','-lit%d.png'%k);bpy.ops.render.render(write_still=True)
+    s.render.resolution_percentage=100;rock.is_holdout=True
+    for ob in works:ob.visible_camera=True;ob.hide_render=False
     if mask:
-        on=bpy.data.materials.new('on');on.use_nodes=True;n=on.node_tree.nodes;n.clear();q=n.new('ShaderNodeEmission');q.inputs[0].default_value=(1,1,1,1);out=n.new('ShaderNodeOutputMaterial');on.node_tree.links.new(q.outputs[0],out.inputs[0])
-        off=bpy.data.materials.new('off');off.use_nodes=True;n=off.node_tree.nodes;n.clear();q=n.new('ShaderNodeEmission');q.inputs[0].default_value=(0,0,0,1);out=n.new('ShaderNodeOutputMaterial');off.node_tree.links.new(q.outputs[0],out.inputs[0])
-        for ob in bpy.data.objects:
-            if ob.type=='MESH':ob.data.materials[0]=on if ob.name in OWNED else off
+        on=plain('on',(1,1,1,1));off=plain('off',(0,0,0,1))
+        for ob in works:ob.data.materials[0]=on if ob.name in OWNED else off
         if snow and 'roof' in bpy.data.objects:
             rm=on.copy();N=rm.node_tree.nodes;L=rm.node_tree.links;e=next(q for q in N if q.type=='EMISSION');v=N.new('ShaderNodeMath');v.operation='SUBTRACT';v.inputs[0].default_value=1;L.new(drift(N,L,*ROOF_SNOW),v.inputs[1]);L.new(v.outputs[0],e.inputs[0]);bpy.data.objects['roof'].data.materials[0]=rm
         s.cycles.samples=24;s.render.filepath=mask;bpy.ops.render.render(write_still=True)
-        # how much of the rock's foot shows: it thins out where it meets the map's ground
-        fd=bpy.data.materials.new('fade');fd.use_nodes=True;n=fd.node_tree.nodes;n.clear();L=fd.node_tree.links;g=n.new('ShaderNodeNewGeometry');sp=n.new('ShaderNodeSeparateXYZ');L.new(g.outputs['Position'],sp.inputs[0]);no=n.new('ShaderNodeTexNoise');no.inputs['Scale'].default_value=.6;L.new(g.outputs['Position'],no.inputs['Vector'])
-        ad=n.new('ShaderNodeMath');ad.operation='MULTIPLY_ADD';ad.inputs[1].default_value=2.4;L.new(no.outputs['Fac'],ad.inputs[0]);L.new(sp.outputs['Z'],ad.inputs[2]);mr=n.new('ShaderNodeMapRange');mr.inputs['From Min'].default_value=1.7;mr.inputs['From Max'].default_value=4.0;L.new(ad.outputs[0],mr.inputs['Value']);q=n.new('ShaderNodeEmission');L.new(mr.outputs[0],q.inputs[0]);out=n.new('ShaderNodeOutputMaterial');L.new(q.outputs[0],out.inputs[0])
-        for ob in bpy.data.objects:
-            if ob.type=='MESH':ob.data.materials[0]=fd if ob.name=='rock' else on
-        s.render.filepath=mask.replace('-roof','-fade');bpy.ops.render.render(write_still=True)
+def land(f,X,step=.75):
+    # the rock's heights on a grid, for the game: rows from the front to the back, 32 steps to a unit, as base64 of 16-bit numbers
+    import base64;x0,x1,y0,y1=X;W=int((x1-x0)/step)+1;H=int((y1-y0)/step)+1;x,y=np.meshgrid(x0+np.arange(W)*step,y0+np.arange(H)*step);z=np.clip(f(x,y),0,None)
+    return dict(x=x0,y=y0,step=step,w=W,h=H,z=base64.b64encode((z*32).round().astype('<u2').tobytes()).decode())
