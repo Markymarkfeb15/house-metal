@@ -1,0 +1,121 @@
+# A castle for every house
+
+Mark, Dec 28: the mountain castles were "MUCH more extravagant than other castles", so "Close the gap". Then, about the first three designs: "I like the water fortress the best, but obviously I want all castles to be originals and to try and match the style of the house they belong to!!"
+
+On the first castle of each house he said: "Those are all magnificent." So all 46 are built in these styles.
+
+Kept by Claude. Dec 28, 9:42 PM: "Merge the 23", and Claude's 23 are in the game since v0.143.0. ChatGPT's 23 go in later, each batch on his own word after he has seen the pictures.
+
+## The rules
+
+1. Every castle is an original. No two share a plan, an outline or a big idea, also inside one house.
+2. Each house builds in its own way (table below): its shapes, stone, roofs, defenses and setting. Not every house has a moat.
+3. As grand as the mountain castles: same stone, light, windows and scale, from the same kit.
+4. A castle keeps the shape its builders gave it. When it changes hands, its roofs, banners and flags take the new owner's color (`roof` and `cloth` are the only parts that do).
+5. Free castles are built in the style of the house nearest to them.
+6. It grows: castle level 1, levels 2 and 3, level 4 and up. Each step is a clear step up and stands on the same ground.
+7. Winter: every castle also has a snow picture, used in winter and where the snow never melts.
+8. No modelled trees. Nothing copied from a known film, game or real castle. Campaign screens say "troops".
+
+There are 54 castle places. Eight are mountain castles (MOUNTAIN_CASTLES.md). These are the other 46.
+
+## How each house builds
+
+| House | Walls and stone | Roofs | What gives it away |
+|---|---|---|---|
+| Metal | square, blue-grey, strapped with iron | steep square caps | moat, spiked battlements, stone bears |
+| Crimson | round, sandstone | tall round spires | jousting field, tents, pennants |
+| Raven | narrow, near black | very steep, like folded wings | rookery, ravens, high bridges |
+| Frost | pale, almost white | long, steep, stepped gables | frozen moat, shields on the wall, icicles |
+| Thorn | timber on an old stone foot | broad caps over open galleries | briar walls, antlers, rope bridges, ivy |
+| Sun | honey stone on terraces | gilded domes | arcades, great stairs, sun discs, fires |
+| Dragon | red stone in curves | ridged roofs with bronze spines | horns, teeth, a fire on top |
+| Moon | white, round, arcades | ribbed domes, slim tips | crescents, still water |
+| Wolf | logs, timber, rough stone foot | huge longhouse roofs | stockade, crossed gables, bonfire, horns |
+| Crown | pale ashlar, the same on both sides | mansards and steep caps | court with fountain, gold crown, gold lions |
+| Stone | ivory, low, thick, round, sloping foot | low domes | rings inside rings, stone lions |
+| Char | black, buttressed | narrow blades | forge light, melted iron, chimneys, red suns |
+| Ashborne | charcoal, blank outside | thin tall spires | flying arches, few lights, hidden ways in |
+| Vein | blue slate | copper-ribbed domes | mine wheel, rails and carts, blue crystal |
+| Shade | olive, blocky, bronze straps | flat tops, one low hall | arena, bronze fist, one lone tower |
+
+## The 46
+
+"Today" is what ChatGPT's castle there is known for. Keep that seed, so nothing distinct is lost.
+
+| Castle | House style | Today | The big idea | Who |
+|---|---|---|---|---|
+| Metalhold | Metal | H of two wings | the water fortress, bears at the bridge | Claude, drawn |
+| Oakford | Metal | timber court, watchtower | an iron foundry fort: one square tower over a court of hammers | Claude, drawn |
+| Ashenbank | Metal | three halls behind one gate | three iron gatehouses in a row, one behind the other | Claude, drawn |
+| Highmere | Crimson | tall round keep | a crowd of red spires round one huge keep | Claude, drawn |
+| Redcliff | Crimson | four gabled wings | four round towers joined by high galleries over a tourney ring | ChatGPT |
+| Ashenfield | Crimson | one high spire | a single lance of a tower rising from a low round chapel | ChatGPT |
+| Thornwall | Raven | long wall, three towers | folded-wing keeps and the rookery | Claude, drawn |
+| Willowbank | Raven | round keep in a court | a ring of black gables turned inward round a nest tower | ChatGPT |
+| Bluedale | Raven | H with one round tower | two leaning keeps with a stack of bridges between them | ChatGPT |
+| Redwater | Frost | long line of pale halls | five stepped halls shoulder to shoulder | Claude, drawn |
+| Stormhaven | Frost | towers along a line | a sea wall of seven pale towers, tallest in the middle | Claude, drawn |
+| Breakwater | Frost | two sea bastions | a ship's bow of white stone in a frozen basin | Claude, drawn |
+| Kingsrest | Thorn | climbing terraces | lofts and rope bridges inside a briar wall | Claude, drawn |
+| Oldmill | Thorn | river gatehouse | a timber hall on stilts with a great waterwheel | ChatGPT |
+| Briar Glen | Thorn | L with a gate tower | a spiral ramp of galleries round one giant log tower | ChatGPT |
+| Windmere | Sun | stepped citadel | golden domes on rising terraces | Claude, drawn |
+| Brackenfield | Sun | two courts and a hall | two sunlit courts under one long gilded vault | ChatGPT |
+| Glenwatch | Sun | monumental gate | a gate as big as a castle, a sun disc between two dome towers | ChatGPT |
+| Gullwatch | Dragon | twin wing courts | a spined back curling up to a burning tower | Claude, drawn |
+| Wildmere | Dragon | broad U | two spread wings of ribbed roof round the gate | ChatGPT |
+| Amber Downs | Dragon | square court, offset keep | a coil: one ramped hall winding twice round a pit of fire | ChatGPT |
+| Stormrest | Dragon | two crossing halls | two dragons' necks crossing over the gate | ChatGPT |
+| Elderwood | Moon | horseshoe court | a white crescent round a still pool | Claude, drawn |
+| Stonebrook | Moon | L round a court | a stair of round terraces, each with its own small pool | ChatGPT |
+| Birch Hollow | Moon | twin keeps | a full moon and a new moon: one white dome, one dark, joined by a bridge | ChatGPT |
+| Southwatch | Wolf | great timber hall | the giant longhouse and its bonfire | Claude, drawn |
+| Northpass | Wolf | ring and twin gate | a round mound with one great round hall, smoke hole open | ChatGPT |
+| Copperhill | Wolf | zigzag blocks | longhouses climbing a slope, each roof starting where the last one ends | ChatGPT |
+| Thistledown | Wolf | long cross hall | a hall shaped like an upturned ship, on posts over the marsh | ChatGPT |
+| Crowfield | Crown | four-square palace | the palace with the golden crown | Claude, drawn |
+| Whitewater | Crown | three slim towers | a riverside palace with three crown-topped towers and a water stair | ChatGPT |
+| Mistvale | Crown | raised entry road | a long royal bridge with a palace at its end | ChatGPT |
+| Sableford | Crown | two unequal towers | a king's tower and a queen's tower with a hall of windows between | ChatGPT |
+| Stonehold | Stone | rock terraces | rings of thick round towers, two lions | Claude, drawn |
+| Westmere | Stone | open court | one unbroken ring of drum towers round a green | ChatGPT |
+| Amberbank | Stone | arched hall | a five-pointed star of sloping bastions | ChatGPT |
+| Charhold | Char | black hall, lookouts | the burning forge | Claude, drawn |
+| Winterbarrow | Char | round ward, narrow keep | a black ring wall round one huge smoking furnace | ChatGPT |
+| Ashenhold | Ashborne | asymmetric tall towers | thin towers behind blank walls | Claude, drawn |
+| Northgale | Ashborne | three unequal towers | three hooded towers, their roofs bent like cowls | Claude, drawn |
+| Gloamwatch | Ashborne | two offset towers | a castle in two halves, joined only by one high arch | Claude, drawn |
+| Coldwater | Vein | one tall keep | the mine wheel and the crystal dome | Claude, drawn |
+| Saltfang | Vein | low sea wall | terraces going down into an open mine, copper cranes on the rim | ChatGPT |
+| Vesperhold | Shade | flat wings, one turret | the arena and the bronze fist | Claude, drawn |
+| Pinebarrow | Shade | cross plan | four training yards round one square tower with outside stairs | Claude, drawn |
+| Barleydale | Shade | broad gate ward | a wide low gate like clenched knuckles, a wrestling ring on its roof | Claude, drawn |
+
+Claude 23, ChatGPT 23. Claude also fits every castle to the map (streets, name, lords, taps, winter, far zoom) and tests the whole set.
+
+## The three sizes
+
+The size follows the castle's level: 1, then 2 and 3, then 4 and up. A house's own seat starts at the second size.
+
+1. **First size:** the outer wall, one main building and a tower or two. It already shows the big idea.
+2. **Second size:** about three quarters of the final height, with the side towers and the statues.
+3. **Full size:** the castle as planned.
+
+The outer wall and the gate stand in the same place in all three.
+
+## Limits
+
+- Ground: at most 14.8 units to each side and 9.6 to front and back (11.9 by 11.8 where the place is square); the gate is in the middle of the front. Highmere, Southwatch and Crowfield have their halls on the right, so they have a side door there.
+- Height: 25 to 45 units at the full size.
+- Pictures: 16 pixels a unit, one file for each size and season with its color mask, so only the one on show is opened. At most 110 KB a picture and 4 MB opened. The packer also makes half-size copies for the middle zooms and one small sheet for the far map.
+- The map keeps to the budgets in `assets/campaign3d/map-memory.js`, and "memory: zooming in and out keeps to its budget" must pass. Measured on Dec 28 on a computer with the first 23 castles: 246 MB at the most, the limit is 380; zooming takes as long as before.
+- Code goes in a file of its own, never in `index.html`.
+
+## How a castle is made
+
+`python -m pip install bpy numpy pillow` in its own environment. The pieces are in `tools/campaign-art/house_kit.py` (it builds on `cliff_kit.py`); the first 23 castles are in `house_castles.py`, later ones have a file each, `house-castles/<name>.py`, with `NAME`, `GATE` (where the street meets the gate, in units to the right and to the front) and `castle(level)`.
+
+1. `python house_castles.py metalhold /tmp/r/metalhold-3 3 0 20 20` draws the full size in summer; `... /tmp/r/metalhold-3-snow 3 1 20 20` the same in snow. It writes the picture, `-roof.png` (what takes the owner's color) and, if you send its output there, the `.log` that the packer needs. Use 10 pixels and 8 samples for a quick look.
+2. `python pack_house_castles.py /tmp/r Metalhold` packs all six pictures and rewrites the list `assets/campaign3d/house-castles-art.js`. It says if a picture is too big.
+3. `assets/campaign3d/house-castles.js` puts it on the map: street, shadow, name, flag, taps, and which size of picture each zoom uses. A castle that isn't in the list keeps ChatGPT's castle from before.
