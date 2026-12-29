@@ -109,7 +109,7 @@ The outer wall and the gate stand in the same place in all three.
 - Ground: at most 14.8 units to each side and 9.6 to front and back (11.9 by 11.8 where the place is square); the gate is in the middle of the front. Highmere, Southwatch and Crowfield have their halls on the right, so they have a side door there.
 - Height: 25 to 45 units at the full size.
 - Pictures: 16 pixels a unit, one file for each size and season with its color mask, so only the one on show is opened. At most 110 KB a picture and 4 MB opened. The packer also makes half-size copies for the middle zooms and one small sheet for the far map.
-- The map keeps to the budgets in `assets/campaign3d/map-memory.js`, and "memory: zooming in and out keeps to its budget" must pass.
+- The map keeps to the budgets in `assets/campaign3d/map-memory.js`, and "memory: zooming in and out keeps to its budget" must pass. Measured on Dec 28 on a computer with the first 23 castles: 246 MB at the most, the limit is 380; zooming takes as long as before.
 - Code goes in a file of its own, never in `index.html`.
 
 ## How a castle is made
