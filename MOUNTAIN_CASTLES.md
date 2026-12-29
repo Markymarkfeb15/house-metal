@@ -19,9 +19,9 @@ Kept by the landscape thread (Claude). Nothing goes into main without Mark's wor
 | Seat | House at the start | The big idea | Who models it |
 |---|---|---|---|
 | Bluecross | free | **Gate of the mountain:** a glowing gate between two stone guardians, the keep on the summit. Built as v0.138.0. | Claude |
-| Hearthwick | free | **Waterfall castle:** two castles on twin crags joined by a bridge, a waterfall between them. Built (design B), waits for Mark. | Claude |
-| Marrowkeep | house 13 | **Climbing citadel:** walled courts winding up the cliff to a tall keep. Built (design A), waits for Mark. | Claude |
-| Pearlstrand | free, snow | **Beacon of the south:** sea cliff wards around one huge lighthouse tower. Built (design D), waits for Mark. | Claude |
+| Hearthwick | free | **Waterfall castle:** two castles on twin crags joined by a bridge, a waterfall between them. Built as v0.141.0 (design B). | Claude |
+| Marrowkeep | house 13 | **Climbing citadel:** walled courts winding up the cliff to a tall keep. Built as v0.141.0 (design A). | Claude |
+| Pearlstrand | free, snow | **Beacon of the south:** sea cliff wards around one huge lighthouse tower. Built as v0.141.0 (design D). | Claude |
 | Stormcairn | free | **Needle towers:** slim towers on separate rock needles, joined by high bridges. | ChatGPT |
 | Obsidian Pass | house 11 | **The black wall:** a great dark wall and gate closing the pass between two cliffs. | ChatGPT |
 | Flintspire | free, snow | **One spire:** a whole castle carved out of a single giant rock tooth, windows all the way up. | ChatGPT |
