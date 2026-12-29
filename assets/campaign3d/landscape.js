@@ -99,7 +99,7 @@ function hmLandTile(tx,ty,ppu,season){
  for(let x=L;x<L+N;x++){let last=1e9,near=-1,r0=0,g0=0,b0=0,a0=0;
   // From the front (south) to the back: whatever a nearer slope already covers stays hidden.
   for(let y=H-2;y>=1;y--){let i=y*W+x,h=z[i],top=Math.round(y-h*lift)-A;if(y-A<0&&top<0)break;if(top>=last&&h>0.02){continue}
-   let bottom=Math.min(last,N);if(h<=.02&&!0)bottom=Math.min(last,top+1);if(top>=N){last=Math.min(last,top);continue}
+   let bottom=Math.min(last,N);if(h<=.02&&!0)bottom=Math.min(last,top+1);if(top>=N&&(y<2||Math.round(y-1-z[i-W]*lift)-A>=N)){last=Math.min(last,top);continue}
    let shade=0;for(let q=0;q<taps.length;q++){let t=taps[q],px=x-t[0],py=y-t[1];if(px<0||py<0)break;let over=z[py*W+px]-h-t[2];if(over>0){let v=over/5;if(v>shade)shade=v}}if(shade>1)shade=1;
    // A castle's rock takes its light from the front, as the castle does.
    let on=face?face[i]:0;shade*=1-.6*on;
@@ -111,8 +111,8 @@ function hmLandTile(tx,ty,ppu,season){
     let w=Math.max(1,Math.round(2.4*ppu)),hollow=(z[i-Math.min(w,x)]+z[i+Math.min(w,W-1-x)]+z[Math.max(0,y-w)*W+x]+z[Math.min(H-1,y+w)*W+x])/4-h;
     hmLandColor(rgb,tone,gx0+x/ppu,gy0+y/ppu,h,Math.sqrt(sx*sx+sy*sy),light,shade,hollow,rib[i],season);let vx=gx0+x/ppu-F.fire.x,vy=gy0+y/ppu-F.fire.y;if(vx*vx+vy*vy<F.hot)hmLavaColor(rgb,gx0+x/ppu,gy0+y/ppu,light,shade,F.fire);a=alpha+dim;r=(rgb[0]*alpha+34*dim)/a;gg=(rgb[1]*alpha+50*dim)/a;b=(rgb[2]*alpha+62*dim)/a}
    // A steep face stretches one point over several pixels: they pass from the colour of the point below into this one, so no bands show, and broken rock shows along it.
-   if(near<0){r0=r;g0=gg;b0=b;a0=a}let ease=(near===y+1||near<0)&&last<1e8&&last-top>1?1/(last-top):0;let bare=ease?Math.min(1,(1-ease*1.6)*1.5)*alpha:0,X=gx0+x/ppu;
-   for(let yy=Math.max(0,top);yy<bottom&&yy<N;yy++){let o=(yy*N+x-L)*4,t=ease*(yy-top);e=1;if(bare>.05){let Y=y0+yy/ppu,n=hmLandNoise(X/2.6+Y*.12,Y/4.4)-.5,m=hmLandNoise(X*.95+n*2,Y*.42)-.5,c=Math.abs(hmLandNoise(X/1.9+m,Y/3.1+n*2)-.5);e=1+bare*(n*.34+m*.26-(c<.05?(.05-c)*3.4:0))}d[o]=(r+(r0-r)*t)*e;d[o+1]=(gg+(g0-gg)*t)*e;d[o+2]=(b+(b0-b)*t)*e;d[o+3]=(a+(a0-a)*t)*255}near=y;r0=r;g0=gg;b0=b;a0=a;any+=bottom-Math.max(0,top);if(top<last)last=top}}
+   let ease=near===y+1&&last-top>1?1/(last-top):0;let bare=ease?Math.min(1,(1-ease*1.6)*1.5)*alpha:0,X=gx0+x/ppu;
+   for(let yy=Math.max(0,top);yy<bottom&&yy<N;yy++){let o=(yy*N+x-L)*4,t=ease*(yy-top);e=1;if(bare>.05){let Y=y0+yy/ppu,n=hmLandNoise(X/2.6+Y*.12,Y/4.4)-.5,m=hmLandNoise(X*.95+n*2,Y*.42)-.5,c=Math.abs(hmLandNoise(X/1.9+m,Y/3.1+n*2)-.5);e=1+bare*(n*.34+m*.26-(c<.05?(.05-c)*3.4:0))}d[o]=(r+(r0-r)*t)*e;d[o+1]=(gg+(g0-gg)*t)*e;d[o+2]=(b+(b0-b)*t)*e;d[o+3]=(a+(a0-a)*t)*255}near=y;r0=r;g0=gg;b0=b;a0=a;any+=Math.max(0,bottom-Math.max(0,top));if(top<last)last=top}}
  let tile=any?{cv,x:x0,y:y0,w:T,h:T,full:any>N*N*.15}:{};if(any){g.putImageData(im,0,0);hmLandBytes+=N*N*4}hmLandTiles.set(key,tile);
  for(let [k,v] of hmLandTiles){if(hmLandBytes<=40e6||k===key)break;if(v.cv){hmLandBytes-=v.cv.width*v.cv.height*4;v.cv.width=v.cv.height=1}hmLandTiles.delete(k)}
  return any?tile:null}
