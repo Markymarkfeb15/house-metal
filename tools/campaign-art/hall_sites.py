@@ -922,7 +922,10 @@ def main(G):
     D,R,OUT=sys.argv[1:4];S=int(sys.argv[4]) if len(sys.argv)>4 else 0;PPU=float(sys.argv[5]) if len(sys.argv)>5 else 8;SPP=int(sys.argv[6]) if len(sys.argv)>6 else 24
     if D not in G:import hall_sites2;G=vars(hall_sites2)
     h=G[D];h.look()
-    for r in(PARTS if R=='all' else (R,)):hasattr(h,r) and getattr(h,r)()
+    if LV<6 and D in ('gullwatch','southwatch','crowfield','charhold','thornwall','stormhaven','kingsrest','windmere','elderwood','stonehold','ashenhold') and R!='castle':
+        import hall_levels;[hall_levels.draw(D,r,LV) for r in(PARTS if R=='all' else (R,)) if hasattr(h,r)]
+    else:
+        for r in(PARTS if R=='all' else (R,)):hasattr(h,r) and getattr(h,r)()
     if not K.M:print('EMPTY');sys.exit()
     if 'clear' in K.M:_late['clear']=K.M.pop('clear')  # it must not widen the picture
     picture(OUT,PPU,SPP,S,0)

@@ -71,11 +71,16 @@ class gullwatch:
             hall(0,10.0,15.0,10.4,0,7.4,6.6,rot=PI/2,ww=.8,wh=2.6);gullwatch.spines((0,3.0),(0,17.2),13.8,9,2.3);box('trim',(0,2.4,7.1),(10.8,.5,.5))
             box('stone',(0,2.2,0),(10.4,1.2,8.6));add('stone',[(q*5.2,y,8.4) for y in(1.6,2.8) for q in(-1,1)]+[(0,1.6,15.2),(0,2.8,15.2)],[(0,1,4),(3,2,5),(0,4,5,2),(1,3,5,4)]);[horn('bronze',q*5.0,2.0,8.6,q*1.5,-.3,3.6,.42,.9,10) for q in(-1,1)];horn('bronze',0,2.0,14.8,0,-1.0,3.2,.42,.6,10)
             hoop(0,1.45,5.4,3.9,PI/2,0,'bronze',.42,34);lathe_y('coal',0,1.7,5.4,3.8,.3,30)
-            gullwatch.tower(-6.3,3.0,1.75,11.0,1.0,2.8);gullwatch.tower(6.3,3.0,1.75,9.0,.8,2.6)
+            if LV>4:gullwatch.tower(-6.3,3.0,1.75,11.0 if LV>5 else 8.4,1.0,2.8);LV>5 and gullwatch.tower(6.3,3.0,1.75,9.0,.8,2.6)
             chimney(1.6,12.4,2.6,6,19.5);chimney(-2.2,15.0,2.0,6,16.0)
             # a low wing with two more hearths on the seen side
             box('stone',(7.4,12.4,0),(4.6,7.4,4.2));gable(7.4,12.4,4.6,7.4,4.2,2.4,0,.4);forge(9.75,10.6,.1,2.0,2.7,0);forge(9.75,14.0,.1,2.0,2.7,0);lamp((12.4,12,2.4),90)
-            with at(0,.6,0,.86,.3):
+            if LV<5:
+                # no dragon yet: a round furnace mouth with teeth of bronze
+                lathe_y('lava',0,1.2,5.4,3.6,.3,30);ball('fire',0,.9,4.6,2.0,.3,1.5,16);lamp((0,-3,5),420)
+                for k in range(7):a=(k-3)*.34;tooth(3.6*math.sin(a),1.0,5.4+3.6*math.cos(a),-1.7,.42);tooth(3.4*math.sin(a),1.0,5.4-3.6*math.cos(a),1.3,.38)
+            else:
+              with at(0,.6 if LV>5 else 1.6,0,.86 if LV>5 else .66,.3 if LV>5 else 1.6):
                     m='scale';up=spl([(0,3.4,5.0),(0,.2,6.4),(0,-3.4,6.9),(0,-7.4,7.3),(0,-9.4,6.9)],5);n=len(up);tube(m,up,[3.1-.2*t if t<.35 else 3.0-2.0*(t-.35)/.65 for t in np.linspace(0,1,n)],22,.72)
                     lo=spl([(0,3.2,2.4),(0,-1,1.35),(0,-5.5,1.15),(0,-9.0,1.55)],6);tube(m,lo,[2.7-1.55*t for t in np.linspace(0,1,len(lo))],20,.55)
                     ball('coal',0,-1.6,3.6,2.35,3.4,1.9,20);ball('lava',0,-3.0,2.25,1.75,4.6,.62,20);ball('fire',0,-2.4,2.75,1.15,3.6,.42,16);ball('lava',0,.2,3.8,2.0,1.2,1.7,18);ball('fire',0,-.9,3.6,1.1,.6,1.0,14);lamp((0,-6.0,4.1),520);lamp((0,-10.5,3.2),220)
@@ -92,7 +97,7 @@ class gullwatch:
         with at(-33.0,-11.0,T,1.0):
             hall(0,3.6,15.6,6.6,0,6.4,5.4,butt=True,ww=.62,wh=2.3);gullwatch.spines((-7.4,3.6),(7.4,3.6),11.6,9,2.1)
             box('stone',(0,.6,0),(5.4,2.6,6.6));gable(0,.6,2.6,5.4,6.6,3.6,PI/2,.4);gullwatch.toothgate(0,-.72,2.6,4.0);shield(0,-.9,6.4,.95,cross=1);[horn('bronze',q*2.6,-.6,6.4,q*1.3,-.1,3.4,.36,1.0,10) for q in(-1,1)]
-            gullwatch.tower(-8.6,1.4,2.0,9.6,.9);gullwatch.tower(8.6,1.4,2.0,12.4,.9)
+            gullwatch.tower(-8.6,1.4,2.0,lvl(0,0,0,7.4,8.4,9.6),.9);LV>4 and gullwatch.tower(8.6,1.4,2.0,lvl(0,0,0,0,9.6,12.4),.9)
             with at(0,-6.0):
                 ground(9.8,4.4,'sand');[dummy(u,v,.1*u,1.35) for u,v in((-6.4,-.4),(-2.2,-1.8),(2.2,-.4),(6.4,-1.7))];rack(-8.0,2.8,.3,5,2.4);rack(8.0,2.8,-.3,5,2.4,'sword')
                 for u in(-9.4,9.4):box('beam',(u,-4.0,0),(.4,.4,3.0));flames(u,-4.0,3.0,.5);lamp((u,-4.6,3.6),40)
@@ -100,11 +105,11 @@ class gullwatch:
         # stalls behind brick arches, in two wings that meet at a round tower
         with at(-24.0,-53.0,T,1.0):
             ground(10.6,6.4,'straw')
-            for x,y,w,rot,n in((-.6,5.6,17.6,0,6),(-8.6,-.2,10.6,PI/2,4)):
+            for x,y,w,rot,n in((-.6,5.6,17.6,0,6),(-8.6,-.2,10.6,PI/2,4))[:2 if LV>4 else 1]:
                 with at(x,y,rot):
                     box('stone',(0,1.2,0),(w,2.4,4.4));box('black',(0,-.4,0),(w-.6,1.6,3.9));gable(0,.2,w,4.8,4.6,3.4,0,.4);gullwatch.spines((-w/2+.6,.2),(w/2-.6,.2),7.9,n+1,1.5);box('stone',(0,-1.8,3.5),(w,.7,1.2))
                     for k in range(n+1):lathe('stone',-w/2+.4+k*(w-.8)/n,-1.8,[(.5,0),(.36,.6),(.34,3.0),(.55,3.6)],12)
-            gullwatch.tower(-9.2,5.6,2.3,9.4,0,2.8);cone(-9.2,5.6,2.3,9.4,5.4)
+            if LV>5:gullwatch.tower(-9.2,5.6,2.3,9.4,0,2.8);cone(-9.2,5.6,2.3,9.4,5.4)
             [horse(u,v,a,1.45,c,cl) for u,v,a,c,cl in((-4.4,2.4,-1.5,'mane',1),(-.8,2.6,-1.6,'bay',0),(2.8,2.4,-1.4,'roan',1),(6.4,2.6,-1.7,'cream',0),(-1.8,-3.0,.2,'cream',1),(5.4,-3.4,PI-.3,'mane',0),(-6.4,-2.2,.2,'bay',0))];fence((-5.6,-6.2),(10.4,-6.2),1.3);fence((10.4,-6.2),(10.4,3.0),1.3);hay(8.6,-.6,.3,1.3);hay(.8,-5.0,.2,1.2)
     def magetower():
         # the castle's horned tower again, slimmer: its horns close round the crystal
@@ -114,10 +119,10 @@ class gullwatch:
             crenels(0,0,3.1,19.8,14,.5,.3)
             for k in range(6):a=.35+2*PI*k/6;c,d=math.cos(a),math.sin(a);tube('bronze',spl([(2.9*c,2.9*d,18.6),(4.3*c,4.3*d,21.4),(4.0*c,4.0*d,24.8),(2.0*c,2.0*d,27.6),(1.5*c,1.5*d,29.2)],4),[.52-.030*j for j in range(17)],9)
             lathe('bronze',0,0,[(1.2,19.8),(.8,20.6),(1.6,21.6)],16);gem(0,0,21.7,1.75);lamp((0,-4.6,24),360,(.25,.6,1));lamp((4,-1,22),100,(.25,.6,1))
-            gullwatch.toothgate(0,-3.5,2.0,3.4);window(0,-3.7,.1,1.3,2.4,-PI/2,'crystal',False);gullwatch.tower(3.9,-1.6,1.25,8.6,0,2.0);cone(3.9,-1.6,1.3,8.6,3.6);rocks(-.4,-.6,6.4,4.4,9,1.0,4,'stone')
+            gullwatch.toothgate(0,-3.5,2.0,3.4);window(0,-3.7,.1,1.3,2.4,-PI/2,'crystal',False);LV>4 and (gullwatch.tower(3.9,-1.6,1.25,8.6,0,2.0),cone(3.9,-1.6,1.3,8.6,3.6));rocks(-.4,-.6,6.4,4.4,9,1.0,4,'stone')
     def market():
         with at(8.0,-2.0,0,1):
-            for k,(x,y,a) in enumerate(((-8.4,-47.0,-.12),(-.2,-49.6,-.16),(8.2,-52.8,-.2))):
+            for k,(x,y,a) in enumerate(((-8.4,-47.0,-.12),(-.2,-49.6,-.16),(8.2,-52.8,-.2))[:LV]):
                 with at(x,y,a,1.05):
                     ground(3.0,2.4,'cobble');[rod('bone',(i*2.6,j*1.6,0),(i*2.3,j*1.3,4.6),.2,6) for i in(-1,1) for j in(-1,1)];awning(4.8,2.8,4.4,1.8,n=9);box('plank',(0,-1.2,0),(4.6,1.0,1.5));[ball(('red','orange','green')[(q+k)%3],-1.9+.55*q,-1.2,1.75,.28,.28,.28,8) for q in range(8)];barrel(2.5,.8,1.1)
     def brickway(P,n,w=4.2):
@@ -125,7 +130,7 @@ class gullwatch:
         street(P,w,('stone','stone','cobble'),edge=lambda x,y,a,j,q:(box('trim',(x,y,-.05),(.94,.5,.42),a),j%7==3 and lathe('bronze',x,y,[(.24,.3),(.20,.7),(.02,1.0)],8)),lamp_=lambda x,y,a:(lathe('bronze',x,y,[(.5,0),(.24,.5),(.2,3.0),(.6,3.6),(.65,3.9)],10),flames(x,y,3.6,.5),lamp((x,y-.6,4.4),36)),seed=n)
         def one(x,y,a,j):
             if j%4==2:c,d=x+.8*(j%3-1),y+.5*(j%2);V=[(c+r*math.cos(a+b),d+r*math.sin(a+b),z) for r,b,z in((1.0,0,.26),(.72,.9,.24),(.66,2.2,.2),(.66,-2.2,.2),(.72,-.9,.24))]+[(c,d,.38)];add('scale',V,[(k,(k+1)%5,5) for k in range(5)])
-        lay(P,2.2,one)
+        LV>3 and lay(P,2.2,one)
     def road_armory():gullwatch.brickway([(0,-3),(-1.5,-12),(1.0,-20),(8,-25.6),(13,-28.6),(17.4,-30.4)],2)
     def road_barracks():gullwatch.brickway([(0,-3),(-1.5,-12),(-4.6,-18.6),(-11,-21),(-17,-20.6),(-24.4,-19.4)],3)
 class southwatch:
@@ -187,8 +192,8 @@ class southwatch:
     def barracks():
         # the war band's longhouse, and its drill yard behind sharpened logs
         with at(37.0,2.0,T,.96):
-            southwatch.longhouse(15.4,6.4,3.8,5.0,6,'roof',1,0,4.6);box('timber',(0,.6,0),(4.0,2.2,4.4));gable(0,.6,2.4,4.0,4.4,3.0,PI/2,.5,'roof','timber');window(0,-.56,.1,2.2,3.4,-PI/2,'black');window(0,-.64,.1,1.6,2.7,-PI/2,'glow',False);lamp((0,-2.4,2),60)
-            [horn('bone',q*1.5,-.7,6.6,q*1.5,-.2,2.0,.34,1.0,9) for q in(-1,1)];shield(0,-.75,4.9,.8,cross=1)
+            southwatch.longhouse(15.4,6.4,3.8,5.0,6,'roof',int(LV>4),0,4.6);box('timber',(0,.6,0),(4.0,2.2,4.4));gable(0,.6,2.4,4.0,4.4,3.0,PI/2,.5,'roof','timber');window(0,-.56,.1,2.2,3.4,-PI/2,'black');window(0,-.64,.1,1.6,2.7,-PI/2,'glow',False);lamp((0,-2.4,2),60)
+            LV>4 and [horn('bone',q*1.5,-.7,6.6,q*1.5,-.2,2.0,.34,1.0,9) for q in(-1,1)];shield(0,-.75,4.9,.8,cross=1)
             with at(0,-5.6):
                 ground(10.0,4.6,'earth','log');[dummy(u,v,.1*u,1.35) for u,v in((-6.4,-.2),(-2.2,-1.6),(2.2,-.2),(6.4,-1.5))];rack(-7.8,2.6,.3,5,2.5);rack(7.8,2.6,-.3,5,2.5,'sword')
                 southwatch.stakes([(-10.4,4.4),(-10.4,-4.8),(-4.6,-5.0)],(),2.2);southwatch.stakes([(4.6,-5.0),(10.4,-4.8),(10.4,4.4)],(),2.2)
@@ -198,14 +203,18 @@ class southwatch:
         with at(47.0,38.0,T,.98):
             ground(9.6,6.6,'straw','log');southwatch.longhouse(15.0,2.6,4.6,.1,5,'roof',0,0,5.4,0)
             for x in np.linspace(-8.0,8.0,6):lathe('log',x,-.4,[(.42,0),(.36,4.6)],8);rod('log',(x,-1.0,4.7),(x,6.4,4.7),.26,6)
-            gable(0,3.0,16.8,8.0,4.8,5.6,0,.9,'roof','timber');box('timber',(3.4,-.6,4.8),(3.6,2.4,3.0));gable(3.4,-.6,2.6,3.6,7.8,2.2,PI/2,.5,'roof','timber');window(3.4,-1.85,5.0,2.2,2.4,-PI/2,'black');hay(3.4,-1.2,.1,1.3,5.0);rod('timber',(3.4,-1.6,9.0),(3.4,-4.6,9.3),.2,6);rod('timber',(3.4,-4.4,9.2),(3.4,-4.4,5.6),.06,4)
+            gable(0,3.0,16.8,8.0,4.8,5.6,0,.9,'roof','timber');
+            if LV>4:box('timber',(3.4,-.6,4.8),(3.6,2.4,3.0));gable(3.4,-.6,2.6,3.6,7.8,2.2,PI/2,.5,'roof','timber');window(3.4,-1.85,5.0,2.2,2.4,-PI/2,'black');hay(3.4,-1.2,.1,1.3,5.0);rod('timber',(3.4,-1.6,9.0),(3.4,-4.6,9.3),.2,6);rod('timber',(3.4,-4.4,9.2),(3.4,-4.4,5.6),.06,4)
             for q in(-1,1):
                 for e in(-1,1):rod('timber',(q*9.3,3.0+e*4.9,4.0),(q*9.3,3.0-e*1.3,12.0),.27,6);horn('bone',q*9.3,3.0-e*1.3,11.9,0,-e*.9,1.4,.28,.8,7)
             [horse(u,v,a,1.45,c,cl) for u,v,a,c,cl in((-6.4,1.0,-1.5,'bay',1),(-3.2,1.2,-1.6,'cream',0),(0,1.0,-1.4,'mane',1),(6.6,1.2,-1.7,'roan',0),(-4.6,-4.0,.2,'mane',0),(4.8,-4.2,PI-.3,'bay',1))];fence((-9.4,-6.4),(9.4,-6.4),1.4,'log');fence((-9.4,-6.4),(-9.4,1.0),1.4,'log');fence((9.4,-6.4),(9.4,1.0),1.4,'log');hay(-8.0,-2.0,.3,1.3);hay(8.0,-2.4,.1,1.2)
     def magetower():
         with at(-13.0,12.9,0,1):
-            # a wolf as high as a tower, built up out of grey stone blocks: it sits and howls, and the crystal hangs over its muzzle
-            with own(),at(-17.6,12.6,-.5,1.30):
+            with own(),at(-17.6,12.6,-.5,1.30):southwatch.wolf()
+    def wolf():
+        # a wolf as high as a tower, built up out of grey stone blocks: it sits and howls, and the crystal hangs over its muzzle
+        if 1:
+            if 1:
                 lathe('wolfb',0,0,[(6.2,-.1),(6.0,.9),(5.6,1.0),(5.4,1.9),(5.0,2.0)],12)
                 ball('wolf',-1.4,0,4.4,3.7,3.5,3.7,9);tube('wolf',spl([(-1.6,0,5.0),(.2,0,9.0),(1.3,0,12.6),(1.8,0,15.2)],5),[3.4,3.3,3.2,3.1,3.0,2.9,2.8,2.7,2.6,2.5,2.4,2.3,2.2,2.1,2.0,1.9],10)
                 for q in(-1,1):tube('wolf',[(1.2,q*1.6,8.4),(2.6,q*1.7,4.6),(3.0,q*1.8,1.6)],[1.5,1.15,.95],8);ball('wolfb',3.7,q*1.8,1.8,1.3,.9,.6,9);ball('wolf',-1.0,q*3.0,3.4,2.6,1.4,2.3,9);ball('wolfb',1.0,q*3.2,1.8,1.7,.9,.6,9)
@@ -223,12 +232,12 @@ class southwatch:
     def market():
         with at(-4.3,-10.3,0,0.8):
             with own():
-                for k,(x,y,a) in enumerate(((13.6,-40.0,0),(20.8,-40.6,-.1),(6.4,-40.4,.05))):
+                for k,(x,y,a) in enumerate(((13.6,-40.0,0),(20.8,-40.6,-.1),(6.4,-40.4,.05))[:LV]):
                     with at(x,y,a,1.05):ground(2.9,2.3,'plank');[box('log',(i*2.4,j*1.5,0),(.4,.4,4.4)) for i in(-1,1) for j in(-1,1)];awning(4.8,2.8,4.3,1.8,n=9);box('plank',(0,-1.1,0),(4.6,1.0,1.5));[ball(('red','loaf','straw')[(q+k)%3],-1.9+.55*q,-1.1,1.75,.28,.28,.28,8) for q in range(8)];barrel(2.4,.8,1.1)
     def logway(P,n,w=4.4):
         # split logs laid side by side across the way, held down by a long log on both sides
         street(P,w,('plank','earth','plank'),edge=lambda x,y,a,j,q:box('log',(x,y,.0),(1.02,.46,.5),a) if j%6 else lathe('log',x,y,[(.34,0),(.30,1.5),(.03,1.9)],8,False),seed=n)
-        lay(P,.86,lambda x,y,a,j:box('log' if j%3 else 'timber',(x,y,.02),(.78,w-.2+.5*((j*5)%4)/4,.34),a+.05*((j*3)%3-1)))
+        LV>2 and lay(P,.86 if LV>4 else 1.3,lambda x,y,a,j:box('log' if j%3 else 'timber',(x,y,.02),(.78,w-.2+.5*((j*5)%4)/4,.34),a+.05*((j*3)%3-1)))
     def road_armory():southwatch.logway([(0,-3.0),(-3.2,-13.3),(-2.6,-25.0),(-0.6,-36.7),(3,-46.7),(7.6,-51.7)],2)
     def road_barracks():southwatch.logway([(0,-3.0),(-3.2,-13.3),(1.4,-19.0),(9,-18.0),(17,-15.3),(23,-10.8),(28,-8.6)],3)
 class crowfield:
@@ -249,14 +258,19 @@ class crowfield:
             # the rook: its walls hold the forge
             with own():
                 crowfield.squares([(i,j) for i in(3,4,5) for j in(-1,0,1)])
-                with at(4*crowfield.Q,.4,0,1.32):
+                with at(4*crowfield.Q,.4,0,1.32):crowfield.rook(LV)
+    def rook(n):
+        if 1:
+            if 1:
+                if 1:
                     m='marble';crowfield.foot(m,4.6);lathe(m,0,0,[(3.1,3.0),(2.75,5),(2.70,9.2),(3.1,10.2),(3.75,10.8),(3.75,13.2)],34);lathe('coal',0,0,[(3.0,13.22),(.1,13.24)],24,False)
                     for k in range(8):a=2*PI*(k+.5)/8;box(m,(3.3*math.cos(a),3.3*math.sin(a),13.0),(1.0,1.7,1.7),a)
                     hoop(0,0,10.4,3.55,0,0,'gold',.24,34);hoop(0,0,3.3,3.15,0,0,'gold',.22,34);flames(0,0,13.2,1.5);lamp((0,-2,16),180)
-                    hall(6.0,3.0,8.4,5.0,.3,4.8,3.6,butt=True,ww=.7,wh=2.0);chimney(8.0,4.4,1.7,4,11.0)
-                    for a in(-PI/2,-PI/2+.95,-PI/2-.95):
+                    if n>4:hall(6.0,3.0,8.4,5.0,.3,4.8,3.6,butt=True,ww=.7,wh=2.0);chimney(8.0,4.4,1.7,4,11.0)
+                    for a in(-PI/2,-PI/2+.95,-PI/2-.95)[:1 if n<4 else 3]:
                         with at(0,0,a+PI/2):forge(0,-4.35,.35,2.3,2.7)
                     for a in(-PI/2-.5,-PI/2+.5):window(2.72*math.cos(a),2.72*math.sin(a),6.0,.9,2.2,a,'hearth')
+                    if n<4:return
                     anvil(-3.4,-6.3,.2,1.4);anvil(3.0,-6.5,-.2,1.4);rack(-6.2,-4.4,.5,4,2.4,'sword');barrel(5.8,-5.0,1.2);ingots(6.0,-2.6,.2,1.1,3)
     def stables():
         with at(42.7,-67.4,0,0.8):
@@ -268,7 +282,12 @@ class crowfield:
                     box('stone',(0,1.4,0),(17.6,2.6,5.4));box('black',(0,-.6,0),(17.0,2.0,4.6));box('stone',(0,-1.8,4.0),(17.6,.9,1.4));gable(0,.4,17.6,5.6,5.4,3.8,0,.4);box('gold',(0,-2.3,5.2),(17.8,.16,.24))
                     for u in(-8.5,-5.6,-3.1,3.1,5.6,8.5):lathe('marble',u,-1.8,[(.62,0),(.44,.6),(.42,3.4),(.64,4.0)],14)
                     box('stone',(0,-.6,0),(6.0,6.0,9.4));box('trim',(0,-.6,9.2),(6.8,6.8,.9));box('gold',(0,-.6,10.0),(7.0,7.0,.24));crenels_=0;window(0,-3.66,.1,2.6,4.4,-PI/2,'black');[window(q*1.5,-3.66,6.0,.8,2.0,-PI/2,'glow') for q in(-1,1)];[window(3.06,-.6+q*1.4,6.0,.8,2.0,0,'glow') for q in(-1,1)]
-                with at(-4*crowfield.Q-.2,3.0,0,.74,9.6):
+                with at(-4*crowfield.Q-.2,3.0,0,lvl(1,1,1,.56,.66,.74),9.6):crowfield.knight()
+                crowfield.paddock()
+    def knight():
+        if 1:
+            if 1:
+                if 1:
                     m='marble';P=spl([(1.6,0,2.6),(1.9,0,6.0),(1.2,0,9.4),(-.5,0,12.4),(-2.6,0,13.2)],6);n=len(P)
                     # neck and head in one, thick at the chest, seen from its side
                     F=[(3.7,2.8),(4.2,5.6),(4.1,8.4),(3.3,11.0),(1.9,13.2),(.5,14.6),(-.3,16.4),(-.9,14.6),(-2.6,13.6),(-4.9,11.2),(-6.0,9.6),(-6.1,8.4),(-5.2,7.7),(-3.9,8.1),(-2.6,8.9),(-1.6,8.8),(-1.5,7.6),(-2.5,5.6),(-3.0,4.2),(-3.0,2.8)];k=len(F)
@@ -284,6 +303,9 @@ class crowfield:
                     for s in(-1,1):
                         ball('coal',-2.4,s*2.30,12.3,.58,.35,.46,12);ball('hearth',-2.5,s*2.52,12.3,.34,.2,.28,10);ball('coal',-5.5,s*1.75,9.6,.3,.35,.3,8);rod('gold',(-4.0,s*2.05,8.2),(-3.9,s*2.05,12.0),.22,6);rod('gold',(-3.9,s*2.05,11.9),(-.6,s*2.15,14.2),.22,6);add(m,[(-.2,s*1.0,14.0),(-1.3,s*1.5,13.9),(-.5,s*1.5,17.2)],[(0,1,2),(2,1,0)])
                     lathe('stone',0,0,[(4.3,-.2),(4.1,1.6),(3.4,2.8)],30);hoop(0,0,2.9,3.5,0,0,'gold',.22,34)
+    def paddock():
+        if 1:
+            if 1:
                 q=crowfield.Q
                 for u,v,a,c,cl in((-5.0*q,.10*q,-1.5,'cream',1),(-4.6*q,.10*q,-1.6,'mane',0),(-3.35*q,.10*q,-1.5,'bay',1),(-2.95*q,.08*q,-1.7,'cream',0),(-5.0*q,-.95*q,.3,'mane',1),(-3.4*q,-1.0*q,PI-.2,'roan',1)):horse(u,v,a,1.5,c,cl,z=.27)
                 fence((-5.45*q,-1.45*q),(-2.6*q,-1.45*q),1.4,'gold');hay(-5.3*q,-.45*q,.3,1.3,.27);hay(-2.7*q,-.5*q,.1,1.2,.27)
@@ -295,18 +317,27 @@ class crowfield:
                 # a long guard hall, and three of its towers are pawns
                 hall(-2.6*q,-2.72*q,20.0,5.6,.27,6.0,4.6,butt=True,ww=.7,wh=2.2);box('gold',(-2.6*q,-2.72*q,5.8),(20.4,6.0,.24))
                 for i,w in((-4.05,'marble'),(-2.6,'slate'),(-1.15,'marble')):
-                    with at(i*q,-3.05*q,0,.92):
-                        lathe(w,0,0,[(2.6,.2),(2.45,1.2),(2.05,1.6),(1.95,6.4),(2.5,7.2),(2.5,7.8)],28);hoop(0,0,7.4,2.55,0,0,'gold',.16,28);lathe(w,0,0,[(1.9,7.8),(1.3,9.2),(1.15,10.6),(1.95,11.0),(1.95,11.35),(1.1,11.6)],28);ball(w,0,0,13.0,1.85,1.85,1.85,22);hoop(0,0,11.2,1.98,0,0,'gold',.16,28);window(0,-2.45,.3,1.6,2.8,-PI/2,'hearth' if i!=-2.6 else 'black');[window(2.0*math.cos(a),2.0*math.sin(a),4.0,.7,1.7,a,'glow') for a in(-2.2,-1.57,-.6)];lamp((0,-4.2,1.8),30)
+                    with at(i*q,-3.05*q,0,.92 if LV>5 else .82):crowfield.pawn(w,w=='marble')
                 shield(-2.6*q,-3.45*q,5.2,1.0,cross=1)
                 for u,v in((-4.1,-4.1),(-3.2,-3.95),(-2.2,-4.15),(-1.3,-3.95)):
                     with at(u*q,v*q,.1,1.3,.27):dummy(0,0)
                 rack(-3.3*q,-3.4*q,.0,5,2.4);rack(-1.85*q,-3.4*q,.0,5,2.4,'sword')
+    def pawn(w,light):
+        if 1:
+            if 1:
+                if 1:
+                    if 1:
+                        lathe(w,0,0,[(2.6,.2),(2.45,1.2),(2.05,1.6),(1.95,6.4),(2.5,7.2),(2.5,7.8)],28);hoop(0,0,7.4,2.55,0,0,'gold',.16,28);lathe(w,0,0,[(1.9,7.8),(1.3,9.2),(1.15,10.6),(1.95,11.0),(1.95,11.35),(1.1,11.6)],28);ball(w,0,0,13.0,1.85,1.85,1.85,22);hoop(0,0,11.2,1.98,0,0,'gold',.16,28);window(0,-2.45,.3,1.6,2.8,-PI/2,'hearth' if light else 'black');[window(2.0*math.cos(a),2.0*math.sin(a),4.0,.7,1.7,a,'glow') for a in(-2.2,-1.57,-.6)];lamp((0,-4.2,1.8),30)
     def magetower():
         with at(17.3,20.4,0,0.95):
             # the queen, with the crystal in her crown
             with own():
                 crowfield.squares([(i,j) for i in(2,3) for j in(2,3)])
-                with at(2.55*crowfield.Q,2.35*crowfield.Q,0,1.36):
+                with at(2.55*crowfield.Q,2.35*crowfield.Q,0,1.36):crowfield.queen(LV)
+    def queen(n):
+        if 1:
+            if 1:
+                if 1:
                     m='marble';crowfield.foot(m,4.0);lathe(m,0,0,[(2.5,3.0),(1.7,5.6),(1.35,9.2),(1.45,12.4),(2.5,13.4),(2.5,13.9),(1.7,14.3),(2.0,15.8),(2.9,18.0)],32,False);[hoop(0,0,z,r,0,0,'gold',.2,30) for z,r in((3.3,2.75),(13.6,2.55),(17.9,2.9))]
                     for k in range(9):a=2*PI*k/9;add('gold',[(2.9*math.cos(a-.33),2.9*math.sin(a-.33),17.9),(2.9*math.cos(a+.33),2.9*math.sin(a+.33),17.9),(3.35*math.cos(a),3.35*math.sin(a),20.4)],[(0,1,2),(2,1,0)]);ball('gold',3.35*math.cos(a),3.35*math.sin(a),20.5,.30)
                     lathe('crystal',0,0,[(2.3,17.0),(.1,17.2)],20,False);gem(0,0,17.0,2.15);lamp((0,-3,21),360,(.25,.6,1));lamp((3,0,20),130,(.25,.6,1))
@@ -353,10 +384,10 @@ class charhold:
                 for k in range(n):a=2*PI*k/n;w=1+.07*math.sin(5*a+1.3+2*t)+.05*math.sin(11*a+5*t)+.04*(g.random()-.5);dip=1-.16*math.exp(-((a-4.55)/.30)**2)*t;V.append((cx+rad(t)*w*math.cos(a),cy+rad(t)*w*math.sin(a)*.92,HT*t*dip+(g.random()-.5)*.25))
             add('crust',V,[(j*n+k,j*n+(k+1)%n,j*n+n+(k+1)%n,j*n+n+k) for j in range(m) for k in range(n)])
             # the forge keep on its top: battlements round the fire, windows lit red, and the melt comes out through an arch
-            lathe('stone',cx,cy,[(8.0,6.4),(7.0,8.6),(6.5,10.0),(6.2,16.4),(7.3,17.6),(7.3,19.0)],34);crenels(cx,cy,7.3,19.0,22,.62,.42);lathe('basalt',cx,cy,[(6.7,19.02),(6.0,19.04)],30,False);lathe('lava',cx,cy,[(6.0,18.7),(.1,18.8)],30,False);[hoop(cx,cy,z,r,0,0,'iron',.2,34) for z,r in((10.2,6.56),(16.2,6.34))]
-            for a in(-2.55,-2.1,-1.0,-.55,-.1):window(cx+6.42*math.cos(a),cy+6.42*math.sin(a),11.6,1.1,3.0,a,'hearth')
-            window(cx,cy-6.5,9.4,3.0,4.6,-PI/2,'black');window(cx,cy-6.62,9.4,2.3,3.8,-PI/2,'lava',False);lamp((cx,cy-9,12),200,(1,.42,.14))
-            for a in(-2.75,-.35):
+            if LV>4:lathe('stone',cx,cy,[(8.0,6.4),(7.0,8.6),(6.5,10.0),(6.2,16.4),(7.3,17.6),(7.3,19.0)],34);crenels(cx,cy,7.3,19.0,22,.62,.42);lathe('basalt',cx,cy,[(6.7,19.02),(6.0,19.04)],30,False);lathe('lava',cx,cy,[(6.0,18.7),(.1,18.8)],30,False);[hoop(cx,cy,z,r,0,0,'iron',.2,34) for z,r in((10.2,6.56),(16.2,6.34))]
+            for a in(-2.55,-2.1,-1.0,-.55,-.1) if LV>4 else():window(cx+6.42*math.cos(a),cy+6.42*math.sin(a),11.6,1.1,3.0,a,'hearth')
+            if LV>4:window(cx,cy-6.5,9.4,3.0,4.6,-PI/2,'black');window(cx,cy-6.62,9.4,2.3,3.8,-PI/2,'lava',False);lamp((cx,cy-9,12),200,(1,.42,.14))
+            for a in(-2.75,-.35) if LV>5 else():
                 x,y=cx+8.8*math.cos(a),cy+8.4*math.sin(a);lathe('stone',x,y,[(2.3,3.0),(1.8,6.0),(1.7,14.0),(2.1,14.8),(2.1,15.4)],20);[window(x+1.78*math.cos(b),y+1.78*math.sin(b),10.4,.7,2.0,b,'hearth') for b in(-2.1,-1.0)];cone(x,y,1.95,15.4,6.0,18)
             # the crater
             for r0,z0,r1,z1,mt in((C*1.0,HT*.97,C*.80,HT*.86,'basalt'),(C*.86,HT*.875,.1,HT*.89,'lava')):lathe(mt,cx,cy,[(r0,z0),(r1,z1)],30,False)
@@ -373,8 +404,9 @@ class charhold:
                 for p in P[1::4]:lamp((p[0],p[1]-1.6,p[2]+1.4),90,(1,.42,.14))
             stream([(4.55+.10*math.sin(9*t)-.10*(1-t),t) for t in np.linspace(.60,.03,18)],2.1);stream([(5.5+.12*math.sin(8*t),t) for t in np.linspace(.62,.10,14)],1.0);stream([(3.9+.10*math.sin(7*t+1),t) for t in np.linspace(.55,.06,14)],1.1)
             # the forge hall in its foot, and the smiths' floor
-            with at(cx-7.6,cy-13.0,.12,1.15):box('stone',(-.6,2.6,0),(8.6,5.4,5.4),0,.05);gable(-.6,2.4,8.6,5.4,5.4,3.8,0,.5);box('trim',(-.6,2.6,5.0),(9.0,5.8,.34));window(-4.0,-.16,1.4,.8,2.0,-PI/2,'hearth');forge(-1.5,-.2,.1,2.4,3.4);forge(1.5,-.2,.1,2.4,3.4);chimney(-2.6,3.4,1.7,4,11.0);anvil(-2.4,-2.6,.2,1.6);anvil(1.0,-3.0,-.2,1.6);rack(3.8,-1.6,-.2,4,2.4,'sword');barrel(-4.4,-1.4,1.2);ingots(3.2,-3.4,.2,1.1,3)
-            charhold.flow([(cx-2.4,cy-13.4),(cx-2.8,cy-17.0),(cx-5.0,cy-20.2)],1.9)
+            if LV>3:
+              with at(cx-7.6,cy-13.0,.12,1.15):box('stone',(-.6,2.6,0),(8.6,5.4,5.4),0,.05);gable(-.6,2.4,8.6,5.4,5.4,3.8,0,.5);box('trim',(-.6,2.6,5.0),(9.0,5.8,.34));window(-4.0,-.16,1.4,.8,2.0,-PI/2,'hearth');forge(-1.5,-.2,.1,2.4,3.4);forge(1.5,-.2,.1,2.4,3.4);chimney(-2.6,3.4,1.7,4,11.0);anvil(-2.4,-2.6,.2,1.6);anvil(1.0,-3.0,-.2,1.6);rack(3.8,-1.6,-.2,4,2.4,'sword');barrel(-4.4,-1.4,1.2);ingots(3.2,-3.4,.2,1.1,3)
+            if LV>4:charhold.flow([(cx-2.4,cy-13.4),(cx-2.8,cy-17.0),(cx-5.0,cy-20.2)],1.9)
             rocks(cx,cy,R*1.05,R*.95,60,1.0,9,'crust',lo=.86)
     def barracks():
         with at(-13,-10,0,1):
@@ -411,15 +443,15 @@ class charhold:
     def market():
         with at(-7.6,-12.7,0,1):
             with own():
-                for k,(x,y,a) in enumerate(((-1.6,-42.0,0),(5.6,-43.0,.05),(12.8,-44.4,-.06))):
+                for k,(x,y,a) in enumerate(((-1.6,-42.0,0),(5.6,-43.0,.05),(12.8,-44.4,-.06))[:LV]):
                     with at(x,y,a,1.05):ground(2.9,2.3,'crust','basalt');[box('iron',(i*2.4,j*1.5,0),(.28,.28,4.4)) for i in(-1,1) for j in(-1,1)];awning(4.8,2.8,4.3,1.8,n=9,alt='coal');box('plank',(0,-1.1,0),(4.6,1.0,1.5));[ball(('red','orange','loaf')[(q+k)%3],-1.9+.55*q,-1.1,1.75,.28,.28,.28,8) for q in range(8)]
     def hexes(P,n,w=4.4):
         # six-sided black columns stand level with the ground and make the road, and it glows between them
-        street(P,w,('crust','crust','crust'),curb='basalt',seed=n);Q=spl(P,8);ribbon('lava',Q,w*.86,.13);[lamp((p[0],p[1]-.4,1.6),30,(1,.42,.14)) for p,a in even([np.append(q[:2],0) for q in Q],4.5)];g=np.random.default_rng(n);sp=1.38
+        street(P,w,('crust','crust','crust'),curb='basalt',seed=n);Q=spl(P,8);LV>3 and ribbon('lava',Q,w*.86,.13);LV>3 and [lamp((p[0],p[1]-.4,1.6),30,(1,.42,.14)) for p,a in even([np.append(q[:2],0) for q in Q],4.5)];g=np.random.default_rng(n);sp=1.38
         def row(x,y,a,j):
             for k in((-1.5,-.5,.5,1.5) if j%2 else (-1,0,1)):
                 u=k*sp*.94;cx,cy=x-u*math.sin(a),y+u*math.cos(a);h=.26+.16*g.random();r=sp*.50;V=[(cx+r*math.cos(a+PI/6+i*PI/3),cy+r*math.sin(a+PI/6+i*PI/3),z) for z in(-.1,h) for i in range(6)];add('basalt',V,[(i,(i+1)%6,(i+1)%6+6,i+6) for i in range(6)]+[tuple(range(6,12))])
-        lay(P,sp*.82,row)
+        LV>2 and lay(P,sp*(.82 if LV>3 else 1.7),row)
         def spikes(x,y,a,j):
             q=1 if j%2 else -1;u,v=x-q*(w/2+1.0)*math.sin(a),y+q*(w/2+1.0)*math.cos(a);spike(u,v,0,3.4,.42,'basalt',5);ball('ember',u,v,3.4,.30,.30,.42,8);lamp((u,v-.7,3.6),26)
         LV>4 and lay(P[1:],7.0,spikes)
@@ -482,7 +514,7 @@ class thornwall:
             with at(0,0,0,1,.45):rack(-9.0,-2.0,.5,5,2.4);rack(9.0,-2.0,-.5,5,2.4,'sword')
             for u in(-9.8,9.8):rod('beam',(u,-6.8,0),(u,-6.8,4.2),.2,6);flames(u,-6.8,4.2,.5);lamp((u,-7.6,4.6),36)
         # the chain, from the anchor's ring down to the ground and on to the castle's wall
-        thornwall.chain([(3.0,-39.0,25.2),(6.0,-39.0,20.6),(9.6,-38.4,13.0),(12.4,-37.0,5.6),(15.0,-34.4,.9),(17.8,-29.6,.5),(18.8,-22.6,.5),(17.4,-15.6,.5)])
+        thornwall.chain([(3.0,-39.0,25.2),(6.0,-39.0,20.6),(9.6,-38.4,13.0),(12.4,-37.0,5.6),(15.0,-34.4,.9),(17.8,-29.6,.5),(18.8,-22.6,.5),(17.6,-15.8,.5),(17.1,-12.6,2.4)])
     def chain(P,step=1.72,r=.33):
         L=[np.array(p) for p in spl(P,10)];D=np.concatenate(([0],np.cumsum([np.linalg.norm(b-a) for a,b in zip(L,L[1:])])));n=int(D[-1]/step)
         for j in range(n):
