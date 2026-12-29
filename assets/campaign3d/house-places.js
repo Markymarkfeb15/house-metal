@@ -15,7 +15,7 @@ const HM_PLACES={
  Southwatch:{label:[-15,15],parts:{armory:[5,27,43,57],barracks:[24,47,-4,11],stables:[36,58,-42,-28],magetower:[-32,-17,-33,-23],market:[-15,0,39,49]},roads:['barracks','armory'],keep:[]},
  Crowfield:{label:[5,13.2],parts:{armory:[16,40,12,27],barracks:[-14,8,57,71],stables:[14,33,57,69],magetower:[30,45,-30,-20],market:[1,17,36,47]},roads:['barracks','armory'],keep:[]},
  Charhold:{label:[-22,21.6],parts:{armory:[-3,26,57,76],barracks:[-40,-21,20,32],stables:[-40,-20,-22,-9],magetower:[15,28,-28,-20],market:[-29,-11,50,62]},roads:['barracks','armory'],keep:[]},
- Thornwall:{label:[12,34],parts:{armory:[27,48,27,41],barracks:[-13,17,27,46],stables:[-47,-23,-18,-2],magetower:[26,41,-20,-11],market:[11,25,44,53]},roads:['barracks'],keep:[]},
+ Thornwall:{label:[12,34],parts:{armory:[29,51,31,44],barracks:[-13,19,26,46],stables:[-44,-25,-17,-5],magetower:[26,41,-20,-11],market:[11,25,44,53]},roads:['barracks'],keep:[]},
  Stormhaven:{label:[-2,13],parts:{armory:[21,45,16,31],barracks:[-45,-21,13,29],stables:[-43,-17,-26,-9],magetower:[15,27,-28,-20],market:[-3,11,44,54]},roads:['barracks','armory'],keep:[]},
  Kingsrest:{label:[-13,11.5],parts:{armory:[31,51,-6,7],barracks:[4,21,26,38],stables:[10,39,-43,-24],magetower:[-29,-16,1,10],market:[-18,-6,36,44]},roads:['barracks','armory'],keep:[]},
  Windmere:{label:[4,27],parts:{armory:[17,39,4,18],barracks:[-31,-12,12,25],stables:[-39,-17,-10,4],magetower:[12,29,-27,-17],market:[-38,-22,40,51]},roads:['barracks','armory'],keep:[]},

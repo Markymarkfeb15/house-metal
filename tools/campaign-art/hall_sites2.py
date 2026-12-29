@@ -13,7 +13,7 @@ def drift(x,y,a,b,h=1.0,seed=1):
     # snow pushed up where the body goes under
     g=np.random.default_rng(seed)
     for k in range(9):t=2*PI*k/9+g.random()*.4;q=.75+.3*g.random();ball('snowy',x+a*q*math.cos(t),y+b*q*math.sin(t),-.1,a*.42*q,b*.42*q,h*(.7+.6*g.random()),12)
-from house_small import fence as smallfence,hut,pick
+import house_small,house_castles
 class pose:
     # everything built inside is turned as one stiff piece: roll about x, pitch about y (x goes down when positive), yaw about z, then set down at p
     def __init__(s,p=(0,0,0),roll=0,pitch=0,yaw=0,k=1.0):
@@ -21,6 +21,15 @@ class pose:
     def __enter__(s):s.n={m:len(q[0]) for m,q in K.M.items()};s.l=len(K.LAMPS)
     def __exit__(s,*e):
         f=lambda v:tuple(s.R@np.array(v,float)+s.p)
+        for m,q in K.M.items():n=s.n.get(m,0);q[0][n:]=[f(v) for v in q[0][n:]]
+        K.LAMPS[s.l:]=[(f(p),w,c) for p,w,c in K.LAMPS[s.l:]]
+class squeeze:
+    # everything built inside is pressed together from both sides: to a share a of its width up to the height z0, and let go little by little up to b at z1
+    def __init__(s,a,b,z0,z1):s.q=a,b,z0,z1
+    def __enter__(s):s.n={m:len(q[0]) for m,q in K.M.items()};s.l=len(K.LAMPS)
+    def __exit__(s,*e):
+        a,b,z0,z1=s.q
+        def f(v):t=min(1,max(0,(v[2]-z0)/(z1-z0)));t=t*t*(3-2*t);return (v[0]*(a+(b-a)*t),v[1],v[2])
         for m,q in K.M.items():n=s.n.get(m,0);q[0][n:]=[f(v) for v in q[0][n:]]
         K.LAMPS[s.l:]=[(f(p),w,c) for p,w,c in K.LAMPS[s.l:]]
 def jag(x,y,w,d,z,h=1.6,seed=1,mat='stone',t=.8):
@@ -441,14 +450,15 @@ class thornwall:
             tube('gold' if rail else 'hullb',[tuple(np.array(V[q*M+s])+np.array((0,0,.15))) for q in range(N)],.24,6)
             tube('cloth',[tuple(np.array(V[q*M+(2 if s==0 else M-3)])+np.array((0,(-.18 if s==0 else .18),0))) for q in range(N)],.42,6)
     def armory():
-        # a tall black smithy with the castle's folded roof; planks shaken off the ship make the lean-to over the anvils
-        with at(37.5,-31.0,T,1.0):
-            slab(rect(9.4,7.4),-.1,.35,'cobble');box('stone',(0,2.4,0),(8.4,8.0,10.4),0,.05);gable(0,2.4,8.0,8.4,10.4,9.4,PI/2,.5);[box('stone',(q*4.2,2.4+e*4.0,0),(.9,.9,9.6),0,.08) for q in(-1,1) for e in(-1,1)]
-            box('stone',(-6.4,3.4,0),(5.0,5.6,5.6),0,.05);gable(-6.4,3.4,5.6,5.0,5.6,6.2,PI/2,.4);[window(q*2.4,-1.63,6.6,.6,2.4,-PI/2,'glow') for q in(-1,1)];window(0,-1.66,10.6,1.2,4.4,-PI/2,'glow');[window(4.2,y,z,.6,2.4,0,'glow') for y in(.8,4.0) for z in(2.4,6.6)];window(-6.4,.58,2.0,.7,2.4,-PI/2,'glow')
-            forge(-1.7,-1.75,.1,2.4,3.6);forge(1.7,-1.75,.1,2.4,3.6);lamp((0,-5,2.4),200);chimney(5.8,5.2,2.4,0,17.4);lamp((5.8,3,18),40)
-            for k in range(7):x=-3.6+1.2*k;box('hull' if k%2 else 'hullb',(x,-3.5,0),(.01,.01,.01));add('hull' if k%2 else 'hullb',[(x-.56,-1.4,5.9),(x+.56,-1.4,5.9),(x+.56,-5.4-.5*(k*7%3),4.5),(x-.56,-5.4-.5*(k*7%3),4.5)],[(0,1,2,3),(3,2,1,0)])
-            [rod('hullb',(q*4.0,-5.2,0),(q*3.9,-5.1,4.7),.24,6) for q in(-1,1)];anvil(-2.6,-4.8,.2,1.6);anvil(2.2,-5.2,-.2,1.6);rack(-7.4,-1.6,.2,4,2.4,'sword');barrel(6.4,-4.8,1.2);barrel(7.4,-3.8,1.1);ingots(5.2,-6.0,.2,1.1,3)
-            spike(0,-2.1,19.2,3.0,.4,'gold');[rook(u,v,z,.95,a) for u,v,z,a in((-3.4,-1.4,20.4,.4),(3.4,1.0,23.4,2.0))]
+        with at(2.5,-3.2,0,1):
+            # a tall black smithy with the castle's folded roof; planks shaken off the ship make the lean-to over the anvils
+            with at(37.5,-31.0,T,1.0):
+                slab(rect(9.4,7.4),-.1,.35,'cobble');box('stone',(0,2.4,0),(8.4,8.0,10.4),0,.05);gable(0,2.4,8.0,8.4,10.4,9.4,PI/2,.5);[box('stone',(q*4.2,2.4+e*4.0,0),(.9,.9,9.6),0,.08) for q in(-1,1) for e in(-1,1)]
+                box('stone',(-6.4,3.4,0),(5.0,5.6,5.6),0,.05);gable(-6.4,3.4,5.6,5.0,5.6,6.2,PI/2,.4);[window(q*2.4,-1.63,6.6,.6,2.4,-PI/2,'glow') for q in(-1,1)];window(0,-1.66,10.6,1.2,4.4,-PI/2,'glow');[window(4.2,y,z,.6,2.4,0,'glow') for y in(.8,4.0) for z in(2.4,6.6)];window(-6.4,.58,2.0,.7,2.4,-PI/2,'glow')
+                forge(-1.7,-1.75,.1,2.4,3.6);forge(1.7,-1.75,.1,2.4,3.6);lamp((0,-5,2.4),200);chimney(5.8,5.2,2.4,0,17.4);lamp((5.8,3,18),40)
+                for k in range(7):x=-3.6+1.2*k;box('hull' if k%2 else 'hullb',(x,-3.5,0),(.01,.01,.01));add('hull' if k%2 else 'hullb',[(x-.56,-1.4,5.9),(x+.56,-1.4,5.9),(x+.56,-5.4-.5*(k*7%3),4.5),(x-.56,-5.4-.5*(k*7%3),4.5)],[(0,1,2,3),(3,2,1,0)])
+                [rod('hullb',(q*4.0,-5.2,0),(q*3.9,-5.1,4.7),.24,6) for q in(-1,1)];anvil(-2.6,-4.8,.2,1.6);anvil(2.2,-5.2,-.2,1.6);rack(-7.4,-1.6,.2,4,2.4,'sword');barrel(6.4,-4.8,1.2);barrel(7.4,-3.8,1.1);ingots(5.2,-6.0,.2,1.1,3)
+                spike(0,-2.1,19.2,3.0,.4,'gold');[rook(u,v,z,.95,a) for u,v,z,a in((-3.4,-1.4,20.4,.4),(3.4,1.0,23.4,2.0))]
     def barracks():
         # the ship's own anchor came down through the roof, and there it stays; its chain still runs back to the castle
         with at(-2.0,-36.0,T,1.0):
@@ -472,19 +482,20 @@ class thornwall:
             with at(0,0,0,1,.45):rack(-9.0,-2.0,.5,5,2.4);rack(9.0,-2.0,-.5,5,2.4,'sword')
             for u in(-9.8,9.8):rod('beam',(u,-6.8,0),(u,-6.8,4.2),.2,6);flames(u,-6.8,4.2,.5);lamp((u,-7.6,4.6),36)
         # the chain, from the anchor's ring down to the ground and on to the castle's wall
-        thornwall.chain([(3.0,-39.0,25.2),(6.0,-39.0,20.6),(9.6,-38.4,13.0),(12.4,-37.0,5.6),(14.8,-34.4,.9),(16.6,-29.6,.5),(15.8,-23.4,.5),(12.6,-18.2,.5),(9.0,-14.8,.5)])
+        thornwall.chain([(3.0,-39.0,25.2),(6.0,-39.0,20.6),(9.6,-38.4,13.0),(12.4,-37.0,5.6),(15.0,-34.4,.9),(17.8,-29.6,.5),(18.8,-22.6,.5),(17.4,-15.6,.5)])
     def chain(P,step=1.72,r=.33):
         L=[np.array(p) for p in spl(P,10)];D=np.concatenate(([0],np.cumsum([np.linalg.norm(b-a) for a,b in zip(L,L[1:])])));n=int(D[-1]/step)
         for j in range(n):
             f=lambda d:np.array([np.interp(d,D,[p[i] for p in L]) for i in range(3)]);c=f((j+.5)*step);d=f((j+1)*step)-f(j*step);d/=np.linalg.norm(d);u=np.cross(d,(0,0,1.));u=u/np.linalg.norm(u) if np.linalg.norm(u)>.05 else np.array((1.,0,0));v=np.cross(u,d);w=v if j%2 else u
             tube('iron',[tuple(c+d*1.45*math.cos(t)+w*.86*math.sin(t)+(np.array((0,0,.35)) if j%2 and c[2]<1 else 0)) for t in np.linspace(0,2*PI,17)],r,8)
     def stables():
-        # stalls behind a row of black arches, under two folded roofs like the castle's
-        with at(-35.0,13.0,T,1.0):
-            ground(10.6,7.0,'straw','hullb');box('stone',(0,5.0,0),(18.0,2.0,6.4));box('black',(0,3.0,0),(17.4,2.2,5.4));box('stone',(0,.2,4.4),(18.4,1.4,2.0));[box('stone',(u,.2,0),(1.0,1.5,6.2),0,.08) for u in(-8.7,-5.4,-2.2,2.2,5.4,8.7)];gable(0,2.8,18.0,6.6,6.4,6.4,0,.6)
-            box('stone',(0,1.6,0),(4.8,7.0,9.4),0,.04);gable(0,1.6,7.0,4.8,9.4,8.2,PI/2,.45);window(0,-1.94,.1,2.6,4.6,-PI/2,'black');window(0,-2.02,.1,2.0,3.8,-PI/2,'glow',False);window(0,-1.94,6.6,1.1,3.4,-PI/2,'glow');lamp((0,-3.4,3),50);banner(0,-1.95,14.6,1.2,3.2,off=.3)
-            for q in(-1,1):box('stone',(q*9.4,4.6,0),(2.6,3.6,9.0),0,.05);gable(q*9.4,4.6,3.6,2.6,9.0,6.6,PI/2,.35);window(q*9.4,2.77,5.4,.6,2.2,-PI/2,'glow')
-            [horse(u,v,a,1.45,c,cl) for u,v,a,c,cl in((-7.0,-.6,-1.5,'mane',1),(-3.9,-.4,-1.6,'mane',0),(3.8,-.5,-1.5,'mane',1),(7.0,-.4,-1.7,'roan',0),(-5.4,-4.4,.2,'mane',1),(4.8,-4.2,PI-.3,'white',1))];fence((-10.4,-6.8),(10.4,-6.8),1.4,'iron');hay(-8.6,-3.4,.3,1.3);hay(8.8,-3.2,.1,1.3);[rook(u,v,z,.95,a) for u,v,z,a in((-5.0,1,14.6,.4),(5.6,2,15.4,2.2))]
+        with at(-5.7,2.7,0,0.817):
+            # stalls behind a row of black arches, under two folded roofs like the castle's
+            with at(-35.0,13.0,T,1.0):
+                ground(10.6,7.0,'straw','hullb');box('stone',(0,5.0,0),(18.0,2.0,6.4));box('black',(0,3.0,0),(17.4,2.2,5.4));box('stone',(0,.2,4.4),(18.4,1.4,2.0));[box('stone',(u,.2,0),(1.0,1.5,6.2),0,.08) for u in(-8.7,-5.4,-2.2,2.2,5.4,8.7)];gable(0,2.8,18.0,6.6,6.4,6.4,0,.6)
+                box('stone',(0,1.6,0),(4.8,7.0,9.4),0,.04);gable(0,1.6,7.0,4.8,9.4,8.2,PI/2,.45);window(0,-1.94,.1,2.6,4.6,-PI/2,'black');window(0,-2.02,.1,2.0,3.8,-PI/2,'glow',False);window(0,-1.94,6.6,1.1,3.4,-PI/2,'glow');lamp((0,-3.4,3),50);banner(0,-1.95,14.6,1.2,3.2,off=.3)
+                for q in(-1,1):box('stone',(q*9.4,4.6,0),(2.6,3.6,9.0),0,.05);gable(q*9.4,4.6,3.6,2.6,9.0,6.6,PI/2,.35);window(q*9.4,2.77,5.4,.6,2.2,-PI/2,'glow')
+                [horse(u,v,a,1.45,c,cl) for u,v,a,c,cl in((-7.0,-.6,-1.5,'mane',1),(-3.9,-.4,-1.6,'mane',0),(3.8,-.5,-1.5,'mane',1),(7.0,-.4,-1.7,'roan',0),(-5.4,-4.4,.2,'mane',1),(4.8,-4.2,PI-.3,'white',1))];fence((-10.4,-6.8),(10.4,-6.8),1.4,'iron');hay(-8.6,-3.4,.3,1.3);hay(8.8,-3.2,.1,1.3);[rook(u,v,z,.95,a) for u,v,z,a in((-5.0,1,14.6,.4),(5.6,2,15.4,2.2))]
     def magetower():
         with at(12,10,0,1):
             # her mast still stands, with torn black sails, and the crystal in the crow's nest
@@ -515,112 +526,71 @@ class thornwall:
         P=[(0,-3.0),(-4.0,-10.0),(-10.0,-17.0),(-15.0,-25.0),(-15.6,-34.0)];street(P,4.6,('plank','hullb','plank'),edge=rib,seed=2)
         lay(P,1.05,lambda x,y,a,j:box('plank' if j%3 else 'hullb',(x,y,.1),(.92,4.5+.35*(j%2),.30),a+.03*(j%3-1)))
     def castle():
-        # the great black ship came down out of the storm onto the castle and never left: its keel lies where the halls had their roofs.
-        # The story grows with the castle: a rowing boat on a hut, a fishing boat, a sloop, a cog, and at last a ship of war with a tower straight up through her deck
+        # the great black ship broke in two on this castle. The halves never let go: the stern leans on it from the left and the bow from the right, and the walls between them are pinched like a waist
+        n=LV;w=(3.4,7.4,9.8,14*.86,14*.94,14.0)[n-1];k=(.30,.44,.56,.70,.77,.82)[n-1];q=.78;top=(5,5,8,17,20,22)[n-1]
         with own():
-            if LV<4:thornwall.small(LV)
-            else:
-                with at(0,0,0,lvl(0,0,0,.86,.94,1)):thornwall.great(LV)
+            with squeeze(q,.95,(2.5,3,4,6,7,7)[n-1],top):
+                if n<4:house_small.thornwall(n)
+                else:
+                    house_castles.L=n-3
+                    with at(0,0,0,(.86,.94,1)[n-4]):house_castles.thornwall()
+                    thornwall.cracks(-9.0*w/14,-6.72*w/14,5.8,4.6,33,-.31);thornwall.cracks(9.2*w/14,-6.72*w/14,5.8,4.8,31,.31);thornwall.cracks(-6.0*w/14,-7.70*w/14,5.4,3.0,35,-.31);thornwall.cracks(6.4*w/14,-7.62*w/14,5.4,3.2,37,.31)
+            e=w*q
+            thornwall.half(-1,(-e+.9*k,-.2,-.3),k,n);thornwall.half(1,(e-.9*k,-.2,-.3),k,n)
+            # what the walls lost where the hull came in
+            for x,y,rx,ry,m,sz,sd in((-e-.4,-5.6*w/14,2.6,1.7,18,.9,4),(e+.4,-5.6*w/14,2.8,1.8,22,1.0,5),(-e-8*k,-5.4*k,6*k,1.4*k,12,.8,6),(e+9*k,-4.6*k,6*k,1.4*k,14,.8,7)):rocks(x,y,rx*w/14 if abs(x)<e+1 else rx,ry*w/14 if abs(x)<e+1 else ry,m,sz*max(.45,w/14),sd,'stone')
+            g=np.random.default_rng(8)
+            for c in range(14 if n>2 else 6):q_=-1 if c%2 else 1;box('hull' if c%3 else 'hullb',(q_*(e+(-1.4+9*g.random())*k),-6.6*k-1.6*g.random()*k,.15+.3*g.random()),((2.2+1.4*g.random())*k,.44*k,.2),2.4*g.random())
+        if n>3:
+            f=w/14
+            thornwall.chain([(16.6*f,-9.9*f,6.6*f),(17.0*f,-11.8*f,3.8*f),(17.4*f,-13.6*f,1.1),(17.4*f,-15.4*f,.5)])
     def cracks(x,y,z,h,seed,a=0):
         # a crack runs down a wall from where the weight came
         g=np.random.default_rng(seed);c,d=math.cos(a),math.sin(a);u=0;L=[];n=7
         for k in range(n+1):L.append((x+u*c,y+u*d,z-h*k/n,.20*(1-k/n)+.03));u+=(g.random()-.5)*1.3
         for p,q in zip(L,L[1:]):add('black',[(p[0]-p[3]*c,p[1]-p[3]*d,p[2]),(p[0]+p[3]*c,p[1]+p[3]*d,p[2]),(q[0]+q[3]*c,q[1]+q[3]*d,q[2]),(q[0]-q[3]*c,q[1]-q[3]*d,q[2])],[(0,1,2,3),(3,2,1,0)])
-    def crushed(x,y,w,d,z,seed,s=1.0,rows=3.0):
-        # a narrow keep with its roof gone and its top in pieces
-        box('stone',(x,y,-.1),(w,d,z+.1));jag(x,y,w-.4*s,d-.4*s,z,2.6*s,seed,t=.8*s);Q=np.arange(z-2.8*s,1.2*s,-rows*s);[window(x+i*w*.23,y-d/2,q,.40*s,1.8*s,-PI/2) for i in(-1,1) for q in Q];[window(x+w/2,y,q,.40*s,1.8*s,0) for q in Q];[box('stone',(x+i*w/2,y+j*d/2,-.1),(.7*s,.7*s,z*.94),0,.06) for i in(-1,1) for j in(-1,1)];thornwall.cracks(x+w*.05,y-d/2-.03,z,z*.6,seed+20)
-    def small(n):
-        g=np.random.default_rng(n)
-        if n==1:
-            smallfence(rect(5.4,4.4),1.3,gap=(0,),gate=1.3,mat='log');thornwall.crushed(-1.0,1.0,3.0,4.0,3.6,3,.55);window(-1.0,-1.03,0,.9,1.7,-PI/2,'ember');hut(3.2,1.8,2.4,2.2,1.6,1.3,rm='thatch')
-            with pose((-2.6,-1.6,3.0),roll=48,pitch=-8,yaw=6):gable(0,0,2.6,2.0,0,2.2,0,.2)
-            thornwall.ship((-.7,.8,3.3),12,9,6,.27,None,1);rocks(-2.6,-2.0,1.6,.7,8,.4,3,'stone');rocks(1.6,-1.9,1.2,.6,6,.36,4,'stone');[rook(u,v,z,.7,a) for u,v,z,a in((-3.4,-.4,8.4,.4),(3.0,-3.8,1.9,2),(2.0,1.2,7.4,1))];return
-        a,b=pick(n,0,(7.4,4.4),(9.8,5.0));P=[(-a,-b+.8),(-2.8,-b-1.2),(2.8,-b-1.2),(a,-b+.8),(a-1,b),(-a+1,b)];yard(P,.12);wz=pick(n,0,2.0,3.7);ring_wall(P,0,wz,.8,gap=(1,),gate=1.3);y0=-b-1.2
-        if n==2:
-            [spike(q*1.5,y0,0,4.4,.42) for q in(-1,1)];thornwall.crushed(-3.0,1.0,3.4,4.6,4.8,5,.62);window(-3.0,-1.33,.1,1.0,1.9,-PI/2,'ember');thornwall.crushed(2.4,1.0,3.0,4.2,4.0,6,.62)
-            with pose((-3.8,-2.2,4.2),roll=50,pitch=-7,yaw=5):gable(0,0,3.4,2.8,0,3.0,0,.3)
-            with pose((3.4,-2.0,3.4),roll=52,pitch=6,yaw=-8):gable(0,0,3.0,2.6,0,2.6,0,.3)
-            hut(6.0,1.6,1.8,2.4,1.5,1.0,PI/2,rm='thatch',door=False);thornwall.ship((-.5,1.0,4.3),10,8,5,.42,None,2);rocks(-4.6,-3.0,1.8,.7,9,.5,3,'stone');rocks(4.4,-3.2,1.8,.7,9,.5,5,'stone');[rook(u,v,z,.8,k) for u,v,z,k in((-5.2,-1,11.6,.4),(5.6,-3.4,2.8,2),(1.0,-1,13.4,3))]
-        else:
-            arch(0,y0-.1,0,1.8,3.2,1.1,3.2,5.0);[spike(q*1.8,y0-.1,5.0,2.6,.36) for q in(-1,1)];[box('stone',(x,y,-.1),(1.6,1.6,4.6)) for x,y in(P[0],P[4],P[5])];[spike(x,y,4.5,2.4,.8,'roof') for x,y in(P[0],P[4],P[5])];jag(P[3][0],P[3][1],1.4,1.4,3.4,1.4,4)
-            thornwall.crushed(-5.0,.8,3.6,5.4,6.6,5,.75);thornwall.crushed(0,1.2,3.6,4.6,6.0,7,.75);thornwall.crushed(5.0,.8,3.4,5.0,5.0,6,.75)
-            with pose((-5.6,-3.0,5.8),roll=50,pitch=-7,yaw=5):gable(0,0,4.0,3.4,0,3.8,0,.3)
-            with pose((5.4,-3.0,4.6),roll=52,pitch=8,yaw=-8):gable(0,0,3.8,3.2,0,3.4,0,.3)
-            thornwall.ship((-.6,.9,5.9),9,8,4,.60,None,3);thornwall.cracks(6.4,-b-.22,3.6,2.6,4,.27);rocks(-6.4,-5.6,2.4,.8,10,.6,3,'stone');rocks(6.8,-5.6,2.6,.9,12,.65,5,'stone');[rook(u,v,z,.9,k) for u,v,z,k in((-8,-1,16.6,.4),(8.6,-4.0,6.4,2),(1.0,-1,20.4,3),(5,-2,17,1))]
-    def great(n):
-        a,b=14.0,5.6;P=[(-a,-b+1),(-4,-b-2.2),(4,-b-2.2),(a,-b+1),(a-1.5,b),(-a+1.5,b)];yard(P,.12);ring_wall(P,0,6.2,1.0,gap=(1,2),gate=1.9,ban=(0,))
-        # the stretch under the bow has burst outward
-        g=np.random.default_rng(12);p,q=np.array(P[2]),np.array(P[3]);rot=math.atan2(*(q-p)[::-1]);N=11
-        for k in range(N):t=(k+.5)/N;c=p+(q-p)*t;h=6.2-3.4*math.sin(PI*min(1,max(0,(t-.16)/.84)))**.8+.9*(g.random()-.5);box('stone',(c[0],c[1],-.1),(np.linalg.norm(q-p)/N+.08,1.1,h),rot,.04)
-        thornwall.cracks(6.2,-7.72,4.4,3.4,31,rot);thornwall.cracks(-8.4,-6.98,6.0,4.6,33,-rot);thornwall.cracks(-5.8,-7.82,5.6,3.4,35,-rot)
-        arch(0,-b-2.4,0,2.4,4.6,1.4,4.6,7.4);[spike(e*2.5,-b-2.4,7.2,4.2,.5) for e in(-1,1)];gable(0,-b-2.2,2.2,4.4,7.4,5.0,PI/2,.4)
-        thornwall.crushed(-9.8,-.2,4.2,7.0,9.6,3);thornwall.crushed(-4.6,.2,4.6,7.4,8.4,4);thornwall.crushed(.8,1.6,5.0,5.4,7.8,5);thornwall.crushed(8.6,-.2,4.6,7.4,6.4,6);banner(-4.6,-3.55,7.2,1.3,3.6,off=.35);banner(8.6,-3.95,5.6,1.3,3.0,off=.35)
-        # roofs squeezed out from under the hull
-        for o,r,t,w,(l_,W,H_) in(((-11.4,-4.6,8.8),50,-8,6,(4.4,4.4,5.4)),((-5.6,-4.9,7.8),58,9,-6,(4.8,4.6,5.2)),((7.8,-5.2,6.0),56,-10,12,(5.2,4.4,5.0)),((3.0,-3.6,7.4),40,12,-10,(3.6,3.6,3.8)),((2.6,5.4,9.0),-50,4,0,(6.0,4.4,5.0))):
-            with pose(o,roll=r,pitch=t,yaw=w):gable(0,0,l_,W,0,H_,0,.4)
-        # the corner towers lean away from the weight
-        for (x_,y_),t,r in((P[0],-6,4),(P[4],7,-3),(P[5],-6,-4)):
-            with pose((x_,y_,0),roll=r,pitch=t):sqtower(0,0,2.2,-.4,8.6 if y_<0 else 10.2,7.0,flare=.3)
-        x_,y_=P[3];box('stone',(x_,y_,-.1),(2.4,2.4,4.4));jag(x_,y_,2.2,2.2,4.3,1.8,9);x,y=3.2,1.6
-        if n>4:
-            # the rookery tower, up through the deck
-            u=(0,0,0,0,23.0,27.0)[n-1];sqtower(x,y,3.6,6,u,0,ban=3.4)
-            for i in(-1,1):
-                for j in(-1,1):box('stone',(x+i*1.45,y+j*1.45,u+.4),(.55,.55,3.4))
-            box('trim',(x,y,u+.2),(3.6,3.6,.3));pyramid(x,y,3.4,3.4,u+3.8,9.6 if n>5 else 7.6,.55)
-        thornwall.ship((-.6,.2,7.7),8,8.5,4,(0,0,0,.84,.94,1.0)[n-1],(x,y) if n>4 else None,n)
-        for u,v,z,k in((-1.2,-1.7,28,0),(1.9,-.4,31,1),(-2.6,-2.4,35,2),(-13,-3,25,3),(9.0,-4,23,4),(-6.5,-3,33,5),(14,-4,20,6))[(3 if n<5 else 0):]:rook(x+u,y+v,z-(6-n)*2,.95,k*1.1)
-        for u,v,rx,ry,m,sz,sd in((-9.0,-7.8,4.4,1.5,18,.85,4),(9.4,-7.8,4.6,1.8,28,1.0,5),(15.8,-6.0,2.4,2.4,14,.9,7),(-15.8,-3.6,1.6,2.0,8,.7,8)):rocks(u,v,rx,ry,m,sz,sd,'stone')
-        g=np.random.default_rng(8)
-        for k in range(18):e=-1 if k%2 else 1;u,v=e*(5.6+9*g.random()),-7.6-1.9*g.random();box('hull' if k%3 else 'roof',(u,v,.2+.3*g.random()),(2.0+1.2*g.random(),.42,.18),2.4*g.random())
-        if n>5:
-            with pose((0,0,0),yaw=-math.degrees(T)):thornwall.chain([(14.0,-13.6,11.0),(14.0,-14.6,6.6),(12.6,-15.4,1.6),(10.6,-15.4,.5),(9.0,-14.8,.5)])
-    def ship(p,roll,pitch,yaw,k,hole=None,n=6):
-        # along x, the bow at the right; it lies on its keel, leaning to the viewer, its back a little broken
-        S=[(-17,3.5,10.4,4.2),(-14.5,4.6,9.6,1.8),(-9.5,5.5,8.2,.4),(-3,5.9,7.4,0),(3,5.7,7.4,0),(9,4.8,8.2,.4),(13.5,3.2,9.6,1.9),(17,1.5,11.4,4.6),(19.2,.18,12.8,8.0)]
-        with pose(p,roll,pitch,yaw,k):
-            thornwall.hull(S);yard([(x,-w*.93) for x,w,h,z in S[:-1]]+[(x,w*.93) for x,w,h,z in S[:-1]][::-1],6.6,'plank')
-            for x in np.arange(-13,15,1.25):w=np.interp(x,[q[0] for q in S],[q[1] for q in S])*.92;box('hullb',(x,0,6.56),(.10,2*w,.1))
-            # rails, and ports along the side
-            B=lambda u,q=1:np.interp(u,[c[0] for c in S],[c[q] for c in S]);TOP=lambda x0,x1,z,w:[box('plank',((x0+x1)/2,v,z),(x1-x0-.3,w/6-.10,.16)) for v in (np.arange(6)+.5)*w/6-w/2]
-            for q in(-1,1):
-                if n>2:tube('hullb',spl([(x,q*w,h+1.1) for x,w,h,z in S[1:-1]],4),.20,6);[rod('hullb',(x,q*B(x),B(x,2)),(x,q*B(x),B(x,2)+1.1),.13,5) for x in np.arange(-14,16,1.8)]
-            for u in(-10,-6.6,-3.2,.2,3.6,7.0) if n>3 else(-7,-1,5) if n==3 else():window(u,-B(u)*.985,4.6,1.15,1.15,-PI/2,'glow')
-            if n==1:
-                # only a rowing boat: benches and a pair of oars
-                [box('plank',(u,0,7.0),(1.4,2*B(u)*.95,.4)) for u in(-9,-2,5)];[(rod('beam',(u,-1,7.4),(u+7,q*11,4.4),.34,6),box('beam',(u+7.6,q*11.8,3.6),(3.0,1.4,.4),q*1.0)) for u,q in((-6,-1),(-1,1))]
-            # her stern: cabins over the rudder, all windows lit
-            for z,h,w,x0,x1 in((6.6,4.6,8.6,-16.6,-8.6),(11.2,3.2,7.8,-17.0,-11.6))[:(0,0,1,1,2,2)[n-1]]:
-                box('hullb',((x0+x1)/2,0,z),(x1-x0,w,h));box('gold',((x0+x1)/2,0,z+h-.2),(x1-x0+.5,w+.5,.32));TOP(x0,x1,z+h+.04,w);[window(u,q*(w/2+.02),z+1.2,1.0,1.9,q*PI/2,'glow') for u in np.linspace(x0+1.2,x1-1.2,3 if z>9 else 4) for q in(-1,1)];[window(x0-.02,v,z+1.0,1.0,2.0,PI,'glow') for v in np.linspace(-w/2+1.3,w/2-1.3,4)];window(x1+.02,0,z+.2,1.3,2.6,0,'glow')
-            zt={3:11.2,4:11.2,5:14.4,6:14.4}.get(n,0)
-            if zt:
-                for q in(-1,1):e=3.6;[rod('gold',(u,q*e,zt),(u,q*e,zt+1.2),.12,5) for u in np.arange(-16.6,-11.6 if zt>12 else -8.6,1.6)];rod('gold',(-16.8,q*e,zt+1.2),(-11.8 if zt>12 else -8.8,q*e,zt+1.2),.16,6);lathe('gold',-17.0,q*3.4,[(.3,zt),(.7,zt+.6),(.7,zt+1.8),(.1,zt+2.4)],8);ball('hearth',-17.0,q*3.4,zt+1.2,.72,.72,.62,8)
-                lamp((-17,-5,zt+2),60)
-            g=np.random.default_rng(3)
-            if n>3:
-                # one mast broken off
-                rod('hullb',(-4.6,0,6.4),(-4.9,0,14.6),.85,12);[rod('hullb',(-4.9+.5*math.cos(a),.5*math.sin(a),14.4),(-4.9+.75*math.cos(a),.75*math.sin(a),15.4+1.8*g.random()),.16,4) for a in np.linspace(0,6,8)];hoop(-4.7,0,9.4,.92,0,0,'gold',.18,16)
+    def half(q,p,k,n):
+        # one half of the ship, its torn end against the wall; q is -1 for the stern, 1 for the bow, and the far end stands a little higher
+        S=[(-17,3.5,10.4,4.2),(-14.5,4.6,9.6,1.8),(-9.5,5.5,8.2,.4),(-3,5.9,7.4,0),(0,5.9,7.3,0)] if q<0 else [(0,5.8,7.3,0),(3,5.7,7.4,0),(9,4.8,8.2,.4),(13.5,3.2,9.6,1.9),(17,1.5,11.4,4.6),(19.2,.18,12.8,8.0)]
+        B=lambda u,c=1:np.interp(u,[a[0] for a in S],[a[c] for a in S]);g=np.random.default_rng(3+q)
+        with pose(p,7,-q*7,0,k):
+            thornwall.hull(S);D=S if q<0 else S[:-1];yard([(x,-w*.93) for x,w,h,z in D]+[(x,w*.93) for x,w,h,z in D][::-1],6.6,'plank')
+            for x in np.arange(-13 if q<0 else 1.2,-1 if q<0 else 15,1.25):w=B(x)*.92;box('hullb',(x,0,6.56),(.10,2*w,.1))
+            # the torn end: ribs and planks of all lengths, and the dark hold behind them
+            add('black',[(0,5.5*math.copysign(abs(t)**.55,t),.4+6.6*abs(t)**2.1) for t in np.linspace(-1,1,15)],[tuple(range(15)),tuple(range(14,-1,-1))])
+            for t in np.linspace(-1,1,17):y=5.85*np.sign(t)*abs(t)**.55;z=.1+7.2*abs(t)**2.1;rod('hullb' if g.random()>.4 else 'hull',(-q*.0,y,z),(-q*(1.0+2.6*g.random()),y*.99,z+.3),.27,4)
+            for t in np.linspace(-.9,.9,9):box('plank' if g.random()>.3 else 'hullb',(-q*(.3+.7*g.random()),5.4*t,6.42),(1.4+1.8*g.random(),1.0,.2),.1*(g.random()-.5))
+            for e in(-1,1):
+                if n>2:tube('hullb',spl([(x,e*w,h+1.1) for x,w,h,z in (S[1:] if q<0 else S[:-1])],4),.20,6);[rod('hullb',(x,e*B(x),B(x,2)),(x,e*B(x),B(x,2)+1.1),.13,5) for x in np.arange(-14 if q<0 else .6,0 if q<0 else 16,1.8)]
+            for u in((-11.5,-8,-4.5,-1.4) if q<0 else (1.8,5.0,8.2)) if n>2 else():window(u,-B(u)*.985,4.4,1.25,1.25,-PI/2,'glow')
+            if q<0:
+                C=((6.6,4.6,8.6,-16.6,-7.6),(11.2,3.4,7.8,-17.0,-10.6))[:(0,1,1,1,2,2)[n-1]]
+                for z,h,w,x0,x1 in C:
+                    box('hullb',((x0+x1)/2,0,z),(x1-x0,w,h));box('gold',((x0+x1)/2,0,z+h-.2),(x1-x0+.5,w+.5,.32));[box('plank',((x0+x1)/2,v,z+h+.04),(x1-x0-.3,w/6-.10,.16)) for v in (np.arange(6)+.5)*w/6-w/2];[window(u,e*(w/2+.02),z+1.2,1.0,1.9,e*PI/2,'glow') for u in np.linspace(x0+1.2,x1-1.2,3 if z>9 else 4) for e in(-1,1)];[window(x0-.02,v,z+1.0,1.0,2.0,PI,'glow') for v in np.linspace(-w/2+1.3,w/2-1.3,4)];window(x1+.02,0,z+.2,1.3,2.6,0,'glow')
+                if C:
+                    z,h,w,x0,x1=C[-1];t=z+h;[rod('gold',(u,e*(w/2-.3),t),(u,e*(w/2-.3),t+1.2),.12,5) for e in(-1,1) for u in np.arange(x0+.4,x1,1.6)];[rod('gold',(x0+.2,e*(w/2-.3),t+1.2),(x1-.2,e*(w/2-.3),t+1.2),.16,6) for e in(-1,1)]
+                    for e in(-1,1):lathe('gold',x0,e*3.4,[(.3,t),(.7,t+.6),(.7,t+1.8),(.1,t+2.4)],8);ball('hearth',x0,e*3.4,t+1.2,.72,.72,.62,8)
+                    lamp((x0,-5,t+2),60)
+                if n>3:rod('hullb',(-3.4,0,6.4),(-3.8,0,13.6),.85,12);[rod('hullb',(-3.8+.5*math.cos(a),.5*math.sin(a),13.4),(-3.8+.75*math.cos(a),.75*math.sin(a),14.4+1.8*g.random()),.16,4) for a in np.linspace(0,6,8)];hoop(-3.6,0,9.0,.92,0,0,'gold',.18,16)
+                return
+            mx=8.0
             if n>1:
-                # one still up, with its torn sail
-                mx=10.4 if n>3 else 3.0;tube('hullb',[(mx,0,6.4),(mx+.5,0,15),(mx+1.2,0,24.4)],[.78,.66,.46],12);[hoop(mx+.055*(z-6.4),0,z,.76,0,0,'gold',.15,16) for z in(9.6,14.0)];rod('hullb',(mx+1.2,0,24),(mx+1.25,0,26.5),.2,6)
+                # her foremast still stands, with its torn sail
+                tube('hullb',[(mx,0,6.4),(mx+.5,0,15),(mx+1.2,0,24.4)],[.78,.66,.46],12);[hoop(mx+.055*(z-6.4),0,z,.76,0,0,'gold',.15,16) for z in(9.6,14.0)];rod('hullb',(mx+1.2,0,24),(mx+1.25,0,26.5),.2,6)
                 with at(mx+1.0,0,math.radians(-52)):
                     z,w,h=22.0,6.6,9.0;rod('hullb',(.3,-w,z-.7),(.3,w,z+.7),.36,8);c=12;V=[]
                     for i in range(c+1):
                         t=i/c;y=-w*.93+2*w*.93*t;zz=z-.7+1.4*t;L=h*(.50+.50*g.random())
-                        for q in range(6):u=q/5;V.append((.6+2.2*math.sin(PI*u*.8),y,zz-L*u))
-                    for i in range(c):f=[(i*6+q,i*6+q+1,i*6+7+q,i*6+6+q) for q in range(5)];add('cloth' if i%4 else 'sail',V,f+[x[::-1] for x in f])
-                for q in(-1,1):rod('beam',(mx+1.1,0,23.4),(mx-5,q*5.3,8.2),.09,4);rod('beam',(mx+1.1,0,23.4),(min(mx+5,15.4),q*(2.2 if mx>9 else 5),9.6),.09,4)
+                        for o in range(6):u=o/5;V.append((.6+2.2*math.sin(PI*u*.8),y,zz-L*u))
+                    for i in range(c):f=[(i*6+o,i*6+o+1,i*6+7+o,i*6+6+o) for o in range(5)];add('cloth' if i%4 else 'sail',V,f+[x[::-1] for x in f])
+                for e in(-1,1):rod('beam',(mx+1.1,0,23.4),(2.4,e*5.3,8.2),.09,4);rod('beam',(mx+1.1,0,23.4),(14.6,e*2.4,9.8),.09,4)
             # the raven on her bow
-            n>2 and tube('hullb',[(15,0,10.6),(23.4,0,15.4)],[.6,.3],8)
-            with at(19.0,0,0,1.5,11.6):
-                ball('hull',.2,0,1.2,1.7,1.1,1.3,14);ball('hull',1.8,0,2.6,1.0,.85,.9,12);horn('gold',2.5,0,2.6,2.0,0,-.5,.48,.3,8);[ball('fire',2.35,q*.62,2.9,.2,.16,.2,8) for q in(-1,1)]
-                for q in(-1,1) if n>2 else ():
-                    for i in range(6):add('hull',[(.4-.35*i,q*.9,1.9),(-.2-.35*i,q*1.0,1.5),(-2.4-.75*i,q*(3.4+.28*i),4.6-.75*i)],[(0,1,2),(2,1,0)])
-            if n>3:hoop(14.6,-2.72,8.0,.75,PI/2,0,'gold',.22,16);ball('black',14.6,-2.7,8.0,.6,.3,.6,10)
-            if hole:
-                # splinters where the tower came through
-                hx=(hole[0]-p[0])/k;hy=(hole[1]-p[1])/k
-                for i in range(26):a=2*PI*i/26;r=2.35+.5*g.random();rod('hull' if i%2 else 'plank',(hx+r*math.cos(a),hy+r*math.sin(a),6.5),(hx+(r+.9)*math.cos(a),hy+(r+.9)*math.sin(a),7.4+1.8*g.random()),.24,4)
+            n>2 and tube('hullb',[(15,0,10.6),(22.6,0,15.0)],[.6,.3],8)
+            with at(18.4,0,0,1.5,11.4):
+                ball('hull',.2,0,1.2,1.7,1.1,1.3,14);ball('hull',1.8,0,2.6,1.0,.85,.9,12);horn('gold',2.5,0,2.6,2.0,0,-.5,.48,.3,8);[ball('fire',2.35,e*.62,2.9,.2,.16,.2,8) for e in(-1,1)]
+                for e in(-1,1) if n>2 else ():
+                    for i in range(6):add('hull',[(.4-.35*i,e*.9,1.9),(-.2-.35*i,e*1.0,1.5),(-2.4-.75*i,e*(3.4+.28*i),4.6-.75*i)],[(0,1,2),(2,1,0)])
+            if n>3:hoop(14.0,-2.95,7.6,.75,PI/2,0,'gold',.22,16);ball('black',14.0,-2.9,7.6,.6,.3,.6,10)
 class stormhaven:
     # Stormhaven, House Frost: a storm froze here in one night, with a giant's sword in it.
     def look():style((1.02,1.10,1.16),(.80,.94,1.02),(.92,1.0,1.06))
