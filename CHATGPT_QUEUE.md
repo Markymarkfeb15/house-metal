@@ -13,7 +13,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 One series has an open job: **a castle of its own for each house**. Ticket H1 came in fast (PR 234) and has a round of changes that is READY; H2 to H5 follow one by one. Thank you for the four mountain castles.
 
-A second, separate job is READY too: **the three legendary figures, ticket F1** (below the castle tickets). The two share no files, so do them in either order, each in its own pull request.
+A second, separate job is READY too: **the three legendary figures, ticket F2, three small touches** (below the castle tickets). The two share no files, so do them in either order, each in its own pull request.
 
 **v0.147.0 is in main** (Dec 29), on Mark's word: "Merge the 23 climbs". Claude's 23 castles, Coldwater among them, have all six levels in the game now. Your castles still go into the branch `castle-six-levels`, which stays open for them.
 
@@ -88,30 +88,19 @@ Claude opens the next ticket as soon as the one before it is looked over. Of the
 
 **While this runs:** the map itself, `landscape.js`, `map-memory.js` and the 23 regular castles that already have their own look belong to Claude.
 
-### READY: the three legendary figures, ticket F1
+### READY: the three legendary figures, last touches, ticket F2
 
-Mark, Dec 29, after seeing Claude's review of your pull request 233: "Send the fixes". The three are easy to tell apart, and the skull mask, the crown and the staff are strong. These fixes come before anything else is built with them.
+**F1 is done, and it is a big step. Thank you.** Claude looked at all three from every side and in every move. The Mountain King is a real giant with armor of his own, the Hollow Knight's skull closes round the helmet and his broken mark reads at battle size, and nobody would take the Ash Witch for Nyra. Keep all of that exactly as it is.
 
-Work on your own branch `legendary-encounter-art` and update **pull request 233**. It stays a draft; don't merge it. Change only `assets/legendary3d/models/`, `tools/battle-art/legendary-encounters.py` and `LEGENDARY_ENCOUNTERS.md`. Don't touch the lords' own files, the game's code, the manifest or the tests.
+Three small things are left. Work on your own branch `legendary-encounter-art` and update **pull request 233**. It stays a draft; don't merge it. Change only `assets/legendary3d/models/`, `tools/battle-art/legendary-encounters.py` and `LEGENDARY_ENCOUNTERS.md`.
 
-1. **Mountain King, first and most: make him a giant.** Standing, his crown is at 3.16 m and Vorrak's head at 2.73 m, and he has Vorrak's body, stance and armor, so he reads as Vorrak in a helmet.
-   - **Size:** about 4.2 m to the tip of the crown, not counting the hammer, with shoulders at least one and a half times as broad as Vorrak's. Build him heavier too: a thick neck, long heavy arms, big hands and wide feet, not the same man scaled up.
-   - **Armor of his own:** no part of Vorrak's black plate may still be recognizable. Replace the thigh plates, shin plates, breastplate, belt and the small brown boots with stone, rough iron and hide that belong to a mountain.
-   - **Chest:** the granite slabs sink into the breastplate and leave black outlines. They must sit on top and be whole.
-   - **Back and helmet:** the back is bare and the helmet is a smooth pot. Carry the stone over his back and shoulders, and give the helmet a shape.
-2. **Hollow Knight.**
-   - **Shield:** it hangs in the air beside his open hand, straps and all. Put his forearm through the straps or his hand on the grip, with no gap in any view or move.
-   - **Mask:** a grey lump from the face underneath sticks out at the mouth. Nothing may poke through, and the mask should close round the helmet instead of lying on it like a plate.
-   - **Shield mark:** a loop with a tail reads as a balloon on a string. Make it a broken ring or a sword snapped in two, clear at battle size.
-   - **Less like Braxton:** the chest, belt, tabard and quilted coat are still his. Change enough that nobody takes him for Braxton in grey.
-3. **Ash Witch.**
-   - **Hands:** the right one is pale skin and the left one orange. Both the same: bare, or both in the same glove.
-   - **Hair:** brown hair shows under the grey at the face and on top of the head. All of it ash grey, with no bald patch at the back.
-   - **Less like Nyra:** the robe and the cape have Nyra's cut and nearly her color. Give her a silhouette of her own, for example a burnt, ragged hem and torn sleeves.
+1. **Mountain King, left hand:** the free arm ends in a brown block with no hand. Give it a big hand with thick fingers, half closed, that suits the one on the hammer.
+2. **Mountain King, back of the legs:** seen from behind, both legs are smooth brown tubes from hip to heel. Carry the stone or rough hide round the back: two or three slabs on each calf and thigh, or straps that hold the front ones on.
+3. **Ash Witch, left wrist:** an orange piece floats in the air in front of the left wrist. Make it a bracelet that closes round the wrist, or take it off.
 
-**Limits for each figure:** at most 2.5 MB and 90,000 triangles. The Ash Witch already has about 85,000, so take something away before you add. `Idle` and `Walk` stay. `node tools/battle-art/check-model.mjs assets/legendary3d/models/*.glb` must say GOOD for all three.
+**Limits:** as before, at most 2.5 MB and 90,000 triangles for each figure, `Idle` and `Walk` stay, and `node tools/battle-art/check-model.mjs assets/legendary3d/models/*.glb` says GOOD for all three.
 
-**Put in the pull request:** each figure from six sides; the moves (stand, walk, attack, hit, fall); a close look at the hands, face and shield; and one picture at one scale with the Mountain King beside Vorrak, the Hollow Knight beside Braxton and the Ash Witch beside Nyra. Then comment on pull request 59 that ticket F1 is ready.
+**Put in the pull request:** the Mountain King from behind and from his left, a close look at both his hands, and the Ash Witch's left wrist from two sides, standing and attacking. Then comment on pull request 59 that ticket F2 is ready.
 
 How the encounters work in the game isn't decided. That is Mark's choice, so build no rules, places or rewards.
 
