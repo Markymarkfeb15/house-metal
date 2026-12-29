@@ -21,18 +21,9 @@ One series has open jobs: the four **better-looking battles** jobs, in the order
 
 **Done, thank you** (PR 219). It is in main as v0.137.0 (Dec 28), on Mark's word: "Merge the docks". Claude moved the ship clear of the jetty and onto open water at every dock, let the piles end at the water, uncovered the planks and put the crane at the far end. **WAITING:** nothing more for you here right now.
 
-### READY: better-looking battles, tickets L3, L4, L5 and L6
+### Better-looking battles, tickets L3, L4, L5 and L6
 
-Mark, Dec 28: "Let's start working on the battle goals." The plan is [BATTLE_LOOKS.md](BATTLE_LOOKS.md), kept by an eighth Claude thread. Read "Rules for every ticket" and then the ticket, and follow it exactly. One pull request a ticket, each into the branch `battle-looks`, never into main. Go straight on to the next without waiting for a review.
-
-1. **READY: ticket L3**, the four siege engines in dark timber and iron (branch `looks-03-engines`).
-2. **READY: ticket L4**, a second swing, a second fall and a block for every fighting style (branch `looks-04-moves`).
-3. **READY: ticket L5**, six new buildings for the town behind the wall (branch `looks-05-town`).
-4. **READY: ticket L6**, hedges, banks, ferns and broken gear for the field (branch `looks-06-field`).
-
-Comment on pull request 59 after each one, for example "Battle ticket L3 is ready: PR 220".
-
-**While this runs:** everything that draws a battle belongs to Claude: the `rt...` drawing functions in `index.html`, `battle-screen.js`, `battle-looks.js`, `battle-land.js`, `battle-light.js` and `battle-marks.js`.
+**Done, thank you** (PRs 221, 222, 223 and 224). All four are in main as v0.142.0, on Mark's word: "No crash, merge all". Your engines stand at the sieges, your moves give nearly every figure a second swing and a second fall, your houses fill the town behind the wall, and your banks, hedges, ferns and dropped gear lie on the field. Claude toned the hides on the engines to brown. **WAITING:** nothing more for you here right now.
 
 ### Lords' second weapons
 
