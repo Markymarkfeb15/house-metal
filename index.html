@@ -2583,13 +2583,35 @@ function rivalDoctrineMigration(){
  for(let hero of Object.values(S.heroes||{})){let r=hero.rivalries?.['lord:'+l.id];if(r&&!l.feuds['hero:'+hero.name])l.feuds['hero:'+hero.name]={key:'hero:'+hero.name,name:hero.name,house:0,wins:r.losses||0,losses:r.wins||0,last:r.last||0,loc:r.loc};}
  }}S.rivalDoctrineVersion=1;
 }
-function rivalDoctrineWeights(h,l,p){
- let base=unitNames.map((_,i)=>houseMilitary[h].mix[i]||0),style=rivalDoctrine(l).mix,weights=base.map((w,i)=>w*.64+style[i]*.36);
+// The opening scenario keeps its original allocation. New rival recruits have a stronger house identity;
+// keyed by the displayed house name so choosing a non-Metal campaign cannot swap the traditions.
+const rivalRecruitmentTraditions={
+ Metal:[35,0,0,0,0,65,0], Crimson:[15,55,0,30,0,0,0], Raven:[15,10,75,0,0,0,0],
+ Frost:[10,60,0,0,0,20,10], Thorn:[10,40,50,0,0,0,0], Sun:[15,10,10,65,0,0,0],
+ Dragon:[20,15,10,0,55,0,0], Moon:[10,10,50,0,30,0,0], Wolf:[10,0,0,45,0,40,5],
+ Crown:[35,25,10,25,0,0,5], Stone:[30,25,35,0,0,0,10], Char:[20,20,5,0,10,0,45],
+ Ashborne:[65,5,30,0,0,0,0], Vein:[35,15,45,0,0,0,5], Shade:[40,20,10,5,0,0,25]
+};
+function rivalDoctrineWeights(h,l,p,seasonal=false){
+ let base=unitNames.map((_,i)=>houseMilitary[h].mix[i]||0),style=rivalDoctrine(l).mix,tradition=seasonal&&rivalRecruitmentTraditions[houses[h]],mix=tradition||base,share=tradition?.length ? .8:.64;
+ let weights=mix.map((w,i)=>w*share+style[i]*(tradition?.length ? .2:.36));
+ // Preserve the existing AI availability rules: signature types and basic infantry are available;
+ // other advanced recruits require their actual buildings. No change to prices, health or capacity.
  if(p)weights=weights.map((w,i)=>base[i]>0||[0,1,5].includes(i)||troopRecruitmentReady(p,i)?w:0);
- let total=weights.reduce((n,w)=>n+w,0)||1;return weights.map(w=>w/total);
+ let total=weights.reduce((n,w)=>n+w,0)||1;weights=weights.map(w=>w/total);
+ // A conspicuous hostile field army can shift at most eight percentage points toward an eligible counter.
+ // Local, visible forces only; do not alter a house's identity, budget, or access to troop types.
+ if(tradition&&p){let at=S.p.indexOf(p),foe=unitNames.map(()=>0);
+  if(at>=0)for(let i of [at,...neighbors(at)])for(let a of armiesAt(i))if(a.owner!==h&&kingdomAtWar(h,a.owner))forceTypeWeights(a).forEach((v,k)=>foe[k]+=v);
+  let n=foe.reduce((a,b)=>a+b,0),k=foe.indexOf(Math.max(...foe));
+  if(n>=2*AI_REGIMENT_BASE&&foe[k]>=n*.6){let best=-1;for(let i=0;i<weights.length;i++)if(weights[i]>0&&weaponFactor(i,k)>1&&(best<0||weaponFactor(i,k)>weaponFactor(best,k)))best=i;
+   if(best>=0){weights=weights.map(w=>w*.92);weights[best]+=.08}
+  }
+ }
+ return weights;
 }
 function rivalRecruitUnits(h,l,p,n){
- let weights=rivalDoctrineWeights(h,l,p),exact=weights.map(w=>w*n),out=exact.map(Math.floor),left=n-out.reduce((a,b)=>a+b,0),rank=exact.map((v,i)=>({i,f:v-out[i]})).sort((a,b)=>b.f-a.f||weights[b.i]-weights[a.i]||a.i-b.i);
+ let weights=rivalDoctrineWeights(h,l,p,true),exact=weights.map(w=>w*n),out=exact.map(Math.floor),left=n-out.reduce((a,b)=>a+b,0),rank=exact.map((v,i)=>({i,f:v-out[i]})).sort((a,b)=>b.f-a.f||weights[b.i]-weights[a.i]||a.i-b.i);
  for(let k=0;k<left;k++)out[rank[k%rank.length].i]++;return out;
 }
 function rivalPreferredMove(from,to,mass,l=rivalLordFor(to),opening=false){
@@ -2600,10 +2622,10 @@ function rivalPreferredMove(from,to,mass,l=rivalLordFor(to),opening=false){
   let planned=owned.map((n,k)=>n+out[k]);if(planned.reduce((v,n,k)=>v+Math.ceil(n/unitSize[k]),0)>holderCap(to))return 0;
   from.regiments=openingTroopRoster(available);to.regiments=openingTroopRoster(planned);return out.reduce((v,n)=>v+n,0)/AI_REGIMENT_BASE;
  }
- if(beforeRegimentMigration(from,to)){let available=from.units.slice(),out=available.map(()=>0),xp=veteranPool(from).slice(),limit=Math.min(Math.max(0,Math.floor(n)),available.reduce((a,b)=>a+b,0)),weights=rivalDoctrineWeights(l.house,l,null),finalSize=forceWeight(to)+limit;
+ if(beforeRegimentMigration(from,to)){let available=from.units.slice(),out=available.map(()=>0),xp=veteranPool(from).slice(),limit=Math.min(Math.max(0,Math.floor(n)),available.reduce((a,b)=>a+b,0)),weights=rivalDoctrineWeights(l.house,l,null,true),finalSize=forceWeight(to)+limit;
  for(let k=0;k<limit;k++){let best=-1,score=-Infinity;for(let i=0;i<available.length;i++){if(!available[i])continue;let value=weights[i]*finalSize-(to.units[i]||0)-out[i]+weights[i]*3;if(value>score){score=value;best=i}}if(best<0)break;available[best]--;out[best]++;}
  from.units=available;sync(from);for(let i=0;i<available.length;i++)if(!available[i])veteranPool(from)[i]=0;addUnits(to,out,xp);return out.reduce((v,n)=>v+n,0)/AI_REGIMENT_BASE;}
- let limit=Math.min(Math.max(0,Math.floor(n)),Math.round(aiRegimentMass(from)*AI_REGIMENT_BASE)),weights=rivalDoctrineWeights(l.house,l,null),finalSize=aiRegimentMass(to)*AI_REGIMENT_BASE+limit,rs=regimentsOf(from).slice(),out=unitNames.map(()=>0);
+ let limit=Math.min(Math.max(0,Math.floor(n)),Math.round(aiRegimentMass(from)*AI_REGIMENT_BASE)),weights=rivalDoctrineWeights(l.house,l,null,true),finalSize=aiRegimentMass(to)*AI_REGIMENT_BASE+limit,rs=regimentsOf(from).slice(),out=unitNames.map(()=>0);
  while(limit>0&&holderRoom(to)>0){let best=null,score=-Infinity,types=aiRegimentTypes(to);for(let r of rs){let size=weightFromHealth(r.hp,r.type);if(size>limit)continue;let k=r.type,value=weights[k]*finalSize-types[k]*AI_REGIMENT_BASE+weights[k]*3;if(value>score){best=r;score=value}}if(!best)break;let size=weightFromHealth(best.hp,best.type);regimentMove(from,to,best.id);rs=rs.filter(r=>r!==best);out[best.type]+=size;limit-=size}return out.reduce((v,n)=>v+n,0)/AI_REGIMENT_BASE;
 }
 function rivalFeud(l,key,name,house,win,loc){
