@@ -9,6 +9,10 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
+### Every castle an original (v0.143.0)
+
+The first 23 of the 46 regular castles are drawn anew, each in the building style of its house: iron citadels for House Metal, long pale halls for Frost, golden domes for Sun, longhouses behind a stockade for Wolf, and so on for all 15 houses. No two are alike. Each has three sizes by castle level (1, 2 and 3, 4 and up; a house's seat starts at the second), summer and winter pictures, and roofs and banners in the owner's color. The brown yard is gone, and the streets start at the castle's own gate. `assets/campaign3d/house-castles.js` draws them, `house-castles-art.js` lists the pictures, and `tools/campaign-art/house_kit.py`, `house_castles.py` and `pack_house_castles.py` make them in Blender. A castle that isn't in the list keeps the look it had. `HOUSE_CASTLES.md` has the styles, the rules and the plan for the other 23. (Mark, Dec 28: "I want all castles to be originals and to try and match the style of the house they belong to!!")
+
 ### Docks, a crown that counts what waits for you, and tabs that stay put (v0.136.0)
 
 The crown button carries a count of what waits for a decision: an open war council, a noble without a seat, points to spend, a promotion, a captive, a free research slot. The royal menu lists them at the top, and each line opens the right page (`assets/campaign-ui/royal-actions.js`; it reads the campaign and never changes it). A settlement's tab stays where the player put it: Master Orrin's tips and lessons point at another tab instead of switching to it. ChatGPT's PR 218, and a fix of Claude's.
@@ -53,18 +57,29 @@ Since the campaign world grew, names and armies were blurry between about 280% a
 
 "Claim to the crown" in the royal menu opens the standings: who leads, the player's own house with what it still needs, and all fifteen houses ranked by the provinces they hold, with ties, claims and crownings. It shows the real rules (`crownStatus`, `crownNeed`) and changes nothing (`assets/campaign-ui/crown-standings.js`). ChatGPT's PR 220, laid out again by Claude.
 
+### A castle waits for its picture (v0.143.1)
+When a castle was upgraded or captured while its picture file was closed to save memory, the older castle showed for about half a second. The map now keeps the last scene until every picture that was there before is back (`stillMissed` in `index.html`, `job.held` in `map-painter.js`). The check `memory: a castle that changes waits for its picture to open again` does this with all 23 castles that have a look of their own.
+
 ### A budget for the map's pictures (v0.138.1)
 An iPhone closes a page that holds too much memory, and zooming in and out reached that. `assets/campaign3d/map-memory.js` now says how many bytes each keeper of painted pictures may hold (`HM_MEMORY`), on the page and in the map's painter. Rules for new art:
 - A canvas that is no longer shown is emptied at once with `hmEmpty` (width and height 0). Safari counts it until it sweeps, and it sweeps late.
-- A picture file that small pictures are cut from is a guest: `stillSheet` files close by themselves when nothing was cut from them for a few seconds (`asleep`) and open again when `stillPic` needs them. The last scene stays on the screen meanwhile (`hmSheetsWaking`).
+- A picture file that small pictures are cut from is a guest: `stillSheet` files close by themselves when nothing was cut from them for a few seconds (`asleep`) and open again when `stillPic` needs them. The last scene stays on the screen until no picture in the new one is missing (`stillMissed`, `hmSheetsWaking`).
 - The painter works on one sheet, not on a stack of layers as big as the map, and keeps only a small stock of trees, rocks and stamps after each picture.
 - After a battle its close-up figures go, and its other figures shrink to their budget.
 
 The check `memory: zooming in and out keeps to its budget` counts every canvas and picture through six rounds of zooming at an iPhone's sharpness: about 300 MB now, 678 MB in v0.138.0. Saves, prices and rules are unchanged.
 
+### ChatGPT's trees on the natural land (v0.140.0)
+
+Mark, Dec 28: "I want every tree in the map to back to our trees chat designed." Every tree on the map is drawn by `reliefTree` again (oak, pine, maple, cedar and the others of PR 188), with the kinds, sizes, groves and spots the map had up to v0.134.0 (`woodlandTrees`, `scatterTreeArt`). On the natural land `hmWoods` only lifts them onto the slopes and leaves out those a crest hides. The Blender castles have no modelled trees. Tree pictures have a store of their own (`treeModels`) with a budget in `HM_MEMORY`.
+
+Mark, Dec 28: "That's great on the trees but increase the amounts!" The trees of the first planting stay where they are and `hmThickenWoods` plants more between them: about 32,700 on the whole map instead of 7,300, forests most of all (about 340 in a forest province instead of 80). `HM_THICK` says how much land each new tree gets, for each terrain. Measured over the same zooming, all pictures on the page and in the painter take about 290 MB, the same as with the budget of v0.138.1 alone and 756 MB in v0.138.0. A deep forest takes up to a second longer to sharpen on the test machine.
+
 ### The Gate of the mountain at Bluecross (v0.138.0)
 
-A castle carved into its cliff: a glowing gate between two stone guardians, wards above it and the keep on the summit. Castle level 1 has the gate and a first ward, level 2 adds the guardians, both wings and a keep, and level 4 the high keep with its spire. It has winter pictures, roofs and banners in the owner's color, and answers taps up to the spire. The four halls stand beside it on flat ground. `HM_CRAG` in `landscape.js` holds one line for each such castle. The pictures are modelled and lit in Blender: `tools/campaign-art/cliff_kit.py` (the pieces), `cliff_castle.py` (the designs), `cliff_pack.py` and `cliff_all.sh`. `MOUNTAIN_CASTLES.md` is the plan for the others.
+A castle carved into its cliff: a glowing gate between two stone guardians, wards above it and the keep on the summit. Castle level 1 has the gate and a first ward, level 2 adds the guardians, both wings and a keep, and level 4 the high keep with its spire. It has winter pictures, roofs and banners in the owner's color, and answers taps up to the spire. The four halls stand beside it on flat ground. `HM_CRAG` in `landscape.js` holds one line for each such castle. The pictures are modelled and lit in Blender: `tools/campaign-art/cliff_kit.py` (the pieces), `cliff_castle.py` (the designs), `cliff_pack.py` and `cliff_all.sh`. Hearthwick has the waterfall castle, Marrowkeep the climbing citadel and Pearlstrand the beacon lighthouse. At most two large castle pictures are kept; from far away a small pair does. `MOUNTAIN_CASTLES.md` is the plan for the others.
+
+Since v0.141.0 castle and mountain are one piece (Mark, Dec 28: "I feel like the castles and the mountains should be one piece"). The pictures hold only the castle and the shadow it throws; the rock under it is the map's own mountain. `HM_CRAG_ROCK` has the shape of each castle's rock, written by the same Blender model, and `hmCragRise` raises the map's heights in that shape. `hmCragHills` gives each of these castles a mountain of its own behind it, with room left for farms, halls and roads; a river goes under the rock. A mountain castle keeps one size at every zoom, so it always fits its rock.
 
 ### Natural landscape (v0.135.0)
 
@@ -154,6 +169,17 @@ The field fills the phone: a thin bar with the time, the menu and Retreat above 
 The enemy's leader wears a crown and his name over his head and has a crown on the small map. A button at the bottom of the field names him, shows him, and sends the troops you selected at him; without a leader it says so (`assets/battle3d/battle-leaders.js`, `hmLeaders`; check `enemy leader`). Outlaw captains, rival lords and a mission's commander count as leaders, by the same rule the enemy's planner uses (`battleUnitCommand`).
 
 Mark took battle orders out on 27 December 2026: battle plans, jobs and fallback rules, the lord's Rally, Charge and Hold fast, stances and formations, for rivals too. Also gone is the "Classic grid battles" choice. What stays: attack orders before the battle, tap to move and attack, duels and their styles, boiling oil and Retreat. `battleOrdersMigration()` cleans a save with a battle under way. The old grid engine is still in the file for its own checks (`globalThis.hmGridBattles`) and nothing in the game reaches it.
+
+## Better-looking battles
+
+From Mark's pick of 28 Dec 2026, seven goals in all (plan in BATTLE_LOOKS.md). Drawing only: no rule, save or result depends on these files.
+
+- **Fights you can read** (`assets/battle3d/battle-looks.js`, `hmLooks`; check `battle looks: fights you can read`): Follow stands closer (`F.min` in `battle-screen.js`) and keeps to the fight it is on. Fighters in a press are shown up to about two metres apart: `apart()` moves them for the length of one picture and puts them back, and taps go by where they are shown. A gold ring marks yours, red the enemy's, white whoever you picked. A health bar shows only over someone hurt or picked, and a level is a gold chevron.
+- **Land to the edge** (`assets/battle3d/battle-land.js`, `hmLand`; check `battle looks: land to the edge`): woods, farms, rocks and a winding river go on past the field, and at a siege the wall, its towers and the town. The field's own painter paints that ground a few rows at a time, and all that stands on it goes into the kept picture of the ground, so a still view costs nothing more. While the view glides to another zoom the kept picture is stretched instead of painted again (`rtBlitGround`).
+- **Bigger sieges:** the wall and the town come from the file above. The four siege engines are ChatGPT's dark oak models, baked with `still.mjs`.
+- **Sun and moonlight** (`assets/battle3d/battle-light.js`, `hmLight`; check `battle looks: sun, shadows and night`): fighters, trees, houses and towers throw their own shadows, long in the evening. A fighter's is painted once for each pose, the rest lie in the kept picture of the ground. Colours of the day are the sheet `#rtTint`, those of the night `RT_GLOOM`.
+- **Hills and marks of battle** (`battle-land.js` for stones and tufts, `assets/battle3d/battle-marks.js`, `hmMarks`, for the rest; check `battle looks: marks of battle`): trodden earth, arrows, dropped gear and holes from stones, painted into the kept picture of the ground once each and never saved.
+- **More swings and falls** (`assets/battle3d/battle-moves.js`, `hmMoves`; check `battle looks: second swings and falls`): each fighter has a second swing, a second fall and a block, on small sheets in `assets/battle3d/second` (`SECOND=1 node tools/battle-art/bake.mjs`, add `MISSING=1` for new figures only). They come in during a battle, the commonest fighters first, and share the ordinary sheets' memory limit, so a battle holds no more than before. A worker (`battle-moves-worker.js`) unpacks and colours them, so the fight never waits. The choice is drawing only: a blow keeps its swing from wind-up to end, and close-ups keep the first moves.
 
 ## Lords' powers in battle (v0.130.0)
 

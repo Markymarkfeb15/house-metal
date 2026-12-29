@@ -6,11 +6,13 @@ Kept by the landscape thread (Claude). Nothing goes into main without Mark's wor
 
 ## The style
 
-- A castle carved into its cliff and climbing it, never a normal castle standing beside a rock.
+- A castle carved into its cliff and climbing it, never a normal castle standing beside a rock. Castle and mountain are one piece (Mark, Dec 28: "I feel like the castles and the mountains should be one piece"): the only rock is the map's own.
 - One big idea you can name from far away (a glowing gate, a waterfall, a black wall across a pass). It has to read on an iPhone at 300% zoom.
-- Pale warm stone, tall towers with flared roofs, lit windows, real light from the upper left, gray rock like the map's mountains.
+- Pale warm stone, tall towers with flared roofs, lit windows, real light from the upper left, no rock of its own.
 - Roofs, banners and shields carry the owner's color. Snow never does.
-- Three stages: castle level 1, levels 2 and 3, level 4 and up. Each stage must look like a clear step up.
+- Three stages: castle level 1, levels 2 and 3, level 4 and up. Mark, Dec 29: "I need the lower level castles to look a lot less working their way up to those grand castles." So stage 1 is small and plain (at most a third of stage 3's height, at most two towers), stage 2 a solid castle still short of grand, and only stage 3 is grand. The four castles built before that message start grander than this.
+- Memory: keep to `HM_MEMORY` in `assets/campaign3d/map-memory.js`. An open picture costs width x height x 4 bytes.
+- No modelled trees: every tree on the map is one of ChatGPT's (`reliefTree`), Mark, Dec 28.
 - Nothing copied from a known film, game or real castle.
 
 ## The castles
@@ -18,9 +20,9 @@ Kept by the landscape thread (Claude). Nothing goes into main without Mark's wor
 | Seat | House at the start | The big idea | Who models it |
 |---|---|---|---|
 | Bluecross | free | **Gate of the mountain:** a glowing gate between two stone guardians, the keep on the summit. Built as v0.138.0. | Claude |
-| Hearthwick | free | **Waterfall castle:** two castles on twin crags joined by a bridge, a waterfall between them. First model in `cliff_castle.py` (design B). | Claude |
-| Marrowkeep | house 13 | **Climbing citadel:** walled courts winding up the cliff to a tall keep. First model in `cliff_castle.py` (design A). | Claude |
-| Pearlstrand | free, snow | **Beacon of the south:** sea cliff wards around one huge lighthouse tower. | Claude |
+| Hearthwick | free | **Waterfall castle:** two castles on twin crags joined by a bridge, a waterfall between them. Built as v0.141.0 (design B). | Claude |
+| Marrowkeep | house 13 | **Climbing citadel:** walled courts winding up the cliff to a tall keep. Built as v0.141.0 (design A). | Claude |
+| Pearlstrand | free, snow | **Beacon of the south:** sea cliff wards around one huge lighthouse tower. Built as v0.141.0 (design D). | Claude |
 | Stormcairn | free | **Needle towers:** slim towers on separate rock needles, joined by high bridges. | ChatGPT |
 | Obsidian Pass | house 11 | **The black wall:** a great dark wall and gate closing the pass between two cliffs. | ChatGPT |
 | Flintspire | free, snow | **One spire:** a whole castle carved out of a single giant rock tooth, windows all the way up. | ChatGPT |
@@ -33,14 +35,15 @@ Claude also keeps the kit, fits every castle to the map (ground, roads, halls, t
 ## How a castle is made
 
 1. `python -m pip install bpy numpy pillow` in its own environment (Blender 5 as a Python package).
-2. Model it with the pieces in `tools/campaign-art/cliff_kit.py`: towers, walls, halls, keeps, gatehouses, bridges, stairs, trees, rock. New pieces are welcome in the castle's own file.
-3. One file for each castle: `tools/campaign-art/cliff-castles/<seat>.py`, taking `out-prefix stage snow ppu samples` like `cliff_castle.py`. The gate stands at 0,0,0 and the cliff rises behind it.
-4. `cliff_pack.py` cuts each picture and its roof layer. Names: `assets/campaign3d/cliff-<seat>-1.webp`, `-2`, `-3`, each with `-snow`, and each with `-roof`.
-5. Size: at most 850 x 1200 pixels a picture and 1.6 MB for all twelve files of a castle. Bluecross stays the largest.
-6. Send the line for `HM_CRAG.seats` in `landscape.js` with the pull request: pic, w, h, ox, oy, ppu, size, half, top and roof (the packer prints the roof's corner).
+2. Model it with the pieces in `tools/campaign-art/cliff_kit.py`: towers, walls, halls, keeps, gatehouses, bridges, stairs. New pieces are welcome in the castle's own file.
+3. The rock is a height function `f(x, y)`, the same at every stage, with a terrace under every court (see `cliff_castle.py`). In the picture it only hides what stands behind it and takes the castle's shadow. In the game the map's own mountain is raised in that shape, so rock, light and snow run on into the ridge without a seam. So no wall, stair or tower may hang in the air where `f` has no rock under it, and nothing that looks like rock belongs in the castle's own meshes.
+4. One file for each castle: `tools/campaign-art/cliff-castles/<seat>.py`, taking `out-prefix stage snow ppu samples` like `cliff_castle.py`. The gate stands at 0,0,0 and the cliff rises behind it. With an `out-prefix` that ends in `.json` it writes only the rock's shape (`land(f, X)`), for `HM_CRAG_ROCK`.
+5. `cliff_pack.py` cuts each picture and its roof layer. Names: `assets/campaign3d/cliff-<seat>-1.webp`, `-2`, `-3`, each with `-snow`, and each with `-roof`. The packer also writes a small pair (`-far`, `-far-roof`) for the zoomed-out map.
+6. Size: at most 850 x 1200 pixels a picture and 1.6 MB for all of a castle's files. Bluecross stays the largest.
+7. Send the line for `HM_CRAG.seats` in `landscape.js` with the pull request: pic, w, h, ox, oy, ppu, size, gate, flag, top, wide and roof (the packer prints the roof's corner).
 
-ChatGPT's pull requests hold only the castle's own file and its pictures, with a contact sheet of the three stages in summer and winter. They don't change `landscape.js`, `index.html` or the tests, so they never collide with the map work.
+ChatGPT's pull requests hold only the castle's own file, its pictures and its rock's `.json`, with a contact sheet of the three stages in summer and winter. They don't change `landscape.js`, `index.html` or the tests, so they never collide with the map work.
 
 ## Order
 
-One castle from each side at a time, starting with Hearthwick (Claude) and Stormcairn (ChatGPT). Mark sees both before the next two start.
+Claude: Hearthwick, Marrowkeep, Pearlstrand. ChatGPT: Stormcairn, Obsidian Pass, Flintspire, Marshgate. Mark sees pictures of each castle on the map before it goes into main.
