@@ -5,8 +5,16 @@ import hall_sites as HS
 HS.SMOOTH+=['scale','belly','smoke']
 H.PLAIN.update({'scale':(.34,.055,.045,.55),'scaleb':(.23,.03,.03,.6),'belly':(.72,.42,.24,.7),'bone':(.80,.70,.52,.6),'shingle':(.30,.14,.07,.85),'fur':(.15,.135,.135,.9),'furb':(.50,.45,.39,.9),'slate':(.10,.115,.14,.45),'marble':(.84,.83,.80,.35),'basalt':(.055,.052,.060,.7),'crust':(.085,.070,.070,.95),'smoke':(.50,.47,.47,1)})
 def tooth(x,y,z,h,r=.3,mat='bone',dx=0,dy=0):horn(mat,x,y,z,dx,dy,h,r,.4)
+def patch(a,b,mat='earth',seed=1,n=30):
+    # trampled ground under something big, with a ragged edge: its shadow falls here
+    g=np.random.default_rng(seed);P=[(a*q*math.cos(t),b*q*math.sin(t)) for t,q in zip(np.linspace(0,2*PI,n+1)[:-1],.86+.2*g.random(n))];yard(P,.05,mat)
+    for x,y in P[::2]:q=.25+.4*g.random();ball('stone' if g.random()>.5 else mat,x*.97,y*.97,.05,q,q*.8,q*.6,6)
+def drift(x,y,a,b,h=1.0,seed=1):
+    # snow pushed up where the body goes under
+    g=np.random.default_rng(seed)
+    for k in range(9):t=2*PI*k/9+g.random()*.4;q=.75+.3*g.random();ball('snowy',x+a*q*math.cos(t),y+b*q*math.sin(t),-.1,a*.42*q,b*.42*q,h*(.7+.6*g.random()),12)
 class gullwatch:
-    # Gullwatch, House Dragon: a dragon of red stone sleeps round the castle.
+    # Gullwatch, House Dragon: one dragon, and the forge is in its open mouth. Round it stand brick halls with horned towers and spines on the ridge, like the castle's own.
     def look():style((1.12,.78,.62),(.92,.58,.44),(.98,.74,.60))
     def body(P,r,ridge=1,n=22):
         # scales in rows over a round body, a pale belly, and spines along the back
@@ -18,11 +26,25 @@ class gullwatch:
                 add('scaleb' if (j+k)%3 else 'scale',[tuple(c-t*s*.8),tuple(c+t*s*.8),tuple(c+d*s*1.25+q*.10*R),tuple(c+q*.20*R)],[(0,1,3),(1,2,3),(2,0,3)])
             if ridge and k%2==0:
                 c=P[k]+v*R*.90;h=.95*R**.8;add('cloth',[tuple(c-d*h*.45),tuple(c+d*h*.45),tuple(c+v*h*1.15-d*h*.35),tuple(c+np.cross(d,v)*.16),tuple(c-np.cross(d,v)*.16)],[(0,3,2),(3,1,2),(1,4,2),(4,0,2)])
+    def crown(x,y,r,z,h=3.4,n=6,fire=0):
+        # a round tower's battlements, and horns that lean out and curl up over them
+        crenels(x,y,r,z,max(10,int(r*7)),.42,.3);[horn('bronze',x+r*.92*math.cos(a),y+r*.92*math.sin(a),z-.5,.55*r*math.cos(a),.55*r*math.sin(a),h,.17*r+.05,1.0,10) for a in [.4+2*PI*k/n for k in range(n)]]
+        if fire:lathe('bronze',x,y,[(.45*r,z),(.35*r,z+.6),(.72*r,z+1.4),(.78*r,z+1.7)],16);flames(x,y,z+1.4,fire);lamp((x,y-r-.6,z+2.6),70)
+    def tower(x,y,r,h,fire=0,horns=3.2):
+        lathe('stone',x,y,[(r*1.28,-.1),(r*1.08,h*.18),(r*.94,h*.5),(r*.94,h-1.7),(r*1.22,h-.6),(r*1.22,h)],26);[window(x+r*math.cos(a),y+r*math.sin(a),z,.62,1.7,a) for z in np.arange(2.6,h-3,4.2) for a in(-2.1,-1.2,-.3)];gullwatch.crown(x,y,r*1.22,h,horns,6,fire)
+    def spines(p,q,z,n,h=1.9):
+        # the row of bronze spines along a ridge
+        p=np.array(p,float);q=np.array(q,float);d=(q-p)/np.linalg.norm(q-p)
+        for t in np.linspace(.05,.95,n):m=p+(q-p)*t;add('bronze',[(m[0]-.6*d[0],m[1]-.6*d[1],z-.2),(m[0]+.6*d[0],m[1]+.6*d[1],z-.2),(m[0]-.35*d[0],m[1]-.35*d[1],z+h),(m[0]-.14*d[1],m[1]+.14*d[0],z-.2),(m[0]+.14*d[1],m[1]-.14*d[0],z-.2)],[(0,1,2),(4,1,2),(0,4,2),(1,3,2),(3,0,2)])
+    def toothgate(x,y,w,h):
+        # a door with teeth, like the castle's gate
+        window(x,y-.04,.1,w,h,-PI/2,'black');window(x,y-.12,.1,w*.74,h*.80,-PI/2,'glow',False);lamp((x,y-2,h*.6),50)
+        for k in range(5):t=(k-2)/2*.40*w;tooth(x+t,y-.22,h*(.99-.16*abs(k-2)**1.4/1.4),-.9-.25*(2-abs(k-2)),.20)
     def armory():
         with at(14,-6,0,1):
             # its neck comes round the wall and its head lies at the gate: the forge is in its open mouth
             P=spl([(29,17,-6.5),(31.5,13.0,.6),(33.6,6.0,6.0),(31.8,-1.6,8.6),(27.4,-8.4,9.2),(22.0,-13.8,8.4),(17.6,-17.4,7.8)],7);gullwatch.body(P,[4.7-1.7*(k/(len(P)-1))**.9 for k in range(len(P))])
-            clear()
+            clear();drift(30.0,13.6,5.2,3.4,.9,4)
             with at(15.0,-20.0,math.radians(-34),1.24):
                 m='scale';up=spl([(0,3.4,5.0),(0,.2,6.4),(0,-3.4,6.9),(0,-7.4,7.3),(0,-9.4,6.9)],5);n=len(up);tube(m,up,[3.1-.2*t if t<.35 else 3.0-2.0*(t-.35)/.65 for t in np.linspace(0,1,n)],22,.72)
                 lo=spl([(0,3.2,2.4),(0,-1,1.35),(0,-5.5,1.15),(0,-9.0,1.55)],6);tube(m,lo,[2.7-1.55*t for t in np.linspace(0,1,len(lo))],20,.55)
@@ -41,57 +63,48 @@ class gullwatch:
                     tube('scale',spl([(-3.2,5.0,5.0),(-.6,3.6,5.6),(.7,1.2,3.6),(.2,-.6,1.2)],5),[2.0,2.0,2.0,1.95,1.9,1.8,1.75,1.7,1.6,1.5,1.45,1.4,1.35,1.3,1.25,1.2],14);ball('scale',0,-1.2,.9,1.7,1.7,1.0,14)
                     for q in(-1,0,1):tube('scale',[(q*.9,-1.8,.9),(q*1.35,-3.0,.95),(q*1.5,-3.9,.55)],[.62,.55,.42],10);horn('bone',q*1.5,-3.9,.6,q*.25,-1.3,-.45,.36,.5,8)
     def barracks():
-        # one bend of its back is a hall: the doors stand open between its ribs, over the drill yard
-        P=spl([(-57,-12.5,-5.0),(-53.5,-12.5,1.6),(-46,-12.5,5.6),(-37,-12.8,5.6),(-29.5,-13.6,1.4),(-26,-14.2,-5.0)],7);n=len(P);clear();r=[3.6+1.9*math.sin(PI*k/(n-1)) for k in range(n)]
-        gullwatch.body(P,r,1,26)
-        for k in range(8,n-7,3):
-            p,q=np.array(P[k]),np.array(P[k+1]);d=q-p;a=math.atan2(d[1],d[0]);R=r[k]+.20
-            with at(p[0],p[1],a,1,p[2]):tube('bone',[(0,-R*math.cos(t),R*.96*math.sin(t)) for t in np.linspace(-1.0,PI*.60,18)],[.30+.24*math.sin(PI*j/17) for j in range(18)],8)
-        for x,h in((-46.6,4.2),(-41.4,4.9),(-36.2,4.2)):
-            y=-18.3;box('stone',(x,y+1.4,0),(4.0,3.0,h+.9),0,.12);window(x,y-.12,.1,2.7,h,-PI/2,'black');window(x,y-.24,.1,2.0,h*.84,-PI/2,'hearth');lamp((x,y-1.8,2.4),60)
-            for q in(-1,1):horn('bone',x+q*1.9,y-.2,0,-q*.7,-.3,h+2.0,.42,.35,8)
-        with at(-41.0,-25.6,-.03,1.12):
-            yard(rect(9.0,4.4),.10,'sand');[dummy(u,v,.1*u,1.35) for u,v in((-6.2,-.6),(-2.2,-2.0),(2.0,-.4),(6.0,-1.8))];rack(-7.6,2.6,.1,5,2.4);rack(7.4,2.6,-.1,5,2.4,'sword');shield(0,3.2,2.8,1.35,cross=1);box('beam',(0,3.5,0),(.4,.4,4.4))
-            for u in(-8.6,8.6):box('beam',(u,-4.0,0),(.4,.4,3.0));flames(u,-4.0,3.0,.5);lamp((u,-4.6,3.6),40)
+        # a brick drill hall between two horned towers, spines on its ridge, and a gate with teeth
+        with at(-33.0,-11.0,T,1.0):
+            hall(0,3.6,15.6,6.6,0,6.4,5.4,butt=True,ww=.62,wh=2.3);gullwatch.spines((-7.4,3.6),(7.4,3.6),11.6,9,2.1)
+            box('stone',(0,.6,0),(5.4,2.6,6.6));gable(0,.6,2.6,5.4,6.6,3.6,PI/2,.4);gullwatch.toothgate(0,-.72,2.6,4.0);shield(0,-.9,6.4,.95,cross=1);[horn('bronze',q*2.6,-.6,6.4,q*1.3,-.1,3.4,.36,1.0,10) for q in(-1,1)]
+            gullwatch.tower(-8.6,1.4,2.0,9.6,.9);gullwatch.tower(8.6,1.4,2.0,12.4,.9)
+            with at(0,-6.0):
+                ground(9.8,4.4,'sand');[dummy(u,v,.1*u,1.35) for u,v in((-6.4,-.4),(-2.2,-1.8),(2.2,-.4),(6.4,-1.7))];rack(-8.0,2.8,.3,5,2.4);rack(8.0,2.8,-.3,5,2.4,'sword')
+                for u in(-9.4,9.4):box('beam',(u,-4.0,0),(.4,.4,3.0));flames(u,-4.0,3.0,.5);lamp((u,-4.6,3.6),40)
     def stables():
-        with at(-9,8,0,1):
-            # one wing is spread over the grass, and the horses stand under it
-            S=np.array((-13.0,13.5,7.2));tips=[(-15.5,28.5,17.0),(-24.5,27.5,16.4),(-33.4,21.5,15.4),(-39.0,13.4,12.6),(-38.6,4.6,9.6)];W=np.array((-19.8,18.4,15.4));B=[]
-            clear();Q=spl([(-7.0,9.0,-5.0),(-9.6,10.8,2.0),tuple(S),(-15.8,15.8,12.0),tuple(W)],6);tube('scale',Q,[2.9-1.75*(k/(len(Q)-1))**.8 for k in range(len(Q))],14);horn('bone',*W,.6,1.2,2.6,.5,.4,8)
-            for t in tips:
-                q=[W+(np.array(t)-W)*u+np.array((0,0,2.0*math.sin(PI*u))) for u in np.linspace(0,1,10)];B.append(q);tube('scale',q,[.80-.55*k/9 for k in range(10)],9);horn('bone',*t,(t[0]-W[0])*.09,(t[1]-W[1])*.09,-.6,.26,.4,6)
-            root=[S+(W-S)*0+np.array((-1.0-u*13.0,-u*9.0+.5,-1.0-1.6*u)) for u in np.linspace(0,1,10)];B.append([W+(p-W)*1.0 if k else W for k,p in enumerate(root)])
-            for a,b in zip(B[:-1],B[1:-1]):
-                V=[];N=10
-                for k in range(N):
-                    for j in range(7):u=j/6;p=a[k]*(1-u)+b[k]*u;sag=math.sin(PI*u)*(k/9);p=p+(W-p)*.16*sag+np.array((0,0,-1.5*sag));V.append(tuple(p))
-                F=[(k*7+j,k*7+j+1,k*7+7+j+1,k*7+7+j) for k in range(N-1) for j in range(6)];add('cloth',V,F+[f[::-1] for f in F])
-            with at(-28.2,9.4,math.radians(-34),1.12):
-                ground(8.2,5.6,'straw');[rod('timber',(u,3.4,0),(u,3.4,4.6),.24,6) for u in(-7,-2.3,2.3,7)]
-                for k,(u,v,a,c,cl) in enumerate(((-5.6,.4,-1.5,'mane',1),(-1.8,.9,-1.7,'bay',0),(2.2,.4,-1.4,'roan',1),(6.0,1.0,-1.8,'cream',0),(-3.6,-3.6,.2,'cream',1),(3.4,-3.8,PI-.3,'mane',0))):horse(u,v,a,1.45,c,cl)
-                fence((-8,-5.4),(8,-5.4),1.3);fence((-8,-5.4),(-8,2),1.3);hay(-7,3.4,.3,1.3);hay(7,-3.6,.2,1.2);hay(.2,3.6,.1,1.2)
+        # stalls behind brick arches, in two wings that meet at a round tower
+        with at(-24.0,-53.0,T,1.0):
+            ground(10.6,6.4,'straw')
+            for x,y,w,rot,n in((-.6,5.6,17.6,0,6),(-8.6,-.2,10.6,PI/2,4)):
+                with at(x,y,rot):
+                    box('stone',(0,1.2,0),(w,2.4,4.4));box('black',(0,-.4,0),(w-.6,1.6,3.9));gable(0,.2,w,4.8,4.6,3.4,0,.4);gullwatch.spines((-w/2+.6,.2),(w/2-.6,.2),7.9,n+1,1.5);box('stone',(0,-1.8,3.5),(w,.7,1.2))
+                    for k in range(n+1):lathe('stone',-w/2+.4+k*(w-.8)/n,-1.8,[(.5,0),(.36,.6),(.34,3.0),(.55,3.6)],12)
+            gullwatch.tower(-9.2,5.6,2.3,9.4,0,2.8);cone(-9.2,5.6,2.3,9.4,5.4)
+            [horse(u,v,a,1.45,c,cl) for u,v,a,c,cl in((-4.4,2.4,-1.5,'mane',1),(-.8,2.6,-1.6,'bay',0),(2.8,2.4,-1.4,'roan',1),(6.4,2.6,-1.7,'cream',0),(-1.8,-3.0,.2,'cream',1),(5.4,-3.4,PI-.3,'mane',0),(-6.4,-2.2,.2,'bay',0))];fence((-5.6,-6.2),(10.4,-6.2),1.3);fence((10.4,-6.2),(10.4,3.0),1.3);hay(8.6,-.6,.3,1.3);hay(.8,-5.0,.2,1.2)
     def magetower():
-        with at(13,14,0,1.08):
-            # the end of its tail stands up behind the wall and holds the burning crystal in a curl
-            clear();P=spl([(6.0,14,-6.0),(9.8,14,.4),(15.5,14.0,3.2),(21.6,11.6,5.0),(23.6,10.2,10.4),(20.6,11.4,16.4),(19.4,11.6,22.0),(22.2,10.6,26.6),(26.2,9.6,27.4),(28.0,9.0,24.4),(26.4,9.2,22.0)],7);n=len(P);r=[3.1*(1-k/(n-1))**.95+.32 for k in range(n)];gullwatch.body(P,r)
-            with at(24.0,9.0,0,1,23.2):gem(0,0,-1.9,1.55);flames(0,-.2,-1.0,.9);lamp((0,-3,1),330,(.3,.6,1));lamp((3,-1,0),90,(1,.5,.2))
-            hoop(23.7,10.2,9.2,2.55,0,0,'gold',.34,26);hoop(20.4,11.4,16.6,2.05,0,0,'gold',.28,24);window(22.9,7.3,4.4,1.7,3.2,-PI/2,'crystal');lamp((22.9,5.2,6),60,(.3,.6,1));[window(q,w,z,1.0,1.9,-PI/2,'crystal') for q,w,z in((22.6,8.4,11.2),(20.0,9.4,17.6))]
-            lathe('stone',22.6,10.4,[(5.2,-.1),(4.9,1.4),(4.2,1.8)],26);rocks(22.6,9.4,6,4,14,1.1,4,'stone')
+        # the castle's horned tower again, slimmer: its horns close round the crystal
+        with at(37.0,25.0,T,1.14):
+            lathe('stone',0,0,[(5.0,-.1),(4.7,1.2),(4.0,1.6)],28);lathe('stone',0,0,[(3.5,1.4),(2.7,6.0),(2.35,12),(2.2,17.4),(3.1,19.0),(3.1,19.8)],30)
+            for q,(z,r) in enumerate(((4.4,3.05),(8.4,2.62),(12.4,2.36),(16.0,2.24))):hoop(0,0,z,r+.1,0,0,'bronze',.2,26);q and [window(r*math.cos(a),r*math.sin(a),z-2.7,.62,1.9,a,'crystal') for a in(-2.2,-1.4,-.5)]
+            crenels(0,0,3.1,19.8,14,.5,.3)
+            for k in range(6):a=.35+2*PI*k/6;c,d=math.cos(a),math.sin(a);tube('bronze',spl([(2.9*c,2.9*d,18.6),(4.3*c,4.3*d,21.4),(4.0*c,4.0*d,24.8),(2.0*c,2.0*d,27.6),(1.5*c,1.5*d,29.2)],4),[.52-.030*j for j in range(17)],9)
+            lathe('bronze',0,0,[(1.2,19.8),(.8,20.6),(1.6,21.6)],16);gem(0,0,21.7,1.75);lamp((0,-4.6,24),360,(.25,.6,1));lamp((4,-1,22),100,(.25,.6,1))
+            gullwatch.toothgate(0,-3.5,2.0,3.4);window(0,-3.7,.1,1.3,2.4,-PI/2,'crystal',False);gullwatch.tower(3.9,-1.6,1.25,8.6,0,2.0);cone(3.9,-1.6,1.3,8.6,3.6);rocks(-.4,-.6,6.4,4.4,9,1.0,4,'stone')
     def market():
-        for k,(x,y,a) in enumerate(((-8.4,-47.0,-.12),(-.2,-49.6,-.16),(8.2,-52.8,-.2))):
-            with at(x,y,a,1.05):
-                ground(3.0,2.4,'cobble');[rod('bone',(i*2.6,j*1.6,0),(i*2.3,j*1.3,4.6),.2,6) for i in(-1,1) for j in(-1,1)];awning(4.8,2.8,4.4,1.8,n=9);box('plank',(0,-1.2,0),(4.6,1.0,1.5));[ball(('red','orange','green')[(q+k)%3],-1.9+.55*q,-1.2,1.75,.28,.28,.28,8) for q in range(8)];barrel(2.5,.8,1.1)
-    def scales(P,n,w=4.0):
-        # a road of the scales it has shed, each as big as a shield, between rows of its teeth
-        street(P,w,('stone','cobble','stone'),curb='bone',edge=lambda x,y,a,j,q:horn('bone',x,y,-.1,.25*math.cos(a),.25*math.sin(a),1.0+.35*(j%2),.30,.3,6) if j%2==0 else None,seed=n)
-        def tile(x,y,a,j):
-            for q in(-1,0,1) if j%2 else (-.5,.5):
-                u=q*w*.31;cx,cy=x-u*math.sin(a),y+u*math.cos(a);V=[(cx+r*math.cos(a+b),cy+r*math.sin(a+b),z) for r,b,z in((1.15,0,.34),(.80,.9,.30),(.72,2.2,.24),(.72,-2.2,.24),(.80,-.9,.30))]+[(cx,cy,.46)];add('scale' if (j+int(2*q))%3 else 'scaleb',V,[(k,(k+1)%5,5) for k in range(5)])
-        lay(P,1.25,tile)
-    def road_armory():gullwatch.scales([(0,-3),(-1.5,-12),(1.0,-20),(8,-26.5),(16,-31),(24,-35)],2)
-    def road_barracks():gullwatch.scales([(0,-3),(-1.5,-12),(-4.6,-19),(-13,-23.4),(-23,-25.0),(-31,-26.0)],3)
+        with at(8.0,-2.0,0,1):
+            for k,(x,y,a) in enumerate(((-8.4,-47.0,-.12),(-.2,-49.6,-.16),(8.2,-52.8,-.2))):
+                with at(x,y,a,1.05):
+                    ground(3.0,2.4,'cobble');[rod('bone',(i*2.6,j*1.6,0),(i*2.3,j*1.3,4.6),.2,6) for i in(-1,1) for j in(-1,1)];awning(4.8,2.8,4.4,1.8,n=9);box('plank',(0,-1.2,0),(4.6,1.0,1.5));[ball(('red','orange','green')[(q+k)%3],-1.9+.55*q,-1.2,1.75,.28,.28,.28,8) for q in range(8)];barrel(2.5,.8,1.1)
+    def brickway(P,n,w=4.2):
+        # the castle's own brick, bronze studs along the curb, and here and there a scale somebody picked up and set in the paving
+        street(P,w,('stone','stone','cobble'),edge=lambda x,y,a,j,q:(box('trim',(x,y,-.05),(.94,.5,.42),a),j%7==3 and lathe('bronze',x,y,[(.24,.3),(.20,.7),(.02,1.0)],8)),lamp_=lambda x,y,a:(lathe('bronze',x,y,[(.5,0),(.24,.5),(.2,3.0),(.6,3.6),(.65,3.9)],10),flames(x,y,3.6,.5),lamp((x,y-.6,4.4),36)),seed=n)
+        def one(x,y,a,j):
+            if j%4==2:c,d=x+.8*(j%3-1),y+.5*(j%2);V=[(c+r*math.cos(a+b),d+r*math.sin(a+b),z) for r,b,z in((1.0,0,.26),(.72,.9,.24),(.66,2.2,.2),(.66,-2.2,.2),(.72,-.9,.24))]+[(c,d,.38)];add('scale',V,[(k,(k+1)%5,5) for k in range(5)])
+        lay(P,2.2,one)
+    def road_armory():gullwatch.brickway([(0,-3),(-1.5,-12),(1.0,-20),(8,-26.5),(16,-31),(24,-35)],2)
+    def road_barracks():gullwatch.brickway([(0,-3),(-1.5,-12),(-4.6,-18.6),(-11,-21),(-17,-20.6),(-24.4,-19.4)],3)
 class southwatch:
-    # Southwatch, House Wolf: three giant wolves of timber run round the castle, and a fourth sits and howls.
+    # Southwatch, House Wolf: one giant wolf of timber sits and howls at the mage's crystal. The rest are log halls with steep shingle roofs and crossed gable boards, like the king's hall.
     def look():style((1.0,.86,.70),(.70,.50,.34),(.86,.74,.60))
     def head(s=1,mouth=0,tilt=0):
         # faces +x; planks for a skull, shingles for fur
@@ -110,42 +123,62 @@ class southwatch:
             for k in range(5):tooth(2.6+.75*k,q*(1.12-.10*k),-.35,-(.75 if k!=4 else 1.2),.17);mouth and tooth(2.9+.7*k,q*(.95-.09*k),-1.05-.28*k,.6 if k!=4 else 1.0,.15)
             for k in range(4):spike(-1.9-.3*k,q*(2.2+.12*k),-1.2+.8*k,2.6,.55,'furb',5)
         if mouth:ball('lava',2.6,0,-.95,2.4,1.0,.5,14);ball('fire',2.6,0,-.7,1.6,.7,.32,12);lamp((5.6,0,-1.0),210)
-    def wolf(w=12.5,run=1,hd=0,mouth=0,legs=1,hz=3.6):
-        # a hall on four running legs: log walls, a shingle back in the house's colour, and the head in front (+x)
-        d=5.2;h=3.6;yy=d/2
-        for k in range(6):box('fur' if k%2 else 'timber',(0,0,hz+k*h/6),(w,d+.10*(k%2),h/6*1.02))
-        for k in range(5):
-            u=-w/2+(k+.5)*w/5
-            for q in(-1,1):window(u,q*(yy+.06),hz+1.1,.85,1.6,q*PI/2,'glow')
-        gable(0,0,w,d,hz+h,3.0,0,.7,'cloth','fur');[spike(-w/2+.8+k*(w-1.6)/8,0,hz+h+2.7,1.5,.38,'furb',4) for k in range(9)]
-        # chest and haunch
-        for x,r in((w/2-.6,3.0),(-w/2+.6,2.9)):ball('fur',x,0,hz+1.8,r*.85,r,r*.98,18)
-        L=((w/2-.4,1,.9,1.6),(w/2-.4,-1,1.0,-.2),(-w/2+.4,1,-1.0,-1.4),(-w/2+.4,-1,-1.0,.4)) if run else ((w/2-.4,1,0,.0),(w/2-.4,-1,0,0),(-w/2+.4,1,0,0),(-w/2+.4,-1,0,0))
-        for x,q,k,o in L:
-            a=np.array((x,q*2.0,hz+1.0));b=np.array((x+o*.9+.3*k,q*2.3,hz*.52));c=np.array((x+o*2.2,q*2.4,.45));tube('fur',[a,(a+b)/2,b],[1.35,1.1,.85],10);tube('furb',[b,(b+c)/2,c],[.85,.72,.70],10);ball('furb',c[0]+.5,c[1],.5,1.15,.85,.55,12);[horn('bone',c[0]+1.4,c[1]+j*.42,.45,.5,0,-.2,.16,.4,5) for j in(-1,0,1)]
-        P=spl([(-w/2-1.2,0,hz+2.8),(-w/2-4.2,.2,hz+4.2),(-w/2-7.6,0,hz+4.0),(-w/2-10.2,-.3,hz+5.4)],5);tube('fur',P,[.75+.70*math.sin(PI*min(1,k/12)) for k in range(len(P)-1)]+[.1],12);ball('furb',*P[-3],1.0,.9,.9,10)
-        tube('fur',[(w/2,0,hz+2.4),(w/2+2.0,0,hz+4.0),(w/2+3.4,0,hz+4.8)],[2.7,2.4,2.2],14)
-        for k in range(10):a=2*PI*k/10;spike(w/2+1.6+.5*math.cos(a),2.0*math.sin(a),hz+3.4+1.9*math.cos(a),2.4,.6,'furb',5)
-        with at(w/2+4.2,0,hd,1.0,hz+5.2):southwatch.head(1,mouth)
+    def longhouse(w,d,h,rh,n=5,mat='roof',lift=1,x=0,y=0,front=1):
+        # log walls with the ends crossing at the corners, a steep roof in two sweeps, and carved boards crossed over each gable
+        with at(x,y):
+            for k in range(int(h/.62)):
+                z=.05+k*.62;[box('log',(0,q*d/2,z),(w+1.3,.60,.58)) for q in(-1,1)];[box('timber',(q*w/2,0,z+.28),(.60,d+1.3,.58)) for q in(-1,1)]
+            box('timber',(0,0,0),(w-.5,d-.5,h))
+            for k in range(n):u=-w/2+(k+.5)*w/n;front and window(u,-d/2-.34,1.5,.95,1.8,-PI/2,'glow')
+            for q in(-1,1):window(q*(w/2+.34),0,h-.4,.9,1.8,0 if q>0 else PI,'glow')
+            gable(0,0,w,d,h,rh,0,1.0,mat,'timber')
+            if lift:box('timber',(0,0,h+rh*.62),(w*.62,d*.34,rh*.42));gable(0,0,w*.62,d*.40,h+rh*.92,rh*.50,0,.7,mat,'timber')
+            top=h+rh*(1.42 if lift else 1.0);[spike(-w*(.27 if lift else .45)+k*w*(.54 if lift else .9)/6,0,top-.2,1.1,.22,'bone' if k in(0,6) else 'timber',5) for k in range(7)]
+            for q in(-1,1):
+                x0=q*(w/2+1.05)
+                for e in(-1,1):rod('timber',(x0,e*(d/2+1.0),h-1.0),(x0,-e*1.5,h+rh+1.9),.27,6);horn('bone',x0,-e*1.5,h+rh+1.8,0,-e*.9,1.5,.28,.8,7)
+    def stakes(P,gap=(),h=3.0):
+        # sharpened logs in a row
+        for k in range(len(P)-1):
+            if k in gap:continue
+            p,q=np.array(P[k],float),np.array(P[k+1],float);n=max(2,int(np.linalg.norm(q-p)/.82))
+            for t in range(n):m=p+(q-p)*t/n;z=h*(.92+.16*((t*7)%5)/5);lathe('log',m[0],m[1],[(.40,-.1),(.38,z),(.03,z+.8)],8,False)
     def armory():
-        with at(9,-9,0,1):
-            # the leader carries the forge fire in its jaws
-            with own(),at(22.6,-7.4,-.55,1.12):
-                southwatch.wolf(10.5,1,-.45,1);chimney(-3.0,0,2.0,6.5,14.0);chimney(.4,.2,1.6,7.0,12.4)
-            with own(),at(30.0,-20.6,-.2,1.2):
-                ground(5.2,3.6,'cobble');anvil(-1.6,0,.2,1.7);anvil(2.2,-.8,-.3,1.5);barrel(4.2,1.8,1.2);rack(-3.8,1.9,.2,4,2.4,'sword');ingots(1.0,2.2,0,1.2,3);lathe('stone',-.2,1.6,[(1.5,0),(1.3,1.2),(1.5,1.4)],16);flames(-.2,1.6,1.4,.8);lamp((-.2,-.4,2.6),90)
+        # a smithy as big as a hall: a beehive furnace under an open roof on whole tree trunks
+        with at(16.0,-47.0,T,1.0):
+            ground(9.6,6.6,'cobble','log')
+            for x in(-8.4,-2.8,2.8,8.4):
+                for y in(-4.6,5.0):lathe('log',x,y,[(.62,0),(.50,1),(.48,6.4)],10)
+                rod('log',(x,-5.4,6.4),(x,5.8,6.4),.36,8)
+            gable(0,.2,17.4,9.8,6.5,6.0,0,.9,'roof','timber');[box('timber',(0,q*4.8+.2,6.1),(18.6,.5,.6)) for q in(-1,1)]
+            for q in(-1,1):
+                for e in(-1,1):rod('timber',(q*9.7,e*5.8+.2,5.6),(q*9.7,-e*1.4+.2,14.2),.28,6);horn('bone',q*9.7,-e*1.4+.2,14.1,0,-e*.9,1.5,.3,.8,7)
+            lathe('stone',-3.6,2.0,[(4.0,-.1),(3.9,1.6),(3.2,4.4),(2.2,6.6),(1.6,8.6),(1.45,17.4),(1.8,17.8),(1.8,18.6)],22,False);flames(-3.6,2.0,18.0,1.1);lamp((-3.6,-.6,19.4),120);[hoop(-3.6,2.0,z,r,0,0,'iron',.16,24) for z,r in((1.7,3.95),(4.3,3.28),(15.6,1.52))]
+            window(-3.6,-1.95,.3,2.8,3.4,-PI/2,'black');window(-3.6,-2.05,.35,2.2,2.6,-PI/2,'lava',False);window(-3.6,-2.15,.4,1.2,1.5,-PI/2,'fire',False);lamp((-3.6,-4.4,2.4),260)
+            box('stone',(4.6,2.6,0),(6.6,2.6,3.0),0,.08);forge(3.0,1.25,.1,2.0,2.3);forge(6.2,1.25,.1,2.0,2.3);lamp((4.6,-1.4,2),90)
+            anvil(-.4,-3.6,.2,1.7);anvil(3.8,-3.0,-.3,1.6);grindstone(7.2,-3.4,.4,1.5);rack(-8.0,-2.8,.9,4,2.4,'sword');barrel(1.6,-5.0,1.2);barrel(-6.6,-5.2,1.1);ingots(5.8,-5.4,.2,1.2,3)
+        with at(6.2,-40.6,T):
+            [box('log',(0,.55*k-1.0,.0+.5*(1 if k in(1,2) and 0 else 0)),(4.0,.5,.5)) for k in range(4)];[box('log',(0,.55*k-.72,.48),(4.0,.5,.5)) for k in range(3)]
     def barracks():
-        with at(-15,-4,0,1):
-            with own(),at(-22.0,-7.4,PI+.62,1.12):southwatch.wolf(12.0,1,.75)
-            with own(),at(-24.0,-21.0,.12,1.1):
-                ground(9.0,4.2,'earth');[dummy(u,v,.1*u,1.35) for u,v in((-6.2,-.6),(-2.2,.6),(2.0,-.8),(6.0,.4))];rack(-7.4,2.8,.1,5,2.5);rack(6.8,2.8,-.1,5,2.5,'sword');shield(0,3.4,2.7,1.35,cross=1);box('beam',(0,3.7,0),(.4,.4,4.3));[(box('beam',(u,-3.8,0),(.4,.4,2.6)),flames(u,-3.8,2.6,.45),lamp((u,-4.6,3.2),30)) for u in(-8.6,8.6)]
+        # the war band's longhouse, and its drill yard behind sharpened logs
+        with at(37.0,2.0,T,.96):
+            southwatch.longhouse(15.4,6.4,3.8,5.0,6,'roof',1,0,4.6);box('timber',(0,.6,0),(4.0,2.2,4.4));gable(0,.6,2.4,4.0,4.4,3.0,PI/2,.5,'roof','timber');window(0,-.56,.1,2.2,3.4,-PI/2,'black');window(0,-.64,.1,1.6,2.7,-PI/2,'glow',False);lamp((0,-2.4,2),60)
+            [horn('bone',q*1.5,-.7,6.6,q*1.5,-.2,2.0,.34,1.0,9) for q in(-1,1)];shield(0,-.75,4.9,.8,cross=1)
+            with at(0,-5.6):
+                ground(10.0,4.6,'earth','log');[dummy(u,v,.1*u,1.35) for u,v in((-6.4,-.2),(-2.2,-1.6),(2.2,-.2),(6.4,-1.5))];rack(-7.8,2.6,.3,5,2.5);rack(7.8,2.6,-.3,5,2.5,'sword')
+                southwatch.stakes([(-10.4,4.4),(-10.4,-4.8),(-4.6,-5.0)],(),2.2);southwatch.stakes([(4.6,-5.0),(10.4,-4.8),(10.4,4.4)],(),2.2)
+                for u in(-3.9,3.9):lathe('log',u,-5.0,[(.55,0),(.48,4.2)],10);flames(u,-5.0,4.2,.6);lamp((u,-5.8,4.8),40)
     def stables():
-        with at(14,6,0,1):
-            # its legs are the stalls
-            with own(),at(26.0,8.6,.10,1.18):
-                ground(8.6,5.4,'straw');southwatch.wolf(13.0,0,-.85,0,1,5.0);[horse(u,v,a,1.4,c,cl) for u,v,a,c,cl in((-3.4,-.2,-1.5,'bay',1),(0,.2,-1.6,'cream',0),(3.2,-.2,-1.4,'mane',1),(-6.8,-3.6,.3,'roan',0),(4.6,-3.8,PI+.2,'bay',0))];fence((-8.4,-5.2),(8.4,-5.2),1.3);hay(-7.6,2.4,.2,1.3);hay(7.4,2.6,.4,1.2)
+        # an open barn with its hay under the roof, and a paddock of split logs
+        with at(47.0,38.0,T,.98):
+            ground(9.6,6.6,'straw','log');southwatch.longhouse(15.0,2.6,4.6,.1,5,'roof',0,0,5.4,0)
+            for x in np.linspace(-8.0,8.0,6):lathe('log',x,-.4,[(.42,0),(.36,4.6)],8);rod('log',(x,-1.0,4.7),(x,6.4,4.7),.26,6)
+            gable(0,3.0,16.8,8.0,4.8,5.6,0,.9,'roof','timber');box('timber',(3.4,-.6,4.8),(3.6,2.4,3.0));gable(3.4,-.6,2.6,3.6,7.8,2.2,PI/2,.5,'roof','timber');window(3.4,-1.85,5.0,2.2,2.4,-PI/2,'black');hay(3.4,-1.2,.1,1.3,5.0);rod('timber',(3.4,-1.6,9.0),(3.4,-4.6,9.3),.2,6);rod('timber',(3.4,-4.4,9.2),(3.4,-4.4,5.6),.06,4)
+            for q in(-1,1):
+                for e in(-1,1):rod('timber',(q*9.3,3.0+e*4.9,4.0),(q*9.3,3.0-e*1.3,12.0),.27,6);horn('bone',q*9.3,3.0-e*1.3,11.9,0,-e*.9,1.4,.28,.8,7)
+            [horse(u,v,a,1.45,c,cl) for u,v,a,c,cl in((-6.4,1.0,-1.5,'bay',1),(-3.2,1.2,-1.6,'cream',0),(0,1.0,-1.4,'mane',1),(6.6,1.2,-1.7,'roan',0),(-4.6,-4.0,.2,'mane',0),(4.8,-4.2,PI-.3,'bay',1))];fence((-9.4,-6.4),(9.4,-6.4),1.4,'log');fence((-9.4,-6.4),(-9.4,1.0),1.4,'log');fence((9.4,-6.4),(9.4,1.0),1.4,'log');hay(-8.0,-2.0,.3,1.3);hay(8.0,-2.4,.1,1.2)
     def magetower():
-        with at(-11,12,0,1):
+        with at(-9.9,11.7,0,1):
             # the fourth sits behind the wall and howls, and the crystal hangs over its muzzle
             with own(),at(-17.6,12.6,-.5,1.22):
                 lathe('stone',0,0,[(5.6,-.1),(5.3,1.2),(4.9,1.4)],24)
@@ -161,19 +194,16 @@ class southwatch:
                 for m,q in K.M.items():j=n.get(m,0);q[0][j:]=[(1.6+v[0]*c-v[2]*i,v[1],16.0+v[0]*i+v[2]*c) for v in q[0][j:]]
                 gem(5.6,0,22.4,1.75);hoop(5.6,0,24.6,2.5,.5,0,'gold',.16,30);lamp((6,-3,25),340,(.25,.6,1));lamp((8.4,0,24),120,(.25,.6,1))
     def market():
-        with own():
-            for k,(x,y,a) in enumerate(((13.6,-40.0,0),(20.8,-40.6,-.1),(6.4,-40.4,.05))):
-                with at(x,y,a,1.05):ground(2.9,2.3,'plank');[box('log',(i*2.4,j*1.5,0),(.4,.4,4.4)) for i in(-1,1) for j in(-1,1)];awning(4.8,2.8,4.3,1.8,n=9);box('plank',(0,-1.1,0),(4.6,1.0,1.5));[ball(('red','loaf','straw')[(q+k)%3],-1.9+.55*q,-1.1,1.75,.28,.28,.28,8) for q in range(8)];barrel(2.4,.8,1.1)
-    def trail(P,n,w=4.2):
-        # giant wolves ran here, and the prints of their paws are the road. Split logs keep its sides
-        street(P,w,('earth','earth','plank'),edge=lambda x,y,a,j,q:box('log',(x,y,-.05),(1.0,.42,.5+.2*((j//3)%2)),a),seed=n)
-        def paw(x,y,a,j):
-            q=1 if j%2 else -1;x,y=x-q*.85*math.sin(a),y+q*.85*math.cos(a);c,s=math.cos(a),math.sin(a);f=lambda u,v:(x+u*c-v*s,y+u*s+v*c)
-            for u,v,r1,r2 in((-.45,0,.95,.85),(.75,-.85,.40,.30),(1.15,-.30,.44,.31),(1.15,.32,.44,.31),(.75,.87,.40,.30)):
-                p=f(u,v);yard([(p[0]+r1*math.cos(t)*c-r2*math.sin(t)*s,p[1]+r1*math.cos(t)*s+r2*math.sin(t)*c) for t in np.linspace(0,2*PI,13)[:-1]],.22,'coal')
-        lay(P,2.7,paw)
-    def road_armory():southwatch.trail([(0,-3),(-3.4,-12),(-.4,-20),(8,-27),(18,-33.5),(25,-39)],2)
-    def road_barracks():southwatch.trail([(0,-3),(-3.4,-12),(-7.6,-19),(-16,-22),(-26,-22),(-35.5,-20)],3)
+        with at(-4.3,-10.3,0,0.8):
+            with own():
+                for k,(x,y,a) in enumerate(((13.6,-40.0,0),(20.8,-40.6,-.1),(6.4,-40.4,.05))):
+                    with at(x,y,a,1.05):ground(2.9,2.3,'plank');[box('log',(i*2.4,j*1.5,0),(.4,.4,4.4)) for i in(-1,1) for j in(-1,1)];awning(4.8,2.8,4.3,1.8,n=9);box('plank',(0,-1.1,0),(4.6,1.0,1.5));[ball(('red','loaf','straw')[(q+k)%3],-1.9+.55*q,-1.1,1.75,.28,.28,.28,8) for q in range(8)];barrel(2.4,.8,1.1)
+    def logway(P,n,w=4.4):
+        # split logs laid side by side across the way, held down by a long log on both sides
+        street(P,w,('plank','earth','plank'),edge=lambda x,y,a,j,q:box('log',(x,y,.0),(1.02,.46,.5),a) if j%6 else lathe('log',x,y,[(.34,0),(.30,1.5),(.03,1.9)],8,False),seed=n)
+        lay(P,.86,lambda x,y,a,j:box('log' if j%3 else 'timber',(x,y,.02),(.78,w-.2+.5*((j*5)%4)/4,.34),a+.05*((j*3)%3-1)))
+    def road_armory():southwatch.logway([(0,-3.0),(-3.2,-13.3),(-2.6,-25.0),(-0.6,-36.7),(3,-46.7),(7.6,-51.7)],2)
+    def road_barracks():southwatch.logway([(0,-3.0),(-3.2,-13.3),(1.4,-19.0),(9,-18.0),(17,-15.3),(23,-10.8),(28,-8.6)],3)
 class crowfield:
     # Crowfield, House Crown: the castle is the king, and the buildings are the pieces round it on a great board.
     def look():style((1.06,1.05,1.03),(.92,.90,.86),(.80,.80,.80))
@@ -188,7 +218,7 @@ class crowfield:
                 if (i+a,j+b) not in S:box('gold',(i*q+a*(q/2+.12),j*q+b*(q/2+.12),-.4),(.28 if a else q+.5,.28 if b else q+.5,.80))
     def foot(m,r=3.6,z=.27):lathe(m,0,0,[(r,z),(r,z+.8),(r*.93,z+1.1),(r*.93,z+1.5),(r*.80,z+1.9),(r*.84,z+2.4),(r*.66,z+3.0)],34);lathe('gold',0,0,[(r*1.02,z+.30),(r*1.02,z+.55)],34,False)
     def armory():
-        with at(18,-6,0,1):
+        with at(6.4,-6.4,0,0.88):
             # the rook: its walls hold the forge
             with own():
                 crowfield.squares([(i,j) for i in(3,4,5) for j in(-1,0,1)])
@@ -201,7 +231,7 @@ class crowfield:
                     for a in(-PI/2-.5,-PI/2+.5):window(2.72*math.cos(a),2.72*math.sin(a),6.0,.9,2.2,a,'hearth')
                     anvil(-3.4,-6.3,.2,1.4);anvil(3.0,-6.5,-.2,1.4);rack(-6.2,-4.4,.5,4,2.4,'sword');barrel(5.8,-5.0,1.2);ingots(6.0,-2.6,.2,1.1,3)
     def stables():
-        with at(-18,-2,0,1):
+        with at(42.7,-67.4,0,0.8):
             # the knight: a horse's head as high as a tower, stalls in its foot
             with own():
                 crowfield.squares([(i,j) for i in(-5,-4,-3) for j in(-1,0,1)])
@@ -227,7 +257,7 @@ class crowfield:
                 for u,v,a,c,cl in((-5.0*q,-.9*q,.3,'cream',1),(-3.9*q,-1.15*q,PI-.2,'mane',1),(-3.0*q,-.9*q,-.6,'bay',1),(-5.1*q,.75*q,-.3,'roan',0)):horse(u,v,a,1.5,c,cl,z=.27)
                 fence((-5.45*q,-1.45*q),(-2.6*q,-1.45*q),1.4,'gold');hay(-5.2*q,0,.3,1.3,.27);hay(-2.85*q,.6*q,.1,1.2,.27)
     def barracks():
-        with at(-7,-19,0,1):
+        with at(16.0,-50.9,0,0.8):
             # a row of pawns, each one a guard room
             with own():
                 q=crowfield.Q;crowfield.squares([(i,j) for i in(-4,-3,-2,-1) for j in(-3,)]+[(i,-4) for i in(-4,-3,-2,-1)])
@@ -238,7 +268,7 @@ class crowfield:
                     with at(u*q,v*q,.1,1.3,.27):dummy(0,0)
                 rack(-1.25*q,-2.9*q,.0,5,2.4);shield(-1.0*q,-2.55*q,2.6,1.2,cross=1);box('beam',(-1.0*q,-2.5*q,.2),(.35,.35,3.8))
     def magetower():
-        with at(12,14,0,1):
+        with at(17.3,20.4,0,0.95):
             # the queen, with the crystal in her crown
             with own():
                 crowfield.squares([(i,j) for i in(2,3) for j in(2,3)])
@@ -248,7 +278,7 @@ class crowfield:
                     lathe('crystal',0,0,[(2.3,17.0),(.1,17.2)],20,False);gem(0,0,17.0,2.15);lamp((0,-3,21),360,(.25,.6,1));lamp((3,0,20),130,(.25,.6,1))
                     [window(0,-r,z,w,h,-PI/2,'crystal') for r,z,w,h in((3.85,.35,1.6,2.4),(1.72,5.4,.9,1.9),(1.42,9.2,.8,1.8))];lamp((0,-5.4,2),40,(.25,.6,1))
     def market():
-        with at(10,-24,0,1):
+        with at(5.7,-21.6,0,0.85):
             with own():
                 q=crowfield.Q;crowfield.squares([(i,-3) for i in(1,2,3)])
                 for k in range(3):
@@ -261,9 +291,8 @@ class crowfield:
                 if LV>4 and i%3==1 and math.hypot(x*q,y*q)>17:
                     for s in(-1,1):
                         d=(cells[min(i+1,len(cells)-1)][0]-cells[i-1][0],cells[min(i+1,len(cells)-1)][1]-cells[i-1][1]);h=math.hypot(*d);u,v=x*q-s*d[1]/h*q*.68,y*q+s*d[0]/h*q*.68;lathe('marble' if s>0 else 'slate',u,v,[(.75,0),(.7,.4),(.38,.9),(.30,1.7),(.55,1.9),(.2,2.0)],14);ball('hearth',u,v,2.5,.55,.55,.55,12);lamp((u,v-.8,3),26)
-    def road_barracks():crowfield.path([(0,-2),(0,-3),(0,-4),(-1,-4),(-1,-5),(-2,-5),(-2,-6),(-3,-6),(-3,-7)])
-    def road_armory():crowfield.path([(3,-1),(4,-1),(5,-1),(6,-1),(7,-1)])
-    def road_stables():crowfield.path([(-3,-2),(-4,-2),(-5,-2),(-6,-2),(-6,-1),(-6,0),(-7,0)])
+    def road_barracks():crowfield.path([(0,-2),(0,-3),(0,-4),(0,-5),(0,-6),(1,-6),(1,-7),(2,-7),(2,-8),(2,-9),(3,-9),(3,-10)])
+    def road_armory():crowfield.path([(3,-1),(4,-1),(5,-1),(6,-1)])
 class charhold:
     # Charhold, House Char: a small volcano has come up beside the wall. The forge is in it, and its fire runs to every building.
     def look():style((.42,.38,.40),(.30,.26,.28),(.34,.30,.32))
@@ -282,7 +311,7 @@ class charhold:
             for s in(-1,1):rocks(p[0]-math.sin(a)*s*w*.78,p[1]+math.cos(a)*s*w*.78,.5,.5,2,.55,int(abs(p[0]*7+p[1]*3))+s+2,'crust')
         for p,a in even([np.append(q[:2],0) for q in P],3.4):lamp((p[0],p[1]-.5,1.8),60)
     def armory():
-        with at(14,2,0,1):
+        with at(-12.8,-55.4,0,0.9):
             cx,cy=27.4,-1.6;R,HT,C=15.5,17.5,4.3;g=np.random.default_rng(5);n=54;m=16;V=[]
             rad=lambda t:C+(R-C)*(1-t)**1.55
             for j in range(m+1):
@@ -319,7 +348,7 @@ class charhold:
                     with at(u,v,.1*u,1.25,.72):dummy(0,0)
                 with at(0,0,0,1,.72):rack(7.6,1.8,-.4,5,2.4);rack(-8.2,1.6,.4,4,2.4,'sword')
     def stables():
-        with at(-14,8,0,1):
+        with at(-11.2,8.2,0,0.9):
             # stalls between walls of basalt columns, warm from below
             with own():
                 for x,y,r,h,s in((-30.4,7.6,5.2,10.5,2),(-23.6,10.4,5.2,12.5,3),(-17.6,8.8,3.8,9.5,4)):charhold.basalt(x,y,r,h,s)
@@ -328,7 +357,7 @@ class charhold:
                     for u,v,a,c,cl in((-5.4,2.4,-1.5,'mane',1),(-1.8,2.6,-1.6,'mane',0),(1.8,2.4,-1.5,'bay',1),(5.4,2.5,-1.5,'mane',1),(-4.4,-2.6,.2,'mane',1),(3.8,-2.8,PI-.3,'roan',0)):horse(u,v,a,1.4,c,cl,mane='red' if c=='mane' and cl else 'mane')
                     fence((-8,-5.6),(8,-5.6),1.4,'iron');hay(-7,-1.0,.3,1.2);hay(7.0,-.6,.1,1.2);ribbon('lava',[(-8.0,-4.7),(8.0,-4.7)],.36,.14);lamp((-3,-6,1.4),36,(1,.42,.14));lamp((4,-6,1.4),36,(1,.42,.14))
     def magetower():
-        with at(8,16,0,1):
+        with at(5.5,17,0,1):
             # a splinter of black glass split by the heat, with the crystal in the split
             with own(),at(10.6,15.0,0,1.25):
                 charhold.basalt(0,0,5.4,4.6,7)
@@ -339,9 +368,10 @@ class charhold:
                 shard(-1.5,0,25.5,2.5,-1.6,0,.2);shard(1.6,.2,21.5,2.3,2.4,0,.7);shard(-3.6,.4,13.5,1.6,-2.2,0,.4);shard(3.8,.6,11.5,1.5,2.2,.2,.1);shard(.2,-2.4,8.4,1.5,.2,-1.6,.5)
                 gem(.4,-.6,13.2,1.9);lamp((.4,-4,16),420,(.25,.6,1));lamp((.4,-2.4,12),160,(1,.42,.14));[box('lava',(.2,-.9,2.0+1.5*k),(.55-.03*k,.3,1.3),0,.1) for k in range(7)];[rod('iron',(-1.6,-.8,z),(2.0,-.8,z+.3),.16,5) for z in(12.6,19.0)];window(-1.7,-2.4,4.6,1.0,2.2,-PI/2,'crystal');window(-1.9,-2.0,9.6,.8,1.8,-PI/2,'crystal')
     def market():
-        with own():
-            for k,(x,y,a) in enumerate(((-1.6,-42.0,0),(5.6,-43.0,.05),(12.8,-44.4,-.06))):
-                with at(x,y,a,1.05):ground(2.9,2.3,'crust','basalt');[box('iron',(i*2.4,j*1.5,0),(.28,.28,4.4)) for i in(-1,1) for j in(-1,1)];awning(4.8,2.8,4.3,1.8,n=9,alt='coal');box('plank',(0,-1.1,0),(4.6,1.0,1.5));[ball(('red','orange','loaf')[(q+k)%3],-1.9+.55*q,-1.1,1.75,.28,.28,.28,8) for q in range(8)]
+        with at(-7.6,-12.7,0,1):
+            with own():
+                for k,(x,y,a) in enumerate(((-1.6,-42.0,0),(5.6,-43.0,.05),(12.8,-44.4,-.06))):
+                    with at(x,y,a,1.05):ground(2.9,2.3,'crust','basalt');[box('iron',(i*2.4,j*1.5,0),(.28,.28,4.4)) for i in(-1,1) for j in(-1,1)];awning(4.8,2.8,4.3,1.8,n=9,alt='coal');box('plank',(0,-1.1,0),(4.6,1.0,1.5));[ball(('red','orange','loaf')[(q+k)%3],-1.9+.55*q,-1.1,1.75,.28,.28,.28,8) for q in range(8)]
     def hexes(P,n,w=4.4):
         # six-sided black columns stand level with the ground and make the road, and it glows between them
         street(P,w,('crust','crust','crust'),curb='basalt',seed=n);Q=spl(P,8);ribbon('lava',Q,w*.86,.13);[lamp((p[0],p[1]-.4,1.6),30,(1,.42,.14)) for p,a in even([np.append(q[:2],0) for q in Q],4.5)];g=np.random.default_rng(n);sp=1.38
@@ -352,7 +382,7 @@ class charhold:
         def spikes(x,y,a,j):
             q=1 if j%2 else -1;u,v=x-q*(w/2+1.0)*math.sin(a),y+q*(w/2+1.0)*math.cos(a);spike(u,v,0,3.4,.42,'basalt',5);ball('ember',u,v,3.4,.30,.30,.42,8);lamp((u,v-.7,3.6),26)
         LV>4 and lay(P[1:],7.0,spikes)
-    def road_armory():charhold.hexes([(0,-3),(-3.4,-12),(1.0,-19),(10,-22),(19,-21.5),(27,-19.5),(33.6,-17.6)],2)
+    def road_armory():charhold.hexes([(0,-3.0),(-3.2,-13.3),(-6.4,-25.0),(-7.4,-38.3),(-6.6,-51.7),(-3,-63.3)],2)
     def road_barracks():charhold.hexes([(0,-3),(-3.4,-12),(-7,-18),(-14,-22.5),(-21,-27)],3)
 def dirt(P,mat,z=.10):yard(P,z,mat)
 def stall(x,y,a=0,s=1.05,post='timber',floor='cobble',curb='stone',alt='canvas',goods=('red','orange','loaf'),table='plank'):
@@ -379,72 +409,95 @@ class thornwall:
             tube('gold' if rail else 'hullb',[tuple(np.array(V[q*M+s])+np.array((0,0,.15))) for q in range(N)],.24,6)
             tube('cloth',[tuple(np.array(V[q*M+(2 if s==0 else M-3)])+np.array((0,(-.18 if s==0 else .18),0))) for q in range(N)],.42,6)
     def armory():
-        # the bow lies against the wall with its keel in the air: the forge burns under it
-        with own(),at(18.0,-2.6,-.10,1.22):
-            S=[(0,5.4,9.6,1.0),(3,5.5,9.8,1.1),(6,5.2,10.2,1.4),(9,4.4,10.9,2.2),(12,3.1,11.9,3.8),(14.6,1.5,13.0,6.2),(16.4,.25,14.0,9.0)];thornwall.hull(S)
-            yard([(x,-w*.96) for x,w,h,k in S[:-1]]+[(x,w*.96) for x,w,h,k in S[:-1]][::-1],8.6,'plank')
-            # broken planks at the open end, ribs showing
-            g=np.random.default_rng(4)
-            for t in np.linspace(-1,1,13):y=5.4*np.sign(t)*abs(t)**.55;z=1.0+8.6*abs(t)**2.1;rod('hullb',(.3,y,z),(-1.0-2.2*g.random(),y*.98,z+.3),.24,4)
-            # its raven looks out over the land from the stem
-            with at(16.6,0,0,1.2,13.2):
-                ball('hull',.2,0,1.2,1.7,1.1,1.3,14);ball('hull',1.8,0,2.6,1.0,.85,.9,12);horn('gold',2.5,0,2.6,2.0,0,-.5,.48,.3,8);[ball('fire',2.35,q*.62,2.9,.2,.16,.2,8) for q in(-1,1)]
-                for q in(-1,1):
-                    for k in range(6):add('hull',[(.4-.35*k,q*.9,1.9),(-.2-.35*k,q*1.0,1.5),(-2.4-.75*k,q*(3.4+.28*k),4.6-.75*k)],[(0,1,2),(2,1,0)])
-            tube('hullb',[(13.5,0,12.2),(20.5,0,16.8)],[.55,.28],8)
-            # under it: props, the fire and the smiths
-            for x in(3.0,8.6):
-                for q in(-1,1):rod('beam',(x,q*6.2,0),(x,q*4.7,7.0),.34,6)
-            with at(4.6,-6.4,0,1.15):box('stone',(0,1.6,0),(8.4,2.8,4.0),0,.08);forge(-2.2,.15,.1,2.6,3.0);forge(1.6,.15,.1,2.6,3.0);chimney(5.0,2.4,1.9,0,11.6);anvil(-3.0,-2.4,.2,1.6);anvil(1.2,-2.8,-.2,1.6);rack(5.4,-1.2,-.2,4,2.4,'sword');barrel(-5.0,-1.4,1.2);ingots(3.4,-3.0,.2,1.1,3)
+        with at(15,-12,0,1):
+            # the bow lies against the wall with its keel in the air: the forge burns under it
+            with own(),at(18.0,-2.6,-.10,1.22):
+                S=[(0,5.4,9.6,1.0),(3,5.5,9.8,1.1),(6,5.2,10.2,1.4),(9,4.4,10.9,2.2),(12,3.1,11.9,3.8),(14.6,1.5,13.0,6.2),(16.4,.25,14.0,9.0)];thornwall.hull(S)
+                yard([(x,-w*.96) for x,w,h,k in S[:-1]]+[(x,w*.96) for x,w,h,k in S[:-1]][::-1],8.6,'plank')
+                # broken planks at the open end, ribs showing
+                g=np.random.default_rng(4)
+                for t in np.linspace(-1,1,13):y=5.4*np.sign(t)*abs(t)**.55;z=1.0+8.6*abs(t)**2.1;rod('hullb',(.3,y,z),(-1.0-2.2*g.random(),y*.98,z+.3),.24,4)
+                # its raven looks out over the land from the stem
+                with at(16.6,0,0,1.2,13.2):
+                    ball('hull',.2,0,1.2,1.7,1.1,1.3,14);ball('hull',1.8,0,2.6,1.0,.85,.9,12);horn('gold',2.5,0,2.6,2.0,0,-.5,.48,.3,8);[ball('fire',2.35,q*.62,2.9,.2,.16,.2,8) for q in(-1,1)]
+                    for q in(-1,1):
+                        for k in range(6):add('hull',[(.4-.35*k,q*.9,1.9),(-.2-.35*k,q*1.0,1.5),(-2.4-.75*k,q*(3.4+.28*k),4.6-.75*k)],[(0,1,2),(2,1,0)])
+                tube('hullb',[(13.5,0,12.2),(20.5,0,16.8)],[.55,.28],8)
+                # under it: props, the fire and the smiths
+                for x in(3.0,8.6):
+                    for q in(-1,1):rod('beam',(x,q*6.2,0),(x,q*4.7,7.0),.34,6)
+                with at(4.6,-6.4,0,1.15):box('stone',(0,1.6,0),(8.4,2.8,4.0),0,.08);forge(-2.2,.15,.1,2.6,3.0);forge(1.6,.15,.1,2.6,3.0);chimney(5.0,2.4,1.9,0,11.6);anvil(-3.0,-2.4,.2,1.6);anvil(1.2,-2.8,-.2,1.6);rack(5.4,-1.2,-.2,4,2.4,'sword');barrel(-5.0,-1.4,1.2);ingots(3.4,-3.0,.2,1.1,3)
     def barracks():
-        # her waist, open to the sky: the ribs stand round the drill deck
-        with own(),at(-19.4,-14.6,.05,1.15):
-            yard(rect(9.2,5.0),1.0,'plank');slab(rect(9.2,5.0),-.2,.98,'hullb')
-            for k in range(6):
-                u=-8.2+k*3.28
-                for q in(-1,1):
-                    P=spl([(u,q*4.9,.6),(u,q*6.4,3.4),(u,q*6.2,6.6 if q>0 else 4.6),(u,q*5.4,9.6 if q>0 else 5.6)],5);tube('hull',P,[.62-.022*j for j in range(len(P))],8)
-            for q,hh in((1,4),(-1,2)):
-                for j in range(hh):box('hullb' if j%2 else 'hull',(0,q*(5.3+.42*min(j,2)),.9+1.15*j),(17.6,.34,1.1))
-            box('cloth',(0,5.9,5.2),(17.6,.4,.7));shield(-4.9,5.2,6.6,1.1);shield(1.6,5.2,6.6,1.1);shield(-1.6,5.0,4.0,1.35,cross=1)
-            for u,v in((-6.4,-.6),(-2.6,-2.0),(1.2,-.4),(5.0,-1.9)):
-                with at(u,v,.1*u,1.3,1.0):dummy(0,0)
-            with at(0,0,0,1,1.0):rack(-7.4,3.4,.1,5,2.4);rack(6.8,3.4,-.1,5,2.4,'sword')
-            for u in(-9.0,9.0):rod('beam',(u,-5.2,0),(u,-5.2,4.2),.2,6);flames(u,-5.2,4.2,.5);lamp((u,-6,4.6),36)
-            ramp('plank',(4.2,-4.8,1.0),(4.2,-8.2,.05),3.4)
+        with at(8.0,-30.1,0,0.82):
+            # her waist, open to the sky: the ribs stand round the drill deck
+            with own(),at(-19.4,-14.6,.05,1.15):
+                yard(rect(9.2,5.0),1.0,'plank');slab(rect(9.2,5.0),-.2,.98,'hullb')
+                for k in range(6):
+                    u=-8.2+k*3.28
+                    for q in(-1,1):
+                        P=spl([(u,q*4.9,.6),(u,q*6.4,3.4),(u,q*6.2,6.6 if q>0 else 4.6),(u,q*5.4,9.6 if q>0 else 5.6)],5);tube('hull',P,[.62-.022*j for j in range(len(P))],8)
+                for q,hh in((1,4),(-1,2)):
+                    for j in range(hh):box('hullb' if j%2 else 'hull',(0,q*(5.3+.42*min(j,2)),.9+1.15*j),(17.6,.34,1.1))
+                box('cloth',(0,5.9,5.2),(17.6,.4,.7));shield(-4.9,5.2,6.6,1.1);shield(1.6,5.2,6.6,1.1);shield(-1.6,5.0,4.0,1.35,cross=1)
+                for u,v in((-6.4,-.6),(-2.6,-2.0),(1.2,-.4),(5.0,-1.9)):
+                    with at(u,v,.1*u,1.3,1.0):dummy(0,0)
+                with at(0,0,0,1,1.0):rack(-7.4,3.4,.1,5,2.4);rack(6.8,3.4,-.1,5,2.4,'sword')
+                for u in(-9.0,9.0):rod('beam',(u,-5.2,0),(u,-5.2,4.2),.2,6);flames(u,-5.2,4.2,.5);lamp((u,-6,4.6),36)
+                ramp('plank',(4.2,-4.8,1.0),(4.2,-8.2,.05),3.4)
     def stables():
-        # her stern stands on the keel, windows alight, and the horses go in where the hold was
-        with own(),at(-19.0,8.6,PI+.08,1.2):
-            S=[(0,5.0,8.2,.2),(4,5.2,8.8,.2),(8,5.0,10.0,.5),(12,4.4,11.6,1.6)];thornwall.hull(S);yard([(0,-4.8),(12,-4.2),(12,4.2),(0,4.8)],7.6,'plank')
-            for z,h,w,x0,x1 in((8.6,3.6,8.4,5.2,12.6),(12.2,2.8,7.6,7.4,13.2)):
-                box('hullb',((x0+x1)/2,0,z),(x1-x0,w,h));box('gold',((x0+x1)/2,0,z+h-.1),(x1-x0+.5,w+.5,.3))
-                for u in np.linspace(x0+1.1,x1-1.1,3):[window(u,q*(w/2+.02),z+.7,1.0,1.8,q*PI/2,'glow') for q in(-1,1)]
-                for v in np.linspace(-w/2+1.2,w/2-1.2,4):window(x1+.02,v,z+.7,1.0,1.8,0,'glow')
-            for q in(-1,1):lathe('gold',13.4,q*3.0,[(.3,15.0),(.7,15.6),(.7,16.8),(.1,17.4)],8);ball('hearth',13.4,q*3.0,16.2,.55,.55,.6,10)
-            flag(12.6,0,15.0,4.0,3.4,1.8)
-            for u in(2.0,5.2):window(u,5.0,.2,2.4,3.6,PI/2,'black')
-        with own(),at(-27.0,.4,.0,1.15):
-            ground(8.0,3.6,'straw','hullb');[horse(u,v,a,1.4,c,cl) for u,v,a,c,cl in((-5.4,.4,-.3,'mane',1),(-1.4,-.8,PI+.2,'mane',0),(2.6,.5,.2,'mane',1),(6.0,-.6,PI-.4,'roan',0))];fence((-7.8,-3.4),(7.8,-3.4),1.3);fence((-7.8,-3.4),(-7.8,3.2),1.3);hay(-6.6,2.4,.2,1.2);hay(4.8,2.4,.1,1.2)
+        with at(-11.7,1.6,0,1):
+            # her stern stands on the keel, windows alight, and the horses go in where the hold was
+            with own(),at(-19.0,8.6,PI+.08,1.2):
+                S=[(0,5.0,8.2,.2),(4,5.2,8.8,.2),(8,5.0,10.0,.5),(12,4.4,11.6,1.6)];thornwall.hull(S);yard([(0,-4.8),(12,-4.2),(12,4.2),(0,4.8)],7.6,'plank')
+                for z,h,w,x0,x1 in((8.6,3.6,8.4,5.2,12.6),(12.2,2.8,7.6,7.4,13.2)):
+                    box('hullb',((x0+x1)/2,0,z),(x1-x0,w,h));box('gold',((x0+x1)/2,0,z+h-.1),(x1-x0+.5,w+.5,.3))
+                    for u in np.linspace(x0+1.1,x1-1.1,3):[window(u,q*(w/2+.02),z+.7,1.0,1.8,q*PI/2,'glow') for q in(-1,1)]
+                    for v in np.linspace(-w/2+1.2,w/2-1.2,4):window(x1+.02,v,z+.7,1.0,1.8,0,'glow')
+                for q in(-1,1):lathe('gold',13.4,q*3.0,[(.3,15.0),(.7,15.6),(.7,16.8),(.1,17.4)],8);ball('hearth',13.4,q*3.0,16.2,.55,.55,.6,10)
+                flag(12.6,0,15.0,4.0,3.4,1.8)
+                for u in(2.0,5.2):window(u,5.0,.2,2.4,3.6,PI/2,'black')
+            with own(),at(-27.0,.4,.0,1.15):
+                ground(8.0,3.6,'straw','hullb');[horse(u,v,a,1.4,c,cl) for u,v,a,c,cl in((-5.4,.4,-.3,'mane',1),(-1.4,-.8,PI+.2,'mane',0),(2.6,.5,.2,'mane',1),(6.0,-.6,PI-.4,'roan',0))];fence((-7.8,-3.4),(7.8,-3.4),1.3);fence((-7.8,-3.4),(-7.8,3.2),1.3);hay(-6.6,2.4,.2,1.2);hay(4.8,2.4,.1,1.2)
     def magetower():
-        # her mast still stands, with torn black sails, and the crystal in the crow's nest
-        with own(),at(17.6,13.8,0,1.2):
-            rocks(0,0,4.6,3.8,16,1.2,3,'stone');lathe('hullb',0,0,[(4.4,-.1),(4.2,1.0),(3.7,1.2)],20)
-            tube('hullb',[(0,0,0),(.5,0,10),(1.3,0,20),(2.0,0,26.0)],[1.35,1.15,.9,.7],14);[hoop(.5*z/10 if z<10 else .5+.8*(z-10)/10,0,z,1.45-.02*z,0,0,'gold',.16,18) for z in(3,7.5,13,17.5)]
-            for z,w,h in((18.6,6.2,7.4),(10.4,4.4,5.4)):
-                c=.5+.8*(z-10)/10;rod('hullb',(c-w,0,z-.5),(c+w,0,z+.5),.36,8);n=10;V=[];g=np.random.default_rng(int(z))
-                for k in range(n+1):
-                    t=k/n;x=c-w*.93+2*w*.93*t;zt=z-.55+1.0*t;L=h*(.55+.45*g.random())
-                    for q in range(4):u=q/3;V.append((x,-1.5*math.sin(PI*u*.8),zt-L*u))
-                F=[(k*4+q,k*4+q+1,k*4+5+q,k*4+4+q) for k in range(n) for q in range(3)]
-                for k in range(n):
-                    f=[F[k*3+q] for q in range(3)];add('cloth' if k%3 else 'sail',V,f+[x[::-1] for x in f])
-            lathe('hull',1.85,0,[(1.3,21.8),(2.7,22.6),(2.9,24.4),(2.7,24.4),(2.5,22.9),(.2,22.8)],20,False);hoop(1.85,0,24.4,2.85,0,0,'gold',.2,26);gem(1.9,-.2,23.6,1.75);lamp((1.9,-3,26),340,(.25,.6,1));lamp((5,0,25),110,(.25,.6,1))
-            for q in((-6.2,-2.6),(6.6,-1.8),(5.4,3.2),(-5.2,3.0)):rod('beam',(q[0],q[1],0),(1.6,0,21.4),.09,4)
-            with at(-1.6,-3.4,0,1.1):box('hullb',(0,.6,0),(4.2,2.6,3.6));gable(0,.6,4.2,2.6,3.6,1.8,0,.3);window(0,-.75,.1,1.4,2.5,-PI/2,'crystal')
-            for k,(x,z) in enumerate(((-3.6,18.9),(5.0,19.6))):ball('hull',x,0,z+.7,.7,.45,.55,8);ball('hull',x+.6,0,z+1.2,.35,.3,.35,8);horn('gold',x+.85,0,z+1.2,.6,0,-.1,.14,.3,5)
+        with at(12,10,0,1):
+            # her mast still stands, with torn black sails, and the crystal in the crow's nest
+            with own(),at(17.6,13.8,0,1.2):
+                rocks(0,0,4.6,3.8,16,1.2,3,'stone');lathe('hullb',0,0,[(4.4,-.1),(4.2,1.0),(3.7,1.2)],20)
+                tube('hullb',[(0,0,0),(.5,0,10),(1.3,0,20),(2.0,0,26.0)],[1.35,1.15,.9,.7],14);[hoop(.5*z/10 if z<10 else .5+.8*(z-10)/10,0,z,1.45-.02*z,0,0,'gold',.16,18) for z in(3,7.5,13,17.5)]
+                for z,w,h in((18.6,6.2,7.4),(10.4,4.4,5.4)):
+                    c=.5+.8*(z-10)/10;rod('hullb',(c-w,0,z-.5),(c+w,0,z+.5),.36,8);n=10;V=[];g=np.random.default_rng(int(z))
+                    for k in range(n+1):
+                        t=k/n;x=c-w*.93+2*w*.93*t;zt=z-.55+1.0*t;L=h*(.55+.45*g.random())
+                        for q in range(4):u=q/3;V.append((x,-1.5*math.sin(PI*u*.8),zt-L*u))
+                    F=[(k*4+q,k*4+q+1,k*4+5+q,k*4+4+q) for k in range(n) for q in range(3)]
+                    for k in range(n):
+                        f=[F[k*3+q] for q in range(3)];add('cloth' if k%3 else 'sail',V,f+[x[::-1] for x in f])
+                lathe('hull',1.85,0,[(1.3,21.8),(2.7,22.6),(2.9,24.4),(2.7,24.4),(2.5,22.9),(.2,22.8)],20,False);hoop(1.85,0,24.4,2.85,0,0,'gold',.2,26);gem(1.9,-.2,23.6,1.75);lamp((1.9,-3,26),340,(.25,.6,1));lamp((5,0,25),110,(.25,.6,1))
+                for q in((-6.2,-2.6),(6.6,-1.8),(5.4,3.2),(-5.2,3.0)):rod('beam',(q[0],q[1],0),(1.6,0,21.4),.09,4)
+                with at(-1.6,-3.4,0,1.1):box('hullb',(0,.6,0),(4.2,2.6,3.6));gable(0,.6,4.2,2.6,3.6,1.8,0,.3);window(0,-.75,.1,1.4,2.5,-PI/2,'crystal')
+                for k,(x,z) in enumerate(((-3.6,18.9),(5.0,19.6))):ball('hull',x,0,z+.7,.7,.45,.55,8);ball('hull',x+.6,0,z+1.2,.35,.3,.35,8);horn('gold',x+.85,0,z+1.2,.6,0,-.1,.14,.3,5)
     def market():
-        with own():
-            for x,y,a in((6.8,-18.4,0),(13.6,-18.8,-.06),(20.4,-19.6,.05)):stall(x,y,a,1.05,'hullb','plank','hullb',goods=('straw','red','loaf'))
+        with at(7.6,-25.4,0,0.85):
+            with own():
+                for x,y,a in((6.8,-18.4,0),(13.6,-18.8,-.06),(20.4,-19.6,.05)):stall(x,y,a,1.05,'hullb','plank','hullb',goods=('straw','red','loaf'))
+    def road_barracks():
+        # her deck planks make the street, and her ribs still stand along it
+        def rib(x,y,a,j,q):
+            if q<0 or j%2:box('hullb',(x,y,-.1),(1.3,.5,.62),a);return
+            u,v=-math.sin(a),math.cos(a);tube('hull',spl([(x+u*.2,y+v*.2,-.3),(x+u*1.3,y+v*1.3,2.4),(x+u*1.1,y+v*1.1,4.8+.5*(j%3)),(x-u*.3,y-v*.3,6.6+.5*(j%3))],4),[.46-.022*k for k in range(13)],8)
+        P=[(0,-3.0),(-3.2,-11.7),(-4.6,-20.0),(-6.4,-25.0),(-8,-29.0)];street(P,4.6,('plank','hullb','plank'),edge=rib,seed=2)
+        lay(P,1.05,lambda x,y,a,j:box('plank' if j%3 else 'hullb',(x,y,.1),(.92,4.5+.35*(j%2),.30),a+.03*(j%3-1)))
+    def road_armory():
+        # the anchor holds in front of the gate, and its chain runs to the bow
+        P=[(8.6,-26.4),(14.0,-30.6),(20.0,-28.4),(25.0,-30.0),(30.0,-25.4),(31.5,-21.0)]
+        def link(x,y,a,j):
+            c,d=math.cos(a),math.sin(a);R=[]
+            for t in np.linspace(0,2*PI,17):u,v=1.45*math.cos(t),.86*math.sin(t);R.append((x+u*c-(0 if j%2 else v)*d,y+u*d+(0 if j%2 else v)*c,.46+(v+.42 if j%2 else 0)))
+            tube('iron',R,.33,8)
+        lay(P,1.72,link)
+        with at(6.4,-24.6,-.5,1.0):
+            tube('iron',[(0,0,-.4),(0,.6,4),(0,1.4,9.2)],[.75,.65,.6],10);tube('iron',spl([(-4.6,0,4.6),(-3.6,-.2,1.6),(0,-.3,.1),(3.6,-.2,1.6),(4.6,0,4.6)],5),.62,10);rod('hullb',(-3.4,1.2,8.0),(3.4,1.2,8.0),.5,8);hoop(0,1.5,10.2,1.1,PI/2,0,'iron',.32,20)
+            for q in(-1,1):horn('iron',q*4.6,0,3.7,-q*.5,0,2.4,1.0,.2,6)
 class stormhaven:
     # Stormhaven, House Frost: a storm froze here in one night, with a giant's sword in it.
     def look():style((1.02,1.10,1.16),(.80,.94,1.02),(.92,1.0,1.06))
@@ -458,58 +511,74 @@ class stormhaven:
         p=np.array(p,float);q=np.array(q,float);g=np.random.default_rng(seed)
         for k in range(n):m=p+(q-p)*(k+.5)/n;spike(m[0],m[1],m[2],-h*(.5+.7*g.random()),.16,'ice',5)
     def armory():
-        with own(),at(24.8,-3.6,0,1.2):
-            ground(8.4,7.4,'cobble');g=np.random.default_rng(9);n=9
-            # the block of ice, with the sword through it
-            prof=((0,1.0),(.35,.98),(.8,.86),(1.0,.62));V=[]
-            for t,q in prof:V+=[(6.0*q*(1+.10*math.sin(3*a+1))*math.cos(a),1.4+4.6*q*(1+.08*math.sin(4*a))*math.sin(a),12.5*t+(.7*math.sin(2*a) if t>.5 else 0)) for a in [2*PI*k/n for k in range(n)]]
-            add('ice',V,[(i*n+k,i*n+(k+1)%n,i*n+n+(k+1)%n,i*n+n+k) for i in range(3) for k in range(n)]+[tuple(range(3*n,4*n))])
-            stormhaven.shards(0,1.6,7.0,7.0,16,3)
-            with at(0,1.0,0,1.0):
-                b=[(1.75,2.0),(1.75,20.0),(1.9,21.0)];z=13.0
-                V=[]
-                for w,zz in((1.7,8.0),(1.85,20.6)):V+=[(-w,0,zz),(0,-.6,zz),(w,0,zz),(0,.6,zz)]
-                add('steel',V,[(i,(i+1)%4,4+(i+1)%4,4+i) for i in range(4)]);box('cloth',(0,-.52,9),(.4,.25,11.4))
-                add('iced',[(-1.55,-3.75,2.6),(1.55,-3.75,2.6),(1.55,-3.35,9.4),(-1.55,-3.35,9.4)],[(0,1,2,3)])
-                tube('gold',spl([(-6.0,0,22.6),(-3.4,0,21.4),(0,0,21.2),(3.4,0,21.4),(6.0,0,22.6)],5),.80,10);[gem(q*6.2,0,21.4,.95) for q in(-1,1)];lathe('leather',0,0,[(.95,21.4),(.80,24.2),(.90,27.0)],14);[hoop(0,0,z,.95,0,0,'gold',.14,16) for z in(22.8,24.2,25.6)];ball('gold',0,0,28.2,1.5,1.3,1.5,18);ball('crystal',0,-1.1,28.2,.8,.45,.8,12);lamp((0,-3,28),120,(.25,.6,1))
-            # blue fire in the ice at its foot
-            for u in(-2.9,2.9):window(u,-3.7,.1,2.7,3.4,-PI/2,'black');window(u,-3.8,.12,2.1,2.5,-PI/2,'bluefire',False);window(u,-3.9,.14,1.1,1.5,-PI/2,'white',False);lamp((u,-5.6,2.0),200,(.25,.65,1))
-            anvil(-2.6,-5.8,.2,1.5);anvil(1.8,-6.0,-.2,1.5);rack(6.4,-4.4,-.3,4,2.4,'sword');barrel(-6.4,-4.8,1.2);ingots(4.4,-6.0,.2,1.1,3);chimney(6.6,2.6,1.8,0,9.5)
+        with at(12,-6,0,1):
+            with own(),at(24.8,-3.6,0,1.2):
+                ground(8.4,7.4,'cobble');g=np.random.default_rng(9);n=9
+                # the block of ice, with the sword through it
+                prof=((0,1.0),(.35,.98),(.8,.86),(1.0,.62));V=[]
+                for t,q in prof:V+=[(6.0*q*(1+.10*math.sin(3*a+1))*math.cos(a),1.4+4.6*q*(1+.08*math.sin(4*a))*math.sin(a),12.5*t+(.7*math.sin(2*a) if t>.5 else 0)) for a in [2*PI*k/n for k in range(n)]]
+                add('ice',V,[(i*n+k,i*n+(k+1)%n,i*n+n+(k+1)%n,i*n+n+k) for i in range(3) for k in range(n)]+[tuple(range(3*n,4*n))])
+                stormhaven.shards(0,1.6,7.0,7.0,16,3)
+                with at(0,1.0,0,1.0):
+                    b=[(1.75,2.0),(1.75,20.0),(1.9,21.0)];z=13.0
+                    V=[]
+                    for w,zz in((1.7,8.0),(1.85,20.6)):V+=[(-w,0,zz),(0,-.6,zz),(w,0,zz),(0,.6,zz)]
+                    add('steel',V,[(i,(i+1)%4,4+(i+1)%4,4+i) for i in range(4)]);box('cloth',(0,-.52,9),(.4,.25,11.4))
+                    add('iced',[(-1.55,-3.75,2.6),(1.55,-3.75,2.6),(1.55,-3.35,9.4),(-1.55,-3.35,9.4)],[(0,1,2,3)])
+                    tube('gold',spl([(-6.0,0,22.6),(-3.4,0,21.4),(0,0,21.2),(3.4,0,21.4),(6.0,0,22.6)],5),.80,10);[gem(q*6.2,0,21.4,.95) for q in(-1,1)];lathe('leather',0,0,[(.95,21.4),(.80,24.2),(.90,27.0)],14);[hoop(0,0,z,.95,0,0,'gold',.14,16) for z in(22.8,24.2,25.6)];ball('gold',0,0,28.2,1.5,1.3,1.5,18);ball('crystal',0,-1.1,28.2,.8,.45,.8,12);lamp((0,-3,28),120,(.25,.6,1))
+                # blue fire in the ice at its foot
+                for u in(-2.9,2.9):window(u,-3.7,.1,2.7,3.4,-PI/2,'black');window(u,-3.8,.12,2.1,2.5,-PI/2,'bluefire',False);window(u,-3.9,.14,1.1,1.5,-PI/2,'white',False);lamp((u,-5.6,2.0),200,(.25,.65,1))
+                anvil(-2.6,-5.8,.2,1.5);anvil(1.8,-6.0,-.2,1.5);rack(6.4,-4.4,-.3,4,2.4,'sword');barrel(-6.4,-4.8,1.2);ingots(4.4,-6.0,.2,1.1,3);chimney(6.6,2.6,1.8,0,9.5)
     def barracks():
-        # a frozen wall of shields, one row over the other
-        with own(),at(-19.6,-13.4,.05,1.15):
-            ground(9.2,6.2,'snowy');hall(0,3.6,14.0,4.2,0,5.0,4.0);stormhaven.icicles((-7.4,1.2,5.2),(7.4,1.2,5.2),22,1.6,4)
-            for r in range(2):
-                for k in range(8-r):u=(-3.5+k+.5*r)*1.95;(abs(u)>1.3 or r) and shield(u,1.35,1.5+1.75*r,.98,'cloth' if (k+r)%2 else 'ice')
-            window(0,1.35,.1,2.0,3.2,-PI/2,'glow');stormhaven.shards(-8.0,4.8,2.8,7.0,7,5);stormhaven.shards(8.0,4.8,2.8,6.4,7,6)
-            [dummy(u,v,.1*u,1.3) for u,v in((-6.2,-2.8),(-2.4,-4.0),(1.6,-2.6),(5.6,-3.9))];rack(-7.8,-.6,.4,5,2.4);rack(7.8,-.6,-.4,5,2.4,'sword')
+        with at(-10,-14,0,1):
+            # a frozen wall of shields, one row over the other
+            with own(),at(-19.6,-13.4,.05,1.15):
+                ground(9.2,6.2,'snowy');hall(0,3.6,14.0,4.2,0,5.0,4.0);stormhaven.icicles((-7.4,1.2,5.2),(7.4,1.2,5.2),22,1.6,4)
+                for r in range(2):
+                    for k in range(8-r):u=(-3.5+k+.5*r)*1.95;(abs(u)>1.3 or r) and shield(u,1.35,1.5+1.75*r,.98,'cloth' if (k+r)%2 else 'ice')
+                window(0,1.35,.1,2.0,3.2,-PI/2,'glow');stormhaven.shards(-8.0,4.8,2.8,7.0,7,5);stormhaven.shards(8.0,4.8,2.8,6.4,7,6)
+                [dummy(u,v,.1*u,1.3) for u,v in((-6.2,-2.8),(-2.4,-4.0),(1.6,-2.6),(5.6,-3.9))];rack(-7.8,-.6,.4,5,2.4);rack(7.8,-.6,-.4,5,2.4,'sword')
     def stables():
-        # a wave that froze as it broke, and the horses stand under its curl
-        with own(),at(-23.6,7.4,.0,1.2):
-            ground(9.2,5.8,'snowy');n=26;V=[];C=[(-1.0,6.4,0),(-1.0,7.6,2.6),(-1.0,7.4,6.0),(-1.0,5.6,9.0),(-1.0,2.6,10.6),(-1.0,-.6,10.2),(-1.0,-2.8,8.4),(-1.0,-3.4,6.6)];P=spl(C,3);m=len(P)
-            for k in range(n+1):
-                u=-9.8+19.6*k/n;s=.80+.30*math.sin(PI*k/n)+.06*math.sin(k*1.1)
-                for j,p in enumerate(P):V.append((u,6.4+(p[1]-6.4)*s+.35*math.sin(k*.9+j*.4),max(-.2,p[2]*s+.25*math.sin(k*1.3))))
-            F=[(k*m+j,k*m+j+1,k*m+m+j+1,k*m+m+j) for k in range(n) for j in range(m-1)];add('ice',V,F);add('iced',[(a,b-.35,c-.35) for a,b,c in V],[f[::-1] for f in F])
-            g=np.random.default_rng(2)
-            for k in range(0,n+1):
-                p=V[k*m+m-1]
-                for q in range(3):rod('snowy',(p[0]+.25*q,p[1],p[2]),(p[0]+.25*q+(g.random()-.5)*.7,p[1]-1.0-.9*g.random(),p[2]-1.4*g.random()+.3),.24,5)
-            for u,v,a,c,cl in((-6.6,1.6,-1.5,'white',1),(-2.6,1.9,-1.7,'cream',0),(1.6,1.6,-1.4,'white',1),(5.8,1.9,-1.6,'roan',0),(-4.2,-3.2,.2,'white',0),(3.6,-3.4,PI+.2,'cream',1)):horse(u,v,a,1.42,c,cl,mane='snowy' if c=='white' else 'mane')
-            fence((-9.0,-5.6),(9.0,-5.6),1.3,'timber');hay(-8.0,.6,.3,1.2);hay(8.2,-1.0,.1,1.2)
+        with at(-12,4,0,1):
+            # a wave that froze as it broke, and the horses stand under its curl
+            with own(),at(-23.6,7.4,.0,1.2):
+                ground(9.2,5.8,'snowy');n=26;V=[];C=[(-1.0,6.4,0),(-1.0,7.6,2.6),(-1.0,7.4,6.0),(-1.0,5.6,9.0),(-1.0,2.6,10.6),(-1.0,-.6,10.2),(-1.0,-2.8,8.4),(-1.0,-3.4,6.6)];P=spl(C,3);m=len(P)
+                for k in range(n+1):
+                    u=-9.8+19.6*k/n;s=.80+.30*math.sin(PI*k/n)+.06*math.sin(k*1.1)
+                    for j,p in enumerate(P):V.append((u,6.4+(p[1]-6.4)*s+.35*math.sin(k*.9+j*.4),max(-.2,p[2]*s+.25*math.sin(k*1.3))))
+                F=[(k*m+j,k*m+j+1,k*m+m+j+1,k*m+m+j) for k in range(n) for j in range(m-1)];add('ice',V,F);add('iced',[(a,b-.35,c-.35) for a,b,c in V],[f[::-1] for f in F])
+                g=np.random.default_rng(2)
+                for k in range(0,n+1):
+                    p=V[k*m+m-1]
+                    for q in range(3):rod('snowy',(p[0]+.25*q,p[1],p[2]),(p[0]+.25*q+(g.random()-.5)*.7,p[1]-1.0-.9*g.random(),p[2]-1.4*g.random()+.3),.24,5)
+                for u,v,a,c,cl in((-6.6,1.6,-1.5,'white',1),(-2.6,1.9,-1.7,'cream',0),(1.6,1.6,-1.4,'white',1),(5.8,1.9,-1.6,'roan',0),(-4.2,-3.2,.2,'white',0),(3.6,-3.4,PI+.2,'cream',1)):horse(u,v,a,1.42,c,cl,mane='snowy' if c=='white' else 'mane')
+                fence((-9.0,-5.6),(9.0,-5.6),1.3,'timber');hay(-8.0,.6,.3,1.2);hay(8.2,-1.0,.1,1.2)
     def magetower():
-        # a snowflake as wide as a house on a pillar of ice
-        with own(),at(13.8,14.6,0,1.25):
-            stormhaven.shards(0,0,4.6,6.5,13,8);lathe('ice',0,0,[(3.3,0),(2.3,3.2),(1.6,8.0),(1.35,13.5),(1.9,15.4)],9,False);window(0,-2.6,.3,1.3,2.5,-PI/2,'crystal');[window(0,-r,z,.8,1.7,-PI/2,'crystal') for r,z in((1.85,6.2),(1.5,10.4))]
-            c=np.array((0,-.6,21.4));R=6.4
-            for k in range(6):
-                a=PI/2+k*PI/3;d=np.array((math.cos(a),0,math.sin(a)));e=np.array((-math.sin(a),0,math.cos(a)));rod('ice',tuple(c+d*1.5),tuple(c+d*R),.42,6);p=c+d*R;gem(p[0],p[1],p[2]-.7,.52)
-                for t,l in((.45,1.9),(.70,1.5)):
-                    for q in(-1,1):rod('ice',tuple(c+d*R*t),tuple(c+d*(R*t+l*.72)+e*q*l*.85),.27,5)
-            n=6;add('iced',[tuple(c+np.array((1.9*math.cos(PI/6+k*PI/3),y,1.9*math.sin(PI/6+k*PI/3)))) for y in(-.4,.4) for k in range(6)],[tuple(range(6)),tuple(range(11,5,-1))]+[(k,k+6,(k+1)%6+6,(k+1)%6) for k in range(6)]);gem(c[0],c[1]-1.2,c[2]-1.9,1.5);lamp((0,-5,22),460,(.25,.6,1));lamp((4,-3,19),120,(.25,.6,1))
+        with at(2.5,17,0,1):
+            # a snowflake as wide as a house on a pillar of ice
+            with own(),at(13.8,14.6,0,1.25):
+                stormhaven.shards(0,0,4.6,6.5,13,8);lathe('ice',0,0,[(3.3,0),(2.3,3.2),(1.6,8.0),(1.35,13.5),(1.9,15.4)],9,False);window(0,-2.6,.3,1.3,2.5,-PI/2,'crystal');[window(0,-r,z,.8,1.7,-PI/2,'crystal') for r,z in((1.85,6.2),(1.5,10.4))]
+                c=np.array((0,-.6,21.4));R=6.4
+                for k in range(6):
+                    a=PI/2+k*PI/3;d=np.array((math.cos(a),0,math.sin(a)));e=np.array((-math.sin(a),0,math.cos(a)));rod('ice',tuple(c+d*1.5),tuple(c+d*R),.42,6);p=c+d*R;gem(p[0],p[1],p[2]-.7,.52)
+                    for t,l in((.45,1.9),(.70,1.5)):
+                        for q in(-1,1):rod('ice',tuple(c+d*R*t),tuple(c+d*(R*t+l*.72)+e*q*l*.85),.27,5)
+                n=6;add('iced',[tuple(c+np.array((1.9*math.cos(PI/6+k*PI/3),y,1.9*math.sin(PI/6+k*PI/3)))) for y in(-.4,.4) for k in range(6)],[tuple(range(6)),tuple(range(11,5,-1))]+[(k,k+6,(k+1)%6+6,(k+1)%6) for k in range(6)]);gem(c[0],c[1]-1.2,c[2]-1.9,1.5);lamp((0,-5,22),460,(.25,.6,1));lamp((4,-3,19),120,(.25,.6,1))
     def market():
-        with own():
-            for x,y,a in((6.6,-16.6,0),(13.4,-17.0,-.06),(6.8,-23.6,.05)):stall(x,y,a,1.05,'white','snowy','ice')
+        with at(3,-26,0,1):
+            with own():
+                for x,y,a in((6.6,-16.6,0),(13.4,-17.0,-.06),(6.8,-23.6,.05)):stall(x,y,a,1.05,'white','snowy','ice')
+    def road_barracks():
+        # great slabs of ice in the snow, with frost standing up along the edges
+        street([(0,-3),(-3.0,-11),(-7,-18),(-14,-22.4),(-21,-23.4)],4.6,('ice','iced','ice'),curb='snowy',edge=lambda x,y,a,j,q:[spike(x+.35*k,y,-.1,1.0+.5*((j+k)%3),.26,'ice',5) for k in(-1,1)] if j%2==0 else None,seed=2)
+    def road_armory():
+        # where the sword came down the ground split, all the way to the gate, and blue fire burns in the crack
+        P=[(1.0,-16.4),(4.4,-20.6),(8.4,-20.0),(12.4,-25.0),(17.6,-23.4),(21.6,-27.6),(27.0,-25.6)];Q=[np.array((*np.array(P[i])*(1-t)+np.array(P[i+1])*t,0)) for i in range(len(P)-1) for t in(0,.34,.67)]+[np.array((*P[-1],0))];n=len(Q)
+        ribbon('iced',Q,4.4,.05);ribbon('bluefire',Q,1.9,.12);ribbon('white',Q,.7,.16);g=np.random.default_rng(6)
+        for k,p in enumerate(Q[:-1]):
+            d=Q[k+1]-p;d=d/np.linalg.norm(d);lamp((p[0],p[1]-.5,1.5),60,(.25,.65,1))
+            for q in(-1,1):
+                for f in(.0,.5):m=p+(Q[k+1]-p)*f;stormhaven.shards(m[0]-q*d[1]*(1.9+.5*g.random()),m[1]+q*d[0]*(1.9+.5*g.random()),.7,1.5+1.3*g.random(),3,int(g.integers(99)),'ice',.5)
 class kingsrest:
     # Kingsrest, House Thorn: a briar as thick as a tower grows out of the castle, and there is a building in every curl.
     def look():style((.95,.90,.74),(.62,.52,.36),(.78,.72,.56))
@@ -534,48 +603,60 @@ class kingsrest:
     def coil(x,y,r,z,h,turns,rr,r1,seed,ph=0,n=30,end=None,big=1):
         P=[(x+r*(1-.35*t)*math.cos(ph+turns*2*PI*t),y+r*(1-.35*t)*math.sin(ph+turns*2*PI*t),z+h*t) for t in np.linspace(0,1,n)];R=[rr+(r1-rr)*t for t in np.linspace(0,1,n)];kingsrest.briar(P,R,seed,3,big);return P
     def armory():
-        # the briar has wound itself into a ball, and the fire is inside
-        with own():
-            P=spl([(11.5,4,1.6),(16,6.0,3.6),(20.5,5.4,5.0),(24.6,4.0,4.4)],6);kingsrest.briar(P,[2.2-.4*k/(len(P)-1) for k in range(len(P))],3)
-        with own(),at(24.6,-2.8,0,1.22):
-            ground(8.2,7.0,'cobble');R=6.0;c=np.array((0,1.2,5.4));ball('coal',*c,4.9,4.9,4.9,20);ball('lava',0,1.2,5.2,5.05,5.05,4.6,20);lamp((0,-7.5,6.5),420);lamp((-7,-3,6),160)
-            for k,(ax,ay,sd) in enumerate(((.2,.1,1),(1.25,.3,2),(2.2,-.4,3),(.75,1.1,4),(1.7,.9,5),(2.75,.5,6))):
-                Q=[];n=26
-                for t in np.linspace(0,2*PI,n):
-                    v=np.array((R*math.cos(t),0,R*math.sin(t)));v=np.array((v[0]*math.cos(ax)-v[1]*math.sin(ax),v[0]*math.sin(ax)+v[1]*math.cos(ax),v[2]));v=np.array((v[0],v[1]*math.cos(ay)-v[2]*math.sin(ay),v[1]*math.sin(ay)+v[2]*math.cos(ay)));Q.append(tuple(c+v*(1+.05*math.sin(3*t+k))))
-                kingsrest.briar(Q,[.95]*n,sd,4,1.1,k%2==0,10)
-            window(0,-4.9,.1,3.4,4.0,-PI/2,'black');window(0,-5.0,.1,2.6,3.0,-PI/2,'lava',False);window(0,-5.1,.1,1.4,1.7,-PI/2,'fire',False);lamp((0,-6.6,2),160);anvil(-3.4,-5.4,.2,1.6);anvil(3.0,-5.6,-.2,1.6);rack(6.2,-4.0,-.4,4,2.4,'sword');barrel(-6.2,-4.4,1.2);ingots(5.2,-6.0,.2,1.1,3);chimney(5.6,4.4,1.8,0,12.0)
+        with at(10,-13,0,1):
+            # the briar has wound itself into a ball, and the fire is inside
+            with own(),at(24.6,-2.8,0,1.22):
+                ground(8.2,7.0,'cobble');R=6.0;c=np.array((0,1.2,5.4));ball('coal',*c,4.9,4.9,4.9,20);ball('lava',0,1.2,5.2,5.05,5.05,4.6,20);lamp((0,-7.5,6.5),420);lamp((-7,-3,6),160)
+                for k,(ax,ay,sd) in enumerate(((.2,.1,1),(1.25,.3,2),(2.2,-.4,3),(.75,1.1,4),(1.7,.9,5),(2.75,.5,6))):
+                    Q=[];n=26
+                    for t in np.linspace(0,2*PI,n):
+                        v=np.array((R*math.cos(t),0,R*math.sin(t)));v=np.array((v[0]*math.cos(ax)-v[1]*math.sin(ax),v[0]*math.sin(ax)+v[1]*math.cos(ax),v[2]));v=np.array((v[0],v[1]*math.cos(ay)-v[2]*math.sin(ay),v[1]*math.sin(ay)+v[2]*math.cos(ay)));Q.append(tuple(c+v*(1+.05*math.sin(3*t+k))))
+                    kingsrest.briar(Q,[.95]*n,sd,4,1.1,k%2==0,10)
+                window(0,-4.9,.1,3.4,4.0,-PI/2,'black');window(0,-5.0,.1,2.6,3.0,-PI/2,'lava',False);window(0,-5.1,.1,1.4,1.7,-PI/2,'fire',False);lamp((0,-6.6,2),160);anvil(-3.4,-5.4,.2,1.6);anvil(3.0,-5.6,-.2,1.6);rack(6.2,-4.0,-.4,4,2.4,'sword');barrel(-6.2,-4.4,1.2);ingots(5.2,-6.0,.2,1.1,3);chimney(5.6,4.4,1.8,0,12.0)
     def barracks():
-        # a hoop of briar over the butts, and the archers' loft on its back
-        with own():
-            P=spl([(-11.0,-8.5,1.0),(-14.5,-11.5,4.4),(-19.0,-12.4,8.6),(-24.6,-13.0,8.8),(-29.0,-14.4,5.2),(-30.0,-15.4,.4)],7);kingsrest.briar(P,[2.1-.6*k/(len(P)-1) for k in range(len(P))],7)
-        with own(),at(-20.6,-14.6,.03,1.14):
-            ground(8.6,5.4,'grass','timber');hall(0,3.4,9.6,3.8,0,4.2,3.4);shield(0,1.2,4.6,1.15,cross=1);window(0,1.45,.1,1.6,2.8,-PI/2,'glow')
-            [dummy(u,v,.1*u,1.3) for u,v in((-5.8,-2.0),(-2.0,-3.4),(1.8,-2.0))];rack(-6.8,1.0,.3,5,2.4);rack(6.6,1.4,-.3,5,2.4)
-            for u,v in((5.0,-2.2),(7.4,-1.2)):
-                [rod('timber',(u+q*.8,v+.2,0),(u,v,3.0),.12,5) for q in(-1,1)]
-                for rr,mt,o in((1.25,'straw',0),(.95,'red',.12),(.62,'white',.2),(.3,'red',.28)):lathe_y(mt,u,v-.1-o,2.2,rr,.16,18)
+        with at(33.0,-36.0,0,0.84):
+            # a hoop of briar over the butts, and the archers' loft on its back
+            with own():
+                clear();P=spl([(-9.6,-7.6,-4.0),(-11.0,-8.5,1.0),(-14.5,-11.5,4.4),(-19.0,-12.4,8.6),(-24.6,-13.0,8.8),(-29.0,-14.4,5.2),(-30.0,-15.4,-.8)],7);kingsrest.briar(P,[2.1-.6*k/(len(P)-1) for k in range(len(P))],7)
+            with own(),at(-20.6,-14.6,.03,1.14):
+                ground(8.6,5.4,'grass','timber');hall(0,3.4,9.6,3.8,0,4.2,3.4);shield(0,1.2,4.6,1.15,cross=1);window(0,1.45,.1,1.6,2.8,-PI/2,'glow')
+                [dummy(u,v,.1*u,1.3) for u,v in((-5.8,-2.0),(-2.0,-3.4),(1.8,-2.0))];rack(-6.8,1.0,.3,5,2.4);rack(6.6,1.4,-.3,5,2.4)
+                for u,v in((5.0,-2.2),(7.4,-1.2)):
+                    [rod('timber',(u+q*.8,v+.2,0),(u,v,3.0),.12,5) for q in(-1,1)]
+                    for rr,mt,o in((1.25,'straw',0),(.95,'red',.12),(.62,'white',.2),(.3,'red',.28)):lathe_y(mt,u,v-.1-o,2.2,rr,.16,18)
     def stables():
-        # the briar runs on toward the beach and makes the roof of the stalls
-        with own():
-            P=spl([(-10.5,6.5,1.4),(-15.0,9.4,4.2),(-20.5,11.0,7.4),(-27.0,10.6,8.4),(-33.0,8.0,7.4),(-36.6,3.2,4.6),(-36.4,-1.6,.8)],7);kingsrest.briar(P,[2.5-.9*k/(len(P)-1) for k in range(len(P))],11)
-            for k in(12,18,24,30):p=P[k];Q=spl([(p[0],p[1],p[2]-1.0),(p[0]+.6,p[1]-3.4,p[2]-2.2),(p[0]+.2,p[1]-5.4,.2)],5);kingsrest.briar(Q,[.75-.025*j for j in range(len(Q))],k,4,.8,False,9)
-        with own(),at(-25.4,5.0,-.06,1.18):
-            ground(9.0,5.0,'straw','timber');[horse(u,v,a,1.42,c,cl) for u,v,a,c,cl in((-6.0,1.0,-1.4,'bay',0),(-2.2,1.4,-1.7,'cream',1),(1.8,1.0,-1.5,'mane',0),(5.6,1.3,-1.6,'bay',1),(-3.8,-2.6,.2,'roan',0),(4.4,-2.8,PI-.3,'cream',0))];fence((-8.8,-4.8),(8.8,-4.8),1.3);hay(-8.0,2.4,.3,1.2);hay(7.8,-1.0,.1,1.2)
+        with at(41.4,20.1,0,0.85):
+            # the briar runs on toward the beach and makes the roof of the stalls
+            with own():
+                clear();P=spl([(-8.6,5.2,-4.0),(-10.5,6.5,1.4),(-15.0,9.4,4.2),(-20.5,11.0,7.4),(-27.0,10.6,8.4),(-33.0,8.0,7.4),(-36.6,3.2,4.6),(-36.4,-1.6,-1.0)],7);kingsrest.briar(P,[2.5-.9*k/(len(P)-1) for k in range(len(P))],11)
+                for k in(12,18,24,30):p=P[k];Q=spl([(p[0],p[1],p[2]-1.0),(p[0]+.6,p[1]-3.4,p[2]-2.2),(p[0]+.2,p[1]-5.4,.2)],5);kingsrest.briar(Q,[.75-.025*j for j in range(len(Q))],k,4,.8,False,9)
+            with own(),at(-25.4,5.0,-.06,1.18):
+                ground(9.0,5.0,'straw','timber');[horse(u,v,a,1.42,c,cl) for u,v,a,c,cl in((-6.0,1.0,-1.4,'bay',0),(-2.2,1.4,-1.7,'cream',1),(1.8,1.0,-1.5,'mane',0),(5.6,1.3,-1.6,'bay',1),(-3.8,-2.6,.2,'roan',0),(4.4,-2.8,PI-.3,'cream',0))];fence((-8.8,-4.8),(8.8,-4.8),1.3);hay(-8.0,2.4,.3,1.2);hay(7.8,-1.0,.1,1.2)
     def magetower():
-        # it climbs round a tower and opens one rose, with the crystal in it
-        with own(),at(14.6,13.8,0,1.22):
-            lathe('stone',0,0,[(4.0,-.1),(3.7,1.0),(3.0,1.4),(2.5,8),(2.2,16.0)],22,False);window(0,-3.0,1.4,1.4,2.6,-PI/2,'crystal');[window(-.2,-r,z,.9,1.8,-PI/2,'crystal') for r,z in((2.45,7.4),(2.3,12.0))]
-            P=kingsrest.coil(0,0,4.6,.4,17.0,2.6,1.55,.75,13,2.2,44,big=1.0);Q=spl([P[-1],(0,-1.2,18.0),(0,-.4,19.4)],4);tube('stem',Q,.9,10)
-            for k in range(6):a=2*PI*k/6;add('leaf',[(1.0*math.cos(a-.4),1.0*math.sin(a-.4),19),(1.0*math.cos(a+.4),1.0*math.sin(a+.4),19),(4.8*math.cos(a),4.8*math.sin(a),18.0)],[(0,1,2),(2,1,0)])
-            kingsrest.rose(0,0,18.8,1.12,-.45);gem(0,-1.6,20.4,1.9);lamp((0,-5,24),380,(.25,.6,1));lamp((0,-3,21.5),120,(.25,.6,1))
+        with at(-40.6,-11.5,0,0.95):
+            # it climbs round a tower and opens one rose, with the crystal in it
+            with own(),at(14.6,13.8,0,1.22):
+                lathe('stone',0,0,[(4.0,-.1),(3.7,1.0),(3.0,1.4),(2.5,8),(2.2,16.0)],22,False);window(0,-3.0,1.4,1.4,2.6,-PI/2,'crystal');[window(-.2,-r,z,.9,1.8,-PI/2,'crystal') for r,z in((2.45,7.4),(2.3,12.0))]
+                P=kingsrest.coil(0,0,4.6,.4,17.0,2.6,1.55,.75,13,2.2,44,big=1.0);Q=spl([P[-1],(0,-1.2,18.0),(0,-.4,19.4)],4);tube('stem',Q,.9,10)
+                for k in range(6):a=2*PI*k/6;add('leaf',[(1.0*math.cos(a-.4),1.0*math.sin(a-.4),19),(1.0*math.cos(a+.4),1.0*math.sin(a+.4),19),(4.8*math.cos(a),4.8*math.sin(a),18.0)],[(0,1,2),(2,1,0)])
+                kingsrest.rose(0,.6,18.6,1.22,.62);gem(0,-2.6,20.6,1.9);lamp((0,-5,24),380,(.25,.6,1));lamp((0,-3,21.5),120,(.25,.6,1))
     def market():
-        with own():
-            for x,y,a in((6.6,-15.8,0),(13.2,-16.4,-.06),(6.8,-22.8,.05)):stall(x,y,a,1.05,'timber','plank','timber',goods=('red','green','orange'))
+        with at(-13.1,-20.3,0,0.9):
+            with own():
+                for x,y,a in((6.6,-15.8,0),(13.2,-16.4,-.06),(6.8,-22.8,.05)):stall(x,y,a,1.05,'timber','plank','timber',goods=('red','green','orange'))
+    def road_barracks():
+        # a mown path between low hedges, strewn with petals
+        def hedge(x,y,a,j,q):
+            ball('leaf',x-q*math.sin(a)*.3,y+q*math.cos(a)*.3,.5,.95,.8,.85,9);j%3==0 and ball('rose' if j%2 else 'roseb',x,y,1.35,.42,.42,.34,8)
+        P=[(0,-3.0),(-3.4,-13.3),(-3,-21.7),(1.6,-30.7),(4.6,-40.0)];street(P,4.6,('cobble','stone','sand'),edge=hedge,seed=3);g=np.random.default_rng(3)
+        for p,a in even([np.append(q[:2],0) for q in spl(P,8)],.8):u=(g.random()-.5)*3.6;disc('rose' if g.random()>.5 else 'roseb',p[0]-u*math.sin(a),p[1]+u*math.cos(a),.36,.26,.04,6)
+    def road_armory():
+        # the briar goes in and out of the ground like a stitch, from the castle wall to the ball it wound
+        clear();P=spl([(9.0,-7.0,-3.0),(12.6,-10.6,2.0),(15.6,-14.6,3.8),(18.2,-18.4,1.0),(19.6,-20.6,-3.0),(21.4,-22.6,-1.0),(23.6,-23.8,2.2),(27.6,-24.4,3.4)],7);kingsrest.briar(P,[1.9-.5*k/(len(P)-1) for k in range(len(P))],3)
 class windmere:
     # Windmere, House Sun: the castle stands in the middle of a sundial. Every building is on its ring.
     def look():style((1.24,1.02,.70),(1.10,.80,.44),(1.12,.92,.64))
-    R0,R1=18.2,29.0
+    R0,R1=24.6,33.4
     def arc(a0,a1,marks=1):
         # a piece of the ring, with the hours on it; angles are on the map, 0 to the right and -90 to the viewer
         n=max(6,int((a1-a0)/4));A=[math.radians(a0+(a1-a0)*k/n) for k in range(n+1)];g=lambda r,z:[(r*math.cos(a),r*math.sin(a),z) for a in A]
@@ -587,11 +668,11 @@ class windmere:
                 a=math.radians(h*15);w=.42 if h%2==0 else .2
                 if not(a0+2<h*15<a1-2):continue
                 r0,r1=(windmere.R1-4.2,windmere.R1-1.7) if h%2==0 else (windmere.R1-3.2,windmere.R1-1.7);add('sunny',[(r*math.cos(a)-s*w*math.sin(a),r*math.sin(a)+s*w*math.cos(a),.90) for r,s in((r0,-1),(r1,-1),(r1,1),(r0,1))],[(0,1,2,3)])
-    def on(a,r=23.4):a=math.radians(a);return r*math.cos(a),r*math.sin(a)
+    def on(a,r=23.4):r+=6.4;a=math.radians(a);return r*math.cos(a),r*math.sin(a)
     def armory():
         # the sun's own face, and the fire is in its mouth
-        windmere.arc(-52,2);x,y=windmere.on(-22,24.0)
-        with at(x,y,math.radians(-6),1.28,.8):
+        windmere.arc(-44,-4);x,y=windmere.on(-24,24.0)
+        with at(x,y,math.radians(-6),1.14,.8):
             z=8.2;lathe_y('stone',0,2.6,z,6.5,2.6,30);box('stone',(0,1.4,0),(8.6,2.8,4.6),0,.1)
             for k in range(24):a=2*PI*k/24;L=4.6 if k%2==0 else 2.8;w=.17;c=(math.cos(a),math.sin(a));add('sunny',[(6.0*math.cos(a-w),0-.0,z+6.0*math.sin(a-w)),(6.0*math.cos(a+w),0,z+6.0*math.sin(a+w)),((6.0+L)*c[0],.5,z+(6.0+L)*c[1]),(6.2*c[0],-.7,z+6.2*c[1]),(6.2*c[0],1.2,z+6.2*c[1])],[(0,3,2),(3,1,2),(1,4,2),(4,0,2)])
             ball('sunny',0,.4,z,6.0,1.9,6.0,40);hoop(0,-.3,z,5.9,PI/2,0,'gold',.42,40)
@@ -601,27 +682,27 @@ class windmere:
             forge(-2.4,-.05,.1,2.2,2.6);forge(2.4,-.05,.1,2.2,2.6);chimney(5.8,2.6,1.7,0,9.0);chimney(-5.8,2.6,1.7,0,9.0);anvil(-2.6,-3.6,.2,1.6);anvil(1.6,-3.8,-.2,1.6);rack(5.8,-2.0,-.3,4,2.4,'sword');barrel(-5.4,-2.4,1.2);ingots(4.0,-3.8,.2,1.1,3)
     def barracks():
         # a colonnade along the ring, the shadow of noon on its drill sand
-        windmere.arc(-160,-110)
-        n=9;A=[math.radians(-158+46*k/(n-1)) for k in range(n)]
+        windmere.arc(-156,-117)
+        n=9;A=[math.radians(-154.5+36*k/(n-1)) for k in range(n)]
         for q in range(n):
-            a=A[q];x,y=20.4*math.cos(a),20.4*math.sin(a);lathe('stone',x,y,[(.75,.8),(.55,1.4),(.50,5.0),(.8,5.5)],12)
+            a=A[q];x,y=26.8*math.cos(a),26.8*math.sin(a);lathe('stone',x,y,[(.75,.8),(.55,1.4),(.50,5.0),(.8,5.5)],12)
         V=[];
         for a in np.linspace(A[0],A[-1],24):
-            c,s=math.cos(a),math.sin(a);V+=[(19.0*c,19.0*s,5.5),(21.9*c,21.9*s,5.5),(21.9*c,21.9*s,6.2),(20.4*c,20.4*s,8.0),(19.0*c,19.0*s,6.2)]
+            c,s=math.cos(a),math.sin(a);V+=[(25.4*c,25.4*s,5.5),(28.3*c,28.3*s,5.5),(28.3*c,28.3*s,6.2),(26.8*c,26.8*s,8.0),(25.4*c,25.4*s,6.2)]
         F=[(5*k+j,5*k+(j+1)%5,5*k+5+(j+1)%5,5*k+5+j) for k in range(23) for j in range(5)];add('stone',V,[f for k in range(23) for f in(F[5*k],F[5*k+1],F[5*k+4])]+[(0,1,2,3,4),(119,118,117,116,115)]);add('roof',[(v[0],v[1],v[2]+.05) for v in V],[f for k in range(23) for f in(F[5*k+2],F[5*k+3])]+[f[::-1] for k in range(23) for f in(F[5*k+2],F[5*k+3])])
-        for k,d in enumerate((-154,-143,-132,-121)):
+        for k,d in enumerate((-149,-140,-131,-122)):
             x,y=windmere.on(d,25.4)
             with at(x,y,.1*k,1.4,.85):dummy(0,0)
-        for d,kd in((-150,'spear'),(-116,'sword')):
+        for d,kd in((-146,'spear'),(-121,'sword')):
             x,y=windmere.on(d,22.8)
             with at(x,y,math.radians(d+90),1.1,.85):rack(0,0,0,5,2.4,kd)
         x,y=windmere.on(-134,22.2)
         with at(x,y,math.radians(-134+90),1.15,.8):box('sunny',(0,.4,0),(.4,.4,4.2));shield(0,.2,3.2,1.5,cross=1)
-        for d in(-158,-112):x,y=windmere.on(d,27);lathe('stone',x,y,[(.8,.8),(.5,3.4),(.9,3.8)],12);flames(x,y,3.8,.6);lamp((x,y-1,4.4),40)
+        for d in(-151,-119):x,y=windmere.on(d,27);lathe('stone',x,y,[(.8,.8),(.5,3.4),(.9,3.8)],12);flames(x,y,3.8,.6);lamp((x,y-1,4.4),40)
     def stables():
         # the sun's chariot: the stalls are in the car, and four gold horses stand before it
-        windmere.arc(140,196);x,y=windmere.on(163,23.6)
-        with at(x,y,math.radians(-103),1.24,.8):
+        windmere.arc(147,185);x,y=windmere.on(163,23.6)
+        with at(x,y,math.radians(-103),1.1,.8):
             # the car, seen from its side; it drives along the ring to the viewer
             V=[];n=12
             for k in range(n+1):
@@ -633,19 +714,29 @@ class windmere:
             F=[(-.6+.9*math.cos(a)*1,2.8*math.sin(a),z) for z in(3.0,9.2) for a in np.linspace(-PI/2,PI/2,9)];add('sunny',F,[f for k in range(8) for f in((k,k+1,k+10,k+9),(k+9,k+10,k+1,k))]);tube('gold',F[9:],.28,8)
             rod('gold',(.2,0,2.6),(8.6,0,3.2),.24,8);rod('gold',(5.0,-4.6,4.4),(5.0,4.6,4.4),.20,8)
             for q in(-3.6,-1.25,1.25,3.6):horse(5.0+.5*abs(q),q,0,2.0,'sunny',0,mane='gold')
-        for d,r,a,c,cl in((184,20.8,-1.3,'cream',1),(192,24.6,-1.8,'bay',0),(146,21.0,.6,'bay',1)):
+        for d,r,a,c,cl in((177,20.8,-1.3,'cream',1),(182,24.6,-1.8,'bay',0),(151,21.0,.6,'bay',1)):
             x,y=windmere.on(d,r);horse(x,y,a,1.5,c,cl,z=.85)
-        x,y=windmere.on(178,26.4);hay(x,y,.4,1.3,.85);x,y=windmere.on(186,27.0);hay(x,y,1.0,1.2,.85)
+        x,y=windmere.on(173,26.6);hay(x,y,.4,1.3,.85);x,y=windmere.on(180,27.2);hay(x,y,1.0,1.2,.85)
     def magetower():
         # the blade of the dial, with the crystal at its point
-        windmere.arc(24,82);x,y=windmere.on(52,22.6)
-        with at(x,y,math.radians(-8),1.3,.8):
+        windmere.arc(28,62);x,y=windmere.on(45,22.6)
+        with at(x,y,math.radians(-8),1.14,.8):
             lathe('stone',0,0,[(4.9,0),(4.6,1.0),(3.9,1.2)],26);w=1.05;V=[(x,q*(w if z<1.3 else w*.8 if z<10 else w*.35),z) for q in(-1,1) for x,z in((-6.4,1.2),(4.6,1.2),(4.6,7.0),(2.7,25.0))]
             add('stone',V,[(0,1,2,3),(7,6,5,4),(1,5,6,2),(0,4,5,1)]);add('sunny',[(V[i][0]+dx,V[i][1]*1.25,V[i][2]+dz) for i,dx,dz in((0,-.5,.0),(4,-.5,.0),(7,-.3,.3),(3,-.3,.3))],[(0,1,2,3),(3,2,1,0)]);add('sunny',[(V[i][0]+dx,V[i][1]*1.25,V[i][2]) for i,dx in((1,.25),(5,.25),(6,.25),(2,.25))],[(0,1,2,3),(3,2,1,0)])
             for q,(u,z,ww,h) in enumerate(((1.4,1.4,1.5,2.7),(1.9,6.2,1.0,2.2),(2.2,10.6,.9,2.0),(2.4,14.8,.7,1.7))):window(u,-w*(.98 if z<2 else .72-.03*q),z,ww,h,-PI/2,'crystal')
             for z,r in((8.6,1.7),(13.6,1.35)):pass
             disc('sunny',-.6,-1.25,5.6,1.7,.35,24,rays=12);gem(2.7,0,24.8,1.85);hoop(2.7,0,27.2,2.7,PI/2,0,'gold',.18,30);[rod('sunny',(2.7+2.7*math.cos(a),0,27.2+2.7*math.sin(a)),(2.7+3.7*math.cos(a),0,27.2+3.7*math.sin(a)),.14,5) for a in [2*PI*k/12 for k in range(12)]];lamp((2.7,-4,27),380,(.25,.6,1))
     def market():
-        for d,a in((-100,0),(-82,0),(-64,0)):
-            pass
-        for x,y,a in((3.4,-22.6,-.2),(10.4,-25.0,-.25),(-9.0,-23.6,-.1)):stall(x,y,a,1.05,'gold','sand','stone',goods=('orange','red','straw'))
+        with at(14.7,-9.8,0,0.86):
+            for d,a in((-100,0),(-82,0),(-64,0)):
+                pass
+            for x,y,a in((-1.4,-45.0,-.05),(5.6,-46.0,-.1),(12.6,-47.4,-.15)):stall(x,y,a,1.05,'gold','sand','stone',goods=('orange','red','straw'))
+    def ray():
+        # one gold ray from the gate to the ring
+        a=math.radians(-114);c,d=math.cos(a),math.sin(a);f=lambda r,w,z:(r*c-w*d,r*d+w*c,z)
+        for m,w0,w1,z in(('stone',2.6,4.2,.34),('sunny',2.2,3.7,.40),('sand',1.6,3.0,.46)):add(m,[f(15,-w0,z),f(25,-w1,z+.44),f(25,w1,z+.44),f(15,w0,z)],[(0,1,2,3)])
+        for q in(-1,1):add('stone',[f(15,q*2.6,-.1),f(25,q*4.2,-.1),f(25,q*4.2,.78),f(15,q*2.6,.34)],[(0,1,2,3),(3,2,1,0)])
+    def posts(D):
+        for d in D:x,y=windmere.on(d,27.6);lathe('stone',x,y,[(.7,.8),(.45,1.2),(.36,4.0),(.7,4.4)],12);ball('hearth',x,y,5.1,.7,.7,.7,12);hoop(x,y,5.1,1.0,PI/2,0,'gold',.12,16);lamp((x,y-1,5.4),50)
+    def road_barracks():windmere.ray();windmere.arc(-117.4,-110);windmere.posts((-112,))
+    def road_armory():windmere.ray();windmere.arc(-112,-43.6);windmere.posts((-97,-82,-67,-52))
