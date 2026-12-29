@@ -9,6 +9,10 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
+### Every castle an original (v0.143.0)
+
+The first 23 of the 46 regular castles are drawn anew, each in the building style of its house: iron citadels for House Metal, long pale halls for Frost, golden domes for Sun, longhouses behind a stockade for Wolf, and so on for all 15 houses. No two are alike. Each has three sizes by castle level (1, 2 and 3, 4 and up; a house's seat starts at the second), summer and winter pictures, and roofs and banners in the owner's color. The brown yard is gone, and the streets start at the castle's own gate. `assets/campaign3d/house-castles.js` draws them, `house-castles-art.js` lists the pictures, and `tools/campaign-art/house_kit.py`, `house_castles.py` and `pack_house_castles.py` make them in Blender. A castle that isn't in the list keeps the look it had. `HOUSE_CASTLES.md` has the styles, the rules and the plan for the other 23. (Mark, Dec 28: "I want all castles to be originals and to try and match the style of the house they belong to!!")
+
 ### Docks, a crown that counts what waits for you, and tabs that stay put (v0.136.0)
 
 The crown button carries a count of what waits for a decision: an open war council, a noble without a seat, points to spend, a promotion, a captive, a free research slot. The royal menu lists them at the top, and each line opens the right page (`assets/campaign-ui/royal-actions.js`; it reads the campaign and never changes it). A settlement's tab stays where the player put it: Master Orrin's tips and lessons point at another tab instead of switching to it. ChatGPT's PR 218, and a fix of Claude's.
