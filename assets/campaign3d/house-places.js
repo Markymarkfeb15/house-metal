@@ -20,7 +20,7 @@ const HM_PLACES={
  Kingsrest:{label:[-13,11.5],parts:{armory:[31,51,-6,7],barracks:[4,21,26,38],stables:[10,39,-43,-24],magetower:[-29,-16,1,10],market:[-18,-6,36,44]},roads:['barracks','armory'],keep:[]},
  Windmere:{label:[4,27],parts:{armory:[17,39,4,18],barracks:[-31,-12,12,25],stables:[-39,-17,-10,4],magetower:[12,29,-27,-17],market:[-38,-22,40,51]},roads:['barracks','armory'],keep:[]},
  // House Moon: the full moon stands on the mage's tower, and the forge road crosses the river
- Elderwood:{label:[2,57],parts:{armory:[13,32,62,75],barracks:[-33,-12,38,51],stables:[-36,-18,96,108],magetower:[-36,-25,6,13],market:[-29,-10,57,70]},roads:['barracks','armory'],keep:[]},
+ Elderwood:{label:[2,57],parts:{armory:[13,32,62,75],barracks:[-33,-12,38,51],stables:[-36,-18,96,108],magetower:[-40,-29,6,13],market:[-29,-10,57,70]},roads:['barracks','armory'],keep:[]},
  // House Stone: an old stone gate with the crystal hanging in it
  Stonehold:{label:[17,8],parts:{armory:[-42,-25,-14,-2],barracks:[-27,-3,46,62],stables:[10,32,35,49],magetower:[-52,-34,56,68],market:[-5,14,66,79]},roads:['barracks','stables'],keep:[]},
  // House Ashborne: a hooded figure holds up the crystal for a lantern
@@ -45,5 +45,5 @@ for(let row of Object.values(hmExpandedDistrictPlans.plans)){let q=HM_PLACES[row
 {const older=civicLabelOffset;civicLabelOffset=function(i){let q=!startupOverview&&mapZoom>=4.5&&hmPlace(i);if(!q)return older(i);let b=civicCaptionRect(i,[0,0]),k=hmHouseScale(i);return [q.label[0]*k,hmHouseSite(i).y+q.label[1]*k-b.t]}}
 // Townsfolk who walk behind a hall of a place are not drawn on its roof: they come out on the other side.
 globalThis.document?.addEventListener('DOMContentLoaded',()=>{if(typeof mapFolkDraw!=='function')return;const older=mapFolkDraw;mapFolkDraw=function(g,q){for(let i=0;i<S.p.length;i++){let v=hmPlace(i);if(!v)continue;let o=hmHouseSite(i),k=hmHouseScale(i),x=(q.x-o.x)/k,y=(q.y-o.y)/k,p=S.p[i];
- for(let [r,[l,e,t,b]] of Object.entries(v.parts))if((r==='market'?p.b[2]>0:civicLevel(p,r)>0)&&x>l-1&&x<e+1&&y>t*.6-(r==='magetower'?18:14)&&y<b*.6+.5)return}
+ for(let [r,[l,e,t,b]] of Object.entries(v.parts))if((r==='market'?p.b[2]>0:civicLevel(p,r)>0)&&x>l-1&&x<e+1&&y>t*.6-(r==='magetower'?34:14)&&y<b*.6+.5)return}
  return older(g,q)}});

@@ -419,7 +419,7 @@ class charhold:
 def dirt(P,mat,z=.10):yard(P,z,mat)
 def stall(x,y,a=0,s=1.05,post='timber',floor='cobble',curb='stone',alt='canvas',goods=('red','orange','loaf'),table='plank'):
     with at(x,y,a,s):ground(2.9,2.3,floor,curb);[rod(post,(i*2.4,j*1.5,0),(i*2.4,j*1.5,4.4),.17,6) for i in(-1,1) for j in(-1,1)];awning(4.8,2.8,4.3,1.8,n=9,alt=alt);box(table,(0,-1.1,0),(4.6,1.0,1.5));[ball(goods[q%3],-1.9+.55*q,-1.1,1.75,.28,.28,.28,8) for q in range(8)];barrel(2.4,.8,1.1)
-H.PLAIN.update({'moon':(.86,.84,.74,.6),'moonb':(.60,.59,.56,.8),'turf':(.15,.25,.06,.95),'menhir':(.40,.40,.375,.95),'hull':(.050,.040,.046,.7),'hullb':(.115,.080,.070,.8),'sail':(.16,.06,.09,.95),'ice':(.50,.76,.86,.16),'iced':(.22,.55,.70,.18),'snowy':(.86,.90,.94,.9),'stem':(.075,.135,.045,.75),'stemb':(.13,.21,.07,.8),'thorn':(.46,.25,.13,.6),'leaf':(.12,.33,.07,.8),'rose':(.50,.035,.055,.7),'roseb':(.30,.015,.035,.75),'sunny':(.90,.55,.12,.3),'bluefire':(.2,.7,1,1)})
+H.PLAIN.update({'moon':(.88,.80,.56,.7),'moonb':(.62,.55,.40,.85),'pearl':(.30,.34,.62,.45),'turf':(.15,.25,.06,.95),'menhir':(.40,.40,.375,.95),'hull':(.050,.040,.046,.7),'hullb':(.115,.080,.070,.8),'sail':(.16,.06,.09,.95),'ice':(.50,.76,.86,.16),'iced':(.22,.55,.70,.18),'snowy':(.86,.90,.94,.9),'stem':(.075,.135,.045,.75),'stemb':(.13,.21,.07,.8),'thorn':(.46,.25,.13,.6),'leaf':(.12,.33,.07,.8),'rose':(.50,.035,.055,.7),'roseb':(.30,.015,.035,.75),'sunny':(.90,.55,.12,.3),'bluefire':(.2,.7,1,1)})
 H.METAL['sunny']=.8
 HS.SMOOTH+=['moon','stem','sunny','ice','silver']
 def frame_tube(P,k,R,a):
@@ -534,13 +534,13 @@ class thornwall:
         if n==1:
             smallfence(rect(5.4,4.4),1.3,gap=(0,),gate=1.3,mat='log');thornwall.crushed(-1.0,1.0,3.0,4.0,3.6,3,.55);window(-1.0,-1.03,0,.9,1.7,-PI/2,'ember');hut(3.2,1.8,2.4,2.2,1.6,1.3,rm='thatch')
             with pose((-2.6,-1.6,3.0),roll=48,pitch=-8,yaw=6):gable(0,0,2.6,2.0,0,2.2,0,.2)
-            thornwall.ship((-.7,.8,3.3),12,9,6,.27,None,1);rocks(-2.6,-2.0,1.6,.7,8,.4,3,'stone');rocks(1.6,-1.9,1.2,.6,6,.36,4,'stone');[rook(u,v,z,.7,a) for u,v,z,a in((-3.4,-.4,8.4,.4),(3.0,-3.8,1.9,2),(2.0,1.2,7.4,1))];flag(-4.4,3.0,0,5.4,1.7,1.0);return
+            thornwall.ship((-.7,.8,3.3),12,9,6,.27,None,1);rocks(-2.6,-2.0,1.6,.7,8,.4,3,'stone');rocks(1.6,-1.9,1.2,.6,6,.36,4,'stone');[rook(u,v,z,.7,a) for u,v,z,a in((-3.4,-.4,8.4,.4),(3.0,-3.8,1.9,2),(2.0,1.2,7.4,1))];return
         a,b=pick(n,0,(7.4,4.4),(9.8,5.0));P=[(-a,-b+.8),(-2.8,-b-1.2),(2.8,-b-1.2),(a,-b+.8),(a-1,b),(-a+1,b)];yard(P,.12);wz=pick(n,0,2.0,3.7);ring_wall(P,0,wz,.8,gap=(1,),gate=1.3);y0=-b-1.2
         if n==2:
             [spike(q*1.5,y0,0,4.4,.42) for q in(-1,1)];thornwall.crushed(-3.0,1.0,3.4,4.6,4.8,5,.62);window(-3.0,-1.33,.1,1.0,1.9,-PI/2,'ember');thornwall.crushed(2.4,1.0,3.0,4.2,4.0,6,.62)
             with pose((-3.8,-2.2,4.2),roll=50,pitch=-7,yaw=5):gable(0,0,3.4,2.8,0,3.0,0,.3)
             with pose((3.4,-2.0,3.4),roll=52,pitch=6,yaw=-8):gable(0,0,3.0,2.6,0,2.6,0,.3)
-            hut(6.0,1.6,1.8,2.4,1.5,1.0,PI/2,rm='thatch',door=False);thornwall.ship((-.5,1.0,4.3),10,8,5,.42,None,2);rocks(-4.6,-3.0,1.8,.7,9,.5,3,'stone');rocks(4.4,-3.2,1.8,.7,9,.5,5,'stone');flag(-6.6,3.6,0,8.4,2.0,1.2);[rook(u,v,z,.8,k) for u,v,z,k in((-5.2,-1,11.6,.4),(5.6,-3.4,2.8,2),(1.0,-1,13.4,3))]
+            hut(6.0,1.6,1.8,2.4,1.5,1.0,PI/2,rm='thatch',door=False);thornwall.ship((-.5,1.0,4.3),10,8,5,.42,None,2);rocks(-4.6,-3.0,1.8,.7,9,.5,3,'stone');rocks(4.4,-3.2,1.8,.7,9,.5,5,'stone');[rook(u,v,z,.8,k) for u,v,z,k in((-5.2,-1,11.6,.4),(5.6,-3.4,2.8,2),(1.0,-1,13.4,3))]
         else:
             arch(0,y0-.1,0,1.8,3.2,1.1,3.2,5.0);[spike(q*1.8,y0-.1,5.0,2.6,.36) for q in(-1,1)];[box('stone',(x,y,-.1),(1.6,1.6,4.6)) for x,y in(P[0],P[4],P[5])];[spike(x,y,4.5,2.4,.8,'roof') for x,y in(P[0],P[4],P[5])];jag(P[3][0],P[3][1],1.4,1.4,3.4,1.4,4)
             thornwall.crushed(-5.0,.8,3.6,5.4,6.6,5,.75);thornwall.crushed(0,1.2,3.6,4.6,6.0,7,.75);thornwall.crushed(5.0,.8,3.4,5.0,5.0,6,.75)
@@ -595,7 +595,7 @@ class thornwall:
             zt={3:11.2,4:11.2,5:14.4,6:14.4}.get(n,0)
             if zt:
                 for q in(-1,1):e=3.6;[rod('gold',(u,q*e,zt),(u,q*e,zt+1.2),.12,5) for u in np.arange(-16.6,-11.6 if zt>12 else -8.6,1.6)];rod('gold',(-16.8,q*e,zt+1.2),(-11.8 if zt>12 else -8.8,q*e,zt+1.2),.16,6);lathe('gold',-17.0,q*3.4,[(.3,zt),(.7,zt+.6),(.7,zt+1.8),(.1,zt+2.4)],8);ball('hearth',-17.0,q*3.4,zt+1.2,.72,.72,.62,8)
-                lamp((-17,-5,zt+2),60);flag(-13.4,0,zt,7.4,5.0,2.8)
+                lamp((-17,-5,zt+2),60)
             g=np.random.default_rng(3)
             if n>3:
                 # one mast broken off
@@ -903,13 +903,13 @@ class elderwood:
                 [horse(u,v,a,1.45,c,cl) for u,v,a,c,cl in((-6.6,-3.4,.4,'white',1),(-2.6,-5.6,.1,'cream',0),(2.4,-5.2,PI-.2,'white',1),(6.4,-3.0,-1.0,'bay',0))]
                 P=[(9.9*math.cos(a),-1.2+7.3*math.sin(a)) for a in np.linspace(-PI-.1,.1,13)];[fence(p,q,1.3,'trim') for p,q in zip(P,P[1:])];hay(7.8,-.6,.3,1.3);hay(-7.8,-.8,.2,1.2)
     def magetower():
-        with at(-10.7,-33.3,0,1):
+        with at(-14.7,-34.1,0,1):
             # the full moon itself, plated in silver, carried on a slim white tower; the crystal shines from its window
             with at(-18.8,25.0,T,1.0):
                 lathe('stone',0,0,[(4.8,-.1),(4.4,1.2),(3.4,1.8),(2.9,4.0),(2.5,10),(2.4,15.6),(3.4,17.4),(3.4,18.2)],30);[hoop(0,0,z,r,0,0,'silver',.2,28) for z,r in((4.4,2.95),(9.6,2.6),(15.2,2.5))];crenels(0,0,3.4,18.2,14,.46,.3)
                 [window(r*math.cos(a),r*math.sin(a),z,.85,2.4,a,'crystal') for z,r in((6.0,2.82),(11.4,2.5)) for a in(-2.3,-1.4,-.5)];window(0,-3.9,.1,1.8,3.2,-PI/2,'black');window(0,-4.0,.1,1.3,2.6,-PI/2,'crystal',False);lamp((0,-5.6,2),50,(.25,.6,1))
                 z=25.6;r=5.2;ball('moon',0,0,z,r,r,r,32);g=np.random.default_rng(5)
-                for a,t,q in((-2.35,.42,1.25),(-.55,-.30,1.0),(-2.5,-.35,.8),(-.75,.55,.95),(-1.75,.95,.75),(-2.9,.05,.9),(-1.1,-.62,.7),(-1.9,-.05,.6),(-.15,.25,.8)):
+                for a,t,q in((-2.30,.40,1.45),(-.55,-.25,1.15),(-2.55,-.35,.70),(-.80,.62,.80),(-1.55,1.00,1.05),(-2.9,.0,.6),(-1.05,.18,.55),(-2.0,-.12,.45),(-.10,.30,.9),(-1.55,.42,.42),(-.35,.9,.5)):
                     o=np.array((math.cos(t)*math.cos(a),math.cos(t)*math.sin(a),math.sin(t)));u=np.cross(o,(0,0,1.));u/=np.linalg.norm(u);w=np.cross(o,u);c=np.array((0,0,z))+o*math.sqrt(r*r-q*q)
                     for mt,q0,q1,h0,h1 in(('moonb',0,.86,.04,.06),('moon',.80,1.06,.10,-.02)):
                         V=[tuple(c+(u*math.cos(b)+w*math.sin(b))*q*e+o*(h+math.sqrt(max(0,r*r-(q*e)**2))-math.sqrt(r*r-q*q))) for e,h in((q0+1e-3,h0),(q1,h1)) for b in np.linspace(0,2*PI,19)[:-1]];add(mt,V,[(k,(k+1)%18,18+(k+1)%18,18+k) for k in range(18)]+[(18+k,18+(k+1)%18,(k+1)%18,k) for k in range(18)])
@@ -918,9 +918,8 @@ class elderwood:
                 for k in range(n):
                     b=math.radians(82+216*k/(n-1));wd=.12+2.3*math.sin(PI*k/(n-1))
                     for e,y in((r+.15,-.9),(r+.15+wd,-.5),(r+.15+wd,.5),(r+.15,.9)):V.append((e*math.cos(b),y,Z0+e*math.sin(b)))
-                add('silver',V,[(4*k+j,4*k+(j+1)%4,4*k+4+(j+1)%4,4*k+4+j) for k in range(n-1) for j in range(4)]+[(4*k+4+j,4*k+4+(j+1)%4,4*k+(j+1)%4,4*k+j) for k in range(n-1) for j in range(4)])
+                add('pearl',V,[(4*k+j,4*k+(j+1)%4,4*k+4+(j+1)%4,4*k+4+j) for k in range(n-1) for j in range(4)]+[(4*k+4+j,4*k+4+(j+1)%4,4*k+(j+1)%4,4*k+j) for k in range(n-1) for j in range(4)])
                 box('stone',(0,-r-.3,z-3.0),(4.6,2.4,.6));[rod('silver',(u,-r-1.4,z-2.4),(u,-r-1.4,z-1.0),.10,5) for u in(-2.2,-1.1,0,1.1,2.2)];rod('silver',(-2.2,-r-1.4,z-1.0),(2.2,-r-1.4,z-1.0),.14,6);window(0,-r+.05,z-2.4,2.6,4.2,-PI/2,'black');window(0,-r-.05,z-2.4,2.0,3.5,-PI/2,'crystal',False)
-                for q in(-1,1):window(q*3.0,-r+1.0,z-1.0,.9,2.2,-PI/2+q*.6,'crystal')
                 gem(0,-.2,z+r+1.0,1.9);lathe('silver',0,-.2,[(1.3,z+r-.4),(1.0,z+r+.3),(1.2,z+r+1.0)],16);lamp((0,-3,z+r+3),340,(.25,.6,1));lamp((0,-r-4,z+1),160,(.9,.93,1))
                 lathe('stone',3.7,-1.4,[(1.5,-.1),(1.2,1),(1.15,8.0),(1.5,8.6),(1.5,9.2)],18);cone(3.7,-1.4,1.35,9.2,4.0,18)
     def market():
