@@ -322,6 +322,29 @@ check('memory: zooming in on a lord keeps to its budget', async () => {
     expect(r.gone, 'zoomed out, the lords and the close picture of the land stay in memory'); expect(!problems.length, problems.join(' | ')); return said;
   } finally { painterFirst = ''; await ctx.close() }
 });
+check('memory: zooming in on House Diamond keeps to its budget', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 752 }, sharp: 3, before: async page => { await page.addInitScript(PICTURE_COUNT); painterFirst = PICTURE_COUNT } });
+  try {
+    const r = await page.evaluate(async () => {
+      await hm.newCampaign(DIAMOND); closePanel(); const initialSettled=await hmPaperSettle(60000);
+      const MB = 1048576, chase = () => drySettlementSite(S.armies.find(a => a.owner === 0 && a.commander === 'Chase').loc), lords = () => detailedLordRenderer?.diagnostics() || { modelBytes: 0, preparingBytes: 0, residentKeys: [] };
+      const land = () => [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0);
+      const all = () => { const d = lords(); return { page: Math.round((pictureBytes() + land()) / MB), lords: Math.round((d.modelBytes + d.preparingBytes) / MB) } };
+      const out = { rounds: [], most: 0, held: 0, initialSettled, house:S.playerHouse, count:S.p.length, readyNames:Object.values(S.heroes).filter(h=>!h.officer).map(h=>h.name).sort() }, until = async (t, ms) => { const stop = performance.now() + ms; while (!t() && performance.now() < stop) await hm.wait(100); return t() };
+      for (let round = 0; round < 3; round++) { let top = { page: 0, lords: 0 };
+        for (const z of [3.6, 7, 14, 28, 5]) { const at = chase(); setZoom(z); scrollMapTo(at.x, at.y);
+          for (let k = 0; k < 14; k++) { await hm.wait(150); const now = all(); if (now.page + now.lords > top.page + top.lords) top = { ...now, zoom: z } }
+          if (z === 14) { await until(() => lords().residentKeys.includes('15:Chase') || lords().failedKeys?.length, 60000); await until(() => !lords().active && !hmPaperPainting(), 60000); const d = lords(); out.available = d.available; out.chase = d.residentKeys.includes('15:Chase'); out.most = Math.max(out.most, d.residentKeys.length); out.held = Math.max(out.held, d.pictureBytes ?? -1) } }
+        out.rounds.push(top) }
+      setZoom(1); draw(); await hmPaperSettle(60000);
+      out.gone = await until(() => { const d = lords(); return !d.residentKeys.length && !d.stampCount && !hmPaperView }, HM_MEMORY.lordRest + 9000);
+      const at = chase(); setZoom(9); scrollMapTo(at.x, at.y); out.back = await until(() => lords().residentKeys.includes('15:Chase'), 60000); return out });
+    expect(r.available,'WebGL unavailable: cannot verify Diamond native model memory');
+    const sums = r.rounds.map(q => q.page + q.lords), said = 'MB at the highest moment of each round ' + r.rounds.map(q => q.page + '+' + q.lords + ' at ' + q.zoom).join(', ') + ', ' + r.most + ' lords in full';
+    expect(r.house===15 && r.count===243 && r.readyNames.join() === 'Ava,Charlie,Chase,Martha','Incorrect native Diamond campaign'); expect(r.initialSettled,'Diamond initial detail never settled'); expect(r.chase && r.back, 'Chase did not stand on the map in full'); expect(r.held === 0, 'the lords\' pictures are held a second time: ' + r.held); expect(Math.max(...sums) <= 285, 'zooming in on a lord takes too much memory: ' + said);
+    expect(r.gone, 'zoomed out, the lords and the close picture of the land stay in memory'); expect(!problems.length, problems.join(' | ')); return said;
+  } finally { painterFirst = ''; await ctx.close() }
+});
 check('memory: a castle that changes waits for its picture to open again', async () => {
   const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 } });
   try {
@@ -463,6 +486,19 @@ check('expanded world keeps the canonical fresh campaign',async()=>{
 });
 check('expanded shared-edge geometry topology',async()=>{const {ctx,page,problems}=await openGame();try{const r=await page.evaluate(()=>{let seg=geom.edges.flatMap((e,i)=>e.points.slice(1).map((b,j)=>({id:i+':'+j,a:e.points[j],b,A:hmGeoPoint(e.points[j]),B:hmGeoPoint(b)}))),bins=new Map(),pairs=new Set(),old=[],now=[],cell=30*WORLD_EXPANSION;for(let [i,s] of seg.entries()){for(let x=Math.floor(Math.min(s.a.x,s.b.x)/cell);x<=Math.floor(Math.max(s.a.x,s.b.x)/cell);x++)for(let y=Math.floor(Math.min(s.a.y,s.b.y)/cell);y<=Math.floor(Math.max(s.a.y,s.b.y)/cell);y++){let k=x+','+y,a=bins.get(k)||[];for(let j of a)pairs.add(j+':'+i);a.push(i);bins.set(k,a)}}let cross=(a,b,c,d)=>{let z=segmentCross(a,b,c,d);return z&&(z.t>1e-5&&z.t<1-1e-5||z.s>1e-5&&z.s<1-1e-5)};for(let k of pairs){let [i,j]=k.split(':').map(Number),a=seg[i],b=seg[j];if(cross(a.A,a.B,b.A,b.B))old.push(k);if(cross(a.a,a.b,b.a,b.b))now.push(k)}let orig=new Set(old),fresh=now.filter(k=>!orig.has(k)),area=p=>p.reduce((n,q,i)=>n+q.x*p[(i+1)%p.length].y-q.y*p[(i+1)%p.length].x,0),flipped=geom.polys.map((p,i)=>i).filter(i=>Math.sign(area(geom.polys[i]))!==Math.sign(area(geographicPolys[i]))),points=geom.polys.flat(),bounds=[Math.min(...points.map(p=>p.x)),Math.max(...points.map(p=>p.x)),Math.min(...points.map(p=>p.y)),Math.max(...points.map(p=>p.y))],out=geom.polys.map((p,i)=>i).filter(i=>!pointInPoly(geom.centers[i].x,geom.centers[i].y,geom.polys[i])),specialty=specialtyProvinces().filter(i=>{let q=specialtySite(i);return !pointInPoly(q.x,q.y,geom.polys[i])}),beacons=S.p.map((p,i)=>i).filter(i=>{let q=beaconSite(i);return !pointInPoly(q.x,q.y,geom.polys[i])});return{segments:seg.length,pairs:pairs.size,old:old.length,now:now.length,newCross:fresh.slice(0,20),flipped,bounds,world:[MAPW,MAPH],out,specialty,beacons}});console.log('expanded topology '+JSON.stringify(r));expect(!r.newCross.length&&!r.flipped.length&&!r.out.length&&!r.specialty.length&&!r.beacons.length&&r.bounds[0]>=0&&r.bounds[2]>=0&&r.bounds[1]<=r.world[0]&&r.bounds[3]<=r.world[1]&&!problems.length,'expanded topology failure');return r.segments+' shared edge segments, no new crossings or flipped polygons; all actual centers/specialty/beacon anchors remain on land';}finally{await ctx.close()}});
 // ---------- 3. Every playable house starts correctly ----------
+// The approved 16-house world is deliberately fresh-only. Old campaign keys are untouched.
+check('Diamond: fresh house, two sea exits and separate local saves', async()=>{
+ const legacy='old-world-sentinel-not-a-campaign', {ctx,page,problems}=await openGame({'metal-v1':legacy,'metal-v1-house-0':legacy,'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:430,height:873}});
+ try{
+  await page.locator('#realmMenu').tap();await page.getByRole('button',{name:'Choose house / New game'}).tap();
+  const card=page.locator('#drawerExtra .heroCard').filter({hasText:'House Diamond'});expect(await card.count()===1,'Diamond missing from actual chooser');await card.getByRole('button',{name:'Start campaign',exact:true}).tap();await page.waitForFunction(()=>S.playerHouse===DIAMOND);
+  const r=await page.evaluate(()=>{closePanel();clearInterval(worldTimer);let before=JSON.stringify(S),bad=[],q=(v,m)=>{if(!v)bad.push(m)};q(S.p.length===243&&NEUTRAL===16&&playerCapital()===237&&S.p[237].name==='Diamondhold','new geography or capital wrong');q(S.p.flatMap((p,i)=>p.owner===0?[i]:[]).join()==='235,236,237,238,239','wrong Diamond holdings');q([232,233,234,240,241,242].every(i=>S.p[i].owner===NEUTRAL),'brigand buffer lost');q(Object.values(S.heroes).filter(h=>!h.officer).map(h=>h.name).sort().join()==='Ava,Charlie,Chase,Martha','wrong lord roster');q(S.armies.filter(a=>a.owner===0).every(a=>[235,236,237,238,239].includes(a.loc)),'lord outside homeland');
+    const pairs=[[234,183],[236,241],[238,39],[240,204],[201,204],[201,211]];
+    for(const [i,j] of pairs){q(seaCrossing(i,j)&&seaCrossing(j,i)&&neighbors(i).includes(j)&&neighbors(j).includes(i)&&militaryPort(i)&&militaryPort(j)&&hmDockNeighbors(i).includes(j)&&hmDockNeighbors(j).includes(i),'missing bidirectional port '+i+':'+j);const path=seaLane(i,j),rev=seaLane(j,i);q(JSON.stringify(path)===JSON.stringify(rev.slice().reverse()),'reverse path differs '+i+':'+j);let a=S.p[i],b=S.p[j],a0={...a},b0={...b};try{a.owner=b.owner=0;delete a.dock;delete b.dock;q(hmDockMoveCost(i,j,0)===2,'ordinary cost');a.dock=true;q(hmDockMoveCost(i,j,0)===1&&hmDockMoveCost(j,i,0)===1,'one dock cost');b.dock=true;q(hmDockMoveCost(i,j,0)===.5,'two dock cost');b.owner=1;q(hmDockMoveCost(i,j,0)===2,'hostile cost')}finally{for(let o of [a,b])delete o.dock;Object.assign(a,a0);Object.assign(b,b0)}}
+    q(JSON.stringify(S)===before,'crossing check changed campaign');q(localStorage.getItem('metal-v1')==='old-world-sentinel-not-a-campaign'&&localStorage.getItem('metal-v1-house-0')==='old-world-sentinel-not-a-campaign','previous world save changed');q(save(),'new-world save failed');return {bad,slot:campaignSlot(DIAMOND),names:pairs.map(([i,j])=>S.p[i].name+' ↔ '+S.p[j].name)};
+  });expect(!r.bad.length,r.bad.join('; '));await page.reload({waitUntil:'load'});await page.waitForFunction(()=>S.playerHouse===DIAMOND);expect(await page.evaluate(()=>S.p.length===243&&playerCapital()===237&&Object.values(S.heroes).filter(h=>!h.officer).length===4),'fresh Diamond reload failed');expect(!problems.length,problems.join(' | '));return 'actual phone house chooser, 5 provinces, 4 lords, 6 sea connections, exact dock rules and isolated reloaded save';
+ }finally{await ctx.close()}
+});
 check('new campaign for every playable house', async () => {
   const { ctx, page, problems } = await openGame();
   const res = await page.evaluate(async () => {
@@ -8864,7 +8900,7 @@ check('speed: end season and fresh planning after mutations',async()=>{
   }
   await page.waitForFunction(t=>S.turn===t+1,start,{timeout:90000});
   await page.waitForFunction(()=>document.querySelector('#seasonReport')?.open,null,{timeout:60000});
-  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('metal-v1-house-'+S.playerHouse)).turn===S.turn),'end-season did not persist');
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem(campaignSlot(S.playerHouse))).turn===S.turn),'end-season did not persist');
   await saveShot(page,'speed04-end-season-report.png',problems);
   await page.locator('#seasonReport[open] form button').tap();
   const r=await page.evaluate(()=>{
@@ -9088,7 +9124,7 @@ check('dock network',async()=>{
   await saveShot(page,'dock-build-ready-430.png',problems);await dock.tap();
   expect(await page.evaluate(f=>{let p=S.p[f.i];return S.gold===f.gold-250&&hmDockJob(p)?.left===1&&!hmDockBuilt(p)&&slots(p)===f.slot&&hmConstructionCount(p)===p.jobs.length+1&&moveCost(f.i,f.j,S.armies.find(a=>a.id===f.id))===2},f),'actual dock build order failed');
   expect(await dock.isDisabled(),'duplicate pending dock allowed');
-  expect(await page.evaluate(f=>JSON.parse(localStorage.getItem('metal-v1-house-'+S.playerHouse)).p[f.i].dockJob.left===1,f),'dock project did not persist');
+  expect(await page.evaluate(f=>JSON.parse(localStorage.getItem(campaignSlot(S.playerHouse))).p[f.i].dockJob.left===1,f),'dock project did not persist');
   await saveShot(page,'dock-build-queued-430.png',problems);
   // Capacity shared with the existing construction queue, no artificial eighth building slot.
   const cap=await page.evaluate(f=>{let p=S.p[f.i],jobs=p.jobs.slice(),out;try{while(p.jobs.length<capacity(p)-1)p.jobs.push({i:2,left:1});out=buildingUpgradeInfo(p,1).blockers.some(x=>x.includes('Construction queue full'))}finally{p.jobs=jobs}return out},f);expect(cap,'dock job does not occupy a construction project');

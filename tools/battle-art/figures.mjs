@@ -4,14 +4,14 @@ import fs from 'node:fs';import path from 'node:path';import vm from 'node:vm';
 const STYLE={
  thrust:['11:Garrick','1:Rowan','9:Marcus','6:Alaric','7:Selene','2:Morran','14:Dale Pearce','10:Tavian Stoneward','5:Lucan','4:Rhydan'],
  shoot:['12:Veyra Sable','1:Cedric','3:Sigrid','2:Corvin','10:Alicia','4:Brennan','5:Tavian','8:Astrid','7:Aster'],
- chop:['0:Reuben','13:Mordren Hollow'],crossbow:['13:Ashley Lindsay'],cast:['0:Hannah','11:Nyra'],punch:['14:Glenn Pearce','14:Kai Pearce','14:Ollo Stonejaw','10:Granite']};
+ chop:['15:Martha','0:Reuben','13:Mordren Hollow'],crossbow:['13:Ashley Lindsay'],cast:['0:Hannah','11:Nyra'],punch:['14:Glenn Pearce','14:Kai Pearce','14:Ollo Stonejaw','10:Granite']};
 export const TROOPS={swordsman:'slash',spearman:'thrust',archer:'shoot',cavalry:'own',mage:'cast',axeman:'chop',maceman:'slash'};
 // Troop gear: each type's two pieces, first a, then b (TROOP_GEAR in index.html). A piece held in both hands changes how he fights.
 export const GEAR_STYLE={'swordsman-b':'chop','maceman-a':'chop'};
 // A pike is longer than any other figure's picture.
 const GEAR_ROOM={'spearman-b':7.2};
 const nodes=file=>{let b=fs.readFileSync(file);return (JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12))).nodes||[]).map(n=>n.name||'')};
-export const SPECIAL={metal:'slash',crimson:'own',raven:'shoot',frost:'thrust',thorn:'shoot',sun:'own',dragon:'cast',moon:'cast',wolf:'slash',crown:'slash',stone:'shoot',char:'chop',ashborne:'slash',vein:'crossbow',shade:'punch'};
+export const SPECIAL={diamond:'thrust',metal:'slash',crimson:'own',raven:'shoot',frost:'thrust',thorn:'shoot',sun:'own',dragon:'cast',moon:'cast',wolf:'slash',crown:'slash',stone:'shoot',char:'chop',ashborne:'slash',vein:'crossbow',shade:'punch'};
 export const OUTLAWS={'chief-northern':'chop','chief-woodland':'shoot','chief-coastal':'slash','chief-mountain':'chop','chief-lowland':'slash','brigand-sword':'slash','brigand-spear':'thrust','brigand-bow':'shoot','brigand-rider':'own','brigand-hedgemage':'cast','brigand-axe':'chop','brigand-mace':'slash'};
 // The game's officers fight with these three; the models also carry a bow, a staff and a mace.
 export const OFFICER_WEAPONS={sword:'slash',spear:'thrust',axe:'chop'};
@@ -21,7 +21,7 @@ export const ARMS='assets/battle3d/models/arms';
 export function secondArms(root){let f=path.join(root,ARMS,'arms.json');return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{}}
 export function slug(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,'-')}
 export function figures(root){let box={};vm.runInNewContext(fs.readFileSync(path.join(root,'assets/campaign3d/manifest.js'),'utf8'),box);let out=[];
- for(let [key,a] of Object.entries(box.hmCampaign3dManifest.models)){let style=Object.keys(STYLE).find(s=>STYLE[s].includes(key))||'slash';out.push({id:'lord-'+key.split(':')[0]+'-'+slug(key.split(':')[1]),key,style,file:'assets/campaign3d/'+a.file,height:a.height,scale:a.scaleFactor})}
+ for(let [key,a] of Object.entries(box.hmCampaign3dManifest.models)){let style=key==='15:Ava'?'own':Object.keys(STYLE).find(s=>STYLE[s].includes(key))||'slash';out.push({id:'lord-'+key.split(':')[0]+'-'+slug(key.split(':')[1]),key,style,file:'assets/campaign3d/'+a.file,height:a.height,scale:a.scaleFactor,...(key==='15:Ava'?{room:6}:{})})}
  let have=f=>fs.existsSync(path.join(root,f));
  // A lord who took up his second weapon: the same figure with other things in his hands (HOUSE_ART.md, ticket 17).
  for(let [id,a] of Object.entries(secondArms(root))){let f=out.find(f=>f.id===id),file=ARMS+'/'+id+'.glb';if(f&&have(file)){let {key,...body}=f;out.push({...body,id:id+'-second',style:a.style,arms:file,hide:a.hide||[],haft:a.haft,room:a.room})}}
