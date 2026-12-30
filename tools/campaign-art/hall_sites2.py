@@ -356,7 +356,7 @@ class crowfield:
                 if LV>4 and i%3==1 and math.hypot(x*q,y*q)>17:
                     for s in(-1,1):
                         d=(cells[min(i+1,len(cells)-1)][0]-cells[i-1][0],cells[min(i+1,len(cells)-1)][1]-cells[i-1][1]);h=math.hypot(*d);u,v=x*q-s*d[1]/h*q*.68,y*q+s*d[0]/h*q*.68;lathe('marble' if s>0 else 'slate',u,v,[(.75,0),(.7,.4),(.38,.9),(.30,1.7),(.55,1.9),(.2,2.0)],14);ball('hearth',u,v,2.5,.55,.55,.55,12);lamp((u,v-.8,3),26)
-    def road_barracks():crowfield.path([(0,-2),(0,-3),(0,-4),(0,-5),(0,-6),(1,-6),(1,-7),(2,-7),(2,-8),(2,-9),(3,-9),(3,-10)])
+    def road_barracks():crowfield.path([(0,-2),(0,-3),(0,-4),(0,-5),(0,-6),(1,-6),(1,-7),(2,-7),(2,-8),(2,-9),(3,-9),(3,-10)]+([(3,-11)] if LV<6 else []))
     def road_armory():crowfield.path([(3,-1),(4,-1),(5,-1),(6,-1)])
 class charhold:
     # Charhold, House Char: a small volcano has come up beside the wall. The forge is in it, and its fire runs to every building.
@@ -563,10 +563,12 @@ class thornwall:
         lay(P,1.05,lambda x,y,a,j:box('plank' if j%3 else 'hullb',(x,y,.1),(.92,4.5+.35*(j%2),.30),a+.03*(j%3-1)))
     def castle():
         # the great black ship broke in two on this castle. The halves never let go: the stern leans on it from the left and the bow from the right, and the walls between them are pinched like a waist
-        n=LV;w=(3.4,7.4,9.8,14*.86,14*.94,14.0)[n-1];k=(.30,.44,.56,.68,.74,.785)[n-1];q=.78;top=(5,5,8,17,20,22)[n-1]
+        n=LV;w=(3.4,7.4,9.8,14*.86,14*.94,14.0)[n-1];k=(.30,.44,.56,.68,.72,.745)[n-1];q=.78;top=(5,5,8,17,20,22)[n-1]
         with own():
             with squeeze(q,.95,(2.5,3,4,6,7,7)[n-1],top):
-                if n<4:house_small.thornwall(n)
+                if n<4:
+                    # the game flies its own flag here, from the tallest roof
+                    f=house_small.flag;house_small.flag=lambda *q,**p:None;house_small.thornwall(n);house_small.flag=f
                 else:
                     house_castles.L=n-3
                     with at(0,0,0,(.86,.94,1)[n-4]):house_castles.thornwall()
@@ -807,7 +809,7 @@ class kingsrest:
         for p,a in even([np.append(q[:2],0) for q in spl(P,8)],.8):u=(g.random()-.5)*3.6;disc('rose' if g.random()>.5 else 'roseb',p[0]-u*math.sin(a),p[1]+u*math.cos(a),.36,.26,.04,6)
     def road_armory():
         # the briar goes in and out of the ground like a stitch, from the castle wall to the ball it wound
-        clear();P=spl([(10.0,-6.0,-3.0),(13.4,-8.4,1.6),(16.4,-10.4,3.0),(19.0,-11.6,1.0),(20.6,-12.0,-3.0),(22.6,-11.8,-1.0),(25.4,-11.0,1.8),(30.0,-9.0,2.6)],7);kingsrest.briar(P,[1.2-.4*k/(len(P)-1) for k in range(len(P))],3)
+        clear();P=spl([(10.0,-6.0,-3.0),(13.4,-8.4,1.6),(16.4,-10.4,3.0),(19.0,-11.6,1.0),(20.6,-12.0,-3.0),(22.6,-11.8,-1.0),(25.4,-11.0,1.8),(30.0,-9.0,2.6)],7);f=lvl(.34,.48,.62,.78,.9,1);P=[(p[0],p[1],p[2]*f) for p in P];kingsrest.briar(P,[(1.2-.4*k/(len(P)-1))*f for k in range(len(P))],3,leaf=f)
 class windmere:
     # Windmere, House Sun: the castle stands in the middle of a sundial. Every building is on its ring.
     def look():style((1.24,1.02,.70),(1.10,.80,.44),(1.12,.92,.64))

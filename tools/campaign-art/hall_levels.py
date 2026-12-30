@@ -431,17 +431,17 @@ class ashenhold:
 CUT={4:(.76,.85),5:(.88,.93)}  # tall showpieces, long halls
 class to:
     # below level 4 a street goes on to the door of the small building, which stands in the middle of the great one's ground
-    def __init__(s,D,R):s.c=np.array(mid(D,R));s.f=Z.street,Z.lay
+    def __init__(s,D,R,stop=3.4):s.stop=stop;s.c=np.array(mid(D,R));s.f=Z.street,Z.lay
     def __enter__(s):
         def more(P):
-            P=[tuple(p[:2]) for p in P];e=np.array(P[-1],float);d=s.c-e;L=np.linalg.norm(d);return P+[tuple(e+d*(1-min(1,3.4/L)))] if L>5 else P
+            P=[tuple(p[:2]) for p in P];e=np.array(P[-1],float);d=s.c-e;L=np.linalg.norm(d);return P+[tuple(e+d*(1-min(1,s.stop/L)))] if L>s.stop+1.6 else P
         a,b=s.f;Z.street=lambda P,*q,**k:a(more(P),*q,**k);Z.lay=lambda P,*q,**k:b(more(P),*q,**k)
     def __exit__(s,*e):Z.street,Z.lay=s.f
 def draw(D,R,n):
     g=getattr(Z,D)
     if D=='windmere':return sundial(R,n)
-    if R.startswith('road') and n<4 and D not in('crowfield','stormhaven'):
-        with to(D,R[5:]):getattr(g,R)()
+    if R.startswith('road') and n<5 and D!='crowfield' and(D,R)!=('stormhaven','road_armory'):
+        with to(D,R[5:],3.4 if n<4 else 9):getattr(g,R)()
         return
     if R.startswith('road') or R=='market':getattr(g,R)();return
     if n<4:getattr(globals()[D],R)(n)
