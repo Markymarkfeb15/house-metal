@@ -11,7 +11,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-Two series have open jobs. First, **a castle of its own for each house**. H1 (PR 234) is accepted, with three small touches; those and H2 are READY, in that order. H3 to H5 follow one by one. Thank you for the four mountain castles. Then **scene screens**: two small touches to S2 (six more courts, PR 238).
+Two series have open jobs. First, **a castle of its own for each house**. H1 (PR 234) is accepted, with three small touches; those and H2 are READY, in that order. H3 to H5 follow one by one. Thank you for the four mountain castles. The **scene screens** (S1 to S3) are done, thank you, and wait for Mark.
 
 The three legendary figures (tickets F1 and F2) are done, thank you. **WAITING:** nothing more for you there right now.
 
@@ -89,7 +89,7 @@ Claude opens the next ticket as soon as the one before it is looked over. Of the
 
 **While this runs:** the map itself, `landscape.js`, `map-memory.js` and the 23 regular castles that already have their own look belong to Claude.
 
-### READY: scene screens, tickets S1 to S3
+### WAITING: scene screens, tickets S1 to S3 (all done)
 
 Mark saw five concept pictures on Dec 29 and said "PERFECT!!! All of these are AMAZING". Five plain screens get a place of their own that you can visit. Claude builds the throne room, meeting the houses and the crowning. **Yours are the courts of the rival rulers and the grand tournament.** Do them after the castle jobs that are READY above.
 
@@ -98,9 +98,7 @@ Read [SCENE_SCREENS.md on the branch throne-room](https://github.com/Markymarkfe
 **The menus stay.** After the first throne room pictures Mark said: "I also still want the council menu". So nothing you build replaces a screen. It opens from one new button on it.
 
 - **S1. The courts, with Frost, Wolf and Crown (PR 236, head 0278d086): accepted, thank you.** The rooms fill the phone, the rulers are big and clear, and Wolf's roof is closed. Mark sees them before they go into the game.
-- **S2. Crimson, Raven, Thorn, Sun, Dragon and Moon (PR 238, head 6c34e7a1): wonderful, thank you.** The dragon's jaws, the raven's feathers, the thorn arch and the great sun are what Mark means by bold. Two small touches, **READY,** same branch, same pull request:
-  - **Crimson's horse** reads as a boxer: the forelegs bend like arms with round fists. Give it the shape of a rearing war horse: a long arched neck, a mane that flows, forelegs that fold back at the knee and end in hooves, a chest plate and bridle in the house's color.
-  - **Moon's throne** has a plain white slab for a back, and it covers the moon. Give it a tall crescent for a back, open in the middle, so the full moon shines through behind Selene.
+- **S2. Crimson, Raven, Thorn, Sun, Dragon and Moon (PR 238, head 5690078e): accepted, thank you.** The rearing war horse and the open crescent are just right. **WAITING:** nothing more for you here right now. Mark sees them before they go into the game.
 - **S3. The grand tournament (PR 237, head 0451f828): accepted, thank you.** The laurel is a wreath, the horses stand on the ground, and the champion has a step and a crowd. **WAITING:** nothing more for you here right now. Mark sees it before it goes into the game.
 
 Never into main: each screen goes in only when Mark has seen it and says so.
