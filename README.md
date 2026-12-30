@@ -61,6 +61,10 @@ Since the campaign world grew, names and armies were blurry between about 280% a
 
 "Claim to the crown" in the royal menu opens the standings: who leads, the player's own house with what it still needs, and all fifteen houses ranked by the provinces they hold, with ties, claims and crownings. It shows the real rules (`crownStatus`, `crownNeed`) and changes nothing (`assets/campaign-ui/crown-standings.js`). ChatGPT's PR 220, laid out again by Claude.
 
+### Lighter lords (v0.147.2)
+
+Zooming in on Jeff closed the page on an iPhone. The lords near him came in as full 3D models of up to 26 MB each, every picture was held twice, and none was let go. Their pictures are now taken in at the size they can show, held once, and given back when nobody has seen the lord for nine seconds; new lords wait until the land around them is painted. They look the same. The check "memory: zooming in on a lord keeps to its budget" measures it.
+
 ### Braxton's shield (v0.147.1)
 
 Mark, Dec 29: "Merge the shield fix". In battle Braxton's shield hung in the air beside the left hand. The battle rig took the shield's two arm loops for part of the board and kept the whole thing clear of the arm; now loops count as straps and the board comes close (`shieldFrame` in `tools/battle-art/moves.js`). Only Braxton's battle pictures changed.
