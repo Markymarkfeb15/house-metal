@@ -40,7 +40,11 @@ for(let row of Object.values(hmExpandedDistrictPlans.plans)){let q=HM_PLACES[row
   halls=[...CIVIC_ROLES,'market'].filter(lv).sort((a,b)=>q.parts[a][3]-q.parts[b][3]),all=s=>Object.entries(s||{}).forEach(([part,r])=>put(part,lv(r)));
  g.imageSmoothingQuality='high';q.roads.slice().sort((a,b)=>lv(a)-lv(b)).forEach(r=>put('road_'+r,lv(r)));all(q.ground);halls.filter(r=>q.parts[r][3]<4).forEach(r=>put(r,lv(r)));
  try{for(let n=3;n<7;n++)p.b[n]=0;older(g,p,i,detail,art)}finally{for(let n=3;n<7;n++)p.b[n]=kept[n]}
- all(q.front);halls.filter(r=>q.parts[r][3]>=4).forEach(r=>put(r,lv(r)));return true}}
+ all(q.front);halls.filter(r=>q.parts[r][3]>=4).forEach(r=>put(r,lv(r)));
+ if(globalThis.hmCaptureCampusProof?.[i])globalThis.hmCaptureCampusProof[i].roles=halls.filter(r=>r!=='market');
+ return true}}
+// A tap may land high on a tower: what counts is the picture, at the size it has at this zoom, not the ground it takes.
+{const older=civicCampusTapped,all=Object.entries(hmExpandedDistrictPlans.plans).filter(([,row])=>HM_PLACES[row.name]);civicCampusTapped=function(x,y){let kept=[];for(let [i,row] of all){let o=hmHouseSite(+i),k=hmHouseScale(+i),q=HM_PLACES[row.name].parts;for(let r of Object.values(row.roles)){let [l,e,t,b]=q[r.role];kept.push([r.parts[0],r.parts[0].visual]);r.parts[0].visual={l:o.x+l*k,r:o.x+e*k,t:o.y+(t*.6-44)*k,b:o.y+b*.6*k}}}try{return older(x,y)}finally{for(let [part,v] of kept)part.visual=v}}}
 {const older=hmHallMarket;hmHallMarket=function(i,site,z){return hmPlace(i)&&mapZoom>=3.2?true:older(i,site,z)}}
 {const older=civicLabelOffset;civicLabelOffset=function(i){let q=!startupOverview&&mapZoom>=4.5&&hmPlace(i);if(!q)return older(i);let b=civicCaptionRect(i,[0,0]),k=hmHouseScale(i);return [q.label[0]*k,hmHouseSite(i).y+q.label[1]*k-b.t]}}
 // Townsfolk who walk behind a hall of a place are not drawn on its roof: they come out on the other side.
