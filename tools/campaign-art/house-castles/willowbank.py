@@ -71,22 +71,60 @@ def inward(x,y,w,d,z,rh):
     # dark gable edge beneath the colored roof
     u=np.array([math.cos(a),math.sin(a)]);v=np.array([-u[1],u[0]])
     for ss in(-1,1):twig('black',(*tuple(c+v*ss*d/2),z),(*tuple(c),z+rh),.15+.03*rh)
+def regular_cottage(x,y,w,d,h,rh,rot=0,rm='roof'):
+    from house_small import hut
+    hut(x,y,w,d,h,rh,rot,mat='stone',rm=rm,over=.3)
+def raw_beam_rings(x,y,z,r,n=2):
+    for k in range(n):
+        rr=r*(.82+k*.10);zz=z+k*.32;C=22
+        for j in range(C):
+            a=2*PI*j/C;b=a+2*PI/C;twig('timber',(x+rr*math.cos(a),y+rr*math.sin(a),zz),(x+rr*math.cos(b),y+rr*math.sin(b),zz+.07),.19)
+    for a in np.linspace(0,2*PI,12,endpoint=False):twig('beam',(x,y,z-.1),(x+r*.94*math.cos(a),y+r*.94*math.sin(a),z+.25),.16)
+def raw_nest(x,y,z,r,h):
+    lathe('beam',x,y,[(r*.40,z),(r*.58,z+h*.32),(r*.82,z+h*.63),(r*.93,z+h*.84),(r*.76,z+h*.86),(r*.67,z+h*.54),(r*.42,z+h*.18)],36,False)
+    yard(poly(24,r*.45,r*.45,x,y),z+h*.16,'black')
+    for k in range(4):
+        rr=r*(.49+k*.13);zz=z+h*(.21+k*.18)
+        for j in range(26):
+            a=2*PI*(j+.5*(k%2))/26;b=a+.33;twig('log' if j%4==0 else 'timber',(x+rr*math.cos(a),y+rr*math.sin(a),zz),(x+(rr+.10*r)*math.cos(b),y+(rr+.10*r)*math.sin(b),zz+h*.14*math.sin(j*1.9+k)),.16)
+    for j in range(23):
+        a=2*PI*j/23;twig('beam',(x+r*.55*math.cos(a),y+r*.55*math.sin(a),z),(x+r*.94*math.cos(a+.18),y+r*.94*math.sin(a+.18),z+h*(.84+.15*math.cos(j*2.2))),.18)
+def square_plain_tower(x,y,w,z,rh=0):
+    box('stone',(x,y,.04),(w,w,z))
+    for zz in np.arange(1.7,z-1.6,2.8):window(x,y-w/2-.023,zz,.43,1.55,-PI/2);window(x+w/2,y,zz,.37,1.35,0)
+    box('trim',(x,y,z-.23),(w+.21,w+.21,.24))
+    if rh:gable(x,y,w,w,z,rh,0,.28,mat='roof',end='black')
+def branches(x,y,n=9):
+    for i in range(n):
+        a=(i*.7)%PI;u=(i%3-1)*.55;v=(i//3-1)*.50;twig('log',(x+u-1.15*math.cos(a),y+v-1.15*math.sin(a),.20+i*.07),(x+u+1.15*math.cos(a),y+v+1.15*math.sin(a),.22+i*.07),.12)
 def small(level):
     from house_small import fence,hut,hay
-    pigment();n=level;a,b=((5.6,4),(7.4,5.5),(9.5,6.8))[n-1];P=poly(12,a,b)
-    yard(P,.06,'grass')
+    pigment();n=level
     if n==1:
-        fence(P,1.1,gap=(0,),gate=1.1)
-        inward(-2.5,1.2,4.5,2.5,2.55,3.0)
-        hut(2.9,1.9,2.6,2.1,1.8,1.0,rm='thatch')
-        rookery(1.45,-1.35,2.05,3.35,1.30,3,True);perch(-3.5,-2.5,1);hay(3.4,-2.2,.65);return
-    ring_wall(P,0,1.9 if n==2 else 3.1,.65,gap=(0,),gate=1.35 if n==2 else 1.8)
-    loc=[(-4.4,1.6),(4.5,1.6)] if n==2 else [(-5.8,1.7),(5.8,1.7),(0,4.8)]
-    for x,y in loc:inward(x,y,4.4 if n==2 else 4.8,2.7 if n==2 else 3.0,3.3 if n==2 else 4.4,3.8 if n==2 else 4.6)
-    rookery(0,-.25,4.7 if n==2 else 8.6,4.75 if n==2 else 6.0,2.5 if n==2 else 3.1,n+2);perch(-3.2,-3,2);perch(3.2,-3,2)
-    if n==3:arch(0,-6.65,0,2.0,2.95,1.0,3.4,4.3,glow=True)
-    else:box('beam',(0,-5.35,2.0),(3.1,.34,.35));banner(0,-5.57,2.05,1.2,1.25)
+        a,b=5.6,4.1;P=rect(a,b);yard(P,.05,'grass');fence(P,.98,gap=(0,),gate=1.1);regular_cottage(-1.9,1.4,4.65,3.3,2.7,3.1);hut(3.4,1.75,2.55,2.3,1.4,1.15,rm='thatch')
+        box('log',(2.4,-2.35,.1),(.18,.18,1.85));box('beam',(2.4,-2.35,1.45),(1.26,.16,.16));box('cloth',(2.4,-2.35,.8),(.52,.26,.68));ball('thatch',2.4,-2.35,1.9,.22,.22,.24,n=10);rook(2.99,-2.35,1.63,.36,PI/2);branches(-3.2,-2.2,4);return
+    if n==2:
+        a,b=7.45,5.6;P=rect(a,b);yard(P,.05,'grass');palisade(P,0,1.8,gap=(0,),gate=1.45)
+        regular_cottage(-4.05,.85,6.15,3.9,3.15,4.15,PI/2);regular_cottage(3.85,1.7,5.5,3.1,2.5,3.25,PI/2);branches(-2.6,-3.7,4);hay(4.9,-3.5,.62);return
+    a,b=9.5,6.9;P=poly(14,a,b);yard(P,.05,'grass');ring_wall(P,0,2.9,.72,gap=(0,),gate=1.7);square_plain_tower(0,2.4,4.75,10.1,4.2)
+    for x in(-1.75,1.55):rook(x,2.4,14.45,.45,PI/2)
+    for side in(-1,1):regular_cottage(side*5.8,1.65,4.5,2.9,3.0,3.15,PI/2)
+    branches(4.4,-3.1,8);arch(0,-6.7,0,1.95,2.85,1.0,3.3,4.2,glow=False)
+def construction(n):
+    pigment();P=poly(14,12.9,8.5,0,.15);yard(P,.06,'grass');ring_wall(P,0,3.7 if n==4 else 5.0,.9,gap=(0,),gate=2);raven_gate(-7.6,.64 if n==4 else .72)
+    if n==4:
+        z=15.2;w=5.7;square_plain_tower(0,.65,w,z);raw_beam_rings(0,.65,z+.12,3.38,2)
+        box('log',(-2.,.65,z),(.34,.34,4.));twig('beam',(-2.,.65,z+3.8),(-5.75,.65,z+3.8),.18);twig('beam',(-2.,.65,z+1.25),(-5.75,.65,z+3.8),.14);twig('black',(-5.75,.65,z+3.8),(-5.75,.65,z-.8),.055)
+        for x,y in[(-8.4,1.9),(8.4,2.1),(-4.3,5.3),(4.5,5.3)]:inward(x,y,4.6,2.8,4.4,3.8)
+        branches(4.2,-3.3,10);tent(-7.1,-4.4,.77,2.6)
+    else:
+        z=18.9;w=6.3;square_plain_tower(0,.65,w,z);raw_nest(0,.65,z+.20,4.7,2.9)
+        for i,a in enumerate([.14,1.04,2.02,3.06,3.76,5.70]):inward(8.85*math.cos(a),6.*math.sin(a),5.0,3.1,6.2+(i%3)*.3,4.8+(i%2)*.3)
+        branches(4.25,-3.65,5)
+        for x in(-5,5):perch(x,-4.3,2)
+
 def castle(size):
+    if size<3:return construction(size+3)
     pigment();s=size;lv=lambda *v:v[s-1]
     P=poly(14,12.9,8.5,0,.15);yard(P,.1);ring_wall(P,0,lv(3.7,5.0,6.2),.9,gap=(0,),gate=2.0,ban=(0,7,12))
     raven_gate(-7.6,lv(.64,.72,.80));perch(-5.0,-4.2,3);perch(5.0,-4.2,3)
