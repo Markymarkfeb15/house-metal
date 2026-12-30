@@ -8,15 +8,26 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 import { BudgetCache } from './cache-policy.mjs';
 // GPU estimates, not browser RSS; at most one additional in-flight decode.
-const LIMITS=Object.freeze({models:6,modelBytes:128*1024*1024,stamps:48,stampBytes:8*1024*1024});
+// An iPhone closed the page while these held 130 MB (v0.147.1, zooming in on Jeff). A lord is lit at 384 pixels at most, so his
+// textures are taken in at half that size over: 512. Pictures larger than that only cost memory.
+const LIMITS=Object.freeze({models:6,modelBytes:48*1024*1024,stamps:48,stampBytes:8*1024*1024,texture:512});
 const manifest=globalThis.hmCampaign3dManifest?.models||{};
 const footData=globalThis.hmCampaign3dManifest?.foot||{};
 let renderer,scene,camera,sun,ambient,fill,floor,loader,failed=false,enabled=true,epoch=0;
 let frame=new Map(),visible=new Map(),blocked=new Set(),active=null,signature='',warming=false,preparing=null;
 const permanentlyFailed=new Set();
 const stamps=new BudgetCache(LIMITS.stamps,LIMITS.stampBytes,stamp=>{
-  stamp.cv.width=stamp.cv.height=0;stats.stampEvictions++;
+  keepSpare(stamp.cv);stats.stampEvictions++;
 });
+// A lord who breathes wears out a stamp every few frames: the next one is drawn on the canvas of the last.
+const spares=[];
+function keepSpare(cv){if(spares.length<4)spares.push(cv);else cv.width=cv.height=0;}
+function stampCanvas(size){
+  const k=spares.findIndex(cv=>cv.width===size),cv=k<0?document.createElement('canvas'):spares.splice(k,1)[0];
+  if(k<0)cv.width=cv.height=size;else cv.getContext('2d').clearRect(0,0,size,size);
+  return cv;
+}
+function dropSpares(){for(const cv of spares)cv.width=cv.height=0;spares.length=0;}
 const models=new BudgetCache(LIMITS.models,LIMITS.modelBytes,(record,key)=>{
   stamps.deleteWhere(stampKey=>stampKey.startsWith(key+'|'));
   disposeRecord(record);stats.evictions++;
@@ -80,19 +91,48 @@ function estimatedBytes(resources){
   }
   return Math.ceil(n);
 }
+function letGo(im){
+  if(typeof im?.close==='function')im.close();
+  else if(im?.removeAttribute)im.removeAttribute('src');
+}
+// Once a texture is on the GPU its decoded picture is of no more use: a lost context is never restored here. Three only asks
+// for the size from then on. Without this every lord is held twice.
+function releasePictures(r){
+  for(const t of r.resources.textures){
+    const im=t.source?.data;
+    if(im?.width&&im.height)t.source.data={width:im.width,height:im.height};
+  }
+  for(const im of r.resources.images)letGo(im);
+  r.resources.images.clear();
+}
+// Takes in the pictures of a model one after another, so that only one is ever open at its full size, and hands on small ones.
+class LordPictureLoader extends THREE.Loader{
+  constructor(){super();this.isImageBitmapLoader=true;}
+  load(url,onLoad,onProgress,onError){
+    pictureQueue=pictureQueue.then(()=>this.open(url)).then(onLoad,onError);
+  }
+  async open(url){
+    const blob=await (await fetch(url)).blob(),as={premultiplyAlpha:'none',colorSpaceConversion:'none'};
+    const full=await createImageBitmap(blob,as),k=LIMITS.texture/Math.max(full.width,full.height);
+    if(k>=1)return full;
+    try{return await createImageBitmap(full,{...as,resizeWidth:Math.round(full.width*k),resizeHeight:Math.round(full.height*k),resizeQuality:'high'});}
+    finally{full.close();}
+  }
+}
+let pictureQueue=Promise.resolve();
 function disposeRoot(root,r=collectResources(root)){
   root.removeFromParent();
   for(const s of r.skeletons)s.dispose();
   for(const g of r.geometries)g.dispose();
   for(const m of r.materials)m.dispose();
   for(const t of r.textures)t.dispose();
-  for(const im of r.images)if(typeof im.close==='function')im.close();
+  for(const im of r.images)letGo(im);
 }
 function disposeRecord(r){
   r.mixer.stopAllAction();r.mixer.uncacheRoot(r.root);
   r.group.removeFromParent();disposeRoot(r.root,r.resources);
 }
-function clearResidents(){models.clear();stamps.clear();}
+function clearResidents(){models.clear();stamps.clear();dropSpares();}
 function failure(key){permanentlyFailed.add(key);stats.failed.add(key);models.delete(key);}
 
 async function init() {
@@ -133,7 +173,9 @@ async function init() {
     // The exact same Meshopt decoder, but decompression is off the page when
     // workers are supported. Browsers that disallow blob workers keep the decoder.
     try{MeshoptDecoder.useWorkers(1);}catch{}
-    loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);});
+    loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    // Only where the loader itself would use ImageBitmap; an old Safari keeps its own way.
+    loader.register(parser=>{if(parser.textureLoader?.isImageBitmapLoader)parser.textureLoader=new LordPictureLoader();return {name:'HM_lord_pictures'};});});
     return true;
   }catch{failed=true;return false;}
 }
@@ -260,7 +302,7 @@ function drawStamp(r,{resolution,mode,motionFrame,heading,moving}){
   finally{r.group.visible=false;r.group.removeFromParent();}
 }
 function copyStamp(resolution){
-  const cv=document.createElement('canvas');cv.width=cv.height=resolution;
+  const cv=stampCanvas(resolution);
   cv.getContext('2d').drawImage(renderer.domElement,0,0);
   origin.set(0,0,0).project(camera);
   const size=4.4*32,x=(origin.x*.5+.5)*size,y=(.5-origin.y*.5)*size;
@@ -286,6 +328,7 @@ async function prepare(r,token){
     if(!valid(token,r.key))return null;
     await step('texture',()=>renderer.initTexture(texture));
   }
+  releasePictures(r);
   if(!valid(token,r.key))return null;
   await step('compile',()=>{stats.compileCount++;return compileRecord(r);});
   if(!valid(token,r.key))return null;
@@ -318,8 +361,12 @@ async function prepare(r,token){
 // A synchronous map pass submits the actually visible marker identities.
 // Pans replace the queue; obsolete in-flight results are disposed, not retained.
 export function beginFrame(){frame=new Map();}
-export function endFrame(){
-  visible=frame;const next=[...visible.keys()].join('|');
+// hold: the map is still being painted, which needs room of its own. New lords wait for it, though never longer than a few seconds.
+let heldSince=0;
+export function endFrame(hold=false){
+  if(!hold)heldSince=0;else if(!heldSince)heldSince=performance.now();
+  visible=frame;const now=performance.now();for(const key of visible.keys())seen.set(key,now);
+  const next=[...visible.keys()].join('|');
   if(next!==signature){blocked=new Set();signature=next;}
   pump();
 }
@@ -330,8 +377,17 @@ export function setEnabled(value){
     clearResidents();
   }
 }
+// Lords nobody has seen for a while are let go; coming back to one loads him again behind his small picture. In a battle, or on
+// the way to one, all of them go at once.
+const seen=new Map();
+export function rest(ms,all=false){
+  if(all){visible=new Map();signature='';}
+  const now=performance.now();
+  for(const key of [...models.keys()])if(!visible.has(key)&&now-(seen.get(key)||0)>=ms){models.delete(key);seen.delete(key);}
+  if(!models.size&&!active){dropSpares();if(renderer&&!failed&&renderer.domElement.width>16)renderer.setSize(16,16,false);}
+}
 function pump(){
-  if(active||failed||!enabled)return;
+  if(active||failed||!enabled||heldSince&&performance.now()-heldSince<6000)return;
   const next=[...visible].find(([key])=>!models.has(key)&&!permanentlyFailed.has(key)&&!blocked.has(key));
   if(!next)return;
   const [key,{name,asset,onReady}]=next,token=epoch;active=key;
@@ -392,6 +448,7 @@ export function diagnostics(){
     loadedKeys:[...stats.loaded],failedKeys:[...stats.failed],lastGround:{...stats.lastGround},lastGroundByKey:{...stats.lastGroundByKey},lastMarkerScaleByKey:{...stats.lastMarkerScaleByKey},
     available:!!renderer&&!failed,modelLoads:stats.modelLoads,evictions:stats.evictions,stampEvictions:stats.stampEvictions,staleDrops:stats.staleDrops,
     residentKeys:[...models.keys()],modelBytes:models.bytes,stampCount:stamps.size,stampBytes:stamps.bytes,
+    pictureBytes:[...models.items.values()].reduce((n,e)=>n+[...e.value.resources.images].reduce((m,im)=>m+(im.width||0)*(im.height||0)*4,0),0),
     peakModels:stats.peakModels,peakModelBytes:stats.peakModelBytes,peakStampBytes:stats.peakStampBytes,
     visibleKeys:[...visible.keys()],queued:[...visible.keys()].filter(key=>key!==active&&!blocked.has(key)&&!permanentlyFailed.has(key)&&!models.has(key)),
     active,preparingBytes:preparing?.bytes||0,preparingKey:preparing?.key||null,blocked:[...blocked],limits:{...LIMITS},initializations:stats.initializations,environmentBuilds:stats.environmentBuilds,metadataHits:stats.metadataHits,geometryVisits:stats.geometryVisits,compileCount:stats.compileCount,warmStamps:stats.warmStamps,stageMax:{...stats.stageMax},stageCalls:{...stats.stageCalls}};
