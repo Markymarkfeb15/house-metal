@@ -3,7 +3,7 @@ from house_kit import *
 import house_kit as H
 NAME='Oldmill'
 GATE=(0,9.0)
-GATES=((0,4.3),(0,5.7),(0,7.0))
+GATES=((0,3.45),(0,5.7),(0,5.95))
 def pigment():H.STYLE.update(stone=(.98,.94,.78),trim=(.80,.74,.56),floor=(.80,.74,.56))
 def beam_between(mat,a,b,width,depth=None):
     a=np.array(a,float);b=np.array(b,float);u=b-a;u/=np.linalg.norm(u);v=np.cross(u,(0,1,0))
@@ -62,22 +62,112 @@ def sluice(x,y,z,w):
     box('beam',(x,y,z+.65),(.15,w*.68,.15));ball('iron',x,y,z+.65,.23)
 def sack(x,y,z=.15,s=.5):
     ball('bone',x,y,z+s*.54,s*.60,s*.48,s*.75,n=10);box('timber',(x,y,z+s*1.20),(.22*s,.22*s,.16*s))
+def natural_stream(a,y):
+    # Crooked natural stream and five flat stepping stones. No mason's race.
+    xs=np.linspace(-a,a,12);ends=[(x,y+.33*math.sin(x*1.2)) for x in xs]
+    V=[(x,yy+q,.11) for x,yy in ends for q in(-.55,.55)]
+    add('moat',V,[(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(xs)-1)])
+    for i in range(4):
+        ball('stone',.85,y-.63+i*.41,.17,.38,.28,.16,n=8)
+def plank_channel(a,y,width):
+    yard(rect(a,width/2,0,y),.12,'moat')
+    for s in(-1,1):
+        box('plank',(0,y+s*(width/2+.20),-.05),(2*a,.38,.60))
+        for x in np.arange(-a+.3,a,.9):box('beam',(x,y+s*width*.58,.0),(.16,.16,.71))
+def granary(x,y,z,w,d,h):
+    for u in(-.37,.37):
+        for v in(-.38,.38):
+            box('log',(x+w*u,y+d*v,.05),(.30,.3,z))
+    box('beam',(x,y,z-.12),(w+.25,d+.25,.26))
+    longhouse(x,y,w,d,z,z+h,h*.82,mat='timber',horns=False,wins=2)
+    stairs([(x,y-d*.77,.12),(x,y-d*.46,z)],.78)
+def open_millhall(x,y,w,d,z,h,rh):
+    # Stone piers, planked raised floor and full open timber roof trusses.
+    for u in(-.42,-.14,.14,.42):
+        for v in(-.37,.37):
+            xx=x+u*w;yy=y+v*d;box('stone',(xx,yy,0),(.75,.75,.8))
+            box('log',(xx,yy,.8),(.44,.44,z-.65))
+    box('beam',(x,y,z-.16),(w+.38,d+.38,.32))
+    for xx in np.linspace(x-w*.48,x+w*.48,5):
+        for sign in(-1,1):
+            yy=y+sign*d*.44;box('log',(xx,yy,z),(.38,.38,h))
+            beam_between('beam',(xx,yy,z+h),(xx,y,z+h+rh),.30)
+            beam_between('timber',(xx,yy,z+h),(xx,y-sign*d*.44,z+h),.18)
+        beam_between('beam',(xx,y-d*.44,z+h),(xx,y+d*.44,z+h),.18)
+    for yy,zz in ((y-d*.42,z+h),(y+d*.42,z+h),(y,z+h+rh)):
+        beam_between('beam',(x-w*.52,yy,zz),(x+w*.52,yy,zz),.32)
+    # Only the drive-house's lean-to is roofed; the enormous trusses are bare.
+    yy=y+d*.28;gable(x+w*.34,yy,w*.30,d*.33,z+1.8,1.9,0,.14)
+    box('timber',(x+w*.34,yy,z),(w*.30,d*.33,1.85))
 def small(level):
-    from house_small import fence,hut,hay
-    pigment();n=level;a,b=((5.5,4.2),(7.5,5.6),(9.6,6.9))[n-1];P=rect(a,b);yard(P,.04,'grass')
-    if n==1:fence(P,1.05,gap=(0,),gate=1.15)
-    else:ring_wall(P,0,1.9 if n==2 else 2.8,.75,gap=(0,),gate=1.45 if n==2 else 1.7)
-    r=(1.70,2.75,3.75)[n-1];wx=(-2.65,-3.8,-4.75)[n-1];wy=-.30
-    millrace(a-.35,b,wy,(1.6,2.3,2.8)[n-1])
-    millwheel(wx,wy,r+.25,r,6+n*2,10+n*2)
-    millhall((2.1,2.7,3.55)[n-1],1.5,(4.5,5.8,7.3)[n-1],(2.7,3.4,4.2)[n-1],(.85,1.45,2.2)[n-1],(1.65,2.45,3.4)[n-1],(2.0,2.7,3.5)[n-1])
-    box('log',(wx,wy+.65,.1),(.55,.55,r+.4))
-    sluice(a-1.0,wy,1.4 if n==1 else 2.25,(1.5,2.0,2.6)[n-1])
-    ramp('plank',(0,-b+.5,.1),(0,-1.4,1.0 if n==1 else 1.5),1.25 if n==1 else 2.0,.05)
-    hut(a-1.8,-b+1.5,2.4,1.8,1.45,1.0,rm='thatch')
-    for i in range(n+1):sack(-.4+i*.60,-b+1.0,.15,.55)
-    if n==3:arch(0,-b,0,1.8,2.8,1.0,3.1,4.2,glow=False)
+    from house_small import fence,hut,hay,patch
+    pigment();n=level
+    if n==1:
+        a,b=5.6,3.35;P=rect(a,b);yard(P,.045,'grass');fence(P,.90,gap=(0,),gate=1.1)
+        natural_stream(a-.15,-1.05)
+        hut(-2.0,1.38,4.85,2.4,1.55,1.42,mat='timber')
+        hut(3.25,1.15,2.35,2.5,1.25,.92,PI/2,rm='thatch')
+        patch(-3.0,-2.6,2.1,.9)
+        return
+    if n==2:
+        a,b=7.5,5.55;P=rect(a,b);yard(P,.04,'grass')
+        palisade(P,0,1.65,gap=(0,),gate=1.45)
+        plank_channel(a-.4,-2.2,1.65)
+        hut(2.45,1.8,7.0,4.1,2.45,2.45,mat='timber')
+        granary(-4.8,1.2,1.15,2.8,3.4,3.7)
+        for k in range(4):sack(-4.6+k*.7,-3.75,.12,.58)
+        box('beam',(4.6,-4.05,.24),(2.3,1.10,.36));box('plank',(4.6,-4.05,.6),(1.95,.95,.55))
+        for u in(-.7,.7):forwheel=4.6+u;ball('timber',forwheel,-4.05,.43,.36,.15,.36)
+        return
+    a,b=10.3,5.65;P=rect(a,b);yard(P,.05,'grass')
+    ring_wall(P,0,2.7,.7,gap=(0,),gate=1.85)
+    millrace(a-.45,b,-2.1,2.25)
+    # A square timber keep on a stone foot, not a working mill.
+    box('stone',(5.8,1.6,0),(5.0,4.7,1.45));sqtower(5.8,1.6,4.3,1.4,7.45,2.0,False,1.35,mat='timber',band='beam',win=True,head=False)
+    arch(0,-b,0,1.8,2.6,1.0,3.0,3.6,glow=False)
+    # Low axle plinth, hub and two spokes on the bank (nothing upright).
+    box('stone',(-5.55,-.45,.05),(3.15,1.4,.85));box('beam',(-5.55,-.45,.90),(2.5,.55,.52))
+    ball('iron',-5.5,-.45,1.52,.38,.38,.38,n=10)
+    beam_between('beam',(-5.55,.78,.36),(-3.0,1.8,.36),.31)
+    beam_between('beam',(-5.55,.78,.38),(-7.8,2.3,.38),.31)
+    hut(-6.00,3.55,3.4,2.1,1.65,1.3,rm='thatch');sack(6.7,-4.3,.15,.7);sluice(a-1.1,-2.1,1.6,2.25)
+def construction(n):
+    from house_small import hut
+    pigment();a,b=13.45,8.65;P=rect(a,b);yard(P,.04,'grass');ring_wall(P,0,3.0 if n==4 else 3.75,.88,gap=(0,1,3),gate=2.05)
+    wy=-.65;w=3.7 if n==4 else 4.3;millrace(13.1,b,wy,w)
+    for s in(-1,1):bridge((s*a,-w/2-.55),(s*a,w/2+.55),3.1 if n==4 else 3.7,n=1,t=.90,thick=.53,foot=lambda x,y:0,rise=1.8 if n==4 else 2.1)
+    wx=-6.75;r=4.25 if n==4 else 5.75
+    # Wheel rim & spokes first. The slats are absent until level 5.
+    millwheel(wx,wy,r+.4,r,10 if n==4 else 12,0 if n==4 else 18)
+    if n==4:
+        for xx in(-11.3,-2.1):
+            for yy in(-2.0,1.35):
+                box('log',(xx,yy,0),(.4,.4,10.7))
+                beam_between('timber',(xx,yy,1.8),(wx,yy,9.3),.20)
+        for yy in(-2.0,1.35):beam_between('beam',(-11.35,yy,10.5),(-2.1,yy,10.5),.31)
+        for zz in(4.1,7.4):
+            for xx in(-11.3,-2.1):box('plank',(xx,-.30,zz),(1.35,4.3,.20))
+        open_millhall(3.8,2.2,10.3,4.8,2.7,4.0,3.65)
+        hut(7.7,5.8,3.9,2.15,2.15,1.75,rm='thatch')
+        # Tall timber lifting crane above the bare wheel rim.
+        box('log',(-10.7,2.8,.0),(.42,.42,16.0));beam_between('beam',(-10.7,2.8,15.7),(-4.8,2.8,15.7),.26);beam_between('beam',(-10.7,2.8,10.2),(-4.8,2.8,15.7),.19);beam_between('black',(-4.8,2.8,15.7),(-4.8,2.8,10.6),.07)
+    else:
+        millhall(3.25,1.85,11.0,5.9,3.5,5.65,8.55)
+        # One completed mill hall, no second roof, mill tower or corner towers.
+        box('stone',(-6.2,4.6,.15),(6.1,3.8,2.15))
+        gable(-6.2,4.6,6.1,3.8,2.30,2.65,0,.32,mat='thatch')
+        beam_between('beam',(-4.8,3.6,3.3),(-1.0,3.6,3.3),.42)
+        for x in(-8.0,-5.7,-3.6):window(x,2.65,.6,.55,1.25,-PI/2)
+    for s in(-1,1):box('log',(wx+s*.74,wy+1.55,.1),(.50,.50,r+.82))
+    box('beam',(wx,wy+1.55,r+.3),(2.0,.70,.6))
+    gatehouse(0,-7.85,0,.60 if n==4 else .72,depth=1.9)
+    ramp('plank',(0,-6.45,.2),(0,-1.4,2.0 if n==4 else 2.7),2.1,.1)
+    sluice(10.9,wy,2.65 if n==4 else 3.1,w)
+    for i in range(3+n):sack(3.5+i*.93,-5.4,.15,.58)
+    tent(-10.2,-5.4,.85,2.6)
+
 def castle(size):
+    if size<3:return construction(size+3)
     pigment();s=size;lv=lambda *v:v[s-1];a,b=13.45,8.65;P=rect(a,b)
     yard(P,.04,'grass');ring_wall(P,0,lv(3.1,3.8,4.2),.90,gap=(0,1,3),gate=2.0)
     # Open millrace remains visible below the stilted hall, with a wide millwheel in front.

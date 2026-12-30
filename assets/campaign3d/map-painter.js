@@ -20,7 +20,7 @@ let hmPaperGame=null,hmPaperRenewed=0;
 function hmPaperStart(){if(!hmPaperOn()||hmPaperWorker)return;try{hmPaperGame=hmPaperGame||document.currentScript;let all=[...document.querySelectorAll('script')],game=hmPaperGame?.textContent||'',cut=game.indexOf('\ninstallHousePickers();');if(cut<0)throw Error('no start-up line');
  let v=new URL(hmPaperPage).search;hmPaperWorker=new Worker(new URL('map-painter-worker.js'+v,hmPaperPage));
  hmPaperWorker.onerror=e=>{e.preventDefault?.();hmPaperStop(e.message||'worker error')};hmPaperWorker.onmessage=e=>hmPaperArrived(e.data);
- hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!/startup-land-cache|flat-sprite-cache|map-painter|renderer|campaign-ui|battle-screen|battle-leaders|lord-powers|second-weapons/.test(s.src)).map(s=>s.src),game:game.slice(0,cut)});
+ hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!/startup-land-cache|flat-sprite-cache|map-painter|renderer|campaign-ui|battle-screen|battle-leaders|lord-powers|second-weapons|assets\/scenes\//.test(s.src)).map(s=>s.src),game:game.slice(0,cut)});
  let mark=game.length;for(let i=0;i<game.length;i+=61)mark=(mark*31+game.charCodeAt(i))|0;hmPaperStats.mark=mark}catch(e){hmPaperStop(String(e))}}
 // The worker lost pictures it keeps (a phone short of memory): a new one takes over and is asked again. What is on the screen stays until then.
 function hmPaperRenew(){if(hmPaperDead)return;if(++hmPaperRenewed>5){hmPaperStop('pictures lost too often');return}let job=hmPaperBusy;try{hmPaperWorker?.terminate()}catch(e){}hmPaperWorker=hmPaperBusy=null;hmPaperReady=false;if(!hmPaperWant)hmPaperWant=job;hmPaperStart();hmPaperSend()}
@@ -71,6 +71,8 @@ let hmPaperFrame=0;
 function hmPaperBlank(bmp){let cv=document.createElement('canvas');cv.width=cv.height=8;let g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0,8,8);let d=g.getImageData(0,0,8,8).data,first=d[0]+d[1]*3+d[2]*7,alike=true;for(let i=0;i<d.length;i+=4){if(d[i+3]<200)return true;if(d[i]+d[i+1]*3+d[i+2]*7!==first)alike=false}return alike}
 // Close up, the finer picture of the whole land has nothing to show once the close one is there. It goes when the map has been still a while.
 if(hmPaperPossible)setInterval(()=>{if(!hmPaperOn()||typeof S==='undefined'||!S||S.tactical||gesture||hmPaperPainting()||!hmPaperView||hmPaperView.zoom!==mapZoom||!hmPaperWholeSpec(mapZoom).live||performance.now()-(hmPaperScene?.made||0)<6000)return;hmPaperThin()},3000);
+// Far out the close picture has nothing to show.
+if(hmPaperPossible)setInterval(()=>{if(!hmPaperView||typeof S==='undefined'||!S||S.tactical||gesture||hmPaperBusy||hmPaperWholeSpec(mapZoom).live||performance.now()-(hmPaperScene?.made||0)<2000)return;hmPaperView.bmp.close?.();hmPaperView=null},1500);
 function hmPaperThin(){let first=hmPaperWholeSpec(1).geo;for(let [geo,v] of hmPaperWhole)if(geo!==first&&hmPaperWhole.has(first)){v.bmp.close?.();hmPaperWhole.delete(geo)}}
 // A battle needs the memory more than a hidden map does.
 if(hmPaperPossible)setInterval(()=>{if(!hmPaperOn()||typeof S==='undefined'||!S?.tactical||!hmPaperScene&&!hmPaperView)return;for(let q of [hmPaperScene,hmPaperJob])if(q)for(let cv of [q.under,q.over])cv.width=cv.height=0;hmPaperScene=hmPaperJob=hmPaperRegion=null;hmPaperView?.bmp.close?.();hmPaperView=null;hideCloseView();if(closeViewCanvas)closeViewCanvas.width=closeViewCanvas.height=1;hmStampsRest();hmPaperThin();if(!hmPaperBusy)hmPaperWorker?.postMessage({rest:true})},3000);

@@ -45,28 +45,89 @@ def hearth(x,y,z,s):
     # Fire behind the suspended disc provides its own warm glow on the rear.
     lathe('bronze',x,y,[(.75*s,z),(1.22*s,z+.25),(1.37*s,z+.52),(1.43*s,z+.7)],24)
     flames(x,y,z+.76*s,s);lamp((x,y-.4,z+2*s),140*s,(1,.49,.11))
+def flat_terrace(x,y,w,d,h):
+    box('stone',(x,y,.1),(w,d,h))
+    box('trim',(x,y,h+.1),(w+.32,d+.32,.18));yard(rect(w/2,d/2,x,y),h+.29,'roof')
+    for s in(-1,1):box('stone',(x+s*w/2,y,h+.3),(.24,d,.45))
+    for xx in(-w*.27,w*.27):window(x+xx,y-d/2,.45,.42,h*.52,-PI/2)
+def tower_open(x,y,r,z,h):
+    lathe('stone',x,y,[(r*1.17,z),(r*1.05,z+.5),(r*1.03,z+h),(r*.76,z+h),(r*.76,z+.2)],24,False)
+    for zz in np.arange(2.0,h-.6,3.0):
+        for a in(-2.53,-1.57,-.54):window(x+r*1.03*math.cos(a),y+r*1.03*math.sin(a),zz,.39,1.35,a)
+def incomplete_arch(y,z,w,h,depth):
+    # Two stumpy arcade halves are rising onto timber falsework, no keystone.
+    r=w/2;spring=z+h-r;outer=r+.90;N=20
+    for sign in(-1,1):
+        xx=sign*(r+.42);box('stone',(xx,y,z),(.90,depth,spring-z));box('trim',(xx,y,spring-.18),(1.13,depth+.12,.26))
+    for starts in ((0,PI*.36),(PI*.64,PI)):
+        angles=np.linspace(*starts,9)
+        for aa,bb in zip(angles,angles[1:]):
+            V=[(rr*math.cos(t),y+q*depth/2,spring+rr*math.sin(t)) for q in(-1,1) for rr,t in((r,aa),(outer,aa),(outer,bb),(r,bb))]
+            add('stone',V,[(0,1,2,3),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
+    for xx in(-r*.76,-r*.32,r*.32,r*.76):
+        for yy in(y-depth*.62,y+depth*.62):
+            top=spring+r*math.sqrt(1-(xx/r)**2)-.7
+            box('log',(xx,yy,z),(.35,.35,top));box('beam',(xx,yy,top),(.65,.52,.25))
+    for yy in(y-depth*.60,y+depth*.60):
+        box('plank',(0,yy,spring),(w,1.1,.27))
+        for xx in(-r*.65,r*.65):box('plank',(xx,yy,spring+1.7),(2.85,.85,.16))
+def bronze_disc(x,y,z,r):
+    N=36;V=[(x+r*math.cos(a),y+s*.11,z+r*math.sin(a)) for s in(-1,1) for a in np.linspace(0,2*PI,N,endpoint=False)];add('bronze',V,[tuple(range(N)),tuple(range(N,2*N))]+[(i,(i+1)%N,(i+1)%N+N,i+N) for i in range(N)])
 def small(level):
     from house_small import fence,hut,hay
-    pigment();n=level;a,b=((5.5,4.2),(7.5,5.6),(9.7,7.0))[n-1];P=poly(14,a,b);yard(P,.05,'grass')
-    if n==1:fence(P,1.05,gap=(0,),gate=1.12)
-    else:ring_wall(P,0,1.9 if n==2 else 3.0,.75,gap=(0,),gate=1.65 if n==2 else 2.2)
+    pigment();n=level
     if n==1:
-        solar_gate(-1.8,.1,2.8,4.7,.55,.78,1)
-        dometower(2.6,1.55,1.35,.12,1.8,1.45)
-        hut(-3.3,1.8,2.1,1.9,1.4,1.0,rm='thatch',mat='plaster')
-        hearth(0,-.1,.12,.44);return
+        a,b=5.5,4.05;P=rect(a,b);yard(P,.05,'grass');ring_wall(P,0,.95,.44,gap=(0,),gate=1.1)
+        flat_terrace(-1.75,1.0,4.6,4.2,3.3)
+        stairs([(1.4,-2.4,.10),(1.4,1.75,3.55)],1.25)
+        hut(3.75,2.1,2.1,2.15,1.35,1.15,mat='plaster',rm='thatch')
+        # Small working pen with goats and hay.
+        q=rect(1.4,1.13,3.2,-2.4);fence(q,.65)
+        for x,y in((2.85,-2.4),(3.65,-2.05)):
+            ball('bone',x,y,.46,.36,.24,.24,n=10);ball('bone',x+.33,y,.64,.16,.15,.15,n=10)
+            for s in(-1,1):box('bone',(x+s*.20,y,.14),(.11,.10,.30))
+        hay(3.76,-3.15,.32)
+        return
     if n==2:
-        solar_gate(-2.8,.1,4.6,7.8,.95,1.35,2)
-        dometower(-4.4,.23,1.35,0,4.4,2.85)
-        pavilion_y=2.8;dometower(4.1,pavilion_y,1.25,.15,2.25,1.65)
-        hut(4.1,-2.3,2.4,2.0,1.7,1.25,rm='thatch',mat='plaster')
+        a,b=7.5,5.55;P=poly(14,a,b);yard(P,.05,'grass');ring_wall(P,0,1.8,.62,gap=(0,),gate=1.45)
+        box('stone',(0,1.75,.16),(10.8,4.0,3.15))
+        # One small colored dome on a broad hall; no arch and no tall tower.
+        yard(rect(5.4,2.05,0,1.75),3.4,'roof');dome(0,1.75,2.15,3.4,1.8,10,fin='gold')
+        for xx in(-3.65,-1.8,1.8,3.65):window(xx,-.25,.78,.49,1.55,-PI/2)
+        arcade((-5.0,-.9),(5.0,-.9),.12,2.55,4,.61,lit=False);box('cloth',(2.7,-2.0,2.45),(4.5,2.3,.13))
+        for x in(.65,4.75):box('beam',(x,-3.1,.12),(.18,.18,2.44))
+        hut(-4.4,-3.4,3.0,2.0,1.4,1.1,rm='thatch',mat='plaster')
+        return
+    a,b=9.65,6.98;P=poly(14,a,b);yard(P,.05,'grass');ring_wall(P,0,2.8,.72,gap=(0,),gate=1.9)
+    # One tall round keep; the second tower is no more than its masonry foot.
+    dometower(-3.85,1.15,2.55,.14,9.5,4.1,1.45)
+    lathe('stone',4.8,1.15,[(2.35,.11),(2.35,.95),(1.8,.95),(1.8,.12)],28,False)
+    arch(0,-6.75,0,2.15,2.9,1.0,3.7,4.4,ring='trim',glow=False)
+    flat_terrace(3.6,4.9,5.0,2.4,2.8)
+    hut(-6.5,-3.7,2.8,2.1,1.65,1.0,rm='thatch',mat='plaster')
+def construction(n):
+    pigment();a,b=13.45,8.6;P=poly(16,a,b);yard(P,.07,'grass');ring_wall(P,0,3.5 if n==4 else 4.2,.88,gap=(0,),gate=3.4 if n==4 else 4.65)
+    gy=-3.7
+    if n==4:
+        dometower(-7.45,gy+.25,2.5,0,11.9,4.6,2.4);tower_open(7.45,gy+.25,2.5,0,12.8)
+        incomplete_arch(gy,.1,8.7,14.6,1.6)
+        for x in(-6.8,6.8):
+            flat_terrace(x,4.75,4.6,3.0,3.4)
+        # A stone pile outside the unfinished tower, scaffold ladders.
+        for i in range(4):box('stone',(9.8,-.4+i*.92,.11),(.91,.8,.53))
+        for s in(-1,1):box('beam',(7.2+s*.57,-6.95,.15),(.18,.21,9.5))
+        for k in range(10):box('plank',(7.2,-6.95,k*.9+.5),(1.14,.27,.17))
     else:
-        solar_gate(-3.2,.1,6.6,11.2,1.2,2.0,3)
-        for side in(-1,1):dometower(side*5.2,-1.9,1.8,0,6.8,3.5,2.0)
-        hall(0,3.5,6.0,3.0,.15,3.2,2.5,ww=.44,wh=1.5)
-    hearth(0,-.95,1.05 if n==2 else 1.9,.57+.07*n)
-    for side in(-1,1):brazier(side*2.8,-b+1.15,.1,.45+.045*n)
+        w,h=10.5,18.7;r=1.95;arch(0,gy,.10,w,h,1.75,w+2.1,h+1.5,ring='trim',glow=False)
+        for side in(-1,1):dometower(side*8.0,gy+.27,2.60,0,13.4,4.9,3.1)
+        cz=h-r-2.0;bronze_disc(0,gy-1.05,cz,r)
+        box('iron',(0,gy-1.05,cz+r),(.14,.16,max(.40,h-cz-r)))
+        for side in(-1,1):hall(side*8.65,4.4,4.3,3.2,.12,4.4,3.1,rot=side*.24,ww=.40,wh=1.4)
+    stairs([(0,-8.0,.09),(0,-5.1,.88 if n==4 else 1.15)],4.6 if n==4 else 5.7)
+    for side in(-1,1):brazier(side*3.55,-6.9,.12,.58);tent(side*10.65,.8,.8,2.5)
+
 def castle(size):
+    if size<3:return construction(size+3)
     pigment();s=size;lv=lambda *v:v[s-1];a,b=13.45,8.6;P=poly(16,a,b);yard(P,.08,'grass')
     ring_wall(P,0,lv(3.5,4.2,4.9),.88,gap=(0,),gate=lv(3.7,4.8,5.7))
     gy=-3.7;w=lv(8.4,10.4,12.5);h=lv(14.9,19.2,23.5)

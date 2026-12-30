@@ -87,16 +87,87 @@ def cutlogs(x,y,z=.12,n=3):
         xx=x+(k-(n-1)*.5)*.55
         beam_between('log',(xx,y-.55,z+.35),(xx,y+.50,z+.35),.30)
         ball('bone',xx,y-.57,z+.35,.26,.08,.26,n=12)
+def round_cottage(x,y,r,z,h,rh):
+    lathe('log',x,y,[(r,z),(r,z+h)],26);cone(x,y,r*1.21,z+h,rh,20,mat='roof',finial=False)
+    window(x,y-r-.06,z,.75,h*.74,-PI/2,'ember')
+    for a in(-.35,2.3):window(x+r*math.cos(a),y+r*math.sin(a),z+.57,.40,.95,a)
+def raw_staves(x,y,r,z,stage):
+    N=36;angles=np.linspace(0,2*PI,N,endpoint=False);floor=0
+    # Individual uneven standing stave edges, pale cut end grain, open top.
+    for i,a in enumerate(angles):
+        aa=a-PI/N;bb=a+PI/N;h=z*(.945+.045*math.sin(i*2.7))+.12*math.cos(i*5.3)
+        V=[(x+rr*math.cos(t),y+rr*math.sin(t),zz) for zz in(floor,h) for rr,t in((r,aa),(r,bb),(r*.77,bb),(r*.77,aa))]
+        add('log',V,[(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
+        add('bone',V[4:],[(0,1,2,3)])
+        if i%3==0:
+            xx=x+r*math.cos(a);yy=y+r*math.sin(a)
+            box('beam',(xx,yy,.15),(.15,.21,h*.93),a)
+    yard(poly(32,r*.77,r*.77,x,y),.09,'earth')
+def one_ramp(x,y,r,z):
+    N=36;outer=r+1.6;phase=-PI*.5
+    def at(t,rr,h=0):
+        a=phase+2*PI*t;return (x+rr*math.cos(a),y+rr*math.sin(a),.35+(z-.9)*t+h)
+    for k in range(N):
+        a=k/N;b=(k+1)/N;V=[at(a,r*.99),at(a,outer),at(b,outer),at(b,r*.99)];V += [(u,v,w-.21) for u,v,w in V]
+        add('plank',V,[(0,1,2,3),(1,5,6,2),(0,4,7,3),(4,5,6,7)])
+        beam_between('beam',at(a,outer,.92),at(b,outer,.92),.15)
+        if k%3==0:
+            beam_between('beam',at(a,outer,.0),at(a,outer,.95),.13)
+            beam_between('timber',at(a,r,-1.0),at(a,outer,-.12),.18)
+        if k in(1,5,9):xx,yy,zz=at(a,outer-.21,.20);brazier(xx,yy,zz,.28)
 def small(level):
-    from house_small import fence,hut,hay
-    pigment();n=level;a,b=((5.5,4.2),(7.5,5.6),(9.6,7.0))[n-1];P=poly(14,a,b);yard(P,.05,'grass')
-    if n==1:fence(P,1.1,gap=(0,),gate=1.15)
-    else:ring_wall(P,0,2.0 if n==2 else 3.2,.74,gap=(0,),gate=1.45 if n==2 else 1.8)
-    hollow_log(-.8,.2,(1.75,2.55,3.20)[n-1],(4.6,8.4,13.0)[n-1],(.68,1.05,1.35)[n-1],(.82,1.12,1.35)[n-1],n)
-    hut(a-1.65,1.8,2.55,2.05,1.7,1.12,rm='thatch')
-    cutlogs(a-1.95,-b+1.4,n=2+n);hay(-a+1.7,-b+1.25,.6)
-    if n==3:arch(0,-6.85,0,1.9,3.0,1.0,3.2,4.3,glow=False)
+    from house_small import fence,hut,hay,logs
+    pigment();n=level
+    if n==1:
+        a,b=5.4,4.15;P=poly(14,a,b);yard(P,.05,'grass');fence(P,1.0,gap=(0,),gate=1.15)
+        round_cottage(-1.8,1.1,2.35,.05,1.85,2.8)
+        hut(3.45,1.4,2.5,2.0,1.35,1.05,rm='thatch')
+        cutlogs(2.5,-2.2,n=3)
+        box('timber',(-2.6,-2.8,.3),(2.1,.48,.42));box('iron',(-2.6,-2.8,.78),(1.6,.08,.18));hay(-4.0,-.76,.4)
+        return
+    if n==2:
+        a,b=7.6,5.6;P=rect(a,b);yard(P,.05,'grass');palisade(P,0,1.9,gap=(0,),gate=1.5)
+        round_cottage(-4.0,.9,2.4,.05,2.2,2.4)
+        longhouse(2.4,2.5,7.4,3.6,.15,3.2,3.5,PI/2,mat='timber',horns=False,wins=4)
+        # A felled log lies in a sled, not upright in the yard.
+        for y in(-3.2,-2.1):box('beam',(1.5,y,.08),(5.2,.25,.3))
+        beam_between('log',(-.6,-2.64,.77),(3.7,-2.64,.77),.65)
+        ball('bone',3.72,-2.64,.77,.10,.53,.53,n=12)
+        cutlogs(-4.3,-3.2,n=4)
+        return
+    a,b=9.6,7.0;P=poly(14,a,b);yard(P,.05,'grass');ring_wall(P,0,2.9,.75,gap=(0,),gate=1.85)
+    # High, unmistakably square blockhouse; the future trunk is only a low ring.
+    box('stone',(-3.65,1.15,.06),(6.6,6.25,1.45));sqtower(-3.65,1.15,5.8,1.5,9.75,3.55,False,1.4,mat='timber',band='beam',win=True,head=False)
+    raw_staves(5.1,1.0,2.4,1.6,3);cutlogs(5.1,-3.25,n=4)
+    arch(0,-6.7,0,1.9,2.9,1.05,3.1,4.2,glow=False);hut(-6.2,4.55,3.2,2.0,1.6,1.45,rm='thatch')
+def construction(n):
+    from house_small import hut
+    pigment();P=poly(14,13.3,8.6);yard(P,.06,'grass');ring_wall(P,0,3.3 if n==4 else 3.8,.9,gap=(0,),gate=2.1)
+    if n==4:
+        x,y,r,z=(-2.25,.75,4.0,15.5);raw_staves(x,y,r,z,4)
+        # Props and rope bracing hold the truncated structure during construction.
+        for a in(-2.7,-1.8,-.85,.15,1.8):
+            p=(x+(r+2.1)*math.cos(a),y+(r+2.1)*math.sin(a),.2);q=(x+r*math.cos(a),y+r*math.sin(a),z*.77)
+            beam_between('beam',p,q,.26)
+            beam_between('timber',(p[0],p[1],2.4),(q[0],q[1],z*.47),.16)
+        for a in(-2.45,-1.55):
+            xx=x+(r+.3)*math.cos(a);yy=y+(r+.3)*math.sin(a)
+            for k in range(8):box('beam',(xx,yy,k*1.4+.5),(.75,.24,.16),a+PI/2)
+        box('log',(7.3,3.4,0),(.50,.5,17));beam_between('beam',(7.3,3.4,16.8),(2.15,3.4,16.8),.27)
+        beam_between('beam',(7.3,3.4,11.5),(2.15,3.4,16.8),.19);beam_between('black',(2.15,3.4,16.8),(2.15,3.4,12.8),.05)
+        box('stone',(8.35,1.05,.05),(4.8,5.2,1.45));sqtower(8.35,1.05,4.35,1.5,8.7,3.3,mat='timber',band='beam',win=True,head=False)
+        cutlogs(7.35,-3.3,n=7)
+    else:
+        x,y,r,z=(-1.35,.75,4.65,24.0);raw_staves(x,y,r,z,5);one_ramp(x,y,r,z)
+        # Only one completed side lodging, without the upper side tower or crown.
+        longhouse(9.2,2.7,4.5,5.3,.17,4.1,4.8,rot=PI/2,mat='timber',horns=False,wins=3)
+        hut(-9.1,3.65,3.5,2.15,2.2,1.6,rm='thatch')
+        cutlogs(-7.35,-3.8,n=5)
+    gatehouse(0,-7.85,0,.64 if n==4 else .73,depth=1.8)
+    tent(9.15,-3.4,.85,2.5)
+
 def castle(size):
+    if size<3:return construction(size+3)
     pigment();s=size;lv=lambda *v:v[s-1];P=poly(14,13.3,8.6);yard(P,.06,'grass');ring_wall(P,0,lv(3.1,3.7,4.5),.92,gap=(0,),gate=2.15)
     # The spiral rises well clear of the wall and the surrounding timber buildings.
     hollow_log(-1.35,.75,lv(3.85,4.55,5.05),lv(17.2,24.0,32.0),lv(1.55,1.9,2.22),lv(1.42,1.7,1.92),s+3)
