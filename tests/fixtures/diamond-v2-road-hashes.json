@@ -1,0 +1,40 @@
+{
+  "source": "Approved Diamond V5 world; exact native road/scenery/sea outputs with all old operation-count guards",
+  "cases": {
+    "new": {
+      "road": "136993afcfafe56d143b05a9f0604dd4a08b0730feaa0108d31735347a854a74",
+      "sites": "d23ff9bce41380d92ee9cf605d5b34917dd83bdf133f60d249981104e9f76630",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802"
+    },
+    "save-0.104.29-house0.json.gz": {
+      "road": "9082d61477b9e1ff70ab8a6e8f489fea35558bbc2dd8a57fa552fde2080eed0d",
+      "sites": "024ccc9171b0a517303f6d3a8ca8606abf80f297603f7f65a672d356daf052c3",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802"
+    },
+    "save-0.104.29-house12.json.gz": {
+      "road": "9082d61477b9e1ff70ab8a6e8f489fea35558bbc2dd8a57fa552fde2080eed0d",
+      "sites": "024ccc9171b0a517303f6d3a8ca8606abf80f297603f7f65a672d356daf052c3",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802"
+    },
+    "save-0.104.30-house13.json.gz": {
+      "road": "9082d61477b9e1ff70ab8a6e8f489fea35558bbc2dd8a57fa552fde2080eed0d",
+      "sites": "024ccc9171b0a517303f6d3a8ca8606abf80f297603f7f65a672d356daf052c3",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802"
+    },
+    "save-0.104.34-house0.json.gz": {
+      "road": "9082d61477b9e1ff70ab8a6e8f489fea35558bbc2dd8a57fa552fde2080eed0d",
+      "sites": "024ccc9171b0a517303f6d3a8ca8606abf80f297603f7f65a672d356daf052c3",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802"
+    },
+    "save-0.104.34-house14.json.gz": {
+      "road": "9082d61477b9e1ff70ab8a6e8f489fea35558bbc2dd8a57fa552fde2080eed0d",
+      "sites": "024ccc9171b0a517303f6d3a8ca8606abf80f297603f7f65a672d356daf052c3",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802"
+    },
+    "save-0.114.0-layout7-house0.json.gz": {
+      "road": "136993afcfafe56d143b05a9f0604dd4a08b0730feaa0108d31735347a854a74",
+      "sites": "d23ff9bce41380d92ee9cf605d5b34917dd83bdf133f60d249981104e9f76630",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802"
+    }
+  }
+}

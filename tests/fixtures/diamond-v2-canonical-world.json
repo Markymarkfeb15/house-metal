@@ -1,0 +1,23 @@
+{
+  "source": "Approved Diamond V5 geography, original names/owners/terrain/sea links/landmarks preserved",
+  "hashes": {
+    "count": "72440a20f54075ac43f51a2cf0dbb2a14366b38a5c01b110ae174abc1cb44238",
+    "names": "4a98efbc62ed51574667568ae2c087a1a2bb55b4622f0703896114b0488705bc",
+    "owners": "e30be700cf6737e224eaa60b64d342738b5e5d1a4aecbe294b374c396366c75c",
+    "terrain": "ce3d1eccb061bc37fa5097cf43b9aa1bc1f9298ab91167846745cd08d8270748",
+    "climate": "1a868b0847067841c5dc4bd47d3291d1214c4bc8c4d411abcf29ab95c921e435",
+    "centers": "e81861bf72635381439dadc0f6b7aab6fc5065b741da5d49582b234f32400412",
+    "adj": "c28cc11e73931bcd70d6795795bff61ecf35ddde6376052d6b71b1ba1c5c5670",
+    "seaLinks": "634500fdc9e28d24ccaef8dc2b9f8ebed7b4cb51eac0e0feb5a78411dfa31ecd",
+    "edges": "b8ceb034ab837f094ac40f97181f21cebab8090dde40ab9ccd1333f4b4f11423",
+    "rivers": "87af796a73a8c9df0e2944c512301096b6b942c98329a738f4c095e97f7d648a",
+    "majorRoads": "cba64ca4e7c9b62e11d144f2aeac6a4183c8a5cf07dabd140a94efb92d7db146",
+    "strategic": "70d7a7edd37de3dcc9549a89a92eff9cac6f5160ddc741a179c8d7c549738bc8",
+    "positions": "084285cb67c4deb7443f549461573a1986f6b759d4e3acfaa096a06ae8dfcd0f",
+    "supply": "f4c23fa949bd09da495251d7157202cafba69e2bc3c447b4a5c7f02eb27e947a",
+    "landmarks": "32b26f8403d24bccde268688536962b2f584b462dedb374933a3fdff290b91fc",
+    "move": "760521a6b6be915966a1eb908f37c59038c45fb2a3b78e1b3e9f134c7955d9b4",
+    "foreignSea": "5d113ffc619c02f661e7eb58f5ca94a305030f9bb55878401a4c78e725b0b89c",
+    "sitesInLand": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+  }
+}

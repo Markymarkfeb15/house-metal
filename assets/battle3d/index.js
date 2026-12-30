@@ -1,6 +1,6 @@
 // Written by tools/battle-art/bake.mjs. Battle picture sheets made from the 3D figures.
 globalThis.hmBattle3d={
- "v": "9fc0e07e",
+ "v": "599eff8f",
  "lords": {
   "15:Chase": "lord-15-chase",
   "15:Martha": "lord-15-martha",
@@ -223,8 +223,6 @@ globalThis.hmBattle3d={
   "special-crimson-vet",
   "special-crown",
   "special-crown-vet",
-  "special-diamond",
-  "special-diamond-vet",
   "special-dragon",
   "special-dragon-vet",
   "special-frost",
@@ -347,7 +345,7 @@ globalThis.hmBattle3d={
   "troop-swordsman-b-2-vet"
  ],
  "close": {
-  "v": "7ce17864",
+  "v": "c1d42204",
   "sheets": [
    "brigand-axe",
    "brigand-bow",
@@ -480,8 +478,6 @@ globalThis.hmBattle3d={
    "special-crimson-vet",
    "special-crown",
    "special-crown-vet",
-   "special-diamond",
-   "special-diamond-vet",
    "special-dragon",
    "special-dragon-vet",
    "special-frost",
@@ -605,7 +601,7 @@ globalThis.hmBattle3d={
   ]
  },
  "second": {
-  "v": "77ec7ce7",
+  "v": "9755360b",
   "sheets": [
    "brigand-axe",
    "brigand-bow",
@@ -756,8 +752,6 @@ globalThis.hmBattle3d={
    "special-char-vet",
    "special-crown",
    "special-crown-vet",
-   "special-diamond",
-   "special-diamond-vet",
    "special-dragon",
    "special-dragon-vet",
    "special-frost",

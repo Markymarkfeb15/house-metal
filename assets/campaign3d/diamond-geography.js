@@ -21,7 +21,7 @@ function hmInstallDiamondGeography(g,geoPolys,geoCenters,landAdj,seaLinks){
  const oldOrder=(list,prev)=>list.sort((a,b)=>{let A=prev?.indexOf(a)??-1,B=prev?.indexOf(b)??-1;return (A<0?999+A+a/1000:A)-(B<0?999+B+b/1000:B)});
  for(let i=0;i<g.polys.length;i++){oldOrder(g.adj[i],oldAdj[i]);oldOrder(landAdj[i],oldLand[i])}
  // Translate fixed Ashenhold campus rigidly with its moved island, retaining the previous fifteen-unit north correction and boundary clearance.
- if(globalThis.hmExpandedDistrictPlans?.plans)globalThis.hmExpandedDistrictPlans.plans[237]=HM_DIAMOND_CAMPUS;
+ if(globalThis.hmExpandedDistrictPlans?.plans){HM_DIAMOND_CAMPUS.campus.nativeHouse='diamond';globalThis.hmExpandedDistrictPlans.plans[237]=HM_DIAMOND_CAMPUS;}
  const row=globalThis.hmExpandedDistrictPlans?.plans?.[197];if(row){
  const worldPoints=new Set(['site','settlementSite','anchor','origin','roadOrigin','hallHull','roadHull','hull','terraceVisualCoreHull']);
  const shift=(v,k='')=>{if(Array.isArray(v)){if(worldPoints.has(k)&&v.length===2&&v.every(Number.isFinite)&&v[0]>1000){v[0]+=HM_ASHBORNE_RIDGE_OFFSET.x;v[1]+=HM_ASHBORNE_RIDGE_OFFSET.y-15;return}for(let p of v)if(p&&typeof p==='object')shift(p,k)}

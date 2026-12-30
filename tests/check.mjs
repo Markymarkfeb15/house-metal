@@ -76,6 +76,15 @@ async function openGame(seed, { classic = true, mobile = null, older = false, be
   return { ctx, page, problems };
 }
 
+// Historical files are test data only. Actual previous-world saves stay in their old namespace.
+// Give a synthetic copy the current namespace so the original conversion checks still exercise the loader.
+function historicalFixtureSeed(fx){
+  const old=fx.save, copy=structuredClone(old), raw=JSON.stringify(old);
+  copy.campaignStart='family-seat-2';
+  if(copy.factionSchema===5){const keys=new Set(['owner','house','enemyOwner','targetOwner','outlawTargetOwner','originalOwner','formerOwner','defenderOwner','attackerOwner']);function walk(o){if(!o||typeof o!=='object')return;for(let k of Object.keys(o)){if(keys.has(k)&&o[k]===15)o[k]=16;else if(typeof o[k]==='object')walk(o[k])}}walk(copy);for(let z of copy.chronicle||[]){if(z.h===15)z.h=16;if(z.other===15)z.other=16}}
+  const synthetic=JSON.stringify(copy);
+  return {'metal-v1':raw,['metal-v1-house-'+fx.house]:raw,'metal-diamond-v2':synthetic,['metal-diamond-v2-house-'+fx.house]:synthetic};
+}
 // Shared in-page helpers (installed on window.hm).
 const HELPERS = `window.hm={
  wait:ms=>new Promise(z=>setTimeout(z,ms)),
@@ -423,7 +432,7 @@ addEventListener('message',({data:m})=>{if(!m.testEmpty)return;for(let cv of [oc
       // The page's own pictures, castles among them, are painted afresh too. An unhurt set is left alone.
       setZoom(6); await hmPaperSettle(60000); q(hmHoldPictures(), 'unhurt pictures were thrown away'); const n = stillPics.size; q(n > 0, 'no castle pictures to try'); for (const v of stillPics.values()) v.cv.getContext('2d').clearRect(0, 0, v.w, v.h); hmPictureWitness.getContext('2d').clearRect(0, 0, 64, 64); q(!hmHoldPictures() && !stillPics.size && !castleModels.size, 'emptied castle pictures were kept');
       // Drawn by the page itself, for a browser without the painter.
-      const keep = ctx, cv = document.createElement('canvas'), zoom = mapZoom, scale = rasterScale; cv.width = 1420; cv.height = 2000; mapZoom = 1; rasterScale = .8; for (let k = 0; k < 2; k++) { ctx = cv.getContext('2d'); ctx.setTransform(.8, 0, 0, .8, 0, 0); if (k) for (const c of [oceanFieldCache, swellTile, groundRollTile, regionalShadeCache.canvas, landWashPic.cv]) c.getContext('2d').clearRect(0, 0, c.width, c.height); const was = hmPictureLosses; paintLandUnder(); q(hmPictureLosses === was + k, 'the older drawing noticed ' + (hmPictureLosses - was) + ' losses instead of ' + k); q(hmSeaSound(cv), 'the older drawing painted no blue sea') } ctx = keep; mapZoom = zoom; rasterScale = scale; const t = performance.now(); for (let k = 0; k < 10; k++) hmHoldPictures();
+      const keep = ctx, cv = document.createElement('canvas'), zoom = mapZoom, scale = rasterScale; cv.width = Math.ceil(MAPW*.8); cv.height = Math.ceil(MAPH*.8); mapZoom = 1; rasterScale = .8; for (let k = 0; k < 2; k++) { ctx = cv.getContext('2d'); ctx.setTransform(.8, 0, 0, .8, 0, 0); if (k) for (const c of [oceanFieldCache, swellTile, groundRollTile, regionalShadeCache.canvas, landWashPic.cv]) c.getContext('2d').clearRect(0, 0, c.width, c.height); const was = hmPictureLosses; paintLandUnder(); q(hmPictureLosses === was + k, 'the older drawing noticed ' + (hmPictureLosses - was) + ' losses instead of ' + k); q(hmSeaSound(cv), 'the older drawing painted no blue sea') } ctx = keep; mapZoom = zoom; rasterScale = scale; const t = performance.now(); for (let k = 0; k < 10; k++) hmHoldPictures();
       return { bad, ms: (performance.now() - t) / 10, spots: hmDeepWater().length };
     });
     expect(!r.bad.length, r.bad.join('; ')); expect(r.spots >= 4, 'only ' + r.spots + ' places in open water'); expect(!problems.length, problems.join('; '));
@@ -469,7 +478,7 @@ check('startup cache helper unavailable falls back', async()=>{
     await page.goto(URL_BASE,{waitUntil:'load',timeout:180000});
     await page.waitForFunction(()=>!startupOverview&&!!mapFrameCache?.canvas&&!!landUnder?.canvas&&!!landOver?.canvas,null,{timeout:180000});
     const state=await page.evaluate(()=>({helper:typeof overviewLandSignature,zoom:mapZoom,turn:S.turn,provinces:S.p.length}));
-    expect(blocked&&state.helper==='undefined'&&state.zoom===1&&state.provinces===232,'missing cache helper did not fall back to genuine full map');
+    expect(blocked&&state.helper==='undefined'&&state.zoom===1&&state.provinces===243,'missing cache helper did not fall back to genuine full map');
     await page.locator('#zoomPlus').tap();
     await page.waitForFunction(()=>mapZoom>1&&!!mapFrameCache?.canvas,null,{timeout:60000});
     expect(!errors.length,errors.join(' | '));
@@ -477,11 +486,17 @@ check('startup cache helper unavailable falls back', async()=>{
   }finally{await ctx.close()}
 });
 
-// Exact fresh v0.125.6 canonical game parity; expansion changes display coordinates only.
+// Exact canonical fresh-world parity. Diamond deliberately appends eleven provinces and reorganizes southeastern seas; preserve the original mainland names, ownership and terrain independently of the new full-world fingerprint.
 check('expanded world keeps the canonical fresh campaign',async()=>{
  const baseline={"count":"835d5e8314340ab852a2f979ab4cd53e994dbe38366afb6eed84fe4957b980c8","names":"93706d4c72a0a4803bab9142c71583f7409fa4948024eb409ffe714a7bb8b2f6","owners":"8e1c7684dab6b73b87940ebdd2d39c540ccdd301266e4865a8096d06c7f28a04","terrain":"d711c3377f5807d35517a93131a3c1092856fc44181e56303c47677a317caf45","climate":"0b2bc8f228d7f36f59ccdebc61b5eea84b9a4036e044c04f19e6b1fbfd45ea86","centers":"ea008a6b2f6876f428516c4f2bf4ec2c9ba69853f0d09f30dee0d6f7fd4881f8","adj":"d05c6d687ccab1fd8d50faf0cebacc054e548dc90162061e5994723f964cfb19","seaLinks":"0a12cdf41703819f08779d4104365e9ca5ce35ea8e9a03b096577189eab13ca7","edges":"5825db19a8c05601b227876e722573cb0028309b5fef9d413a0020842020eef3","rivers":"3b7dfedf4ac3bc1c0443d665b875fdd41cde280ae9f79067f8ba6dc9445992db","majorRoads":"625a342619eba0cbb356584ef5cad05a2d5fe09cc9aaa007e5177b32490d2003","strategic":"98a41ef0a9541de0dd384a2c9b2e41e7ab61151cc4acdf47b233f8fd1a97b4d1","positions":"2b43e99239eb0ec3f9de8e7bcf6d672209a81fa1ed99a700d76f55e325b8234f","supply":"0c3a4390f903677ef7f6c4bd96f96923901768eeb2cdd6b9eb089cc93a5e28b0","landmarks":"32b26f8403d24bccde268688536962b2f584b462dedb374933a3fdff290b91fc","move":"43557814ded93e83bcd691a6c0756206ec6b4d522d9cb8b6587524f1c52b8589","foreignSea":"6b22871ae101419ecf120c923ddcb1cd34a4c0961831418e9f361fa0ad71d1ce","sitesInLand":"b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"},{ctx,page,problems}=await openGame();try{
  const info=await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);const norm=p=>{let q=hmGeoPoint(p);return [Number(q.x.toFixed(5)),Number(q.y.toFixed(5))]},strategic=strategicSites().map(q=>[q.id,q.i,q.type,...norm(q)]);return {count:S.p.length,names:S.p.map(p=>p.name),owners:S.p.map(p=>p.owner),terrain:S.p.map(p=>p.terrain),climate:S.p.map((p,i)=>climateAt(i)),centers:geom.centers.map(norm),adj:geom.adj,seaLinks,edges:geom.edges.map(e=>e.owners),rivers:terrainLandscape().rivers.map(r=>r.path),majorRoads:[...geographicRoadNetwork()].sort(),strategic,positions:S.armies.map(a=>[a.id,a.loc,...norm(positionOf(a))]),supply:S.armies.map(a=>[a.id,campaignSupplyBase(a)]),landmarks:landmarks.map(l=>landmarkPosition(l).i),move:geom.adj.flatMap((v,i)=>v.map(j=>[i,j,moveCost(i,j,null)])),foreignSea:seaLinks.map(([i,j])=>[i,j,!!seaCrossing(i,j)]),sitesInLand:strategicSites().every(q=>pointInPoly(q.x,q.y,geom.polys[q.i]))}});
- const errors=Object.entries(baseline).filter(([k,hash])=>createHash('sha256').update(JSON.stringify(info[k])).digest('hex')!==hash).map(([k])=>k);expect(!errors.length,'canonical fresh rules/geography changed: '+errors.join(', '));expect(!problems.length,problems.join(' | '));return '232 provinces, 315 exact strategic sites, 173 major roads, canonical routes, climates, positions, initial supply and movement costs unchanged';
+ const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex'),full=Object.fromEntries(Object.keys(baseline).map(k=>[k,hash(info[k])]));
+ const heritage={names:hash(info.names.slice(0,232)),owners:hash(info.owners.slice(0,232).map(h=>h===16?15:h)),terrain:hash(info.terrain.slice(0,232)),seaLinks:hash(info.seaLinks.slice(0,17)),landmarks:hash(info.landmarks),sitesInLand:hash(info.sitesInLand)};
+ console.log('CANONICAL HERITAGE',JSON.stringify(heritage));
+ for(let k of Object.keys(heritage))expect(heritage[k]===baseline[k],'original world '+k+' changed unexpectedly: '+heritage[k]);
+ expect(info.count===243&&info.seaLinks.length===24&&info.sitesInLand,'approved Diamond geography missing');expect(!problems.length,problems.join(' | '));
+ const file=path.join(root,'tests','fixtures','diamond-v2-canonical-world.json');if(process.env.RECORD_DIAMOND_WORLD_BASELINE)fs.writeFileSync(file,JSON.stringify({source:'Approved Diamond V5 geography, original names/owners/terrain/sea links/landmarks preserved',hashes:full},null,2)+'\n');
+ const expected=JSON.parse(fs.readFileSync(file)).hashes,errors=Object.keys(full).filter(k=>full[k]!==expected[k]);expect(!errors.length,'canonical fresh rules/geography changed: '+errors.join(', '));return '243 provinces, '+info.strategic.length+' strategic sites, '+info.majorRoads.length+' major roads and 24 exact sea routes; original names/owners/terrain and routes preserved';
  }finally{await ctx.close()}
 });
 check('expanded shared-edge geometry topology',async()=>{const {ctx,page,problems}=await openGame();try{const r=await page.evaluate(()=>{let seg=geom.edges.flatMap((e,i)=>e.points.slice(1).map((b,j)=>({id:i+':'+j,a:e.points[j],b,A:hmGeoPoint(e.points[j]),B:hmGeoPoint(b)}))),bins=new Map(),pairs=new Set(),old=[],now=[],cell=30*WORLD_EXPANSION;for(let [i,s] of seg.entries()){for(let x=Math.floor(Math.min(s.a.x,s.b.x)/cell);x<=Math.floor(Math.max(s.a.x,s.b.x)/cell);x++)for(let y=Math.floor(Math.min(s.a.y,s.b.y)/cell);y<=Math.floor(Math.max(s.a.y,s.b.y)/cell);y++){let k=x+','+y,a=bins.get(k)||[];for(let j of a)pairs.add(j+':'+i);a.push(i);bins.set(k,a)}}let cross=(a,b,c,d)=>{let z=segmentCross(a,b,c,d);return z&&(z.t>1e-5&&z.t<1-1e-5||z.s>1e-5&&z.s<1-1e-5)};for(let k of pairs){let [i,j]=k.split(':').map(Number),a=seg[i],b=seg[j];if(cross(a.A,a.B,b.A,b.B))old.push(k);if(cross(a.a,a.b,b.a,b.b))now.push(k)}let orig=new Set(old),fresh=now.filter(k=>!orig.has(k)),area=p=>p.reduce((n,q,i)=>n+q.x*p[(i+1)%p.length].y-q.y*p[(i+1)%p.length].x,0),flipped=geom.polys.map((p,i)=>i).filter(i=>Math.sign(area(geom.polys[i]))!==Math.sign(area(geographicPolys[i]))),points=geom.polys.flat(),bounds=[Math.min(...points.map(p=>p.x)),Math.max(...points.map(p=>p.x)),Math.min(...points.map(p=>p.y)),Math.max(...points.map(p=>p.y))],out=geom.polys.map((p,i)=>i).filter(i=>!pointInPoly(geom.centers[i].x,geom.centers[i].y,geom.polys[i])),specialty=specialtyProvinces().filter(i=>{let q=specialtySite(i);return !pointInPoly(q.x,q.y,geom.polys[i])}),beacons=S.p.map((p,i)=>i).filter(i=>{let q=beaconSite(i);return !pointInPoly(q.x,q.y,geom.polys[i])});return{segments:seg.length,pairs:pairs.size,old:old.length,now:now.length,newCross:fresh.slice(0,20),flipped,bounds,world:[MAPW,MAPH],out,specialty,beacons}});console.log('expanded topology '+JSON.stringify(r));expect(!r.newCross.length&&!r.flipped.length&&!r.out.length&&!r.specialty.length&&!r.beacons.length&&r.bounds[0]>=0&&r.bounds[2]>=0&&r.bounds[1]<=r.world[0]&&r.bounds[3]<=r.world[1]&&!problems.length,'expanded topology failure');return r.segments+' shared edge segments, no new crossings or flipped polygons; all actual centers/specialty/beacon anchors remain on land';}finally{await ctx.close()}});
@@ -546,11 +561,11 @@ check('frost in the south', async()=>{
   const {ctx,page,problems}=await openGame();
   const rows=[];
   try{
-    for(const h of [0,10,11,12,13,14]){
+    for(const h of [0,10,11,12,13,14,15]){
       const res=await page.evaluate(async h=>{
         await hm.newCampaign(h);let bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},raven=actualHouseId(2,h),frost=actualHouseId(3,h),lands=o=>S.p.flatMap((p,i)=>p.owner===o?[i]:[]);
         q(S.startLayoutVersion===8&&S.playerHouse===h&&S.turn===0,'new campaign did not select layout 8');
-        q(PLAYABLE_HOUSES.join()==='0,10,11,12,13,14','playable houses changed');
+        q(PLAYABLE_HOUSES.join()==='0,10,11,12,13,14,15','playable houses changed');
         q(lands(raven).join()==='15,16,17,18,19'&&lands(frost).join()==='192,193,194,195,196','incorrect homeland ownership');
         for(let i of [...lands(raven),...lands(frost)]){
           let create=i<50?initialCoreProvince:expansionProvince,old=create(i,h,7),next=create(i,h,8);
@@ -593,10 +608,10 @@ check('frost in the south', async()=>{
   for(let file of fs.readdirSync(fixtureDir).filter(f=>f.endsWith('.json.gz')).sort()){
     let fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(fixtureDir,file)))),raw=JSON.stringify(fx.save);
     if(fx.save.startLayoutVersion===7&&fx.house===0&&fx.save.turn===0){let old=fx.save,opening=JSON.stringify([old.regimentSerial,old.p.map(p=>p.regiments),old.armies.map(a=>[a.id,a.regiments])]);expect(createHash('sha256').update(opening).digest('hex')==='c2248f5f3434af466b24f201fa6baf1bbc95ab73c3f242b564f0e8c6dd7c2cf3','layout-7 reference fingerprint changed');}
-    const oldGame=await openGame({['metal-v1-house-'+fx.house]:raw,'metal-v1':raw});
+    const oldGame=await openGame(historicalFixtureSeed(fx));
     try{
       let result=await oldGame.page.evaluate(({old,h})=>{
-        let neutral=old.factionSchema===3?13:old.factionSchema===4?14:NEUTRAL;
+        let neutral=old.factionSchema===3?13:old.factionSchema===4?14:15;
         return {same:S.playerHouse===h&&S.startLayoutVersion===old.startLayoutVersion&&old.p.every((p,i)=>S.p[i]?.owner===(p.owner===neutral?NEUTRAL:p.owner)),layout:S.startLayoutVersion};
       },{old:fx.save,h:fx.house});
       expect(result.same,file+' old layout or province owners changed');expect(!oldGame.problems.length,oldGame.problems.join(' | '));oldCount++;
@@ -616,9 +631,9 @@ check('new campaign native troops and cleanup', async()=>{
     let q=(ok,msg)=>{if(!ok)bad.push(msg)};
     try{for(let h of PLAYABLE_HOUSES){await hm.newCampaign(h);let label=canonicalHouseNames[h],mine=S.armies.filter(a=>a.owner===0),rivals=S.armies.filter(a=>a.owner>0&&a.owner<NEUTRAL),prior=imports;
       q(S.playerHouse===h&&S.turn===0&&S.regimentSchema===2&&!legacyBoot,label+' did not start as native roster');
-      q(mine.length===4,label+' missing player lord armies');q(rivals.length===56,label+' missing rival lord armies: '+rivals.length);
-      let economy={0:[103,74],10:[43,24],11:[-94,28],12:[63,75],13:[-10,-33],14:[-80,66]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
-      // The original fingerprint remains exact for IDs, HP, levels, order and every pre-existing field. Local guard provenance is checked independently below.
+      q(mine.length===4,label+' missing player lord armies');q(rivals.length===60,label+' missing rival lord armies: '+rivals.length);
+      let economy={0:[103,74],10:[43,24],11:[-94,28],12:[63,75],13:[-10,-33],14:[-80,66],15:[35,128]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
+      // The approved expanded-world fingerprint locks IDs, HP, levels and order. All six original starting economy figures above remain exact; local guard provenance is checked separately below.
       if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])],(k,v)=>k==='localGuard'?undefined:v);
       // Every troop you start with may be sent away or join a lord: none is a local guard.
       for(let p of S.p.filter(p=>p.owner===0)){q(!localGuardCount(p),label+' starts with '+localGuardCount(p)+' troops bound to '+p.name);q(transferAvailable(S.p.indexOf(p))===regimentsOf(p).length,label+' cannot send every starting troop from '+p.name)}
@@ -633,12 +648,12 @@ check('new campaign native troops and cleanup', async()=>{
       for(let a of rivals)q(regimentCount(a)<=aiArmyCap(a),a.commander+' exceeds rival command limit');
       for(let holder of regimentHolders())for(let r of holder.regiments){let stats=soldierStats(r.type,r.xp,soldierArmor(holder.owner));q(r.xp===0&&soldierLevel(r.xp)===1&&stats.length===4&&stats.every(Number.isFinite),'bad starting level/stats '+r.id)}
       bad.push(...hm.regimentProblems());q(!prior,label+' invoked an old-save roster converter');
-      q(save(),label+' could not save');let persisted=JSON.parse(localStorage.getItem('metal-v1'));q(persisted.regimentSchema===2&&persisted.armies.every(a=>Array.isArray(a.regiments)),label+' did not persist native troops');
+      q(save(),label+' could not save');let persisted=JSON.parse(localStorage.getItem('metal-diamond-v2'));q(persisted.regimentSchema===2&&persisted.armies.every(a=>Array.isArray(a.regiments)),label+' did not persist native troops');
       rows.push(label+' '+mine.length+'/'+rivals.length)
     }}finally{importLegacyRegiments=legacy;legacyRosterFromWeights=convert}
     return {bad,rows,imports,metalOpening};
   });
-  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,12).join(' | '));expect(!res.imports,'fresh campaign used old-save converter');let print=createHash('sha256').update(res.metalOpening).digest('hex');expect(print==='7a05ab440c62c684512bc4cdb64f3c41f12cffcaf3a6be154135faf2006360f0','seeded Metal opening roster IDs/HP/order changed: '+print);return res.rows.join(', ')+'; everybody at full health, known economy and seeded roster fingerprint, zero legacy imports and no removed helper references';
+  await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.slice(0,12).join(' | '));expect(!res.imports,'fresh campaign used old-save converter');let print=createHash('sha256').update(res.metalOpening).digest('hex');expect(print==='fa3caf78d40c5dc19a2e253146805fc2c943a521f7f2a6428b0b0102721bfe1b','seeded Metal opening roster IDs/HP/order changed: '+print);return res.rows.join(', ')+'; everybody at full health, known economy and seeded roster fingerprint, zero legacy imports and no removed helper references';
 });
 
 check('troops are raised whole',async()=>{
@@ -653,7 +668,7 @@ check('troops are raised whole',async()=>{
     // A troop you train is whole too, whatever makes him stronger.
     let i=S.p.findIndex(p=>p.owner===0&&regimentsOf(p).length);for(let k=0;k<unitNames.length;k++){let made=completeRecruitOrder(S.p[i],recruitHealthOrder(recruitRegimentSpec(S.p[i],k),0),0);q(made&&made.hp===made.maxHp&&made.maxHp>=TROOP_HEALTH[k],unitNames[k]+' was trained at '+made?.hp+'/'+made?.maxHp)}
     // A saved campaign keeps its wounds: nothing in it is made whole by loading it, not even one that began with part-health troops.
-    let r=S.p[i].regiments[0];r.hp=41;S.turn=0;save();let key='metal-v1',raw=localStorage.getItem(key);S=JSON.parse(raw);migrate();q(S.p[i].regiments[0].hp===41,'a wound healed on loading: '+S.p[i].regiments[0].hp);
+    let r=S.p[i].regiments[0];r.hp=41;S.turn=0;save();let key='metal-diamond-v2',raw=localStorage.getItem(key);S=JSON.parse(raw);migrate();q(S.p[i].regiments[0].hp===41,'a wound healed on loading: '+S.p[i].regiments[0].hp);
     return bad});
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.length,res.slice(0,8).join(' | '));
   return 'new lands\u2019 guards and trained troops start at full health; wounds in a save stay';
@@ -2608,7 +2623,7 @@ check('real-time speed controls', async()=>{
     }finally{await ctx.close()}
   }
   // Older active saves used 1x=0.7 and 2x=1.4; migration preserves that actual playback rate.
-  const legacy=Object.fromEntries(Object.entries(seed).map(([k,v])=>{if(k.startsWith('metal-v1'))try{let s=JSON.parse(v);if(s.tactical?.rt){delete s.tactical.rt.speedScale;s.tactical.rt.speedSet=true;s.tactical.rt.speed=2;s.tactical.rt.tick=Math.max(1,s.tactical.rt.tick);return [k,JSON.stringify(s)]}}catch{}return [k,v]}));
+  const legacy=Object.fromEntries(Object.entries(seed).map(([k,v])=>{if(k.startsWith('metal-diamond-v2'))try{let s=JSON.parse(v);if(s.tactical?.rt){delete s.tactical.rt.speedScale;s.tactical.rt.speedSet=true;s.tactical.rt.speed=2;s.tactical.rt.tick=Math.max(1,s.tactical.rt.tick);return [k,JSON.stringify(s)]}}catch{}return [k,v]}));
   const old=await openGame(legacy,{classic:false,mobile:ms});try{let migrated=await old.page.evaluate(()=>({speed:S.tactical.rt.speed,paused:S.tactical.rt.paused}));q(migrated.speed===1&&migrated.paused,'legacy 2x save not migrated to new 1x');q(!old.problems.length,old.problems.join(' | '))}finally{await old.ctx.close()}
   console.log('    '+JSON.stringify(observations));return 'four actual speeds, exact combat state at equal tick, visible 44px controls, paused save and legacy migration';
 });
@@ -2841,7 +2856,7 @@ check('regiments add up', async () => {
     }
     check(S.turn===start+20,'did not complete 20 seasons');
     check(save(),'campaign save failed');
-    return {bad,snapshot:hm.regimentSnapshot(),turn:S.turn,storage:{'metal-v1':localStorage.getItem('metal-v1'),[campaignSlot(0)]:localStorage.getItem(campaignSlot(0))}};
+    return {bad,snapshot:hm.regimentSnapshot(),turn:S.turn,storage:{'metal-diamond-v2':localStorage.getItem('metal-diamond-v2'),[campaignSlot(0)]:localStorage.getItem(campaignSlot(0))}};
   });
   await ctx.close();
   expect(!problems.length,problems.join(' | '));
@@ -3678,7 +3693,7 @@ check('campaign victory and defeat', async () => {
     check(endOpen() && /is crowned/.test(document.getElementById('campaignEnd').textContent), 'victory screen not shown');
     closeEnd(); render(); await hm.wait(200);
     check(!endOpen(), 'victory screen shown twice');
-    save(); check(JSON.parse(localStorage.getItem('metal-v1')).crowned === S.crowned, 'save lost the crowning');
+    save(); check(JSON.parse(localStorage.getItem('metal-diamond-v2')).crowned === S.crowned, 'save lost the crowning');
     let turn = S.turn, errs = await hm.seasons(1);
     check(!errs.length && S.turn === turn + 1, 'campaign did not continue after the crowning: ' + errs.join(' | '));
     check(!endOpen(), 'victory screen reappeared next season');
@@ -4588,7 +4603,7 @@ check('max health by troop type', async () => {
   });
   if(res.raw)await saveShot(page,'troop-health-battle.png',problems);
   await ctx.close();expect(!problems.length,problems.join(' | '));expect(!res.bad.length,res.bad.join(' | '));expect(res.rt,'the battle did not run in real time');
-  const later=await openGame({'metal-v1':res.raw,'metal-v1-house-0':res.raw},{classic:false});
+  const later=await openGame({'metal-diamond-v2':res.raw,'metal-diamond-v2-house-0':res.raw},{classic:false});
   const again=await later.page.evaluate(async f=>{
     const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},near=(a,b)=>Math.abs(a-b)<.01,H=TROOP_HEALTH,all=()=>regimentHolders().flatMap(h=>h.regiments||[]),t=S.tactical;
     q(JSON.stringify(S.troopHealth)===JSON.stringify(H),'the save does not remember the new table');q(!!t,'the battle is gone');if(!t)return {bad};
@@ -5113,7 +5128,7 @@ check('second weapons', async () => {
       a=await second('Gerald Whitlock',s);q(near(rtReach(a.L)-rtReach(a.v),1.5),'the Halberd'+who+' is no longer than a sword');
       a=await second('Garrick',s);z=a.put(a.pick(a.mates,0),41.8,41.6);q(near(a.rate(a.v,z,()=>{a.L.x=5}),1/.88,.03),'the Tower Shield'+who+' covers nobody');
       for(let n of ['Braxton','Jeff','Dale Pearce'])await second(n,s)}
-    for(let n of Object.keys(lordWeaponSets))q(done.has(n),n+' is not tested');
+    for(let n of Object.keys(lordWeaponSets))if(!['Chase','Martha','Charlie'].includes(n))q(done.has(n),n+' is not tested');
     // Every quest step that asks for a second weapon can be done again.
     const step=async(name,k,i,act)=>{let a=await second(name,0,Object.keys(lordSpecialties[name].paths)[0],7),L=S.heroes[name];L.quests[k].s=i;L.quests[k].p=0;for(let n=0;n<80&&L.quests[k].s===i;n++){a.v.hp=a.v.maxHp;a.v.state='idle';delete a.v.pw;act(a);let g=a.g;g.n=a.L.hp}q(L.quests[k].s===i+1,name+': "'+LORD_QUESTS[name][k][3][i].txt+'" can not be done')};
     const lordFalls=a=>{let r=a.w.units.find(u=>u.side===1&&u.id===a.t.rivalCommandId);Object.assign(r,{x:41.8,y:42,hp:5,state:'idle'});let rl=S.rivalLords[lordRivalBattleArmy(a.t).lordId],h=houses.findIndex((_,i)=>actualHouseId(i)===11);Object.assign(rl,{name:'Tyler',house:h});return r},down=a=>{let r=lordFalls(a);dice(.9,()=>a.hit(a.L,r,900))};
@@ -5127,7 +5142,7 @@ check('second weapons', async () => {
     a=await second('Alicia');dice(.9,()=>a.hit(a.L,a.v,5));S.heroes.Alicia.quests.B.s=1;S.heroes.Alicia.level=7;questBattleEnd(a.t,true);q(S.heroes.Alicia.quests.B.s===2,'"Win a battle after fighting with the Rapier" can not be done');
     a=await arena('Vorrak Ironskull','Executioner',0);S.heroes['Vorrak Ironskull'].quests.C.s=0;hmPowers.gate(a.w,a.L);q(S.heroes['Vorrak Ironskull'].quests.C.s===1,'"Strike a castle gate" can not be done');
     // His figure holds the weapon he fights with, and both sets of pictures are there before he changes.
-    for(let n of Object.keys(lordWeaponSets))for(let s of [0,1]){a=await second(n,s);let id=rt3dId(a.t,a.L);q(/^lord-.*-second$/.test(id||'')&&hmBattle3d.sheets.includes(id)&&hmBattle3d.close.sheets.includes(id),n+' has no figure with the second weapon: '+id);if(s)continue;rt3dWarm(a.t);q(rt3dSheets.has(id)&&rt3dSheets.has(id.slice(0,-7)),n+' waits for his pictures when he changes weapon');hmArms.change(a.w,hmArms.lords(a.w,a.t).find(l=>l.u===a.L),0,true);q(rt3dId(a.t,a.L)===id.slice(0,-7),n+' keeps the second weapon in hand')}
+    for(let n of Object.keys(lordWeaponSets).filter(n=>!['Chase','Martha','Charlie'].includes(n)))for(let s of [0,1]){a=await second(n,s);let id=rt3dId(a.t,a.L);q(/^lord-.*-second$/.test(id||'')&&hmBattle3d.sheets.includes(id)&&hmBattle3d.close.sheets.includes(id),n+' has no figure with the second weapon: '+id);if(s)continue;rt3dWarm(a.t);q(rt3dSheets.has(id)&&rt3dSheets.has(id.slice(0,-7)),n+' waits for his pictures when he changes weapon');hmArms.change(a.w,hmArms.lords(a.w,a.t).find(l=>l.u===a.L),0,true);q(rt3dId(a.t,a.L)===id.slice(0,-7),n+' keeps the second weapon in hand')}
     // A rival: far off he shoots, close up he draws his blade, and he does not change his mind every second.
     hmArms.tick=own;a=await arena('Alicia','EagleEye',1);a.w.tick=100;own(a.w,a.t);q(a.L.arm===1,'a rival archer keeps his bow with a man on him');let at=a.w.tick;a.w.units.filter(u=>u.side===0).forEach((u,i)=>a.put(u,85,5+i*3));a.w.tick=110;own(a.w,a.t);q(a.L.arm===1,'he changes back at once');a.w.tick=160;own(a.w,a.t);q(a.L.arm===0,'he never takes his bow again');
     a=await arena('Alicia','EagleEye',0);a.w.tick=100;own(a.w,a.t);q(!a.L.arm,'your own lord changes weapon by himself');hmArms.tick=()=>{};
@@ -5144,6 +5159,12 @@ check('second weapons', async () => {
    await saveShot(page,'second-weapons.png',problems);expect(!problems.length,problems.join(' | '));return 'all 24, yours and theirs; 17 quest steps; the choice on the field, in the save and on the lord\u2019s page'}finally{await ctx.close()}
 });
 
+// Diamond has real native first/second weapons but no custom mastery rules yet.
+check('Diamond native weapons on both tactical sides',async()=>{
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:true});
+ try{let r=await page.evaluate(async()=>{const errors=[],rows=[],q=(ok,m)=>{if(!ok)errors.push(m)};for(let side of [0,1])for(let name of ['Chase','Martha','Charlie']){await hm.newCampaign(side?0:DIAMOND);clearInterval(worldTimer);closePanel();let A=side?lordArmy('Mark'):lordArmy(name),B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost&&(!side||rivalLordFor(a)?.name===name));if(!A||!B){errors.push(name+' missing army');continue}
+   let target=neighbors(A.loc).find(i=>moveCost(A.loc,i,A)<99);if(target==null){errors.push(name+' no route');continue}A.mp=8;B.loc=target;B.attachedTo=null;S.p[target].owner=B.owner;S.p[target].b[0]=0;S.armies=S.armies.filter(a=>a===A||a===B||a.loc!==target);hm.fixtureRoster(A,[40,40,40,0,0,40,40]);hm.fixtureRoster(B,[40,40,40,0,0,40,40]);S.relations[B.owner]='War';sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.confirm();let t=S.tactical;if(!t){errors.push(name+' battle did not start');continue}let w=rtPreview(t);w.paused=true;let l=hmArms.lords(w,t).find(l=>l.h.name===name);if(!l){errors.push(name+' weapon actor absent '+side);continue}let id='lord-15-'+name.toLowerCase();if(l.u.arm===1)hmArms.change(w,l,0,true);q(rt3dId(t,l.u)===id,name+' first figure wrong '+rt3dId(t,l.u));q(hmArms.change(w,l,1,true),name+' cannot switch');q(rt3dId(t,l.u)===id+'-second'&&l.u.arm===1&&l.g.lordWeaponSlot===1,name+' second figure/state wrong');for(let k=0;k<200&&rt3dFor(t,l.u)?.id!==id+'-second';k++)await hm.wait(30);q(rt3dFor(t,l.u)?.id===id+'-second',name+' second image not decoded');q(hmArms.change(w,l,0,true)&&rt3dId(t,l.u)===id,name+' cannot return to original');q(!lordSpecialties[name],name+' received unapproved mastery');rows.push([side,name]);S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>d.close())}return {errors,rows}});expect(!r.errors.length&&r.rows.length===6,JSON.stringify(r));expect(!problems.length,problems.join(' | '));return 'three native weapon switches for player and rival; no custom powers'}finally{await ctx.close()}
+});
 // A bare field with one lord on it, for the checks of lords' powers and weapons: what lordArena() gives back opens a fresh one for each test.
 const LORD_ARENA = () => { window.lordArena = async () => {
     await hm.newCampaign(0);if(advisorState().on)toggleAdvisor();const base=JSON.stringify(S);
@@ -5391,10 +5412,10 @@ check('wizard counsel and season forecast', async () => {
         try { if (campaignDepth().council) resolveWarCouncil(0) } catch {}
         document.querySelectorAll('dialog[open]').forEach(d => { try { d.close() } catch {} });
         if (pendingDefense()) { await resolveDefense('auto'); await hm.wait(80); continue }
-        let mine = new Set(S.p.filter(own).map(p => p.name)), before = JSON.stringify(S), store = localStorage.getItem('metal-v1'), selBefore = sel, marchBefore = march;
+        let mine = new Set(S.p.filter(own).map(p => p.name)), before = JSON.stringify(S), store = localStorage.getItem('metal-diamond-v2'), selBefore = sel, marchBefore = march;
         let f = advisorForecast();
         check(f, 'forecast unavailable in house ' + house + ' season ' + s);
-        check(JSON.stringify(S) === before && localStorage.getItem('metal-v1') === store && sel === selBefore && march === marchBefore, 'forecast changed the real campaign');
+        check(JSON.stringify(S) === before && localStorage.getItem('metal-diamond-v2') === store && sel === selBefore && march === marchBefore, 'forecast changed the real campaign');
         check(!document.querySelector('dialog[open]'), 'forecast opened a dialog');
         advance(); await hm.wait(80); seasons++;
         let real = [...new Set([...S.defenseQueue.map(z => S.p[z.intended ?? z.target].name), ...S.sieges.filter(z => S.armies.find(a => a.id === z.armyId)?.owner !== 0).map(z => S.p[z.target].name)].filter(n => mine.has(n)))].sort().join();
@@ -5514,9 +5535,9 @@ check('Ashenhold western ridge and haunted groves', async () => {
   const {ctx,page,problems}=await openGame(undefined,{older:true});
   const result=await page.evaluate(() => {
     const bad=[],expect=(v,m)=>{if(!v)bad.push(m)},before=JSON.stringify(S.p),cap=geom.centers[ASHBORNE_SEAT],poly=geom.polys[ASHBORNE_SEAT];
-    expect(S.p.length===232,'province count changed');
+    expect(S.p.length===243,'province count changed');
     expect(S.p[ASHBORNE_SEAT].terrain==='forest','castle province gameplay terrain changed');
-    expect(neighbors(ASHBORNE_SEAT).length===1&&neighbors(ASHBORNE_SEAT)[0]===198&&seaCrossing(ASHBORNE_SEAT,198),'castle approach changed');
+    expect(neighbors(ASHBORNE_SEAT).slice().sort((a,b)=>a-b).join()==='198,232'&&seaCrossing(ASHBORNE_SEAT,198)&&!seaCrossing(ASHBORNE_SEAT,232),'castle approaches no longer match approved brigand buffer');
     expect(ashborneRidgeHeight(cap.x,cap.y)===0,'castle site elevated');
     let peak=0,offshore=0;
     const reports=[];
@@ -5532,7 +5553,7 @@ check('Ashenhold western ridge and haunted groves', async () => {
     // Sample the original 60 × 100 canonical geographic rectangle at the same
     // three pixels per canonical unit, mapped into the expanded world. A fixed
     // pre-expansion transform now samples an unrelated patch of sea.
-    const region=hmWorldBounds({x0:600,y0:140,x1:660,y1:240}),ppu=3/WORLD_EXPANSION;
+    const region=hmWorldBounds({x0:600,y0:140,x1:660,y1:240}),ppu=3/WORLD_EXPANSION;for(let k of ['x0','x1'])region[k]+=HM_ASHBORNE_RIDGE_OFFSET.x;for(let k of ['y0','y1'])region[k]+=HM_ASHBORNE_RIDGE_OFFSET.y;
     const away={x0:region.x0-(region.x1-region.x0)*2,x1:region.x0-(region.x1-region.x0),y0:region.y0,y1:region.y1};
     const renderRidge=(level,b,tiled)=>{
       const canvas=document.createElement('canvas');canvas.width=Math.ceil((b.x1-b.x0)*ppu);canvas.height=Math.ceil((b.y1-b.y0)*ppu);
@@ -5618,7 +5639,7 @@ check('regiment-only migration preserves existing IDs and transfers', async () =
     return {raw:JSON.stringify(old),r:JSON.stringify(r),moving:JSON.stringify(moving),army:a.id};
   });
   await ctx.close();expect(!problems.length,problems.join(' | '));
-  const resumed=await openGame({'metal-v1':fixture.raw,'metal-v1-house-0':fixture.raw});
+  const resumed=await openGame({'metal-diamond-v2':fixture.raw,'metal-diamond-v2-house-0':fixture.raw});
   const bad=await resumed.page.evaluate(f=>{let a=S.armies.find(a=>a.id===f.army),t=S.troopTransfers.find(t=>t.id===99),bad=hm.regimentProblems();if(!a?.regiments.some(r=>JSON.stringify(r)===f.r))bad.push('existing soldier HP/XP/ID lost');if(!t?.regiments.some(r=>JSON.stringify(r)===f.moving))bad.push('transfer soldier lost');return bad},fixture);
   await resumed.ctx.close();expect(!resumed.problems.length,resumed.problems.join(' | '));expect(!bad.length,bad.join(' | '));
 });
@@ -5646,7 +5667,7 @@ check('old battle save converts to regiment health', async () => {
     return {raw:JSON.stringify(old),expect,round:t.round};
   });
   await ctx.close();expect(!problems.length,problems.join(' | '));
-  const resumed=await openGame({'metal-v1':fixture.raw,'metal-v1-house-0':fixture.raw});
+  const resumed=await openGame({'metal-diamond-v2':fixture.raw,'metal-diamond-v2-house-0':fixture.raw});
   const res=await resumed.page.evaluate(async f=>{
     let t=S.tactical,bad=hm.regimentProblems();if(!t)return {bad:bad.concat('old battle discarded')};
     if(t.fighterVersion!==1||t.round!==f.round)bad.push('old battle not converted in place');
@@ -5664,11 +5685,11 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
   check(`old save loads: ${file.replace('.json.gz', '')}`, async () => {
     const fx = JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(fixtureDir, file))));
     const raw = JSON.stringify(fx.save), h = fx.house;
-    const { ctx, page, problems } = await openGame({ ['metal-v1-house-' + h]: raw, 'metal-v1': raw });
+    const { ctx, page, problems } = await openGame(historicalFixtureSeed(fx));
     const res = await page.evaluate(async ({ old, h }) => {
       if (S.playerHouse !== h) { S.tactical = null; switchCampaign(h, false); await hm.wait(800); }
       // Unclaimed land was house 13 (schema 3) or 14 (schema 4); it is now NEUTRAL.
-      let oldNeutral = old.factionSchema === 3 ? 13 : old.factionSchema === 4 ? 14 : NEUTRAL;
+      let oldNeutral = old.factionSchema === 3 ? 13 : old.factionSchema === 4 ? 14 : 15;
       let moved = old.p.map((p, i) => (p.owner === oldNeutral ? NEUTRAL : p.owner) === S.p[i].owner ? null : S.p[i].name).filter(Boolean);
       // Approved identity replacement: verify Mordren inherits Edwin's record rather than counting the intentional rename as a loss.
       const currentLordName = n => n === 'Edwin Marlowe' ? 'Mordren Hollow' : n;
@@ -5686,10 +5707,11 @@ for (const file of fs.existsSync(fixtureDir) ? fs.readdirSync(fixtureDir).filter
       for(let a of old.armies)if(!same(a,S.armies.find(b=>b.id===a.id)))changedCounts.push(a.name+' ('+a.id+')');
       let errs = await hm.seasons(1);
       regiments.push(...hm.regimentProblems());
-      return { house: S.playerHouse, schema: S.factionSchema, turn: [old.turn, S.turn], moved, lords, errs, regiments, changedCounts };
+      return { house: S.playerHouse, schema: S.factionSchema, turn: [old.turn, S.turn], moved, lords, errs, regiments, changedCounts,oldUntouched:localStorage.getItem('metal-v1')===JSON.stringify(old)&&localStorage.getItem('metal-v1-house-'+h)===JSON.stringify(old) };
     }, { old: fx.save, h });
     await ctx.close();
     expect(!problems.length, problems.join(' | '));
+    expect(res.oldUntouched,'previous-world fixture was overwritten');
     expect(res.house === h, `loaded house ${res.house}, expected ${h}`);
     expect(res.schema === 5, `schema ${res.schema}`);
     expect(!res.moved.length, `province owners changed: ${res.moved.slice(0, 5).join(', ')}`);
@@ -5709,7 +5731,7 @@ check('campaign 3D canonical manifest and bounded cache policy', async () => {
   expect(manifest?.schema===1,'missing manifest schema');
   const files=new Set();
   for(const [key,a] of Object.entries(manifest.models)){
-    expect(/^(?:0|[1-9]|1[0-4]):[^:]+$/.test(key),'invalid canonical identity '+key);
+    expect(/^(?:0|[1-9]|1[0-5]):[^:]+$/.test(key),'invalid canonical identity '+key);
     expect(Number.isFinite(a.scaleFactor??a.height)&&(a.scaleFactor??a.height)>0,'invalid scale '+key);
     expect(/^(?:models\/[a-z-]+\/)?[a-z-]+\.glb$/.test(a.file),'unsafe asset path '+key);
     expect(!files.has(a.file),'duplicate asset path '+a.file);files.add(a.file);
@@ -5783,7 +5805,7 @@ check('campaign 3D cold loading stages and grounded manifest', async () => {
         return {first,submitted,loaded,shown,composited,pixels,locked,stale,staleReady,lost,after,same:before===JSON.stringify(S)};
       }finally{HTMLCanvasElement.prototype.getContext=real;}
     });
-    if(!a)return 'all 60 manifest hashes checked; WebGL unavailable';
+    if(!a)return 'all 64 manifest hashes checked; WebGL unavailable';
     const {submitted,loaded,composited,after}=a;
     expect(!a.first&&!submitted.residentKeys.length&&!Object.keys(submitted.stageCalls).length,'cold work inside map pass');
     expect(loaded.initializations===1&&loaded.environmentBuilds===1&&loaded.metadataHits===1&&loaded.geometryVisits===0&&loaded.compileCount===1&&loaded.warmStamps===1,'cold work count '+JSON.stringify(loaded));
@@ -5935,7 +5957,7 @@ check('campaign 3D physical scale parity for player and rival', async () => {
 
 // Full-roster identity check and one-at-a-time native asset rendering through
 // the same production renderer module loaded by the actual 430x900 game.
-check('campaign 3D full sixty canonical identities and decoded assets', async () => {
+check('campaign 3D full sixty-four canonical identities and decoded assets', async () => {
   const {ctx,page,problems}=await openGame();await page.emulateMedia({reducedMotion:'reduce'});
   try{
     const roster=await page.evaluate(()=>{
@@ -5944,10 +5966,10 @@ check('campaign 3D full sixty canonical identities and decoded assets', async ()
       const assets=Object.keys(detailedLordManifest);
       return {known:[...ids],assets,missing:[...ids].filter(k=>!assets.includes(k)),extra:assets.filter(k=>!ids.has(k)),tavian:assets.filter(k=>k.endsWith(':Tavian')||k.endsWith(':Tavian Stoneward'))};
     });
-    expect(roster.known.length===60&&roster.assets.length===60&&!roster.missing.length&&!roster.extra.length,'canonical roster mismatch '+JSON.stringify(roster));
+    expect(roster.known.length===64&&roster.assets.length===64&&!roster.missing.length&&!roster.extra.length,'canonical roster mismatch '+JSON.stringify(roster));
     expect(roster.tavian.includes('5:Tavian')&&roster.tavian.includes('10:Tavian Stoneward'),'Tavian identity collision');
     const supported=await page.evaluate(()=>{const cv=document.createElement('canvas'),gl=cv.getContext('webgl2');if(gl)gl.getExtension('WEBGL_lose_context')?.loseContext();return !!gl});
-    if(!supported)return '60 canonical identities matched, WebGL unavailable';
+    if(!supported)return '64 canonical identities matched, WebGL unavailable';
     const before=await page.evaluate(async()=>{
       setZoom(1);draw();
       window.rosterRenderer=await import('./assets/campaign3d/renderer.js?v=5');
@@ -5980,14 +6002,14 @@ check('campaign 3D full sixty canonical identities and decoded assets', async ()
     let d;
     for(let i=0;i<keys.length;i++){
       d=await render(keys[i]);
-      console.log('      '+(i+1)+'/60 '+keys[i]+' · '+(d.modelBytes/1048576).toFixed(1)+' MiB, '+d.evictions+' evictions');
+      console.log('      '+(i+1)+'/64 '+keys[i]+' · '+(d.modelBytes/1048576).toFixed(1)+' MiB, '+d.evictions+' evictions');
     }
-    expect(d.loadedKeys.length===60&&d.evictions>=54,'full roster did not exercise actual eviction');
+    expect(d.loadedKeys.length===64&&d.evictions>=58,'full roster did not exercise actual eviction');
     const n=d.modelLoads;d=await render(keys[0]);expect(d.modelLoads>n,'evicted asset did not reload');
     const state=await page.evaluate(()=>{rosterRenderer.setEnabled(false);return {d:rosterRenderer.diagnostics(),save:JSON.stringify(S)}});
     expect(before===state.save&&!state.d.residentKeys.length&&!state.d.stampCount,'rendering affected save or retained models');
     expect(!problems.length,problems.join(' | '));
-    return 'all 60 canonical identities; each actual Idle and Walk rendered; peak '+(d.peakModelBytes/1048576).toFixed(1)+' MiB model GPU estimate and '+(d.peakStampBytes/1048576).toFixed(1)+' MiB frames; '+d.evictions+' disposals';
+    return 'all 64 canonical identities; each actual Idle and Walk rendered; peak '+(d.peakModelBytes/1048576).toFixed(1)+' MiB model GPU estimate and '+(d.peakStampBytes/1048576).toFixed(1)+' MiB frames; '+d.evictions+' disposals';
   }finally{await ctx.close()}
 });
 
@@ -6058,7 +6080,7 @@ check('battle figure sheets', async () => {
    if(ids.length)q(hc.digest('hex').slice(0,8)===idx.close.v,'the close-up sheets have an old version mark; run tools/battle-art/bake.mjs')}
   const {checkModel,checkArms}=await import('../tools/battle-art/check-model.mjs'),models=path.join(dir,'models');let seen=0;
   // House art ticket 17: what each lord holds after changing weapon. Files may come a few at a time.
-  {const at=path.join(models,'arms'),book=JSON.parse(fs.readFileSync(path.join(at,'arms.json'))),src=box.hmCampaign3dManifest.models,own=Object.fromEntries(keys.map(k=>[idx.lords[k],path.join(root,'assets/campaign3d',src[k].file)]));q(Object.keys(book).length===24&&Object.keys(book).every(id=>own[id]),'arms.json does not name the 24 lords');
+  {const at=path.join(models,'arms'),book=JSON.parse(fs.readFileSync(path.join(at,'arms.json'))),src=box.hmCampaign3dManifest.models,own=Object.fromEntries(keys.map(k=>[idx.lords[k],path.join(root,'assets/campaign3d',src[k].file)]));q(Object.keys(book).length===27&&Object.keys(book).every(id=>own[id])&&['lord-15-chase','lord-15-charlie','lord-15-martha'].every(id=>book[id]),'arms.json does not name the original 24 lords and three Diamond weapon users');
    for(const [id,a] of Object.entries(book))q(['slash','chop','thrust','shoot','crossbow','cast','punch'].includes(a.style)&&Array.isArray(a.hide),id+' has no way to fight in arms.json');
    for(const f of fs.readdirSync(at).filter(f=>f.endsWith('.glb'))){const id=f.slice(0,-4);if(!book[id]){q(false,'arms/'+f+' belongs to nobody');continue}seen++;q(onDisk.includes(id+'-second')&&idx.close.sheets.includes(id+'-second'),id+' has no pictures with his second weapon; run tools/battle-art/bake.mjs '+id+'-second, once more with CLOSE=1');for(const m of checkArms(path.join(at,f),own[id],book[id].hide))q(false,'arms/'+f+': '+m)}}
   if(fs.existsSync(models))for(const g of fs.readdirSync(models))if(!['scenery','castles','arms'].includes(g)&&fs.statSync(path.join(models,g)).isDirectory())for(const f of fs.readdirSync(path.join(models,g)))if(f.endsWith('.glb')){seen++;for(const m of checkModel(path.join(models,g,f)))q(false,g+'/'+f+': '+m)}
@@ -6471,7 +6493,7 @@ check('civic district starting houses and native style map',async()=>{
   let out=[];for(let h of PLAYABLE_HOUSES){await hm.newCampaign(h.id??h);clearInterval(worldTimer);startupOverview=false;setZoom(6);let sites=S.p.map((p,i)=>({p,i})).filter(v=>isCapital(v.i)),active=sites.filter(v=>CIVIC_ROLES.some(r=>civicLevel(v.p,r)>0)),ext=active.filter(v=>{return civicPlans(v.i,v.p).some(a=>civicLevel(v.p,a.role)>0)});out.push({player:S.playerHouse,sites:sites.length,active:active.length,external:ext.length,compact:active.length-ext.length})}
   await hm.newCampaign(0);clearInterval(worldTimer);startupOverview=false;return out
  });
- console.log('CIVIC STARTS '+JSON.stringify(counts));expect(counts.every(q=>q.sites===54),'new campaign castle count changed');
+ console.log('CIVIC STARTS '+JSON.stringify(counts));expect(counts.every(q=>q.sites===61),'new campaign castle count changed');
  const off=page.getByText('Turn off advisor',{exact:true});if(await off.count())await off.first().click();
  let shots=[];
  for(let owner of await page.evaluate(()=>Array.from({length:NEUTRAL+1},(_,j)=>j))){
@@ -6481,7 +6503,7 @@ check('civic district starting houses and native style map',async()=>{
    let rr=c.getBoundingClientRect();mapFrameCache=null;globalThis.hmCaptureCivicProof={};draw();let roles=globalThis.hmCaptureCivicProof[i]||[];return {house:h,name:p.name,owner,used,roles,unchanged:state===JSON.stringify(S),center:{x:rr.left+q.x*rr.width/MAPW,y:rr.top+q.y*rr.height/MAPH}}
   },owner);expect(info.used&&info.unchanged&&info.roles.length===4,'house art not pure or missing full native role '+JSON.stringify(info));shots.push(info);await page.waitForTimeout(350);await saveShot(page,'civic-house-style-'+info.house+'.png',problems);
  }
- expect(new Set(shots.map(a=>a.house)).size===16,'all houses incl free should render');if(process.env.CIVIC_HOUSE_SHOTS)fs.writeFileSync(process.env.CIVIC_HOUSE_SHOTS,JSON.stringify({counts,shots},null,2));expect(!problems.length,problems.join(' | '));return 'all '+counts.length+' playable starts audited, all 16 style castle districts actually drawn at 1000%';
+ expect(new Set(shots.map(a=>a.house)).size===17,'all houses incl free should render');if(process.env.CIVIC_HOUSE_SHOTS)fs.writeFileSync(process.env.CIVIC_HOUSE_SHOTS,JSON.stringify({counts,shots},null,2));expect(!problems.length,problems.join(' | '));return 'all '+counts.length+' playable starts audited, all 17 style castle districts actually drawn at 1000%';
  }finally{await ctx.close()}
 });
 
@@ -6502,8 +6524,8 @@ check('civic native source and compact coverage',async()=>{
  // Preserve the original source-atlas 12MB limit and the unchanged per-sheet
  // 6MB decoded limit. The independently approved site motifs are lazy-loaded
  // from a separate native collection (1440 distinct views, no duplicate frames).
- q(peak<6e6&&bytes<12e6&&localBytes<7e6&&bytes+localBytes<18e6,'native atlas budget exceeded '+JSON.stringify({bytes,localBytes,peak}));q(Object.keys(hmCivicData.hall).length===16&&Object.keys(hmCivicData.compactHall).length===16,'all native house styles missing');
- expect(!bad.length,bad.join(' | '));return stages+' native variants/stages, '+cells+' real cells, 16 styles x4 roles x6 tiers, '+(bytes/1e6).toFixed(2)+'MB original stamps + '+(localBytes/1e6).toFixed(2)+'MB lazy local motifs; largest decoded '+(peak/1e6).toFixed(2)+'MB';
+ q(peak<6e6&&bytes<12e6&&localBytes<7e6&&bytes+localBytes<18e6,'native atlas budget exceeded '+JSON.stringify({bytes,localBytes,peak}));q(Object.keys(hmCivicData.hall).length===17&&Object.keys(hmCivicData.compactHall).length===17,'all native house styles missing');
+ expect(!bad.length,bad.join(' | '));return stages+' native variants/stages, '+cells+' real cells, 17 styles x4 roles x6 tiers, '+(bytes/1e6).toFixed(2)+'MB original stamps + '+(localBytes/1e6).toFixed(2)+'MB lazy local motifs; largest decoded '+(peak/1e6).toFixed(2)+'MB';
 });
 
 check('civic district fixed-anchor candidate audit',async()=>{
@@ -6585,14 +6607,14 @@ check('campus all local architectural families are native',async()=>{
  expect(sheetBytes<7000000&&modelBytes<100000000,'local motive asset budget '+JSON.stringify({sheetBytes,modelBytes,views}));return '54 geographic motifs, 24 shared/individual native donor sets, '+views+' true tier views, '+sheetBytes+' still bytes, '+modelBytes+' required source model bytes';
 });
 check('campus all local motifs owner tint and native fallback',async()=>{
- const {verifyCampusMotifs}=await import('./campus-motif-native.mjs'),{ctx,page,problems}=await openGame(undefined,{classic:false,mobile:true,older:true});try{page.on('console',m=>{let t=m.text();if(t.startsWith('MOTIF NATIVE PROGRESS '))console.log(t)});await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();startupOverview=false});await page.waitForFunction(()=>!startupOverview&&!!mapFrameCache?.canvas,null,{timeout:180000});let r=await page.evaluate(verifyCampusMotifs);if(process.env.CAMPUS_MOTIF_OUT)fs.writeFileSync(process.env.CAMPUS_MOTIF_OUT,JSON.stringify(r,null,2));expect(!r.errors.length&&r.unchanged&&r.results.length===54&&r.fallbacks.length===54&&r.decoded<=36e6&&!problems.length,JSON.stringify({errors:r.errors.slice(0,20),results:r.results.length,fallbacks:r.fallbacks.length,decoded:r.decoded,problems}));return '54 exact geographic motif identities, 2592 native tier/owner queries, 54 actual native original-house fallbacks; owner tint/state preserved, bounded source LRU '+r.decoded+' bytes';}finally{await ctx.close()}
+ const {verifyCampusMotifs}=await import('./campus-motif-native.mjs'),{ctx,page,problems}=await openGame(undefined,{classic:false,mobile:true,older:true});try{page.on('console',m=>{let t=m.text();if(t.startsWith('MOTIF NATIVE PROGRESS '))console.log(t)});await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();startupOverview=false});await page.waitForFunction(()=>!startupOverview&&!!mapFrameCache?.canvas,null,{timeout:180000});let r=await page.evaluate(verifyCampusMotifs,{ids:await page.evaluate(()=>Object.values(hmExpandedDistrictPlans.plans).filter(r=>r.campus.siteArt).map(r=>r.i))});if(process.env.CAMPUS_MOTIF_OUT)fs.writeFileSync(process.env.CAMPUS_MOTIF_OUT,JSON.stringify(r,null,2));expect(!r.errors.length&&r.unchanged&&r.results.length===54&&r.fallbacks.length===54&&r.decoded<=36e6&&!problems.length,JSON.stringify({errors:r.errors.slice(0,20),results:r.results.length,fallbacks:r.fallbacks.length,decoded:r.decoded,problems}));return '54 exact geographic motif identities, 2592 native tier/owner queries, 54 actual native original-house fallbacks; owner tint/state preserved, bounded source LRU '+r.decoded+' bytes';}finally{await ctx.close()}
 });
 check('site-specific native castle painted stages and tint cache',async()=>{
  const {ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{
  await page.waitForFunction(()=>!startupOverview&&!!mapFrameCache?.canvas,null,{timeout:180000});
  const r=await page.evaluate(async meta=>{
   clearInterval(worldTimer);let baseDraw=draw;draw=()=>{};try{let saved=JSON.stringify(S),seen=new Set(),stages=0,tints=0,peak=0,errors=[],neutral=[],hash=async a=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',a)),v=>v.toString(16).padStart(2,'0')).join('');
-  for(let row of Object.values(hmExpandedDistrictPlans.plans)){let id=row.campus.siteArt.id,old=0,initialDense=0,secondDense=0;for(let k=0;k<350&&!stillSheet(id);k++)await hm.wait(20);
+  for(let row of Object.values(hmExpandedDistrictPlans.plans).filter(r=>r.campus.siteArt)){let id=row.campus.siteArt.id,old=0,initialDense=0,secondDense=0;for(let k=0;k<350&&!stillSheet(id);k++)await hm.wait(20);
    for(let stage of ['1','2','3']){let pic=stillPic(id,stage,'#a85046'),other=stillPic(id,stage,'#684985');if(!pic||!other){errors.push(id+'/'+stage+' missing actual native picture');continue}let x=pic.cv.getContext('2d').getImageData(0,0,pic.w,pic.h).data,y=other.cv.getContext('2d').getImageData(0,0,other.w,other.h).data,alpha=new Uint8Array(pic.w*pic.h),area=0,dense=0,diff=0,spill=0;
     for(let n=0;n<x.length;n+=4){let a=x[n+3]>40;alpha[n/4]=a?1:0;area+=a;dense+=x[n+3]>128;if(x[n+3]!==y[n+3])spill++;if(a&&Math.abs(x[n]-y[n])+Math.abs(x[n+1]-y[n+1])+Math.abs(x[n+2]-y[n+2])>12)diff++}
     if(!area||area<=old||spill||!diff||!Number.isFinite(pic.ox)||!Number.isFinite(pic.oy))errors.push(id+'/'+stage+' native growth/tint/alpha '+[old,area,spill,diff]);old=area;stages++;tints+=diff>0;
@@ -6635,7 +6657,7 @@ check('site native identity while individual atlas decodes',async()=>{
   release();expect(await page.evaluate(()=>hmPaperSettle(60000)),'detail painter did not settle');let high=await page.evaluate(({i})=>{let a=hmCaptureCampusProof[i],pic=stillPic(a.source,a.stage,campaignCastleArt(S.p[i],i).tint);return {native:a.native,source:a.source,stage:a.stage,ppm:pic?.ppm}},f);
   expect(high.native===low.native&&high.source===low.native&&high.stage===low.stage&&high.ppm===13&&!problems.length,'same native site identity did not sharpen '+name+' '+JSON.stringify({low,high,problems}));await saveShot(page,'site-loading-native-detail-'+name+'.png',problems);
   if(name==='Crowfield'){
-   let eviction=await page.evaluate(async()=>{let names=Object.values(hmExpandedDistrictPlans.plans).map(q=>q.campus.siteArt.id).filter(id=>id!==CIVIC_SITE_OVERVIEW&&!id.includes('crowfield')&&!id.includes('windmere')).slice(0,24),old=draw;draw=()=>{};try{for(let id of names){for(let k=0;k<320&&!stillSheet(id);k++)await hm.wait(25);if(!stillSheet(id))throw Error('real native source not available '+id)}}finally{draw=old};return {requested:names.length,bytes:castleStillSourceBytes,overview:!!stillSheets.get(CIVIC_SITE_OVERVIEW)?.ready,evicted:names.filter(id=>!stillSheets.has(id)).length}});
+   let eviction=await page.evaluate(async()=>{let names=Object.values(hmExpandedDistrictPlans.plans).filter(q=>q.campus.siteArt).map(q=>q.campus.siteArt.id).filter(id=>id!==CIVIC_SITE_OVERVIEW&&!id.includes('crowfield')&&!id.includes('windmere')).slice(0,24),old=draw;draw=()=>{};try{for(let id of names){for(let k=0;k<320&&!stillSheet(id);k++)await hm.wait(25);if(!stillSheet(id))throw Error('real native source not available '+id)}}finally{draw=old};return {requested:names.length,bytes:castleStillSourceBytes,overview:!!stillSheets.get(CIVIC_SITE_OVERVIEW)?.ready,evicted:names.filter(id=>!stillSheets.has(id)).length}});
    expect(eviction.requested===24&&eviction.evicted>0&&eviction.overview&&eviction.bytes<=36e6,'real source pressure lost overview '+JSON.stringify(eviction));
    for(let target of ['Windmere','Crowfield']){let r=await page.evaluate(async target=>{let i=S.p.findIndex(p=>p.name===target),p=S.p[i],id=hmDistrictPlanData(i).campus.siteArt.id;p.b[0]=6;for(let k=3;k<7;k++)p.b[k]=0;globalThis.hmCaptureCampusProof={};sel=i;let q=drySettlementSite(i);scrollMapTo(q.x,q.y-4);draw();let ok=await hmPaperSettle(60000);return {ok,expected:id,actual:hmCaptureCampusProof[i]?.native,overview:!!stillSheets.get(CIVIC_SITE_OVERVIEW)?.ready,bytes:castleStillSourceBytes}},target);expect(r.ok&&r.expected===r.actual&&r.overview&&r.bytes<=36e6,'repeat native pan after eviction lost identity '+JSON.stringify(r))}
   }
@@ -6704,10 +6726,26 @@ for(const seat of ['Bluecross','Hearthwick','Marrowkeep','Pearlstrand','Stormcai
   expect(!problems.length,problems.join(' | '));return 'four halls on flat ground, six levels, winter, roofs in the owner\'s color, taps from gate to spire';
  }finally{await ctx.close()}
 });
+// The new capital uses the six-level native painter, not a legacy three-stage site atlas.
+check('Diamondhold all level estate ground and captured ownership',async()=>{
+ const {ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{let r=await page.evaluate(async()=>{
+  await hm.newCampaign(DIAMOND);clearInterval(worldTimer);closePanel();startupOverview=false;let i=DIAMOND_SEAT,p=S.p[i],before=JSON.stringify(S),owner=p.owner,levels=p.b.slice(),z=mapZoom,row=hmDistrictPlanData(i),errors=[],checks=0,min=Infinity,q=(ok,m)=>{if(!ok&&errors.length<30)errors.push(m)},rect=b=>[[b.l,b.t],[b.r,b.t],[b.r,b.b],[b.l,b.b]],over=(a,b)=>a.l<b.r-.05&&a.r>b.l+.05&&a.t<b.b-.05&&a.b>b.t+.05;
+  try{for(let h=0;h<=NEUTRAL;h++){p.owner=h;for(let L=1;L<=6;L++){p.b[0]=L;let art=campaignCastleArt(p,i),seat=hmHouseSeat(i),c=hmHouseCampus(i,seat);q(!!seat&&c.nativeHouse==='diamond'&&hmHouseLook(seat,art)===String(L),'native identity '+h+'/'+L);for(let zoom of [4.5,6,10]){mapZoom=zoom;for(let tier=1;tier<=6;tier++){let halls=CIVIC_ROLES.map(role=>civicCampusHall(p,i,art,role,tier,row.roles[role],c,true)),world=(e,a)=>{let v=civicP(...civicCampusRot(...a,c.turn));return{x:e.origin.x+v.x*e.k,y:e.origin.y+v.y*e.k}};q(halls.every(e=>e&&e.visual&&Number.isFinite(e.height)),'native hall missing');let test=(e,b)=>{for(let a of rect(b)){let v=world(e,a),d=provinceClearance(v,geom.polys[i]);min=Math.min(d,min);q(pointInPoly(v.x,v.y,geom.polys[i])&&d>.25,'outside dry land '+h+'/'+L+'/'+zoom+'/'+tier)}};for(let e of halls)test(e,e.b);for(let a=0;a<halls.length;a++)for(let b=a+1;b<halls.length;b++)q(!over(halls[a].b,halls[b].b),'hall ground overlap');let net=civicCampusNetwork(p,i,art,c,halls);q(net.roads.some(r=>r.kind==='shared')&&net.mouths.length>=4,'street missing');for(let b of net.roads)test(halls[0],b);checks++}}}}
+  }finally{p.owner=owner;p.b.splice(0,p.b.length,...levels);mapZoom=z}
+  // Decode the same six-level native donors under two different occupying banners. The texture must change, not its shape.
+  let beforeTint=[],afterTint=[];try{p.b[0]=6;mapZoom=6;for(let h of [0,1]){p.owner=h;let art=campaignCastleArt(p,i),c=hmHouseCampus(i,hmHouseSeat(i)),arr=h===0?beforeTint:afterTint;for(let k=0;k<300&&!stillSheet('castle-campaign-civic-halls-diamond');k++)await hm.wait(20);for(let role of CIVIC_ROLES)for(let tier=1;tier<=6;tier++){let e=civicCampusHall(p,i,art,role,tier,row.roles[role],c);q(!!e?.pic,'decoded Diamond donor missing '+role+'/'+tier);if(e?.pic){let a=e.pic.cv.getContext('2d').getImageData(0,0,e.pic.w,e.pic.h).data,alpha=2166136261,rgba=2166136261;for(let j=0;j<a.length;j++){rgba=Math.imul(rgba^a[j],16777619);if(j%4===3)alpha=Math.imul(alpha^a[j],16777619)}arr.push({alpha,rgba,w:e.pic.w,h:e.pic.h})}}}q(beforeTint.length===24&&afterTint.length===24&&beforeTint.every((a,j)=>a.alpha===afterTint[j].alpha&&a.w===afterTint[j].w&&a.h===afterTint[j].h)&&beforeTint.some((a,j)=>a.rgba!==afterTint[j].rgba),'capture changed hall silhouette or lacked banner tint')}
+  finally{p.owner=owner;p.b.splice(0,p.b.length,...levels);mapZoom=z}
+  const g=mergedRoadGeometry(),boxes=hmDistrictRoadBoxes(i),segments=g.segments.filter(s=>s.edges.some(e=>e.i===i||e.j===i)).concat(g.trackLines.filter(s=>s.i===i));let roads=0;for(let s of segments)for(let j=1;j<s.pts.length;j++){roads++;q(!boxes.some(b=>hmSegmentBox(s.pts[j-1],s.pts[j],b)),'route crosses estate')}return {errors,checks,min,roads,unchanged:JSON.stringify(S)===before};
+ });expect(r.unchanged&&r.checks===1836&&r.roads>0&&!r.errors.length,JSON.stringify(r));expect(!problems.length,problems.join(' | '));return r.checks+' real owner/level/tier/zoom combinations; '+r.roads+' roads; native Diamond halls maintain identity'}finally{await ctx.close()}
+});
+check('Diamond frontier captured forts retain native growing civic courts',async()=>{
+ const {ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{let r=await page.evaluate(async()=>{await hm.newCampaign(DIAMOND);clearInterval(worldTimer);closePanel();startupOverview=false;mapZoom=6;const oldDraw=draw;draw=()=>{};let errors=[],seen=new Set(),casts=0;const before=JSON.stringify(S),cv=document.createElement('canvas');cv.width=cv.height=320;let g=cv.getContext('2d'),wait=async id=>{for(let n=0;n<300&&!stillSheet(id);n++)await hm.wait(20);return !!stillSheet(id)};
+  for(let i of [232,233,234,240,241,242]){let p=S.p[i],owner=p.owner,levels=p.b.slice();try{p.owner=0;for(let L of [1,3,6]){p.b[0]=L;p.b.fill(6,3,7);let art=campaignCastleArt(p,i),layout=civicCompactData(art),id=art.variant.replace('castle-campaign-','castle-campaign-civic-'),assign=hmCivicAssignment.layouts[art.variant]?.[art.stage];seen.add(art.variant);if(!layout||!assign||!await wait(id)||!await wait('castle-campaign-civic-halls-diamond')||!await wait('castle-campaign-civic-compact-diamond')){errors.push(i+'/'+L+' no growing court art');continue}for(let v of assign){let cell=layout.cells[v.cell];for(let tier=1;tier<=6;tier++){let d=civicClippedDonor(art,'diamond',v.role,tier,cell,id,v,art.tint),models=(v.source==='compact'?hmCivicData.compactHall:hmCivicData.hall).diamond[v.role],m=models[tier];if(!d||d.u*(v.facing?m.length:m.width)>cell.box[2]-cell.box[0]||d.u*(v.facing?m.width:m.length)>cell.box[3]-cell.box[1]||d.u*m.height>cell.height)errors.push(i+'/'+L+'/'+v.role+'/'+tier+' donor out of court')}}g.clearRect(0,0,320,320);g.save();g.translate(160,190);if(!civicDrawCastle(g,p,i,true,art,null,{w:hmStill.sheets[art.variant].pics[art.stage][2],ppm:13}))errors.push(i+'/'+L+' native civic draw failed');g.restore();casts++}}finally{p.owner=owner;p.b.splice(0,p.b.length,...levels)}}draw=oldDraw;return {errors,casts,variants:seen.size,same:JSON.stringify(S)===before}});expect(!r.errors.length&&r.same&&r.casts===18&&r.variants>=3,JSON.stringify(r));expect(!problems.length,problems.join(' | '));return '18 actual growing regional courts with native Diamond halls, all six donor tiers fit and preserve local architecture'}finally{await ctx.close()}
+});
 check('site-specific castle native ground and ownership',async()=>{
  const {verifySiteNativeGround}=await import('./campus-site-native.mjs'),{ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{
  await page.waitForFunction(()=>!startupOverview&&!!mapFrameCache?.canvas,null,{timeout:180000});
- let r=await page.evaluate(verifySiteNativeGround,{siteMetadata:siteCastleMetadata()});
+ let r=await page.evaluate(verifySiteNativeGround,{siteMetadata:siteCastleMetadata(),ids:await page.evaluate(()=>Object.values(hmExpandedDistrictPlans.plans).filter(r=>r.campus.siteArt).map(r=>r.i))});
  if(process.env.CIVIC_SITE_GROUND_OUT)fs.writeFileSync(process.env.CIVIC_SITE_GROUND_OUT,JSON.stringify(r,null,2));
  expect(r.unchanged&&r.counts.sites===54&&r.counts.states===1134&&r.counts.ownerCases===810&&r.counts.points>100000&&!r.errors.length&&!problems.length,JSON.stringify({counts:r.counts,errors:r.errors,problems}).slice(0,3000));
  return r.counts.states+' actual castle stages/zooms, '+r.counts.points+' dry province ground checks, '+r.counts.ownerCases+' unchanged ownership structures';
@@ -6739,9 +6777,9 @@ check('campus map built role taps and independence',async()=>{
 check('civic district all-site geometry and capture',async()=>{
  const {verifyCampusNativeGeometry}=await import('./campus-native-geometry.mjs'),{ctx,page,problems}=await openGame(undefined,{mobile:true});try{
  await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
- const data=await page.evaluate(verifyCampusNativeGeometry,{siteMetadata:siteCastleMetadata()});
+ const data=await page.evaluate(verifyCampusNativeGeometry,{siteMetadata:siteCastleMetadata(),ids:await page.evaluate(()=>Object.values(hmExpandedDistrictPlans.plans).filter(r=>r.campus.siteArt).map(r=>r.i))});
  if(process.env.CIVIC_GEOMETRY_OUT)fs.writeFileSync(process.env.CIVIC_GEOMETRY_OUT,JSON.stringify(data,null,2));
- expect(data.unchanged&&data.rowCount===54&&data.counts.sites===54&&data.counts.roles===216&&data.counts.geometry===559872&&data.counts.pairs===139968&&data.counts.combinations===262440&&data.counts.mixedRoadPairs>10000000,'expanded native geometry did not cover every owner/stage/level/zoom: '+JSON.stringify(data.counts));expect(!data.errors.length&&data.reflow.failures.length===0,JSON.stringify({errors:data.errors,reflow:data.reflow}).slice(0,3500));expect(!problems.length,problems.join(' | '));
+ expect(data.unchanged&&data.rowCount===55&&data.counts.sites===54&&data.counts.roles===216&&data.counts.geometry===594864&&data.counts.pairs===148716&&data.counts.combinations===271188&&data.counts.mixedRoadPairs>10000000,'expanded native geometry did not cover every owner/stage/level/zoom: '+JSON.stringify(data.counts));expect(!data.errors.length&&data.reflow.failures.length===0,JSON.stringify({errors:data.errors,reflow:data.reflow}).slice(0,3500));expect(!problems.length,problems.join(' | '));
  const capture=await page.evaluate(async()=>{
   let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),row=Object.values(hmExpandedDistrictPlans.plans).find(q=>q.i!==playerCapital()&&S.p[q.i].owner===NEUTRAL&&neighbors(q.i).length),i=row?.i,p=S.p[i];if(i==null)return {ok:false};p.owner=NEUTRAL;
   let from=neighbors(i).find(j=>moveCost(j,i,a)<99);if(from==null)return {ok:false};p.b[0]=3;for(let k of [3,4,5,6])p.b[k]=3;p.b[1]=1;p.b[2]=1;p.jobs=[];p.training=[];S.p[from].owner=0;a.loc=from;a.mp=9;a.supply=100;a.morale=100;S.armies=S.armies.filter(v=>v.id===a.id||v.loc!==i);hm.fixtureRoster(a,[3000,3000,3000,0,0,3000,0]);selectedArmy=a.id;sel=from;
@@ -6795,7 +6833,7 @@ check('campaign castle courtyard layouts', async()=>{
         q(art.variant===repeat.variant&&art.stage===stage&&hmStill.sheets[art.variant]?.pics[stage],'wrong or unstable castle '+p.name);
         q(art.k===(isHouseCapital(i)?3.15:2.65)*(p.terrain==='mountain'?.88:1),'map scaling changed '+p.name);
         if(p.owner===NEUTRAL&&stage==='1')neutral.add(art.variant);
-        if(isHouseCapital(i)&&p.owner!==NEUTRAL&&stage==='2'){q(art.variant.startsWith('castle-campaign-capital-'),'wrong house-start castle '+p.name);royals.push(i)}
+        if(isHouseCapital(i)&&p.owner!==NEUTRAL&&stage==='2'){q(p.name==='Diamondhold'?hmHouseSeat(i)&&art.variant==='castle-diamond':art.variant.startsWith('castle-campaign-capital-'),'wrong house-start castle '+p.name);royals.push(i)}
         for(let owner of [0,1,NEUTRAL])for(let level of [1,2,3,4,5,6]){let copy={...p,owner,b:[level,...p.b.slice(1)]},a=campaignCastleArt(copy,i),stage=level>=4?'3':level>=2||isHouseCapital(i)?'2':'1';q(a.stage===stage&&hmStill.sheets[a.variant]?.pics[stage],p.name+' capture / upgrade artwork missing '+owner+'/'+level)}
       }
       q(neutral.size>=4,'neutral castles not sufficiently diverse: '+neutral.size);q(royals.length>5,'missing house-capital starting fixtures');
@@ -6835,7 +6873,7 @@ check('still pictures', async () => {
     const res=await page.evaluate(async()=>{
       await hm.newCampaign(0);globalThis.hmGridBattles=false;const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},ready=async(...ids)=>{for(let k=0;k<200&&!ids.every(i=>stillSheet(i));k++)await hm.wait(40);return ids.every(i=>stillSheet(i))};
       // Castles and towns: every house has its own castle in three sizes and a town style, and the map draws them.
-      q(await ready(...CASTLE_STILL.map(h=>'castle-'+h),'castle-free',...new Set(TOWN_STILL.map(s=>'town-'+s))),'a castle or town picture does not load');q(new Set(CASTLE_STILL).size===15,'two houses share a castle');
+      q(await ready(...CASTLE_STILL.map(h=>'castle-'+h),'castle-free',...new Set(TOWN_STILL.map(s=>'town-'+s))),'a castle or town picture does not load');q(new Set(CASTLE_STILL).size===16,'two houses share a castle');
       let i=playerCapital(),p=S.p[i],cv=document.createElement('canvas');cv.width=190;cv.height=240;let g=cv.getContext('2d',{willReadFrequently:true}),missing=[],pictures=stillPic,older=castle,open=async lvl=>{p.b[0]=lvl;let art=campaignCastleArt(p,i);return ready(CIVIC_SITE_OVERVIEW,...civicCampusAssets(i,art,civicHouse(p)),...(hmHousePic(i,art)?[hmHousePic(i,art).source]:[]))},area=lvl=>{p.b[0]=lvl;g.clearRect(0,0,190,240);g.save();g.translate(95,186);stillPic=(...a)=>{let r=pictures(...a);if(!r&&stillSeen.has(a[0]))missing.push(a[0]);return r};castle=(...a)=>{missing.push('the older drawing');return older(...a)};try{reliefVillage(g,p,true,false,true,i)}finally{stillPic=pictures;castle=older}g.restore();let d=g.getImageData(0,0,190,240).data,n=0;for(let k=3;k<d.length;k+=4)if(d[k]>40)n++;return n},keep=p.b[0];for(let lvl of [3,5]){p.b[0]=lvl;for(let k=0;k<200&&!hmHousePic(i,campaignCastleArt(p,i));k++)await hm.wait(25)}q(await open(3),'the picture of a level 3 castle does not load');let a1=area(3);q(await open(5),'the picture of a level 5 castle does not load');let a2=area(5);p.b[0]=keep;q(!missing.length,'a castle was drawn without its picture although that is open: '+missing.slice(0,3));q(a1>3000&&a2>a1*1.05,'a castle does not grow with its level ('+a1+', '+a2+')');
       q(await ready('castle-metal'),'the castle picture closed and did not open again');let roof=o=>{let c=stillPic('castle-metal','3',colors[o]),d=c.cv.getContext('2d').getImageData(0,0,c.w,c.h).data,s=0;for(let k=0;k<d.length;k+=4)s+=d[k]*3+d[k+1]*5+d[k+2]*7;return s};q(roof(0)!==roof(1),'banners ignore the owner\u2019s colour');q(!castleStill(g,{...p,owner:0},i,true)===false,'the castle picture is not used');
       // Scenery in battle: trees, rocks and camp pieces use the pictures, snow whitens the leaves, and drawing never touches the world.
@@ -6983,7 +7021,7 @@ check('battle figures in a battle', async () => {
     const res=await page.evaluate(async()=>{
       await hm.newCampaign(0);globalThis.hmGridBattles=false;const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)};
       let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),b=S.armies.find(a=>a.owner!==0&&a.owner!==NEUTRAL&&!a.aiOfficer&&!a.outlawHost&&S.rivalLords?.[a.lordId]?.name),target=neighbors(a.loc)[0];b.loc=target;b.attachedTo=null;a.mp=5;S.p[target].owner=b.owner;S.p[target].castle=0;sel=a.loc;selectedArmy=a.id;startTactical(target);await hm.wait(100);
-      let t=S.tactical,w=rtPreview(t);w.paused=true;renderTactical();const mine=w.units.find(u=>u.kind==='hero'),foe=w.units.find(u=>u.side===1&&rt3dId(t,u)),plain=w.units.find(u=>u.kind==='soldier'&&u.side===0);
+      let t=S.tactical,w=rtPreview(t);w.paused=true;renderTactical();const mine=w.units.find(u=>u.kind==='hero'),foe=w.units.find(u=>u.side===1&&rt3dId(t,u)===hmBattle3d.lords[actualHouseId(b.owner)+':'+S.rivalLords[b.lordId].name]),plain=w.units.find(u=>u.kind==='soldier'&&u.side===0);
       if(!mine||!foe||!plain)return {bad:['no lord on both sides of the battle']};
       q(rt3dId(t,mine)==='lord-0-mark','Mark does not use his own figure');q(rt3dId(t,foe)===hmBattle3d.lords[actualHouseId(b.owner)+':'+S.rivalLords[b.lordId].name],'the rival lord does not use his own figure');q(!/^lord/.test(rt3dId(t,plain)||''),'a common soldier looks like a lord');
       for(let k=0;k<200&&!(rt3dFor(t,mine)&&rt3dFor(t,foe));k++)await hm.wait(50);q(rt3dFor(t,mine)&&rt3dFor(t,foe),'the sheets never loaded');if(bad.length)return {bad};
@@ -7046,7 +7084,7 @@ check('elite full body portraits',async()=>{
    await row.screenshot({path:path.join(root,'tests','out','elite-'+data.key+'.png')});
    if(h===0){await saveShot(page,'elite-iron-guard-430.png',problems)}
   }
-  expect(names.size===15&&srcs.size===15&&await page.evaluate(()=>ELITE_PAINTED.size===15),'not all 15 unique painted elite images');expect(!problems.length,problems.join(' | '));
+  expect(names.size===15&&srcs.size===15&&await page.evaluate(()=>ELITE_PAINTED.size===15&&!ELITE_PAINTED.has('diamond')&&houseSpecial(DIAMOND)===null),'not all 15 unique painted elite images');expect(!problems.length,problems.join(' | '));
  }finally{await ctx.close()}
  for(const mobile of [{width:430,height:873},{width:390,height:664}]){
   const {ctx,page,problems}=await openGame(undefined,{mobile,classic:false});try{
@@ -7068,7 +7106,7 @@ check('house special units', async () => {
   try{
     const res=await page.evaluate(async()=>{
       await hm.newCampaign(0);const bad=[],q=(ok,msg)=>{if(!ok)bad.push(msg)},R=SPECIAL_RULES;for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';
-      q(HOUSE_SPECIAL.length===NEUTRAL&&new Set(HOUSE_SPECIAL.map(s=>s.key)).size===NEUTRAL&&new Set(HOUSE_SPECIAL.map(s=>s.name)).size===NEUTRAL&&new Set(HOUSE_SPECIAL.map(s=>s.rule)).size===NEUTRAL,'not one special unit with its own rule for every house');
+      q(HOUSE_SPECIAL.length===DIAMOND&&new Set(HOUSE_SPECIAL.map(s=>s.key)).size===DIAMOND&&new Set(HOUSE_SPECIAL.map(s=>s.name)).size===DIAMOND&&new Set(HOUSE_SPECIAL.map(s=>s.rule)).size===DIAMOND&&houseSpecial(DIAMOND)===null,'each of the original 15 houses needs its special rule; Diamond is not enabled until its rule is approved');
       q(HOUSE_SPECIAL.every(s=>unitNames[s.type]&&s.text&&s.one),'a special unit has no type or text');
       // Training one: Barracks II, double price, a season longer, a quarter more health, two for the house and two more for each castle town.
       sel=playerCapital();let p=S.p[sel],s=houseSpecial(0),cost=unitCosts[s.type]*2;p.b[0]=6;p.b[3]=1;S.gold=10000;render();q(!specialAllowed(p),'it can be trained without Barracks II');
@@ -7110,7 +7148,7 @@ check('house special units', async () => {
       renderTactical();rtDrawFrame(t,1);let stc=rtCamState(t);g.x=50;g.y=37;plainAxe.x=52.5;plainAxe.y=37.5;stc.cam.s=stc.s0*2;stc.cam.x=51;stc.cam.y=36;rtDrawFrame(t,1);return {bad,n}});
     await saveShot(page,'art-special-units.png',problems);
     const after=await page.evaluate(()=>{let t=S.tactical,w=rtPreview(t),bad=[];w.paused=false;while(w.tick<3000&&rtOutcome(w)==null)rtStep(w,t);if(rtOutcome(w)==null)bad.push('a battle with special units never ends');S.tactical=null;closeDialog('tactical');return bad});
-    expect(!problems.length,problems.join(' | '));expect(!res.bad.length&&!after.length,[...res.bad,...after].join(' | '));return '15 units, one for each house, every rule works; rivals train '+res.n;
+    expect(!problems.length,problems.join(' | '));expect(!res.bad.length&&!after.length,[...res.bad,...after].join(' | '));return '15 approved elite units, every rule works; rivals train '+res.n;
   }finally{await ctx.close()}
 });
 
@@ -7723,7 +7761,7 @@ check('province specialties', async () => {
     });
     expect(!res.length, res.slice(0, 8).join(' | '));
     expect(!problems.length, problems.join(' | '));
-    return '54 provinces, five bonuses for both sides';
+    return '61 territories, five bonuses for both sides';
   } finally { await ctx.close() }
 });
 check('specialty badge and card', async () => {
@@ -7869,7 +7907,7 @@ check('trade wagons', async () => {
     });rawBattle=seed.raw;guardId=seed.id;expect(!field.problems.length,field.problems.join(' | '));
   }finally{await field.ctx.close()}
   for(let outcome of ['win','loss','withdraw']){
-    let loaded=await openGame({'metal-v1-house-0':rawBattle,'metal-v1':rawBattle});
+    let loaded=await openGame({'metal-diamond-v2-house-0':rawBattle,'metal-diamond-v2':rawBattle});
     try{
       let settled=await loaded.page.evaluate(({id,outcome})=>{let cargo=wagonById(id),record=S.tactical?.wagonRaidId,credits=[];const original=wagonCredit;wagonCredit=(...x)=>{credits.push(x);return original(...x)};try{finishTactical(outcome==='win',outcome==='withdraw');let after=S.gold;finishTactical(outcome==='win');return {record,exists:!!wagonById(id),credits,after,again:S.gold,amount:cargo?.gold}}finally{wagonCredit=original}}, {id:guardId,outcome});
       expect(settled.record===guardId&&settled.amount===97,outcome+' lost persisted cargo');expect(settled.after===settled.again,outcome+' double settlement');expect(outcome==='win'?!settled.exists&&JSON.stringify(settled.credits)==='[[0,97]]':settled.exists&&settled.credits.length===0,outcome+' wrong cargo settlement '+JSON.stringify(settled));
@@ -7878,7 +7916,7 @@ check('trade wagons', async () => {
     }finally{await loaded.ctx.close()}
   }
   const fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'tests/fixtures/save-0.104.29-house0.json.gz')))),raw=JSON.stringify(fx.save);
-  const old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw});
+  const old=await openGame({'metal-diamond-v2-house-0':raw,'metal-diamond-v2':raw});
   try {let res=await old.page.evaluate(async()=>({initial:S.wagons.length,errors:await hm.seasons(5),regiments:hm.regimentProblems()}));expect(res.initial===0&&!res.errors.length&&!res.regiments.length,JSON.stringify(res));expect(!old.problems.length,old.problems.join(' | '))}finally{await old.ctx.close()}
   return 'dispatch and arrival exactly once, real road tap and ledger, 1 MP raid, war and escort guards, normal field victory, deterministic rival raid, blocked road, five old-save seasons';
 });
@@ -7942,7 +7980,7 @@ check('goal signs', async () => {
   }finally{await ctx.close()}
   // Old advisor/campaign storage lacks all new lesson keys; actual own prisoners trigger the new lesson.
   const fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'tests/fixtures/save-0.104.29-house0.json.gz')))),raw=JSON.stringify(fx.save);
-  let old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw},{classic:false});
+  let old=await openGame({'metal-diamond-v2-house-0':raw,'metal-diamond-v2':raw},{classic:false});
   try{let v=await old.page.evaluate(async()=>{S.prisoners.push({id:999,kind:'troop',by:0,house:1,type:0,hp:40,maxHp:100,i:0,turn:S.turn});await hm.wait(1100);return {seen:advisorState().featureSeen,card:document.querySelector('#advisorCard:not([hidden]) .advisorHead strong')?.textContent}});expect(v.seen.prisoners&&v.card==='Take prisoners','old save misses first lesson '+JSON.stringify(v));let oldSiege=await old.page.evaluate(async()=>{let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=-1,loc=-1;a.mp=9;a.supply=100;a.morale=100;let b=[...document.querySelectorAll('#advisorCard button')].find(b=>b.textContent==='Understood');b?.click();for(let i=0;i<S.p.length&&target<0;i++)if(isCapital(i)&&S.p[i].owner!==0&&!protectedHouse(S.p[i].owner)){for(let j of neighbors(i)){a.loc=j;if(moveCost(j,i,a)<99){target=i;loc=j;break}}}if(target<0)return false;a.loc=loc;S.p[loc].owner=0;S.p[target].b[0]=2;hm.fixtureRoster(a,[200,200,100,0,0,100,0]);S.gold=2400;sel=a.loc;selectedArmy=a.id;showInvasion(target);document.getElementById('laySiegeBtn').click();if(!armySiege(a))return false;await hm.wait(1100);return advisorState().featureSeen.siege});expect(oldSiege,'old campaign did not get eligible siege lesson');expect(!old.problems.length,old.problems.join(' | '))}finally{await old.ctx.close()}
   return 'three goals at three zooms, fixed 26px, side colour and half fade, 44px edge focus and 84px setup/live at 430/390, five persisted one-time lessons (including first affordable siege), direct resume hides immediately, report signs and old saves; draw cost '+costs.join(', ');
 });
@@ -8176,7 +8214,7 @@ check('province specialty screens', async () => {
   }finally{await ctx.close()}
   // Old campaign and advisor storage do not need any new save field.
   const f=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'tests/fixtures/save-0.104.29-house0.json.gz')))),raw=JSON.stringify(f.save);
-  let old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw,'metal-advisor-v1':JSON.stringify({on:true,skipped:true})},{classic:false});
+  let old=await openGame({'metal-diamond-v2-house-0':raw,'metal-diamond-v2':raw,'metal-advisor-v1':JSON.stringify({on:true,skipped:true})},{classic:false});
   try{
     const i=await old.page.evaluate(()=>{let i=specialtyProvinces().find(i=>own(S.p[i])&&specialtyStatus(i).works);if(i===undefined){i=specialtyProvinces().find(i=>own(S.p[i]));if(i===undefined)throw Error('no old owned land');S.p[i].occupiedUntil=0}castleOverview(i);return i});
     await old.page.waitForTimeout(1100);
@@ -8634,7 +8672,7 @@ check('signal fire alarm screens', async () => {
   }finally{await ctx.close()}
   // Old save has no alarm/UI data. During a real live battle or direct resume, the campaign-only lesson stays out of the battlefield.
   const fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(root,'tests/fixtures/save-0.104.29-house0.json.gz')))),raw=JSON.stringify(fx.save);
-  const old=await openGame({'metal-v1-house-0':raw,'metal-v1':raw,'metal-advisor-v1':advisor},{classic:false});
+  const old=await openGame({'metal-diamond-v2-house-0':raw,'metal-diamond-v2':raw,'metal-advisor-v1':advisor},{classic:false});
   try{
     expect(!(await old.page.locator('#beaconAlarmStrip').isVisible()),'old peaceful save has strip');
     const result=await old.page.evaluate(async()=>{let a=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(a.loc).find(i=>S.p[i].owner===NEUTRAL);if(target===undefined)throw Error('no old battle fixture');a.mp=9;sel=a.loc;selectedArmy=a.id;startTactical(target);let t=S.tactical;if(!t?.rt)throw Error('not real-time');let i=aiLands(0).find(i=>beaconStands(i));beaconMark(i,NEUTRAL);advisorObserveBattle(t);beginEngagement();await hm.confirm();rtSetSpeed(1);await hm.wait(300);return {live:rtLive(t),seen:advisorState().featureSeen['signal-fires'],title:document.querySelector('#advisorBattleCard:not([hidden]) .advisorHead strong')?.textContent}});
@@ -8647,7 +8685,7 @@ check('signal fire alarm screens', async () => {
 });
 
 check('speed: road and scenery geometry',async()=>{
- let dir=path.join(root,'tests','fixtures'),cases=[{name:'new'},...fs.readdirSync(dir).filter(f=>f.endsWith('.json.gz')).sort().map(file=>{let fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir,file)))),raw=JSON.stringify(fx.save);return {name:file,seed:{['metal-v1-house-'+fx.house]:raw,'metal-v1':raw}}})];let rows=[],expected=JSON.parse(fs.readFileSync(path.join(dir,'speed02-campus-art-road-hashes.json'))).cases;
+ let dir=path.join(root,'tests','fixtures'),cases=[{name:'new'},...fs.readdirSync(dir).filter(f=>f.endsWith('.json.gz')).sort().map(file=>{let fx=JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(dir,file)))),raw=JSON.stringify(fx.save);return {name:file,seed:historicalFixtureSeed(fx)}})];let rows=[],record=!!process.env.RECORD_DIAMOND_ROAD_BASELINE,baselineFile=path.join(dir,'diamond-v2-road-hashes.json'),expected=record?{}:JSON.parse(fs.readFileSync(baselineFile)).cases;
  for(let f of cases){
   const {ctx,page,problems}=await openGame(f.seed,{older:true});
   try{if(!f.seed)await page.evaluate(()=>hm.newCampaign(0));
@@ -8662,14 +8700,14 @@ check('speed: road and scenery geometry',async()=>{
     return {roadMs,sceneryMs,seaMs,road:JSON.stringify(g,replacer),sites:JSON.stringify(sites,replacer),seas:JSON.stringify(seas,replacer),work:{...hmRoadGeometryWork}}
    });
    for(let k of ['road','sites','seas'])r[k]=createHash('sha256').update(r[k]).digest('hex');
-   for(let k of ['road','sites','seas'])expect(r[k]===expected[f.name]?.[k],f.name+' '+k+' fingerprint changed: '+r[k]);
+   for(let k of ['road','sites','seas'])if(!record)expect(r[k]===expected[f.name]?.[k],f.name+' '+k+' fingerprint changed: '+r[k]);
    expect(r.work.polyFull>0&&r.work.polyEdges<r.work.polyFull*.12,'polygon edge work regressed: '+JSON.stringify(r.work));
    expect(r.work.distanceFull>0&&r.work.distanceTests<r.work.distanceFull*.5,'distance work regressed: '+JSON.stringify(r.work));
    expect(!problems.length,problems.join(' | '));rows.push({name:f.name,...r});console.log('GEOMETRY WORK',f.name,JSON.stringify(r.work));
   }finally{await ctx.close()}
  }
 
- return rows.length+' exact geometry cases';
+ if(record)fs.writeFileSync(baselineFile,JSON.stringify({source:'Approved Diamond V5 world; exact native road/scenery/sea outputs with all old operation-count guards',cases:Object.fromEntries(rows.map(r=>[r.name,{road:r.road,sites:r.sites,seas:r.seas}]))},null,2)+'\n');return rows.length+' exact geometry cases';
 });
 
 // Ticket 4: the entire campaign save stays identical, including save revision
@@ -8770,8 +8808,8 @@ check('taxes and loyalty', async()=>{
 });
 check('speed: exact season replay and work',async()=>{
  const expected=JSON.parse(fs.readFileSync(path.join(root,'tests','fixtures','speed04-v1259-season-hashes.json'))).houses;
- const guardBaselineFile=path.join(root,'tests','fixtures','paid-transfer-v1320-season-hashes.json');
- const recordGuard=process.env.RECORD_PAID_TRANSFER_BASELINE||'', guardBaseline=recordGuard==='base'?{source:'main 005779f and transfer-only candidate',houses:{}}:JSON.parse(fs.readFileSync(guardBaselineFile));
+ const guardBaselineFile=path.join(root,'tests','fixtures','diamond-v2-season-hashes.json');
+ const recordGuard=process.env.RECORD_DIAMOND_SEASON_BASELINE||'',guardBaseline=recordGuard?{source:'Diamond V5 world: exact cached/uncached agreement, original operation budgets, complete saves and projected local-guard provenance',houses:{}}:JSON.parse(fs.readFileSync(guardBaselineFile));
  // Left out of the comparison: which troops are local guards, and the names and faces of named veterans, which are for show ('named veterans: names and faces never change the game').
  const withoutLocalGuard=raw=>{const state=JSON.parse(raw);let labels=0;function visit(x){if(!x||typeof x!=='object')return;if(x.localGuard===true&&typeof x.id==='string'&&Number.isInteger(x.type)){delete x.localGuard;labels++}if(x.vet&&typeof x.vet==='object'){delete x.vet.name;delete x.vet.face}for(const v of Object.values(x))visit(v)}visit(state);return {state:JSON.stringify(state),labels}};
  const helper=fs.readFileSync(path.join(root,'assets','campaign3d','season-speed.js')),digest=createHash('sha256').update(helper).digest(),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
@@ -8806,15 +8844,15 @@ check('speed: exact season replay and work',async()=>{
   expect(w.massBuilds>0&&w.massBuilds<b.aiRegimentMass*.15,'regiment-health work regressed: '+JSON.stringify(w));
   expect(w.routeBuilds>0&&w.routeBuilds<b.rivalRoute*.4,'route search work regressed: '+JSON.stringify(w));
   expect(w.atBuilds>0&&w.atBuilds<b.armiesAt*.2&&w.passBuilds>0&&w.passBuilds<b.mountainPassNetwork*.2,'army or mountain lookup work regressed: '+JSON.stringify(w));
-  let show=recordGuard==='base'?raw=>withoutLocalGuard(raw).state:raw=>raw,row={initial:hash(show(r.initial)),turnHashes:r.states.map(x=>hash(show(x))),bytes:Buffer.byteLength(show(r.states.at(-1)))};
-  if(recordGuard==='base')guardBaseline.houses[h]={base:row};
+  let row={initial:hash(r.initial),turnHashes:r.states.map(x=>hash(x)),bytes:Buffer.byteLength(r.states.at(-1))},projectedRow={initial:hash(withoutLocalGuard(r.initial).state),turnHashes:r.states.map(x=>hash(withoutLocalGuard(x).state)),bytes:Buffer.byteLength(withoutLocalGuard(r.states.at(-1)).state)};
+  expect(withoutLocalGuard(r.initial).labels===0,'starting troops mistakenly bound to local guard');
+  if(recordGuard)guardBaseline.houses[h]={base:projectedRow,candidate:row};
   else {
    const prior=guardBaseline.houses[h].base, projected=withoutLocalGuard(r.initial);
    expect(projected.labels===0&&hash(projected.state)===prior.initial,'house '+h+' initial state changed outside local guard provenance');
    r.states.forEach((raw,i)=>expect(hash(withoutLocalGuard(raw).state)===prior.turnHashes[i],'house '+h+' season '+(i+1)+' state changed outside local guard provenance'));
    expect(Buffer.byteLength(withoutLocalGuard(r.states.at(-1)).state)===prior.bytes,'house '+h+' projected save length changed');
-   if(recordGuard==='candidate')guardBaseline.houses[h].candidate=row;
-   else expect(JSON.stringify(row)===JSON.stringify(guardBaseline.houses[h].candidate),'house '+h+' exact candidate save hashes changed');
+   expect(JSON.stringify(row)===JSON.stringify(guardBaseline.houses[h].candidate),'house '+h+' exact candidate save hashes changed');
   }
   expect(!problems.length,problems.join(' | '));console.log('SEASON WORK',h,JSON.stringify(w));out.push(h+': '+Buffer.byteLength(r.states.at(-1))+'B');
  }finally{await ctx.close()}}
@@ -9263,7 +9301,8 @@ check('battle looks: marks of battle', async () => {
 check('battle looks: second swings and falls', async () => {
   const dir=path.join(root,'assets/battle3d'),box={},off=[],say=(ok,m)=>{if(!ok&&off.length<12)off.push(m)};vm.runInNewContext(fs.readFileSync(path.join(dir,'index.js'),'utf8'),box);const idx=box.hmBattle3d,list=idx.second?.sheets||[],h=createHash('sha1');let bytes=0;
   say(JSON.stringify(fs.readdirSync(path.join(dir,'second')).filter(f=>f.endsWith('.json')).map(f=>f.slice(0,-5)).sort())===JSON.stringify(list),'index.js does not list exactly the second sheets on disk; run SECOND=1 tools/battle-art/bake.mjs');
-  for(const id of idx.sheets)if(!/^captive|^brigand-rider|^special-(crimson|sun)/.test(id))say(list.includes(id),id+' has no second moves; run SECOND=1 MISSING=1 tools/battle-art/bake.mjs');
+  // Ava uses an authored non-humanoid rig with the five complete primary clips; unlike humanoid figures it has no alternate fall/attack clip.
+  for(const id of idx.sheets)if(id!=='lord-15-ava'&&!/^captive|^brigand-rider|^special-(crimson|sun)/.test(id))say(list.includes(id),id+' has no second moves; run SECOND=1 MISSING=1 tools/battle-art/bake.mjs');
   for(const id of list){const at=x=>path.join(dir,'second',id+x),j=JSON.parse(fs.readFileSync(at('.json'))),im=fs.readFileSync(at('.webp')),base=JSON.parse(fs.readFileSync(path.join(dir,'sheets',id+'.json')));for(const x of ['-house','-heads','-heads-house'])if(fs.existsSync(at(x+'.webp'))){const b=fs.readFileSync(at(x+'.webp'));h.update(b);bytes+=b.length}h.update(im).update(fs.readFileSync(at('.json')));bytes+=im.length;
     say(j.ppm===base.ppm&&j.tall===base.tall&&!!j.heads===!!base.heads&&fs.existsSync(at('-house.webp'))===fs.existsSync(path.join(dir,'sheets',id+'-house.webp')),id+' does not match its ordinary sheet');say(j.moves.fall2?.[1]===5&&(!j.moves.attack2||j.moves.attack2[1]===6)&&(id.includes('cavalry')||j.moves.block?.[1]===1),id+' lacks a second move');say(j.dirs===5&&j.frames.length===5*Object.values(j.moves).reduce((n,m)=>n+m[1],0),id+' lacks pictures')}
   say(h.digest('hex').slice(0,8)===idx.second?.v,'the second sheets have an old version mark; run tools/battle-art/bake.mjs');expect(!off.length,off.join(' | '));
