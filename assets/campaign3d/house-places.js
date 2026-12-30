@@ -1,6 +1,6 @@
-// CONCEPT, not loaded by the game yet: index.html has no line for this file, and its pictures are not in the repository. It waits for Mark's word.
+// The places round the castles: their buildings, at six levels each.
 // Castles whose buildings are set out for their own ground (HOUSE_HALLS.md, "Every castle its own place"; tools/campaign-art/hall_sites.py), some of them
-// tied to the castle by a street, a railway, a bridge or a stream of iron. The layouts joined wall to wall are kept in house-places-joined.js.
+// tied to the castle by a street, a railway, a bridge or a stream of iron.
 // Every picture is drawn at the castle's own foot point: castle-campaign-place-<name>-<part>-<level>[_snow]. Numbers are castle units on the map,
 // x to the right and y toward the viewer. parts: the ground a building takes: left, right, back, front. keep: ground the land's own roads go round.
 // roads: the buildings with a street of their own, drawn at that building's level. ground and front: pieces under and over the castle that grow with a building.
@@ -20,7 +20,7 @@ const HM_PLACES={
  Kingsrest:{label:[-13,11.5],parts:{armory:[31,51,-6,7],barracks:[4,21,26,38],stables:[10,39,-43,-24],magetower:[-29,-16,1,10],market:[-18,-6,36,44]},roads:['barracks','armory'],keep:[]},
  Windmere:{label:[4,27],parts:{armory:[17,39,4,18],barracks:[-31,-12,12,25],stables:[-39,-17,-10,4],magetower:[12,29,-27,-17],market:[-38,-22,40,51]},roads:['barracks','armory'],keep:[]},
  // House Moon: the full moon stands on the mage's tower, and the forge road crosses the river
- Elderwood:{label:[2,57],parts:{armory:[13,32,62,75],barracks:[-33,-12,38,51],stables:[-36,-18,96,108],magetower:[-40,-29,6,13],market:[-29,-10,57,70]},roads:['barracks','armory'],keep:[]},
+ Elderwood:{label:[21,10],parts:{armory:[13,32,62,75],barracks:[-33,-12,38,51],stables:[-36,-18,96,108],magetower:[-40,-29,6,13],market:[-29,-10,57,70]},roads:['barracks','armory'],keep:[]},
  // House Stone: an old stone gate with the crystal hanging in it
  Stonehold:{label:[17,8],parts:{armory:[-42,-25,-14,-2],barracks:[-27,-3,46,62],stables:[10,32,35,49],magetower:[-52,-34,56,68],market:[-5,14,66,79]},roads:['barracks','stables'],keep:[]},
  // House Ashborne: a hooded figure holds up the crystal for a lantern
