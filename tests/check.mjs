@@ -9457,8 +9457,8 @@ check('rival courts',async()=>{
    };
    await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();openRoyalPanel('Diplomacy')});
    const initial=await page.evaluate(()=>({raw:JSON.stringify(S),saved:localStorage.getItem('metal-v1'),living:hmRivalCourts.living(),visitable:hmRivalCourts.visitable(),list:[...document.querySelectorAll('#panel .line .tabs button')].map(b=>[b.getAttribute('onclick'),b.textContent]),preview:document.querySelector('.rivalCourtDoor')?.textContent}));
-   expect(initial.living.length===14&&initial.visitable.length===8&&initial.preview.includes('Visit the courts'),'fresh diplomacy lost a living rival or visitable court');
-   expect(await page.evaluate(()=>{let h=[1,2,4,5,6,7];return h.every(i=>hmRivalCourts.living().includes(i)&&!hmRivalCourts.visitable().includes(i)&&!hmRivalCourts.open(i)&&!document.querySelector('.rcCrestDoor[aria-label="Visit House '+houses[i]+' court"]')&&!!document.querySelector('#panel .line button[onclick^="diplomacyAction('+i+',"]'))}),'undrawn rival got a visit, or lost its original list row');
+   expect(initial.living.length===14&&initial.visitable.length===14&&initial.preview.includes('Visit the courts'),'fresh diplomacy lost a living rival or visitable court');
+   expect(await page.evaluate(()=>hmRivalCourts.living().every(i=>hmRivalCourts.visitable().includes(i)&&!!document.querySelector('.rcCrestDoor[aria-label="Visit House '+houses[i]+' court"]')&&!!document.querySelector('#panel .line button[onclick^="diplomacyAction('+i+',"]'))),'a living rival lost its visit or original list row');
    await tap(page.locator('.rivalCourtDoor'));await ready();
    await tap(page.locator('.rcNav .hmPickerTrigger'));await page.locator('#hmPickerDialog').waitFor({state:'visible'});
    await tap(page.locator('.hmPickerOption').filter({hasText:'House Frost'}));await ready();
@@ -9467,24 +9467,29 @@ check('rival courts',async()=>{
    let maxBytes=0,maxMs=0;
    for(const h of initial.visitable){
     const t0=Date.now();await choose(h);maxMs=Math.max(maxMs,Date.now()-t0);
-    const q=await page.evaluate(h=>{let r=hmRivalCourts.room(),a=[...r.querySelectorAll('.rcBackdrop,.rcActor')],row=[...document.querySelectorAll('#panel>.line')].find(l=>l.querySelector('button[onclick^="diplomacyAction('+h+',"]'));
-      return {h:+r.dataset.house,canonical:+r.dataset.canonical,bytes:a.reduce((n,i)=>n+i.naturalWidth*i.naturalHeight*4,0),large:a.filter(i=>i.classList.contains('rcBackdrop')).length,wide:a.every(i=>i.naturalWidth<=2000)&&r.querySelector('.rcBackdrop').naturalWidth===1080&&r.querySelector('.rcBackdrop').naturalHeight===1900,fullBleed:(()=>{let x=r.getBoundingClientRect(),d=document.getElementById('campaignDrawer').getBoundingClientRect(),st=r.querySelector('.rcStage').getBoundingClientRect();return Math.abs(x.left-d.left)<2&&Math.abs(x.right-d.right)<2&&Math.abs(x.top-d.top)<2&&Math.abs(x.bottom-d.bottom)<2&&st.left<=x.left+1&&st.right>=x.right-1&&st.top<=x.top+1&&st.bottom>=x.bottom-1})(),rulerClear:(()=>{let im=r.querySelector('.rcActor[data-slot="0"]');if(!im)return true;let x=im.getBoundingClientRect(),f=r.querySelector('.rcFoot').getBoundingClientRect(),n=r.querySelector('.rcNav').getBoundingClientRect();return x.bottom<=f.top+1&&x.top>=n.bottom-1&&x.height/innerHeight>=.19&&x.height/innerHeight<=.34})(),expectedArt:[3,8,9].includes(h)?r.querySelector('.rcBackdrop')?.src.includes('court-'+h+'-'):[10,11,12,13,14].includes(h)?r.querySelector('.rcBackdrop')?.src.includes('court-hall-'+h+'-'):false,list:[...row.querySelectorAll('.tabs button')].map(b=>b.textContent),court:[...r.querySelectorAll('.rcActions .rcAction')].map(b=>b.textContent),allList:[...document.querySelectorAll('#panel .line .tabs button')].map(b=>[b.getAttribute('onclick'),b.textContent]),same:JSON.stringify(S),saved:localStorage.getItem('metal-v1'),overflow:(()=>{r.scrollLeft=20;let bad=r.scrollLeft!==0||document.documentElement.scrollWidth>innerWidth+1||document.getElementById('campaignDrawer').scrollWidth>document.getElementById('campaignDrawer').clientWidth+1;r.scrollLeft=0;return bad})(),intel:r.querySelector('.rcIntel')?.textContent||'',sourceIntel:(row.querySelector('.kingdomIntel')||[...row.querySelectorAll(':scope>p.muted')][1])?.textContent||'',treaty:r.querySelector('.rcTreaties').textContent,sourceTreaty:row.querySelector('p.muted').textContent,actors:[...r.querySelectorAll('.rcActor')].every(i=>{let a=i.getBoundingClientRect(),b=r.getBoundingClientRect();return rivalLordsOf(h).some(l=>l.name===i.dataset.name)&&a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1})}
+    const q=await page.evaluate(h=>{let r=hmRivalCourts.room(),a=[...r.querySelectorAll('.rcBackdrop,.rcActor,.rcReflection')],row=[...document.querySelectorAll('#panel>.line')].find(l=>l.querySelector('button[onclick^="diplomacyAction('+h+',"]'));
+      return {h:+r.dataset.house,canonical:+r.dataset.canonical,bytes:a.reduce((n,i)=>n+i.naturalWidth*i.naturalHeight*4,0),large:a.filter(i=>i.classList.contains('rcBackdrop')).length,wide:a.every(i=>i.naturalWidth<=2000)&&r.querySelector('.rcBackdrop').naturalWidth===1080&&r.querySelector('.rcBackdrop').naturalHeight===1900,fullBleed:(()=>{let x=r.getBoundingClientRect(),d=document.getElementById('campaignDrawer').getBoundingClientRect(),st=r.querySelector('.rcStage').getBoundingClientRect();return Math.abs(x.left-d.left)<2&&Math.abs(x.right-d.right)<2&&Math.abs(x.top-d.top)<2&&Math.abs(x.bottom-d.bottom)<2&&st.left<=x.left+1&&st.right>=x.right-1&&st.top<=x.top+1&&st.bottom>=x.bottom-1})(),rulerClear:(()=>{let im=r.querySelector('.rcActor[data-slot="0"]');if(!im)return true;let x=im.getBoundingClientRect(),f=r.querySelector('.rcFoot').getBoundingClientRect(),n=r.querySelector('.rcNav').getBoundingClientRect();return x.bottom<=f.top+1&&x.top>=n.bottom-1&&x.height/innerHeight>=.19&&x.height/innerHeight<=.34})(),expectedArt:[1,2,3,4,5,6,7,8,9].includes(h)?r.querySelector('.rcBackdrop')?.src.includes('court-'+h+'-'):[10,11,12,13,14].includes(h)?r.querySelector('.rcBackdrop')?.src.includes('court-hall-'+h+'-'):false,list:[...row.querySelectorAll('.tabs button')].map(b=>b.textContent),court:[...r.querySelectorAll('.rcActions .rcAction')].map(b=>b.textContent),reflections:h===7?[...r.querySelectorAll('.rcReflection')].map(i=>i.dataset.reflectSlot).join(',')===[...r.querySelectorAll('.rcActor')].map(i=>i.dataset.slot).join(','):!r.querySelector('.rcReflection'),allList:[...document.querySelectorAll('#panel .line .tabs button')].map(b=>[b.getAttribute('onclick'),b.textContent]),same:JSON.stringify(S),saved:localStorage.getItem('metal-v1'),overflow:(()=>{r.scrollLeft=20;let bad=r.scrollLeft!==0||document.documentElement.scrollWidth>innerWidth+1||document.getElementById('campaignDrawer').scrollWidth>document.getElementById('campaignDrawer').clientWidth+1;r.scrollLeft=0;return bad})(),intel:r.querySelector('.rcIntel')?.textContent||'',sourceIntel:(row.querySelector('.kingdomIntel')||[...row.querySelectorAll(':scope>p.muted')][1])?.textContent||'',treaty:r.querySelector('.rcTreaties').textContent,sourceTreaty:row.querySelector('p.muted').textContent,actors:[...r.querySelectorAll('.rcActor')].every(i=>{let a=i.getBoundingClientRect(),b=r.getBoundingClientRect();return rivalLordsOf(h).some(l=>l.name===i.dataset.name)&&a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1})}
     },h);
-    expect(q.h===h&&q.canonical===h&&q.large<=1&&q.bytes<25*1024*1024&&q.wide&&q.expectedArt&&q.fullBleed&&q.rulerClear&&!q.overflow&&q.actors&&q.intel===q.sourceIntel&&q.treaty===q.sourceTreaty&&JSON.stringify(q.list)===JSON.stringify(q.court),'court differs from list or geometry budget '+JSON.stringify({...q,same:undefined,saved:undefined}));
+    expect(q.h===h&&q.canonical===h&&q.large<=1&&q.bytes<25*1024*1024&&q.wide&&q.expectedArt&&q.reflections&&q.fullBleed&&q.rulerClear&&!q.overflow&&q.actors&&q.intel===q.sourceIntel&&q.treaty===q.sourceTreaty&&JSON.stringify(q.list)===JSON.stringify(q.court),'court differs from list or geometry budget '+JSON.stringify({...q,same:undefined,saved:undefined}));
     expect(q.same===initial.raw&&q.saved===initial.saved&&JSON.stringify(q.allList)===JSON.stringify(initial.list),'visiting a court changed state/save');maxBytes=Math.max(maxBytes,q.bytes);if(width===430&&h>=10)await shot('rival-reused-'+h+'.png')
    }
-   expect(await page.evaluate(()=>!document.querySelector('.rcSelect option[value="2"]')&&!hmRivalCourts.room().textContent.includes('artwork pending')),'undrawn court leaked into the chooser');
+   expect(await page.evaluate(()=>hmRivalCourts.living().every(h=>!!document.querySelector('.rcSelect option[value="'+h+'"]'))&&!hmRivalCourts.room().textContent.includes('artwork pending')),'a living rival is missing or placeholder text leaked into chooser');
    // Native levels 1/2, 3/4, 5/6 choose each corresponding native court.
-   for(const h of [3,8,9]){
+   for(const h of [1,2,3,4,5,6,7,8,9]){
+    // In this isolated fresh proof fixture, put the authentic ruler in his own capital; separate absence regressions remain.
+    await page.evaluate(h=>{let l=rivalLordsOf(h)[0],cap=hmRivalCourts.actualSeat(h),a=rivalLordArmy(l);l.capturedUntil=l.recoverUntil=0;l.recoveryContingentPending=false;if(a)a.loc=cap;else l.home=cap;render()},h);
     await choose(h);
     for(const lv of [1,2,3,4,5,6]){
      await page.evaluate(({h,lv})=>{S.p[hmRivalCourts.actualSeat(h)].b[0]=lv;render()},{h,lv});await ready();
      expect(await page.evaluate(({h,lv})=>hmRivalCourts.room().dataset.tier===String(Math.ceil(lv/2))&&hmRivalCourts.room().querySelector('.rcBackdrop').src.includes('court-'+h+'-'+Math.ceil(lv/2)+'.webp'),{h,lv}),'wrong capital level art');
-     let fit=await page.evaluate(()=>{let r=hmRivalCourts.room(),x=r.querySelector('.rcActor[data-slot="0"]')?.getBoundingClientRect(),f=r.querySelector('.rcFoot').getBoundingClientRect();return !x||x.bottom<=f.top+1&&x.height/innerHeight>=.19&&x.height/innerHeight<=.34});expect(fit,'ruler is covered or too small at '+width+'x'+height+' house '+h+' tier '+lv);
+     let fit=await page.evaluate(()=>{let r=hmRivalCourts.room(),x=r.querySelector('.rcActor[data-slot="0"]')?.getBoundingClientRect(),f=r.querySelector('.rcFoot').getBoundingClientRect();return !!x&&x.bottom<=f.top+1&&x.height/innerHeight>=.19&&x.height/innerHeight<=.34});expect(fit,'ruler is covered or too small at '+width+'x'+height+' house '+h+' tier '+lv);
      if(lv%2===1&&height!==664)await shot('rival-court-'+h+'-'+Math.ceil(lv/2)+'-'+width+'x'+height+'.png')
     }
    }
    await choose(3);
+   await choose(7);
+   const moonGone=await page.evaluate(()=>{const l=rivalLordsOf(7)[0],old=l.capturedUntil;l.capturedUntil=S.turn+3;render();let r=hmRivalCourts.room(),ok=!r.querySelector('.rcActor[data-slot="0"]')&&!r.querySelector('.rcReflection[data-reflect-slot="0"]');l.capturedUntil=old;render();return ok});
+   expect(moonGone,'captured Moon ruler left a body or an orphaned reflection');await ready();await choose(3);
    // Captured or healing figures disappear, the second lord speaks beside an empty throne.
    const gone=await page.evaluate(()=>{const h=3,l=rivalLordsOf(h),s=hmRivalCourts.actualSeat(h);
     for(let a of S.armies.filter(a=>a.owner===h&&a.lordId===l[0].id))a.loc=s;
@@ -9523,6 +9528,11 @@ check('rival courts',async()=>{
     expect(await snapshot()===old,'court changed original action save for '+a);
     await ready()
    }
+   if(width===430)for(const h of [1,2,4,5,6,7]){
+     const reset=async()=>{await setup();await page.evaluate(h=>{S.trade[h]=false;S.relations[h]='Neutral';S.pacts[h]=0;render()},h)};
+     await reset();await tap(page.locator('#panel>.line button[onclick="diplomacyAction('+h+',\'trade\')"]'));let savedTrade=await snapshot();
+     await reset();await tap(page.locator('.rcCrestDoor[aria-label="Visit House '+({1:'Crimson',2:'Raven',4:'Thorn',5:'Sun',6:'Dragon',7:'Moon'})[h]+' court"]'));await ready();await tap(page.locator('.rcAction[data-action=trade]'));expect(await snapshot()===savedTrade,'new court trade differs from original action, house '+h);await ready()
+   }
    // Confirm the non-destructive war cancellation is identical to the plain screen.
    await setup();await tap(page.locator('.rcCrestDoor[aria-label="Visit House Frost court"]'));await ready();const saved=await snapshot();
    await tap(page.locator('.rcAction[data-action=war]'));await page.locator('#hmNoticeDialog').waitFor({state:'visible'});await page.locator('#hmNoticeCancel').tap();expect(await snapshot()===saved,'cancelled war modified save');
@@ -9536,7 +9546,7 @@ check('rival courts',async()=>{
    }
    const noOverflow=await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
    expect(noOverflow&&!problems.length,problems.join(' | ')||'page scrolls sideways');
-   notes.push(width+'×'+height+' · 14 living rivals / 8 visitable courts, 18 level checks, five exact saved-action comparisons, peak scene RGBA '+(maxBytes/1048576).toFixed(2)+' MiB · slowest switch '+maxMs+' ms')
+   notes.push(width+'×'+height+' · 14 living rivals / 14 visitable courts, 54 native level checks, five exact saved-action comparisons, peak scene RGBA '+(maxBytes/1048576).toFixed(2)+' MiB · slowest switch '+maxMs+' ms')
   }finally{await ctx.close()}
  }
  return notes.join(' | ')

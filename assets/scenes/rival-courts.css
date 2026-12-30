@@ -21,6 +21,7 @@
 .rcBackdrop,.rcActor{position:absolute;display:block;object-fit:fill;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .rcBackdrop{inset:0;width:100%;height:100%;z-index:0}
 .rcActor{z-index:1;filter:drop-shadow(0 2px 2px #0009)}
+.rcReflection{position:absolute;z-index:1;display:block;object-fit:fill;pointer-events:none;user-select:none;-webkit-user-drag:none;transform:scaleY(-1);opacity:.48;filter:blur(.65px) saturate(.68);mask-image:linear-gradient(to bottom,transparent 4%,#0005 45%,#000d 100%);-webkit-mask-image:linear-gradient(to bottom,transparent 4%,#0005 45%,#000d 100%)}
 .rcMood{position:absolute;inset:0;z-index:2;background:#3a709315;mix-blend-mode:screen;pointer-events:none}
 .rivalCourtScene[data-relation="Alliance"] .rcMood{background:#c78b3528;mix-blend-mode:screen}
 .rivalCourtScene[data-relation="War"] .rcMood{background:#7c101f54;mix-blend-mode:multiply;box-shadow:inset 0 0 70px #30020866}
