@@ -9,6 +9,10 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
+### A place of its own round 15 castles (v0.150.0)
+
+The barracks, armory, stables, mage tower and market of the first 15 castles are drawn anew for their house, each castle in a layout of its own: melted iron runs from a giant bear's jaws at Metalhold, a wrecked ship squeezes Thornwall from both sides, a volcano smokes inside Charhold's border. Streets tie some of the buildings to the castle. Every building climbs six levels, humble at level 1, and each level adds something you can see; in winter they wear snow. What the buildings cost and do is unchanged, and a castle that isn't in the list keeps the buildings it had. `assets/campaign3d/house-places.js` holds the plots and streets, `house-halls.js` draws them, and `tools/campaign-art/hall_*.py` make the pictures in Blender. `HOUSE_HALLS.md` tells how to add a castle. (Mark, Dec 29: "I don't want every castle to be the same. I want them to be different and each have positional spice.")
+
 ### Small fixes from playing (v0.149.1)
 
 A siege button that can't be used now is grey and says why, and the Siege button on the map scrolls to the siege. The top bar no longer crowds small phones, and the four ways to attack stand two by two. When a province without a lord is attacked, the news says that the defense settled itself.

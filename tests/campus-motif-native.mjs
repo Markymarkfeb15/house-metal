@@ -1,6 +1,7 @@
 // Native local architectural art as used by the actual campaign painter.
 export async function verifyCampusMotifs(options={}){
- const original=JSON.stringify(S),old=mapZoom,results=[],errors=[],fallbacks=[],ids=options.ids||Object.keys(hmExpandedDistrictPlans.plans).map(Number),basePic=stillPic,baseDraw=draw;
+ const original=JSON.stringify(S),old=mapZoom,results=[],errors=[],fallbacks=[],ids=options.ids||Object.keys(hmExpandedDistrictPlans.plans).map(Number),basePic=stillPic,baseDraw=draw;hmHallSheet=()=>null; // the older buildings, which every house keeps until its own are drawn (house-halls.js)
+
  const hash=pic=>{let d=pic.cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,pic.w,pic.h).data,h=2166136261,a=0;for(let j=0;j<d.length;j++){h=Math.imul(h^d[j],16777619);if(j%4===3&&d[j]>80)a++}return {h:h>>>0,alpha:a}};
  const wait=async names=>{for(let n=0;n<320&&!names.every(x=>stillSheet(x));n++)await hm.wait(25);return names.every(x=>stillSheet(x))};
  const roleAtlas=(m,q)=>q.special?m.special:m.full;
