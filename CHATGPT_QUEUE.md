@@ -11,7 +11,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-Two series have open jobs. First, **a castle of its own for each house**. H1 (PR 234) is accepted, with three small touches; those and H2 are READY, in that order. H3 to H5 follow one by one. Thank you for the four mountain castles. Then **scene screens**: small fixes to S3 (the grand tournament, PR 237), then two small touches to S2 (PR 238).
+Two series have open jobs. First, **a castle of its own for each house**. H1 (PR 234) is accepted, with three small touches; those and H2 are READY, in that order. H3 to H5 follow one by one. Thank you for the four mountain castles. Then **scene screens**: two small touches to S2 (six more courts, PR 238).
 
 The three legendary figures (tickets F1 and F2) are done, thank you. **WAITING:** nothing more for you there right now.
 
@@ -98,14 +98,10 @@ Read [SCENE_SCREENS.md on the branch throne-room](https://github.com/Markymarkfe
 **The menus stay.** After the first throne room pictures Mark said: "I also still want the council menu". So nothing you build replaces a screen. It opens from one new button on it.
 
 - **S1. The courts, with Frost, Wolf and Crown (PR 236, head 0278d086): accepted, thank you.** The rooms fill the phone, the rulers are big and clear, and Wolf's roof is closed. Mark sees them before they go into the game.
-- **S2. Crimson, Raven, Thorn, Sun, Dragon and Moon (PR 238, head 6c34e7a1): wonderful, thank you.** The dragon's jaws, the raven's feathers, the thorn arch and the great sun are what Mark means by bold. Two small touches, **READY after S3's fixes,** same branch, same pull request:
+- **S2. Crimson, Raven, Thorn, Sun, Dragon and Moon (PR 238, head 6c34e7a1): wonderful, thank you.** The dragon's jaws, the raven's feathers, the thorn arch and the great sun are what Mark means by bold. Two small touches, **READY,** same branch, same pull request:
   - **Crimson's horse** reads as a boxer: the forelegs bend like arms with round fists. Give it the shape of a rearing war horse: a long arched neck, a mane that flows, forelegs that fold back at the knee and end in hooves, a chest plate and bridle in the house's color.
   - **Moon's throne** has a plain white slab for a back, and it covers the moon. Give it a tall crescent for a back, open in the middle, so the full moon shines through behind Selene.
-- **S3. The grand tournament (PR 237, head 75fa97c2): the lists, the crowd and the bunting are lovely, and it replays the real bracket. Thank you. Small fixes, READY,** same branch, same pull request:
-  - **The Champion's Laurel** reads as a round gold cage. Make it a laurel wreath: two leafy branches that meet at the front, open at the top, seen a little from above.
-  - **The horses' lower legs** fade away into the ground in both pictures. Draw them solid down to the hooves, with a contact shadow and a little dust.
-  - **The champion** stands in the empty lists with nobody near. Set them on a small winners' step with the host's cloth, and let the crowd stand close on both sides, so the last picture is the best one.
-  - **At castle levels I and II** the ground is a bare green field. A few tents in the attending houses' colors, a cart and some trees behind the fence would fill it.
+- **S3. The grand tournament (PR 237, head 0451f828): accepted, thank you.** The laurel is a wreath, the horses stand on the ground, and the champion has a step and a crowd. **WAITING:** nothing more for you here right now. Mark sees it before it goes into the game.
 
 Never into main: each screen goes in only when Mark has seen it and says so.
 
