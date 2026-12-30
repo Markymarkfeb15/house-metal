@@ -9707,7 +9707,7 @@ function campaignCastleArt(p,province){let house=CASTLE_STILL[actualHouseId(p.ow
 const EXPANDED_DISTRICT_PLAN_FINGERPRINT="f9173220af56f789e1ebcfe616fc3bed94b382e037cd186d78e7736946895da4";
 const DISTRICT_REFLOW_FINGERPRINT="4ea6a04289c49f34f2c11777bc9e63557281578f358c4dacf30e1cb71f92c909";
 const WORLD_EXPANSION_FINGERPRINT="6b87fc317718e1dd36763eb3d570a55fc9512c98d5603f7359303ae8da1cedc5";
-const CIVIC_ART_FINGERPRINT="b03228a02b681535c83ba879bc8bfe76b4a0533fe1fe32d3c326c6b52707ff5f"; // exact external civic helpers and native sheets for the disposable startup cache
+const CIVIC_ART_FINGERPRINT="9184e9168964f1c1af790170287bb8887042714ab223d2d446ef129a26d17f01"; // exact external civic helpers and native sheets for the disposable startup cache
 function castleStill(g,p,province,detail){let art=campaignCastleArt(p,province),campus=hmDistrictPlanData(province)?.campus;if(campus&&civicCampusDraw(g,p,province,detail,art))return true;let {base,variant,stage,tint,k}=art,id=variant,pic=stillPic(id,stage,tint);if(!pic){id=base;pic=stillPic(base,stage,tint)}if(!pic)return false;
  // Preserve the original ground reservation even if an ornamental roof changes
  // the cropped sprite's silhouette. The old metadata is always available.

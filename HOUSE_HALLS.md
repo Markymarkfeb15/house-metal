@@ -4,7 +4,9 @@ Mark, Dec 28, about the 15 new castles: "Those are all magnificent. Should we ma
 
 Mark, Dec 29, about Coldwater's castle: "Cold water is SO COOL!!!! That's the originality I'm talking about!!!!" About Metalhold's first buildings: "I can't really see the forge." Then, about placing them: "I don't want every castle to be the same. I want them to be different and each have positional spice. Maybe if the forge is awesome put it to the right of the castle if there is room. Get creative on placement and if you need to design buildings to fit scenery", and "Those should not be hard rules. I want you to be creative and be bold!"
 
-Kept by Claude. **Nothing here is approved for main.** The four places below are concepts. Building the rest, and going into main, each wait for Mark's own yes.
+Mark, Dec 29: "I love the mentality but they should still look like buildings a little." So every one is a building first, with doors, windows and a roof, and one showpiece per castle. "And remember there will need to be levels to all of this." So each building starts humble and is grand only at level 6. "I want some to be" tied to the castle by roads: two at most castles.
+
+Kept by Claude. Fifteen places are drawn at six levels: the ones marked "drawn" below. The others are ideas. **Nothing goes into main without Mark's own yes.**
 
 ## Every castle its own place
 
@@ -20,41 +22,41 @@ What holds, because the game needs it: every building can be tapped, names can b
 | **Highmere** (drawn) | Crimson | dry land, a river round two sides | a tournament on the river: knights joust down a bridge with grandstands, the market is tied up in barges, the stables are a striped riding ring, the forge burns under a red hot horseshoe, the mage tower is a planted lance |
 | Redcliff | Crimson | gold plain | a tent city for the day before the joust: one tent as big as the keep, the rest in rings round it |
 | Ashenfield | Crimson | gold plain, wood on the southeast | a knight as tall as the towers kneels at the wood's edge, his sword before him: forge in the shield, crystal in the sword's hilt |
-| Thornwall | Raven | river mouth and sea on the north | a black ship stranded in the river mouth: barracks in the hull, crow's nest for the crystal, the forge under the broken bow |
+| **Thornwall** (drawn) | Raven | river mouth and sea on the north | the great black ship broke in two and squeezes the castle from the left and the right. Its anchor went through the barracks roof, a chain runs back to the bow, and the mage tower is the mast in its crow's nest |
 | Willowbank | Raven | dry plain, wood on the northwest | everything hangs: rope walks from the castle to nests on tall poles, the forge the only fire on the ground |
 | Bluedale | Raven | ring of woods, a frozen pond | two giant wings lie open on the grass, a building under every feather, and the pond between them is the mirror the mages use |
 | Redwater | Frost | snow near a cold shore | a frozen sea of waves carved from ice, the buildings ride on the crests like boats |
-| Stormhaven | Frost | snow, a rocky hill | a sword as long as a street stands frozen in a block of ice, the forge burns blue at its foot |
+| **Stormhaven** (drawn) | Frost | snow, a rocky hill | a giant's sword stands in the forge roof in a block of ice, the stables have a frozen wave for a roof, and a snowflake as wide as a house stands on the mage tower |
 | Breakwater | Frost | white, empty snow | the castle is a ship, so the buildings are its fleet: four smaller ships of ice in line behind it |
-| Kingsrest | Thorn | sea on the west, hills on the south | a briar as thick as a tower grows from the castle down to the beach, with a building in every curl |
+| **Kingsrest** (drawn) | Thorn | sea on the west, hills on the south | a briar climbs over timber halls with green roofs, and a giant rose opens on the mage tower with the crystal in it |
 | Oldmill | Thorn | a river bends round the east | four waterwheels in a row down the river, each one turning another building |
 | Briar Glen | Thorn | green, farms close by | a giant beehive forge and gardens in six-sided beds: the whole place is a honeycomb |
-| Windmere | Sun | river's end on the west, woods, hills | a sundial as wide as the castle: its blade is the mage tower and its shadow falls on the building whose hour it is |
+| **Windmere** (drawn) | Sun | river's end on the west, woods, hills | a sundial round the castle: the barracks, the forge and the mage tower stand on its ring, the forge has the sun's face, the mage tower is the blade, and a bridge crosses the river to the stables |
 | Brackenfield | Sun | two arms of a river, cliffs | mirrors on both banks throw the light across the water into one white-hot forge |
 | Glenwatch | Sun | gold plain, a river loop | a golden chariot with four horses, big as a hall, drives out of the gate: stables in the car |
-| Gullwatch | Dragon | snow, sea on the northwest | a dragon of red stone sleeps round the castle: barracks between its ribs, forge in its open mouth, crystal in the curl of its tail |
+| **Gullwatch** (drawn) | Dragon | snow, sea on the northwest | a brick smithy with one dragon for its furnace, and halls with horns on their towers |
 | Wildmere | Dragon | snow, sea on the south | a nest on the shore as wide as the castle, with eggs as big as houses. One has hatched |
 | Amber Downs | Dragon | a river on the west | the dragon drinks: its neck crosses the river as a bridge, its head is the forge on the far bank |
 | Stormrest | Dragon | woods, river, sea | the bones of a dragon in a wood, the ridge of its back is the street |
-| Elderwood | Moon | a river on the south | the phases of the moon in a row along the river, each phase a building, the full moon the brightest |
+| **Elderwood** (drawn) | Moon | a river on the south | the full moon sits on the mage tower, the forge is a crescent, and a white road crosses the river to it |
 | Marshgate | Moon | mountain bowl with a pool | white steps circle down to the pool and the crystal floats over it in a ring of light |
 | Stonebrook | Moon | a river on the east | a moon gate: a round arch across the river, buildings on both feet, and at night its light makes the circle whole in the water |
 | Birch Hollow | Moon | open grass, a shore not far | a tide pool in the grass that fills and empties, the buildings are shells round it |
-| Southwatch | Wolf | open, wood on the northwest | three giant wolves of timber run round the castle: a hall in each body, the forge in the leader's jaws |
+| **Southwatch** (drawn) | Wolf | open, wood on the northwest | log halls with orange roofs, and one stone wolf that sits and howls: the mage tower |
 | Northpass | Wolf | mountains on the north | halls dug into round grass hills, smoke comes out of the hilltops |
 | Copperhill | Wolf | a white mountain beside it | a giant's drinking horn lies down the slope: hot copper runs out of it into the forge |
 | Thistledown | Wolf | two rivers meet | longships drawn up where the rivers meet, turned over, each one a roof |
-| Crowfield | Crown | wood on the west | a chessboard as big as the castle in a clearing: the buildings are the pieces, and the horses in the paddock stand on the knights' squares |
+| **Crowfield** (drawn) | Crown | wood on the west | chess pieces on a board laid in the grass: rook forge, pawn barracks, knight stables, queen mage tower, and the squares are the roads |
 | Whitewater | Crown | woods on the north | a royal garden in one straight line: hedges, fountains, a coach as big as a house |
 | Mistvale | Crown | a small lake | an island crown: the four buildings are its points and stand out of the lake |
 | Sableford | Crown | sea on the east | a royal barge as long as the castle, rowed by nobody, moored at the beach |
-| Stonehold | Stone | small green land | a ring of standing stones as tall as the towers, and a building between each pair |
+| **Stonehold** (drawn) | Stone | small green land | round white forts with green domes, stables under a grass roof, and an ancient stone gate with the crystal hanging in it |
 | Westmere | Stone | thick wood on the southeast | a giant's marbles: round stone balls, each hollowed out into a building, lie where they rolled to |
 | Amberbank | Stone | a river on the east | a dam of huge blocks holds the river, the buildings stand on it |
-| Charhold | Char | ring of trees, mountains close | a small volcano has come up in the grass: the forge is its mouth and the barracks stand on the black crust |
+| **Charhold** (drawn) | Char | ring of trees, mountains close | a small volcano has come up in the grass, with the forge in its side and a keep on its mouth; the stables stand against columns of basalt |
 | Winterbarrow | Char | a mountain on the west | rivers of fire come down from the mountain and meet at the forge |
 | Obsidian Pass | Char | cliff, low hills | swords as tall as towers stand in the pass, and every one still glows at the edge |
-| Ashenhold | Ashborne | ash, cliffs on the west | hooded stone figures walk in a line through the ash, each one a building, and the first holds up the crystal like a lamp |
+| **Ashenhold** (drawn) | Ashborne | ash, cliffs on the west | a hooded stone giant holds the crystal for a lantern, and the forge is a dark chapel |
 | Northgale | Ashborne | sea on the north, woods | a lighthouse with no light: only from the sea can you see the fire inside |
 | Gloamwatch | Ashborne | wood on the east | nothing to see but doors: the buildings are under the ground, with one tall chimney and lamps on the grass |
 | **Coldwater** (drawn) | Vein | grass between a wood and the sea | the hill is a mine: a raised railway with carts of crystal runs round the castle, and a giant crystal grows out of an open pit. The forge is an ore crusher with a wheel as high as a tower |
@@ -69,7 +71,13 @@ What holds, because the game needs it: every building can be tapped, names can b
 | Flintspire | its lord's | snow, steep steps | each building is one more house on the stair, but the last has slid off and stands crooked in the valley |
 | Pearlstrand | its lord's | snowy cliffs near the shore | an open oyster as big as a hall at the foot of the cliff, the crystal is its pearl |
 
-How a place is made: `tools/campaign-art/hall_sites.py` holds one scene for each, in the castle's own units, with the castle's middle at 0,0. Every part is a picture drawn at the castle's foot. `assets/campaign3d/house-places.js` says where each part stands, and moves the plots, so roads, trees, names and taps follow.
+How a place is made: `tools/campaign-art/hall_sites.py` holds the first four castles and `hall_sites2.py` the other eleven, one scene each, in the castle's own units with the castle's middle at 0,0. Every part is a picture drawn at the castle's foot. `assets/campaign3d/house-places.js` says where each part stands, and moves the plots, so roads, trees, names and taps follow.
+
+Levels: `LEVEL=1..6 python hall_sites.py thornwall barracks /tmp/x 0 20 20` draws one part (part names: the five buildings, `road_<building>`, and a few extra pieces); `pack_halls.py` cuts it to 16 pixels a unit, and `refresh-civic-art.mjs` lists it for the game. `hall_levels.py` draws levels 1 to 3 of the eleven. Levels 4 and 5 are the level 6 building, a little smaller and with its best parts missing. Two rules: every level adds something you can see on the map, and no level loses what the one before it had.
+
+Thornwall's castle itself is drawn here too (part `castle`), because the ship is part of it. Pack it with `pack_house_castles.py`, then run `thornwall_flag.py`, which puts the flag on the tallest roof. Don't redraw it with `house_castles.py`: the ship would be gone.
+
+Pictures: `castle-campaign-place-<castle>-<part>-<level>`, with `_snow` after it for winter. Metalhold, Stormhaven and Gullwatch, where the snow never melts, have only that one.
 
 ## What stands round a castle
 
@@ -91,16 +99,16 @@ These are where to begin, not limits. Break any of 1 to 6 when a place is better
 2. Each kind can be told apart at a glance from its own mark in the table above, in every house and at every level.
 3. A building is in the style of the house that built the castle, like the castle itself. When the castle changes hands, its roofs, banners and canopies take the new owner's color (`roof` and `cloth`).
 4. Every level shows: more and richer things, not only a bigger house.
-5. Winter: each has a snow picture, used in winter and where the snow never melts. Metalhold is such a place.
+5. Winter: every picture has a snow version, used in winter and where the snow never melts, like the castles.
 6. No house is another one in a new color. Shapes, walls, roofs, yards and stacks differ.
 7. Nothing copied from a known film, game or real building. No modelled trees. Campaign screens say "troops".
 
 ## Limits
 
 - Ground of a building that stands on an old plot (a place of its own sets its own ground), to each side and to front and back of the middle: barracks 5.6 by 6.0, armory 6.2 by 4.8, stables 6.0 by 4.7, mage tower 3.7 by 2.95, market 3.1 by 2.5. The front is -y.
-- Pictures: 16 pixels a unit. One small file for each building, level and season, so only the one on show is opened: `castle-campaign-hall-<house>-<building>-<level>` and `_snow` after it; the market has one for its three stalls.
+- Pictures: 16 pixels a unit. One small file for each building and level, so only the one on show is opened.
 - The map keeps to `assets/campaign3d/map-memory.js`, and "memory: zooming in and out keeps to its budget" must pass together with the new castles.
-- Code is in `assets/campaign3d/house-halls.js`. A house without its sheets keeps the older buildings, so houses can go in one at a time.
+- Code is in `assets/campaign3d/house-halls.js` and `house-places.js`. A castle without a place keeps the older buildings, so castles can go in a few at a time.
 
 ## How each house builds
 
