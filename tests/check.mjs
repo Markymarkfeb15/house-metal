@@ -9535,6 +9535,119 @@ check('class promotion explanations',async()=>{
  return results.join(' | ');
 });
 
+// Rival courts are an extra audience over the real diplomacy list. A court owns only the images and the display.
+check('rival courts',async()=>{
+ const notes=[];
+ const artDir=path.join(root,'assets/scenes');
+ for(const f of fs.readdirSync(artDir).filter(f=>/^court-.*\.webp$|^ruler-.*\.webp$/.test(f))){
+  expect(fs.statSync(path.join(artDir,f)).size<=180000,f+' exceeds portrait court image budget');
+ }
+ for(const [width,height] of [[430,873],[390,844],[375,667],[390,664]]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile:{width,height},classic:false});
+  try{
+   const ready=()=>page.waitForFunction(()=>hmRivalCourts.room()?.dataset.ready==='1'&&[...hmRivalCourts.room().querySelectorAll('img')].every(i=>i.complete&&i.naturalWidth>0),null,{timeout:30000});
+   const shot=async name=>{await page.evaluate(()=>{document.getElementById('campaignDrawer').scrollTop=0;let f=hmRivalCourts.room()?.querySelector('.rcFoot');if(f)f.scrollTop=0});await page.waitForTimeout(150);await saveShot(page,name,problems)};
+   const tap=async locator=>{
+     await locator.scrollIntoViewIfNeeded();const info=await locator.evaluate(b=>{let r=b.getBoundingClientRect(),q=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {w:r.width,h:r.height,uncovered:!!q&&(q===b||b.contains(q)),text:b.textContent}});
+     expect(info.w>=43.99&&info.h>=43.99&&info.uncovered,'court tap covered or too small '+JSON.stringify(info));await locator.tap()
+   };
+   await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();openRoyalPanel('Diplomacy')});
+   const initial=await page.evaluate(()=>({raw:JSON.stringify(S),saved:localStorage.getItem('metal-v1'),living:hmRivalCourts.living(),visitable:hmRivalCourts.visitable(),list:[...document.querySelectorAll('#panel .line .tabs button')].map(b=>[b.getAttribute('onclick'),b.textContent]),preview:document.querySelector('.rivalCourtDoor')?.textContent}));
+   expect(initial.living.length===14&&initial.visitable.length===14&&initial.preview.includes('Visit the courts'),'fresh diplomacy lost a living rival or visitable court');
+   expect(await page.evaluate(()=>hmRivalCourts.living().every(i=>hmRivalCourts.visitable().includes(i)&&!!document.querySelector('.rcCrestDoor[aria-label="Visit House '+houses[i]+' court"]')&&!!document.querySelector('#panel .line button[onclick^="diplomacyAction('+i+',"]'))),'a living rival lost its visit or original list row');
+   await tap(page.locator('.rivalCourtDoor'));await ready();
+   await tap(page.locator('.rcNav .hmPickerTrigger'));await page.locator('#hmPickerDialog').waitFor({state:'visible'});
+   await tap(page.locator('.hmPickerOption').filter({hasText:'House Frost'}));await ready();
+   expect(await page.evaluate(()=>hmRivalCourts.room().dataset.house==='3'),'native picker cannot choose a court');
+   const choose=async h=>{await page.evaluate(h=>{let s=document.querySelector('.rcSelect');s.value=String(h);s.dispatchEvent(new Event('change',{bubbles:true}))},h);await ready()};
+   let maxBytes=0,maxMs=0;
+   for(const h of initial.visitable){
+    const t0=Date.now();await choose(h);maxMs=Math.max(maxMs,Date.now()-t0);
+    const q=await page.evaluate(h=>{let r=hmRivalCourts.room(),a=[...r.querySelectorAll('.rcBackdrop,.rcActor,.rcReflection')],row=[...document.querySelectorAll('#panel>.line')].find(l=>l.querySelector('button[onclick^="diplomacyAction('+h+',"]'));
+      return {h:+r.dataset.house,canonical:+r.dataset.canonical,bytes:a.reduce((n,i)=>n+i.naturalWidth*i.naturalHeight*4,0),large:a.filter(i=>i.classList.contains('rcBackdrop')).length,wide:a.every(i=>i.naturalWidth<=2000)&&r.querySelector('.rcBackdrop').naturalWidth===1080&&r.querySelector('.rcBackdrop').naturalHeight===1900,fullBleed:(()=>{let x=r.getBoundingClientRect(),d=document.getElementById('campaignDrawer').getBoundingClientRect(),st=r.querySelector('.rcStage').getBoundingClientRect();return Math.abs(x.left-d.left)<2&&Math.abs(x.right-d.right)<2&&Math.abs(x.top-d.top)<2&&Math.abs(x.bottom-d.bottom)<2&&st.left<=x.left+1&&st.right>=x.right-1&&st.top<=x.top+1&&st.bottom>=x.bottom-1})(),rulerClear:(()=>{let im=r.querySelector('.rcActor[data-slot="0"]');if(!im)return true;let x=im.getBoundingClientRect(),f=r.querySelector('.rcFoot').getBoundingClientRect(),n=r.querySelector('.rcNav').getBoundingClientRect();return x.bottom<=f.top+1&&x.top>=n.bottom-1&&x.height/innerHeight>=.19&&x.height/innerHeight<=.34})(),expectedArt:[1,2,3,4,5,6,7,8,9].includes(h)?r.querySelector('.rcBackdrop')?.src.includes('court-'+h+'-'):[10,11,12,13,14].includes(h)?r.querySelector('.rcBackdrop')?.src.includes('court-hall-'+h+'-'):false,list:[...row.querySelectorAll('.tabs button')].map(b=>b.textContent),court:[...r.querySelectorAll('.rcActions .rcAction')].map(b=>b.textContent),reflections:h===7?[...r.querySelectorAll('.rcReflection')].map(i=>i.dataset.reflectSlot).join(',')===[...r.querySelectorAll('.rcActor')].map(i=>i.dataset.slot).join(','):!r.querySelector('.rcReflection'),allList:[...document.querySelectorAll('#panel .line .tabs button')].map(b=>[b.getAttribute('onclick'),b.textContent]),same:JSON.stringify(S),saved:localStorage.getItem('metal-v1'),overflow:(()=>{r.scrollLeft=20;let bad=r.scrollLeft!==0||document.documentElement.scrollWidth>innerWidth+1||document.getElementById('campaignDrawer').scrollWidth>document.getElementById('campaignDrawer').clientWidth+1;r.scrollLeft=0;return bad})(),intel:r.querySelector('.rcIntel')?.textContent||'',sourceIntel:(row.querySelector('.kingdomIntel')||[...row.querySelectorAll(':scope>p.muted')][1])?.textContent||'',treaty:r.querySelector('.rcTreaties').textContent,sourceTreaty:row.querySelector('p.muted').textContent,actors:[...r.querySelectorAll('.rcActor')].every(i=>{let a=i.getBoundingClientRect(),b=r.getBoundingClientRect();return rivalLordsOf(h).some(l=>l.name===i.dataset.name)&&a.left>=b.left-1&&a.right<=b.right+1&&a.top>=b.top-1&&a.bottom<=b.bottom+1})}
+    },h);
+    expect(q.h===h&&q.canonical===h&&q.large<=1&&q.bytes<25*1024*1024&&q.wide&&q.expectedArt&&q.reflections&&q.fullBleed&&q.rulerClear&&!q.overflow&&q.actors&&q.intel===q.sourceIntel&&q.treaty===q.sourceTreaty&&JSON.stringify(q.list)===JSON.stringify(q.court),'court differs from list or geometry budget '+JSON.stringify({...q,same:undefined,saved:undefined}));
+    expect(q.same===initial.raw&&q.saved===initial.saved&&JSON.stringify(q.allList)===JSON.stringify(initial.list),'visiting a court changed state/save');maxBytes=Math.max(maxBytes,q.bytes);if(width===430&&h>=10)await shot('rival-reused-'+h+'.png')
+   }
+   expect(await page.evaluate(()=>hmRivalCourts.living().every(h=>!!document.querySelector('.rcSelect option[value="'+h+'"]'))&&!hmRivalCourts.room().textContent.includes('artwork pending')),'a living rival is missing or placeholder text leaked into chooser');
+   // Native levels 1/2, 3/4, 5/6 choose each corresponding native court.
+   for(const h of [1,2,3,4,5,6,7,8,9]){
+    // In this isolated fresh proof fixture, put the authentic ruler in his own capital; separate absence regressions remain.
+    await page.evaluate(h=>{let l=rivalLordsOf(h)[0],cap=hmRivalCourts.actualSeat(h),a=rivalLordArmy(l);l.capturedUntil=l.recoverUntil=0;l.recoveryContingentPending=false;if(a)a.loc=cap;else l.home=cap;render()},h);
+    await choose(h);
+    for(const lv of [1,2,3,4,5,6]){
+     await page.evaluate(({h,lv})=>{S.p[hmRivalCourts.actualSeat(h)].b[0]=lv;render()},{h,lv});await ready();
+     expect(await page.evaluate(({h,lv})=>hmRivalCourts.room().dataset.tier===String(Math.ceil(lv/2))&&hmRivalCourts.room().querySelector('.rcBackdrop').src.includes('court-'+h+'-'+Math.ceil(lv/2)+'.webp'),{h,lv}),'wrong capital level art');
+     let fit=await page.evaluate(()=>{let r=hmRivalCourts.room(),x=r.querySelector('.rcActor[data-slot="0"]')?.getBoundingClientRect(),f=r.querySelector('.rcFoot').getBoundingClientRect();return !!x&&x.bottom<=f.top+1&&x.height/innerHeight>=.19&&x.height/innerHeight<=.34});expect(fit,'ruler is covered or too small at '+width+'x'+height+' house '+h+' tier '+lv);
+     if(lv%2===1&&height!==664)await shot('rival-court-'+h+'-'+Math.ceil(lv/2)+'-'+width+'x'+height+'.png')
+    }
+   }
+   await choose(3);
+   await choose(7);
+   const moonGone=await page.evaluate(()=>{const l=rivalLordsOf(7)[0],old=l.capturedUntil;l.capturedUntil=S.turn+3;render();let r=hmRivalCourts.room(),ok=!r.querySelector('.rcActor[data-slot="0"]')&&!r.querySelector('.rcReflection[data-reflect-slot="0"]');l.capturedUntil=old;render();return ok});
+   expect(moonGone,'captured Moon ruler left a body or an orphaned reflection');await ready();await choose(3);
+   // Captured or healing figures disappear, the second lord speaks beside an empty throne.
+   const gone=await page.evaluate(()=>{const h=3,l=rivalLordsOf(h),s=hmRivalCourts.actualSeat(h);
+    for(let a of S.armies.filter(a=>a.owner===h&&a.lordId===l[0].id))a.loc=s;
+    l[0].capturedUntil=S.turn+4;l[2].recoverUntil=S.turn+4;for(let z of [l[1],l[3]]){z.recoverUntil=0;z.capturedUntil=0;z.recoveryContingentPending=false}
+    render();let r=hmRivalCourts.room();return {speaker:r.dataset.speaker,second:l[1].name,slots:[...r.querySelectorAll('.rcActor')].map(i=>i.dataset.slot),ruler:r.dataset.ruler}});
+   expect(gone.ruler==='away'&&gone.speaker===gone.second&&!gone.slots.includes('0')&&!gone.slots.includes('2'),'captured/healing lord shown '+JSON.stringify(gone));
+   const away=await page.evaluate(()=>{let h=3,l=rivalLordsOf(h),cap=hmRivalCourts.actualSeat(h),ruler=l[0];ruler.capturedUntil=ruler.recoverUntil=0;ruler.recoveryContingentPending=false;let a=rivalLordArmy(ruler),other=S.p.findIndex((p,i)=>p.owner===h&&i!==cap);if(a)a.loc=other;else ruler.home=other;render();return {noRuler:!hmRivalCourts.room().querySelector('.rcActor[data-slot="0"]'),speaker:hmRivalCourts.room().dataset.speaker,second:l[1].name}});
+   expect(away.noRuler&&away.speaker===away.second,'away ruler did not leave throne empty');
+   // Removing a rival's last province removes it from the visit chooser and crest links.
+   expect(await page.evaluate(()=>{for(let p of S.p)if(p.owner===8)p.owner=NEUTRAL;render();return !hmRivalCourts.living().includes(8)&&!hmRivalCourts.visitable().includes(8)&&!document.querySelector('.rcSelect option[value="8"]')&&!document.querySelector('.rcCrestDoor[aria-label="Visit House Wolf court"]')}),'defeated house still visitable');
+   // Next / previous and back are genuine tap targets. Scene closes to list and releases all image references.
+   await page.evaluate(()=>window.rcReleased=[...hmRivalCourts.room().querySelectorAll('img')]);
+   await tap(page.locator('.rcNext'));await ready();await tap(page.locator('.rcPrev'));await ready();
+   expect(await page.evaluate(()=>rcReleased.every(i=>!i.isConnected&&!i.hasAttribute('src'))),'old court images retained after navigation');
+   await page.evaluate(()=>window.rcReleased=[...hmRivalCourts.room().querySelectorAll('img')]);
+   await tap(page.locator('.rcBack'));
+   expect(await page.evaluate(()=>!hmRivalCourts.room()&&rcReleased.every(i=>!i.isConnected&&!i.hasAttribute('src'))&&!!document.querySelector('.rivalCourtDoor')),'court back did not free images or return list');
+   await tap(page.locator('.rcCrestDoor[aria-label="Visit House Frost court"]'));await ready();
+   await page.evaluate(()=>window.rcReleased=[...hmRivalCourts.room().querySelectorAll('img')]);
+   await tap(page.locator('#campaignDrawer .drawerTop>button:last-of-type'));
+   expect(await page.evaluate(()=>!hmRivalCourts.room()&&rcReleased.every(i=>!i.isConnected&&!i.hasAttribute('src'))&&!document.getElementById('campaignDrawer').hidden),'drawer close did not return diplomacy/release image');
+   // Compare the full saved state produced by the original and mirrored buttons, excluding only the save clock.
+   // Restoring this isolated test fixture never touches a real user's campaign.
+   const fixture=await page.evaluate(()=>{S.gold=5000;S.trade[3]=false;S.relations[3]='Neutral';S.pacts[3]=0;save();return {state:JSON.stringify(S),storage:Object.fromEntries(Object.entries(localStorage))}});
+   const words=await page.evaluate(()=>{let h=3,S0=S.relations[h],p0=S.pacts[h],t0=S.trade[h],peak=S.housePeaks[h];S.relations[h]='Neutral';S.trade[h]=false;S.pacts[h]=S.turn+3;let pact=hmRivalCourts.line(h);S.relations[h]='War';let war=hmRivalCourts.line(h);S.relations[h]='Alliance';let ally=hmRivalCourts.line(h);S.relations[h]=S0;S.pacts[h]=p0;S.trade[h]=t0;S.housePeaks[h]=peak;return {pact,war,ally}});
+   expect(words.pact.includes('3 seasons remaining')&&words.war!==words.ally&&words.ally!==words.pact,'court dialogue does not follow current treaties');
+   const setup=async (war=false)=>{await page.evaluate(({fixture,war})=>{hmRivalCourts.leave();S=JSON.parse(fixture.state);localStorage.clear();for(let [k,v] of Object.entries(fixture.storage))localStorage.setItem(k,v);if(war)S.relations[3]='War';openRoyalPanel('Diplomacy')},{fixture,war})};
+   const snapshot=()=>page.evaluate(()=>{let state=JSON.parse(localStorage.getItem('metal-v1'));delete state.lastSavedAt;return JSON.stringify(state)});
+   const original=a=>page.locator('#panel>.line button[onclick="diplomacyAction(3,\''+a+'\')"]');
+   for(const a of ['trade','pact','alliance','war','peace']){
+    await setup(a==='peace');await tap(original(a));if(a==='war'){await page.locator('#hmNoticeDialog').waitFor({state:'visible'});await page.locator('#hmNoticeConfirm').tap()}const old=await snapshot();
+    await setup(a==='peace');await tap(page.locator('.rcCrestDoor[aria-label="Visit House Frost court"]'));await ready();
+    if(a==='peace')expect(await page.locator('.rcAction').count()===1&&await page.locator('.rcAction[data-action=peace]').count()===1,'wartime court offers actions other than peace');
+    await tap(page.locator('.rcAction[data-action='+a+']'));
+    if(a==='war'){await page.locator('#hmNoticeDialog').waitFor({state:'visible'});await page.locator('#hmNoticeConfirm').tap()}
+    expect(await snapshot()===old,'court changed original action save for '+a);
+    await ready()
+   }
+   if(width===430)for(const h of [1,2,4,5,6,7]){
+     const reset=async()=>{await setup();await page.evaluate(h=>{S.trade[h]=false;S.relations[h]='Neutral';S.pacts[h]=0;render()},h)};
+     await reset();await tap(page.locator('#panel>.line button[onclick="diplomacyAction('+h+',\'trade\')"]'));let savedTrade=await snapshot();
+     await reset();await tap(page.locator('.rcCrestDoor[aria-label="Visit House '+({1:'Crimson',2:'Raven',4:'Thorn',5:'Sun',6:'Dragon',7:'Moon'})[h]+' court"]'));await ready();await tap(page.locator('.rcAction[data-action=trade]'));expect(await snapshot()===savedTrade,'new court trade differs from original action, house '+h);await ready()
+   }
+   // Confirm the non-destructive war cancellation is identical to the plain screen.
+   await setup();await tap(page.locator('.rcCrestDoor[aria-label="Visit House Frost court"]'));await ready();const saved=await snapshot();
+   await tap(page.locator('.rcAction[data-action=war]'));await page.locator('#hmNoticeDialog').waitFor({state:'visible'});await page.locator('#hmNoticeCancel').tap();expect(await snapshot()===saved,'cancelled war modified save');
+   await page.evaluate(()=>hmRivalCourts.room().querySelector('.rcBackdrop').dispatchEvent(new Event('error')));
+   expect(await page.evaluate(()=>!hmRivalCourts.room()&&!document.getElementById('campaignDrawer').hidden),'failed picture did not return the player to diplomacy');
+   if(width===430){
+     await page.evaluate(async()=>{await hm.newCampaign(10);document.querySelectorAll('dialog[open]').forEach(d=>d.close());openRoyalPanel('Diplomacy')});
+     await tap(page.locator('.rcCrestDoor[aria-label="Visit House Metal court"]'));await ready();
+     expect(await page.evaluate(()=>hmRivalCourts.room().dataset.canonical==='0'&&+hmRivalCourts.room().dataset.house===10&&hmRivalCourts.actualSeat(10)===0&&hmRivalCourts.room().querySelector('.rcBackdrop').src.includes('court-hall-0-')),'non-Metal campaign swapped the wrong house/court');await shot('rival-court-reused-metal.png');
+     await tap(page.locator('.rcBack'));
+   }
+   const noOverflow=await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1);
+   expect(noOverflow&&!problems.length,problems.join(' | ')||'page scrolls sideways');
+   notes.push(width+'×'+height+' · 14 living rivals / 14 visitable courts, 54 native level checks, five exact saved-action comparisons, peak scene RGBA '+(maxBytes/1048576).toFixed(2)+' MiB · slowest switch '+maxMs+' ms')
+  }finally{await ctx.close()}
+ }
+ return notes.join(' | ')
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
