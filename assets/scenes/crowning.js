@@ -5,7 +5,7 @@
  'use strict';
  const BASE=document.currentScript.src.replace(/[^/]*$/,''),VERSION=new URL(document.currentScript.src).search;
  // Where the crown is in the first picture, for the light that gathers on it.
- const CROWN=/*@crown*/{"0":[0.5266,0.5463],"10":[0.5137,0.5436],"12":[0.5193,0.5609]};
+ const CROWN=/*@crown*/{"0":[0.5293,0.5411],"10":[0.5149,0.566],"11":[0.5191,0.5655],"12":[0.5212,0.5571],"13":[0.52,0.5641],"14":[0.5092,0.5305]};
  const el=(tag,css,text)=>{const e=document.createElement(tag);if(css)e.className=css;if(text!=null)e.textContent=text;return e};
  const still=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
  let timer=0;
