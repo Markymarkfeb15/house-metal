@@ -20,7 +20,9 @@ function hmSheetSleep(id,s){if(castleStillSources.get(id)===s){castleStillSource
 function hmFigureRest(){let now=performance.now(),battle=!!S?.tactical;if(battle)return;for(let [k,o] of rt3dNear)hmFigureDrop(rt3dNear,k,o);let kept=[...rt3dSheets.entries()].filter(([,s])=>s.ready).sort((a,b)=>(a[1].used||0)-(b[1].used||0)),held=kept.reduce((n,[,s])=>n+hmBytes(s.im)+hmBytes(s.hd),0);
  for(let [k,s] of kept){if(held<=HM_MEMORY.figures)break;if(now-(s.used||0)<HM_MEMORY.figureRest)continue;held-=hmBytes(s.im)+hmBytes(s.hd);hmFigureDrop(rt3dSheets,k,s)}}
 function hmFigureDrop(store,k,s){if(!s.ready&&!s.failed)return;store.delete(k);hmEmpty(s.im);hmEmpty(s.hd);s.im=s.hd=null;s.ready=false}
+// The lords who stand on the map in full: nobody has seen them for a while, or a battle needs the room.
+function hmLordsRest(all){if(typeof detailedLordRenderer!=='undefined')detailedLordRenderer?.rest?.(all?0:HM_MEMORY.lordRest,all)}
 // The stamps of towns, harbors and castles are painted again after a battle.
 function hmStampsRest(){for(let m of [campaignModels,castleModels,treeModels]){for(let v of m.values())hmEmpty(v);m.clear();m.bytes=0}}
 // The page looks round every few seconds; the painter does so after each picture.
-if(typeof document!=='undefined'&&typeof importScripts==='undefined')setInterval(()=>{if(typeof S==='undefined'||!S||S.tactical)return;hmSheetRest();hmFigureRest()},2500);
+if(typeof document!=='undefined'&&typeof importScripts==='undefined')setInterval(()=>{if(typeof S==='undefined'||!S)return;hmLordsRest(!!S.tactical);if(S.tactical)return;hmSheetRest();hmFigureRest()},2500);
