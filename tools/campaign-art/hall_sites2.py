@@ -752,7 +752,7 @@ class kingsrest:
     def coil(x,y,r,z,h,turns,rr,r1,seed,ph=0,n=30,end=None,big=1):
         P=[(x+r*(1-.35*t)*math.cos(ph+turns*2*PI*t),y+r*(1-.35*t)*math.sin(ph+turns*2*PI*t),z+h*t) for t in np.linspace(0,1,n)];R=[rr+(r1-rr)*t for t in np.linspace(0,1,n)];kingsrest.briar(P,R,seed,3,big);return P
     def armory():
-        with at(22.7,13.8,0,0.86):
+        with at(15.7,-7.2,0,0.86):
             # the briar has wound itself into a ball, and the fire is inside
             with own(),at(24.6,-2.8,0,1.22):
                 ground(8.2,7.0,'cobble');
@@ -781,7 +781,7 @@ class kingsrest:
                     [rod('timber',(u+q*.8,v+.2,0),(u,v,3.0),.12,5) for q in(-1,1)]
                     for rr,mt,o in((1.25,'straw',0),(.95,'red',.12),(.62,'white',.2),(.3,'red',.28)):lathe_y(mt,u,v-.1-o,2.2,rr,.16,18)
     def stables():
-        with at(41.4,20.1,0,0.85):
+        with at(20.3,47.6,0,0.72):
             # the briar runs on toward the beach and makes the roof of the stalls
             with own():
                 clear();P=spl([(-10.0,6.0,-4.0),(-11.6,7.6,3.0),(-15.0,9.2,9.4),(-20.5,9.8,13.2),(-27.0,9.4,13.6),(-33.0,7.8,10.6),(-37.0,5.4,5.0),(-37.8,3.4,-1.0)],7);P=P[:len(P)*lvl(1,1,1,2,3,5)//5];kingsrest.briar(P,[(1.5-.6*k/(len(P)-1))*(1 if LV>5 else max(.2,1-(k/(len(P)-1))**3)) for k in range(len(P))],11)
