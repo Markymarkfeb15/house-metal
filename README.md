@@ -9,6 +9,10 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
+### Small fixes from playing (v0.149.1)
+
+A siege button that can't be used now is grey and says why, and the Siege button on the map scrolls to the siege. The top bar no longer crowds small phones, and the four ways to attack stand two by two. When a province without a lord is attacked, the news says that the defense settled itself.
+
 ### Meet the houses (v0.149.0)
 
 The list of houses for a new game has one new button at its top. It opens a full picture of each house you can play: its great hall, its leader and its lords, side by side to swipe through. Tap a lord to read who they are and what they are good at. The buttons under the picture are the list's own, so choosing a house, the difficulty and the way back work as they always have, and the list itself stays as it was (`assets/scenes/choose-house.js`, pictures from `tools/scene-art/choose_house.py`).
