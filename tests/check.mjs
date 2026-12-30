@@ -9463,6 +9463,16 @@ check('class promotion explanations',async()=>{
  return results.join(' | ');
 });
 
+// S3 runs its own fresh mobile contexts and exact recorded-result playback checks.
+check('grand tournament scene', async () => {
+  const { execFile } = await import('node:child_process');
+  const result = await new Promise((resolve,reject) => execFile(process.execPath,
+    [path.join(root,'tools/scene-art/tournament/check.mjs')],
+    { cwd: root, env: {...process.env, PROOF_DIR:path.join(root,'tests/out/tournament')}, timeout: 240000, maxBuffer: 2*1024*1024 },
+    (error,stdout,stderr)=>error?reject(new Error(stdout+'\n'+stderr+'\n'+error.message)):resolve(stdout)));
+  return result.trim().replace(/\n/g,' · ');
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
