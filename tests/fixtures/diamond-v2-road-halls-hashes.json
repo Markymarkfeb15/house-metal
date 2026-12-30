@@ -1,0 +1,47 @@
+{
+  "source": "v0.151.0 Diamond V5 and v0.150.0 approved native hall/place routing; all seven full road/scenery hashes locked, exact former Diamond sea routes preserved. The same test also proves the original Diamond V5 road/scenery and original 232 heritage hashes in the old-architecture control.",
+  "cases": {
+    "new": {
+      "road": "7fb97955b797936a1de2e02047faab139ef6e5cd084d81daf0f408d3772586b4",
+      "sites": "05633a6ec1e007c703734826c7a6ca5a40f72e27e23ad24c6d23c63f32c04e1e",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "160712370d72b765e8c243fc45835ab7944dd280fc3c9254864711a020218557"
+    },
+    "save-0.104.29-house0.json.gz": {
+      "road": "33db2d036124db159f8c949276011fa49d15adf5bd18f43d9155a778b702ff36",
+      "sites": "07e2ff17fe94c809cc80e85dbc291af40db18b3a7e6876668da5e38f581f3399",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "daabf17fd66d1980ee76d34b2e783dff46ca8b2d9cc738f50e9b5c22a00eb176"
+    },
+    "save-0.104.29-house12.json.gz": {
+      "road": "33db2d036124db159f8c949276011fa49d15adf5bd18f43d9155a778b702ff36",
+      "sites": "07e2ff17fe94c809cc80e85dbc291af40db18b3a7e6876668da5e38f581f3399",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "daabf17fd66d1980ee76d34b2e783dff46ca8b2d9cc738f50e9b5c22a00eb176"
+    },
+    "save-0.104.30-house13.json.gz": {
+      "road": "33db2d036124db159f8c949276011fa49d15adf5bd18f43d9155a778b702ff36",
+      "sites": "07e2ff17fe94c809cc80e85dbc291af40db18b3a7e6876668da5e38f581f3399",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "daabf17fd66d1980ee76d34b2e783dff46ca8b2d9cc738f50e9b5c22a00eb176"
+    },
+    "save-0.104.34-house0.json.gz": {
+      "road": "33db2d036124db159f8c949276011fa49d15adf5bd18f43d9155a778b702ff36",
+      "sites": "07e2ff17fe94c809cc80e85dbc291af40db18b3a7e6876668da5e38f581f3399",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "daabf17fd66d1980ee76d34b2e783dff46ca8b2d9cc738f50e9b5c22a00eb176"
+    },
+    "save-0.104.34-house14.json.gz": {
+      "road": "33db2d036124db159f8c949276011fa49d15adf5bd18f43d9155a778b702ff36",
+      "sites": "07e2ff17fe94c809cc80e85dbc291af40db18b3a7e6876668da5e38f581f3399",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "daabf17fd66d1980ee76d34b2e783dff46ca8b2d9cc738f50e9b5c22a00eb176"
+    },
+    "save-0.114.0-layout7-house0.json.gz": {
+      "road": "7fb97955b797936a1de2e02047faab139ef6e5cd084d81daf0f408d3772586b4",
+      "sites": "05633a6ec1e007c703734826c7a6ca5a40f72e27e23ad24c6d23c63f32c04e1e",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "160712370d72b765e8c243fc45835ab7944dd280fc3c9254864711a020218557"
+    }
+  }
+}

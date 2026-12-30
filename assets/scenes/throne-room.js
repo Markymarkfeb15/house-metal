@@ -75,7 +75,7 @@
   let lv=castle(),house=S.playerHouse??0,b=el('button','throneDoor');b.type='button';b.style.setProperty('background-image','linear-gradient(90deg,#171320e8 0,#171320a6 46%,#17132000 78%),url("'+BASE+'door-'+house+'-'+lv+'.webp'+VERSION+'")','important');
   let words=el('span');words.append(el('strong','','Throne room'),el('small','','Your hall at castle level '+lv));b.append(words,el('span','royalChevron','›'));b.onclick=()=>open();
   menu.querySelector('.royalFeature')?.before(b)}
- function open(){let menu=menuOf();if(!menu||drawer().hidden)return false;if(room())return true;try{build(menu)}catch(e){clear();console.error(e);return false}drawer().scrollTop=0;return true}
+ function open(){let menu=menuOf();if(!menu||drawer().hidden||!LORDS[S.playerHouse??0])return false;if(room())return true;try{build(menu)}catch(e){clear();console.error(e);return false}drawer().scrollTop=0;return true}
  function leave(){clear();drawer().scrollTop=0;menuOf()?.querySelector('.throneDoor')?.focus({preventScroll:true})}
  const room=()=>document.querySelector('.throneRoom');
  // The title lies over the hall and names it.
@@ -83,7 +83,7 @@
  // A hall nobody looks at keeps no picture in memory.
  function clear(){watch?.disconnect();size?.disconnect();watch=size=null;for(const room of document.querySelectorAll('.throneRoom')){for(const i of room.querySelectorAll('img')){i.onload=i.onerror=null;i.removeAttribute('src')}room.remove()}menuOf()?.classList.remove('hasThroneRoom');titled()}
  const wrap=(name,fn)=>{let f=globalThis[name];if(typeof f==='function')globalThis[name]=function(...a){return fn.call(this,f,a)}};
- wrap('openRealmMenu',function(f,a){let r=f.apply(this,a),menu=menuOf();if(menu&&!drawer().hidden&&!menu.querySelector('.throneDoor'))door(menu);return r});
+ wrap('openRealmMenu',function(f,a){let r=f.apply(this,a),menu=menuOf();if(menu&&!drawer().hidden&&LORDS[S.playerHouse??0]&&!menu.querySelector('.throneDoor'))door(menu);return r});
  // Whatever opens or closes the drawer next takes the menu's place: let the pictures go.
  for(const name of ['closePanel','openPanel','openRoyalPanel','openExtra','render'])wrap(name,function(f,a){let r=f.apply(this,a);if(document.querySelector('.throneRoom')&&(drawer().hidden||!menuOf()?.offsetParent))clear();return r});
  // The drawer's own ✕ leaves the hall first, back to the menu.

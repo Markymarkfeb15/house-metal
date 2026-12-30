@@ -1,26 +1,235 @@
 {
- "lord-0-mark": {"style": "chop", "hide": ["Mark_Axe_GripMounted"]},
- "lord-0-hannah": {"style": "slash", "hide": ["Hannah_Original_Hands_and_Staff", "Forged staff spine", "Etched staff collar", "Ornate sweeping staff crescent", "Gilded crescent inlay", "Silver filigree claw", "Great faceted heart of amethyst", "Small lavender focus crystal", "Crescent side-set amethyst", "Hannah_Body_Staff"]},
- "lord-0-reuben": {"style": "cast", "hide": ["Reuben_Warhammer_GripMounted", "Closed_Gauntlet_Grip"]},
- "lord-0-braxton": {"style": "slash", "hide": ["Braxton sword attached to closed gauntlet", "Braxton left-hand mounted curved Bear shield"]},
- "lord-10-jeff": {"style": "slash", "hide": ["Garrick hand-carried spear ornament"]},
- "lord-10-alicia": {"style": "thrust", "hide": ["Curved archer bow", "Fine bowstring", "Wrapped handgrip"]},
- "lord-10-granite": {"style": "chop", "hide": []},
- "lord-10-tavian-stoneward": {"style": "chop", "hide": ["Garrick hand-carried spear ornament"]},
- "lord-11-tyler": {"style": "slash", "hide": ["Tyler_Mace_GripMounted"]},
- "lord-11-vorrak-ironskull": {"style": "chop", "hide": ["Vorrak_Giant_Mace_Grip"]},
- "lord-11-nyra": {"style": "chop", "haft": "Long dark scythe shaft", "hide": ["Real hands and closed staff grip", "Anatomical closed right grip with four curled fingers and thumb", "Hammered dark bronze blood staff central shaft", "Engraved gold-hammered staff collar", "Bronze spiraled grip ferrule", "Sculpted curling gilt staff prong", "Raised twisted bronze filigree at staff prong", "Gold curved leaf terminal", "Forged spiral of blood staff gilding", "Ruby seat gold central stem", "Great faceted blood-red ruby orb", "Gilded ruby socket"]},
- "lord-11-garrick": {"style": "thrust", "hide": ["Garrick hand-carried spear ornament"]},
- "lord-12-kyle": {"style": "shoot", "hide": ["kyle weapon grip socket", "Left twin dagger socket"]},
- "lord-12-fenrik-nightveil": {"style": "slash", "hide": ["fenrik weapon grip socket"]},
- "lord-12-dorian-blackknife": {"style": "slash", "hide": ["dorian weapon grip socket"]},
- "lord-12-veyra-sable": {"style": "slash", "hide": ["Real hands and closed staff grip", "Carved recurved shortbow grip", "Solid curved shortbow stave", "Tensioned bowstring", "Leather shoulder quiver", "Arrow staves carried in quiver", "Fletched arrow plumage"]},
- "lord-13-austin-lindsay": {"style": "slash", "hide": ["austin weapon grip socket"]},
- "lord-13-ashley-lindsay": {"style": "slash", "hide": ["Crossbow carved pistol grip", "Crossbow carved wooden stock", "Crossbow metal rail", "Crossbow sprung steel prod", "Crossbow tensioned string", "Carried crossbow quarrel"]},
- "lord-13-mordren-hollow": {"style": "chop", "hide": ["mordren weapon grip socket"]},
- "lord-13-gerald-whitlock": {"style": "chop", "hide": ["gerald weapon grip socket"]},
- "lord-14-glenn-pearce": {"style": "chop", "hide": ["Padded bronze cestus knuckle wrap"]},
- "lord-14-dale-pearce": {"style": "punch", "hide": ["Garrick hand-carried spear ornament"]},
- "lord-14-kai-pearce": {"style": "slash", "hide": ["Padded bronze cestus knuckle wrap"]},
- "lord-14-ollo-stonejaw": {"style": "chop", "hide": []}
+  "lord-0-mark": {
+    "style": "chop",
+    "hide": [
+      "Mark_Axe_GripMounted"
+    ]
+  },
+  "lord-0-hannah": {
+    "style": "slash",
+    "hide": [
+      "Hannah_Original_Hands_and_Staff",
+      "Forged staff spine",
+      "Etched staff collar",
+      "Ornate sweeping staff crescent",
+      "Gilded crescent inlay",
+      "Silver filigree claw",
+      "Great faceted heart of amethyst",
+      "Small lavender focus crystal",
+      "Crescent side-set amethyst",
+      "Hannah_Body_Staff"
+    ]
+  },
+  "lord-0-reuben": {
+    "style": "cast",
+    "hide": [
+      "Reuben_Warhammer_GripMounted",
+      "Closed_Gauntlet_Grip"
+    ]
+  },
+  "lord-0-braxton": {
+    "style": "slash",
+    "hide": [
+      "Braxton sword attached to closed gauntlet",
+      "Braxton left-hand mounted curved Bear shield"
+    ]
+  },
+  "lord-10-jeff": {
+    "style": "slash",
+    "hide": [
+      "Garrick hand-carried spear ornament"
+    ]
+  },
+  "lord-10-alicia": {
+    "style": "thrust",
+    "hide": [
+      "Curved archer bow",
+      "Fine bowstring",
+      "Wrapped handgrip"
+    ]
+  },
+  "lord-10-granite": {
+    "style": "chop",
+    "hide": []
+  },
+  "lord-10-tavian-stoneward": {
+    "style": "chop",
+    "hide": [
+      "Garrick hand-carried spear ornament"
+    ]
+  },
+  "lord-11-tyler": {
+    "style": "slash",
+    "hide": [
+      "Tyler_Mace_GripMounted"
+    ]
+  },
+  "lord-11-vorrak-ironskull": {
+    "style": "chop",
+    "hide": [
+      "Vorrak_Giant_Mace_Grip"
+    ]
+  },
+  "lord-11-nyra": {
+    "style": "chop",
+    "haft": "Long dark scythe shaft",
+    "hide": [
+      "Real hands and closed staff grip",
+      "Anatomical closed right grip with four curled fingers and thumb",
+      "Hammered dark bronze blood staff central shaft",
+      "Engraved gold-hammered staff collar",
+      "Bronze spiraled grip ferrule",
+      "Sculpted curling gilt staff prong",
+      "Raised twisted bronze filigree at staff prong",
+      "Gold curved leaf terminal",
+      "Forged spiral of blood staff gilding",
+      "Ruby seat gold central stem",
+      "Great faceted blood-red ruby orb",
+      "Gilded ruby socket"
+    ]
+  },
+  "lord-11-garrick": {
+    "style": "thrust",
+    "hide": [
+      "Garrick hand-carried spear ornament"
+    ]
+  },
+  "lord-12-kyle": {
+    "style": "shoot",
+    "hide": [
+      "kyle weapon grip socket",
+      "Left twin dagger socket"
+    ]
+  },
+  "lord-12-fenrik-nightveil": {
+    "style": "slash",
+    "hide": [
+      "fenrik weapon grip socket"
+    ]
+  },
+  "lord-12-dorian-blackknife": {
+    "style": "slash",
+    "hide": [
+      "dorian weapon grip socket"
+    ]
+  },
+  "lord-12-veyra-sable": {
+    "style": "slash",
+    "hide": [
+      "Real hands and closed staff grip",
+      "Carved recurved shortbow grip",
+      "Solid curved shortbow stave",
+      "Tensioned bowstring",
+      "Leather shoulder quiver",
+      "Arrow staves carried in quiver",
+      "Fletched arrow plumage"
+    ]
+  },
+  "lord-13-austin-lindsay": {
+    "style": "slash",
+    "hide": [
+      "austin weapon grip socket"
+    ]
+  },
+  "lord-13-ashley-lindsay": {
+    "style": "slash",
+    "hide": [
+      "Crossbow carved pistol grip",
+      "Crossbow carved wooden stock",
+      "Crossbow metal rail",
+      "Crossbow sprung steel prod",
+      "Crossbow tensioned string",
+      "Carried crossbow quarrel"
+    ]
+  },
+  "lord-13-mordren-hollow": {
+    "style": "chop",
+    "hide": [
+      "mordren weapon grip socket"
+    ]
+  },
+  "lord-13-gerald-whitlock": {
+    "style": "chop",
+    "hide": [
+      "gerald weapon grip socket"
+    ]
+  },
+  "lord-14-glenn-pearce": {
+    "style": "chop",
+    "hide": [
+      "Padded bronze cestus knuckle wrap"
+    ]
+  },
+  "lord-14-dale-pearce": {
+    "style": "punch",
+    "hide": [
+      "Garrick hand-carried spear ornament"
+    ]
+  },
+  "lord-14-kai-pearce": {
+    "style": "slash",
+    "hide": [
+      "Padded bronze cestus knuckle wrap"
+    ]
+  },
+  "lord-14-ollo-stonejaw": {
+    "style": "chop",
+    "hide": []
+  },
+  "lord-15-chase": {
+    "style": "slash",
+    "hide": [
+      "Diamond returning boomerang"
+    ]
+  },
+  "lord-15-martha": {
+    "style": "cast",
+    "hide": [
+      "Martha_Warhammer"
+    ],
+    "room": 5.2
+  },
+  "lord-15-charlie": {
+    "style": "cast",
+    "hide": [
+      "Charlie primary grip palm",
+      "Charlie primary grip digit 0",
+      "Charlie primary grip digit 1",
+      "Charlie primary grip digit 2",
+      "Charlie primary grip digit 3",
+      "Charlie primary grip thumb",
+      "Charlie primary mace handle",
+      "Charlie primary mace grip braid 0",
+      "Charlie primary mace grip braid 1",
+      "Charlie primary mace grip braid 2",
+      "Charlie primary mace grip braid 3",
+      "Charlie primary mace grip braid 4",
+      "Charlie primary mace grip braid 5",
+      "Charlie primary mace forged grip ferrule",
+      "Charlie primary mace forged grip ferrule",
+      "Charlie primary mace forged grip ferrule",
+      "Charlie primary mace chain link 0",
+      "Charlie primary mace chain link 1",
+      "Charlie primary mace chain link 2",
+      "Charlie primary mace chain link 3",
+      "Charlie primary mace chain link 4",
+      "Charlie primary mace chain link 5",
+      "Charlie primary mace chain link 6",
+      "Charlie primary mace black steel core",
+      "Charlie primary mace diamond steel spike 0",
+      "Charlie primary mace diamond steel spike 1",
+      "Charlie primary mace diamond steel spike 2",
+      "Charlie primary mace diamond steel spike 3",
+      "Charlie primary mace diamond steel spike 4",
+      "Charlie primary mace diamond steel spike 5",
+      "Charlie primary mace diamond steel spike 6",
+      "Charlie primary mace diamond steel spike 7",
+      "Charlie primary mace diamond steel spike 8",
+      "Charlie primary mace diamond steel spike 9",
+      "Charlie primary mace faceted diamond 0",
+      "Charlie primary mace faceted diamond 1",
+      "Charlie primary mace faceted diamond 2",
+      "Charlie primary mace faceted diamond 3"
+    ]
+  }
 }

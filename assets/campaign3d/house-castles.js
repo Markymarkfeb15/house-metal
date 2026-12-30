@@ -28,7 +28,7 @@ globalThis.civicCampusDraw=(draw=>(g,p,i,detail,art)=>{let q=hmHouseSeat(i);if(!
  let pic=hmHousePic(i,art),k=art.k;if(!pic)return true;let row=hmDistrictPlanData(i),c=hmHouseCampus(i,q),halls=[];
  if(mapZoom>=3.2&&!startupOverview)for(let role of CIVIC_ROLES){let level=civicLevel(p,role),e=level&&civicCampusHall(p,i,art,role,level,row.roles[role],c);if(e)halls.push(e)}
  g.imageSmoothingQuality='high';hmHouseShade(g,q,k,hmHouseLook(q,art));let near=[],proof=globalThis.hmCaptureCampusProof;
- if(halls.length){let pal=hmCivicData.palette[civicCampusMotif(c)?.house||civicHouse(p)],net=civicCampusNetwork(p,i,art,c,halls),hall=e=>stillDraw(g,e.pic,e.at.x*k,e.at.y*k+2,k*e.u/e.pic.ppm);
+ if(halls.length){let pal=hmCivicData.palette[civicCampusMotif(c)?.house||c.nativeHouse||civicHouse(p)],net=civicCampusNetwork(p,i,art,c,halls),hall=e=>stillDraw(g,e.pic,e.at.x*k,e.at.y*k+2,k*e.u/e.pic.ppm);
   for(let {b} of halls)civicWalkPrism(g,k,[[b.l,b.t],[b.r,b.t],[b.r,b.b],[b.l,b.b]].map(v=>civicCampusRot(...v,c.turn)),0,.075,pal);
   civicCampusPaintStreet(g,k,c.turn,net.roads,net.mouths,pal);halls.sort((a,b)=>a.depth-b.depth);halls.filter(e=>e.depth<0).forEach(hall);near=halls.filter(e=>e.depth>=0);stillDraw(g,pic,0,2,k/pic.ppm);near.forEach(hall);
   if(proof)proof[i]={native:pic.source,source:pic.source,stage:art.stage,roles:halls.map(e=>e.role),links:net.roads.length,shared:net.roads.length>1,motifs:halls.map(e=>e.motif)};if(globalThis.hmCaptureCivicProof)globalThis.hmCaptureCivicProof[i]=halls.map(e=>({role:e.role,side:row.roles[e.role].side}))}

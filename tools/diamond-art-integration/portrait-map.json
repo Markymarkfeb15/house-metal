@@ -1,0 +1,18 @@
+{
+  "Chase": {
+    "portrait": "assets/art/d53559bfc882a28f.webp",
+    "sprite": "assets/art/215a8638949e398d.webp"
+  },
+  "Martha": {
+    "portrait": "assets/art/bdde1efb31beee30.webp",
+    "sprite": "assets/art/b712ad81bc00b4da.webp"
+  },
+  "Charlie": {
+    "portrait": "assets/art/49d4a820491292af.webp",
+    "sprite": "assets/art/fa0121093683ad27.webp"
+  },
+  "Ava": {
+    "portrait": "assets/art/3e399d5f6dff3764.webp",
+    "sprite": "assets/art/c460c5be51e79a2f.webp"
+  }
+}

@@ -56,7 +56,8 @@ function drawMetalMassif(){
 
 // DEV-037 — the slender western Ashenhold ridge. Presentation only; no mountain terrain flag,
 // movement penalty, road, elevation-dependent settlement placement or province changes.
-const ASHBORNE_RIDGE_BOUNDS=hmWorldBounds({x0:607,y0:158,x1:644,y1:240}),ASHBORNE_RIDGE_DRAW_BOUNDS=hmWorldBounds({x0:607,y0:142,x1:644,y1:240});
+const hmAshborneRidgeShift=b=>({...b,x0:b.x0+HM_ASHBORNE_RIDGE_OFFSET.x,x1:b.x1+HM_ASHBORNE_RIDGE_OFFSET.x,y0:b.y0+HM_ASHBORNE_RIDGE_OFFSET.y,y1:b.y1+HM_ASHBORNE_RIDGE_OFFSET.y});
+const ASHBORNE_RIDGE_BOUNDS=hmAshborneRidgeShift(hmWorldBounds({x0:607,y0:158,x1:644,y1:240})),ASHBORNE_RIDGE_DRAW_BOUNDS=hmAshborneRidgeShift(hmWorldBounds({x0:607,y0:142,x1:644,y1:240}));
 const ashborneRidgeSpines=[
  [[625,161,0,6],[621,173,8,8],[624,183,25,11],[621,192,15,9],[624,204,28,11],[621,214,17,9],[623,222,12,8],[629,235,0,7]],
  [[624,184,20,9],[631,177,13,7],[635,169,5,6],[639,163,0,5]],
@@ -64,7 +65,7 @@ const ashborneRidgeSpines=[
  [[622,214,13,7],[616,219,6,6],[616,226,0,4]]
 ];
 function ashborneRidgeHeight(x,y){
- const b=ASHBORNE_RIDGE_BOUNDS;if(x<=b.x0||x>=b.x1||y<=b.y0||y>=b.y1)return 0;const X=x,Y=y;({x,y}=hmGeoPoint({x,y}));
+ const b=ASHBORNE_RIDGE_BOUNDS;if(x<=b.x0||x>=b.x1||y<=b.y0||y>=b.y1)return 0;const X=x,Y=y;({x,y}=hmGeoPoint({x:x-HM_ASHBORNE_RIDGE_OFFSET.x,y:y-HM_ASHBORNE_RIDGE_OFFSET.y}));
  // Asymmetric, organically scalloped spurs, like the original Metal massif.
  const wx=x+1.25*Math.sin(y*.28+x*.09)+.62*Math.cos(x*.77-y*.19),wy=y+1.65*Math.cos(x*.21-y*.13)+.65*Math.sin(y*.51+x*.23);
  let first=0,second=0,third=0;
@@ -74,7 +75,7 @@ function ashborneRidgeHeight(x,y){
  }
  if(first<.025)return 0;
  const coast=provinceClearance({x:X,y:Y},geom.polys[ASHBORNE_SEAT])/WORLD_EXPANSION;if(coast<=0)return 0;
- const castle=geographicCenters[ASHBORNE_SEAT],clear=massifSmooth((Math.hypot(x-castle.x,y-castle.y)-10)/11);
+ const seat=geom.centers[ASHBORNE_SEAT],castle=hmGeoPoint({x:seat.x-HM_ASHBORNE_RIDGE_OFFSET.x,y:seat.y-HM_ASHBORNE_RIDGE_OFFSET.y}),clear=massifSmooth((Math.hypot(x-castle.x,y-castle.y)-10)/11);
  const rock=1+.055*Math.sin(x*.94+y*.91)+.038*Math.sin(x*1.58-y*.83)+.025*Math.cos(x*.56-y*.47);
  return Math.max(0,(first+.14*second+.045*third)*rock*massifSmooth(coast/3.5)*clear);
 }

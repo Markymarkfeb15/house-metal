@@ -1,7 +1,7 @@
 // What still.mjs photographs and which pictures share a sheet. A model that isn't there yet is left out.
 import fs from 'node:fs';import path from 'node:path';import {TROOPS} from './figures.mjs';
 import {TOWN_SMALL_LAYOUTS} from './town-layouts.mjs';
-const DIR='assets/battle3d/models/',HOUSES=['metal','crimson','raven','frost','thorn','sun','dragon','moon','wolf','crown','stone','char','ashborne','vein','shade','free'];
+const DIR='assets/battle3d/models/',HOUSES=['metal','crimson','raven','frost','thorn','sun','dragon','moon','wolf','crown','stone','char','ashborne','vein','shade','diamond','free'];
 export const TOWN_STYLES=['battlement','spire','steep','gabled','timber','dome','coast'];
 const FIELD={trees:/^(tree|bush|rock)-/,places:/^(tent|campfire|stake-fence|farmhouse|haystack|well|cairn|broken-wall)$/,siege:/^(wall|gate-closed|gate-broken|tower)$/,camp:/^(torch|brazier|dropped-arms)$/,town:/^town-(house|smithy|chapel|cart)/,nature:/^(bank|hedge|fern|reeds|log|stump)-|^rail-fence$/,debris:/^debris-/};
 export function stillSets(root){let have=f=>fs.existsSync(path.join(root,DIR+f)),sets=[],field=have('scenery')?fs.readdirSync(path.join(root,DIR+'scenery')).filter(f=>f.endsWith('.glb')).map(f=>f.slice(0,-4)).sort():[],one=n=>({id:n,file:DIR+'scenery/'+n+'.glb',...(/^(rock-|cairn|broken-wall|wall|tower|gate-|haystack)/.test(n)?{expose:.6}:/^(tent|well|farmhouse)$|^town-/.test(n)?{expose:.8}:{})});
