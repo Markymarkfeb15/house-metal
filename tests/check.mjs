@@ -6803,7 +6803,7 @@ check('civic district all-site actual native visibility',async()=>{
  const {verifyCampusNativeVisibility}=await import('./campus-native-geometry.mjs'),{ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{
  await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
  const r=await page.evaluate(verifyCampusNativeVisibility);if(process.env.CIVIC_VISIBILITY_OUT)fs.writeFileSync(process.env.CIVIC_VISIBILITY_OUT,JSON.stringify(r,null,2));
- expect(r.unchanged&&r.results.length===432,'not all 216 native halls drawn at both 600%/1000%');expect(!r.errors.length,JSON.stringify(r.errors).slice(0,3500));expect(!problems.length,problems.join(' | '));return '432 actual native hall alpha comparisons, minimum visible fraction '+Math.min(...r.results.map(q=>q.fraction)).toFixed(3);
+ expect(r.unchanged&&r.results.length===440&&new Set(r.results.map(q=>q.i+':'+q.zoom+':'+q.role)).size===440&&r.results.filter(q=>q.i===237).length===8,'not all 220 native halls drawn at both 600%/1000%: '+r.results.length+'; '+JSON.stringify(r.errors).slice(0,3500));expect(!r.errors.length,JSON.stringify(r.errors).slice(0,3500));expect(!problems.length,problems.join(' | '));return '440 actual native hall alpha comparisons, minimum visible fraction '+Math.min(...r.results.map(q=>q.fraction)).toFixed(3);
  }finally{await ctx.close()}
 });
 check('campaign castle courtyard layouts', async()=>{
@@ -8424,7 +8424,7 @@ check('signal beacons', async () => {
     const r = await page.evaluate(async () => {
       const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.newCampaign(0);
       // One hilltop for each province, inside it and off the water, the castle and the landmark.
-      q(beaconSites.length === S.p.length && beaconSites.every(v => v.length === 2 && v.every(Number.isFinite)), 'sites: ' + beaconSites.length); let out = S.p.map((p, i) => i).filter(i => !pointInPoly(beaconSite(i).x, beaconSite(i).y, geom.polys[i])); q(!out.length, 'outside their province: ' + out); let wet = S.p.map((p, i) => i).filter(i => sceneWaterDistance(i, beaconSite(i)) < .4); q(wet.length < 3, 'in the water: ' + wet); let near = S.p.map((p, i) => i).filter(i => specialtyOf(i) && Math.hypot(specialtySite(i).x - beaconSite(i).x, specialtySite(i).y - beaconSite(i).y) < 6); q(!near.length, 'on a landmark: ' + near);
+      q(beaconSites.length === S.p.length && beaconSites.every(v => v.length === 2 && v.every(Number.isFinite)), 'sites: ' + beaconSites.length); let out = S.p.map((p, i) => i).filter(i => !pointInPoly(beaconSite(i).x, beaconSite(i).y, geom.polys[i])); q(!out.length, 'outside their province: ' + out); let wet = S.p.map((p, i) => i).filter(i => sceneWaterDistance(i, beaconSite(i)) < .4); q(wet.length < 3, 'in the water: ' + wet); let near = S.p.map((p, i) => i).filter(i => specialtyOf(i) && Math.hypot(specialtySite(i).x - beaconSite(i).x, specialtySite(i).y - beaconSite(i).y) < 6); q(!near.length, 'on a landmark: ' + near); for(let i=232;i<S.p.length;i++){let pt=beaconSite(i),at=drySettlementSite(i);q(provinceClearance(pt,geom.polys[i])>10&&sceneWaterDistance(i,pt)>10&&Math.min(artRoadDistance(i,pt),farmRoadDistance(i,pt))>10&&Math.hypot(pt.x-at.x,pt.y-at.y)>20&&hmDistrictClearance(i,pt)>10,'Diamond beacon overlaps geographic art: '+i)}
       // Peace: no fire. A beacon stands on the border and at castles, never on unclaimed land.
       q(!beaconAlarms().length && !beaconFires().length, 'a fire in peace'); q(S.p.every((p, i) => p.owner !== NEUTRAL || !beaconStands(i)), 'a beacon on unclaimed land'); q(aiLands(3).every(i => beaconStands(i) === (isCapital(i) || neighbors(i).some(j => S.p[j].owner !== 3))), 'Frost has beacons in the wrong places');
       let d = new Map([[0, 0]]), list = [0]; while (list.length) { let i = list.shift(); for (let j of neighbors(i)) if (!d.has(j) && d.get(i) < 3) { d.set(j, d.get(i) + 1); list.push(j) } } for (let i of d.keys()) S.p[i].owner = 0; let mine = aiLands(0), edge = mine.filter(i => neighbors(i).some(j => S.p[j].owner !== 0) && !isCapital(i)).sort((a, b) => beaconChain(b).length - beaconChain(a).length || a - b), i = edge[0], chain = beaconChain(i);
@@ -8697,17 +8697,17 @@ check('speed: road and scenery geometry',async()=>{
     now=performance.now();let sites=S.p.map((_,i)=>[drySettlementSite(i),provinceScenery(i),provinceLocalTrails(i),geographicFieldSites(i)]),sceneryMs=performance.now()-now;
     now=performance.now();let seas=seaLinks.map(([i,j])=>seaLane(i,j)),seaMs=performance.now()-now;
     const replacer=(_,v)=>v instanceof Map?[...v]:v;
-    return {roadMs,sceneryMs,seaMs,road:JSON.stringify(g,replacer),sites:JSON.stringify(sites,replacer),seas:JSON.stringify(seas,replacer),work:{...hmRoadGeometryWork}}
+    return {roadMs,sceneryMs,seaMs,road:JSON.stringify(g,replacer),sites:JSON.stringify(sites,replacer),heritageSites:JSON.stringify(sites.slice(0,232),replacer),seas:JSON.stringify(seas,replacer),work:{...hmRoadGeometryWork}}
    });
-   for(let k of ['road','sites','seas'])r[k]=createHash('sha256').update(r[k]).digest('hex');
-   for(let k of ['road','sites','seas'])if(!record)expect(r[k]===expected[f.name]?.[k],f.name+' '+k+' fingerprint changed: '+r[k]);
+   for(let k of ['road','sites','seas','heritageSites'])r[k]=createHash('sha256').update(r[k]).digest('hex');
+   for(let k of ['road','sites','seas','heritageSites'])if(!record)expect(r[k]===expected[f.name]?.[k],f.name+' '+k+' fingerprint changed: '+r[k]);
    expect(r.work.polyFull>0&&r.work.polyEdges<r.work.polyFull*.12,'polygon edge work regressed: '+JSON.stringify(r.work));
    expect(r.work.distanceFull>0&&r.work.distanceTests<r.work.distanceFull*.5,'distance work regressed: '+JSON.stringify(r.work));
    expect(!problems.length,problems.join(' | '));rows.push({name:f.name,...r});console.log('GEOMETRY WORK',f.name,JSON.stringify(r.work));
   }finally{await ctx.close()}
  }
 
- if(record)fs.writeFileSync(baselineFile,JSON.stringify({source:'Approved Diamond V5 world; exact native road/scenery/sea outputs with all old operation-count guards',cases:Object.fromEntries(rows.map(r=>[r.name,{road:r.road,sites:r.sites,seas:r.seas}]))},null,2)+'\n');return rows.length+' exact geometry cases';
+ if(record)fs.writeFileSync(baselineFile,JSON.stringify({source:'Approved Diamond V5 world with fixed dry-land beacons; exact roads/sea, full scenery and unchanged original 232 scenery, all operation-count guards',cases:Object.fromEntries(rows.map(r=>[r.name,{road:r.road,sites:r.sites,seas:r.seas,heritageSites:r.heritageSites}]))},null,2)+'\n');return rows.length+' exact geometry cases';
 });
 
 // Ticket 4: the entire campaign save stays identical, including save revision
@@ -9350,7 +9350,7 @@ check('sharper dock art',async()=>{
     return {aground,count:sites.length,same:snap===JSON.stringify(S),out,representative,south,north}
    },prior);
    console.log('SHARP DOCK SITES',JSON.stringify({width,count:setup.count,climates:[...new Set(setup.out.map(q=>q.climate))],north:setup.north.i,south:setup.south.i,range:[Math.min(...setup.out.map(q=>q.now/q.old)),Math.max(...setup.out.map(q=>q.now/q.old))]}));
-   expect(setup.count===34&&setup.same,'actual natural-map dock sites/state changed: '+setup.count);
+   expect(setup.count===48&&setup.same,'all 24 approved sea lanes need both native waterfronts; map state must be unchanged: '+setup.count);
    expect(setup.aground===0,'a moored ship lies on land at '+setup.aground+' docks');
    expect(setup.out.every(z=>z.old>100&&z.now>100&&z.dot>.99),'empty or misdirected jetty: '+JSON.stringify(setup.out.filter(z=>z.now<=100||z.dot<=.99)));
    for(const z of [6,12]){let growth=setup.out.filter(q=>q.z===z).map(q=>q.now/q.old).sort((a,b)=>a-b);expect(growth[Math.floor(growth.length/2)]>1.25,'dock silhouettes did not grow substantially at '+z+'x');}
