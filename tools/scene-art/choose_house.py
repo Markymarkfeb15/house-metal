@@ -13,8 +13,13 @@ HOUSES={
  12:dict(castle='ashenhold',ground=((.045,.042,.045),(.17,.155,.15)),rock=(.05,.045,.05),sky=((.62,.17,.04),(1,.42,.08),(.05,.035,.05)),sk=.9,sun=(2.8,(1,.62,.34),(-.62,.78,-.36)),fog=((.75,.60,.50),.0065),key=(700,(1,.82,.66)),rim=(1000,(1,.55,.22)),hill=1.15,lords=('kyle','fenrik','dorian','veyra')),
  13:dict(castle='coldwater',ground=((.07,.09,.13),(.22,.27,.35)),rock=(.15,.19,.27),sky=((.08,.26,.48),(.36,.68,.86),(.008,.02,.10)),sk=.85,sun=(2.6,(.70,.82,1),(.58,.80,-.40)),fog=((.55,.75,1),.0045),key=(620,(1,.88,.76)),rim=(1100,(.30,.68,1)),hill=1.45,lords=('austin','ashley','mordren','gerald')),
  14:dict(castle='vesperhold',ground=((.05,.065,.02),(.20,.20,.075)),rock=(.13,.12,.08),sky=((.62,.40,.09),(1,.66,.18),(.05,.09,.07)),sk=.85,sun=(3.4,(1,.80,.45),(.62,.78,-.40)),fog=((.80,.85,.50),.0055),key=(620,(1,.88,.70)),rim=(950,(1,.78,.35)),hill=.9,lords=('glenn','dale','kai','ollo'))}
-Q=HOUSES[HID];tint(HID,3.0);ns[Q['castle']]()
-k=.84;dx,dy,dz=1.0,66,8.2
+Q=HOUSES[HID];tint(HID,3.0);k=.84;dx,dy,dz=1.0,66,8.2
+# the kit's plain stone bears and lions, big in this picture, give way to the carved ones
+from beasts import guardian
+def carved(kind,foot):
+    def f(x,y,z,s=1,mat='statue'):box('stone',(x,y,z),(2.6*s,2.8*s,foot*s));guardian(kind,x*k+dx,y*k+dy,(z+foot*s)*k+dz,1.62*s*k,mat)
+    return f
+ns['bear'],ns['lion']=carved('bear',1.1),carved('lion',1.0);ns[Q['castle']]()
 for q in K.M.values():q[0][:]=[(v[0]*k+dx,v[1]*k+dy,v[2]*k+dz) for v in q[0]]
 LA=[((p[0]*k+dx,p[1]*k+dy,p[2]*k+dz),w*k*k,c) for p,w,c in K.LAMPS];K.LAMPS[:]=[];FIRE[:]=[]
 way=lambda y:1.5+2.2*np.sin(y*.16)
@@ -99,7 +104,7 @@ if HID==14:
     for x,y,z in spots(24,-20,22,9,46,5):deadtree(x,y,z,r.uniform(3,6),'bark')
 # banners and fires along the way
 for x,y in((-3.3,7.5),(4.0,9),(-4.6,16),(6.2,19)):
-    z=z0(x,y)-.1;lathe('timber',x,y,[(.13,z),(.10,z+7.2)],8);box('timber',(x,y,z+6.8),(2.3,.14,.14));bigbanner(HID,x,y-.02,z+6.85,1.9,3.6)
+    z=z0(x,y)-.1;lathe('timber',x,y,[(.13,z),(.10,z+7.2)],8);box('timber',(x,y,z+6.8),(2.3,.14,.14));bigbanner(HID,x,y-.20,z+6.85,1.9,3.6)
     s=1.5 if x<0 else (-1.5 if y>10 else -2.35);lathe('iron',x+s,y-.6,[(.3,z),(.07,z+.2),(.06,z+1.3),(.34,z+1.6),(.38,z+1.8)],10);flames(x+s,y-.6,z+1.7,.5);light('POINT',(x+s,y-.8,z+2.4),160,(1,.48,.16),.3)
 K.build(0)
 A,B,C_,D=Q['lords'];PL=[(A,.05,-1.6,6,1.15),(B,1.65,1.5,-14,1),(C_,-1.55,.35,18,1),(D,-.95,3.6,8,1)]
