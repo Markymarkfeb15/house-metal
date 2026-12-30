@@ -101,38 +101,108 @@ Mark, Dec 29, on the pictures: "Cold water is SO COOL!!!! That's the originality
 Why it works, and what every castle needs:
 
 1. **One bold thing that no other castle has,** and that you could name in three words: the mine wheel. It is a thing, not a way of placing towers. "Four towers and a court" is not an idea.
-2. **You see it on the map,** at arm's length on a phone, at level 6 and at level 1. It takes up a quarter of the picture or more, stands clear of the walls and has a shape of its own against the sky.
+2. **You see it on the map,** at arm's length on a phone, at level 6. It takes up a quarter of the picture or more, stands clear of the walls and has a shape of its own against the sky.
 3. **It tells what the house does there.** Shaft, wheel, rails, carts and crystal belong together. Two or three small things in the yard carry the same story.
 4. **One spot of color or light that belongs to it:** the blue crystal.
 5. **It is uneven.** Wheel on one side, dome on the other. Only a castle whose idea is a mirror image is the same on both sides.
-6. **It grows with the levels.** At level 1 the wheel already stands in the fenced yard; at level 6 it is not only taller, there is more to it.
+6. **It is earned.** Levels 1 and 2 give no sign of it, at 3 and 4 it goes up, and only level 6 has it whole ("The climb" below). In v0.147.0 Coldwater still shows its wheel from level 1, so take its level 6 as the example, not its climb.
 
 Test it before you hand it in: make the level 6 picture 90 pixels wide and black all over. Can you still tell which castle it is?
 
 ## The climb: six levels
 
-A castle goes from level 1 to 6 in the game, and every level has its own look. Mark, Dec 29, on a first try with small steps: "I need the lower level castles to look a lot less working their way up to those grand castles". So the steps are big:
+Mark, Dec 29: "I need the lower level castles to look a lot less working their way up to those grand castles". Dec 30, on ChatGPT's second four: "I like the final products but I still think lower levels just like exactly like the final castle. Either add cooler stuff to the level 6 castles or remove stuff from the lower levels". So level 6 stays as it is, and the lower levels lose what makes it. **A lower level is not the grand castle made small. It is another building, that later becomes it.**
 
-1. **Level 1, a homestead:** a fence of wood or a garden wall, one small house or tower, a shed with a straw roof. Under half as wide as the grand castle.
-2. **Level 2, a strong house:** a low wall or a stockade, a bigger house, still some timber and straw. About six tenths as wide.
-3. **Level 3, a small keep:** stone, a real gate, a hall and at most one tower or a pair of small ones. About seven tenths as wide.
-4. **Level 4, a true castle:** the castle in its smallest size, 86 percent as wide.
-5. **Level 5, a great castle:** its middle size, 94 percent as wide.
-6. **Level 6, the grand castle:** as planned, and the only one that looks like that.
+| Level | What stands there | The big piece |
+|---|---|---|
+| 1, a homestead | one plain house and a shed with a straw roof, a fence. The house has the house style's stone and roof, and nothing else of it. | no sign of it, no small copy either |
+| 2, a strong house | two or three houses in another arrangement, a stockade or low wall | no sign of it. A stack of timber or cut stone is allowed |
+| 3, a small keep | one plain stone keep, a wall, a real gate | the first of it is laid: a foundation, an axle block, the lowest ring. No more than a quarter of its height |
+| 4, a true castle | the wall is whole, the gatehouse stands, halls begin | half up and plainly unfinished: bare frame, scaffold, a crane, no roof on it |
+| 5, a great castle | most of the halls and towers | it stands, but bare and lower than at 6: without its finish, its gold, its light and its crown |
+| 6, the grand castle | everything | whole, and with all that goes with it. The only level that looks like this |
 
-Each castle's one idea is there from level 1: Metalhold's strapped tower and stone bear, Redwater's stepped hall and frozen water, Windmere's dome, Southwatch's longhouse and fire, Breakwater's ship, Gloamwatch's two houses on either side of a crack. No two level 1 castles look alike.
+How to keep to it:
 
-Levels 1 to 3 are in tools/campaign-art/house_small.py, with the gate of each; levels 4 to 6 are the three sizes in house_castles.py, 4 and 5 made a little smaller on the ground. The game takes the picture by castle level. A house's seat shows its own level too, so Metalhold starts as level 1.
-
-Mark saw the climb on six castles on Dec 29 and said: "Yes merge all of that!" So all 46 get it. Claude's 23 are in the game (v0.147.0).
-
-How to keep the climb clear (the check "house castles: every one an original" measures the first three):
-
-- From each level to the next the picture grows by at least 8 percent, better 20.
-- Level 1 covers less than 30 percent of what level 6 covers, and is less than 62 percent as wide.
+- **Other outlines, not other sizes.** Scale two levels to the same width and black them in: you must still see which is which. `python tools/campaign-art/level_outline.py <name>` measures it for the summer pictures and says what is too alike: at most 70, 72, 75, 80 and 88 percent of level 6's outline for levels 1 to 5, and at most 85 percent of the level before. The numbers are a floor. The eye decides: cover the names, show level 1 or 2 to somebody who knows only level 6, and they should not be able to say which castle it is.
+- **The plan changes too.** Not the same hall in the same spot with the same wall round it. The house of level 1 can become the stable or the kitchen of level 4, or go.
+- **No two castles take the same road.** Not every level 4 is a scaffold round a stump: a wheel gets its rim, an arch grows from both ends, a ramp is dug, a hull is planked.
+- **What was built stays, unless it is replaced by something better.** From level 3 on, what gives the castle away is never missing at a later level.
+- From each level to the next the picture grows by at least 8 percent, better 20. Level 1 covers less than 30 percent of what level 6 covers, and is less than 62 percent as wide (the check "house castles: every one an original" measures these).
 - A gate for every level: the street comes up to it.
-- What gives the castle away is never missing at a later level: a statue, a pool, a fire or tents that stand at level 2 also stand at level 4.
-- Level 3 must not look like level 4: leave out the corner towers, or the hall, or half the height.
+- No two level 1 castles look alike: another house shape, another yard, another work going on in it.
+
+**Write the six lines first.** For each castle put one line a level in the pull request before you draw, as below: what stands there, and how much of the big piece.
+
+### Level by level: Thorn and Sun (H2, pull request 235)
+
+Level 6 stays exactly as it is in all four.
+
+**Oldmill,** the great waterwheel
+1. A timber cottage and a straw-roofed barn beside a small natural stream with stepping stones, a vegetable patch. No wheel, no channel.
+2. A long farmhouse and a granary on short posts in a stockade, the stream now in a plank channel, sacks and a cart. No wheel.
+3. A square keep of timber on a stone foot. Beside it the stone-lined millrace and the axle block, with the hub and two spokes lying on the bank.
+4. The hall on stilts goes up over the race, its roof still open rafters. The wheel is a bare rim and spokes in a scaffold, without paddles, two thirds of its size. Gatehouse.
+5. The wheel has its paddles and turns, the hall has its roof. No second roof, no mill tower, no corner towers yet.
+
+**Briar Glen,** the giant hollow log
+1. A low round hut with a wide roof, a woodpile, a saw bench. No upright log.
+2. A longhouse and the round hut side by side in a stockade, a sled with a felled trunk.
+3. A square blockhouse of beams in a stone wall. Beside it a ring of thick staves set in the ground, as high as a man.
+4. The trunk stands half high beside the blockhouse, open and ragged at the top, held by props and ropes, with ladders and a crane. No ramp, no lamps.
+5. The trunk at three quarters, the ramp once round it, a few lamps low down. The blockhouse is gone, the first side house stands. No side tower.
+
+**Brackenfield,** the sundial
+1. A flat-roofed farmhouse of honey stone with a shaded porch, beehives, a low garden wall. No blade, no hour stones.
+2. A villa: two low wings round one court with a well, arcade in front.
+3. A small keep with one dome in a round wall. In the grass a half circle of paving is laid, with the first three hour stones, plain stone.
+4. The long hall stands with a low flat roof, all hour stones are set, not gilded. On the roof the blade's bare timber ribs, a third as high as at level 6.
+5. The blade is closed in plain stone, two thirds high, only its edge is gold. The second dome is missing.
+
+**Glenwatch,** the gate and the sun disc
+1. A small square house with a roof terrace and an outside stair, a straw-roofed shed, a goat pen. No arch.
+2. A wide hall with one small dome behind a low wall, an awning in the yard.
+3. One round tower with its dome and a plain gate beside it. The foot of the second tower is a ring of cut stone.
+4. Both towers, the second still open at the top. The arch grows out from both sides over a timber frame, with a gap in the middle. No disc.
+5. The arch is closed. In it hangs a plain bronze disc, half as big, without rays, no fire behind it. No third tower.
+
+### Level by level: Crimson and Raven (H1, pull request 234)
+
+Level 6 stays exactly as it is in all four. At level 1 all four show their big piece now, and Ashenfield and Willowbank look like level 6 at every level.
+
+**Redcliff,** the tournament ground
+1. A low sandstone farmhouse, a stable, a horse in a fenced paddock. No tower, no stripes, no rail.
+2. A manor hall and a long stable round a yard, a stockade.
+3. One round keep. Outside its wall a strip of raked sand with one plain wooden rail.
+4. The two rear towers, one still without its roof, and the first gallery between them in scaffolding. One small bench stand by the sand. No awnings.
+5. Four towers and one gallery with its awning, the ring in the court. No second gallery, no pennants, plain side stands.
+
+**Ashenfield,** the lance and the shield
+1. A small gabled chapel with a bell post, a straw-roofed shed. Nothing round.
+2. The chapel and a priest's house in an L, a garden wall.
+3. A plain round drum keep with a flat top and battlements. Curved ribs lie stacked beside it.
+4. The shield roof is on, in plain tile without gold. Through its middle comes the stump of the lance, a quarter high, in a ring of scaffold with a crane.
+5. The lance at two thirds, bare stone, no stripe, no gold point. The rim and boss are gilded.
+
+**Willowbank,** the raven's nest
+1. One steep black cottage, a straw-roofed shed, a scarecrow with one raven on it. No nest.
+2. Two gabled houses facing each other in a stockade.
+3. A narrow square tower with an ordinary steep roof between the two houses, ravens on its ridge, a heap of cut branches at its foot.
+4. The tower without its roof, on top the first two rings of beams, flat as a platform, a hoist hanging from it. Four gables round it.
+5. The nest at half its height, no light in it. The tower is lower and has no buttresses. Six gables.
+
+**Bluedale,** the two ravens
+1. One narrow upright black cottage, a straw-roofed shed. No beak, no eye, nothing leans.
+2. Two upright cottages, one taller, a covered passage on the ground between them, a low wall.
+3. One plain square keep, upright. Beside it the sloping foot of the first leaning tower, a few courses high.
+4. Both keeps lean, open and flat at the top, with one plank bridge between them. A crane on the taller one.
+5. Both have their roofs, two bridges join them. The beaks are bare iron ribs, the eyes dark.
+
+### The next ones (H3 to H5)
+
+The same table, and your own six lines for each castle in the pull request before you draw. For the 23 of Claude's and the eight mountain castles Claude checks the same rule.
+
+Levels 1 to 3 are in tools/campaign-art/house_small.py, with the gate of each; levels 4 to 6 are the three sizes in house_castles.py, 4 and 5 made a little smaller on the ground. In a file of its own a castle can draw each level as it likes, as long as `castle(1)`, `castle(2)` and `castle(3)` give levels 4, 5 and 6. The game takes the picture by castle level. A house's seat shows its own level too, so Metalhold starts as level 1.
 
 ## Limits
 

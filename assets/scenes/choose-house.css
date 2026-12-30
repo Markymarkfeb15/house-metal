@@ -1,0 +1,39 @@
+/* Meet the houses, and its door in the list of houses (choose-house.js). */
+.hasHouseHall>:not(.houseHall){display:none!important}
+#campaignDrawer.overHouses{overflow:hidden!important}
+.houseHall{position:relative;overflow:hidden;background:#14131d}
+.chStrip{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;touch-action:pan-x pan-y}
+.chStrip::-webkit-scrollbar{display:none}
+.chSlide{position:relative;flex:0 0 100%;overflow:hidden;scroll-snap-align:center;scroll-snap-stop:always;background:radial-gradient(circle at 50% 35%,#4a4252,#14131d 75%)}
+.chArt{position:absolute}
+.chArt img{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .3s;-webkit-user-drag:none;user-select:none}
+.chReady .chArt img{opacity:1}
+#campaignDrawer .chLord{position:absolute;transform:translateX(-50%);min-width:44px!important;min-height:44px!important;margin:0;padding:0;background:none!important;border:0!important;box-shadow:none!important}
+.chLord>b{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-2px);padding:4px 8px;font:700 13px/1.1 Georgia,serif;white-space:nowrap;color:#f7e6bd;background:#1c1826d9;border:1px solid #d2ae6999;border-radius:5px}
+.chLord[aria-pressed=true]>b{color:#2d2008;background:#ecc473;border-color:#fff0bd}
+.chPanel{position:absolute;left:10px;right:10px;bottom:10px;max-width:520px;margin:0 auto;padding:10px 14px 12px;background:linear-gradient(#251c33f2,#151a29f7);border:1px solid #b99a5f;border-radius:12px;box-shadow:0 4px 18px #000a}
+.chCrests{display:flex;justify-content:space-between;gap:2px;margin-bottom:4px}
+#campaignDrawer .chCrest{flex:1;min-width:44px!important;min-height:52px!important;padding:2px!important;background:none!important;border:0!important;box-shadow:none!important;opacity:.55;transition:opacity .2s,transform .2s}
+#campaignDrawer .chCrest[aria-pressed=true]{opacity:1;transform:scale(1.12);filter:drop-shadow(0 0 7px #ffd98d)}
+.chCrest>*{width:38px!important;height:44px!important;margin:0 auto!important;object-fit:contain}
+.houseHall .chName{margin:0 0 3px;font:700 23px/1.15 Georgia,serif;color:#f2cf86;text-align:center}
+.chInfo{min-height:61px;text-align:center}
+.houseHall .chInfo p{margin:0 0 3px;font-size:14px;line-height:1.35;color:#eee3cf}
+.houseHall .chInfo .chProgress{color:#c9bda8}
+.houseHall .chInfo .chLordName{font:700 16px/1.3 Georgia,serif;color:#f7e6bd}
+.chStats{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 11px}
+.chStats b{color:#ffd98d}
+.chActions{display:flex;gap:8px;margin-top:6px}
+#campaignDrawer .chActions button{flex:1;min-height:48px!important;font:700 16px/1.1 Georgia,serif}
+#campaignDrawer .chActions .chMain:not(:disabled){color:#fff3d3;background:linear-gradient(#b0842f,#7c5a1c)!important;border:1px solid #ffe0a0!important}
+.chLevels{display:flex;align-items:center;gap:6px;margin-top:8px}
+#campaignDrawer .chLevels .chBack{margin-right:auto}
+#campaignDrawer .chLevels button{min-height:44px!important;padding:0 14px!important}
+#campaignDrawer .chLevels button[aria-pressed=true]{color:#fff3d3;background:linear-gradient(#6d4f92,#4c3769)!important;border-color:#ecc473!important}
+#campaignDrawer.overHouses .drawerTop{background:none!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important}
+.chUnder::before{content:'';position:absolute;inset:0 0 auto;height:96px;background:linear-gradient(#120f17e6,#120f1799 55%,#120f1700);z-index:1;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.chArt img,.chCrest{transition:none!important}}
+#campaignDrawer .houseDoor{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:92px!important;margin:0 0 14px;padding:12px 14px!important;text-align:left;color:#f7e6bd;background-color:#2b2230!important;background-size:cover!important;background-position:center!important;border:1px solid #d2ae69!important;border-radius:6px;box-shadow:0 3px 10px #0007}
+.houseDoor strong{display:block;font:700 20px/1.15 Georgia,serif;color:#ffe7b0;text-shadow:0 1px 4px #000}
+.houseDoor small{display:block;margin-top:4px;font-size:13px;color:#efe2c8;text-shadow:0 1px 3px #000}
+.houseChevron{font:400 26px/1 Georgia,serif;text-shadow:0 1px 4px #000}

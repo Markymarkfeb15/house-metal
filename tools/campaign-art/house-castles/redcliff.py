@@ -51,23 +51,58 @@ def low_gate(y,h):
         rtower(ss*2.3,y+.30,.95,0,h+.9,rh=1.9,ban=1.6,lit=())
     box('trim',(0,y+.20,h-.18),(3.5,1.0,.28))
     for u in(-1.35,-.45,.45,1.35):box('stone',(u,y-.15,h),(.50,.36,.50))
+def farmhorse(x,y,z=.1):
+    ball('timber',x,y,z+.77,.68,.28,.36,n=16);ball('timber',x+.55,y,z+1,.27,.21,.35,n=12);ball('timber',x+.82,y,z+1.15,.31,.19,.20,n=12)
+    for yy in(-.17,.17):
+        for xx in(-.43,.41):box('timber',(x+xx,y+yy,z+.06),(.14,.14,.65));box('black',(x+xx,y+yy,z),(.20,.16,.13))
+    for yy in(-.11,.11):horn('timber',x+.64,y+yy,z+1.27,.04,0,.25,.075,.3)
+    box('black',(x+.38,y,z+1.14),(.17,.11,.49));horn('black',x-.60,y,z+.75,-.10,0,-.57,.07,.5)
+def bare_rail(x,y,w,d,z=.12):
+    yard(rect(w/2,d/2,x,y),z,'sand')
+    for xx in np.linspace(x-w*.44,x+w*.44,8):box('log',(xx,y,z),(.24,.24,.82))
+    box('plank',(x,y,z+.64),(w*.94,.15,.14))
+def bench_stand(x,y,w,d,z,rot=0,rows=3):
+    co,si=math.cos(rot),math.sin(rot)
+    for k in range(rows):
+        v=-d*.43+(k+.5)*d*.84/rows;c=(x-v*si,y+v*co,z)
+        box('stone',c,(w,d/rows+.04,(k+1)*.36),rot);box('plank',(c[0],c[1],z+(k+1)*.36),(w,.34,.15),rot)
+def plain_gallery(a,b,z,bare=True):
+    u=np.array(b)-a;w=float(np.linalg.norm(u));u=u/w;x,y=(np.array(a)+b)/2;ang=math.atan2(u[1],u[0]);bridge(a,b,z,n=2,t=1.6,thick=.64,foot=lambda x,y:z-1,rise=1.7)
+    for i in range(6):
+        q=np.array(a)+u*(i+.5)*w/6
+        for side in(-1,1):
+            pt=q+np.array([-u[1],u[0]])*.68*side;box('beam',(pt[0],pt[1],z),(.19,.19,2.25))
+    for s in(-1,1):box('plank',(x-u[1]*.72*s,y+u[0]*.72*s,z+2.05),(w,.20,.25),ang)
+    if not bare:stand(x,y,w,2.1,z+.14,3.1,ang,3)
 def small(level):
     from house_small import fence,hut,hay
     pigment();n=level
     if n==1:
-        a,b=5.3,4.2;fence(rect(a,b),1.15,gap=(0,),gate=1.05);yard(rect(4.8,3.9),.05,'grass')
-        rtower(-2.4,1.2,1.65,0,3.6,rh=2.7,ban=1.4,lit=(-1.57,))
-        hut(2.2,2.5,3.3,1.9,1.6,1.0,rm='thatch');tourney(.4,-1.65,7.6,3.25,1);stand(.7,.45,5.1,1.2,.07,1.7);tent(-4.1,-2.7,.70,1.9);hay(3.8,-3.1,.6);return
+        a,b=5.6,4.2;P=rect(a,b);yard(P,.05,'grass');fence(P,1.02,gap=(0,),gate=1.1)
+        hall(-2.1,1.7,5.05,3.25,.10,2.45,2.0,ww=.40,wh=1.25,butt=False);hut(3.45,1.8,2.65,2.45,1.35,1.1,PI/2,rm='thatch')
+        fence(rect(1.95,1.28,2.85,-2.1),.68,gap=(2,),gate=.6);farmhorse(2.5,-2.1);hay(4.2,-1.8,.52);return
     if n==2:
-        a,b=7.7,5.5;yard(rect(a,b),.05);ring_wall(rect(a,b),0,2.15,.64,gap=(0,),gate=1.35)
-        hall(1.8,2.4,6.8,3.3,0,3.6,2.8,ww=.45,wh=1.3);rtower(-4.3,2,2.0,0,6.3,rh=3.6,ban=2)
-        tent(5.5,-3.5,1.1,2.7);tourney(-.6,-2.25,10.0,4.0,2);stand(0,.45,7.1,1.5,.10,2.5);rack(5.7,-.7);return
-    a,b=9.5,6.7;yard(rect(a,b),.05);ring_wall(rect(a,b),0,3.2,.8,gap=(0,),gate=1.65)
-    arch(0,-b-.25,0,1.9,2.8,1.0,3.1,4.0)
-    rtower(-5.5,2.8,2.3,0,10.4,rh=5.0,ban=3.0,fl=True)
-    hall(2.0,3.8,8.5,3.3,0,5.4,3.4,ww=.55,wh=1.7)
-    tent(7,-3.7,1.15,3);tourney(-.8,-2,13.6,5.8,3);stand(-1.0,1.05,11.0,1.8,.10,3.0);rack(6.9,-.5,4)
+        a,b=7.4,5.6;P=rect(a,b);yard(P,.06,'grass');palisade(P,0,1.85,gap=(0,),gate=1.45)
+        hall(-2.9,2.7,6.2,4.85,.1,4.1,4.1,ww=.45,wh=1.52,butt=False);longhouse(4.1,.6,7.2,3.8,.12,2.8,2.55,rot=PI/2,mat='timber',horns=False,wins=4,rm='thatch')
+        fence(rect(2.6,1.35,-2.7,-3.4),.7,gap=(2,),gate=.5);farmhorse(-3.0,-3.3);hay(5.9,-3.45,.7);return
+    a,b=9.45,6.8;P=rect(a,b);yard(P,.06,'grass');ring_wall(P,0,2.8,.72,gap=(0,),gate=1.8)
+    rtower(-4.55,2.1,2.95,0,11.0,rh=4.85,ban=1.8,fl=False);wall((-1.15,-1.4),(-1.15,5.9),0,1.8,.6,slits=False);bare_rail(3.1,-.90,8.4,4.2)
+    hut(5.6,4.25,4.7,2.85,2.15,1.8,rm='thatch');arch(0,-6.8,0,1.85,2.8,.95,3.1,4.1,glow=False)
+def construction(n):
+    pigment();a,b=12.1,8.2;P=rect(a,b);yard(P,.10,'grass');ring_wall(P,0,2.45 if n==4 else 2.8,.8,gap=(0,),gate=2.2);low_gate(-b+.12,3.55 if n==4 else 4.1)
+    L,R=(-10.1,5.1),(10.1,5.1)
+    if n==4:
+        rtower(*L,2.6,0,16.1,rh=6.3,ban=2.1,fl=False);drum(*R,2.6,0,15.2,head='crenel',rows=3);plain_gallery((-8.0,5.1),(8.0,5.1),8.55,True);bare_rail(0,-.75,16.7,7.8);bench_stand(-8.7,-1.8,5.9,1.7,.12,PI/2,2)
+        for k in range(5):box('log',(7.2+k*.5,-4.8,.12),(2.9,.3,.28),PI/2)
+        tent(8.2,-5.4,.75,2.3)
+    else:
+        for x,y,h,r in [(-10.1,-5.5,7.5,2.05),(10.1,-5.5,8.1,2.05),(-10.1,5.1,20.9,2.6),(10.1,5.1,22.2,2.6)]:rtower(x,y,r,0,h,rh=3.3 if y<0 else 7.2,ban=2.8 if y<0 else 3.3,fl=False)
+        plain_gallery((-8.05,5.1),(8.05,5.1),12.8,False);zz=1.35;slab(rect(8.6,4.4,0,-.45),.04,zz-.02,'stone',top='sand')
+        bare_rail(0,-.45,17.0,8.6,zz);bench_stand(-9.7,1.,7.7,2.05,.14,PI/2,3);bench_stand(9.7,1.,7.7,2.05,.14,-PI/2,3);ramp('sand',(0,-7.,.1),(0,-5.,zz),2.4,.1)
+        for k in(-1,1):rack(k*5.2,-4.7,4)
+
 def castle(size):
+    if size<3:return construction(size+3)
     pigment();s=size;lv=lambda *v:v[s-1]
     a,b=12.1,8.2;P=rect(a,b);yard(P,.12)
     ring_wall(P,0,lv(2.5,2.7,3.0),.8,gap=(0,),gate=2.2,ban=(2,))

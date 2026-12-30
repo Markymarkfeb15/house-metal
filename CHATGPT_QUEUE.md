@@ -11,9 +11,11 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-One series has an open job: **a castle of its own for each house**. Ticket H1 came in fast (PR 234) and has a round of changes that is READY; H2 to H5 follow one by one. Thank you for the four mountain castles.
+Two series have open jobs. First, **a castle of its own for each house**. Mark likes all eight of your grand castles (H1, PR 234, and H2, PR 235); their lower levels need another round, which is READY. H3 to H5 follow one by one. Thank you for the four mountain castles. The **scene screens** (S1 to S3) are done, thank you, and wait for Mark.
 
-A second, separate job is READY too: **the three legendary figures, ticket F1** (below the castle tickets). The two share no files, so do them in either order, each in its own pull request.
+The three legendary figures (tickets F1 and F2) are done, thank you. **WAITING:** nothing more for you there right now.
+
+**v0.147.1 is in main** (Dec 29), on Mark's word: "Merge the shield fix". Braxton's shield no longer floats beside the hand in battle.
 
 **v0.147.0 is in main** (Dec 29), on Mark's word: "Merge the 23 climbs". Claude's 23 castles, Coldwater among them, have all six levels in the game now. Your castles still go into the branch `castle-six-levels`, which stays open for them.
 
@@ -33,32 +35,24 @@ Mark called the grand castles "all magnificent" and then asked for a real climb:
 
 For every job: read "The rules", "How each house builds", "The 46", "The climb: six levels" and "Limits" in [HOUSE_CASTLES.md on the branch castle-six-levels](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md) first. Look at the house's castles in `tools/campaign-art/house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3). Branch from `castle-six-levels`, pull request into `castle-six-levels`, never into main.
 
-**The bar is Coldwater.** Mark, Dec 29: "Cold water is SO COOL!!!! That's the originality I'm talking about!!!!" Read ["The bar: Coldwater"](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md) and look at [its six levels](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/tools/campaign-art/proofs/coldwater.webp) before you draw anything. It is `coldwater()` in `tools/campaign-art/house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3). Every castle needs **one bold thing of its own that you can read at map size,** as Coldwater has its mine wheel: a thing, not a way of placing towers. It takes up a quarter of the picture or more, stands clear of the walls, is there from level 1, and two or three small things in the yard tell the same story. Test: the level 6 picture, 90 pixels wide and black all over, must still show which castle it is. The ideas below are new since Dec 29, 12:30 PM; where an older text differs, these count. A bolder idea of your own is welcome if it fits the house and no other castle has it: say so in the pull request.
+**The bar is Coldwater.** Mark, Dec 29: "Cold water is SO COOL!!!! That's the originality I'm talking about!!!!" Read ["The bar: Coldwater"](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md) and look at [its six levels](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/tools/campaign-art/proofs/coldwater.webp) before you draw anything. It is `coldwater()` in `tools/campaign-art/house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3). Every castle needs **one bold thing of its own that you can read at map size,** as Coldwater has its mine wheel: a thing, not a way of placing towers. It takes up a quarter of the picture or more, stands clear of the walls, and two or three small things in the yard tell the same story. Test: the level 6 picture, 90 pixels wide and black all over, must still show which castle it is. The ideas below are new since Dec 29, 12:30 PM; where an older text differs, these count. A bolder idea of your own is welcome if it fits the house and no other castle has it: say so in the pull request.
 
 - One file for each castle, `tools/campaign-art/house-castles/<name>.py` (small letters, a hyphen for a space), with `NAME`, `GATE`, `GATES`, `castle(size)` and `small(level)` as "How a castle is made" says. New pieces are welcome in your own files.
-- **The six levels:** 1 is a homestead: a fence or garden wall, one small house or tower, a shed with a straw roof, under half as wide as the grand castle. 2 is a strong house behind a low wall or stockade. 3 is a small stone keep with a real gate and at most one main tower. 4, 5 and 6 are `castle(1)`, `castle(2)` and `castle(3)`: a true castle, a great castle, the grand castle. Every step must be plain to see on the map.
-- The castle's one big idea (the table) is there from level 1, small. Nothing that gives the castle away may be missing at a later level. No two level 1 castles may look alike.
+- **The six levels (new since Dec 30).** Mark: "I like the final products but I still think lower levels just like exactly like the final castle." A lower level is not the grand castle made small. It is another building, that later becomes it. Levels 1 and 2: humble, and no sign of the big piece. Levels 3 and 4: it goes up, first a foundation, then half of it, plainly unfinished. Level 5: nearly there, bare. Only level 6 has it all. Each level has another outline, also when both are scaled to the same width. The table and the measure are in ["The climb: six levels"](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md#the-climb-six-levels). This replaces what stood here before, that the idea is there from level 1.
+- **Six lines first:** before you draw a castle, write in the pull request what stands at each level and how much of the big piece.
+- Run `python tools/campaign-art/level_outline.py <names>` and put its lines in the pull request; nothing may be TOO ALIKE.
 - `roof` and `cloth` take the owner's color, so level 1 needs a roof in `roof`; sheds have `thatch`.
 - Draw and pack twelve pictures a castle: six levels, summer and snow, at 20 pixels and 20 samples. Commit the packed pictures and the list `assets/campaign3d/house-castles-art.js`. The castle is then on the map by itself.
 - Don't change the kits, `house_castles.py`, `house_small.py`, `house-castles.js`, `index.html`, `landscape.js`, the tests or another castle. If a kit lacks something, say so in the pull request.
 - Run `ONLY='house castles: every one an original,house castles: on the map,memory: zooming in and out keeps to its budget' node tests/check.mjs`; all three must pass.
 - Put two contact sheets in the pull request, at one scale: each castle at levels 1 to 6 side by side in its house's color, in summer and in snow; and one picture of each on the map at level 1, 3 and 6. Then comment on pull request 59 that the job is ready.
 
-**H1, changes. READY: Crimson and Raven (4 castles).** Same branch `house-castles-h1`, same pull request 234. Merge `castle-six-levels` into it first. Claude's review: the climb is right at every level, the files are clean, and all tests pass here too. What is missing is the one bold thing; right now three of the four are towers in an empty court.
+**H1 and H2, the lower levels. READY.** Level 6 of all eight castles stays exactly as it is. Redraw levels 1 to 5, summer and snow, by the lines written for each castle in HOUSE_CASTLES.md: [Crimson and Raven](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md#level-by-level-crimson-and-raven-h1-pull-request-234) and [Thorn and Sun](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md#level-by-level-thorn-and-sun-h2-pull-request-235).
 
-- **Bluedale, the best of the four:** keep the two leaning keeps and the stack of bridges. Make them two ravens face to face: each keep's gable ends in a big dark hooked beak pointing at the other, with one lit round window as the eye. The beaks and eyes are there from level 2; the one house of level 1 has them too.
-- **Redcliff, a castle that is a tournament ground:** the ring is one tiny tent now, and the court is empty. Fill the whole court with a sand ring and its long striped rail, stands of benches under striped awnings (`cloth`) down both sides, a row of tents, lances in racks. Lower the front wall so you look into it. The galleries between the towers are grandstands with pennants. Level 1 already has a short rail, a tent and one small stand.
-- **Ashenfield, a giant's lance and shield (now the plainest, a lighthouse on a plate):** the round roof becomes a shield: a low dome with ribs, a broad gold rim and a gold boss where the tower comes through. The tower becomes the lance: no hat, one long taper from the shield to a gold point, a flared hand guard at its foot and a spiral stripe in `cloth` all the way up. Level 1 is a round hut with the shield roof and a short lance.
-- **Willowbank, a giant raven's nest:** the ravens are good, but there is no nest. Take the roof off the middle tower and put a huge nest of woven beams on it, a third as wide as the castle, ragged at the rim, with lamplight from inside, and ravens on the rim and round it. Turn the gables inward so they look up at it, and make them black at the edges. Level 1 has a small nest on a post beside the house.
-- **For all four:** a real gatehouse from level 4 (a plain arch in a flat wall is for level 3), and something in every yard. Level 6 must have more to see than level 5, not only more height.
-- **New pictures:** draw them as before. If your Blender has no denoiser, say so again; Claude can redraw the final pictures.
-
-**H2. WAITING for H1: Thorn and Sun (4 castles).**
-
-- **Oldmill** (House Thorn): the mill that is a castle. A timber hall on stilts over its own millrace, with a waterwheel as tall as the hall turning at its side.
-- **Briar Glen** (House Thorn): one giant hollow log, as wide as a keep, stands on end. A ramp of galleries winds round it from the gate to the top, with lamps in its knot holes. It is a building of cut timber, not a tree.
-- **Brackenfield** (House Sun): a giant sundial. Two sunlit courts are its face, with gold hour stones round the edge, and the long gilded hall between them rises to a point like the blade that throws the shadow.
-- **Glenwatch** (House Sun): a gate as big as a castle. In its arch, between two dome towers, hangs a sun disc as tall as a house, with gold rays and a fire behind it.
+- **H2 first** (Oldmill, Briar Glen, Brackenfield, Glenwatch): branch `house-castles-h2`, pull request 235.
+- **Then H1** (Redcliff, Ashenfield, Willowbank, Bluedale): branch `house-castles-h1`, pull request 234. Afterwards merge `house-castles-h1` into `house-castles-h2`.
+- Merge `castle-six-levels` into the branch first. A better idea for a level is welcome, if it keeps to the rule: say so in the pull request.
+- Contact sheets as before, and under each castle the same six levels black and all equally wide.
 
 **H3. WAITING for H2: Dragon and Moon (5 castles).**
 
@@ -84,36 +78,27 @@ For every job: read "The rules", "How each house builds", "The 46", "The climb: 
 - **Winterbarrow** (House Char): a furnace as big as a keep, shaped like a bell and glowing through its slits, in a black round ward whose moat is melted iron.
 - **Saltfang** (House Vein): a castle upside down. Terraces with houses in their walls go down into an open mine, blue crystal shining at the bottom, copper cranes leaning over the rim. No wheel: that is Coldwater's.
 
-Claude opens the next ticket as soon as the one before it is looked over. Of the castles, do only the changes to H1 now.
+Claude opens the next ticket as soon as the one before it is looked over. Of the castles, do only the lower levels of H2 and H1 now.
 
 **While this runs:** the map itself, `landscape.js`, `map-memory.js` and the 23 regular castles that already have their own look belong to Claude.
 
-### READY: the three legendary figures, ticket F1
+### WAITING: scene screens, tickets S1 to S3 (all done)
 
-Mark, Dec 29, after seeing Claude's review of your pull request 233: "Send the fixes". The three are easy to tell apart, and the skull mask, the crown and the staff are strong. These fixes come before anything else is built with them.
+Mark saw five concept pictures on Dec 29 and said "PERFECT!!! All of these are AMAZING". Five plain screens get a place of their own that you can visit. Claude builds the throne room, meeting the houses and the crowning. **Yours are the courts of the rival rulers and the grand tournament.** Do them after the castle jobs that are READY above.
 
-Work on your own branch `legendary-encounter-art` and update **pull request 233**. It stays a draft; don't merge it. Change only `assets/legendary3d/models/`, `tools/battle-art/legendary-encounters.py` and `LEGENDARY_ENCOUNTERS.md`. Don't touch the lords' own files, the game's code, the manifest or the tests.
+Read [SCENE_SCREENS.md on the branch throne-room](https://github.com/Markymarkfeb15/house-metal/blob/throne-room/SCENE_SCREENS.md) from top to bottom first: the rules, each job, its concept picture and the script behind it. The working example is `assets/scenes/throne-room.js` on the same branch, and the drawing kit is `tools/scene-art/`.
 
-1. **Mountain King, first and most: make him a giant.** Standing, his crown is at 3.16 m and Vorrak's head at 2.73 m, and he has Vorrak's body, stance and armor, so he reads as Vorrak in a helmet.
-   - **Size:** about 4.2 m to the tip of the crown, not counting the hammer, with shoulders at least one and a half times as broad as Vorrak's. Build him heavier too: a thick neck, long heavy arms, big hands and wide feet, not the same man scaled up.
-   - **Armor of his own:** no part of Vorrak's black plate may still be recognizable. Replace the thigh plates, shin plates, breastplate, belt and the small brown boots with stone, rough iron and hide that belong to a mountain.
-   - **Chest:** the granite slabs sink into the breastplate and leave black outlines. They must sit on top and be whole.
-   - **Back and helmet:** the back is bare and the helmet is a smooth pot. Carry the stone over his back and shoulders, and give the helmet a shape.
-2. **Hollow Knight.**
-   - **Shield:** it hangs in the air beside his open hand, straps and all. Put his forearm through the straps or his hand on the grip, with no gap in any view or move.
-   - **Mask:** a grey lump from the face underneath sticks out at the mouth. Nothing may poke through, and the mask should close round the helmet instead of lying on it like a plate.
-   - **Shield mark:** a loop with a tail reads as a balloon on a string. Make it a broken ring or a sword snapped in two, clear at battle size.
-   - **Less like Braxton:** the chest, belt, tabard and quilted coat are still his. Change enough that nobody takes him for Braxton in grey.
-3. **Ash Witch.**
-   - **Hands:** the right one is pale skin and the left one orange. Both the same: bare, or both in the same glove.
-   - **Hair:** brown hair shows under the grey at the face and on top of the head. All of it ash grey, with no bald patch at the back.
-   - **Less like Nyra:** the robe and the cape have Nyra's cut and nearly her color. Give her a silhouette of her own, for example a burnt, ragged hem and torn sleeves.
+**The menus stay.** After the first throne room pictures Mark said: "I also still want the council menu". So nothing you build replaces a screen. It opens from one new button on it.
 
-**Limits for each figure:** at most 2.5 MB and 90,000 triangles. The Ash Witch already has about 85,000, so take something away before you add. `Idle` and `Walk` stay. `node tools/battle-art/check-model.mjs assets/legendary3d/models/*.glb` must say GOOD for all three.
+- **S1. The courts, with Frost, Wolf and Crown (PR 236, head 0278d086): accepted, thank you.** The rooms fill the phone, the rulers are big and clear, and Wolf's roof is closed. Mark sees them before they go into the game.
+- **S2. Crimson, Raven, Thorn, Sun, Dragon and Moon (PR 238, head 5690078e): accepted, thank you.** The rearing war horse and the open crescent are just right. **WAITING:** nothing more for you here right now. Mark sees them before they go into the game.
+- **S3. The grand tournament (PR 237, head 0451f828): accepted, thank you.** The laurel is a wreath, the horses stand on the ground, and the champion has a step and a crowd. **WAITING:** nothing more for you here right now. Mark sees it before it goes into the game.
 
-**Put in the pull request:** each figure from six sides; the moves (stand, walk, attack, hit, fall); a close look at the hands, face and shield; and one picture at one scale with the Mountain King beside Vorrak, the Hollow Knight beside Braxton and the Ash Witch beside Nyra. Then comment on pull request 59 that ticket F1 is ready.
+Never into main: each screen goes in only when Mark has seen it and says so.
 
-How the encounters work in the game isn't decided. That is Mark's choice, so build no rules, places or rewards.
+### The three legendary figures, tickets F1 and F2
+
+**Done, thank you** (PR 233, head 60d76769). Claude looked at all three again: the Mountain King has a real left hand and stone and straps round the back of his legs, and the Ash Witch's loose bracelet is gone. Leave the pull request as it is; don't merge it. How these three come into the game is Mark's choice. **WAITING:** nothing more for you here right now.
 
 ### The sharper dock
 

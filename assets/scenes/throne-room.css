@@ -1,0 +1,44 @@
+/* The throne room, and its door in the royal council's menu (throne-room.js). */
+.throneRoom{position:relative;margin:0;overflow:hidden;background:radial-gradient(circle at 50% 45%,#5b4636,#241d24 70%);box-shadow:0 4px 18px #0009}
+.hasThroneRoom>:not(.throneRoom){display:none!important}
+.trView{overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.trView::-webkit-scrollbar{display:none}
+.trStage{position:relative;overflow:hidden}
+.trArt{position:absolute;left:0;width:100%}
+.trHall{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .25s;-webkit-user-drag:none;user-select:none}
+.trReady .trHall{opacity:1}
+#campaignDrawer .trLord{position:absolute;padding:0;margin:0;min-width:0;min-height:0;background:none!important;border:0!important;box-shadow:none!important;opacity:0;transition:opacity .25s}
+#campaignDrawer .trReady .trLord{opacity:1}
+.trLord img{width:100%;height:100%;display:block;pointer-events:none}
+.trShade{position:absolute;height:3.4%;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#0a0608b0,#0a060800);pointer-events:none}
+#campaignDrawer .trTag{position:absolute;transform:translate(-50%,-100%);display:block;width:max-content;max-width:150px;min-height:44px!important;min-width:44px!important;padding:0 0 11px!important;margin:0;background:none!important;border:0!important;box-shadow:none!important;color:#f7e6bd;z-index:2}
+#campaignDrawer .trTag[hidden]{display:none}
+.trTag>b{display:block;padding:7px 10px;font:700 14px/1.1 Georgia,serif;white-space:nowrap;background:linear-gradient(#352a42f0,#1a1c2af2);border:1px solid #d2ae69;border-radius:6px;box-shadow:0 2px 7px #0009}
+.trTag::after{content:'';position:absolute;left:50%;bottom:6px;width:8px;height:8px;background:#1a1c2a;border:solid #d2ae69;border-width:0 1px 1px 0;transform:translateX(-50%) rotate(45deg)}
+.trWaiting>b{border-color:#ffd98d;background:linear-gradient(#5b4433f2,#2c2230f2)}
+#campaignDrawer .trTag:active>b,#campaignDrawer .trTag:focus-visible>b{background:#6a4f85}
+.trCount{position:absolute;right:-9px;top:-8px;min-width:21px;height:21px;padding:0 5px;box-sizing:border-box;border-radius:11px;background:#ebc16e;color:#38270f;border:1px solid #fff0bd;font:800 12px/19px system-ui,sans-serif;text-align:center;z-index:1}
+.trCount[hidden]{display:none}
+#campaignDrawer .trMatters{position:absolute;left:50%;top:calc(var(--trTop,0px) + 6px);transform:translateX(-50%);min-height:44px!important;padding:0 16px!important;white-space:nowrap;font:700 14px/1 Georgia,serif!important;color:#fbe6b4!important;background:linear-gradient(#5a4334f2,#2f2530f2)!important;border:1px solid #e5bd72!important;border-radius:22px!important;box-shadow:0 2px 8px #000a!important;z-index:3}
+#campaignDrawer .trMatters[hidden]{display:none}
+#campaignDrawer .trEdge{position:relative;width:54px;min-width:54px!important;height:44px;min-height:44px!important;padding:0 0 3px!important;color:#f5dfa9!important;background:#241f30e8!important;border:1px solid #b99a5f!important;border-radius:22px!important}
+#campaignDrawer .trEdge:disabled{opacity:.35}
+.trEdge>b{font:400 28px/1 Georgia,serif}
+.trRow{display:flex;gap:10px;align-items:center}
+.trFoot{position:absolute;left:0;right:0;bottom:0;padding:30px 0 calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;align-items:center;gap:7px;background:linear-gradient(#120f1700,#120f17d9);z-index:2;pointer-events:none}
+.trFoot>*{pointer-events:auto}
+.trDots{display:flex;gap:8px;pointer-events:none}
+.trDots i{width:7px;height:7px;border-radius:50%;background:#e8d5a555}
+.trDots i.on{background:#f1cf86}
+#campaignDrawer .trList{min-height:44px!important;padding:0 18px!important;font:700 14px/1 Georgia,serif!important;color:#f4e1bb!important;background:#241f30e8!important;border:1px solid #b99a5f!important;border-radius:22px!important}
+@media(prefers-reduced-motion:reduce){.trHall,.trLord{transition:none!important}}
+#campaignDrawer.overThrone .drawerTop{background:none!important;border-color:transparent!important;border-image:none!important;box-shadow:none!important}
+.trUnder::before{content:'';position:absolute;inset:0 0 auto;height:96px;background:linear-gradient(#120f17e6,#120f1799 55%,#120f1700);z-index:1;pointer-events:none}
+.trFire{position:absolute;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;background:radial-gradient(closest-side,#ffb35a66,#ff8a2e26 45%,#ff7a1e00);opacity:.5;animation:trFlicker 2.4s ease-in-out infinite;will-change:opacity}
+@keyframes trFlicker{0%,100%{opacity:.35}18%{opacity:.85}31%{opacity:.5}47%{opacity:.95}62%{opacity:.4}80%{opacity:.75}}
+@media(prefers-reduced-motion:reduce){.trFire{animation:none}}
+#campaignDrawer .throneDoor{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:92px!important;margin:0 0 16px;padding:12px 14px!important;text-align:left;color:#f7e6bd;background-color:#2b2230!important;background-size:cover!important;background-position:center!important;border:1px solid #d2ae69!important;border-radius:6px;box-shadow:0 3px 10px #0007}
+.throneDoor strong{display:block;font:700 20px/1.15 Georgia,serif;color:#ffe7b0;text-shadow:0 1px 4px #000}
+.throneDoor small{display:block;margin-top:4px;font-size:13px;color:#efe2c8;text-shadow:0 1px 3px #000}
+.throneDoor .royalChevron{text-shadow:0 1px 4px #000}
+#campaignDrawer.overThrone{overflow:hidden!important}
