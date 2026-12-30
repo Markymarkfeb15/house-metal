@@ -1,5 +1,5 @@
 # The buildings round four castles, each set out for its own ground (HOUSE_HALLS.md, "Every castle its own place"). Mark's pick: spread out, and some
-# of them tied to the castle by a street, a railway, a bridge or a stream of iron. The versions joined wall to wall are kept in hall_sites_joined.py.
+# of them tied to the castle by a street, a railway, a bridge or a stream of iron. 
 # python hall_sites.py site part out-prefix [snow 0|1] [ppu] [samples] ; env LEVEL 1 to 6 ; part: see PARTS, or all
 # The whole place is one scene, in castle units as seen on the map: x to the right, -y toward the viewer, the castle's middle at 0,0.
 # So every picture of a place is drawn at the castle's own foot point. The castle itself stands turned by T.
