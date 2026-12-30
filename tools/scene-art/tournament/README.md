@@ -19,7 +19,14 @@ for mode in houses:0:5 houses:5:10 houses:10:15 castles props; do
   blender -b -t 3 --python-exit-code 1 --python tools/scene-art/tournament/actors.py -- "$mode" "$SCENE_WORK/out" 12
 done
 python tools/scene-art/tournament/pack.py
+# The four scoped review refinements use the same lists camera and native folk.
+for part in laurel fair victory; do
+  blender -b -t 3 --python-exit-code 1 --python tools/scene-art/tournament/refinements.py -- "$part" "$SCENE_WORK/out" 20
+done
+python tools/scene-art/tournament/pack-refinements.py
 ONLY='grand tournament,grand tournament scene,throne room' node tests/check.mjs
 ```
  
 Physical iPhone performance and Safari remain unverified; the live regression uses actual game entry points in Chromium's 430×873, 390×844 and 375×667 mobile contexts with DPR2, edge-to-edge native picture, floating names and controls, real tap controls and the browser's reduced-motion media query.
+
+The review refinements do not re-pose the riders or re-render the existing venue: a localized mount-leg alpha/contrast finish preserves their original opaque bodies, and a contact shadow and dust layer tracks each existing projected ground anchor. The original accepted tree can be re-finished once with `pack-refinements.py --packed-base 75fa97c2b00b94bf3edb964de6f4286222c1654b` if the raw mounted PNGs are unavailable. The fair tents, cargo cart, trees and the two-step victory dais with twelve native folk are separate transparent render layers behind/in front of the unchanged lists as appropriate. Projected tent roof panels use actual attending-house colors; the face of the winner's step uses the actual host color and crest. The new physical laurel consists of two curved branches and pointed folded leaves, open at the top, rendered from just above. All new image sources use the existing scene lifecycle and are released on close.

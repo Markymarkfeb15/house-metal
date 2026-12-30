@@ -20,7 +20,7 @@ const server=http.createServer((q,r)=>{const p=decodeURIComponent(new URL(q.url,
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const L=[...figures(root),...folk(root)],houses=['metal','crimson','raven','frost','thorn','sun','dragon','moon','wolf','crown','stone','char','ashborne','vein','shade'];const palette=['#64457e','#ad443e','#792a40','#288b91','#4e8a3e','#b78825','#a34b79','#686caa','#9a603b','#68747b','#416b47','#611d31','#b95a20','#4a6378','#6e7034'];
 let tasks=[],which=process.argv.slice(2);
-if(!which.length||which.includes('stuff')){
+if(!which.length||which.includes('stuff')||which.includes('crowd')){
  let h=L.find(f=>f.id==='troop-cavalry-2');tasks.push(['horse',{...h,gear:'b',horse:true,clip:'Walk',t:.34,tint:0xffffff},'carry']);
  for(const [i,f] of folk(root).entries())tasks.push(['folk'+i,{...f,tint:0xffffff},'carry']);
  for(const [i,h] of houses.entries()){let file='assets/battle3d/models/castles/castle-campaign-capital-'+h+'.glb';tasks.push(['castle-'+i,{id:'castle-'+i,file,plain:true,style:'own',tint:parseInt(palette[i].slice(1),16)},'carry'])}
@@ -28,6 +28,7 @@ if(!which.length||which.includes('stuff')){
 let all=L.filter(f=>f.key&&f.id.startsWith('lord-'));if(which.includes('lords')||!which.length||which.some(x=>x.startsWith('lord-'))){
  for(const f of all.filter(f=>!which.some(x=>x.startsWith('lord-'))||which.includes(f.id))){let id=f.key.split(':')[0],q={...f,joust:true,tint:parseInt(palette[id].slice(1),16)};tasks.push([f.id+'-mounted',q,'joust'],[f.id+'-laurel',q,'laureate'])}
 }
+if(which.includes('crowd')&&!which.includes('stuff'))tasks=tasks.filter(([n])=>n.startsWith('folk'));
 tasks=tasks.filter(([n])=>!fs.existsSync(path.join(out,n+'.glb'))||!fs.existsSync(path.join(out,n+'.json')));
 let failed=[];
 for(let i=0;i<tasks.length;i+=6){const b=await chromium.launch({executablePath:process.env.CHROME_PATH,args:['--no-sandbox']}),page=await b.newPage();page.on('pageerror',e=>console.log('ERR',e.message));await page.goto('http://127.0.0.1:'+server.address().port+'/');await page.waitForFunction(()=>window.ready);

@@ -62,3 +62,14 @@
 
 .gtHUD{display:block;flex:none;text-align:center;box-shadow:none;border:0;color:#f2dfb5}
 .gtHUD .gtName{justify-content:flex-start}
+
+/* S3 art review: ground the real mounted stills, leave their movement unchanged.
+   The separate paint layers are portrait-camera matched and released with the scene. */
+.gtFair,.gtVictory{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gtContact{position:absolute;width:38%;height:9%;transform:translate(-50%,-48%);pointer-events:none;background:radial-gradient(ellipse 48% 28% at 49% 57%,#302619a6 4%,#30261980 41%,#30261932 73%,transparent 100%),radial-gradient(ellipse 24% 45% at 22% 49%,#d7bf9760 12%,transparent 90%),radial-gradient(ellipse 26% 38% at 77% 48%,#d0b39654 8%,transparent 90%)}
+.gtChampion{bottom:auto;width:67%}
+.gtLaurel{width:17%}
+.gtStepCrest{position:absolute;height:auto;max-height:1.7%;object-fit:contain;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 1px #000);pointer-events:none}
+/* On the victory card the host's crest moves to the dais, leaving the open laurel unobstructed. */
+.gtEnd .gtHostCrest{visibility:hidden}
+.gtChampionContact{position:absolute;width:22%;height:3.8%;transform:translate(-50%,-44%);background:radial-gradient(ellipse,#3c241b77 5%,#3c241b48 43%,transparent 73%);pointer-events:none}
