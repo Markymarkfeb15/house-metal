@@ -11,7 +11,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-Two series have open jobs. First, **a castle of its own for each house**. H1 (PR 234) is accepted, with three small touches; those and H2 are READY, in that order. H3 to H5 follow one by one. Thank you for the four mountain castles. Then **scene screens**: S2 (six more courts) and after it small fixes to S3 (the grand tournament, PR 237).
+Two series have open jobs. First, **a castle of its own for each house**. H1 (PR 234) is accepted, with three small touches; those and H2 are READY, in that order. H3 to H5 follow one by one. Thank you for the four mountain castles. The **scene screens** (S1 to S3) are done, thank you, and wait for Mark.
 
 The three legendary figures (tickets F1 and F2) are done, thank you. **WAITING:** nothing more for you there right now.
 
@@ -89,7 +89,7 @@ Claude opens the next ticket as soon as the one before it is looked over. Of the
 
 **While this runs:** the map itself, `landscape.js`, `map-memory.js` and the 23 regular castles that already have their own look belong to Claude.
 
-### READY: scene screens, tickets S1 to S3
+### WAITING: scene screens, tickets S1 to S3 (all done)
 
 Mark saw five concept pictures on Dec 29 and said "PERFECT!!! All of these are AMAZING". Five plain screens get a place of their own that you can visit. Claude builds the throne room, meeting the houses and the crowning. **Yours are the courts of the rival rulers and the grand tournament.** Do them after the castle jobs that are READY above.
 
@@ -98,12 +98,8 @@ Read [SCENE_SCREENS.md on the branch throne-room](https://github.com/Markymarkfe
 **The menus stay.** After the first throne room pictures Mark said: "I also still want the council menu". So nothing you build replaces a screen. It opens from one new button on it.
 
 - **S1. The courts, with Frost, Wolf and Crown (PR 236, head 0278d086): accepted, thank you.** The rooms fill the phone, the rulers are big and clear, and Wolf's roof is closed. Mark sees them before they go into the game.
-- **S2. READY: Crimson, Raven, Thorn, Sun, Dragon and Moon.** Branch `rival-courts-s2` from `rival-courts-s1`, pull request into `rival-courts-s1`. The same shape and size as the finished S1: 1080 by 1900, under 180 KB, three looks a house, the ruler's face at about 45% of the height, floor below for the panel. One bold idea a room that nobody could mix up with another house, as the table in SCENE_SCREENS.md says; bigger and stranger is better than careful. The "no visit yet" rule for these six ends as each room arrives.
-- **S3. The grand tournament (PR 237, head 75fa97c2): the lists, the crowd and the bunting are lovely, and it replays the real bracket. Thank you. Small fixes, READY after S2,** same branch, same pull request:
-  - **The Champion's Laurel** reads as a round gold cage. Make it a laurel wreath: two leafy branches that meet at the front, open at the top, seen a little from above.
-  - **The horses' lower legs** fade away into the ground in both pictures. Draw them solid down to the hooves, with a contact shadow and a little dust.
-  - **The champion** stands in the empty lists with nobody near. Set them on a small winners' step with the host's cloth, and let the crowd stand close on both sides, so the last picture is the best one.
-  - **At castle levels I and II** the ground is a bare green field. A few tents in the attending houses' colors, a cart and some trees behind the fence would fill it.
+- **S2. Crimson, Raven, Thorn, Sun, Dragon and Moon (PR 238, head 5690078e): accepted, thank you.** The rearing war horse and the open crescent are just right. **WAITING:** nothing more for you here right now. Mark sees them before they go into the game.
+- **S3. The grand tournament (PR 237, head 0451f828): accepted, thank you.** The laurel is a wreath, the horses stand on the ground, and the champion has a step and a crowd. **WAITING:** nothing more for you here right now. Mark sees it before it goes into the game.
 
 Never into main: each screen goes in only when Mark has seen it and says so.
 

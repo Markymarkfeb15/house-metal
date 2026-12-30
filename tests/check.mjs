@@ -300,6 +300,30 @@ check('memory: zooming in and out keeps to its budget', async () => {
 });
 
 // Picture files close when nothing is cut from them. A castle that changes meanwhile must wait for its picture: no older drawing, no gap and no blurred stand-in for a moment.
+// An iPhone closed the page while zooming in on Jeff (v0.147.1): up to six lords stood there in full, each held twice, and none was let go.
+check('memory: zooming in on a lord keeps to its budget', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 752 }, sharp: 3, before: async page => { await page.addInitScript(PICTURE_COUNT); painterFirst = PICTURE_COUNT } });
+  try {
+    const r = await page.evaluate(async () => {
+      await hm.newCampaign(10); closePanel(); await hmPaperSettle(60000);
+      const MB = 1048576, jeff = () => drySettlementSite(S.armies.find(a => a.owner === 0 && a.commander === 'Jeff').loc), lords = () => detailedLordRenderer?.diagnostics() || { modelBytes: 0, preparingBytes: 0, residentKeys: [] };
+      const land = () => [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0);
+      const all = () => { const d = lords(); return { page: Math.round((pictureBytes() + land()) / MB), lords: Math.round((d.modelBytes + d.preparingBytes) / MB) } };
+      const out = { rounds: [], most: 0, held: 0 }, until = async (t, ms) => { const stop = performance.now() + ms; while (!t() && performance.now() < stop) await hm.wait(100); return t() };
+      for (let round = 0; round < 3; round++) { let top = { page: 0, lords: 0 };
+        for (const z of [3.6, 7, 14, 28, 5]) { const at = jeff(); setZoom(z); scrollMapTo(at.x, at.y);
+          for (let k = 0; k < 14; k++) { await hm.wait(150); const now = all(); if (now.page + now.lords > top.page + top.lords) top = { ...now, zoom: z } }
+          if (z === 14) { await until(() => lords().residentKeys.includes('10:Jeff') || lords().failedKeys?.length, 60000); await until(() => !lords().active && !hmPaperPainting(), 60000); const d = lords(); out.available = d.available; out.jeff = d.residentKeys.includes('10:Jeff'); out.most = Math.max(out.most, d.residentKeys.length); out.held = Math.max(out.held, d.pictureBytes ?? -1) } }
+        out.rounds.push(top) }
+      setZoom(1); draw(); await hmPaperSettle(60000);
+      out.gone = await until(() => { const d = lords(); return !d.residentKeys.length && !d.stampCount && !hmPaperView }, HM_MEMORY.lordRest + 9000);
+      const at = jeff(); setZoom(9); scrollMapTo(at.x, at.y); out.back = await until(() => lords().residentKeys.includes('10:Jeff'), 60000); return out });
+    if (!r.available) return 'WebGL unavailable: the lords stand as small pictures';
+    const sums = r.rounds.map(q => q.page + q.lords), said = 'MB at the highest moment of each round ' + r.rounds.map(q => q.page + '+' + q.lords + ' at ' + q.zoom).join(', ') + ', ' + r.most + ' lords in full';
+    expect(r.jeff && r.back, 'Jeff did not stand on the map in full'); expect(r.held === 0, 'the lords\' pictures are held a second time: ' + r.held); expect(Math.max(...sums) <= 285, 'zooming in on a lord takes too much memory: ' + said);
+    expect(r.gone, 'zoomed out, the lords and the close picture of the land stay in memory'); expect(!problems.length, problems.join(' | ')); return said;
+  } finally { painterFirst = ''; await ctx.close() }
+});
 check('memory: a castle that changes waits for its picture to open again', async () => {
   const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 } });
   try {
@@ -5892,7 +5916,7 @@ check('campaign 3D full sixty canonical identities and decoded assets', async ()
     if(!supported)return '60 canonical identities matched, WebGL unavailable';
     const before=await page.evaluate(async()=>{
       setZoom(1);draw();
-      window.rosterRenderer=await import('./assets/campaign3d/renderer.js?v=4');
+      window.rosterRenderer=await import('./assets/campaign3d/renderer.js?v=5');
       window.rosterCanvas=document.createElement('canvas');rosterCanvas.width=rosterCanvas.height=256;
       return JSON.stringify(S);
     });

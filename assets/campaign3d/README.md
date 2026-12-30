@@ -43,8 +43,11 @@ same close-zoom meter-to-map scale; rival hit envelopes grow with their actual
 model, while legacy figures, flags, labels and officers retain their old scale. Bump the manifest query version for new rows.
 
 A viewport admits at most six unique models. Global LRU bounds are six models
-and 128 MiB of estimated GPU geometry/decoded textures, plus 48 stamped canvases
-and 8 MiB of pixels. Only one additional load may be in flight. Pans replace the
+and 48 MiB of estimated GPU geometry/decoded textures, plus 48 stamped canvases
+and 8 MiB of pixels. Textures are taken in at 512 pixels at most (a lord is lit at
+384), one at a time, and the decoded pictures are dropped once they are on the GPU.
+Lords nobody has seen for 9 seconds (HM_MEMORY.lordRest) are let go, all of them in a
+battle, and a new lord waits until the map around him is painted. Only one additional load may be in flight. Pans replace the
 queue, obsolete completed loads are disposed, and crowded views keep the small
 pictures instead of thrashing. Eviction disposes geometry, material, texture,
 skeleton, ImageBitmap and frame resources; 3D-off releases residents and queued
