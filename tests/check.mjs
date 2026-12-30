@@ -7382,6 +7382,25 @@ check('ladder and siege tower models', async () => {
   return 'seventeen decorative scene models; ladder, siege tower, oil props, modular ditch and moat edges, complete and half crossing, intact and broken inner gate';
 });
 
+// Dec 30: ChatGPT's play-through on a small phone.
+check('small phone: top bar, invasion choices, siege button, a defense without a lord', async () => {
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:375,height:667}});
+  try{
+    const r=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},shut=()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel()};await hm.newCampaign(12);clearInterval(worldTimer);shut();
+      const bar=document.querySelector('header').offsetHeight;q(bar<=56,'the top bar is '+bar+' high');q(document.querySelector('header .badge2').getBoundingClientRect().height>0,'the version is gone');
+      const a=S.armies.find(a=>a.owner===0&&!battleOfficer(a));let t=-1;a.mp=9;a.supply=a.morale=100;for(let i=0;i<S.p.length&&t<0;i++)if(isCapital(i)&&S.p[i].owner!==0&&!protectedHouse(S.p[i].owner))for(const j of neighbors(i)){a.loc=j;if(moveCost(j,i,a)<99){t=i;S.p[j].owner=0;break}}
+      S.p[t].b[0]=2;hm.fixtureRoster(S.p[t],[100,100,0,0,0,0,0]);sel=a.loc;selectedArmy=a.id;render();showInvasion(t);
+      const wide=[...document.querySelectorAll('#invasion .warActions button')].filter(b=>b.offsetParent).map(b=>b.offsetWidth);q(wide.length>=4&&Math.min(...wide)>=140,'squeezed choices '+wide);
+      document.getElementById('laySiegeBtn').click();shut();const go=[...document.querySelectorAll('#mapContext button')].find(b=>b.textContent==='Siege');q(!!go,'no Siege button on the map');go?.click();const top=document.querySelector('#panel .siegeHead')?.getBoundingClientRect().top;q(top>0&&top<innerHeight*.5,'the siege starts at '+top);shut();
+      // A province with no lord says beforehand that the fight settles itself; one with a lord does not.
+      const foe=S.armies.find(x=>x.owner>0);foe.mp=9;foe.supply=foe.morale=100;hm.fixtureRoster(foe,[900,900,0,0,0,900,0]);S.relations[foe.owner]='War';let home=-1;for(let i=0;i<S.p.length&&home<0;i++)if(S.p[i].owner===0&&S.p[i].b[0]<2&&!localHeroes(i).length&&!armiesAt(i).length)for(const j of neighbors(i)){if(j===a.loc||S.p[j].owner===0)continue;const o=S.p[j].owner,loc=foe.loc;S.p[j].owner=foe.owner;foe.loc=j;if(moveCost(j,i,foe)<=5){home=i;break}S.p[j].owner=o;foe.loc=loc}
+      S.defenseQueue=[];const was=rivalPrepared,said=S.log?.length;globalThis.rivalPrepared=()=>true;
+      const came=rivalAssault(foe,home);globalThis.rivalPrepared=was;const news=JSON.stringify(S.log||[])+JSON.stringify(S.notes||[]);q(came,'no assault to test '+home);q(/No lord is there to lead it, so it settles itself with \d/.test(news),'the news does not say that the fight settles itself');
+      return {bad,bar,wide}});
+    expect(!r.bad.length,r.bad.join(' | '));expect(!problems.length,problems.join(' | '));return 'top bar '+r.bar+' high; choices '+r.wide.join('/')+' wide';
+  }finally{await ctx.close()}
+});
+
 // Feature ticket 12: siege works on the campaign.
 check('siege works', async () => {
   const {ctx,page,problems}=await openGame(undefined,{classic:false});
