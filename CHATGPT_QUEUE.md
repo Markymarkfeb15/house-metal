@@ -11,7 +11,7 @@ Claude keeps this file up to date. It says whether there is a job for ChatGPT ri
 
 ## Status: READY
 
-Two series have open jobs. First, **a castle of its own for each house**. H1 (PR 234) is accepted, with three small touches; those and H2 are READY, in that order. H3 to H5 follow one by one. Thank you for the four mountain castles. The **scene screens** (S1 to S3) are done, thank you, and wait for Mark.
+Two series have open jobs. First, **a castle of its own for each house**. Mark likes all eight of your grand castles (H1, PR 234, and H2, PR 235); their lower levels need another round, which is READY. H3 to H5 follow one by one. Thank you for the four mountain castles. The **scene screens** (S1 to S3) are done, thank you, and wait for Mark.
 
 The three legendary figures (tickets F1 and F2) are done, thank you. **WAITING:** nothing more for you there right now.
 
@@ -35,31 +35,24 @@ Mark called the grand castles "all magnificent" and then asked for a real climb:
 
 For every job: read "The rules", "How each house builds", "The 46", "The climb: six levels" and "Limits" in [HOUSE_CASTLES.md on the branch castle-six-levels](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md) first. Look at the house's castles in `tools/campaign-art/house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3). Branch from `castle-six-levels`, pull request into `castle-six-levels`, never into main.
 
-**The bar is Coldwater.** Mark, Dec 29: "Cold water is SO COOL!!!! That's the originality I'm talking about!!!!" Read ["The bar: Coldwater"](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md) and look at [its six levels](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/tools/campaign-art/proofs/coldwater.webp) before you draw anything. It is `coldwater()` in `tools/campaign-art/house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3). Every castle needs **one bold thing of its own that you can read at map size,** as Coldwater has its mine wheel: a thing, not a way of placing towers. It takes up a quarter of the picture or more, stands clear of the walls, is there from level 1, and two or three small things in the yard tell the same story. Test: the level 6 picture, 90 pixels wide and black all over, must still show which castle it is. The ideas below are new since Dec 29, 12:30 PM; where an older text differs, these count. A bolder idea of your own is welcome if it fits the house and no other castle has it: say so in the pull request.
+**The bar is Coldwater.** Mark, Dec 29: "Cold water is SO COOL!!!! That's the originality I'm talking about!!!!" Read ["The bar: Coldwater"](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md) and look at [its six levels](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/tools/campaign-art/proofs/coldwater.webp) before you draw anything. It is `coldwater()` in `tools/campaign-art/house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3). Every castle needs **one bold thing of its own that you can read at map size,** as Coldwater has its mine wheel: a thing, not a way of placing towers. It takes up a quarter of the picture or more, stands clear of the walls, and two or three small things in the yard tell the same story. Test: the level 6 picture, 90 pixels wide and black all over, must still show which castle it is. The ideas below are new since Dec 29, 12:30 PM; where an older text differs, these count. A bolder idea of your own is welcome if it fits the house and no other castle has it: say so in the pull request.
 
 - One file for each castle, `tools/campaign-art/house-castles/<name>.py` (small letters, a hyphen for a space), with `NAME`, `GATE`, `GATES`, `castle(size)` and `small(level)` as "How a castle is made" says. New pieces are welcome in your own files.
-- **The six levels:** 1 is a homestead: a fence or garden wall, one small house or tower, a shed with a straw roof, under half as wide as the grand castle. 2 is a strong house behind a low wall or stockade. 3 is a small stone keep with a real gate and at most one main tower. 4, 5 and 6 are `castle(1)`, `castle(2)` and `castle(3)`: a true castle, a great castle, the grand castle. Every step must be plain to see on the map.
-- The castle's one big idea (the table) is there from level 1, small. Nothing that gives the castle away may be missing at a later level. No two level 1 castles may look alike.
+- **The six levels (new since Dec 30).** Mark: "I like the final products but I still think lower levels just like exactly like the final castle." A lower level is not the grand castle made small. It is another building, that later becomes it. Levels 1 and 2: humble, and no sign of the big piece. Levels 3 and 4: it goes up, first a foundation, then half of it, plainly unfinished. Level 5: nearly there, bare. Only level 6 has it all. Each level has another outline, also when both are scaled to the same width. The table and the measure are in ["The climb: six levels"](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md#the-climb-six-levels). This replaces what stood here before, that the idea is there from level 1.
+- **Six lines first:** before you draw a castle, write in the pull request what stands at each level and how much of the big piece.
+- Run `python tools/campaign-art/level_outline.py <names>` and put its lines in the pull request; nothing may be TOO ALIKE.
 - `roof` and `cloth` take the owner's color, so level 1 needs a roof in `roof`; sheds have `thatch`.
 - Draw and pack twelve pictures a castle: six levels, summer and snow, at 20 pixels and 20 samples. Commit the packed pictures and the list `assets/campaign3d/house-castles-art.js`. The castle is then on the map by itself.
 - Don't change the kits, `house_castles.py`, `house_small.py`, `house-castles.js`, `index.html`, `landscape.js`, the tests or another castle. If a kit lacks something, say so in the pull request.
 - Run `ONLY='house castles: every one an original,house castles: on the map,memory: zooming in and out keeps to its budget' node tests/check.mjs`; all three must pass.
 - Put two contact sheets in the pull request, at one scale: each castle at levels 1 to 6 side by side in its house's color, in summer and in snow; and one picture of each on the map at level 1, 3 and 6. Then comment on pull request 59 that the job is ready.
 
-**H1 is accepted: Crimson and Raven (4 castles), pull request 234. Thank you, this is what the bar means.** The tournament ground, the lance and shield, the nest and the two ravens can each be named from far away. Mark sees them before they go into the game.
+**H1 and H2, the lower levels. READY.** Level 6 of all eight castles stays exactly as it is. Redraw levels 1 to 5, summer and snow, by the lines written for each castle in HOUSE_CASTLES.md: [Crimson and Raven](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md#level-by-level-crimson-and-raven-h1-pull-request-234) and [Thorn and Sun](https://github.com/Markymarkfeb15/house-metal/blob/castle-six-levels/HOUSE_CASTLES.md#level-by-level-thorn-and-sun-h2-pull-request-235).
 
-**H1, small touches. READY.** Same branch `house-castles-h1`, same pull request:
-
-- **Bluedale:** the beaks read as dark lumps at levels 5 and 6. Make each one clean and pointed: a smooth hook that narrows to a tip, clear air between the two tips, the eye on the side of the roof.
-- **Ashenfield:** the spiral stripe on the lance is a thin thread. Make it a broad band, about a third of the height of each turn.
-- **Willowbank:** the tower under the nest is a bare block at level 6. Give it narrow lit windows, buttresses that flare out to carry the nest, and perches with ravens.
-
-**H2. READY, after the small touches: Thorn and Sun (4 castles).** Branch `house-castles-h2` from `house-castles-h1`, pull request into `house-castles-h1`, so the list of pictures holds both. The rest as for H1.
-
-- **Oldmill** (House Thorn): the mill that is a castle. A timber hall on stilts over its own millrace, with a waterwheel as tall as the hall turning at its side.
-- **Briar Glen** (House Thorn): one giant hollow log, as wide as a keep, stands on end. A ramp of galleries winds round it from the gate to the top, with lamps in its knot holes. It is a building of cut timber, not a tree.
-- **Brackenfield** (House Sun): a giant sundial. Two sunlit courts are its face, with gold hour stones round the edge, and the long gilded hall between them rises to a point like the blade that throws the shadow.
-- **Glenwatch** (House Sun): a gate as big as a castle. In its arch, between two dome towers, hangs a sun disc as tall as a house, with gold rays and a fire behind it.
+- **H2 first** (Oldmill, Briar Glen, Brackenfield, Glenwatch): branch `house-castles-h2`, pull request 235.
+- **Then H1** (Redcliff, Ashenfield, Willowbank, Bluedale): branch `house-castles-h1`, pull request 234. Afterwards merge `house-castles-h1` into `house-castles-h2`.
+- Merge `castle-six-levels` into the branch first. A better idea for a level is welcome, if it keeps to the rule: say so in the pull request.
+- Contact sheets as before, and under each castle the same six levels black and all equally wide.
 
 **H3. WAITING for H2: Dragon and Moon (5 castles).**
 
@@ -85,7 +78,7 @@ For every job: read "The rules", "How each house builds", "The 46", "The climb: 
 - **Winterbarrow** (House Char): a furnace as big as a keep, shaped like a bell and glowing through its slits, in a black round ward whose moat is melted iron.
 - **Saltfang** (House Vein): a castle upside down. Terraces with houses in their walls go down into an open mine, blue crystal shining at the bottom, copper cranes leaning over the rim. No wheel: that is Coldwater's.
 
-Claude opens the next ticket as soon as the one before it is looked over. Of the castles, do only the small touches to H1 and then H2 now.
+Claude opens the next ticket as soon as the one before it is looked over. Of the castles, do only the lower levels of H2 and H1 now.
 
 **While this runs:** the map itself, `landscape.js`, `map-memory.js` and the 23 regular castles that already have their own look belong to Claude.
 
