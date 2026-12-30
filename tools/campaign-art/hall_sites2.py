@@ -196,7 +196,7 @@ class southwatch:
             LV>4 and [horn('bone',q*1.5,-.7,6.6,q*1.5,-.2,2.0,.34,1.0,9) for q in(-1,1)];shield(0,-.75,4.9,.8,cross=1)
             with at(0,-5.6):
                 ground(10.0,4.6,'earth','log');[dummy(u,v,.1*u,1.35) for u,v in((-6.4,-.2),(-2.2,-1.6),(2.2,-.2),(6.4,-1.5))];rack(-7.8,2.6,.3,5,2.5);rack(7.8,2.6,-.3,5,2.5,'sword')
-                LV>4 and southwatch.stakes([(-10.4,4.4),(-10.4,-4.8),(-4.6,-5.0)],(),2.2);LV>4 and southwatch.stakes([(4.6,-5.0),(10.4,-4.8),(10.4,4.4)],(),2.2)
+                LV>3 and southwatch.stakes([(-10.4,4.4),(-10.4,-4.8),(-4.6,-5.0)],(),2.2);LV>4 and southwatch.stakes([(4.6,-5.0),(10.4,-4.8),(10.4,4.4)],(),2.2)
                 for u in(-3.9,3.9):lathe('log',u,-5.0,[(.55,0),(.48,4.2)],10);flames(u,-5.0,4.2,.6);lamp((u,-5.8,4.8),40)
     def stables():
         # an open barn with its hay under the roof, and a paddock of split logs
@@ -266,7 +266,7 @@ class crowfield:
                     m='marble';crowfield.foot(m,4.6);lathe(m,0,0,[(3.1,3.0),(2.75,5),(2.70,9.2),(3.1,10.2),(3.75,10.8),(3.75,13.2)],34);lathe('coal',0,0,[(3.0,13.22),(.1,13.24)],24,False)
                     for k in range(8):a=2*PI*(k+.5)/8;box(m,(3.3*math.cos(a),3.3*math.sin(a),13.0),(1.0,1.7,1.7),a)
                     hoop(0,0,10.4,3.55,0,0,'gold',.24,34);hoop(0,0,3.3,3.15,0,0,'gold',.22,34);flames(0,0,13.2,1.5);lamp((0,-2,16),180)
-                    if n>4:hall(6.0,3.0,8.4,5.0,.3,4.8,3.6,butt=True,ww=.7,wh=2.0);chimney(8.0,4.4,1.7,4,11.0)
+                    if n>3:hall(6.0,3.0,8.4 if n>4 else 7.0,5.0,.3,4.8 if n>4 else 3.6,3.6,butt=n>4,ww=.7,wh=2.0 if n>4 else 1.6);n>4 and chimney(8.0,4.4,1.7,4,11.0)
                     for a in(-PI/2,-PI/2+.95,-PI/2-.95)[:1 if n<4 else 3]:
                         with at(0,0,a+PI/2):forge(0,-4.35,.35,2.3,2.7)
                     for a in(-PI/2-.5,-PI/2+.5):window(2.72*math.cos(a),2.72*math.sin(a),6.0,.9,2.2,a,'hearth')
@@ -279,8 +279,8 @@ class crowfield:
                 crowfield.squares([(i,j) for i in(-5,-4,-3) for j in(-1,0,1)])
                 with at(-4*crowfield.Q,3.6,0,1.0):
                     # a stable range with an arch to every stall, and a gate tower in its middle
-                    X,W=(0,17.6) if LV>4 else (4.4,8.8);box('stone',(X,1.4,0),(W,2.6,5.4));box('black',(X,-.6,0),(W-.6,2.0,4.6));box('stone',(X,-1.8,4.0),(W,.9,1.4));gable(X,.4,W,5.6,5.4,3.8,0,.4);LV>5 and box('gold',(0,-2.3,5.2),(17.8,.16,.24))
-                    for u in((-8.5,-5.6,-3.1,3.1,5.6,8.5) if LV>4 else (3.1,5.6,8.5)):lathe('marble',u,-1.8,[(.62,0),(.44,.6),(.42,3.4),(.64,4.0)],14)
+                    X,W=0,17.6;box('stone',(X,1.4,0),(W,2.6,5.4));box('black',(X,-.6,0),(W-.6,2.0,4.6));box('stone',(X,-1.8,4.0),(W,.9,1.4));gable(X,.4,W,5.6,5.4,3.8,0,.4);LV>5 and box('gold',(0,-2.3,5.2),(17.8,.16,.24))
+                    for u in((-8.5,-5.6,-3.1,3.1,5.6,8.5) if LV>4 else ()):lathe('marble',u,-1.8,[(.62,0),(.44,.6),(.42,3.4),(.64,4.0)],14)
                     box('stone',(0,-.6,0),(6.0,6.0,9.4));LV>4 and box('trim',(0,-.6,9.2),(6.8,6.8,.9));LV>5 and box('gold',(0,-.6,10.0),(7.0,7.0,.24));crenels_=0;window(0,-3.66,.1,2.6,4.4,-PI/2,'black');[window(q*1.5,-3.66,6.0,.8,2.0,-PI/2,'glow') for q in(-1,1)];[window(3.06,-.6+q*1.4,6.0,.8,2.0,0,'glow') for q in(-1,1)]
                 with at(-4*crowfield.Q-.2,3.0,0,lvl(1,1,1,.56,.66,.74),9.6):crowfield.knight()
                 crowfield.paddock()
@@ -316,7 +316,7 @@ class crowfield:
                 q=crowfield.Q;crowfield.squares([(i,j) for i in(-4,-3,-2,-1) for j in(-3,)]+[(i,-4) for i in(-4,-3,-2,-1)])
                 # a long guard hall, and three of its towers are pawns
                 hall(-2.6*q,-2.72*q,20.0,5.6,.27,6.0,4.6,butt=True,ww=.7,wh=2.2);LV>5 and box('gold',(-2.6*q,-2.72*q,5.8),(20.4,6.0,.24))
-                for i,w in lvl(0,0,0,((-2.6,'slate'),),((-4.05,'marble'),(-1.15,'marble')),((-4.05,'marble'),(-2.6,'slate'),(-1.15,'marble'))):
+                for i,w in lvl(0,0,0,((-4.05,'marble'),(-1.15,'marble')),((-4.05,'marble'),(-2.6,'slate'),(-1.15,'marble')),((-4.05,'marble'),(-2.6,'slate'),(-1.15,'marble'))):
                     with at(i*q,-3.05*q,0,.92 if LV>5 else .82):crowfield.pawn(w,w=='marble')
                 LV>5 and shield(-2.6*q,-3.45*q,5.2,1.0,cross=1)
                 for u,v in((-4.1,-4.1),(-3.2,-3.95),(-2.2,-4.15),(-1.3,-3.95)):
@@ -538,7 +538,7 @@ class thornwall:
             with own(),at(17.6,13.8,0,1.2):
                 rocks(0,0,4.6,3.8,16,1.2,3,'stone');lathe('hullb',0,0,[(4.4,-.1),(4.2,1.0),(3.7,1.2)],20)
                 tube('hullb',[(0,0,0),(.5,0,10),(1.3,0,20),(2.0,0,26.0)],[1.35,1.15,.9,.7],14);[hoop(.5*z/10 if z<10 else .5+.8*(z-10)/10,0,z,1.45-.02*z,0,0,'gold',.16,18) for z in(3,7.5,13,17.5)]
-                for z,w,h in(((21.0,5.6,5.4),) if LV>4 else ()):
+                for z,w,h in((21.0,5.6,5.4) if LV>4 else (20.6,3.4,3.0),):
                     c=.5+.8*(z-10)/10;rod('hullb',(c-w,0,z-.5),(c+w,0,z+.5),.36,8);n=10;V=[];g=np.random.default_rng(int(z))
                     for k in range(n+1):
                         t=k/n;x=c-w*.93+2*w*.93*t;zt=z-.55+1.0*t;L=h*(.55+.45*g.random())
@@ -665,6 +665,9 @@ class stormhaven:
                     add('steel',V,[(i,(i+1)%4,4+(i+1)%4,4+i) for i in range(4)]);box('cloth',(0,-.52,9),(.4,.25,11.4))
                     0
                     tube('gold',spl([(-6.0,0,22.6),(-3.4,0,21.4),(0,0,21.2),(3.4,0,21.4),(6.0,0,22.6)],5),.80,10);[gem(q*6.2,0,21.4,.95) for q in(-1,1)];lathe('leather',0,0,[(.95,21.4),(.80,24.2),(.90,27.0)],14);[hoop(0,0,z,.95,0,0,'gold',.14,16) for z in(22.8,24.2,25.6)];ball('gold',0,0,28.2,1.5,1.3,1.5,18);ball('crystal',0,-1.1,28.2,.8,.45,.8,12);lamp((0,-3,28),120,(.25,.6,1))
+                if LV==4:
+                  with at(0,.4,0,.42,8.6):tube('gold',[(-6.0,0,22.6),(-3.4,0,21.4),(0,0,21.2),(3.4,0,21.4),(6.0,0,22.6)],.80,10);lathe('leather',0,0,[(.95,21.4),(.80,24.2),(.90,27.0)],12);ball('gold',0,0,28.2,1.5,1.3,1.5,14);box('steel',(0,0,2),(3.4,.8,19.4));box('cloth',(0,-.5,4),(.5,.3,17))
+                  0
                 # blue fire in the ice at its foot
                 for u in(-2.9,2.9):window(u,-3.7,.1,2.7,3.4,-PI/2,'black');window(u,-3.8,.12,2.1,2.5,-PI/2,'bluefire',False);window(u,-3.9,.14,1.1,1.5,-PI/2,'white',False);lamp((u,-5.6,2.0),200,(.25,.65,1))
                 anvil(-2.6,-5.8,.2,1.5);anvil(1.8,-6.0,-.2,1.5);rack(6.4,-4.4,-.3,4,2.4,'sword');barrel(-6.4,-4.8,1.2);ingots(4.4,-6.0,.2,1.1,3);chimney(6.6,2.6,1.8,0,9.5)
@@ -681,7 +684,7 @@ class stormhaven:
         with at(-12,4,0,1):
             # a wave that froze as it broke, and the horses stand under its curl
             with own(),at(-23.6,7.4,.0,1.2):
-                ground(9.6,5.8,'snowy');[(box('stone',(q*9.4,3.4,0),(1.2,6.6,7.0),0,.05),window(q*10.05,3.2,2.6,1.0,2.6,0 if q>0 else PI,'glow')) for q in(-1,1)];box('stone',(0,6.6,0),(18.0,1.0,6.0));[(lathe('stone',u,-1.6,[(.85,0),(.60,.8),(.56,6.6),(.95,7.6)],16),spike(u,-1.6,7.4,1.0,.5,'ice',5)) for u in(-9.2,-4.6,0,4.6,9.2)];n=26;V=[];C=[(-1.0,6.4,0),(-1.0,7.6,2.6),(-1.0,7.4,6.0),(-1.0,5.6,9.0),(-1.0,2.6,10.6),(-1.0,-.6,10.2),(-1.0,-2.8,8.4),(-1.0,-3.4,6.6)];P=spl(C[:lvl(5,5,5,5,8,8)],3);m=len(P)
+                ground(9.6,5.8,'snowy');[(box('stone',(q*9.4,3.4,0),(1.2,6.6,7.0),0,.05),window(q*10.05,3.2,2.6,1.0,2.6,0 if q>0 else PI,'glow')) for q in(-1,1)];box('stone',(0,6.6,0),(18.0,1.0,6.0));[(lathe('stone',u,-1.6,[(.85,0),(.60,.8),(.56,6.6),(.95,7.6)],16),spike(u,-1.6,7.4,1.0,.5,'ice',5)) for u in(-9.2,-4.6,0,4.6,9.2)];n=26;V=[];C=[(-1.0,6.4,0),(-1.0,7.6,2.6),(-1.0,7.4,6.0),(-1.0,5.6,9.0),(-1.0,2.6,10.6),(-1.0,-.6,10.2),(-1.0,-2.8,8.4),(-1.0,-3.4,6.6)];P=spl(C if LV>4 else C[:6]+[(-1.0,-2.4,9.0)],3);m=len(P)
                 for k in range(n+1):
                     u=-9.8+19.6*k/n;s=.80+.30*math.sin(PI*k/n)+.06*math.sin(k*1.1)
                     for j,p in enumerate(P):V.append((u,6.4+(p[1]-6.4)*s+.35*math.sin(k*.9+j*.4),max(-.2,p[2]*s+.25*math.sin(k*1.3))))
@@ -696,7 +699,7 @@ class stormhaven:
         with at(2.5,17,0,1):
             # a snowflake as wide as a house on a pillar of ice
             with own(),at(13.8,14.6,0,1.25):
-                lathe('stone',0,0,[(4.0,-.1),(3.5,1.4),(3.0,3.0),(2.8,9.4),(3.5,10.4),(3.5,11.2)],28);crenels(0,0,3.5,11.2,14,.46,.3);LV>4 and lathe('roof',0,0,[(3.0,11.3),(1.9,13.6),(1.3,15.6)],24,False);[window(2.95*math.cos(a),2.95*math.sin(a),5.4,.8,2.2,a,'crystal') for a in(-2.3,-1.57,-.8,0)];window(0,-3.6,.1,1.7,3.0,-PI/2,'black');window(0,-3.7,.1,1.2,2.4,-PI/2,'crystal',False);LV>5 and [stormhaven.shards(3.6*math.cos(a),2.8*math.sin(a),1.4,4.6,5,int(9+a)) for a in(-2.6,-.5,1.2)]
+                lathe('stone',0,0,[(4.0,-.1),(3.5,1.4),(3.0,3.0),(2.8,9.4),(3.5,10.4),(3.5,11.2)],28);crenels(0,0,3.5,11.2,14,.46,.3);lathe('roof',0,0,[(3.0,11.3),(1.9,13.6),(1.3,15.6)],24,False);[window(2.95*math.cos(a),2.95*math.sin(a),5.4,.8,2.2,a,'crystal') for a in(-2.3,-1.57,-.8,0)];window(0,-3.6,.1,1.7,3.0,-PI/2,'black');window(0,-3.7,.1,1.2,2.4,-PI/2,'crystal',False);[stormhaven.shards(3.6*math.cos(a),2.8*math.sin(a),1.4,4.6,5,int(9+a)) for a in(-2.6,-.5,1.2)[:lvl(0,0,0,0,1,3)]]
                 stormhaven.flake((0,-.6,21.4),lvl(1,1,1,4.4,5.4,6.4),LV)
     def flake(c,R,m=6):
         # a snowflake of ice with the crystal at its heart
@@ -726,7 +729,7 @@ class stormhaven:
 class kingsrest:
     # Kingsrest, House Thorn: a briar as thick as a tower grows out of the castle, and there is a building in every curl.
     def look():style((.95,.90,.74),(.62,.52,.36),(.78,.72,.56))
-    def briar(P,r,seed=1,step=3,big=1.0,lv=True,n=14):
+    def briar(P,r,seed=1,step=3,big=1.0,lv=True,n=14,leaf=1):
         P=[np.array(p,float) for p in P];tube('stem',P,r,n);g=np.random.default_rng(seed)
         for k in range(1,len(P)-1):
             for j in range(2):
@@ -734,7 +737,7 @@ class kingsrest:
                 a=g.random()*PI*1.2-.2;p,o=frame_tube(P,k,r[k]*.92,a);h=big*(1.3+.9*g.random())*r[k]**.5;horn('thorn',*p,o[0]*h+.3*(g.random()-.5),o[1]*h,o[2]*h+.45*h,.42*r[k]**.6*big,.25,7)
             if lv and k%2==0:
                 for q in range(2):
-                    a=g.random()*PI;p,o=frame_tube(P,k,r[k]*1.0,a);s=1.5+1.0*g.random();u=np.cross(o,(g.random()-.5,g.random()-.5,1.));u/=np.linalg.norm(u);w=np.cross(o,u);t=p+o*s*.9;add('leaf',[tuple(p),tuple(t+u*s*.62),tuple(t+o*s*1.0),tuple(t-u*s*.62),tuple(t+w*s*.18)],[(0,1,4),(1,2,4),(2,3,4),(3,0,4),(4,1,0),(4,2,1),(4,3,2),(4,0,3)])
+                    a=g.random()*PI;p,o=frame_tube(P,k,r[k]*1.0,a);s=(1.5+1.0*g.random())*leaf;u=np.cross(o,(g.random()-.5,g.random()-.5,1.));u/=np.linalg.norm(u);w=np.cross(o,u);t=p+o*s*.9;add('leaf',[tuple(p),tuple(t+u*s*.62),tuple(t+o*s*1.0),tuple(t-u*s*.62),tuple(t+w*s*.18)],[(0,1,4),(1,2,4),(2,3,4),(3,0,4),(4,1,0),(4,2,1),(4,3,2),(4,0,3)])
     def rose(x,y,z,s=1,tilt=.5):
         # petals wound round the heart
         for r,(rad,h,n,op) in enumerate(((4.6,2.2,7,.95),(3.6,3.0,6,.62),(2.6,3.5,5,.36),(1.7,3.8,4,.16))):
@@ -754,8 +757,9 @@ class kingsrest:
                 # a timber smithy under a green roof, and the briar has thrown three arms over it
                 box('stone',(0,1.0,0),(13.0,7.4,1.6));box('timber',(0,1.0,1.4),(12.6,7.0,4.6));[box('log',(u,-2.6,1.4),(.5,.4,4.6)) for u in np.linspace(-6.2,6.2,7)];gable(0,1.0,13.0,7.4,6.0,6.0,0,.8,'roof','timber');[window(6.4,1.0+q*1.9,2.8,.9,2.2,0,'glow') for q in(-1,1)];box('stone',(0,-2.6,0),(7.0,1.6,5.4),0,.06);gable(0,-2.2,2.6,7.0,5.4,3.4,PI/2,.4,'roof','timber')
                 clear()
-                for k,(u,r0) in enumerate(((-5.4,.62),) if LV>4 else ()):
-                    P=spl([(u-1.4,-5.6,-2.0),(u-1.0,-5.2,1.6),(u-.2,-4.0,6.0),(u+.4,-1.4,10.6),(u+.8,1.2,13.0),(u+1.2,4.4,10.4),(u+1.6,6.4,5.0),(u+1.8,7.2,-1.0)],6);kingsrest.briar(P,[r0-.4*r0*abs(2*j/(len(P)-1)-1)**2 for j in range(len(P))],3+k,3,.8,lv=False)
+                for k,(u,r0) in enumerate(((-5.4,.62),)):
+                    P=spl([(u-1.4,-5.6,-2.0),(u-1.0,-5.2,1.6),(u-.2,-4.0,6.0),(u+.4,-1.4,10.6),(u+.8,1.2,13.0),(u+1.2,4.4,10.4),(u+1.6,6.4,5.0),(u+1.8,7.2,-1.0)],6);P=P[:len(P)//2] if LV<5 else P;kingsrest.briar(P,[r0-.4*r0*abs(2*j/(len(P)-1)-1)**2 for j in range(len(P))],3+k,3,.8,lv=False)
+                if LV==5:ball('rose',-4.6,-1.2,12.6,.9,.9,1.3,12)
                 if LV>5:
                   with at(-4.6,-1.0,0,.34,11.4):kingsrest.rose(0,0,0,1,.7)
                 forge(-1.7,-3.45,.1,2.4,3.4);forge(1.7,-3.45,.1,2.4,3.4);lamp((0,-6.6,2),200);anvil(-3.4,-5.4,.2,1.6);anvil(3.0,-5.6,-.2,1.6);rack(6.2,-4.0,-.4,4,2.4,'sword');barrel(-6.2,-4.4,1.2);ingots(5.2,-6.0,.2,1.1,3);chimney(1.6,3.2,2.2,6,17.0);lamp((0,-6,3),60)
@@ -765,6 +769,9 @@ class kingsrest:
             with own(),at(-20.6,-14.6,.03,1.14):
                 ground(8.6,5.4,'grass','timber');box('timber',(0,3.2,0),(15.0,5.4,5.0));[box('log',(u,.4,0),(.5,.4,5.0)) for u in np.linspace(-7.4,7.4,9)];box('stone',(0,3.2,0),(15.4,5.8,1.2));[window(u,.42,1.6,.9,2.2,-PI/2,'glow') for u in(-6.4,-4.6,-2.8,2.8,4.6,6.4)];gable(0,3.2,15.0,5.4,5.0,4.8,0,.7,'roof','timber');[rod('timber',(q*8.1,3.2+e*3.6,4.4),(q*8.1,3.2-e*1.0,11.0),.22,6) for q in(-1,1) for e in(-1,1)];shield(0,.1,4.6,1.0,cross=1);window(0,.3,.1,2.0,3.2,-PI/2,'glow')
                 clear();P=spl([(9.4,-1.6,-2.0),(9.2,-1.2,2.0),(8.8,.4,6.0),(8.6,2.6,9.6),(8.2,3.6,11.6)],6);kingsrest.briar(P,[.62-.34*k/(len(P)-1) for k in range(len(P))],7,3,.8,lv=False)
+                if LV==4:ball('rose',8.0,2.6,12.0,.7,.7,1.1,12)
+                if LV==5:
+                  with at(8.0,2.6,0,.22,11.6):kingsrest.rose(0,0,0,1,.7)
                 if LV>5:
                   with at(8.0,2.6,0,.36,11.4):kingsrest.rose(0,0,0,1,.7)
                 [dummy(u,v,.1*u,1.3) for u,v in((-5.8,-2.0),(-2.0,-3.4),(1.8,-2.0))];rack(-6.8,1.0,.3,5,2.4);rack(6.6,1.4,-.3,5,2.4)
@@ -775,7 +782,7 @@ class kingsrest:
         with at(41.4,20.1,0,0.85):
             # the briar runs on toward the beach and makes the roof of the stalls
             with own():
-                if LV>4:clear();P=spl([(-10.0,6.0,-4.0),(-11.6,7.6,3.0),(-15.0,9.2,9.4),(-20.5,9.8,13.2),(-27.0,9.4,13.6),(-33.0,7.8,10.6),(-37.0,5.4,5.0),(-37.8,3.4,-1.0)],7);P=P[:len(P)*3//5] if LV<6 else P;kingsrest.briar(P,[(1.5-.6*k/(len(P)-1))*(1 if LV>5 else max(.2,1-(k/(len(P)-1))**3)) for k in range(len(P))],11)
+                clear();P=spl([(-10.0,6.0,-4.0),(-11.6,7.6,3.0),(-15.0,9.2,9.4),(-20.5,9.8,13.2),(-27.0,9.4,13.6),(-33.0,7.8,10.6),(-37.0,5.4,5.0),(-37.8,3.4,-1.0)],7);P=P[:len(P)*lvl(1,1,1,2,3,5)//5];kingsrest.briar(P,[(1.5-.6*k/(len(P)-1))*(1 if LV>5 else max(.2,1-(k/(len(P)-1))**3)) for k in range(len(P))],11)
             with own(),at(-25.4,5.0,-.06,1.18):
                 ground(9.0,5.0,'straw','timber');[lathe('log',u,y,[(.42,0),(.34,5.0)],8) for u in(-8,-4,0,4,8) for y in(-.4,5.4)];box('timber',(0,5.6,0),(17.0,.5,5.0));gable(0,2.4,17.4,6.6,5.0,4.8,0,.8,'roof','timber');[rod('timber',(q*9.4,2.4+e*4.2,4.4),(q*9.4,2.4-e*1.0,11.2),.22,6) for q in(-1,1) for e in(-1,1)];[horse(u,v,a,1.42,c,cl) for u,v,a,c,cl in((-6.0,1.0,-1.4,'bay',0),(-2.2,1.4,-1.7,'cream',1),(1.8,1.0,-1.5,'mane',0),(5.6,1.3,-1.6,'bay',1),(-3.8,-2.6,.2,'roan',0),(4.4,-2.8,PI-.3,'cream',0))];fence((-8.8,-4.8),(8.8,-4.8),1.3);hay(-8.0,2.4,.3,1.2);hay(7.8,-1.0,.1,1.2)
     def magetower():
@@ -821,7 +828,7 @@ class windmere:
         # the sun's own face, and the fire is in its mouth
         windmere.arc(-44,-4);x,y=windmere.on(-24,24.0)
         with at(x,y,math.radians(-6),1.14,.8):
-            z=8.2;lathe('stone',0,7.6,[(7.0,-.8),(6.8,1.0),(6.6,8.6),(7.1,9.2),(7.1,10.0)],36);ball('sunny' if LV>4 else 'trim',0,7.6,9.8,6.4,6.4,6.0,30);lathe('gold',0,7.6,[(.6,15.4),(.9,16.2),(.2,17.4),(.02,18.6)],12);[window(6.72*math.cos(a),7.6+6.72*math.sin(a),2.6,1.0,3.2,a,'glow') for a in(-.75,-.35,.05,PI+.35,PI+.75)];[(lathe('stone',q*7.4,2.6,[(1.5,-.8),(1.3,1),(1.25,10.4),(1.7,11.2),(1.7,11.8)],20),ball('sunny',q*7.4,2.6,11.8,1.5,1.5,1.6,16),lathe('gold',q*7.4,2.6,[(.3,13.2),(.02,14.6)],8)) for q in((-1,1) if LV>5 else ())];lathe_y('stone',0,2.6,z,6.5,2.6,30);box('stone',(0,1.4,0),(8.6,2.8,4.6),0,.1)
+            z=8.2;lathe('stone',0,7.6,[(7.0,-.8),(6.8,1.0),(6.6,8.6),(7.1,9.2),(7.1,10.0)],36);ball('sunny',0,7.6,9.8,6.4,6.4,6.0,30);lathe('gold',0,7.6,[(.6,15.4),(.9,16.2),(.2,17.4),(.02,18.6)],12);[window(6.72*math.cos(a),7.6+6.72*math.sin(a),2.6,1.0,3.2,a,'glow') for a in(-.75,-.35,.05,PI+.35,PI+.75)];[(lathe('stone',q*7.4,2.6,[(1.5,-.8),(1.3,1),(1.25,10.4),(1.7,11.2),(1.7,11.8)],20),ball('sunny',q*7.4,2.6,11.8,1.5,1.5,1.6,16),lathe('gold',q*7.4,2.6,[(.3,13.2),(.02,14.6)],8)) for q in((-1,1) if LV>5 else ())];lathe_y('stone',0,2.6,z,6.5,2.6,30);box('stone',(0,1.4,0),(8.6,2.8,4.6),0,.1)
             for k in range(24 if LV>5 else 12 if LV>4 else 0):a=2*PI*k/(24 if LV>5 else 12);L=4.6 if k%2==0 else 2.8;w=.17;c=(math.cos(a),math.sin(a));add('sunny',[(6.0*math.cos(a-w),0-.0,z+6.0*math.sin(a-w)),(6.0*math.cos(a+w),0,z+6.0*math.sin(a+w)),((6.0+L)*c[0],.5,z+(6.0+L)*c[1]),(6.2*c[0],-.7,z+6.2*c[1]),(6.2*c[0],1.2,z+6.2*c[1])],[(0,3,2),(3,1,2),(1,4,2),(4,0,2)])
             ball('sunny',0,.4,z,6.0,1.9,6.0,40);hoop(0,-.3,z,5.9,PI/2,0,'gold',.42,40)
             for s in(-1,1):ball('coal',s*2.2,-1.2,z+1.5,1.25,.45,.62,16);ball('fire',s*2.2,-1.45,z+1.5,.85,.35,.36,14);tube('sunny',spl([(s*.8,-1.75,z+2.6),(s*2.1,-1.6,z+3.4),(s*3.7,-1.1,z+2.7)],5),.36,8);ball('sunny',s*3.1,-1.0,z-.9,1.25,.8,1.1,14)
@@ -837,16 +844,16 @@ class windmere:
         V=[];
         for a in np.linspace(A[0],A[-1],24):
             c,s=math.cos(a),math.sin(a);V+=[(r*c,r*s+windmere.UP,z) for r,z in((25.4,5.5),(28.3,5.5),(28.3,6.2),(26.8,8.0),(25.4,6.2))]
-        F=[(5*k+j,5*k+(j+1)%5,5*k+5+(j+1)%5,5*k+5+j) for k in range(23) for j in range(5)];add('stone',V,[f for k in range(23) for f in(F[5*k],F[5*k+1],F[5*k+4])]+[(0,1,2,3,4),(119,118,117,116,115)]);LV>4 and add('roof',[(v[0],v[1],v[2]+.05) for v in V],[f for k in range(23) for f in(F[5*k+2],F[5*k+3])]+[f[::-1] for k in range(23) for f in(F[5*k+2],F[5*k+3])])
-        for k,d in enumerate((-149,-140,-131,-122)):
+        F=[(5*k+j,5*k+(j+1)%5,5*k+5+(j+1)%5,5*k+5+j) for k in range(23) for j in range(5)];add('stone',V,[f for k in range(23) for f in(F[5*k],F[5*k+1],F[5*k+4])]+[(0,1,2,3,4),(119,118,117,116,115)]);add('roof' if LV>4 else 'thatch',[(v[0],v[1],v[2]+.05) for v in V],[f for k in range(23) for f in(F[5*k+2],F[5*k+3])]+[f[::-1] for k in range(23) for f in(F[5*k+2],F[5*k+3])])
+        for k,d in enumerate((-149,-140,-131,-122)[:lvl(2,2,2,2,3,4)]):
             x,y=windmere.on(d,25.4)
             with at(x,y,.1*k,1.4,.85):dummy(0,0)
         for d,kd in((-146,'spear'),(-121,'sword')):
             x,y=windmere.on(d,22.8)
             with at(x,y,math.radians(d+90),1.1,.85):rack(0,0,0,5,2.4,kd)
         x,y=windmere.on(-134,22.2)
-        with at(x,y,math.radians(-134+90),1.15,.8):box('sunny',(0,.4,0),(.4,.4,4.2));shield(0,.2,3.2,1.5,cross=1)
-        for d in(-151,-119):x,y=windmere.on(d,27);lathe('stone',x,y,[(.8,.8),(.5,3.4),(.9,3.8)],12);flames(x,y,3.8,.6);lamp((x,y-1,4.4),40)
+        with at(x,y,math.radians(-134+90),1.15,.8):LV>4 and box('sunny',(0,.4,0),(.4,.4,4.2));LV>4 and shield(0,.2,3.2,1.5,cross=1)
+        for d in((-151,-119) if LV>5 else ()):x,y=windmere.on(d,27);lathe('stone',x,y,[(.8,.8),(.5,3.4),(.9,3.8)],12);flames(x,y,3.8,.6);lamp((x,y-1,4.4),40)
     def stables():
         # the sun's chariot: the stalls are in the car, and four gold horses stand before it
         ground_=[(-28.0+11.6*math.cos(a),19.0+7.0*math.sin(a)) for a in np.linspace(0,2*PI,30)[:-1]];yard(ground_,.12,'sand')
@@ -920,7 +927,7 @@ class elderwood:
                 t=j/m*PI/2
                 for k in range(n):a=PI*k/(n-1);V.append((R*1.03*math.cos(t)*math.cos(a),.9+R*.84*math.cos(t)*math.sin(a),7.4+5.8*math.sin(t)))
             add('roof',V,[(j*n+k,j*n+k+1,j*n+n+k+1,j*n+n+k) for j in range(m) for k in range(n-1)]);W=[(R*1.03*math.cos(t),.86,7.4+5.8*math.sin(t)) for t in np.linspace(0,PI,20)];add('stone',W,[tuple(range(20)),tuple(range(19,-1,-1))]);tube('silver',[(x,.7,z) for x,y,z in W],.30,8)
-            LV>4 and crescent(0,.5,10.0,1.7,'silver',.4);window(0,.92,.1,2.8,4.6,-PI/2,'black');window(0,.84,.1,2.1,3.8,-PI/2,'glow',False);lamp((0,-1.6,3),60);[window(q*u,.95,1.6,.9,3.0,-PI/2,'glow') for q in(-1,1) for u in(3.0,4.8,6.6)]
+            crescent(0,.5,10.0,1.7,'silver',.4);window(0,.92,.1,2.8,4.6,-PI/2,'black');window(0,.84,.1,2.1,3.8,-PI/2,'glow',False);lamp((0,-1.6,3),60);[window(q*u,.95,1.6,.9,3.0,-PI/2,'glow') for q in(-1,1) for u in(3.0,4.8,6.6)]
             for q in lvl((),(),(),(),(-1,),(-1,1)):lathe('stone',q*8.6,.6,[(1.5,-.1),(1.3,1),(1.25,8.6),(1.6,9.2),(1.6,9.8)],20);cone(q*8.6,.6,1.45,9.8,4.6,18);crescent(q*8.6,.6,15.4,.5,'silver')
             with at(0,-4.9):
                 ground(9.8,4.4,'sand','trim');[dummy(u,v,.1*u,1.35) for u,v in((-6.4,-.4),(-2.2,-1.8),(2.2,-.4),(6.4,-1.7))];rack(-8.0,2.4,.3,5,2.4);rack(8.0,2.4,-.3,5,2.4,'sword')
@@ -930,7 +937,7 @@ class elderwood:
             # a round riding house under a low silver dome, and its stalls are the arches
             with at(-31.4,-2.0,T,1.0):
                 yard(poly(30,10.2,7.6,0,-1.2),.10,'straw');x,y,r=0,1.8,6.2
-                lathe('stone',x,y,[(r+.4,-.1),(r+.2,.5),(r,.7),(r,6.4),(r+.5,6.8),(r+.5,7.4)],36);(cone(x,y,r+.7,7.4,3.4,28) if LV<5 else dome(x,y,r+.2,7.4,4.2,16 if LV>5 else 0,'roof',fin='silver'));LV>4 and crescent(x,y,13.4,.9,'silver')
+                lathe('stone',x,y,[(r+.4,-.1),(r+.2,.5),(r,.7),(r,6.4),(r+.5,6.8),(r+.5,7.4)],36);dome(x,y,r+.2,7.4,4.2,lvl(0,0,0,0,8,16),'roof',fin='silver');LV>5 and crescent(x,y,13.4,.9,'silver')
                 for a in np.linspace(-PI-.1,.1,8):window(x+(r+.04)*math.cos(a),y+(r+.04)*math.sin(a),.2,2.2,4.2,a,'black');lathe('trim',x+(r+.25)*math.cos(a+.225),y+(r+.25)*math.sin(a+.225),[(.5,0),(.36,.6),(.34,5.2),(.6,6.2)],12)
                 [horse(u,v,a,1.45,c,cl) for u,v,a,c,cl in((-6.6,-3.4,.4,'white',1),(-2.6,-5.6,.1,'cream',0),(2.4,-5.2,PI-.2,'white',1),(6.4,-3.0,-1.0,'bay',0))]
                 P=[(9.9*math.cos(a),-1.2+7.3*math.sin(a)) for a in np.linspace(-PI-.1,.1,13)];[fence(p,q,1.3,'trim') for p,q in zip(P,P[1:])];hay(7.8,-.6,.3,1.3);hay(-7.8,-.8,.2,1.2)
@@ -993,7 +1000,7 @@ class stonehold:
     def armory():
         # a round furnace house: three arches of fire in walls as thick as a man is tall
         with at(-33.0,11.0,T,.96):
-            yard(poly(26,10.6,8.2,0,-1.4),.10,'cobble');stonehold.fort(0,1.0,6.0,8.4,int(LV>4),1);lathe('stone',0,1.0,[(2.0,12.6),(1.8,15.4),(2.2,16.0),(2.2,16.8)],22);flames(0,1.0,16.4,1.2);lamp((0,-2,17.6),120)
+            yard(poly(26,10.6,8.2,0,-1.4),.10,'cobble');stonehold.fort(0,1.0,6.0,8.4,1,1);lathe('stone',0,1.0,[(2.0,12.6),(1.8,15.4),(2.2,16.0),(2.2,16.8)],22);flames(0,1.0,16.4,1.2);lamp((0,-2,17.6),120)
             for a in(-PI/2,-PI/2-1.0,-PI/2+1.0)[:lvl(1,1,1,1,3,3)]:
                 with at(0,1.0,a+PI/2):box('stone',(0,-6.4,0),(4.4,1.8,5.6),0,.12);forge(0,-7.35,.1,2.6,3.6)
             lamp((0,-9,2.6),220);[box('stone',(6.6*math.cos(a),1+6.6*math.sin(a),0),(2.0,1.4,6.6),a,.22) for a in((-PI/2-.5,-PI/2+.5,-.1,PI+.1) if LV>5 else ())];LV>5 and stonehold.fort(-7.4,4.4,2.6,6.2);chimney(5.2,5.4,2.0,0,12.0)
@@ -1001,10 +1008,10 @@ class stonehold:
     def barracks():
         # a small ring fort: four drums and a thick wall round the drill ground, the hall at its back
         with at(-15.0,-51.0,T,.96):
-            slab(rect(10.0,6.6),-.1,.5,'floor');stonehold.fort(0,5.0,5.0,8.6,int(LV>4),2)
+            slab(rect(10.0,6.6),-.1,.5,'floor');stonehold.fort(0,5.0,5.0,8.6,1,2)
             for q in(-1,1):
                 box('stone',(q*6.4,5.4,.4),(6.0,3.4,5.6),0,.06);crenels_=[box('stone',(q*(4.4+1.3*k),3.9,6.0),(.7,.6,.7)) for k in range(4)];[window(q*u,3.68,1.8,.9,2.4,-PI/2,'glow') for u in(5.6,7.6)]
-                box('stone',(q*9.8,-.6,.4),(1.6,9.0,3.2),0,.06);[box('stone',(q*9.8,-4.0+1.5*k,3.6),(1.6,.8,.7)) for k in range(6)];stonehold.fort(q*9.8,4.8,2.3,8.0,int(LV>5));LV>5 and stonehold.fort(q*9.8,-5.6,2.1,5.6)
+                box('stone',(q*9.8,-.6,.4),(1.6,9.0,3.2),0,.06);[box('stone',(q*9.8,-4.0+1.5*k,3.6),(1.6,.8,.7)) for k in range(6)];stonehold.fort(q*9.8,4.8,2.3,8.0,int(LV>4));LV>5 and stonehold.fort(q*9.8,-5.6,2.1,5.6)
                 box('stone',(q*6.0,-6.2,.4),(5.6,1.4,2.4),0,.06);[box('stone',(q*(4.0+1.4*k),-6.2,2.8),(.7,1.4,.6)) for k in range(4)]
             window(0,.16,.5,2.8,4.4,-PI/2,'black');window(0,.06,.5,2.1,3.6,-PI/2,'glow',False);lamp((0,-2,3),60);shield(0,-.05,5.9,1.1,cross=1)
             with at(0,-1.8,0,1,.5):[dummy(u,v,.1*u,1.35) for u,v in((-6.0,-.2),(-2.2,-1.8),(2.2,-.4),(6.0,-1.6))];rack(-7.0,3.0,.2,5,2.4);rack(7.0,3.0,-.2,5,2.4,'sword')

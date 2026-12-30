@@ -68,7 +68,7 @@ class southwatch:
             if n==1:beehive(-1.4,1.2,.85);[rod('log',(u,2.6,0),(u,2.6,3.2),.16,6) for u in(1.0,4.0)];add('cloth',[(.6,2.9,3.4),(4.4,2.9,3.4),(4.2,.2,2.4),(.8,.2,2.4)],[(0,1,2,3),(3,2,1,0)]);[lathe('log',2.0+.5*k,1.8,[(.24,0),(.24,.9)],7) for k in range(4)];tools(1)
             elif n==2:shed(8.0,4.6,3.8,3.0,0,1.4,'shingle','log',None);beehive(-1.6,1.4,1.15);box('stone',(2.0,2.0,0),(2.4,1.4,1.8),0,.08);tools(2)
             else:
-                shed(12.0,6.6,4.8,4.4,0,1.8,'roof','log',None);beehive(-2.6,1.8,1.9);box('stone',(3.0,3.0,0),(4.4,1.8,2.4),0,.08);forge(3.0,2.05,.1,1.8,2.0);lamp((3,0,2),70);tools(3);barrel(-6.0,-2.0,1.1)
+                shed(12.0,6.6,4.8,4.4,0,1.8,'shingle','log',None);beehive(-2.6,1.8,1.9);box('stone',(3.0,3.0,0),(4.4,1.8,2.4),0,.08);forge(3.0,2.05,.1,1.8,2.0);lamp((3,0,2),70);tools(3);barrel(-6.0,-2.0,1.1)
                 for q in(-1,1):
                     for e in(-1,1):rod('timber',(q*6.5,1.8+e*3.8,4.2),(q*6.5,1.8-e*1.0,10.6),.22,6)
     def barracks(n):
@@ -76,14 +76,14 @@ class southwatch:
             patch((5.4,6.6,8.6)[n-1],(4.2,4.8,5.6)[n-1],'earth',6)
             if n==1:tent(-2.4,1.6,1.6,3.8);tent(1.6,2.2,1.4,3.4);men(2,-1.8);torch(3.8,-.6);Z.southwatch.stakes([(-5.0,2.0),(-5.0,-2.6),(-2.0,-3.4)],(),1.6)
             elif n==2:Z.southwatch.longhouse(7.4,3.8,2.6,3.2,3,'shingle',0,0,2.6);lit(0,.4,1.3,2.1);men(3);torch(-3.6,-3.6);torch(3.6,-3.6);Z.southwatch.stakes([(-6.0,2.0),(-6.0,-3.4)],(),1.8)
-            else:Z.southwatch.longhouse(11.4,5.0,3.2,4.2,5,'roof',0,0,3.4);lit(0,.6,1.6,2.6);horns(0,.5,3.6,1.1,1.7,'bone');shield(0,.45,3.9,.7,cross=1);men(4);[torch(q*3.2,-4.6) for q in(-1,1)];[Z.southwatch.stakes([(q*8.0,2.6),(q*8.0,-4.4),(q*4.0,-4.8)],(),2.0) for q in(-1,1)];rack(-6.4,-.8,.3,4,2.3)
+            else:Z.southwatch.longhouse(11.4,5.0,3.2,4.2,5,'shingle',0,0,3.4);lit(0,.6,1.6,2.6);shield(0,.45,3.9,.7,cross=1);men(4);[torch(q*3.2,-4.6) for q in(-1,1)];[Z.southwatch.stakes([(q*8.0,2.6),(q*8.0,-4.4),(q*4.0,-4.8)],(),2.0) for q in(-1,)];rack(-6.4,-.8,.3,4,2.3)
     def stables(n):
         with at(47.0,38.0,T):
             patch((5.4,6.6,8.4)[n-1],(3.8,4.6,5.6)[n-1],'straw',8)
             if n==1:horse(.6,.2,.3,1.35,'roan');pen(4.8,3.4,'log');[rod('log',(q*3.2-1,2.6,0),(q*1.6-1,2.4,2.8),.15,6) for q in(-1,1)];add('shingle',[(-4.4,3.0,2.6),(2.0,3.0,2.6),(1.8,.8,1.9),(-4.2,.8,1.9)],[(0,1,2,3),(3,2,1,0)]);hay(-3.2,1.6,.2,.9);hay(3.6,1.6,.4,.9)
             elif n==2:shed(7.6,3.8,3.2,2.8,0,2.2,'shingle','log');[horse(u,.8,-1.5,1.35,c,q) for u,c,q in((-1.8,'bay',0),(1.8,'mane',1))];pen(6.0,4.2);hay(4.6,.6,.3,1.0)
             else:
-                shed(12.0,5.0,3.8,4.2,0,2.6,'roof','log');[lathe('log',u,.1,[(.28,0),(.24,3.8)],7) for u in(-2,2)];[horse(u,1.0,-1.5,1.4,c,q) for u,c,q in((-4.0,'bay',1),(0,'cream',0),(4.0,'mane',1))];pen(7.6,5.0);hay(-6.0,-2.0,.3,1.2)
+                shed(12.0,5.0,3.8,4.2,0,2.6,'shingle','log');[lathe('log',u,.1,[(.28,0),(.24,3.8)],7) for u in(-2,2)];[horse(u,1.0,-1.5,1.4,c,q) for u,c,q in((-4.0,'bay',1),(0,'cream',0),(4.0,'mane',1))];pen(7.6,5.0);hay(-6.0,-2.0,.3,1.2)
                 for q in(-1,1):
                     for e in(-1,1):rod('timber',(q*6.5,2.6+e*3.0,3.2),(q*6.5,2.6-e*.9,9.0),.2,6)
     def magetower(n):
@@ -156,8 +156,8 @@ class charhold:
         with at(x,y,T):
             dirt([(p*(5.2,6.4,8.4)[n-1]*math.cos(a),p*(3.8,4.6,5.4)[n-1]*math.sin(a)) for a,p in zip(np.linspace(0,2*PI,23)[:-1],.86+.2*np.random.default_rng(6).random(22))],'crust')
             if n==1:tent(-1.8,1.6,1.7,4.0);men(2,-1.6);[spike(u,2.4-.3*abs(u-3),0,2.6,.36,'basalt',5) for u in(1.4,2.6,3.8)];torch(3.6,-1.4)
-            elif n==2:hut(0,2.0,6.6,3.8,3.0,2.6,0,'stone','roof');[spike(-2.4+1.2*k,2.0,5.4,1.4,.2,'steel',4) for k in range(5)];men(3);torch(-4.6,-1.6)
-            else:ironhall(0,2.8,9.4,4.2,0,4.4,3.2,band='basalt',nwin=3);[spike(-3.6+1.2*k,2.8,7.4,2.0 if k%2 else 1.3,.28,'steel',4) for k in range(7)];lit(0,.6,1.7,2.7);men(4);ribbon('lava',[(-7,-3.8),(-3,-4.4),(1,-3.9),(6.4,-4.4)],.34,.14);lamp((0,-5,1.6),50,(1,.42,.14));rack(-5.8,-.6,.4,4,2.3)
+            elif n==2:hut(0,2.0,6.6,3.8,3.0,2.6,0,'stone','roof');men(3);torch(-4.6,-1.6)
+            else:ironhall(0,2.8,9.4,4.2,0,4.4,3.2,band='basalt',nwin=3);lit(0,.6,1.7,2.7);men(4);ribbon('lava',[(-7,-3.8),(-3,-4.4),(1,-3.9),(6.4,-4.4)],.34,.14);lamp((0,-5,1.6),50,(1,.42,.14));rack(-5.8,-.6,.4,4,2.3)
     def stables(n):
         x,y=mid('charhold','stables')
         with at(x,y,T):
@@ -186,7 +186,7 @@ class thornwall:
             patch((4.8,5.8,6.8)[n-1],(3.6,4.4,5.0)[n-1],'earth',4)
             if n==1:box('stone',(-.4,1.6,0),(2.8,1.8,2.2),0,.1);forge(-.4,.65,.1,1.5,1.6);lamp((-.4,-1.4,1.6),80);planks(-.4,2.4,5.0,2.6,3.8);tools(1)
             elif n==2:steep(-1.4,2.2,4.4,4.8,4.0,4.2);forge(-1.4,-.26,.1,1.7,2.0);lamp((-1.4,-2,1.6),90);chimney(2.0,3.4,1.4,0,7.4);tools(2)
-            else:steep(-.8,2.6,6.2,6.2,6.4,6.0);forge(-.8,-.56,.1,2.1,2.8);lamp((-.8,-2.4,1.8),120);chimney(3.8,4.2,1.8,0,11.6);planks(-.8,-.4,5.4,2.6,4.6);tools(3)
+            else:steep(-.8,2.6,6.2,6.2,6.4,6.0);forge(-.8,-.56,.1,2.1,2.8);lamp((-.8,-2.4,1.8),120);chimney(3.8,4.2,1.8,0,11.6);tools(3)
     def barracks(n):
         with at(-2.0,-37.0,T):
             patch((5.2,6.4,8.4)[n-1],(4.0,4.6,5.4)[n-1],'earth',6)
@@ -251,7 +251,7 @@ def bud(x,y,z,s,open_=0):
         with at(x,y,0,1,0):Z.kingsrest.rose(0,0,z,s,.55)
         return
     ball('rose',x,y,z+.8*s,.75*s,.75*s,1.1*s,12);[ball('stemb',x+.45*s*math.cos(a),y+.45*s*math.sin(a),z+.3*s,.35*s,.35*s,.55*s,8) for a in(0,2.1,4.2)]
-def creep(P,r,seed):Z.kingsrest.briar(spl(P,5),[r*(1-.55*k/(5*(len(P)-1))) for k in range(5*(len(P)-1)+1)],seed,3,.7,lv=True,n=9)
+def creep(P,r,seed):Z.kingsrest.briar(spl(P,5),[r*(1-.55*k/(5*(len(P)-1))) for k in range(5*(len(P)-1)+1)],seed,3,.7,lv=True,n=9,leaf=.55)
 class kingsrest:
     def armory(n):
         x,y=mid('kingsrest','armory')
@@ -280,7 +280,7 @@ class kingsrest:
             patch((4.0,4.4,5.0)[n-1],(3.0,3.2,3.6)[n-1],'earth',9)
             if n==1:tent(-2.0,.8,1.3,3.2);creep([(1.6,0,-.3),(2.2,.1,1.4),(1.6,0,3.0),(1.4,-.1,4.0)],.24,3);bud(1.4,-.1,3.8,.8);gem(1.4,-.9,3.9,.55);lamp((1.4,-2,5),60,(.25,.6,1))
             elif n==2:lathe('stone',0,.4,[(2.4,-.1),(2.1,.8),(2.0,4.6)],20);cone(0,.4,2.3,4.6,2.6,18);window(0,-1.7,.1,1.2,2.2,-PI/2,'crystal');creep([(2.2,-.8,-.3),(2.5,.2,2.0),(1.6,1.6,4.0),(.4,.8,6.4),(.1,.2,7.6)],.30,4);bud(.1,.2,7.4,1.3);gem(.1,-1.0,7.8,.9);lamp((0,-2.6,9),110,(.25,.6,1))
-            else:lathe('stone',0,0,[(3.4,-.1),(3.0,1.0),(2.5,2.0),(2.3,8.0),(2.9,8.8),(2.9,9.4)],24);crenels(0,0,2.9,9.4,12,.42,.28);window(0,-2.9,.1,1.4,2.5,-PI/2,'crystal');[window(2.4*math.cos(a),2.4*math.sin(a),4.8,.6,1.8,a,'crystal') for a in(-2.2,-1.2,-.4)];Z.kingsrest.coil(0,0,3.6,.2,10.6,1.2,.62,.4,13,1.6,26,big=.6);bud(0,.4,10.6,.62,1);gem(0,-1.4,11.6,1.1);lamp((0,-3.4,13.4),180,(.25,.6,1))
+            else:lathe('stone',0,0,[(3.4,-.1),(3.0,1.0),(2.5,2.0),(2.3,8.0),(2.9,8.8),(2.9,9.4)],24);crenels(0,0,2.9,9.4,12,.42,.28);window(0,-2.9,.1,1.4,2.5,-PI/2,'crystal');[window(2.4*math.cos(a),2.4*math.sin(a),4.8,.6,1.8,a,'crystal') for a in(-2.2,-1.2,-.4)];Z.kingsrest.coil(0,0,3.6,.2,10.6,1.2,.62,.4,13,1.6,26,big=.6);bud(0,.4,10.6,1.3);gem(0,-1.4,11.6,1.1);lamp((0,-3.4,13.4),180,(.25,.6,1))
 # ---- Windmere: every building keeps its place on the ring ----
 def disc_(x,y,z,r):Z.disc('sunny',x,y,z,r,.14,20,rays=10)
 class windmere:
@@ -289,8 +289,8 @@ class windmere:
         with at(x,y,math.radians(-8)):
             patch((4.6,5.6,6.6)[n-1],(3.6,4.2,5.0)[n-1],'sand',4)
             if n==1:box('stone',(0,1.4,0),(3.0,2.0,2.6),0,.1);disc_(0,.36,1.7,.95);window(0,.30,.1,1.2,1.1,-PI/2,'black');window(0,.22,.1,.8,.8,-PI/2,'lava',False);lamp((0,-1.6,1.4),80);tools(1);[rod('log',(q*2.6,2.8,0),(q*2.6,2.8,3.4),.15,6) for q in(-1,1)];add('canvas',[(-3.0,3.2,3.6),(3.0,3.2,3.6),(3.0,.6,2.9),(-3.0,.6,2.9)],[(0,1,2,3),(3,2,1,0)])
-            elif n==2:box('stone',(0,2.4,0),(6.4,4.4,3.6),0,.05);box('trim',(0,2.4,3.5),(6.9,4.9,.4));dome(0,2.4,1.7,3.9,1.5);disc_(0,.0,2.6,1.2);forge(-1.9,.16,.1,1.3,1.7);forge(1.9,.16,.1,1.3,1.7);lamp((0,-1.6,1.6),90);chimney(2.2,3.6,1.2,3,7.0);tools(2)
-            else:lathe('stone',0,3.0,[(4.0,-.1),(3.8,.8),(3.7,5.0),(4.1,5.4),(4.1,5.9)],28);dome(0,3.0,3.7,5.9,3.6);box('stone',(0,-.2,0),(5.2,2.0,6.4),0,.04);disc_(0,-1.24,4.7,1.7);forge(-1.2,-1.26,.1,1.6,2.2);forge(1.2,-1.26,.1,1.6,2.2);lamp((0,-3.4,1.8),130);chimney(4.0,4.6,1.4,0,8.6);tools(3)
+            elif n==2:box('stone',(0,2.4,0),(6.4,4.4,3.6),0,.05);box('trim',(0,2.4,3.5),(6.9,4.9,.4));dome(0,2.4,1.7,3.9,1.5,0,'trim');disc_(0,.0,2.6,1.2);forge(-1.9,.16,.1,1.3,1.7);forge(1.9,.16,.1,1.3,1.7);lamp((0,-1.6,1.6),90);chimney(2.2,3.6,1.2,3,7.0);tools(2)
+            else:lathe('stone',0,3.0,[(4.0,-.1),(3.8,.8),(3.7,5.0),(4.1,5.4),(4.1,5.9)],28);dome(0,3.0,3.7,5.9,3.6,0,'trim');box('stone',(0,-.2,0),(5.2,2.0,6.4),0,.04);disc_(0,-1.24,4.7,1.7);forge(-1.2,-1.26,.1,1.6,2.2);forge(1.2,-1.26,.1,1.6,2.2);lamp((0,-3.4,1.8),130);chimney(4.0,4.6,1.4,0,8.6);tools(3)
     def barracks(n):
         x,y=Z.windmere.on(-140,(21.6,22,22.4)[n-1])
         with at(x,y,math.radians(-140+90)*.62):
@@ -346,7 +346,7 @@ class elderwood:
             patch((5.0,6.2,7.4)[n-1],(3.6,4.4,5.2)[n-1],'straw',8)
             if n==1:shed(4.8,3.0,2.9,1.6,-.4,1.8);horse(-.2,.4,-1.3,1.35,'white');pen(4.6,3.2,'timber')
             else:
-                r,h=((3.0,3.0),(4.4,4.4))[n-2];lathe('stone',0,1.6,[(r+.2,-.1),(r,.4),(r,h),(r+.3,h+.3)],28);(cone(0,1.6,r+.5,h+.3,2.6,24) if n<3 else dome(0,1.6,r+.1,h+.3,3.2,12,'roof',fin='silver'));sickle(0,1.6,h+(3.3 if n<3 else 4.4),.5 if n<3 else .7);[window((r+.04)*math.cos(a),1.6+(r+.04)*math.sin(a),.1,1.5,h*.7,a,'black') for a in((-2.4,-1.57,-.75) if n<3 else (-2.75,-2.0,-1.25,-.5))]
+                r,h=((3.0,3.0),(4.4,4.4))[n-2];lathe('stone',0,1.6,[(r+.2,-.1),(r,.4),(r,h),(r+.3,h+.3)],28);(cone(0,1.6,r+.5,h+.3,2.6,24) if n<3 else dome(0,1.6,r+.1,h+.3,3.2,0,'roof',fin='silver'));sickle(0,1.6,h+(3.3 if n<3 else 4.4),.5 if n<3 else .7);[window((r+.04)*math.cos(a),1.6+(r+.04)*math.sin(a),.1,1.5,h*.7,a,'black') for a in((-2.4,-1.57,-.75) if n<3 else (-2.75,-2.0,-1.25,-.5))]
                 [horse(u,v,a,1.35,c,q) for u,v,a,c,q in((-3.4,-1.8,.3,'white',1),(2.8,-2.2,PI-.3,'cream',0),(-.6,-3.2,.1,'bay',0))[:n]];pen((5.4,6.8)[n-2],(4.2,4.8)[n-2],'trim')
     def magetower(n):
         x,y=mid('elderwood','magetower')
@@ -378,7 +378,7 @@ class stonehold:
             elif n==2:Z.stonehold.fort(0,2.0,2.8,3.8,1,1);lit(0,-1.05,1.3,2.2);men(3);field([(-5.4,2.0),(-5.8,-1.6),(-3.0,-4.2)],1.2,4);field([(5.4,2.0),(5.8,-1.6),(3.0,-4.2)],1.2,5)
             else:
                 Z.stonehold.fort(0,3.0,3.8,5.6,1,1);lit(0,-1.05,1.7,2.8)
-                for q in(-1,1):box('stone',(q*5.4,3.0,0),(4.4,2.4,3.4),0,.06);[box('stone',(q*(4.0+1.3*k),2.0,3.4),(.6,.5,.6)) for k in range(4)];Z.stonehold.fort(q*7.6,2.4,1.8,4.6);box('stone',(q*7.6,-1.6,0),(1.2,5.6,1.8),0,.06)
+                for q in(-1,1):box('stone',(q*5.4,3.0,0),(4.4,2.4,3.4),0,.06);[box('stone',(q*(4.0+1.3*k),2.0,3.4),(.6,.5,.6)) for k in range(4)];Z.stonehold.fort(q*7.6,2.4,1.8,4.6,0);box('stone',(q*7.6,-1.6,0),(1.2,5.6,1.8),0,.06)
                 men(4)
     def stables(n):
         x,y=mid('stonehold','stables')
