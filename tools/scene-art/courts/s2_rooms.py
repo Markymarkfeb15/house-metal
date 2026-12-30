@@ -38,6 +38,95 @@ def banners(h,t,ht):
     banner_safe(h,0,7.39,ht*.84,1.65+.22*t,1.4+.25*t)
     if t>1:
       for s in(-1,1):banner_safe(h,s*2.66,7.37,ht*.74,.94,1.35+.09*t)
+def horse_ellipsoid(mat,c,axis,long,depth,side,n=30):
+    """An anatomically oriented sculpted iron mass, in the horse's side plane."""
+    c=Vector(c);d=Vector(axis).normalized();x=Vector((d.z,0,-d.x)).normalized();y=d.cross(x).normalized();V=[];F=[];m=n//2
+    for i in range(m+1):
+      a=-PI/2+PI*i/m
+      for j in range(n):
+        b=2*PI*j/n;V.append(tuple(c+d*(long*math.sin(a))+x*(side*math.cos(a)*math.cos(b))+y*(depth*math.cos(a)*math.sin(b))))
+    for i in range(m):F.extend((i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j) for j in range(n))
+    add(mat,V,F)
+def horse_sweep(mat,points,section,n=24):
+    """Smooth elliptical cross-sections through the arched neck or jointed limbs."""
+    p=[Vector(v) for v in points];V=[];F=[];rings=[]
+    for k in range(len(p)-1):
+      A=p[max(0,k-1)];B=p[k];C=p[k+1];D=p[min(len(p)-1,k+2)]
+      for j in range(5):
+        u=j/5;v=.5*((2*B)+(-A+C)*u+(2*A-5*B+4*C-D)*u*u+(-A+3*B-3*C+D)*u*u*u)
+        r=tuple((1-u)*a+u*b for a,b in zip(section[k],section[k+1]));rings.append((v,r))
+    rings.append((p[-1],section[-1]))
+    for k,(v,(r0,r1)) in enumerate(rings):
+      d=(rings[min(k+1,len(rings)-1)][0]-rings[max(k-1,0)][0]).normalized();x=Vector((d.z,0,-d.x)).normalized();y=d.cross(x).normalized();V.extend(tuple(v+x*(r0*math.cos(a*2*PI/n))+y*(r1*math.sin(a*2*PI/n))) for a in range(n))
+    F.append(tuple(range(n-1,-1,-1)))
+    for k in range(len(rings)-1):F.extend((k*n+j,k*n+(j+1)%n,(k+1)*n+(j+1)%n,(k+1)*n+j) for j in range(n))
+    F.append(tuple(range((len(rings)-1)*n,len(rings)*n)));add(mat,V,F)
+def horse_hoof(p,d,q):
+    """A broad, bevel-edged equine hoof with a straight bottom, not a mitten."""
+    c=Vector(p);d=Vector(d).normalized();x=Vector((d.z,0,-d.x));y=d.cross(x).normalized();V=[];F=[];n=12
+    for r,z in ((.077,-.02),(.122,.115),(.108,.153)):
+      for j in range(n):a=j*2*PI/n+PI/n;V.append(tuple(c+d*(z*q)+x*(r*q*math.cos(a))+y*(r*q*.95*math.sin(a))))
+    F.extend([tuple(range(n-1,-1,-1)),tuple(range(2*n,3*n))]);F.extend((k*n+i,k*n+(i+1)%n,(k+1)*n+(i+1)%n,(k+1)*n+i) for k in range(2) for i in range(n));add('horsehoof',V,F)
+def rearing_charger(t):
+    # Rearing in true profile: diagonal barrel, two hind hooves below, and the two
+    # foreleg knees project forward with the cannon bones curling back under the chest.
+    # The long arched neck, long muzzle, flowing sculpted mane and red barding make
+    # the silhouette unmistakably a horse even where the seated lord covers the saddle.
+    EXTRA['horsemane']=noise((.035,.028,.024),(.12,.093,.069),.47,3.8,(3.5,1,.35),.19,.68)
+    EXTRA['horsehoof']=mat_plain((.045,.034,.028),.34,.74)
+    EXTRA['horsecloth']=noise(tuple(v*.85 for v in lin(HOUSE[1])),tuple(v*2.4 for v in lin(HOUSE[1])),.49,3.5,(1,1,1),.09,.13)
+    q=[.82,1.02,1.15][t-1];z=2.34+.27*t;y=4.95
+    P=lambda x,yy,zz:(q*x,y+q*yy,z+q*zz)
+    E=lambda mat,c,a,l,dep,sd:horse_ellipsoid(mat,P(*c),a,l*q,dep*q,sd*q)
+    S=lambda mat,points,rs:horse_sweep(mat,[P(*v) for v in points],[(a*q,b*q) for a,b in rs])
+    # Chest and haunch blend into an exceptionally long rearing barrel.
+    E('charger',(-.27,.05,-.74),(.64,0,.77),.83,.35,.36)
+    E('charger',(-.66,.055,-1.08),(.35,0,.94),.44,.35,.36)
+    E('charger',(.06,.018,-.35),(.35,0,.94),.46,.33,.33)
+    S('charger',[(.025,.04,-.50),(.16,.015,-.18),(.26,-.035,.14),(.38,-.065,.44),(.56,-.085,.63),(.72,-.11,.67)],[(.34,.29),(.33,.29),(.25,.23),(.19,.18),(.16,.145),(.125,.12)])
+    # Defined cheek / jaw / poll and the long tapering nasal bone ending in a muzzle.
+    E('charger',(.64,-.115,.61),(.74,0,-.67),.255,.17,.20)
+    S('charger',[(.65,-.13,.64),(.79,-.14,.49),(.96,-.16,.37),(1.06,-.16,.29)],[(.158,.145),(.127,.13),(.109,.12),(.095,.12)])
+    E('charger',(1.01,-.16,.285),(.85,0,-.52),.135,.138,.105)
+    E('charger',(.75,-.13,.38),(.66,0,-.75),.21,.14,.12)
+    # Ears, eye, nose and a fine mouth seam. Horse ears tilt apart in depth.
+    for yy,xx,zz in ((-.23,.52,.79),(.005,.62,.81)):
+      S('charger',[(xx,yy,zz),(xx-.065,yy-.015,zz+.16),(xx-.025,yy+.015,zz+.31)],[(.085,.065),(.052,.042),(.005,.005)])
+    for sy in (-1,1):
+      eye=P(.76,-.12+sy*.15,.57);ball('black',*eye,.048*q,.028*q,.039*q,16)
+      glint=P(.77,-.12+sy*.17,.578);ball('gold',*glint,.011*q,.01*q,.010*q,12)
+      nost=P(1.065,-.16+sy*.11,.305);ball('horsehoof',*nost,.035*q,.019*q,.022*q,12)
+      tube('horsehoof',[P(.91,-.16+sy*.107,.245),P(1.01,-.16+sy*.117,.205),P(1.10,-.16+sy*.06,.23)],[.010*q,.012*q,.005*q],8)
+    # Flowing, sculpted strands sweep backward along the arch rather than upright spikes.
+    S('horsemane',[(.52,.00,.78),(.29,.025,.62),(.10,.035,.34),(-.06,.09,.08),(-.29,.12,-.15)],[(.075,.145),(.12,.18),(.16,.19),(.12,.14),(.036,.065)])
+    for j in range(9):
+      u=j/8;x=.39-.54*u;zz=.69-.84*u;yy=-.03-.025*math.sin(u*PI)
+      S('horsemane',[(x,yy,zz),(x-.15,yy+.015,zz-.095),(x-.34-.09*u,yy+.065,zz-.19-.15*u),(x-.37-.12*u,yy+.13,zz-.32-.13*u)],[(.047,.064),(.066,.078),(.041,.05),(.003,.008)])
+    # Far foreleg and near foreleg: separate shoulder / knee / cannon / real hoof.
+    for yy,kx,kz,ux,uz,shift in ((.23,1.16,-.49,.91,-.99,-.08),(-.23,1.03,-.12,.72,-.62,.05)):
+      pts=[(.09,yy,-.40+shift),(.55,yy-.035,-.34+shift),(kx,yy-.065,kz),(kx-.07,yy-.08,kz-.20),(ux+.05,yy-.08,uz+.11),(ux,yy-.08,uz)]
+      S('charger',pts,[(.205,.165),(.132,.105),(.105,.085),(.072,.060),(.056,.052),(.064,.065)])
+      horse_hoof(P(*pts[-1]),(-.68,0,-.73),q)
+    # Distinct bent hocks and grounded hind hooves; seat base still hides the mount.
+    for yy,xx,delta in ((.23,-.67,.025),(-.22,-.82,-.035)):
+      zz=(.49-z)/q;pts=[(-.64,yy,-1.04),(xx-.19,yy,-1.35),(xx-.27,yy-.03,zz+.42),(xx+.04,yy-.06,zz+.09),(xx+.10,yy-.08,zz)]
+      S('charger',pts,[(.24,.18),(.16,.12),(.096,.086),(.061,.056),(.075,.07)]);horse_hoof(P(*pts[-1]),(.15,0,-.99),q)
+    # Flowing tail, all strands hang behind the haunches, not in the sitter's path.
+    for j in range(5):
+      yy=.04+j*.048;S('horsemane',[(-.76,yy,-1.09),(-1.06,yy+.06,-1.37),(-1.17,yy+.1,-1.75),(-1.12-.04*j,yy+.19,-1.94)],[(.07,.095),(.055,.065),(.035,.045),(.003,.004)])
+    # Red war chestplate with a curved gold edge hugs the visible shoulder, and a
+    # separate leather bridle wraps the muzzle and cheek round actual hardware.
+    chest=[(-.07,-.305,-.16),(.27,-.335,-.085),(.40,-.305,-.35),(.18,-.36,-.70),(-.19,-.35,-.65),(-.29,-.335,-.36)]
+    V=[P(x,yy+off,zz) for off in (-.025,.065) for x,yy,zz in chest];n=len(chest);F=[tuple(range(n)),tuple(range(2*n-1,n-1,-1))]+[(j,(j+1)%n,(j+1)%n+n,j+n) for j in range(n)];add('horsecloth',V,F)
+    lp=[P(x,yy-.038,zz) for x,yy,zz in chest+[chest[0]]];tube('gold',lp,[.019*q]*len(lp),10)
+    plate('gold',*P(.09,-.39,-.36),.09*q,.105*q,.030*q,16,rot=.26)
+    # The near-side bridle is restrained but recognizably crimson; the noseband
+    # curls round both sides, with circular gold bit and reins following the arch.
+    S('horsecloth',[(.54,-.24,.79),(.62,-.29,.65),(.81,-.28,.38),(.94,-.24,.27)],[(.029,.022)]*4)
+    S('horsecloth',[(.95,-.045,.41),(.995,-.11,.35),(1.02,-.28,.32),(1.035,-.21,.19),(1.01,-.07,.22)],[(.035,.028)]*5)
+    S('horsecloth',[(.62,-.26,.70),(.82,-.28,.72),(.89,-.25,.61)],[(.023,.019)]*3)
+    pts=[P(.94+.052*math.cos(a),-.301,.26+.052*math.sin(a)) for a in np.linspace(0,2*PI,30)];tube('gold',pts,[.011*q]*len(pts),8)
+    S('horsecloth',[(.94,-.30,.255),(.67,-.40,-.13),(.24,-.39,-.58),(-.18,-.39,-.58)],[(.019,.018),(.021,.019),(.020,.017),(.013,.012)])
 def crimson(t):
     W,ht=room_core(1,t,(.21,.14,.095),(.32,.18,.09),(.22,.14,.08));EXTRA['charger']=noise((.075,.064,.06),(.28,.23,.18),.38,3.2,(1,1,1),.11,.76);EXTRA['leather']=noise((.10,.021,.014),(.32,.065,.035),.75);EXTRA['sand']=noise((.31,.19,.079),(.54,.36,.16),.90,5.1)
     yard(rect(.97,4.1,0,-.67),.018,'sand');banners(1,t,ht)
@@ -51,23 +140,8 @@ def crimson(t):
         lathe('trim',x,y,[(.25,0),(.20,.18),(.15,.27),(.13,top-.6)],16);tube('gold',[(x,y,top-.6),(x,y,top+.1),(x,y,top+.38)],[.10,.06,.006],10)
         if j==0:banner_safe(1,x,y-.05,top-.5,.65,.85)
     plinth();seat('charger','leather',False)
-    # Rearing iron war-horse, real equine head/muzzle, mane, articulated hooves around the saddle.
-    q=[.82,1.02,1.15][t-1];z=2.34+.27*t;y=4.95
-    ball('charger',0,y,z-.68*q,.54*q,.34*q,.85*q,24)
-    bent('charger',(0,y,z-.50*q),(.34*q,y,z+.12*q),(.51*q,y-.12,z+.57*q),.39*q,.24*q,20)
-    ball('charger',.49*q,y-.19,z+.60*q,.29*q,.30*q,.40*q,22,rot=-.24)
-    ball('charger',.72*q,y-.26,z+.32*q,.34*q,.23*q,.21*q,18,rot=-.35)
-    ball('black',.93*q,y-.38,z+.30*q,.09*q,.045*q,.058*q,12);ball('gold',.67*q,y-.43,z+.65*q,.068*q,.035,.065*q,12)
-    for j in range(9):
-      x=.14*q+.03*j*q;zz=z-.03*q+j*.11*q;leaf('charger',(x,y+.07,zz),(x-.29*q,y+.17,zz+.26*q),.11*q,.05)
-    for side in(-1,1):
-      shard('charger',.46*q+side*.12*q,y-.08,z+.88*q,.38*q,.11*q,side*.04,0,6)
-      for shift in(-.10,.12):
-        x=side*.37*q;z0=z-.55*q+shift
-        bent('charger',(x,y,z0),(side*.88*q,y-.23,z0+.24*q),(side*.89*q,y-.66,z0+.52*q),.14*q,.095*q,10);ball('charger',side*.89*q,y-.66,z0+.50*q,.15*q,.16*q,.10*q,12)
-      bent('charger',(side*.28*q,y,z-.82*q),(side*.70*q,y+.06,1.1),(side*.64*q,y-.12,.42),.20*q,.09*q,10);ball('charger',side*.64*q,y-.15,.43,.16*q,.18*q,.12*q,12)
+    rearing_charger(t)
     plate('leather',0,4.5,1.58,.75,.35,.12,22);plate('gold',0,4.43,1.67,.09,.11,.08,12)
-    bent('charger',(-.17,y+.10,z-.95),(-.87,y+.12,z-.94),(-1.06,y+.06,.75),.10,.025,13)
     if t==3:
       for s in(-1,1):lathe('gold',s*1.88,4.65,[(.25,0),(.19,.18),(.10,.5),(.27,.57)],16);flames(s*1.88,4.65,.64,.23)
 def raven_bird(x,y,z,k,flight=False,side=1):
@@ -184,9 +258,30 @@ def dragon(t):
     banners(6,t,ht)
 def moon(t):
     W,ht=room_core(7,t,(.57,.62,.74),(.76,.79,.84),(.25,.34,.48),False);EXTRA['white']=noise((.44,.53,.69),(.83,.86,.93),.42,2.0,(1,1,1),.05);EXTRA['water']=mat_plain((.22,.35,.53),.11,.58,0,trans=.42);EXTRA['night']=mat_plain((.012,.032,.091),.91,0,.60);EXTRA['lunar']=noise((.22,.33,.50),(.79,.86,.99),.73,1.65,(1,1,1),.08);EXTRA['glow']=mat_plain((.67,.79,1),.20,0,1.8)
-    box('night',(0,9.0,0),(2*W+4,.16,ht+4));yard(rect(W+.45,10,0,0),.045,'water');plinth(.34);seat('white','cloth',True)
+    box('night',(0,9.0,0),(2*W+4,.16,ht+4));yard(rect(W+.45,10,0,0),.045,'water');plinth(.34);seat('white','cloth',False)
     # Full luminous moon above the actual ruler, ringed by white marble arcades.
     z=2.88+.25*t;rr=.95+.18*t;plate('lunar',0,6.58,z,rr,rr,.08,64);light('AREA',(0,6.20,z),320,(.66,.85,1),1.25,(0,3.9,1.35));
+    # Open silver-white crescent is the actual back of the existing seat. Its
+    # centre aligns with the *projected* full moon, so the disc is visible through
+    # the opening rather than hidden by a white slab. The crescent tapers at both
+    # upward horns and is supported by two curved seat uprights.
+    ys=4.65;zc=2.95+(z-2.95)*(ys+7.8)/(6.58+7.8);pr=rr*(ys+7.8)/(6.58+7.8);inner=pr+.12;N=64
+    V=[];F=[];a0=math.radians(-207);a1=math.radians(27)
+    for i in range(N+1):
+      u=i/N;a=a0+(a1-a0)*u;w=.016+(.27+.025*t)*(math.sin(PI*u)**.72);dep=.025+.105*(math.sin(PI*u)**.58)
+      for r,yy in ((inner,ys-dep),(inner+w,ys-dep),(inner+w,ys+dep),(inner,ys+dep)):
+        V.append((r*math.cos(a),yy,zc+r*math.sin(a)))
+    for i in range(N):F.extend((4*i+j,4*(i+1)+j,4*(i+1)+(j+1)%4,4*i+(j+1)%4) for j in range(4))
+    F.extend([(0,3,2,1),(4*N,4*N+1,4*N+2,4*N+3)]);add('white',V,F)
+    # A slender silver luminous rim, leaving the aperture clear.
+    for side in (-1,1):
+      pts=[];rs=[]
+      for j in range(28):
+        u=.035+j*.93/27;a=a0+(a1-a0)*(u if side<0 else 1-u);dep=.025+.105*(math.sin(PI*u)**.58);r=inner+.026
+        pts.append((r*math.cos(a),ys-dep-.008,zc+r*math.sin(a)));rs.append(.013+.005*math.sin(PI*u))
+      tube('glow',pts,rs,8)
+    for side in (-1,1):
+      end=(side*.67,ys,zc-math.sqrt(max(.1,(inner+.18)**2-.67**2)));bent('white',(side*.73,4.61,.80),(side*1.05,ys-.04,1.40+.09*t),end,.105,.096,16)
     for j in range(2+t):
       r1=rr+.08+j*.10;pts=[(r1*math.cos(a),6.45-j*.02,z+r1*math.sin(a)) for a in np.linspace(0,2*PI,80)];tube('white' if j%2 else 'glow',pts,[.033]*len(pts),9)
     for s in(-1,1):
