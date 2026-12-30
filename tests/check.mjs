@@ -7425,6 +7425,25 @@ check('ladder and siege tower models', async () => {
   return 'seventeen decorative scene models; ladder, siege tower, oil props, modular ditch and moat edges, complete and half crossing, intact and broken inner gate';
 });
 
+// Dec 30: ChatGPT's play-through on a small phone.
+check('small phone: top bar, invasion choices, siege button, a defense without a lord', async () => {
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:375,height:667}});
+  try{
+    const r=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},shut=()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel()};await hm.newCampaign(12);clearInterval(worldTimer);shut();
+      const bar=document.querySelector('header').offsetHeight;q(bar<=56,'the top bar is '+bar+' high');q(document.querySelector('header .badge2').getBoundingClientRect().height>0,'the version is gone');
+      const a=S.armies.find(a=>a.owner===0&&!battleOfficer(a));let t=-1;a.mp=9;a.supply=a.morale=100;for(let i=0;i<S.p.length&&t<0;i++)if(isCapital(i)&&S.p[i].owner!==0&&!protectedHouse(S.p[i].owner))for(const j of neighbors(i)){a.loc=j;if(moveCost(j,i,a)<99){t=i;S.p[j].owner=0;break}}
+      S.p[t].b[0]=2;hm.fixtureRoster(S.p[t],[100,100,0,0,0,0,0]);sel=a.loc;selectedArmy=a.id;render();showInvasion(t);
+      const wide=[...document.querySelectorAll('#invasion .warActions button')].filter(b=>b.offsetParent).map(b=>b.offsetWidth);q(wide.length>=4&&Math.min(...wide)>=140,'squeezed choices '+wide);
+      document.getElementById('laySiegeBtn').click();shut();const go=[...document.querySelectorAll('#mapContext button')].find(b=>b.textContent==='Siege');q(!!go,'no Siege button on the map');go?.click();const top=document.querySelector('#panel .siegeHead')?.getBoundingClientRect().top;q(top>0&&top<innerHeight*.5,'the siege starts at '+top);shut();
+      // A province with no lord says beforehand that the fight settles itself; one with a lord does not.
+      const foe=S.armies.find(x=>x.owner>0);foe.mp=9;foe.supply=foe.morale=100;hm.fixtureRoster(foe,[900,900,0,0,0,900,0]);S.relations[foe.owner]='War';let home=-1;for(let i=0;i<S.p.length&&home<0;i++)if(S.p[i].owner===0&&S.p[i].b[0]<2&&!localHeroes(i).length&&!armiesAt(i).length)for(const j of neighbors(i)){if(j===a.loc||S.p[j].owner===0)continue;const o=S.p[j].owner,loc=foe.loc;S.p[j].owner=foe.owner;foe.loc=j;if(moveCost(j,i,foe)<=5){home=i;break}S.p[j].owner=o;foe.loc=loc}
+      S.defenseQueue=[];const was=rivalPrepared,said=S.log?.length;globalThis.rivalPrepared=()=>true;
+      const came=rivalAssault(foe,home);globalThis.rivalPrepared=was;const news=JSON.stringify(S.log||[])+JSON.stringify(S.notes||[]);q(came,'no assault to test '+home);q(/No lord is there to lead it, so it settles itself with \d/.test(news),'the news does not say that the fight settles itself');
+      return {bad,bar,wide}});
+    expect(!r.bad.length,r.bad.join(' | '));expect(!problems.length,problems.join(' | '));return 'top bar '+r.bar+' high; choices '+r.wide.join('/')+' wide';
+  }finally{await ctx.close()}
+});
+
 // Feature ticket 12: siege works on the campaign.
 check('siege works', async () => {
   const {ctx,page,problems}=await openGame(undefined,{classic:false});
@@ -7438,7 +7457,7 @@ check('siege works', async () => {
       S.gold=59;render();q(button('ladder')?.disabled&&document.querySelector('.siegeWorkRow[data-work=ladder]').innerText.includes('Not enough gold'),'insufficient gold reason not visible');let g=S.gold;button('ladder')?.click();siegeAction(a.id,'ladder');q(S.gold===g&&z.works.length===0,'disabled order charged gold');
       S.gold=2400;render();q(siegeWorkPrice(a,'ladder')===60&&siegeWorkPrice(a,'tower')===220,'base prices');for(let n=0;n<4;n++)button('ladder').click();for(let n=0;n<2;n++)button('tower').click();q(S.gold===1720&&z.ladders===0&&z.siegeTowers===0,'incorrect cost or premature completion');q(z.works.filter(w=>w.kind==='ladder'&&w.left===1).length===4&&z.works.filter(w=>w.kind==='tower'&&w.left===2).length===2,'incorrect construction times');
       q(button('ladder').disabled&&button('tower').disabled&&document.querySelector('.siegeWorkRow[data-work=ladder]').innerText.includes('Limit of 4 reached')&&document.querySelector('.siegeWorkRow[data-work=tower]').innerText.includes('Limit of 2 reached'),'queue does not count against cap');g=S.gold;siegeAction(a.id,'ladder');siegeAction(a.id,'tower');q(S.gold===g&&z.works.length===6,'over-cap order double charged');q([...document.querySelectorAll('.siegeWorkBuild')].every(b=>b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44),'build controls too small');
-      let engine=document.querySelector('#panel button[onclick*="siegeAction"][onclick*="engine"]');q(engine&&engine.innerText.includes('siege engine'),'legacy engine not distinct');engine.click();q(S.gold===g-200&&z.engines===1&&z.works.length===6,'legacy engine behavior changed');siegeSeason();render();q(z.ladders===4&&z.siegeTowers===0&&z.works.length===2&&z.works.every(w=>w.left===1),'one-season completion');return {bad,target,loc,id:a.id}});
+      let engine=document.querySelector('#panel button[onclick*="siegeAction"][onclick*="engine"]');q(engine&&engine.innerText.includes('siege engine'),'legacy engine not distinct');engine.click();q(S.gold===g-200&&z.engines===1&&z.works.length===6,'legacy engine behavior changed');{let of=k=>document.querySelector('#panel button[onclick*="siegeAction"][onclick*="'+k+'"]'),says=()=>[...document.querySelectorAll('#panel .siegeWorkReason')].map(x=>x.innerText).join('|');q(a.mp===0&&of('assault').disabled&&says().includes('waits for next season'),'an assault without moves can be pressed, or does not say why: '+says());a.mp=9;render();q(!of('assault').disabled&&!of('engine').disabled&&!says().includes('waits for next season'),'an assault that can go ahead is held back');g=S.gold;S.gold=150;render();q(of('engine').disabled&&says().includes('Not enough gold for a siege engine'),'too little gold for an engine is not told');S.gold=g;z.engines=2;render();q(of('engine').disabled&&says().includes('Both siege engines are built'),'a third engine can be pressed');z.engines=1;a.mp=0;render()}siegeSeason();render();q(z.ladders===4&&z.siegeTowers===0&&z.works.length===2&&z.works.every(w=>w.left===1),'one-season completion');return {bad,target,loc,id:a.id}});
     await page.locator('.siegeWorksList').scrollIntoViewIfNeeded().catch(()=>{});await saveShot(page,'siege-works-progress.png',problems);
     const completed=await page.evaluate(()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},a=currentArmy(),z=armySiege(a);siegeSeason();render();q(z.ladders===4&&z.siegeTowers===2&&!z.works.length,'two-season completion');q(!/\b(soldiers?|regiments?)\b/i.test(document.querySelector('.siegeWorksList').innerText),'old campaign wording');q(document.querySelector('.siegeWorkRow[data-work=ladder] button').disabled,'finished limit not enforced');save();return {bad}});
     await page.reload({waitUntil:'load'});await page.waitForFunction(()=>typeof S==='object'&&Array.isArray(S.p));await page.evaluate(HELPERS);
@@ -9025,6 +9044,83 @@ check('officer recruitment portrait diversity', async()=>{
  }finally{await ctx.close()}
 });
 
+
+// The throne room: the council's menu stays as it is, with one button that opens the hall; every place in the hall is one of the menu's own buttons.
+check('throne room', async()=>{
+ const notes=[];
+ for(const mobile of [{width:430,height:873},{width:390,height:664}]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile,classic:false});
+  try{
+   await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.gold=5000;S.heroes.Mark.statPoints=1;S.research=[0];render()});
+   await page.locator('#realmMenu').click();await page.waitForSelector('.throneDoor');
+   const menu=await page.evaluate(()=>{let m=document.querySelector('.royalCouncilMenu'),d=m.querySelector('.throneDoor'),r=d.getBoundingClientRect(),shown=[...m.querySelectorAll('.royalTile,.royalFeature,.royalMasthead,.royalSave,.newGameButton')];return {hall:!!document.querySelector('.throneRoom'),doors:m.querySelectorAll('.throneDoor').length,shown:shown.filter(e=>e.offsetParent).length,all:shown.length,h:r.height,title:document.getElementById('drawerTitle').textContent}});
+   expect(!menu.hall&&menu.doors===1&&menu.shown===menu.all&&menu.all>=18&&menu.h>=44,'the council menu is not as it was '+JSON.stringify(menu));await saveShot(page,'throne-door-'+mobile.width+'.png',problems);
+   await page.locator('.throneDoor').click();await page.waitForSelector('.throneRoom.trReady',{timeout:15000});
+   const seen=await page.evaluate(()=>{let R=hmThroneRoom.room(),tiles=[...document.querySelectorAll('.royalCouncilMenu .royalTile,.royalCouncilMenu .royalFeature')],name=b=>b.querySelector('strong').textContent,bad=[];
+    let tags=[...R.querySelectorAll('.trTag')];
+    for(const b of tiles)if(!tags.some(t=>t.dataset.name===name(b)&&!t.hidden))bad.push(name(b)+' has no place in the hall');
+    for(const t of tags){let b=tiles.find(b=>name(b)===t.dataset.name);if(!b){bad.push(t.dataset.name+' has no button');continue}
+     if((+b.dataset.actionCount||0)!==+t.dataset.count)bad.push(t.dataset.name+' count '+t.dataset.count);
+     hmThroneRoom.show(t.dataset.name);let r=t.getBoundingClientRect(),at=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(r.width<44||r.height<44)bad.push(t.dataset.name+' is '+r.width+' by '+r.height);if(at?.closest('.trTag')!==t)bad.push(t.dataset.name+' is covered');if(r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight)bad.push(t.dataset.name+' is off the screen')}
+    let d=document.getElementById('campaignDrawer');if(d.scrollWidth>d.clientWidth+1||document.documentElement.scrollWidth>innerWidth+1)bad.push('sideways overflow');
+    return {bad,n:tags.length,level:R.dataset.level,castle:S.p[playerCapital()].b[0],lords:[...R.querySelectorAll('.trLord')].map(b=>b.dataset.name),chip:R.querySelector('.trMatters').textContent}});
+   expect(!seen.bad.length,seen.bad.join(' | '));expect(seen.n===15,'places '+seen.n);expect(+seen.level===seen.castle,'hall of level '+seen.level+' for a castle of level '+seen.castle);expect(seen.lords.join()==='Mark,Hannah,Braxton,Reuben','lords in the hall: '+seen.lords);expect(/^2 /.test(seen.chip),'chip '+seen.chip);
+   await saveShot(page,'throne-room-'+mobile.width+'.png',problems);
+   // A place opens exactly what the menu's button opens.
+   const same=await page.evaluate(async()=>{let bad=[],state=()=>{let d=document.querySelector('dialog[open]'),t=document.getElementById('campaignDrawer').innerText+(d?.id||'')+(d?.innerText||'');return t.replace(/\s+/g,' ')};
+    for(const name of hmThroneRoom.places){if(name==='Wizard advisor')continue;let out=[];for(const way of ['tile','place']){document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();openRealmMenu();if(way!=='tile')hmThroneRoom.open();
+      if(way==='tile')[...document.querySelectorAll('.royalCouncilMenu .royalTile,.royalCouncilMenu .royalFeature')].find(b=>b.querySelector('strong').textContent===name).click();else hmThroneRoom.show(name).click();await new Promise(r=>setTimeout(r,120));out.push(state())}
+     if(out[0]!==out[1])bad.push(name);if(out[1].includes('Back to the council'))bad.push(name+' opened nothing')}
+    document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();let left=document.querySelectorAll('.throneRoom').length;return {bad,left}});
+   expect(!same.bad.length,'opens something else: '+same.bad.join());expect(!same.left,'the hall is still held after closing');
+   // Taken and healing lords leave their places empty; the hall follows the castle; a lord's picture leads to him.
+   const away=await page.evaluate(()=>{let i=playerCapital();S.p[i].b[0]=6;S.heroes.Hannah.recoverUntil=S.turn+3;let sick=recoveryLeft('Hannah')>0;openRealmMenu();hmThroneRoom.open();let R=hmThroneRoom.room(),a={sick,level:R.dataset.level,src:R.querySelector('.trHall').src,lords:[...R.querySelectorAll('.trLord')].map(b=>b.dataset.name).join()};R.querySelector('.trLord[data-name=Braxton]').click();a.shown=!!document.querySelector('#hero-Braxton');a.gone=!document.querySelector('.throneRoom');return a});
+   expect(away.sick,'fixture: Hannah is not healing');expect(away.level==='6'&&away.src.includes('hall-0-6.webp'),'level six hall '+JSON.stringify(away));expect(away.lords==='Mark,Braxton,Reuben','healing lord still in the hall: '+away.lords);expect(away.shown&&away.gone,'lord tap '+JSON.stringify(away));
+   // Leaving the hall leads back to the whole menu, by its button, by the matters that wait and by the drawer's own ✕; the ✕ then closes the menu.
+   for(const way of ['.trList','.trMatters','.drawerTop>button:last-of-type']){
+    await page.evaluate(()=>{closePanel();openRealmMenu();hmThroneRoom.open()});await page.waitForSelector('.throneRoom.trReady');expect(await page.locator('#drawerTitle').textContent()==='Throne room','hall title');await page.locator('#campaignDrawer '+way).click();
+    const back=await page.evaluate(()=>({hall:!!document.querySelector('.throneRoom'),open:!document.getElementById('campaignDrawer').hidden,title:document.getElementById('drawerTitle').textContent,tiles:[...document.querySelectorAll('.royalCouncilMenu .royalTile')].filter(e=>e.offsetParent).length,save:!!document.querySelector('.royalSave')?.offsetParent}));
+    expect(!back.hall&&back.open&&back.title===menu.title&&back.tiles>=13&&back.save,'leaving by '+way+' '+JSON.stringify(back))}
+   await page.locator('#campaignDrawer .drawerTop>button:last-of-type').click();expect(await page.evaluate(()=>document.getElementById('campaignDrawer').hidden),'the menu does not close');
+   expect(!problems.length,problems.join(' | '));notes.push(mobile.width+' wide: 15 places');
+  }finally{await ctx.close()}
+ }
+ // Every house you can play has its six halls and four lords, small enough to load on a phone.
+ const dir=new URL('../assets/scenes/',import.meta.url),miss=[];let most=0;
+ for(const h of [0,10,11,12,13,14]){for(const f of [1,2,3,4,5,6].flatMap(l=>['hall-'+h+'-'+l,'door-'+h+'-'+l]).concat([0,1,2,3].map(i=>'lord-'+h+'-'+i))){let p=new URL(f+'.webp',dir);if(!fs.existsSync(p))miss.push(f);else most=Math.max(most,fs.statSync(p).size)}}
+ expect(!miss.length,'missing '+miss.join());expect(most<420000,'a hall of '+most+' bytes');
+ return notes.join(', ')+'; largest picture '+Math.round(most/1024)+' KB';
+});
+
+// Meet the houses: the list of houses stays as it is, with one button that opens each house's lords before their castle.
+check('meet the houses', async()=>{
+ const notes=[],HOUSES=[0,10,11,12,13,14];
+ for(const mobile of [{width:430,height:873},{width:390,height:664}]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile,classic:false});
+  try{
+   await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());reset()});await page.waitForSelector('.houseDoor');
+   const list=await page.evaluate(()=>({hall:!!document.querySelector('.houseHall'),cards:[...document.querySelectorAll('#drawerExtra>.heroCard')].filter(e=>e.offsetParent).length,title:drawerTitle.textContent}));expect(!list.hall&&list.cards===7,'the list of houses is not as it was '+JSON.stringify(list));await saveShot(page,'houses-door-'+mobile.width+'.png',problems);
+   await page.locator('.houseDoor').click();await page.waitForSelector('.chSlide[data-house="0"].chReady',{timeout:15000});
+   for(const h of HOUSES){
+    await page.locator('.chCrest').nth(HOUSES.indexOf(h)).click();await page.waitForSelector('.chSlide[data-house="'+h+'"].chReady',{timeout:15000});await page.waitForFunction(i=>{let s=document.querySelector('.chStrip');return Math.abs(s.scrollLeft-i*s.clientWidth)<2},HOUSES.indexOf(h));
+    const v=await page.evaluate(h=>{let R=hmChooseHouse.room(),slide=R.querySelector('.chSlide[data-house="'+h+'"]'),card=[...document.querySelectorAll('#drawerExtra>.heroCard')].find(c=>c.querySelector('button[onclick^="switchCampaign('+h+',"]')),bad=[],panel=R.querySelector('.chPanel').getBoundingClientRect();
+     let lords=[...slide.querySelectorAll('.chLord')];if(lords.length!==4)bad.push(lords.length+' lords');for(const b of lords){let r=b.getBoundingClientRect();if(r.width<44||r.height<44)bad.push(b.dataset.name+' is small');let n=b.querySelector('b').getBoundingClientRect();if(n.left<0||n.right>innerWidth||n.top<0||n.bottom>panel.top)bad.push(b.dataset.name+' has no visible name')}
+     lords[1].click();if(!R.querySelector('.chLordName')?.textContent.startsWith(lords[1].dataset.name))bad.push('a tapped lord says nothing');lords[1].click();
+     let mine=[...R.querySelectorAll('.chActions button')],theirs=[...card.querySelectorAll('.tabs button')];if(mine.map(b=>b.textContent).join()!==theirs.map(b=>b.textContent).join())bad.push('buttons differ from the list');for(const b of R.querySelectorAll('.chPanel button')){let r=b.getBoundingClientRect();if(r.width<44||r.height<44||r.bottom>innerHeight+1||r.left<0||r.right>innerWidth)bad.push(b.textContent+' is hard to tap')}
+     let held=[...R.querySelectorAll('.chSlide img')].filter(i=>i.getAttribute('src')).length;if(held>3)bad.push(held+' pictures held');if(R.querySelector('.chName').textContent!=='House '+canonicalHouseNames[h])bad.push('name '+R.querySelector('.chName').textContent);if(document.documentElement.scrollWidth>innerWidth+1)bad.push('sideways overflow');return bad},h);
+    expect(!v.length,'House '+h+': '+v.join(' | '));if(h===0||h===12)await saveShot(page,'meet-house-'+h+'-'+mobile.width+'.png',problems)}
+   // Difficulty redraws the list and stays in the picture; ✕ and the back button lead to the list.
+   await page.locator('.chLevels button',{hasText:'Hard'}).click();await page.waitForTimeout(200);expect(await page.evaluate(()=>!!hmChooseHouse.room()&&newCampaignDifficulty()==='hard'&&document.querySelector('.chName').textContent==='House Shade'),'difficulty from the picture');
+   for(const way of ['.chBack','.drawerTop>button:last-of-type']){await page.locator('#campaignDrawer '+way).click();const back=await page.evaluate(()=>[!!hmChooseHouse.room(),document.querySelectorAll('.houseHall img').length,!campaignDrawer.hidden,drawerTitle.textContent].join());expect(back==='false,0,true,'+list.title,'leaving by '+way+' '+back);await page.locator('.houseDoor').click();await page.waitForSelector('.houseHall')}
+   // Starting a house from its picture is the list's own start.
+   await page.locator('.chCrest').nth(2).click();await page.waitForSelector('.chSlide[data-house="11"].chReady');await page.locator('.chActions .chMain').click();await page.waitForTimeout(300);
+   expect(await page.evaluate(()=>S.playerHouse===11&&houses[0]==='Char'&&!hmChooseHouse.room()),'starting House Char from its picture');
+   expect(!problems.length,problems.join(' | '));notes.push(mobile.width+' wide: 6 houses');
+  }finally{await ctx.close()}
+ }
+ const dir=new URL('../assets/scenes/',import.meta.url);let most=0;for(const h of HOUSES)for(const f of ['house-'+h,'house-door-'+h]){let p=new URL(f+'.webp',dir);expect(fs.existsSync(p),'missing '+f);most=Math.max(most,fs.statSync(p).size)}expect(most<420000,'a picture of '+most+' bytes');
+ return notes.join(', ')+'; largest picture '+Math.round(most/1024)+' KB';
+});
 
 // Royal council decisions: actual mobile entry point, no unrelated news or state writes.
 check('royal council pending actions', async()=>{
