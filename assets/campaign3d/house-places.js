@@ -31,7 +31,7 @@ function hmPlaceSheet(i,part,level){let id='castle-campaign-place-'+S.p[i].name.
 // The land, the roads and the trees make room for what stands there: the plan's fixed plots are moved to the new ones.
 for(let row of Object.values(hmExpandedDistrictPlans.plans)){let q=HM_PLACES[row.name];if(!q)continue;let c=row.campus,k=c.peak,[ox,oy]=c.origin,box=([l,r,t,b],up=0)=>({l:ox+l*k,r:ox+r*k,t:oy+(t*.6-up)*k,b:oy+b*.6*k}),none={l:-9e4,r:-9e4+1,t:-9e4,b:-9e4+1},hull=b=>[[b.l,b.b],[b.l,b.t],[b.r,b.t],[b.r,b.b]];
  for(let r of Object.values(row.roles)){let a=q.parts[r.role],g=box(a),v=box(a,r.role==='magetower'?16:9);r.anchor=[(g.l+g.r)/2,(g.t+g.b)/2];r.parts=[{ground:g,visual:v},{ground:none,visual:none}];r.ground=g;r.visual=v;r.hallHull=hull(g);r.roadHull=hull(none);r.special=null;r.rot=false}
- c.parts=[...q.keep,q.parts.market].map(b=>({role:'shared',ground:none,visual:box(b)}));c.place=true}
+ c.parts=[...q.keep,q.parts.market].map(b=>({role:'shared',ground:none,visual:box(b)}));c.place=true;delete c.towerAnchor}
 {const older=civicCampusHall;civicCampusHall=function(p,i,art,role,level,plan,c,geometryOnly){let q=hmPlace(i),id=q&&hmPlaceSheet(i,role,level),sheet=id?hmStill.sheets[id]:null,f=sheet?.pics.still;if(!f)return older(p,i,art,role,level,plan,c,geometryOnly);
  let pic=geometryOnly?null:stillPic(id,'still',art.tint);if(!geometryOnly&&!pic)return null;let k=art.k*settlementMapScale(i),o=hmHouseSite(i),u=k/sheet.ppm,v={l:o.x-f[4]*u,r:o.x+(f[2]-f[4])*u,t:o.y-f[5]*u,b:o.y+(f[3]-f[5])*u};
  return {role,level,at:{x:0,y:0},pic,u:1,k,origin:o,center:[0,0],b:{l:0,r:0,t:0,b:0},height:0,depth:q.parts[role][3],motif:id,visual:v}}}
@@ -42,6 +42,7 @@ for(let row of Object.values(hmExpandedDistrictPlans.plans)){let q=HM_PLACES[row
  try{for(let n=3;n<7;n++)p.b[n]=0;older(g,p,i,detail,art)}finally{for(let n=3;n<7;n++)p.b[n]=kept[n]}
  all(q.front);halls.filter(r=>q.parts[r][3]>=4).forEach(r=>put(r,lv(r)));
  if(globalThis.hmCaptureCampusProof?.[i])globalThis.hmCaptureCampusProof[i].roles=halls.filter(r=>r!=='market');
+ if(globalThis.hmCaptureCivicProof)globalThis.hmCaptureCivicProof[i]=halls.filter(r=>r!=='market').map(role=>({role,side:hmDistrictPlanData(i).roles[role].side}));
  return true}}
 // A tap may land high on a tower: what counts is the picture, at the size it has at this zoom, not the ground it takes.
 {const older=civicCampusTapped,all=Object.entries(hmExpandedDistrictPlans.plans).filter(([,row])=>HM_PLACES[row.name]);civicCampusTapped=function(x,y){let kept=[];for(let [i,row] of all){let o=hmHouseSite(+i),k=hmHouseScale(+i),q=HM_PLACES[row.name].parts;for(let r of Object.values(row.roles)){let [l,e,t,b]=q[r.role];kept.push([r.parts[0],r.parts[0].visual]);r.parts[0].visual={l:o.x+l*k,r:o.x+e*k,t:o.y+(t*.6-44)*k,b:o.y+b*.6*k}}}try{return older(x,y)}finally{for(let [part,v] of kept)part.visual=v}}}

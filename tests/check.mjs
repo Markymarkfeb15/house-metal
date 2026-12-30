@@ -6721,7 +6721,7 @@ check('expanded civic estate and existing territorial tower',async()=>{
  }finally{await ctx.close()}
 });
 check('civic district all-site actual native visibility',async()=>{
- const {verifyCampusNativeVisibility}=await import('./campus-native-geometry.mjs'),{ctx,page,problems}=await openGame(undefined,{mobile:true,older:true});try{
+ const {verifyCampusNativeVisibility}=await import('./campus-native-geometry.mjs'),{ctx,page,problems}=await openGame(undefined,{mobile:true,older:true,before:olderPlots});try{
  await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();startupOverview=false});
  const r=await page.evaluate(verifyCampusNativeVisibility);if(process.env.CIVIC_VISIBILITY_OUT)fs.writeFileSync(process.env.CIVIC_VISIBILITY_OUT,JSON.stringify(r,null,2));
  expect(r.unchanged&&r.results.length===432,'not all 216 native halls drawn at both 600%/1000%');expect(!r.errors.length,JSON.stringify(r.errors).slice(0,3500));expect(!problems.length,problems.join(' | '));return '432 actual native hall alpha comparisons, minimum visible fraction '+Math.min(...r.results.map(q=>q.fraction)).toFixed(3);
