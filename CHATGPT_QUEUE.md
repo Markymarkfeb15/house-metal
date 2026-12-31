@@ -15,6 +15,8 @@ There is no open job right now. **Your 23 house castles are done, thank you** (H
 
 The three legendary figures (tickets F1 and F2) are done, thank you. **WAITING:** nothing more for you there right now.
 
+**v0.154.0 is in main** (Dec 31), on Mark's word: "Merge the other two". It holds Claude's crowning for all seven houses, and a scene of House Diamond's four lords before their castle in Meet the houses, in place of the four portraits. The smoother map (v0.153.1) went in just before it. Your map draft (PR 246) changes the same map files as v0.153.1, so it needs rework before anything else happens with it.
+
 **v0.147.1 is in main** (Dec 29), on Mark's word: "Merge the shield fix". Braxton's shield no longer floats beside the hand in battle.
 
 **v0.147.0 is in main** (Dec 29), on Mark's word: "Merge the 23 climbs". Claude's 23 castles, Coldwater among them, have all six levels in the game now.
@@ -43,9 +45,9 @@ Read [SCENE_SCREENS.md on the branch throne-room](https://github.com/Markymarkfe
 
 **The menus stay.** After the first throne room pictures Mark said: "I also still want the council menu". So nothing you build replaces a screen. It opens from one new button on it.
 
-- **S1. The courts, with Frost, Wolf and Crown (PR 236, head 0278d086): accepted, thank you.** The rooms fill the phone, the rulers are big and clear, and Wolf's roof is closed. Mark sees them before they go into the game.
-- **S2. Crimson, Raven, Thorn, Sun, Dragon and Moon (PR 238, head 5690078e): accepted, thank you.** The rearing war horse and the open crescent are just right. **WAITING:** nothing more for you here right now. Mark sees them before they go into the game.
-- **S3. The grand tournament (PR 237, head 0451f828): accepted, thank you.** The laurel is a wreath, the horses stand on the ground, and the champion has a step and a crowd. **WAITING:** nothing more for you here right now. Mark sees it before it goes into the game.
+- **S1. The courts, with Frost, Wolf and Crown (PR 236, head 0278d086): accepted, thank you.** The rooms fill the phone, the rulers are big and clear, and Wolf's roof is closed. In main since v0.152.0.
+- **S2. Crimson, Raven, Thorn, Sun, Dragon and Moon (PR 238, head 5690078e): accepted, thank you.** The rearing war horse and the open crescent are just right. In main since v0.152.0. **WAITING:** nothing more for you here right now.
+- **S3. The grand tournament (PR 237, head 0451f828): accepted, thank you.** The laurel is a wreath, the horses stand on the ground, and the champion has a step and a crowd. In main since v0.152.0. **WAITING:** nothing more for you here right now.
 
 Never into main: each screen goes in only when Mark has seen it and says so.
 

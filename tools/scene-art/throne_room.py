@@ -1,12 +1,12 @@
-# The throne room: python throne_room.py <house 0..14> <castle level 1..6> <out.png> [percent] [samples]
+# The throne room: python throne_room.py <house 0..15> <castle level 1..6> <out.png> [percent] [samples]
 # One camera and the same places at every level, so the taps and the lords fit all six. Level 1 is a log hut, level 6 the grand hall.
 from scene_kit import *
-from beasts import beasthead,guardian,rookbird,gauntlet
+from beasts import beasthead,guardian,rookbird,gauntlet,crochead,crocguard,gem
 CAM=((0,-17.5,6.4),(0,3,3.35),46);SIZE=(2200,1320)
 # each house's stone and wood (how it colors the kit's own), the light in its windows, and how strong the lamps are
-PALETTE={0:((1,1,1),(1,1,1),(.58,.74,1),1),10:((1.16,1.08,.90),(1.25,1.12,.86),(1,.95,.84),.85),11:((.22,.20,.22),(.52,.42,.40),(1,.42,.22),1.15),12:((.36,.33,.35),(.56,.50,.52),(1,.66,.40),1.1),13:((.60,.84,1.20),(.66,.78,.98),(.34,.66,1),1.12),14:((.98,.98,.62),(.92,.92,.62),(1,.88,.60),.9)}
+PALETTE={0:((1,1,1),(1,1,1),(.58,.74,1),1),10:((1.16,1.08,.90),(1.25,1.12,.86),(1,.95,.84),.85),11:((.22,.20,.22),(.52,.42,.40),(1,.42,.22),1.15),12:((.36,.33,.35),(.56,.50,.52),(1,.66,.40),1.1),13:((.60,.84,1.20),(.66,.78,.98),(.34,.66,1),1.12),14:((.98,.98,.62),(.92,.92,.62),(1,.88,.60),.9),15:((.74,.92,.80),(.52,.66,.50),(.66,1,.84),.54)}
 def main():
-    r=np.random.default_rng(11);W=13.2;YB=11.0;tint(HO,2.4)
+    r=np.random.default_rng(11);W=13.2;YB=11.0;tint(HO,3.4 if HO==15 else 2.4)
     def at(cx,cy,ang,fn,s=1):
         # build a piece at the origin, then turn and move it to its place
         b={k:len(v[0]) for k,v in K.M.items()};nf=len(FIRE);fn();co,si=math.cos(ang),math.sin(ang)
@@ -21,6 +21,7 @@ def main():
     T3=lambda c,k:None if c is None else tuple(a*b for a,b in zip(c,k));soft=tuple(.45+.55*v for v in st_);H.STYLE['trim']=T3(H.STYLE['trim'],soft);H.STYLE['floor']=T3(H.STYLE['floor'],soft);H.STYLE['stone']=T3(H.STYLE['stone'],st_)
     EXTRA['tile']=mat_tile(T3(TC[0],soft),T3(TC[1],soft),*TC[2:])
     for k_ in('timber','beam','plank','log','thatch'):PLAIN[k_]=T3(PLAIN[k_][:3],wd_)+(PLAIN[k_][3],)
+    if HO==15:EXTRA['gild']=mat_plain((.80,.87,.84),.18,1);EXTRA['bronze']=mat_plain((.52,.60,.56),.3,1);EXTRA['croc']=mat_plain((.020,.12,.058),.40,.45)
     EXTRA['blaze']=mat_plain((1,.13,.02),.5,0,1.1);EXTRA['pane']=mat_plain(win if HO else (.62,.75,1),.5,0,3.2)
     HT={1:5.0,2:6.0,3:7.6,4:9.2,5:10.4,6:11.2}[LV]       # where the roof starts
     metal='bronze' if LV<6 else 'gild'
@@ -273,12 +274,14 @@ def beast(h,LV,x,y,z,m):
     elif h==12:rookbird(x,y-.1,z-.02,.80*s,'iron')
     elif h==13:[crystal(x+q*.55*s,y,z-.05,(.55 if q else .9)*s) for q in(-1,0,1)]
     elif h==14:gauntlet(x,y,z+.1*s,.85*s,m)
+    elif h==15:crochead(x,y-.1,z-.30*s,1.75*s,'croc')
     else:ball(m,x,y,z+.4*s,.5*s)
 def statue(h,x,y,z,s,m):
     if h in(0,10):guardian('bear' if h==0 else 'lion',x,y,z,s*1.12,m)
     elif h==12:slab(rect(.7*s,.7*s,x,y),z,z+1.5*s,'stone');rookbird(x,y,z+1.42*s,.80*s,'iron')
     elif h==13:slab(rect(.7*s,.7*s,x,y),z,z+.7*s,'stone');[crystal(x+a,y+b,z+.7*s,q*s) for a,b,q in((0,0,1.5),(-.35,.1,.8),(.35,-.05,.95))]
     elif h==14:slab(rect(.8*s,.8*s,x,y),z,z+.9*s,'stone');gauntlet(x,y,z+1.1*s,1.25*s,m)
+    elif h==15:crocguard(x,y,z,s*1.22,'croc')
     elif h==11:slab(rect(.7*s,.7*s,x,y),z,z+.9*s,'stone');spike(x,y,z+.9*s,3.4*s,.42*s,'iron');disc('blaze',x,y-.55*s,z+2.4*s,.42*s,rays=12,rm=m)
 def adorn(h,LV,W,YB):
     # what only this house would keep in its hall, more of it the higher the castle
@@ -317,6 +320,24 @@ def adorn(h,LV,W,YB):
         for x,y in((-3.4,6.0),(3.4,6.0)) if LV<4 else ((-6.2,3.0),(6.2,3.0),(-6.2,8.6),(6.2,8.6)):
             lathe('stone' if LV>2 else 'log',x,y,[(.42*big,0),(.36*big,.12),(.26*big,.2),(.24*big,1.15*big),(.34*big,1.25*big)],8);gauntlet(x,y,1.45*big,.62*big,'bronze' if LV<6 else 'gild',.03)
             for k in range(40):a=k*.62;ball('iron',x+.29*big*math.cos(a),y+.29*big*math.sin(a),.24*big+k*.020*big,.045*big,.045*big,.028*big,6)
+    elif h==15:
+        # the marsh comes indoors: green pools beside the carpet, with reeds, lily pads and diamonds that glow under the water
+        EXTRA['pool']=mat_plain((.02,.20,.13),.04,.25,.16);EXTRA['lily']=mat_plain((.05,.22,.06),.5);EXTRA['reed']=mat_plain((.13,.24,.06),.8);EXTRA['cat']=mat_plain((.16,.08,.03),.9);EXTRA['petal']=mat_plain((.92,.98,.94),.5)
+        for q in(-1,1):
+            x0=q*(2.0+.12*LV);w=(.7,.8,.95,1.05,1.15,1.25)[LV-1];x=x0+q*w/2;y0,y1=(-12.5,.2) if LV>2 else (-6.6,-1.6)
+            box('pool',(x,(y0+y1)/2,.03),(w,y1-y0,.02))
+            for a,b,c,d in((x-w/2,(y0+y1)/2,.14,y1-y0+.14),(x+w/2,(y0+y1)/2,.14,y1-y0+.14),(x,y0,w+.14,.14),(x,y1,w+.14,.14)):
+                if LV>2:box('trim',(a,b,0),(c,d,.13));LV>4 and box('gild' if LV==6 else 'bronze',(a,b,.13),(c*.5 if c<.2 else c,d*.5 if d<.2 else d,.025))
+                else:
+                    for k in range(int(max(c,d)/.3)):t=(k+.5)/int(max(c,d)/.3)-.5;ball('rubble',a+(t*c if c>d else r.uniform(-.05,.05)),b+(t*d if d>c else r.uniform(-.05,.05)),.06,r.uniform(.12,.2),r.uniform(.12,.2),.12,n=6)
+            for k in range(5+2*LV):
+                a,b,c=x+r.uniform(-.36,.36)*w,r.uniform(y0+.3,y1-.3),r.uniform(.11,.2);lathe('lily',a,b,[(c,.055),(c*.98,.065),(.001,.066)],9)
+                if k%3==0:[ball('petal',a+.05*math.cos(t),b+.05*math.sin(t),.11,.035,.035,.06,n=5) for t in np.linspace(0,5.2,5)]
+            for k in range((0,1,2,3,4,5)[LV-1]):gem(x+r.uniform(-.2,.2)*w,y0+(k+.6)*(y1-y0)/max(1,LV-1),.24+.03*LV,.17+.03*LV);light('POINT',(x,y0+(k+.6)*(y1-y0)/max(1,LV-1)-.5,.5),18*big,(.45,1,.72),.2)
+            for y in((y1-.25,y0+4.4) if LV>2 else (y1-.2,)):
+                for k in range(int(7+3*LV)):
+                    a,b,z=x+r.uniform(-.42,.42)*w,y+r.uniform(-.22,.22),r.uniform(.7,1.3)*(.75+.35*big);t=r.uniform(-.16,.16);lathe('reed',a,b,[(.018,.04),(.014,z*.7)],4);add('reed',[(a-.02,b,.05),(a+.02,b,.05),(a+t+.3*(k%2-.5),b,z*.9)],[(0,1,2)])
+                    if k%2:lathe('cat',a,b,[(.012,z*.68),(.045,z*.72),(.045,z*.90),(.012,z*.94)],6)
 def lights(LV,k=1):
     light('SPOT',(0,-1.5,9.5 if LV>3 else 7),(500,650,900,1500,2000,2500)[LV-1]*k,(1,.88,.70),.3,(0,8.2,1.8),34);light('AREA',(0,-13,7.5),(300,280,230,190,190,200)[LV-1]*k,(1,.80,.62),7,(0,3,1.5))
     for s in(-1,1):light('AREA',(s*8.5,-9.5,6.5),(230,220,190,170,170,180)[LV-1]*k,(1,.80,.60),4,(s*8.6,3,1.2))

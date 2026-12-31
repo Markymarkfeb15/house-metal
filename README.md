@@ -9,6 +9,12 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
+### The crowning (v0.154.0)
+
+When your claim to the crown is won, the game shows it before the window that has always told it. Your leader kneels before the realm, then stands crowned under a great window of colored glass, between the two giant beasts of the house. There is a scene for each of the seven houses you can play. A tap goes straight to the crown, and "Watch the crowning again" sits in the window under it. A leader who is captured or healing can't be crowned in the hall, so the window tells it alone. Code: `assets/scenes/crowning.js`; the pictures are drawn by `tools/scene-art/crowning.py`.
+
+House Diamond's page in Meet the houses now shows Chase, Martha, Charlie and Ava in front of Diamondhold, like the other six houses.
+
 ### Moving the map (v0.153.1)
 
 Swiping on across the map paints only the strip that comes into view and joins it to the finished picture; before, every step past the edge painted the whole picture again. The strip is begun before the finger gets there, rivers, trees and mountains outside it are left out, and nothing is redrawn between one swipe and the next. Lords hold their pose until the map lies still. The map looks as it did: `speed: swiping on paints only the new strip` in `tests/check.mjs` compares the joined picture with a full repaint. How it works is in `assets/campaign3d/map-painter.js` (`hmPaperAhead`, `hmPaperShift`, `hmPaperMerge`).
