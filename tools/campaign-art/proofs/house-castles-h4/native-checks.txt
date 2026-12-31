@@ -1,0 +1,5 @@
+PASS  memory: zooming in and out keeps to its budget  · MB after each round 97, 152, 208, 224, 231, 221, 246 (page 177, painter 68), page peak 231  (79.2s)
+PASS  house castles: every one an original  · 37 castles, 444 pictures, no two alike, 23.1 MB in all, at most 3.2 MB opened for one  (0.2s)
+PASS  house castles: on the map  · 37 castles at six levels, summer and winter, each owner's color, three zooms; taps, names, streets and lords fit them  (42.9s)
+
+All checks passed in 123s

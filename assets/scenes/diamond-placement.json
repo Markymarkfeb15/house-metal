@@ -1,0 +1,63 @@
+{
+  "camera": [
+    [
+      0,
+      -7.8,
+      2.95
+    ],
+    [
+      0,
+      3.6,
+      3.4
+    ],
+    43
+  ],
+  "shiftY": -0.235,
+  "size": [
+    1080,
+    1900
+  ],
+  "seat": [
+    0,
+    4.1,
+    0.66
+  ],
+  "world": {
+    "seated": [
+      0,
+      3.7,
+      0.32,
+      0,
+      1.16
+    ],
+    "left": [
+      -1.57,
+      3.15,
+      0,
+      15,
+      0.98
+    ],
+    "right": [
+      1.57,
+      3.15,
+      0,
+      -15,
+      0.98
+    ]
+  },
+  "projectedFeet": {
+    "seated": {
+      "x": 0.5,
+      "y": 0.608495
+    },
+    "left": {
+      "x": 0.176131,
+      "y": 0.661283
+    },
+    "right": {
+      "x": 0.823869,
+      "y": 0.661283
+    }
+  },
+  "actorCrops": "Not supplied. Derive x,y,w,h,right for actual posed Diamond GLBs using common.draw_lords."
+}
