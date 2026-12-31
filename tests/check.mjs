@@ -280,7 +280,9 @@ check('speed: the map keeps its finished picture', async () => {
 // A cold direct overview must paint its expensive terrain just once. The early picture comes
 // from the ordinary painter immediately before its woods, then the same canvas is completed.
 check('speed: cold overview paints its ground once', async () => {
-  const { ctx, page, problems } = await openGame(undefined, { classic:false, mobile:{width:393,height:852}, sharp:3, before:async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic:false, mobile:{width:393,height:852}, sharp:3, before:async page => {
+    // This check specifically proves the native cold painter, not the pre-baked fast path.
+    await page.addInitScript(()=>{globalThis.hmNoStartupOverview=true});
     painterFirst = `(()=>{let post=globalThis.postMessage,mark={ground:0,progressive:0,early:0,normal:0,final:0,first:null};
       globalThis.hmColdOverviewTest=mark;
       globalThis.postMessage=function(m,...a){if(m.ready){let real=paintLandUnder;paintLandUnder=(...x)=>{mark.ground++;return real(...x)}}if(m.picture&&!m.more)mark.final++;return post.call(globalThis,m,...a)};
@@ -300,6 +302,33 @@ check('speed: cold overview paints its ground once', async () => {
     expect(after.save===visible.save&&after.scene&&after.native&&!problems.length,'cold map settlement, state or browser errors: '+problems.join('; '));
     return 'one ground pass, no old early or normal pass, final native pixels identical; complete building scene and unchanged save';
   }finally{painterFirst='';await ctx.close()}
+});
+
+// The shipped starter shows the exact completed native terrain, not a
+// placeholder. Its absence or any mismatched state must leave the normal
+// worker usable. An exact v0.153 cache can be carried across this release.
+check('speed: exact bundled opening overview and previous cache',async()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),version=html.match(/<meta name="house-metal-version" content="([^"]+)"/)?.[1],sandbox={};
+ const manifestSource=fs.readFileSync(path.join(root,'assets/campaign3d/startup-overviews.js')),manifestDigest=createHash('sha256').update(manifestSource).digest();expect(html.includes('startup-overviews.js?sha256='+manifestDigest.toString('hex')+'" integrity="sha256-'+manifestDigest.toString('base64')+'"'),'starter manifest integrity pin differs');vm.runInNewContext(manifestSource.toString('utf8'),sandbox);
+ const manifest=sandbox.hmStartOverviews;
+ if(manifest.version!==version)return 'starter belongs to another release; native cold worker check remains active';
+ expect(Object.keys(manifest.houses).length===7,'starter does not cover seven playable houses');
+ for(let row of Object.values(manifest.houses)){let bytes=fs.readFileSync(path.join(root,'assets/campaign3d/startup-overviews',row.file));expect(bytes.length===row.bytes&&bytes.length<=4*1024*1024&&createHash('sha256').update(bytes).digest('hex')===row.sha,'starter file integrity or budget');}
+ const {ctx,page,problems}=await openGame(undefined,{classic:false,mobile:{width:393,height:852},sharp:3});
+ try{
+  await page.waitForFunction(()=>hmPaperStats.bundled&&hmPaperScene?.q===hmPaperRegion&&hmPaperScene?.art===hmPaperArtCount()&&!hmPaperJob,null,{timeout:120000});
+  const r=await page.evaluate(async()=>{let key=hmPaperLandKey(),geo=hmPaperWholeSpec(1).geo,row=hmStartOverviews.houses[S.playerHouse||0],bmp=hmPaperWhole.get(geo).bmp,cv=new OffscreenCanvas(bmp.width,bmp.height),g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);let hash=await hmPaperDigest(g.getImageData(0,0,cv.width,cv.height).data);cv.width=cv.height=1;return {hash,expected:row.pixelHash,width:bmp.width,height:bmp.height,match:hmPaperStats.mark===hmStartOverviews.mark,state:JSON.stringify(hmPaperState()),key,version:hmStartOverviews.version}});
+  expect(r.hash===r.expected&&r.match&&r.width===1580&&r.height===2000,'bundled map differs from generated native artwork '+JSON.stringify(r));
+  // Seed an equivalent previous-release *art cache* (not a saved campaign) and reopen.
+  await page.waitForFunction(()=>localStorage.getItem('hm-map-paper')===hmPaperNote(hmPaperStoreKey(hmPaperLandKey())),null,{timeout:10000});
+  await page.evaluate(async()=>{let key=hmPaperLandKey(),geo=hmPaperWholeSpec(1).geo,row=hmStartOverviews.houses[S.playerHouse||0],blob=await fetch(new URL('startup-overviews/'+row.file,hmPaperPage)).then(r=>r.blob()),old=['0.153.0',-457407151,geo,key].join('~');await hmPaperKeepBlob(key,old,blob)});
+  await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>hmPaperStats.recalled&&hmPaperStats.cacheMigrated&&hmPaperScene?.q===hmPaperRegion&&hmPaperScene?.art===hmPaperArtCount()&&!hmPaperJob,null,{timeout:120000});
+  expect(await page.evaluate(({state,key})=>JSON.stringify(hmPaperState())===state&&hmPaperWhole.get(hmPaperWholeSpec(1).geo)?.key===key,r),'migrated art changed campaign or selected wrong land');
+  expect(!problems.length,problems.join(' | '));
+ }finally{await ctx.close()}
+ const missing=await openGame(undefined,{classic:false,mobile:{width:393,height:852},sharp:3,before:async page=>{await page.route('**/startup-overviews/*.webp',r=>r.abort())}});
+ try{expect(await missing.page.evaluate(()=>hmPaperSettle(90000)),'worker did not recover when starter unavailable');let r=await missing.page.evaluate(()=>({bundled:!!hmPaperStats.bundled,land:hmPaperStats.land,match:hmPaperWhole.get(hmPaperWholeSpec(1).geo)?.key===hmPaperLandKey()}));expect(!r.bundled&&r.land>0&&r.match,'missing starter did not use normal full terrain '+JSON.stringify(r));expect(!missing.problems.length,missing.problems.join(' | '))}finally{await missing.ctx.close()}
+ return 'lossless starter for all seven house keys, exact decoded image and previous-cache reuse, absent-file native fallback';
 });
 
 // A normal finger drag must stay on the already rendered detailed map, even at 3x iPhone sharpness.
@@ -382,21 +411,31 @@ if(g.document){const make=Document.prototype.createElement;Document.prototype.cr
 if(g.OffscreenCanvas){const O=g.OffscreenCanvas,take=O.prototype.transferToImageBitmap;g.OffscreenCanvas=class extends O{constructor(...a){super(...a);add(this)}};O.prototype.transferToImageBitmap=function(){return add(take.call(this))}}
 const map=g.createImageBitmap;if(map)g.createImageBitmap=async(...a)=>add(await map(...a));
 g.pictureBytes=(sweep=true)=>{if(sweep)g.gc?.();let n=0;for(let i=list.length;i--;){const o=list[i].deref();if(!o){list.splice(i,1);continue}n+=(o.naturalWidth||o.width||0)*(o.naturalHeight||o.height||0)*4}return n}})();`;
-check('memory: zooming in and out keeps to its budget', async () => {
+async function checkMapZoomMemory(useStarter) {
   const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 }, sharp: 3, before: async page => {
     await page.addInitScript(PICTURE_COUNT);
+    if (!useStarter) await page.addInitScript(() => { globalThis.hmNoStartupOverview = true });
     painterFirst = PICTURE_COUNT;
   } });
   try {
     await page.evaluate(async () => { await hm.newCampaign(0); closePanel(); await hmPaperSettle(60000) });
-    const MB = 1048576, count = async () => { let own = await page.evaluate(() => { let received = [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0); return pictureBytes() + received }), painter = 0; for (const w of page.workers()) painter += await w.evaluate(() => globalThis.pictureBytes?.() || 0); return { page: Math.round(own / MB), painter: Math.round(painter / MB), all: Math.round((own + painter) / MB) } };
+    const MB = 1048576, count = async () => {
+      const state = await page.evaluate(() => { let received = [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0); return { own: pictureBytes() + received, bundled: !!hmPaperStats.bundled, land: hmPaperStats.land, rightKey: hmPaperWhole.get(hmPaperWholeSpec(1).geo)?.key === hmPaperLandKey(), workerReady: hmPaperReady } });
+      const workers = await Promise.all(page.workers().filter(w => new URL(w.url()).pathname.endsWith('/map-painter-worker.js')).map(w => w.evaluate(() => typeof globalThis.pictureBytes === 'function' ? globalThis.pictureBytes() : null)));
+      const painter = workers.reduce((n, bytes) => n + (bytes || 0), 0);
+      return { page: Math.round(state.own / MB), painter: Math.round(painter / MB), all: Math.round((state.own + painter) / MB), counted: workers.length > 0 && workers.every(n => n !== null), emptyStarter: useStarter && state.bundled && state.land === 0 && state.rightKey && state.workerReady };
+    };
     const rounds = [await count()]; let peak = 0;
     for (let r = 1; r <= 6; r++) {
       peak = Math.max(peak, await page.evaluate(async r => { let top = 0; for (const z of [1.6, 2.5, 3.6, 5, 7.5, 11, 14, 9, 5.5, 3, 1.8, 1]) { const at = drySettlementSite((r * 37) % S.p.length); setZoom(z); scrollMapTo(at.x, at.y); await hm.wait(260); top = Math.max(top, pictureBytes()) } return top }, r) / MB);
       await page.evaluate(async () => { await hmPaperSettle(60000) }); rounds.push(await count());
     }
     const all = rounds.map(r => r.all), said = 'MB after each round ' + all.join(', ') + ' (page ' + rounds.at(-1).page + ', painter ' + rounds.at(-1).painter + '), page peak ' + Math.round(peak);
-    expect(rounds.every(r => r.painter > 0), 'the painter was not counted'); expect(Math.max(...all) <= 380, 'the map keeps too many pictures: ' + said); expect(peak <= 330, 'zooming piles up pictures: ' + said); expect(all[5] + all[6] <= (all[2] + all[3]) * 1.3, 'memory climbs with every round: ' + said);
+    // A lossless bundled overview can settle before the instrumented worker
+    // has allocated its first picture. A zero here is a real measurement,
+    // not permission to skip the painter or any of the memory budgets.
+    expect(rounds.every(r => r.counted) && rounds.every((r, i) => r.painter > 0 || i === 0 && r.emptyStarter), 'the painter was not counted: ' + JSON.stringify(rounds));
+    expect(Math.max(...all) <= 380, 'the map keeps too many pictures: ' + said); expect(peak <= 330, 'zooming piles up pictures: ' + said); expect(all[5] + all[6] <= (all[2] + all[3]) * 1.3, 'memory climbs with every round: ' + said);
     const rest = await page.evaluate(async () => {
       const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.wait(HM_MEMORY.sheetRest + 5200);
       q([...stillSheets.values()].every(s => s.asleep || !s.ready || hmSheetBytes(s) < 9e6), 'a big sheet stays open on a quiet map: ' + [...stillSheets].filter(([, s]) => s.im).map(([id]) => id));
@@ -404,6 +443,11 @@ check('memory: zooming in and out keeps to its budget', async () => {
     });
     expect(!rest.length, rest.join('; ')); expect(!problems.length, problems.join('; ')); return said;
   } finally { painterFirst = ''; await ctx.close() }
+}
+check('memory: zooming in and out keeps to its budget', async () => {
+  const worker = await checkMapZoomMemory(false);
+  const starter = await checkMapZoomMemory(true);
+  return 'native worker: ' + worker + ' | bundled startup: ' + starter;
 });
 
 // Picture files close when nothing is cut from them. A castle that changes meanwhile must wait for its picture: no older drawing, no gap and no blurred stand-in for a moment.
@@ -8819,6 +8863,26 @@ check('signal fire alarm screens', async () => {
     expect(!old.problems.length,old.problems.join(' | '));
   }finally{await old.ctx.close()}
   return 'newest, count, dismiss/reopen/new-season raid, 430/390 real tap and hold, no overlap, lit/quiet card, season report, urgent and once-only lesson, old save and direct resume';
+});
+
+// The bounded farm-road query has the exact same answer as the original path
+// loop, and the stride-based mountain distance transform preserves every cell.
+check('speed: exact bounded road queries and mountain distances',async()=>{
+ const {ctx,page,problems}=await openGame(undefined,{older:true,classic:false});
+ try{
+  let r=await page.evaluate(()=>{
+   startupOverview=false;let checked=0,bad=[],queries=0;
+   for(let i=0;i<S.p.length;i++){let b=provinceBounds[i],paths=[farmSiteCache(i).roads,artRoadPaths(i)];for(let n=0;n<24;n++){let x=b.x0+jx(i*31+n,8901)*(b.x1-b.x0),y=b.y0+jx(i*31+n,8902)*(b.y1-b.y0);for(let list of paths)for(let cap of [.5,HM_FARM.room+.5,16,Infinity]){
+    let reference=cap;for(let pts of list)reference=hmRoadMinPath(x,y,pts,false,reference);let actual=hmRoadMinPaths(x,y,list,cap);queries++;if(actual!==reference)bad.push([i,n,cap,actual,reference])
+   }}}
+   // Original separable squared distance transform, kept as the reference.
+   function original(f,W,H){let m=Math.max(W,H),v=new Int32Array(m),e=new Float64Array(m+1),line=new Float64Array(m),one=(get,put,n)=>{let k=-1;for(let q=0;q<n;q++){line[q]=get(q);if(line[q]>=1e8)continue;let s=-1e20;while(k>=0){let p=v[k];s=(line[q]+q*q-line[p]-p*p)/(2*q-2*p);if(s<=e[k])k--;else break}if(k<0)s=-1e20;v[++k]=q;e[k]=s;e[k+1]=1e20}if(k<0)return;for(let q=0,j=0;q<n;q++){while(e[j+1]<q)j++;let p=v[j];put(q,(q-p)*(q-p)+line[p])}};
+    for(let x=0;x<W;x++)one(y=>f[y*W+x],(y,d)=>{f[y*W+x]=d},H);for(let y=0;y<H;y++){let o=y*W;one(x=>f[o+x],(x,d)=>{f[o+x]=d},W)}}
+   for(let [W,H] of [[1,19],[19,1],[31,29],[80,57],[233,149]])for(let n=0;n<4;n++){let old=new Float32Array(W*H);for(let i=0;i<old.length;i++)old[i]=jx(i,n+9321)<.08?jx(i,n+9421)*100:1e9;let next=old.slice();original(old,W,H);hmLandDistance(next,W,H);for(let i=0;i<old.length;i++){checked++;if(old[i]!==next[i])bad.push([W,H,n,i,old[i],next[i]])}}
+   return {queries,checked,bad:bad.slice(0,20)}
+  });
+  expect(!r.bad.length,'distance result changed: '+JSON.stringify(r.bad));expect(!problems.length,problems.join(' | '));return r.queries+' exact road distance queries and '+r.checked+' identical terrain distance cells';
+ }finally{await ctx.close()}
 });
 
 check('speed: road and scenery geometry',async()=>{

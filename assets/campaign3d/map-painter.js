@@ -20,7 +20,7 @@ let hmPaperGame=null,hmPaperRenewed=0;
 function hmPaperStart(){if(!hmPaperOn()||hmPaperWorker)return;try{hmPaperGame=hmPaperGame||document.currentScript;let all=[...document.querySelectorAll('script')],game=hmPaperGame?.textContent||'',cut=game.indexOf('\ninstallHousePickers();');if(cut<0)throw Error('no start-up line');
  let v=new URL(hmPaperPage).search;hmPaperWorker=new Worker(new URL('map-painter-worker.js'+v,hmPaperPage));
  hmPaperWorker.onerror=e=>{e.preventDefault?.();hmPaperStop(e.message||'worker error')};hmPaperWorker.onmessage=e=>hmPaperArrived(e.data);
- hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!/startup-land-cache|flat-sprite-cache|map-painter|renderer|campaign-ui|battle-screen|battle-leaders|lord-powers|second-weapons|assets\/scenes\//.test(s.src)).map(s=>s.src),game:game.slice(0,cut)});
+ hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!/startup-land-cache|startup-overviews|flat-sprite-cache|map-painter|renderer|campaign-ui|battle-screen|battle-leaders|lord-powers|second-weapons|assets\/scenes\//.test(s.src)).map(s=>s.src),game:game.slice(0,cut)});
  let mark=game.length;for(let i=0;i<game.length;i+=61)mark=(mark*31+game.charCodeAt(i))|0;hmPaperStats.mark=mark}catch(e){hmPaperStop(String(e))}}
 // The worker lost pictures it keeps (a phone short of memory): a new one takes over and is asked again. What is on the screen stays until then.
 function hmPaperRenew(){if(hmPaperDead)return;if(++hmPaperRenewed>5){hmPaperStop('pictures lost too often');return}let job=hmPaperBusy;try{hmPaperWorker?.terminate()}catch(e){}hmPaperWorker=hmPaperBusy=null;hmPaperReady=false;if(!hmPaperWant)hmPaperWant=job;hmPaperStart();hmPaperSend()}
@@ -67,7 +67,7 @@ function hmPaperArrived(m){if(hmPaperDead){m.picture?.close?.();return}if(m.fail
  if(m.lost||job.kind==='whole'&&!hmSeaSound(m.picture)){m.picture?.close?.();hmPaperRenew();return}
  hmPaperStats.land++;hmPaperStats.last=Math.round(performance.now()-job.t);
  if(!m.more)hmPaperBusy=null;
- if(job.kind==='whole'){hmPaperKeep(job.spec.geo,job.key,m.picture);if(!m.more&&job.spec.geo===hmPaperWholeSpec(1).geo)hmPaperSave(job.key,m.picture)}else{hmPaperView?.bmp.close?.();hmPaperView={key:job.key,zoom:job.zoom,q:job.q,bmp:m.picture}}
+ if(job.kind==='whole'){if(m.more&&hmPaperBundleKey===job.key&&hmPaperWhole.get(job.spec.geo)?.key===job.key){m.picture.close?.();return}if(!m.more&&hmPaperBundleLoad?.key===job.key)hmPaperBundleLoad.controller.abort();hmPaperKeep(job.spec.geo,job.key,m.picture);if(!m.more&&job.spec.geo===hmPaperWholeSpec(1).geo)hmPaperSave(job.key,m.picture)}else{hmPaperView?.bmp.close?.();hmPaperView={key:job.key,zoom:job.zoom,q:job.q,bmp:m.picture}}
  hmPaperBack='';hmPaperSend();if(!S.tactical&&!hmPaperFrame)hmPaperFrame=requestAnimationFrame(()=>{hmPaperFrame=0;if(!S.tactical&&(!gesture||gesture.kind!=='pinch'))draw()})}
 let hmPaperFrame=0;
 // A browser that hands back an empty picture gets the older drawing.
@@ -142,7 +142,47 @@ function hmPaperStoreKey(key){return [document.querySelector('meta[name="house-m
 function hmPaperSave(key,bmp){if(typeof indexedDB==='undefined'||hmPaperStats.saved===key)return;hmPaperStats.saved=key;let id=hmPaperStoreKey(key),note=hmPaperNote(id);
  createImageBitmap(bmp).then(copy=>hmPaperWorker?.postMessage({keep:{store:HM_PAPER.store,id,picture:copy,note}},[copy])).catch(()=>{})}
 // A short note beside it says at once whether there is a picture worth waiting for.
-async function hmPaperRecall(){try{let key=hmPaperLandKey(),id=hmPaperStoreKey(key);if(localStorage.getItem('hm-map-paper')!==hmPaperNote(id))return false;hmPaperHold=true;let db=await hmPaperStore(),row=await new Promise(ok=>{let q=db.transaction('art','readonly').objectStore('art').get('overview');q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)});db.close();if(!row||row.id!==id||!row.blob)return false;let bmp=await createImageBitmap(row.blob),geo=hmPaperWholeSpec(1).geo;if(!hmSeaSound(bmp))return false;if(hmPaperDead||hmPaperWhole.get(geo)?.key===key)return false;hmPaperKeep(geo,key,bmp);hmPaperStats.recalled=Math.round(performance.now());hmPaperStats.saved=key;if(hmPaperWant?.want===geo+'|'+key)hmPaperWant=null;if(!S.tactical)queueMapDraw();return true}catch(e){return false}finally{hmPaperHold=false;hmPaperSend()}}
+// A new campaign can show the real, losslessly baked native overview while
+// its ordinary painter is booting. Dynamic saves always use the worker/cached
+// picture. The map-state signature includes every input sent to the worker.
+let hmPaperBundleKey='',hmPaperBundleLoad=null;
+function hmPaperStarterEntry(){let m=globalThis.hmStartOverviews,v=document.querySelector('meta[name="house-metal-version"]')?.content;return !globalThis.hmNoStartupOverview&&m?.version===v&&m.mark===hmPaperStats.mark&&S.turn===0&&mapZoom===1&&!S.tactical&&HM_LAND.style==='a'&&HM_GREAT.on&&typeof globalThis.crypto?.subtle?.digest==='function'?m.houses[S.playerHouse||0]:null}
+function hmPaperStarterSignature(key){return JSON.stringify([key,hmPaperState(),atmosphereMode,HM_LAND.style,HM_GREAT.on,hmPaperWholeSpec(1).scale])}
+async function hmPaperDigest(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')}
+// The starter is already lossless WebP. Keep its exact bytes for the next visit,
+// instead of encoding a second picture or keeping another decoded bitmap.
+async function hmPaperKeepBlob(key,id,blob){try{let db=await hmPaperStore();if(hmPaperLandKey()!==key){db.close();return}let tx=db.transaction('art','readwrite');tx.objectStore('art').put({id,blob},'overview');await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onerror=tx.onabort=no});db.close();if(hmPaperLandKey()===key)localStorage.setItem('hm-map-paper',hmPaperNote(id))}catch(e){}}
+async function hmPaperTryStarter(entry,key,id,geo){
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);hmPaperBundleLoad={key,controller};hmPaperStats.bundleStatus='loading';
+ // Release the normal worker quickly on slow connections; a starter that
+ // arrives before it finishes is still useful and never replaces final art.
+ let release=0,releaseFrame=requestAnimationFrame(()=>{releaseFrame=0;release=setTimeout(()=>{hmPaperHold=false;hmPaperSend()},900)}),bmp=null;
+ try{let getting=fetch(new URL('startup-overviews/'+entry.file,hmPaperPage),{signal:controller.signal,cache:'force-cache'}).then(r=>r.ok?r.blob():null).catch(()=>null);
+  if(await hmPaperDigest(new TextEncoder().encode(hmPaperStarterSignature(key)))!==entry.key){hmPaperStats.bundleStatus='state mismatch';return false}
+  let blob=await getting;if(!blob){hmPaperStats.bundleStatus='unavailable';return false}if(blob.size!==entry.bytes||await hmPaperDigest(await blob.arrayBuffer())!==entry.sha){hmPaperStats.bundleStatus='integrity mismatch';return false}if(hmPaperLandKey()!==key||hmPaperDead){hmPaperStats.bundleStatus='map changed';return false}
+  let have=hmPaperWhole.get(geo);if(have?.key===key&&!hmPaperBusy){hmPaperStats.bundleStatus='worker finished first';return false}
+  bmp=await createImageBitmap(blob);if(bmp.width!==entry.w||bmp.height!==entry.h||!hmSeaSound(bmp)||hmPaperLandKey()!==key||hmPaperDead){hmPaperStats.bundleStatus='image unavailable';return false}
+  have=hmPaperWhole.get(geo);if(have?.key===key&&!hmPaperBusy){hmPaperStats.bundleStatus='worker finished first';return false}
+  hmPaperKeep(geo,key,bmp);bmp=null;hmPaperBundleKey=key;hmPaperStats.bundled=Math.round(performance.now());hmPaperStats.bundleStatus='ready';hmPaperStats.saved=key;hmPaperBack='';
+  if(hmPaperWant?.want===geo+'|'+key)hmPaperWant=null;
+  hmPaperKeepBlob(key,id,blob);if(!S.tactical)queueMapDraw();return true
+ }catch(e){hmPaperStats.bundleStatus='fallback';return false}finally{clearTimeout(timeout);clearTimeout(release);if(releaseFrame)cancelAnimationFrame(releaseFrame);if(hmPaperBundleLoad?.controller===controller)hmPaperBundleLoad=null;controller.abort();bmp?.close?.()}
+}
+async function hmPaperRecall(){
+ let key=hmPaperLandKey(),id=hmPaperStoreKey(key),geo=hmPaperWholeSpec(1).geo,entry=hmPaperStarterEntry(),cacheId=null;
+ try{let note=localStorage.getItem('hm-map-paper');if(note===hmPaperNote(id))cacheId=id;
+  // v0.154 changes only rendering work, not the terrain pixels. Reuse an
+  // exact v0.153 cache for this same land key; never accept other versions.
+  if(!cacheId&&document.querySelector('meta[name="house-metal-version"]')?.content==='0.154.0'){let old=['0.153.0',-457407151,geo,key].join('~');if(note===hmPaperNote(old))cacheId=old}
+ }catch(e){}
+ if(!cacheId&&!entry)return false;hmPaperHold=true;
+ try{
+  if(cacheId){let bmp=null;try{let db=await hmPaperStore(),row=await new Promise(ok=>{let q=db.transaction('art','readonly').objectStore('art').get('overview');q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)});db.close();
+    if(row?.id===cacheId&&row.blob){bmp=await createImageBitmap(row.blob);if(hmSeaSound(bmp)&&!hmPaperDead&&hmPaperLandKey()===key&&hmPaperWhole.get(geo)?.key!==key){hmPaperKeep(geo,key,bmp);bmp=null;hmPaperStats.recalled=Math.round(performance.now());hmPaperStats.saved=key;if(cacheId!==id){hmPaperStats.cacheMigrated=true;hmPaperKeepBlob(key,id,row.blob)}if(hmPaperWant?.want===geo+'|'+key)hmPaperWant=null;if(!S.tactical)queueMapDraw();return true}}
+   }catch(e){}finally{bmp?.close?.()}}
+  return entry?await hmPaperTryStarter(entry,key,id,geo):false
+ }finally{hmPaperHold=false;hmPaperSend()}
+}
 function hmPaperNote(id){let n=id.length;for(let i=0;i<id.length;i++)n=(n*31+id.charCodeAt(i))|0;return String(n)}
 
 // The campaign's layers, for both ways of drawing. Under the highlights:

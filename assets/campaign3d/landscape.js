@@ -40,14 +40,14 @@ function hmLandFieldMake(){
  hmLandDistance(room,W,H);for(let k=0;k<n;k++)room[k]=Math.sqrt(room[k])*s;
  hmLandDistance(far,W,H);
  // Valley floors are wide in some places and narrow in others.
- for(let k=0;k<n;k++){if(!far[k])continue;let x=k%W*s,y=(k/W|0)*s,wide=massifSmooth(hmLandNoise(x/34+3,y/34)*1.9-.72)*(1-Math.min(1,hmGreat(x,y)*3));far[k]=Math.max(0,Math.sqrt(far[k])*s-.8-wide*5.5-hmLandNoise(x/7,y/7)*2.2)}
- // The cells that carry rock, and how fast each is raised.
- let at=new Int32Array(n).fill(-1),cells=[];for(let k=0;k<n;k++)if(far[k]>.01){at[k]=cells.length;cells.push(k)}
+ let at=new Int32Array(n).fill(-1),cells=[],great=[];
+ for(let k=0;k<n;k++){if(!far[k])continue;let x=k%W*s,y=(k/W|0)*s,g=hmGreat(x,y),wide=massifSmooth(hmLandNoise(x/34+3,y/34)*1.9-.72)*(1-Math.min(1,g*3));far[k]=Math.max(0,Math.sqrt(far[k])*s-.8-wide*5.5-hmLandNoise(x/7,y/7)*2.2);if(far[k]>.01){at[k]=cells.length;cells.push(k);great.push(g)}}
+ // The cells that carry rock and their fixed mountain contribution.
  let m=cells.length,z=new Float32Array(m),up=new Float32Array(m),recv=new Int32Array(m),run=new Float32Array(m),area=new Float32Array(m),order=new Int32Array(m),first=new Int32Array(m+1),next=new Int32Array(m),near=[[-1,-1],[0,-1],[1,-1],[-1,0],[1,0],[-1,1],[0,1],[1,1]].map(([x,y])=>[y*W+x,Math.hypot(x,y)*s]);
- for(let j=0;j<m;j++){let k=cells[j],x=k%W*s,y=(k/W|0)*s,big=hmLandNoise(x/46,y/46),mid=hmLandNoise(x/17+9,y/17+4);up[j]=(.55+big*.75+mid*.25)*(1+HM_GREAT.rise*hmGreat(x,y));z[j]=far[k]*(.32+.30*mid+.22*hmLandNoise(x/6,y/6)+.12*hmLandNoise(x/3+5,y/3))}
+ for(let j=0;j<m;j++){let k=cells[j],x=k%W*s,y=(k/W|0)*s,big=hmLandNoise(x/46,y/46),mid=hmLandNoise(x/17+9,y/17+4);up[j]=(.55+big*.75+mid*.25)*(1+HM_GREAT.rise*great[j]);z[j]=far[k]*(.32+.30*mid+.22*hmLandNoise(x/6,y/6)+.12*hmLandNoise(x/3+5,y/3))}
  for(let round=0;round<14;round++){
   // The great mountain is heaped up before the last rounds, so water cuts its slopes into spurs and gullies too.
-  if(round===10&&HM_GREAT.on)for(let j=0;j<m;j++){let x=cells[j]%W*s,y=(cells[j]/W|0)*s,g=hmGreat(x,y);if(g)z[j]+=HM_GREAT.crown*Math.pow(g,1.8)*massifSmooth(far[cells[j]]/16)*(.85+.3*hmLandNoise(x/9+8,y/9))}
+  if(round===10&&HM_GREAT.on)for(let j=0;j<m;j++){let x=cells[j]%W*s,y=(cells[j]/W|0)*s,g=great[j];if(g)z[j]+=HM_GREAT.crown*Math.pow(g,1.8)*massifSmooth(far[cells[j]]/16)*(.85+.3*hmLandNoise(x/9+8,y/9))}
   first.fill(-1);
   for(let j=0;j<m;j++){let k=cells[j],h=z[j],best=0,to=-1,len=1;for(let q=0;q<8;q++){let v=k+near[q][0];if(v<0||v>=n)continue;let a=at[v],fall=(h-(a<0?0:z[a]))/near[q][1];if(fall>best){best=fall;to=a<0?-2:a;len=near[q][1]}}recv[j]=to;run[j]=len;area[j]=1}
   for(let j=0;j<m;j++)if(recv[j]>=0){next[j]=first[recv[j]];first[recv[j]]=j}
@@ -56,7 +56,7 @@ function hmLandFieldMake(){
   for(let o=0;o<c;o++){let j=order[o],r=recv[j];if(r===-1){z[j]+=.4;continue}let f=HM_LAND.cut*Math.sqrt(area[j]*s*s)/run[j];z[j]=(z[j]+HM_LAND.rise*up[j]+f*(r<0?0:z[r]))/(1+f)}
  }
  // No crest rises more than its own distance from the valley: nothing leans over a road behind it.
- let fire=ashborneVolcanoSite();let out=new Float32Array(n),top=0;for(let j=0;j<m;j++){let d=far[cells[j]],cap=d*1.3+.6,h=z[j];{let g=hmGreat(cells[j]%W*s,(cells[j]/W|0)*s);if(g)cap*=1+.7*g}h*=(.10+.90*massifSmooth(d/11));h=h<cap*.55?h:cap*(1-.45*Math.exp(-(h/cap-.55)/.45));out[cells[j]]=h;if(h>top)top=h}
+ let fire=ashborneVolcanoSite();let out=new Float32Array(n),top=0;for(let j=0;j<m;j++){let d=far[cells[j]],cap=d*1.3+.6,h=z[j];{let g=great[j];if(g)cap*=1+.7*g}h*=(.10+.90*massifSmooth(d/11));h=h<cap*.55?h:cap*(1-.45*Math.exp(-(h/cap-.55)/.45));out[cells[j]]=h;if(h>top)top=h}
  // The volcano stands on its own: a steep cone with a crater, its flanks cut by the same kind of gullies.
  {let R=40*WORLD_EXPANSION,vx=fire.x,vy=fire.y;for(let y=Math.floor((vy-R)/s);y<=(vy+R)/s;y++)for(let x=Math.floor((vx-R)/s);x<=(vx+R)/s;x++){let k=y*W+x;if(!land[k]||land[k]<203||land[k]>227)continue;let q=ashborneVolcanoSample(x*s,y*s,fire);if(q.z<=0)continue;let g=1+.34*(reliefNoiseAt(q.a*9+Math.sin(q.r*7)*.6+200,q.r*5+40)-.5)*massifSmooth((q.r-.24)/.2)+.10*(hmLandNoise(x*s/6,y*s/6)-.5),h=q.z*.80*g;if(h>out[k])out[k]=h;if(h>top)top=h}}
  // They come down before the shore, so the beach stays open.
@@ -75,8 +75,8 @@ function hmLandFieldMake(){
 function hmMassifShape(x,y){let keep=globalThis.hmDistrictTerraceSlope;globalThis.hmDistrictTerraceSlope=()=>1;try{return massifHeight(x,y)}finally{globalThis.hmDistrictTerraceSlope=keep}}
 function hmLandFill(poly,s,W,H,paint){let y0=1e9,y1=-1e9;for(let p of poly){y0=Math.min(y0,p.y);y1=Math.max(y1,p.y)}for(let y=Math.max(0,Math.ceil(y0/s));y<=Math.min(H-1,y1/s);y++){let Y=y*s,xs=[];for(let k=0,j=poly.length-1;k<poly.length;j=k++){let a=poly[k],b=poly[j];if(a.y>Y!==b.y>Y)xs.push(a.x+(b.x-a.x)*(Y-a.y)/(b.y-a.y))}xs.sort((a,b)=>a-b);for(let k=0;k+1<xs.length;k+=2)for(let x=Math.max(0,Math.ceil(xs[k]/s));x<=Math.min(W-1,xs[k+1]/s);x++)paint(y*W+x)}}
 // Exact squared distances, in cells.
-function hmLandDistance(f,W,H){let m=Math.max(W,H),v=new Int32Array(m),e=new Float64Array(m+1),line=new Float64Array(m),one=(get,put,n)=>{let k=-1;for(let q=0;q<n;q++){line[q]=get(q);if(line[q]>=1e8)continue;let s=-1e20;while(k>=0){let p=v[k];s=(line[q]+q*q-line[p]-p*p)/(2*q-2*p);if(s<=e[k])k--;else break}if(k<0)s=-1e20;v[++k]=q;e[k]=s;e[k+1]=1e20}if(k<0)return;for(let q=0,j=0;q<n;q++){while(e[j+1]<q)j++;let p=v[j];put(q,(q-p)*(q-p)+line[p])}};
- for(let x=0;x<W;x++)one(y=>f[y*W+x],(y,d)=>{f[y*W+x]=d},H);for(let y=0;y<H;y++){let o=y*W;one(x=>f[o+x],(x,d)=>{f[o+x]=d},W)}}
+function hmLandDistance(f,W,H){let m=Math.max(W,H),v=new Int32Array(m),e=new Float64Array(m+1),line=new Float64Array(m),one=(offset,stride,n)=>{let k=-1;for(let q=0;q<n;q++){line[q]=f[offset+q*stride];if(line[q]>=1e8)continue;let s=-1e20;while(k>=0){let p=v[k];s=(line[q]+q*q-line[p]-p*p)/(2*q-2*p);if(s<=e[k])k--;else break}if(k<0)s=-1e20;v[++k]=q;e[k]=s;e[k+1]=1e20}if(k<0)return;for(let q=0,j=0;q<n;q++){while(e[j+1]<q)j++;let p=v[j];f[offset+q*stride]=(q-p)*(q-p)+line[p]}};
+ for(let x=0;x<W;x++)one(x,W,H);for(let y=0;y<H;y++)one(y*W,1,W)}
 // Height at one point, for trees and castles that stand on the slopes.
 let hmLandHeld=null; // while one province is planted the field is looked up once
 function hmLandHeight(x,y){let f=hmLandHeld||hmLandField(),u=x/f.s,v=y/f.s,i=u|0,j=v|0;if(i<0||j<0||i>=f.W-1||j>=f.H-1)return 0;u-=i;v-=j;let k=j*f.W+i,z=f.z;return (z[k]*(1-u)+z[k+1]*u)*(1-v)+(z[k+f.W]*(1-u)+z[k+f.W+1]*u)*v}
@@ -153,7 +153,7 @@ function hmWoods(i){let p=S.p[i],key=[hmLandKeyOf().length,S.startLayoutVersion,
 const HM_THICK={forest:30,river:150,plains:210,mountain:170};
 function hmThickenWoods(i,wood,stood,plant){let terrain=S.p[i].terrain,b=provinceBounds[i],poly=geom.polys[i],area=0;for(let k=0;k<poly.length;k++){let p=poly[k],q=poly[(k+1)%poly.length];area+=p.x*q.y-q.x*p.y}area=Math.abs(area)/2;
  let dry={drylands:2.2,tundra:1.25}[climateAt(i)]||1,most=Math.min(wood?420:130,stood+Math.round(area/HM_THICK[terrain]/dry)),n=Math.min(2600,Math.ceil((b.x1-b.x0)*(b.y1-b.y0)/(wood?9:14))),c=drySettlementSite(i),sites=[];
- for(let j=0;j<n;j++){let x=b.x0+jx(i*223+j,5209)*(b.x1-b.x0),y=b.y0+jx(i*223+j,5227)*(b.y1-b.y0);if(!pointInPoly(x,y,poly)||Math.hypot(x-c.x,y-c.y)<9)continue;sites.push({x,y,k:jx(i*223+j,5231)*.8,wood:groundNoise(x/18,y/18)*.74+groundNoise(x/5,y/5)*.26})}
+ for(let j=0;j<n;j++){let x=b.x0+jx(i*223+j,5209)*(b.x1-b.x0),y=b.y0+jx(i*223+j,5227)*(b.y1-b.y0);if(!pointInPoly(x,y,poly)||Math.hypot(x-c.x,y-c.y)<9)continue;let score=groundNoise(x/18,y/18)*.74+groundNoise(x/5,y/5)*.26;if(score>=(wood?.22:.46))sites.push({x,y,k:jx(i*223+j,5231)*.8,wood:score})}
  sites.sort((p,q)=>q.wood-p.wood);plant(sites,most,wood?.22:.46,wood?.25:.36,2.6)}
 // The rocks painted for one picture are kept until it is done; then all but the latest go, and most trees.
 function hmTrimLand(trees,rocks){for(let [k,v] of treeModels){if((treeModels.bytes||0)<=trees)break;treeModels.delete(k);treeModels.bytes-=v.bytes||0;hmEmpty(v)}for(let [k,v] of hmLandTiles){if(hmLandBytes<=rocks)break;if(v.cv){hmLandBytes-=v.cv.width*v.cv.height*4;hmEmpty(v.cv)}hmLandTiles.delete(k)}}
@@ -258,10 +258,10 @@ function hmEaseTrail(i,pts){if(!hmLandNew||pts.length<2||pts.length>8||!hmCragSe
  let out=[q[0]];for(let k=1;k<q.length;k++){let a=q[k-1],b=q[k],d=Math.hypot(b.x-a.x,b.y-a.y),n=Math.ceil(d/3);for(let j=1;j<=n;j++){let t=j/n,w=d>9&&j<n?Math.sin(t*Math.PI)*(Math.sin(t*d*.21+i)*1.3+Math.sin(t*d*.09+i*2)*1.1):0,m={x:a.x+(b.x-a.x)*t-(b.y-a.y)/d*w,y:a.y+(b.y-a.y)*t+(b.x-a.x)/d*w};if(!w||pointInPoly(m.x,m.y,geom.polys[i]))out.push(m)}}return out}
 // Roads and borders that pass behind a castle's rock stay behind it: they are drawn everywhere but over its face.
 let hmCragFaces=null;
-function hmCragFaceList(){let of=hmLandKeyOf();if(hmCragFaces?.of!==of){hmCragFaces=[];hmCragFaces.of=of;for(let i=0;i<S.p.length;i++){if(!hmCragSeat(i))continue;let q=hmCragShape(i),up=[],down=[];for(let u=-q.wide-9;u<=q.wide+9;u+=1.5){let top=0,foot=0;for(let v=-4;v<50;v+=1){let h=hmCragAt(q,u,v);if(h<4)continue;if(!foot)foot=v*q.deep+h*HM_LIFT*.5;top=Math.max(top,v*q.deep+h*HM_LIFT)}if(top>foot+2){up.push([q.at.x+u*q.k,q.at.y-top]);down.push([q.at.x+u*q.k,q.at.y-foot])}}if(up.length>2){let f=up.concat(down.reverse());f.wild=q.wild;hmCragFaces.push(f)}}}
+function hmCragFaceList(){let of=hmLandHeld?.key||hmLandKeyOf();if(hmCragFaces?.of!==of){hmCragFaces=[];hmCragFaces.of=of;for(let i=0;i<S.p.length;i++){if(!hmCragSeat(i))continue;let q=hmCragShape(i),up=[],down=[];for(let u=-q.wide-9;u<=q.wide+9;u+=1.5){let top=0,foot=0;for(let v=-4;v<50;v+=1){let h=hmCragAt(q,u,v);if(h<4)continue;if(!foot)foot=v*q.deep+h*HM_LIFT*.5;top=Math.max(top,v*q.deep+h*HM_LIFT)}if(top>foot+2){up.push([q.at.x+u*q.k,q.at.y-top]);down.push([q.at.x+u*q.k,q.at.y-foot])}}if(up.length>2){let f=up.concat(down.reverse());f.wild=q.wild;f.bounds=[Math.min(...f.map(p=>p[0])),Math.min(...f.map(p=>p[1])),Math.max(...f.map(p=>p[0])),Math.max(...f.map(p=>p[1]))];hmCragFaces.push(f)}}}
  return hmCragFaces}
 // So does a tree that grows behind it.
-function hmOnCragFace(x,y,wild){return hmLandNew&&hmCragFaceList().some(f=>{if(wild&&!f.wild)return false;let n=false;for(let k=0,j=f.length-1;k<f.length;j=k++){let [a,b]=f[k],[c,d]=f[j];if(b>y!==d>y&&x<(c-a)*(y-b)/(d-b)+a)n=!n}return n})}
+function hmOnCragFace(x,y,wild){return hmLandNew&&hmCragFaceList().some(f=>{if(wild&&!f.wild||x<f.bounds[0]||x>f.bounds[2]||y<f.bounds[1]||y>f.bounds[3])return false;let n=false;for(let k=0,j=f.length-1;k<f.length;j=k++){let [a,b]=f[k],[c,d]=f[j];if(b>y!==d>y&&x<(c-a)*(y-b)/(d-b)+a)n=!n}return n})}
 function hmBehindCrags(){if(!hmCragFaceList().length)return;ctx.beginPath();ctx.rect(-50,-50,MAPW+100,MAPH+100);for(let f of hmCragFaces){f.forEach(([x,y],k)=>k?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath()}ctx.clip('evenodd')}
 function hmCragRise(i,F){let q=hmCragShape(i),s=F.s,top=0,X0=Math.max(0,Math.ceil(q.x0/s)-2),X1=Math.min(F.W-1,Math.floor(q.x1/s)+2),Y0=Math.max(0,Math.ceil(q.y0/s)-2),Y1=Math.min(F.H-1,Math.floor(q.y1/s)+2),w=X1-X0+1,bare=new Float32Array(w*(Y1-Y0+1)),side=new Float32Array(bare.length);
  for(let Y=Y0;Y<=Y1;Y++)for(let X=X0;X<=X1;X++){let c=Y*F.W+X,o=(Y-Y0)*w+X-X0;bare[o]=F.z[c];if(!F.land[c])continue;let u=(X*s-q.at.x)/q.k,v=(q.at.y-Y*s)/q.deep,h=hmCragAt(q,u,v);
