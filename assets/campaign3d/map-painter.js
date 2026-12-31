@@ -97,7 +97,7 @@ function hmPaperSoon(ms){if(!hmPaperLater)hmPaperLater=setTimeout(()=>{hmPaperLa
 let hmPaperJob=null,hmPaperSlice=0;
 function hmPaperSteps(q){let list=[()=>drawSeaCrossings(!!march),drawNavies,drawConnectedRivers,drawRoads,drawGeographicBridges,drawGeographicFalls,terrainLight,()=>drawBorders(true)].map(paint=>({paint}));for(let i=0;i<S.p.length;i++){let a=provinceBounds[i],b=q.bounds;if(!a||a.x1>=b.x0&&a.x0<=b.x1&&a.y1>=b.y0&&a.y0<=b.y1)list.push({over:1,paint:()=>campaignProvinceArt(i)})}list.push({over:1,paint:drawOffshoreSkerries},{over:1,paint:()=>{if(mapZoom>=2.5)drawHarbors()}});for(let t of S.towers||[])list.push({over:1,paint:()=>drawRegionalTower(t)});return list}
 function hmPaperBuild(q,key,art){if(hmPaperJob?.id===q.id&&hmPaperJob.key===key)return;hmHoldPictures();let old=hmPaperJob;hmPaperJob={key,art,id:q.id,q,at:0,begun:performance.now(),steps:hmPaperSteps(q),under:hmPaperSheet(old?.under,q.cw,q.ch),over:hmPaperSheet(old?.over,q.cw,q.ch),life:null};if(!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)}
-function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.tactical&&!all)return;
+function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.tactical&&!all)return;if(gesture?.preview&&!all){hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
  // The zoom or the view changed since: the next draw asks again.
  if(job.q!==hmPaperRegion||job.q.zoom!==mapZoom){if(!gesture)queueMapDraw();return}
  // Short slices; longer ones the longer it takes, so a slow phone gets its scene as well.
