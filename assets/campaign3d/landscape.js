@@ -137,7 +137,7 @@ function hmLandColor(out,tones,x,y,h,slope,light,shade,hollow,rib,season){
   col*=sun;col+=([78,94,128][k]-col)*cool*(.34+.12*shade)*(snow>.5?.75:1);col+=[18,11,-5][k]*Math.max(0,lit-.55)*1.6;
   out[k]=col<0?0:col>255?255:col}}
 function drawHmRanges(){let ppu=mapZoom>=10?6:mapZoom>=4.5?4.5:hmCloseLand()?3:Math.max(1,rasterScale),T=HM_LAND.tile,b=frameBounds||{x0:0,y0:0,x1:MAPW,y1:MAPH},season=landscapeSeason()===3?3:0;ctx.save();clipToLand();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
- for(let y=Math.max(0,Math.floor(b.y0/T));y<=Math.min(MAPH,b.y1)/T;y++)for(let x=Math.max(0,Math.floor(b.x0/T));x<=Math.min(MAPW,b.x1)/T;x++){let q=hmLandTile(x,y,ppu,season);if(q)ctx.drawImage(q.cv,q.x,q.y,q.w,q.h)}ctx.restore()}
+ let on=onSheet();for(let y=Math.max(0,Math.floor(b.y0/T));y<=Math.min(MAPH,b.y1)/T;y++)for(let x=Math.max(0,Math.floor(b.x0/T));x<=Math.min(MAPW,b.x1)/T;x++){if(!on((x+.5)*T,(y+.5)*T,T/2+1,T/2+1,T/2+1))continue;let q=hmLandTile(x,y,ppu,season);if(q)ctx.drawImage(q.cv,q.x,q.y,q.w,q.h)}ctx.restore()}
 
 // Woods. The trees, their kinds, sizes and groves are ChatGPT's (reliefTree, woodlandTrees and scatterTreeArt in the game's script; Mark, Dec 28: "I want
 // every tree in the map to go back to our trees chat designed"). The natural land only lifts them onto its slopes and leaves out what a crest hides.
@@ -170,7 +170,7 @@ function hmMeadow(){if(hmMeadowTile)return hmMeadowTile;let n=768,cv=document.cr
 function drawHmMeadow(){if(typeof ctx.createPattern!=='function')return;let p=ctx.createPattern(hmMeadow(),'repeat');if(!p?.setTransform)return;p.setTransform(new DOMMatrix([1/3,0,0,1/3,0,0]));ctx.save();clipToLand();ctx.globalAlpha=.8;ctx.fillStyle='#0000';ctx.fillStyle=p;let b=frameBounds||{x0:0,y0:0,x1:MAPW,y1:MAPH};ctx.fillRect(b.x0,b.y0,b.x1-b.x0,b.y1-b.y0);ctx.restore()}
 
 // Rivers: a thread at the spring that gathers water on the way, with damp banks, a pale edge and light on the water.
-function drawHmRivers(){ctx.save();clipToLand();let rivers=terrainLandscape().rivers;for(let r of rivers)hmRiverShape(r);
+function drawHmRivers(){ctx.save();clipToLand();let rivers=terrainLandscape().rivers;for(let r of rivers)hmRiverShape(r);if(frameBounds)rivers=rivers.filter(hmRiverNear);
  // A brook that runs only behind a castle's own mountain is out of sight.
  rivers=rivers.filter(r=>!r.spring||!hmOnCragFace(r.spring.x,r.spring.y,true)||Math.hypot(r.pts.at(-1).x-r.spring.x,r.pts.at(-1).y-r.spring.y)>45);
  for(let [k,extra,color] of [[1,1.5,'#5a7a4a30'],[1,.62,'#8d8a5f70'],[1,.16,'#2c5560'],[.80,0,'#3f7787'],[.42,0,'#6ea6ae88']]){ctx.beginPath();for(let r of rivers)hmRibbon(r,k,extra);ctx.fillStyle=color;ctx.fill()}
@@ -180,6 +180,8 @@ function hmSpring({x,y,w}){let R=1.9+w*1.1,oval=(k,c,dy=0)=>{ctx.beginPath();for
  for(let k=0;k<9;k++){let a=Math.PI*(1.05+k/9*.95)+jx(k,71)*.3,q=R*(1.1+jx(k,73)*.18),z=.45+jx(k,79)*.55,u=x+Math.cos(a)*q*1.35,v=y+Math.sin(a)*q*.72;ctx.fillStyle='#4a5058';ctx.beginPath();ctx.ellipse(u+.12,v+.16,z*1.15,z*.75,0,0,7);ctx.fill();ctx.fillStyle='#8f959b';ctx.beginPath();ctx.ellipse(u,v,z,z*.62,0,0,7);ctx.fill();ctx.fillStyle='#c3c7c9';ctx.beginPath();ctx.ellipse(u-.14*z,v-.18*z,z*.6,z*.3,0,0,7);ctx.fill()}}
 // No bridge stands where the water now rises further on.
 function hmDryCrossing(q){for(let r of terrainLandscape().rivers){hmRiverShape(r);if(r.dry&&r.dry.some(p=>Math.hypot(p.x-q.x,p.y-q.y)<3))return true}return false}
+// Does any of it run through the part of the map that is being painted?
+function hmRiverNear(r){let b=r.box,f=frameBounds;if(!b){b=r.box={x0:1e9,y0:1e9,x1:-1e9,y1:-1e9};for(let p of [...hmRiverShape(r),...(r.spring?[r.spring]:[])]){let w=p.w*1.2+5;b.x0=Math.min(b.x0,p.x-w);b.x1=Math.max(b.x1,p.x+w);b.y0=Math.min(b.y0,p.y-w);b.y1=Math.max(b.y1,p.y+w)}}return b.x1>=f.x0&&b.x0<=f.x1&&b.y1>=f.y0&&b.y0<=f.y1}
 function hmRiverShape(r){if(r.wide)return r.wide;let s=riverShape(r),n=s.length;let w0=s.map((p,k)=>{let t=r.source?Math.min(1,k/(n*.7)):1,w=Math.pow(Math.max(.3,p.w)/2,1.35)*.92*(.16+.84*Math.pow(t,.8)),q=.86+.32*hmLandNoise(p.x/5,p.y/5);return {x:p.x,y:p.y,nx:p.nx,ny:p.ny,w:w*q}});
  // A river that would come from behind a mountain castle rises beside its rock instead, in a pool of its own.
  for(let b of hmCragBoxes()){let inside=p=>p.x>b.x0&&p.x<b.x1&&p.y>b.y0&&p.y<b.y1,first=w0.findIndex(inside),last=w0.findLastIndex(inside);if(first<0)continue;
@@ -229,7 +231,7 @@ const HM_CRAG={seats:{
 function hmCragOf(i){return HM_CRAG.seats[S.p[i]?.name]}
 // A castle with `snow` has winter pictures only: it stands where the snow never melts.
 function hmCragSeat(i){let q=hmLandNew&&hmCragOf(i);return !!q&&S.p[i].terrain==='mountain'&&(!q.snow||climateAt(i)==='tundra')}
-function hmCragImage(name){let q=HM_CRAG.pics[name];if(!q){q=HM_CRAG.pics[name]={im:new Image,ready:false};q.im.onload=()=>{q.ready=true;if(typeof hmPaperScene!=='undefined'&&hmPaperScene)hmPaperScene.art=-1;if(!S.tactical)queueMapDraw()};q.im.src='./assets/campaign3d/'+name+'.webp'}return q.ready?q.im:null}
+function hmCragImage(name){let q=HM_CRAG.pics[name];if(!q){q=HM_CRAG.pics[name]={im:new Image,ready:false};q.im.onload=()=>{q.ready=true;if(typeof hmPaperContent==='function'&&hmPaperContent())return;if(typeof hmPaperScene!=='undefined'&&hmPaperScene)hmPaperScene.art=-1;if(!S.tactical)queueMapDraw()};q.im.src='./assets/campaign3d/'+name+'.webp'}if(!q.ready)stillAsked++;return q.ready?q.im:null}
 // Every castle level has its own look, from a fenced yard at the foot of the cliff to the grand castle of level 6 (Mark, Dec 28 and 29).
 function hmCragStage(p){return Math.max(1,Math.min(6,p.b[0]||1))}
 // One castle's picture in its owner's color. From far away the small pair does; up close at most two large ones are kept, and their files are let go.
