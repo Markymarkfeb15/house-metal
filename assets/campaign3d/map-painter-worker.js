@@ -44,7 +44,8 @@ let paperBase0=null;
 function mapPaperBase(){let k=landKeys(),key=[mapGeoKey(),k.under,k.over,S.p.map(p=>ownershipTintOpacity(p)?p.owner:'-').join()].join('|');if(paperBase0?.key!==key){paperBase0?.bmp.close();paperBase0=null;mapPaperLand();paperBase0={key,bmp:mapPaperTake()}}return paperBase0.bmp}
 function mapPaperOnce(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;
  if(j.kind==='whole'){paperBase0?.bmp.close();paperBase0=null;mapPaperLand();return mapPaperTake()}
- let q=j.q,base=mapPaperBase(),out=new OffscreenCanvas(q.cw,q.ch),view={left:0,top:0,width:q.width,height:q.height,offsetX:q.left,offsetY:q.top,sx:q.sx,sy:q.sy,dpr:q.dpr};paperView={w:q.width,h:q.height};paperMap={x:-q.left,y:-q.top,w:q.w,h:q.h};
+ let base=mapPaperBase();return j.parts?j.parts.map(q=>mapPaperPiece(base,q)):mapPaperPiece(base,j.q)}
+function mapPaperPiece(base,q){let out=new OffscreenCanvas(q.cw,q.ch),view={left:0,top:0,width:q.width,height:q.height,offsetX:q.left,offsetY:q.top,sx:q.sx,sy:q.sy,dpr:q.dpr};paperView={w:q.width,h:q.height};paperMap={x:-q.left,y:-q.top,w:q.w,h:q.h};
  ctx=out.getContext('2d');ctx.setTransform(q.sx*q.dpr,0,0,q.sy*q.dpr,-q.left*q.dpr,-q.top*q.dpr);ctx.imageSmoothingEnabled=true;ctx.drawImage(base,0,0,MAPW,MAPH);closeViewActive=true;try{drawLiveRelief(view)}finally{closeViewActive=false;hmEmpty(liveReliefCache?.canvas);liveReliefCache=null}let picture=out.transferToImageBitmap();out.width=out.height=1;return picture}
 // The very first picture of a visit: sea, ground and mountains, before the woods and all they must keep clear of.
 function mapPaperEarly(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;prepareMapRaster();ctx.clearRect(0,0,MAPW,MAPH);paintLandUnder();drawOwnershipTint();if(!hmCloseLand()){drawGeographicRidges();if(!hmLandNew){drawMetalMassif();drawAshborneWesternRidge();drawAshborneVolcano()}}if(!mapPaperSound(mapSheet))return;let early=mapPaperTake();postMessage({id:j.id,picture:early,more:true},[early])}
@@ -59,11 +60,17 @@ function mapPaperProgressive(j){mapPaperSet(j);paperBase0?.bmp.close();paperBase
 // sending what it painted, and the page starts a new worker, which reads and paints everything afresh.
 let paperLosses=0;
 function mapPaperSound(sheet){return hmPictureLosses===paperLosses&&hmPicturesHeld()&&(!sheet||hmSeaSound(sheet))}
-async function mapPaperPaint(j){let progressive=j.early&&j.kind==='whole'&&hmLandNew&&!hmCloseLand(j.zoom);if(j.early&&!progressive)mapPaperEarly(j);let picture=progressive?mapPaperProgressive(j):mapPaperOnce(j);if(!mapPaperSound()){picture?.close();postMessage({id:j.id,lost:true});return}
+// The sheets the last picture was cut from are closed when it is done. The next one is nearly always cut from the same: they are opened first, or
+// everything would be painted once without them and then a second time.
+let paperNeeds=new Map();
+async function mapPaperOpen(){for(let [id,tint] of paperNeeds){let s=stillSheets.get(id);if(s?.asleep)stillOpen(id,s,tint)}if(waiting)await Promise.race([new Promise(z=>arrived.push(z)),new Promise(z=>soon(z,2500))])}
+function mapPaperNeeds(since){let all=new Map();for(let [id,s] of stillSheets)if((s.used||0)>=since&&!s.failed)all.set(id,!!s.mask);if(all.size)paperNeeds=all}
+function mapPaperShut(p){for(let q of [p].flat())q?.close()}
+async function mapPaperPaint(j){if(!j.early&&j.kind==='view')await mapPaperOpen();let since=performance.now(),progressive=j.early&&j.kind==='whole'&&hmLandNew&&!hmCloseLand(j.zoom);if(j.early&&!progressive)mapPaperEarly(j);let picture=progressive?mapPaperProgressive(j):mapPaperOnce(j);if(!mapPaperSound()){mapPaperShut(picture);postMessage({id:j.id,lost:true});return}
  // Pictures the painters asked for while painting (trees, farms, stones) come later: wait for them, then paint what is final.
- for(let k=0;k<4&&waiting;k++){let slow=setTimeout(()=>{if(!picture)return;postMessage({id:j.id,picture,more:true},[picture]);picture=null},1200);await Promise.race([new Promise(z=>arrived.push(z)),new Promise(z=>setTimeout(z,9000))]);clearTimeout(slow);picture?.close();paperBase0?.bmp.close();paperBase0=null;picture=mapPaperOnce(j)}
+ for(let k=0;k<4&&waiting;k++){let slow=setTimeout(()=>{if(!picture)return;postMessage({id:j.id,picture,more:true},[picture].flat());picture=null},1200);await Promise.race([new Promise(z=>arrived.push(z)),new Promise(z=>setTimeout(z,9000))]);clearTimeout(slow);mapPaperShut(picture);paperBase0?.bmp.close();paperBase0=null;picture=mapPaperOnce(j)}
  if(!mapPaperSound()){postMessage({id:j.id,lost:true});return}
- postMessage({id:j.id,picture},[picture]);mapPaperTidy()}
+ postMessage({id:j.id,picture},[picture].flat());if(j.kind==='view')mapPaperNeeds(since);mapPaperTidy()}
 // After each picture only a small stock of trees, rocks and stamps stays, and the sheets they were cut from are closed.
 function mapPaperTidy(){hmSheetRest(true);hmTrimLand(HM_MEMORY.trees,HM_MEMORY.rocks)}
 async function mapPaperKeepArt({store,id,picture}){let cv=new OffscreenCanvas(picture.width,picture.height);cv.getContext('2d').drawImage(picture,0,0);picture.close();let blob=await cv.convertToBlob({type:'image/webp',quality:.94});

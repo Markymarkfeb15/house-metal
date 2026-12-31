@@ -14,6 +14,8 @@ function hmSheetRest(all=false){let now=performance.now(),open=[...stillSheets.e
  for(let [id,s] of open){let idle=now-(s.used||0);if(!all&&!(idle>HM_MEMORY.sheetRest||held>HM_MEMORY.sheets&&idle>900))continue;held-=hmSheetBytes(s);hmSheetSleep(id,s)}}
 // Is a sheet that was closed on its way back?
 function hmSheetsWaking(){for(let s of stillSheets.values())if(s.opening&&s.waking)return true;for(let k in HM_CRAG.pics)if(HM_CRAG.pics[k].ready===false)return true;return false}
+// Is any picture still being opened, for the first time or again?
+function hmSheetsOpening(){for(let s of stillSheets.values())if(s.opening)return true;for(let k in HM_CRAG.pics)if(HM_CRAG.pics[k].ready===false)return true;return false}
 function hmSheetBytes(s){return hmBytes(s.im)+(s.maskReady?hmBytes(s.mask):0)}
 function hmSheetSleep(id,s){if(castleStillSources.get(id)===s){castleStillSources.delete(id);castleStillSourceBytes-=s.j.w*s.j.h*8}hmLetGo(s.im);hmLetGo(s.mask);s.im=s.mask=null;s.maskReady=false;s.asleep=true;if(isCampaignCastleSheet(id)&&id!=='castle-campaign-site-overview')stillSheets.delete(id)}
 // The figures that stand on the map and in battle, each with its house's colors.
