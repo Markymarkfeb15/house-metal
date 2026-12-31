@@ -421,7 +421,7 @@ async function checkMapZoomMemory(useStarter) {
     await page.evaluate(async () => { await hm.newCampaign(0); closePanel(); await hmPaperSettle(60000) });
     const MB = 1048576, count = async () => {
       const state = await page.evaluate(() => { let received = [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0); return { own: pictureBytes() + received, bundled: !!hmPaperStats.bundled, land: hmPaperStats.land, rightKey: hmPaperWhole.get(hmPaperWholeSpec(1).geo)?.key === hmPaperLandKey(), workerReady: hmPaperReady } });
-      const workers = await Promise.all(page.workers().map(w => w.evaluate(() => typeof globalThis.pictureBytes === 'function' ? globalThis.pictureBytes() : null)));
+      const workers = await Promise.all(page.workers().filter(w => new URL(w.url()).pathname.endsWith('/map-painter-worker.js')).map(w => w.evaluate(() => typeof globalThis.pictureBytes === 'function' ? globalThis.pictureBytes() : null)));
       const painter = workers.reduce((n, bytes) => n + (bytes || 0), 0);
       return { page: Math.round(state.own / MB), painter: Math.round(painter / MB), all: Math.round((state.own + painter) / MB), counted: workers.length > 0 && workers.every(n => n !== null), emptyStarter: useStarter && state.bundled && state.land === 0 && state.rightKey && state.workerReady };
     };
