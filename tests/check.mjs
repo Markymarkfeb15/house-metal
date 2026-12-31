@@ -277,6 +277,31 @@ check('speed: the map keeps its finished picture', async () => {
   } finally { await ctx.close() }
 });
 
+// A cold direct overview must paint its expensive terrain just once. The early picture comes
+// from the ordinary painter immediately before its woods, then the same canvas is completed.
+check('speed: cold overview paints its ground once', async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic:false, mobile:{width:393,height:852}, sharp:3, before:async () => {
+    painterFirst = `(()=>{let post=globalThis.postMessage,mark={ground:0,progressive:0,early:0,normal:0,final:0,first:null};
+      globalThis.hmColdOverviewTest=mark;
+      globalThis.postMessage=function(m,...a){if(m.ready){let real=paintLandUnder;paintLandUnder=(...x)=>{mark.ground++;return real(...x)}}if(m.picture&&!m.more)mark.final++;return post.call(globalThis,m,...a)};
+      for(let [n,k] of [['mapPaperProgressive','progressive'],['mapPaperOnce','normal'],['mapPaperEarly','early']]){let real=globalThis[n];globalThis[n]=function(j){mark[k]++;if(!mark.first)mark.first=structuredClone(j);return real(j)}}})();`;
+  }});
+  try {
+    await page.waitForFunction(()=>hmPaperOn()&&hmPaperReady&&hmPaperStats.land>=2&&!hmPaperBusy&&!hmPaperWant,{},{timeout:120000});
+    const w=page.workers().find(w=>w.url().includes('map-painter-worker'));
+    expect(w,'cold painter worker missing');
+    const work=await w.evaluate(()=>{let m=globalThis.hmColdOverviewTest;return {ground:m.ground,progressive:m.progressive,early:m.early,normal:m.normal,final:m.final,first:m.first?.kind,zoom:m.first?.zoom}});
+    expect(work.ground===1&&work.progressive===1&&!work.early&&!work.normal&&work.final===1&&work.first==='whole'&&work.zoom===1,'cold map repainted its terrain: '+JSON.stringify(work));
+    const visible=await page.evaluate(async()=>{let m=hmPaperWhole.get(hmPaperWholeSpec(1).geo),cv=new OffscreenCanvas(m.bmp.width,m.bmp.height),g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(m.bmp,0,0);let pixels=g.getImageData(0,0,cv.width,cv.height).data,h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels)),x=>x.toString(16).padStart(2,'0')).join('');cv.width=cv.height=1;return {h,rightKey:m.key===hmPaperLandKey(),zoom:mapZoom,save:JSON.stringify(S)}});
+    const normal=await w.evaluate(async()=>{let mark=globalThis.hmColdOverviewTest,j=mark.first,bmp=mapPaperOnce(j),cv=new OffscreenCanvas(bmp.width,bmp.height),g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);let bytes=g.getImageData(0,0,cv.width,cv.height).data,h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');bmp.close();cv.width=cv.height=1;return h});
+    expect(visible.h===normal&&visible.rightKey&&visible.zoom===1,'progressive native terrain differs from full painter: '+JSON.stringify({visible:visible.h,normal}));
+    expect(await page.evaluate(()=>hmPaperSettle(60000)),'cold map buildings did not settle');
+    const after=await page.evaluate(()=>({save:JSON.stringify(S),scene:hmPaperScene?.art===hmPaperArtCount(),native:!!hmPaperScene?.over}));
+    expect(after.save===visible.save&&after.scene&&after.native&&!problems.length,'cold map settlement, state or browser errors: '+problems.join('; '));
+    return 'one ground pass, no old early or normal pass, final native pixels identical; complete building scene and unchanged save';
+  }finally{painterFirst='';await ctx.close()}
+});
+
 // A normal finger drag must stay on the already rendered detailed map, even at 3x iPhone sharpness.
 check('speed: a phone drag reuses its finished map', async () => {
  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:393,height:852},sharp:3});
@@ -290,7 +315,7 @@ check('speed: a phone drag reuses its finished map', async () => {
   for(const z of [2.5,5,8]){
    const before=await page.evaluate(async z=>{
     closePanel();setZoom(z);scrollMapTo(MAPW*.48,MAPH*.5);draw();
-    if(!await hmPaperSettle(60000))throw Error('map did not settle');
+    if(!await hmPaperSettle(60000))throw Error('map did not settle at '+z+': '+JSON.stringify({stats:hmPaperStats,busy:hmPaperBusy?.kind,want:hmPaperWant?.kind,job:hmPaperJob?.at,steps:hmPaperJob?.steps?.length,art:hmPaperArtCount(),scene:hmPaperScene?.art,region:hmPaperRegion?.zoom,zoom:mapZoom}));
     let q=hmPaperRegion,m=hmPaperMetrics();
     if(generalDragCandidate(250,560)||generalDragCandidate(125,310))throw Error('test swipe starts on a lord');
     return {id:q.id,scenes:hmPaperStats.scenes,land:hmPaperStats.land,left:mapwrap.scrollLeft,top:mapwrap.scrollTop,area:q.cw*q.ch,oldBudget:(m.right-m.left)*(m.bottom-m.top)*1.44*1.32*9,dpr:q.dpr};
@@ -309,6 +334,43 @@ check('speed: a phone drag reuses its finished map', async () => {
    notes.push(z+'x: 0 scene or land rebuilds, exact round trip');
   }
   expect(!problems.length,problems.join('; '));return notes.join(' | ');
+ }finally{await ctx.close()}
+});
+// Pinch on a phone changes the two existing pictures on the compositor; one
+// normal camera layout is committed at release, with the same anchor and art.
+check('speed: a phone pinch moves the finished map before repaint', async () => {
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:393,height:852},sharp:3});
+ try {
+  const cdp=await ctx.newCDPSession(page),notes=[];
+  await page.evaluate(()=>{window.pinchLayouts=0;let original=layoutMapSurface;layoutMapSurface=function(...a){pinchLayouts++;return original(...a)}});
+  for(const z of [1.6,3.5,8]){
+   const before=await page.evaluate(async z=>{
+    closePanel();setZoom(z);scrollMapTo(MAPW*.48,MAPH*.52);draw();if(!await hmPaperSettle(60000))throw Error('map did not settle at '+z+': '+JSON.stringify({stats:hmPaperStats,busy:hmPaperBusy?.kind,want:hmPaperWant?.kind,job:hmPaperJob?.at,steps:hmPaperJob?.steps?.length,art:hmPaperArtCount(),scene:hmPaperScene?.art,region:hmPaperRegion?.zoom,zoom:mapZoom}));
+    let w=mapwrap.getBoundingClientRect(),x=w.left+w.width*.5,y=w.top+w.height*.5,r=c.getBoundingClientRect();pinchLayouts=0;
+    return {x,y,z,anchor:dragWorldPoint(x,y),width:r.width,left:mapwrap.scrollLeft,top:mapwrap.scrollTop,id:hmPaperRegion.id,state:JSON.stringify(S)};
+   },z);
+   const pinch=async(a,b,cancel=false)=>{
+    const points=d=>[{x:before.x-d/2,y:before.y-20,id:1},{x:before.x+d/2,y:before.y+20,id:2}];
+    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points(a)});
+    for(let i=1;i<=16;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(a+(b-a)*i/16)});await page.waitForTimeout(12)}
+    await page.waitForFunction(()=>gesture?.preview&&!gesture.preview.frame,null,{timeout:5000});
+    const during=await page.evaluate(({x,y})=>({anchor:dragWorldPoint(x,y),width:c.getBoundingClientRect().width,visual:gesture.preview.z,layouts:pinchLayouts,id:hmPaperRegion.id,layer:closeViewCanvas.style.transform,display:document.getElementById('zoomValue').textContent}),before);
+    await cdp.send('Input.dispatchTouchEvent',{type:cancel?'touchCancel':'touchEnd',touchPoints:[]});
+    return during;
+   };
+   const outward=await pinch(110,196),middle=await page.evaluate(()=>({z:mapZoom,layouts:pinchLayouts,transform:c.style.transform,layer:closeViewCanvas.style.transform}));
+   expect(outward.layouts===0&&outward.id===before.id&&outward.layer.includes('scale'),'pinch rebuilt the map while fingers moved at '+z+': '+JSON.stringify({before:before.id,outward}));
+   expect(outward.width>before.width*1.4&&Math.abs(outward.visual-middle.z)<1e-7&&outward.display===Math.round(middle.z*100)+'%','zoom preview did not reflect the fingers');
+   expect(Math.hypot(outward.anchor.x-before.anchor.x,outward.anchor.y-before.anchor.y)<2,'pinch preview anchor drifted '+JSON.stringify(outward));
+   expect(middle.layouts===1&&!middle.transform&&!middle.layer,'release did not commit exactly one normal camera layout');
+   if(z===3.5){await page.waitForFunction(()=>!pinchRedrawTimer&&hmPaperRegion?.zoom===mapZoom,null,{timeout:10000});expect(await page.evaluate(()=>hmPaperSettle(60000)),'one-way zoom never completed');expect(await page.evaluate(()=>hmPaperRegion.zoom===mapZoom&&hmPaperScene.q===hmPaperRegion&&hmPaperScene.art===hmPaperArtCount()),'one-way zoom left the old scene');await saveShot(page,'vis-pinch-settled.png',problems)}
+   const inward=await pinch(196,110,z===8),after=await page.evaluate(({x,y,state})=>({z:mapZoom,anchor:dragWorldPoint(x,y),layouts:pinchLayouts,gesture:!!gesture,transform:c.style.transform,layer:closeViewCanvas.style.transform,left:mapwrap.scrollLeft,top:mapwrap.scrollTop,same:JSON.stringify(S)===state}),before);
+   expect(inward.layouts===1&&Math.hypot(inward.anchor.x-before.anchor.x,inward.anchor.y-before.anchor.y)<2,'reverse pinch repeated layout or lost its anchor');
+   expect(after.layouts===2&&!after.gesture&&!after.transform&&!after.layer&&after.same&&Math.abs(after.z-z)<1e-7&&Math.abs(after.left-before.left)<=2&&Math.abs(after.top-before.top)<=2,'pinch round trip/cancel did not restore camera '+JSON.stringify(after));
+   expect(await page.evaluate(()=>hmPaperSettle(60000)),'sharp final map did not settle');
+   notes.push(z+'x: zero touch-move layouts, exact release and reverse');
+  }
+  expect(!problems.length,problems.join(' | '));return notes.join(' | ');
  }finally{await ctx.close()}
 });
 const hmPaperSettleProxy=page=>page.evaluate(()=>hmPaperSettle(60000));
