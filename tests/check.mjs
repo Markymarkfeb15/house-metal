@@ -277,6 +277,42 @@ check('speed: the map keeps its finished picture', async () => {
   } finally { await ctx.close() }
 });
 
+// A normal finger drag must stay on the already rendered detailed map, even at 3x iPhone sharpness.
+check('speed: a phone drag reuses its finished map', async () => {
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:393,height:852},sharp:3});
+ try {
+  const cdp=await ctx.newCDPSession(page),notes=[];
+  const swipe=async(x1,y1,x2,y2)=>{
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x1,y:y1}]});
+   for(let i=1;i<=22;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x1+(x2-x1)*i/22,y:y1+(y2-y1)*i/22}]});await page.waitForTimeout(15)}
+   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(180);
+  };
+  for(const z of [2.5,5,8]){
+   const before=await page.evaluate(async z=>{
+    closePanel();setZoom(z);scrollMapTo(MAPW*.48,MAPH*.5);draw();
+    if(!await hmPaperSettle(60000))throw Error('map did not settle');
+    let q=hmPaperRegion,m=hmPaperMetrics();
+    if(generalDragCandidate(250,560)||generalDragCandidate(125,310))throw Error('test swipe starts on a lord');
+    return {id:q.id,scenes:hmPaperStats.scenes,land:hmPaperStats.land,left:mapwrap.scrollLeft,top:mapwrap.scrollTop,area:q.cw*q.ch,oldBudget:(m.right-m.left)*(m.bottom-m.top)*1.44*1.32*9,dpr:q.dpr};
+   },z);
+   expect(before.dpr===2&&before.area<=before.oldBudget*1.02,'drag overhang exceeded previous 3x pixel budget');
+   await swipe(250,560,125,310);
+   const mid=await page.evaluate(()=>({left:mapwrap.scrollLeft,top:mapwrap.scrollTop,id:hmPaperRegion.id}));
+   expect(Math.abs(mid.left-before.left-125)<=2&&Math.abs(mid.top-before.top-250)<=2,'finger drag did not move the camera exactly');
+   await swipe(125,310,250,560);
+   const after=await page.evaluate(()=>({left:mapwrap.scrollLeft,top:mapwrap.scrollTop,id:hmPaperRegion.id,scenes:hmPaperStats.scenes,land:hmPaperStats.land,gesture:!!gesture}));
+   expect(!after.gesture&&Math.abs(after.left-before.left)<=2&&Math.abs(after.top-before.top)<=2,'camera did not return with the reverse swipe');
+   expect(mid.id===before.id&&after.id===before.id&&after.scenes===before.scenes&&after.land===before.land,'a usual phone drag rebuilt its detailed map at '+z);
+   await page.evaluate(()=>{mapwrap.scrollTop+=550});
+   await page.waitForFunction(id=>hmPaperRegion.id!==id,before.id,{timeout:10000});
+   expect(await hmPaperSettleProxy(page),'long pan failed to repaint');
+   notes.push(z+'x: 0 scene or land rebuilds, exact round trip');
+  }
+  expect(!problems.length,problems.join('; '));return notes.join(' | ');
+ }finally{await ctx.close()}
+});
+const hmPaperSettleProxy=page=>page.evaluate(()=>hmPaperSettle(60000));
+
 // An iPhone closes a page that holds too much memory (Dec 28: "A problem repeatedly occurred" while zooming in and out). Every canvas and picture
 // is counted here, on the page and in the painter, while the map is zoomed in and out over and over at an iPhone's sharpness.
 const PICTURE_COUNT = `(()=>{const g=globalThis,list=[],add=o=>{list.push(new WeakRef(o));return o};
