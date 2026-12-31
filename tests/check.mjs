@@ -336,6 +336,26 @@ check('speed: a phone drag reuses its finished map', async () => {
   expect(!problems.length,problems.join('; '));return notes.join(' | ');
  }finally{await ctx.close()}
 });
+// Swiping on across the map paints only the strip that comes into view and joins it to the finished picture. What stands there must be what a full repaint gives.
+check('speed: swiping on paints only the new strip', async () => {
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:393,height:760},sharp:3});
+ try {
+  const r=await page.evaluate(async()=>{
+   closePanel();const out=[],settle=async()=>{if(!await hmPaperSettle(60000))throw Error('the map did not settle')};
+   for(const z of [3.2,8]){
+    setZoom(z);scrollMapTo(MAPW*.46,MAPH*.5);draw();await settle();await hm.wait(300);await settle();
+    const was={...hmPaperStats},id=hmPaperRegion.id;
+    for(let k=0;k<3;k++){for(let i=0;i<12;i++){mapwrap.scrollLeft+=16;mapwrap.scrollTop+=22;await hm.wait(16)}await hm.wait(420)}
+    await settle();const q=hmPaperRegion,now={...hmPaperStats},pic=c=>{const a=document.createElement('canvas');a.width=q.cw;a.height=q.ch;const g=a.getContext('2d',{willReadFrequently:true});g.drawImage(c,0,0);const d=g.getImageData(0,0,q.cw,q.ch).data;a.width=a.height=0;return d};
+    const strip=pic(hmPaperScene.under);const made=hmPaperStats.scenes;hmPaperScene.whole=false;hmPaperScene.key='';draw();await settle();if(hmPaperStats.scenes!==made+1)throw Error('no full repaint to compare with');const full=pic(hmPaperScene.under);
+    let off=0,seen=0;for(let i=0;i<full.length;i+=4){if(full[i+3]>200)seen++;if(Math.max(Math.abs(full[i]-strip[i]),Math.abs(full[i+1]-strip[i+1]),Math.abs(full[i+2]-strip[i+2]),Math.abs(full[i+3]-strip[i+3]))>40)off++}
+    out.push({z,moved:q.id!==id,strips:now.strips-was.strips,scenes:now.scenes-was.scenes,off:off/(full.length/4),seen,same:hmPaperRegion.id===q.id});
+   }return out});
+  expect(r.every(v=>v.moved&&v.strips>0&&v.scenes===0),'a swipe across the map painted the whole picture again: '+JSON.stringify(r));
+  expect(r.every(v=>v.same&&v.seen>500&&v.off<.003),'the joined picture differs from a full one: '+JSON.stringify(r));
+  expect(!problems.length,problems.join('; '));return r.map(v=>v.z+'x: '+v.strips+' strips, '+v.scenes+' full repaints, '+(v.off*100).toFixed(2)+'% of points differ').join(' | ');
+ }finally{await ctx.close()}
+});
 // Pinch on a phone changes the two existing pictures on the compositor; one
 // normal camera layout is committed at release, with the same anchor and art.
 check('speed: a phone pinch moves the finished map before repaint', async () => {
@@ -389,7 +409,7 @@ check('memory: zooming in and out keeps to its budget', async () => {
   } });
   try {
     await page.evaluate(async () => { await hm.newCampaign(0); closePanel(); await hmPaperSettle(60000) });
-    const MB = 1048576, count = async () => { let own = await page.evaluate(() => { let received = [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0); return pictureBytes() + received }), painter = 0; for (const w of page.workers()) painter += await w.evaluate(() => globalThis.pictureBytes?.() || 0); return { page: Math.round(own / MB), painter: Math.round(painter / MB), all: Math.round((own + painter) / MB) } };
+    const MB = 1048576, count = async () => { let own = await page.evaluate(() => { let received = [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b instanceof ImageBitmap ? b.width * b.height * 4 : 0), 0); return pictureBytes() + received }), painter = 0; for (const w of page.workers()) painter += await w.evaluate(() => globalThis.pictureBytes?.() || 0); return { page: Math.round(own / MB), painter: Math.round(painter / MB), all: Math.round((own + painter) / MB) } };
     const rounds = [await count()]; let peak = 0;
     for (let r = 1; r <= 6; r++) {
       peak = Math.max(peak, await page.evaluate(async r => { let top = 0; for (const z of [1.6, 2.5, 3.6, 5, 7.5, 11, 14, 9, 5.5, 3, 1.8, 1]) { const at = drySettlementSite((r * 37) % S.p.length); setZoom(z); scrollMapTo(at.x, at.y); await hm.wait(260); top = Math.max(top, pictureBytes()) } return top }, r) / MB);
@@ -414,7 +434,7 @@ check('memory: zooming in on a lord keeps to its budget', async () => {
     const r = await page.evaluate(async () => {
       await hm.newCampaign(10); closePanel(); await hmPaperSettle(60000);
       const MB = 1048576, jeff = () => drySettlementSite(S.armies.find(a => a.owner === 0 && a.commander === 'Jeff').loc), lords = () => detailedLordRenderer?.diagnostics() || { modelBytes: 0, preparingBytes: 0, residentKeys: [] };
-      const land = () => [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0);
+      const land = () => [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b instanceof ImageBitmap ? b.width * b.height * 4 : 0), 0);
       const all = () => { const d = lords(); return { page: Math.round((pictureBytes() + land()) / MB), lords: Math.round((d.modelBytes + d.preparingBytes) / MB) } };
       const out = { rounds: [], most: 0, held: 0 }, until = async (t, ms) => { const stop = performance.now() + ms; while (!t() && performance.now() < stop) await hm.wait(100); return t() };
       for (let round = 0; round < 3; round++) { let top = { page: 0, lords: 0 };
@@ -437,7 +457,7 @@ check('memory: zooming in on House Diamond keeps to its budget', async () => {
     const r = await page.evaluate(async () => {
       await hm.newCampaign(DIAMOND); closePanel(); const initialSettled=await hmPaperSettle(60000);
       const MB = 1048576, chase = () => drySettlementSite(S.armies.find(a => a.owner === 0 && a.commander === 'Chase').loc), lords = () => detailedLordRenderer?.diagnostics() || { modelBytes: 0, preparingBytes: 0, residentKeys: [] };
-      const land = () => [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0);
+      const land = () => [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b instanceof ImageBitmap ? b.width * b.height * 4 : 0), 0);
       const all = () => { const d = lords(); return { page: Math.round((pictureBytes() + land()) / MB), lords: Math.round((d.modelBytes + d.preparingBytes) / MB) } };
       const out = { rounds: [], most: 0, held: 0, initialSettled, house:S.playerHouse, count:S.p.length, readyNames:Object.values(S.heroes).filter(h=>!h.officer).map(h=>h.name).sort() }, until = async (t, ms) => { const stop = performance.now() + ms; while (!t() && performance.now() < stop) await hm.wait(100); return t() };
       for (let round = 0; round < 3; round++) { let top = { page: 0, lords: 0 };
@@ -9348,6 +9368,29 @@ check('Diamond throne room: six native halls and four real lords', async()=>{
  for(let l=1;l<=6;l++){const f=new URL('hall-15-'+l+'.webp',dir);hall.push(createHash('sha256').update(fs.readFileSync(f)).digest('hex'))}
  expect(new Set(hall).size===6,'Diamond levels reuse the same hall bytes');
  return notes.join('; ');
+});
+
+// The crowning is seen once before the window that has always told it, and can be watched again from there.
+check('the crowning', async()=>{
+ const notes=[];
+ for(const [mobile,house] of [[{width:430,height:873},0],[{width:390,height:664},11],[{width:430,height:873},15]]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile,classic:false});
+  try{
+   await page.evaluate(async h=>{await hm.newCampaign(h);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.turn=61;S.crowned=61;S.crownAnnounced=true;window.__before=JSON.stringify(S);showCampaignEnd('victory')},house);
+   await page.waitForSelector('#crowning.crReady',{timeout:15000});expect(await page.evaluate(()=>crowning.dataset.act==='a'&&campaignEnd.open),'the crowning does not open over the window');await saveShot(page,'crowning-kneels-'+mobile.width+'-'+house+'.png',problems);
+   await page.waitForSelector('#crowning[data-act=b]',{timeout:9000});await page.waitForTimeout(1300);
+   const seen=await page.evaluate(()=>{let r=document.querySelector('.crRule').getBoundingClientRect();return {title:document.querySelector('.crPanel h2').textContent,tall:r.height,inside:r.top>0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth,wide:document.documentElement.scrollWidth<=innerWidth+1,same:JSON.stringify(S)===__before}});
+   expect(seen.title===({0:'Mark',11:'Tyler',15:'Chase'})[house]+' is crowned'&&seen.tall>=44&&seen.inside&&seen.wide&&seen.same,'crowned '+JSON.stringify(seen));await saveShot(page,'crowning-crowned-'+mobile.width+'-'+house+'.png',problems);
+   await page.locator('.crRule').click();const after=await page.evaluate(()=>({gone:!document.getElementById('crowning'),window:campaignEnd.open,text:campaignEnd.innerText,stats:campaignEnd.querySelectorAll('.campaignEndStats>div').length}));expect(after.gone&&after.window&&/is crowned/.test(after.text)&&/Continue campaign/.test(after.text)&&after.stats===6,'the window under it '+JSON.stringify(after));
+   // Again, and a tap goes straight to the crown.
+   await page.locator('.crAgain').click();await page.waitForSelector('#crowning.crReady');await page.locator('#crowning').click({position:{x:60,y:200}});await page.waitForSelector('#crowning[data-act=b]',{timeout:1000});await page.waitForTimeout(1300);await page.locator('.crRule').click();await page.locator('.campaignEndPrimary').click();expect(await page.evaluate(()=>!document.querySelector('dialog[open]')),'a window stays open');
+   // A leader who is healing is not in the hall: the window alone. A fallen house sees none of it.
+   expect(await page.evaluate(()=>{let n=Object.keys(S.heroes)[0],l=S.playerHouse?newHouseRoster(S.playerHouse)[0][0]:'Mark';S.heroes[l].recoverUntil=S.turn+3;showCampaignEnd('victory');let a=!document.getElementById('crowning')&&campaignEnd.open&&!campaignEnd.querySelector('.crAgain');campaignEnd.close();S.heroes[l].recoverUntil=0;S.defeated=S.turn;showCampaignEnd('defeat');let b=!document.getElementById('crowning')&&campaignEnd.open;campaignEnd.close();return a&&b}),'the crowning plays when it should not');
+   expect(!problems.length,problems.join(' | '));notes.push(seen.title);
+  }finally{await ctx.close()}
+ }
+ const dir=new URL('../assets/scenes/',import.meta.url);let most=0;for(const h of [0,10,11,12,13,14,15])for(const k of 'ab'){let p=new URL('crown-'+h+'-'+k+'.webp',dir);expect(fs.existsSync(p),'missing crown-'+h+'-'+k);most=Math.max(most,fs.statSync(p).size)}expect(most<420000,'a picture of '+most+' bytes');
+ return notes.join(', ')+'; largest picture '+Math.round(most/1024)+' KB';
 });
 
 // Meet the houses: the list of houses stays as it is, with one button that opens each house's lords before their castle.

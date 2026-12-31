@@ -3,11 +3,12 @@
 import json
 from throne_room import *
 from bpy_extras.object_utils import world_to_camera_view as wc
-HALL={0:['mark-sit','hannah-stand','braxton-stand','reuben-stand'],10:['jeff-sit','alicia','granite','tavian'],11:['tyler-sit','vorrak','nyra','garrick'],12:['kyle-sit','fenrik','dorian','veyra'],13:['austin-sit','ashley','mordren','gerald'],14:['glenn-sit','dale','kai','ollo']}
+HALL={0:['mark-sit','hannah-stand','braxton-stand','reuben-stand'],10:['jeff-sit','alicia','granite','tavian'],11:['tyler-sit','vorrak','nyra','garrick'],12:['kyle-sit','fenrik','dorian','veyra'],13:['austin-sit','ashley','mordren','gerald'],14:['glenn-sit','dale','kai','ollo'],15:['chase-sit','martha','charlie','ava']}
 # the seat is measured at level 4 (z .66); the page moves it to the seat of each level
 PLACE=[(0,7.75,.66,0,1.28),(-1.75,-3.7,0,24,1.16),(2.95,2.0,0,-42,1.2),(-3.0,1.7,0,44,1.2)]
 if __name__=='__main__':
     h=int(sys.argv[1]);out=sys.argv[2];os.makedirs(out,exist_ok=True);s=bpy.context.scene;F=[]
+    if h==15:PLACE[3]=(-2.9,3.5,0,30,1.12)   # Ava is as wide as two lords: so stands further back, clear of Martha
     for n,(x,y,z,a,k) in zip(HALL[h],PLACE):F.append(fig(n,x,y,z,a,k))
     light('SPOT',(0,-1.5,9.5),1700,(1,.88,.70),.3,(0,8.2,1.8),34);light('AREA',(-5,-10,7.5),620,(1,.84,.68),5,(0,0,1.5));light('AREA',(6,-6,6),300,(1,.78,.55),4,(0,1,1.2));light('AREA',(-7,7,7),500,(.60,.76,1),3,(0,1,1));light('AREA',(7,7,7),500,(.60,.76,1),3,(0,1,1));world((.10,.085,.08),1)
     s.render.film_transparent=True;R={}

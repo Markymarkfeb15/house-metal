@@ -10,7 +10,7 @@ from mathutils import Vector
 C=WORK+'/'
 def lin(h):
     h=h.lstrip('#');f=lambda c:(c/12.92 if c<=.04045 else ((c+.055)/1.055)**2.4);return tuple(f(int(h[i:i+2],16)/255) for i in(0,2,4))
-HOUSE=dict(zip(range(15),['#64457e','#ad443e','#792a40','#288b91','#4e8a3e','#b78825','#a34b79','#686caa','#9a603b','#68747b','#416b47','#611d31','#b95a20','#4a6378','#6e7034']))
+HOUSE=dict(zip(range(16),['#64457e','#ad443e','#792a40','#288b91','#4e8a3e','#b78825','#a34b79','#686caa','#9a603b','#68747b','#416b47','#611d31','#b95a20','#4a6378','#6e7034','#234936']))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 def tint(h,k=2.2):
     c=lin(HOUSE[h]) if isinstance(h,int) else lin(h);H.STYLE['cloth']=tuple(v*k for v in c);H.STYLE['roof']=tuple(v*k for v in c)

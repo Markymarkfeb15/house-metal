@@ -6,11 +6,13 @@
 //  - the scene: roads, rivers, borders (under) and villages, castles, scenery (over), kept until something in them changes;
 //  - the live part: weather, highlights, names, armies, lords and ships, painted for every frame.
 // All three cover the screen and some room around it, so a drag moves a finished picture.
-const HM_PAPER={room:.22,tall:.16,store:'hm-map-paper-v1',most:3};
+const HM_PAPER={room:.22,tall:.16,pad:60,store:'hm-map-paper-v1',most:3};
 let hmPaperWorker=null,hmPaperReady=false,hmPaperDead=false,hmPaperBusy=null,hmPaperWant=null,hmPaperSerial=0;
-let hmPaperWhole=new Map(),hmPaperView=null,hmPaperRegion=null,hmPaperScene=null,hmPaperBack='',hmPaperStats={land:0,scenes:0,draws:0,failed:''};
+let hmPaperWhole=new Map(),hmPaperView=null,hmPaperRegion=null,hmPaperScene=null,hmPaperBack='',hmPaperStats={land:0,scenes:0,strips:0,draws:0,failed:''};
 const hmPaperPossible=(()=>{try{return typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&!!OffscreenCanvas.prototype.transferToImageBitmap&&typeof createImageBitmap==='function'&&typeof DOMMatrix==='function'&&!!new OffscreenCanvas(1,1).getContext('2d')&&localStorage.getItem('hm-map-painter')!=='off'&&!/[?&]map=older\b/.test(location.search)}catch(e){return false}})();
 const hmPaperPage=document.currentScript?.src||location.href;
+// A picture nobody shows any more: a bitmap is closed, a canvas emptied.
+function hmPaperShut(b){for(let q of Array.isArray(b)?b:[b])if(q?.close)q.close();else hmEmpty(q)}
 function hmPaperOn(){return hmPaperPossible&&!hmPaperDead}
 // While a picture is on its way every arrival redraws the lords: they hold one pose until the map is finished, instead of being lit anew each time.
 function hmPaperPainting(){return hmPaperOn()&&!!(hmPaperJob||hmPaperBusy||hmPaperWant)}
@@ -28,12 +30,15 @@ function hmPaperRenew(){if(hmPaperDead)return;if(++hmPaperRenewed>5){hmPaperStop
 function hmPaperWake(){if(!hmPaperOn()||document.hidden||typeof S==='undefined'||!S||S.tactical)return;let lost=!hmHoldPictures();for(let [geo,v] of hmPaperWhole)if(!hmSeaSound(v.bmp)){hmPaperWhole.delete(geo);lost=true}if(!lost)return;if(hmPaperScene)hmPaperScene.key='';hmPaperView=null;hmPaperBack='';queueMapDraw()}
 document.addEventListener?.('visibilitychange',hmPaperWake);
 // Anything wrong: the older drawing takes over for the rest of the visit.
-function hmPaperStop(why){if(hmPaperDead)return;hmPaperDead=true;hmPaperStats.failed=why;for(let q of [hmPaperScene,hmPaperJob])if(q){hmEmpty(q.under);hmEmpty(q.over)}hmPaperView?.bmp.close?.();for(let v of hmPaperWhole.values())v.bmp.close?.();try{hmPaperWorker?.terminate()}catch(e){}hmPaperWorker=hmPaperBusy=hmPaperWant=hmPaperView=hmPaperRegion=hmPaperScene=hmPaperJob=null;hmPaperWhole.clear();mapFrameCache=null;hideCloseView();if(!S.tactical)queueMapDraw()}
+function hmPaperStop(why){if(hmPaperDead)return;hmPaperDead=true;hmPaperStats.failed=why;hmPaperForget();for(let q of [hmPaperScene,hmPaperJob])if(q){hmEmpty(q.under);hmEmpty(q.over)}hmPaperShut(hmPaperView?.bmp);for(let v of hmPaperWhole.values())v.bmp.close?.();try{hmPaperWorker?.terminate()}catch(e){}hmPaperWorker=hmPaperBusy=hmPaperWant=hmPaperView=hmPaperRegion=hmPaperScene=hmPaperJob=null;hmPaperWhole.clear();mapFrameCache=null;hideCloseView();if(!S.tactical)queueMapDraw()}
 // What the land is painted from. Test 'speed: ...' checks that the painters read nothing else of the campaign.
 function hmPaperState(){return {turn:S.turn,startLayoutVersion:S.startLayoutVersion,playerHouse:S.playerHouse||0,towers:S.towers||[],p:S.p.map(p=>({name:p.name,owner:p.owner,terrain:p.terrain,b:p.b,pop:p.pop,extraCastle:p.extraCastle,outlaw:p.outlaw,resource:p.resource}))}}
 function hmPaperLandKey(){return [landscapeSeason(),S.startLayoutVersion,S.playerHouse||0,mapMode,mapDetailMode,S.p.map(p=>[p.terrain,p.owner,p.b.join('.'),p.extraCastle?1:0].join()).join('|'),(S.towers||[]).map(q=>q.i).sort((a,b)=>a-b).join()].join(';')}
 // Native source LRU can replace a decoded atlas without changing the number
 // of ready sheets. A newly completed decode always invalidates the scene.
+// The picture on the screen has all it needs: one that arrives now is for the strip ahead, and nothing here has to be painted again.
+let hmPaperLiveLacks=false;
+function hmPaperContent(){return hmPaperOn()&&closeViewActive&&!hmPaperLiveLacks&&!!hmPaperScene?.whole&&hmPaperScene.id===hmPaperRegion?.id}
 function hmPaperArtCount(){return stillArtArrival}
 function hmPaperSceneKey(){return [hmPaperLandKey(),atmosphereMode,march?1:0,mapLifeOn()?1:0,S.p.map(p=>(p.outlaw||'')+Math.round((p.pop||0)/60)).join(),JSON.stringify([S.towers,S.fleets]),(S.sieges||[]).map(z=>z.target).join()].join('#')}
 // Which picture of the whole land this zoom shows, as mapGeoKey tells the older way.
@@ -54,20 +59,23 @@ function hmPaperSheet(old,w,h){let cv=old||document.createElement('canvas');if(c
 // Ask for the land this view needs. One picture is painted at a time and only the newest wish waits.
 function hmPaperAsk(q,key){let spec=hmPaperWholeSpec(q.zoom),job=null;
  if(!spec.live){let have=hmPaperWhole.get(spec.geo);if(have?.key!==key)job={kind:'whole',want:spec.geo+'|'+key}}
- else{let v=hmPaperView;if(!v||v.key!==key||v.zoom!==q.zoom||v.q.id!==q.id)job={kind:'view',want:q.id+'|'+q.zoom+'|'+key,q}}
- if(!job){hmPaperWant=null;return}
+ else{let v=hmPaperView;if(!v||v.key!==key||v.zoom!==q.zoom||v.q.id!==q.id){let parts=v&&v.key===key?hmPaperParts(v.q,q):null;job={kind:'view',want:q.id+'|'+q.zoom+'|'+key,q};if(parts){job.parts=parts;job.from=v.q.id}}}
+ if(!job){if(!hmPaperNext||hmPaperNext.q===q||hmPaperNext.key.split('#')[0]!==key||hmPaperNext.land)hmPaperWant=null;else hmPaperAsk(hmPaperNext.q,key);return}
  if(hmPaperBusy?.want===job.want)return;Object.assign(job,{key,spec,early:job.kind==='whole'&&!hmPaperWhole.size,zoom:q.zoom,modes:[mapDetailMode,atmosphereMode],screen:{w:mapwrap.clientWidth,h:mapwrap.clientHeight,dpr:window.devicePixelRatio||1},state:hmPaperState()});hmPaperWant=job;hmPaperSend()}
 let hmPaperHold=false;
 function hmPaperSend(){if(!hmPaperWorker||hmPaperHold||hmPaperBusy||!hmPaperWant)return;hmPaperBusy=hmPaperWant;hmPaperWant=null;hmPaperBusy.id=++hmPaperSerial;hmPaperBusy.t=performance.now();hmPaperWorker.postMessage({paint:hmPaperBusy})}
 function hmPaperArrived(m){if(hmPaperDead){m.picture?.close?.();return}if(m.failed){hmPaperStop(m.failed);return}
  if(m.kept){try{localStorage.setItem('hm-map-paper',m.kept)}catch(e){}return}
  if(m.ready){hmPaperReady=true;hmPaperStats.boot=Math.round(performance.now());hmPaperSend();return}
- let job=hmPaperBusy;if(!job||m.id!==job.id){m.picture?.close?.();return}
- if(!m.lost&&!hmPaperStats.land&&hmPaperBlank(m.picture)){hmPaperStop('blank picture');return}
+ let job=hmPaperBusy;if(!job||m.id!==job.id){hmPaperShut(m.picture);return}
+ if(!m.lost&&!hmPaperStats.land&&!job.parts&&hmPaperBlank(m.picture)){hmPaperStop('blank picture');return}
  if(m.lost||job.kind==='whole'&&!hmSeaSound(m.picture)){m.picture?.close?.();hmPaperRenew();return}
  hmPaperStats.land++;hmPaperStats.last=Math.round(performance.now()-job.t);
  if(!m.more)hmPaperBusy=null;
- if(job.kind==='whole'){hmPaperKeep(job.spec.geo,job.key,m.picture);if(!m.more&&job.spec.geo===hmPaperWholeSpec(1).geo)hmPaperSave(job.key,m.picture)}else{hmPaperView?.bmp.close?.();hmPaperView={key:job.key,zoom:job.zoom,q:job.q,bmp:m.picture}}
+ if(job.kind==='whole'){hmPaperKeep(job.spec.geo,job.key,m.picture);if(!m.more&&job.spec.geo===hmPaperWholeSpec(1).geo)hmPaperSave(job.key,m.picture)}else if(job.parts){if(m.more){hmPaperShut(m.picture);return}
+  // Only the new strip of land was painted. It waits for the rest of its picture, or joins what is on the screen.
+  if(hmPaperView?.q.id===job.from&&hmPaperView.key===job.key){if(hmPaperNext?.q===job.q){hmPaperNext.land={parts:job.parts,pics:m.picture};hmPaperSend();hmPaperSwap();return}hmPaperView.bmp=hmPaperJoin(hmPaperView.bmp,hmPaperView.q,job.q,job.parts,m.picture);hmPaperView.q=job.q;if(job.q!==hmPaperRegion)hmPaperWant=null}else hmPaperShut(m.picture)}
+ else{hmPaperShut(hmPaperView?.bmp);hmPaperView={key:job.key,zoom:job.zoom,q:job.q,bmp:m.picture}}
  hmPaperBack='';hmPaperSend();if(!S.tactical&&!hmPaperFrame)hmPaperFrame=requestAnimationFrame(()=>{hmPaperFrame=0;if(!S.tactical&&(!gesture||gesture.kind!=='pinch'))draw()})}
 let hmPaperFrame=0;
 // A browser that hands back an empty picture gets the older drawing.
@@ -75,10 +83,10 @@ function hmPaperBlank(bmp){let cv=document.createElement('canvas');cv.width=cv.h
 // Close up, the finer picture of the whole land has nothing to show once the close one is there. It goes when the map has been still a while.
 if(hmPaperPossible)setInterval(()=>{if(!hmPaperOn()||typeof S==='undefined'||!S||S.tactical||gesture||hmPaperPainting()||!hmPaperView||hmPaperView.zoom!==mapZoom||!hmPaperWholeSpec(mapZoom).live||performance.now()-(hmPaperScene?.made||0)<6000)return;hmPaperThin()},3000);
 // Far out the close picture has nothing to show.
-if(hmPaperPossible)setInterval(()=>{if(!hmPaperView||typeof S==='undefined'||!S||S.tactical||gesture||hmPaperBusy||hmPaperWholeSpec(mapZoom).live||performance.now()-(hmPaperScene?.made||0)<2000)return;hmPaperView.bmp.close?.();hmPaperView=null},1500);
+if(hmPaperPossible)setInterval(()=>{if(!hmPaperView||typeof S==='undefined'||!S||S.tactical||gesture||hmPaperBusy||hmPaperWholeSpec(mapZoom).live||performance.now()-(hmPaperScene?.made||0)<2000)return;hmPaperShut(hmPaperView.bmp);hmPaperView=null},1500);
 function hmPaperThin(){let first=hmPaperWholeSpec(1).geo;for(let [geo,v] of hmPaperWhole)if(geo!==first&&hmPaperWhole.has(first)){v.bmp.close?.();hmPaperWhole.delete(geo)}}
 // A battle needs the memory more than a hidden map does.
-if(hmPaperPossible)setInterval(()=>{if(!hmPaperOn()||typeof S==='undefined'||!S?.tactical||!hmPaperScene&&!hmPaperView)return;for(let q of [hmPaperScene,hmPaperJob])if(q)for(let cv of [q.under,q.over])cv.width=cv.height=0;hmPaperScene=hmPaperJob=hmPaperRegion=null;hmPaperView?.bmp.close?.();hmPaperView=null;hideCloseView();if(closeViewCanvas)closeViewCanvas.width=closeViewCanvas.height=1;hmStampsRest();hmPaperThin();if(!hmPaperBusy)hmPaperWorker?.postMessage({rest:true})},3000);
+if(hmPaperPossible)setInterval(()=>{if(!hmPaperOn()||typeof S==='undefined'||!S?.tactical||!hmPaperScene&&!hmPaperView)return;hmPaperForget();for(let q of [hmPaperScene,hmPaperJob])if(q){hmEmpty(q.under);hmEmpty(q.over)}hmPaperScene=hmPaperJob=hmPaperRegion=null;hmPaperShut(hmPaperView?.bmp);hmPaperView=null;hideCloseView();if(closeViewCanvas)closeViewCanvas.width=closeViewCanvas.height=1;hmStampsRest();hmPaperThin();if(!hmPaperBusy)hmPaperWorker?.postMessage({rest:true})},3000);
 // The picture for zoom one is always kept, and the last one used beside it.
 function hmPaperKeep(geo,key,bmp){hmPaperWhole.get(geo)?.bmp.close?.();hmPaperWhole.delete(geo);hmPaperWhole.set(geo,{key,bmp,geo});let first=hmPaperWholeSpec(1).geo;for(let k of hmPaperWhole.keys()){if(hmPaperWhole.size<=HM_PAPER.most-1)break;if(k!==first&&k!==geo){hmPaperWhole.get(k).bmp.close?.();hmPaperWhole.delete(k)}}}
 // The best picture of the whole land there is: the right one, else the finest one that is not out of date.
@@ -96,46 +104,102 @@ function hmPaperSoon(ms){if(!hmPaperLater)hmPaperLater=setTimeout(()=>{hmPaperLa
 // The scene is painted a slice at a time between frames, on sheets of its own; the last scene stands in, moved and enlarged, until it is done.
 let hmPaperJob=null,hmPaperSlice=0;
 function hmPaperSteps(q){let list=[()=>drawSeaCrossings(!!march),drawNavies,drawConnectedRivers,drawRoads,drawGeographicBridges,drawGeographicFalls,terrainLight,()=>drawBorders(true)].map(paint=>({paint}));for(let i=0;i<S.p.length;i++){let a=provinceBounds[i],b=q.bounds;if(!a||a.x1>=b.x0&&a.x0<=b.x1&&a.y1>=b.y0&&a.y0<=b.y1)list.push({over:1,paint:()=>campaignProvinceArt(i)})}list.push({over:1,paint:drawOffshoreSkerries},{over:1,paint:()=>{if(mapZoom>=2.5)drawHarbors()}});for(let t of S.towers||[])list.push({over:1,paint:()=>drawRegionalTower(t)});return list}
-function hmPaperBuild(q,key,art){if(hmPaperJob?.id===q.id&&hmPaperJob.key===key)return;hmHoldPictures();let old=hmPaperJob;hmPaperJob={key,art,id:q.id,q,at:0,begun:performance.now(),steps:hmPaperSteps(q),under:hmPaperSheet(old?.under,q.cw,q.ch),over:hmPaperSheet(old?.over,q.cw,q.ch),life:null};if(!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)}
+function hmPaperBuild(q,key,art){if(hmPaperJob?.id===q.id&&hmPaperJob.key===key)return;if(hmPaperNext&&hmPaperNext.q!==q)hmPaperForget();hmHoldPictures();let have=hmPaperScene,parts=have?.whole&&have.key===key?hmPaperParts(have.q,q):null,old=hmPaperJob;
+ if(old?.parts){hmPaperDropParts(old);old=null}
+ // The map only moved: just the strip that comes into view is painted, on small sheets of its own.
+ if(parts){if(old){hmEmpty(old.under);hmEmpty(old.over)}hmPaperJob={key,art,id:q.id,q,at:0,begun:performance.now(),from:have,parts:parts.map(p=>({q:p,under:hmPaperSheet(null,p.cw,p.ch),over:hmPaperSheet(null,p.cw,p.ch),life:null})),steps:[]};for(let p of hmPaperJob.parts)for(let s of hmPaperSteps(p.q))hmPaperJob.steps.push({...s,part:p});if(!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
+ hmPaperJob={key,art,id:q.id,q,at:0,begun:performance.now(),steps:hmPaperSteps(q),under:hmPaperSheet(old?.under,q.cw,q.ch),over:hmPaperSheet(old?.over,q.cw,q.ch),life:null};if(!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)}
 function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.tactical&&!all)return;if(gesture?.preview&&!all){hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
  // The zoom or the view changed since: the next draw asks again.
- if(job.q!==hmPaperRegion||job.q.zoom!==mapZoom){if(!gesture)queueMapDraw();return}
+ if(job.q!==hmPaperRegion&&job.q!==hmPaperNext?.q||job.q.zoom!==mapZoom){if(!gesture)queueMapDraw();return}
  // Short slices; longer ones the longer it takes, so a slow phone gets its scene as well.
- let missed=stillMissed,start=performance.now(),room=Math.min(gesture?14:1e9,Math.max(9,(start-job.begun)/5)),keep={ctx,mapLife,rasterScale,frameBounds,closeViewActive},done=false;
- try{rasterScale=job.q.sx*job.q.dpr;frameBounds=job.q.bounds;closeViewActive=true;let a=job.under.getContext('2d'),b=job.over.getContext('2d');hmPaperFace(a,job.q);hmPaperFace(b,job.q);if(!job.life){ctx=b;mapLifeBegin();job.life=mapLife}mapLife=job.life;
-  while(job.at<job.steps.length){let s=job.steps[job.at++];ctx=s.over?b:a;s.paint();if(!all&&performance.now()-start>room)break}done=job.at>=job.steps.length}
+ let missed=stillMissed,asked=stillAsked,start=performance.now(),room=job.parts?(gesture?6:12):Math.min(gesture?14:1e9,Math.max(9,(start-job.begun)/5)),keep={ctx,mapLife,rasterScale,frameBounds,closeViewActive},done=false;
+ try{rasterScale=job.q.sx*job.q.dpr;closeViewActive=true;let on=null,a,b;
+  while(job.at<job.steps.length){let s=job.steps[job.at++],to=s.part||job;if(on!==to){on=to;a=to.under.getContext('2d');b=to.over.getContext('2d');frameBounds=to.q.bounds;hmPaperFace(a,to.q);hmPaperFace(b,to.q);if(!to.life){ctx=b;mapLifeBegin();to.life=mapLife}mapLife=to.life}
+   ctx=s.over?b:a;s.paint();if(!all&&performance.now()-start>room)break}done=job.at>=job.steps.length}
  finally{({ctx,mapLife,rasterScale,frameBounds,closeViewActive}=keep)}
  // Something in this scene had to do without its picture, also if the file is back by now.
  if(stillMissed!==missed)job.held=true;
+ if(stillAsked!==asked)job.lacks=true;
  if(!done){hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
+ if(job.parts){
+  // The strip is still out of sight, so it can wait for pictures that are being opened, and is then painted once more with them.
+  if(!all&&job.lacks&&performance.now()-job.begun<4000){if(hmSheetsOpening()){setTimeout(()=>{if(hmPaperJob===job&&!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)},40);return}
+   job.lacks=job.held=false;job.at=0;job.art=hmPaperArtCount();for(let p of job.parts){p.life=null;hmPaperSheet(p.under,p.q.cw,p.q.ch);hmPaperSheet(p.over,p.q.cw,p.q.ch)}hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
+  hmPaperStats.strips=(hmPaperStats.strips||0)+1;hmPaperJob=null;
+  if(hmPaperNext?.q===job.q){hmPaperNext.job=job;hmPaperSwap();return}
+  hmPaperMerge(job);if(!all&&!S.tactical)draw();return}
  // A closed sheet is being opened again for this scene: the last one stays on the screen until its picture can be cut.
  if(!all&&performance.now()-job.begun<4000){let waking=hmSheetsWaking();if(waking){job.held=true;setTimeout(()=>{if(hmPaperJob===job&&!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)},40);return}
-  if(job.held){job.held=false;job.at=0;job.life=null;job.art=hmPaperArtCount();hmPaperSheet(job.under,job.q.cw,job.q.ch);hmPaperSheet(job.over,job.q.cw,job.q.ch);hmPaperSlice=requestAnimationFrame(hmPaperWork);return}}
- hmPaperStats.scenes++;let old=hmPaperScene;hmPaperJob=null;hmPaperScene={key:job.key,art:job.art,id:job.id,q:job.q,made:performance.now(),under:job.under,over:job.over,life:job.life};if(old)old.under.width=old.under.height=old.over.width=old.over.height=0;if(!all&&!S.tactical)draw()}
+  if(job.held){job.held=job.lacks=false;job.at=0;job.life=null;job.art=hmPaperArtCount();hmPaperSheet(job.under,job.q.cw,job.q.ch);hmPaperSheet(job.over,job.q.cw,job.q.ch);hmPaperSlice=requestAnimationFrame(hmPaperWork);return}}
+ hmPaperStats.scenes++;let old=hmPaperScene;hmPaperJob=null;hmPaperScene={key:job.key,art:job.art,id:job.id,q:job.q,made:performance.now(),under:job.under,over:job.over,life:job.life,whole:!job.lacks};if(old)old.under.width=old.under.height=old.over.width=old.over.height=0;if(!all&&!S.tactical)draw()}
+// Moving on across the map. What is new in the picture q, when the picture a already shows the rest of it: one or two strips, each a small picture of its own.
+function hmPaperParts(a,q){if(!a||a.zoom!==q.zoom||a.w!==q.w||a.dpr!==q.dpr||a.id===q.id)return null;let dx=Math.round((a.left-q.left)*q.dpr),dy=Math.round((a.top-q.top)*q.dpr),x0=Math.max(0,dx),y0=Math.max(0,dy),x1=Math.min(q.cw,dx+a.cw),y1=Math.min(q.ch,dy+a.ch);if(x1<=x0||y1<=y0||(x1-x0)*(y1-y0)<q.cw*q.ch*.4)return null;
+ let out=[],add=(x,y,w,h)=>{if(w<1||h<1)return;let left=q.left+x/q.dpr,top=q.top+y/q.dpr,width=w/q.dpr,height=h/q.dpr,pad=HM_PAPER.pad;out.push({...q,px:x,py:y,left,top,right:left+width,bottom:top+height,width,height,cw:w,ch:h,bounds:{x0:left/q.sx-pad,y0:top/q.sy-pad,x1:(left+width)/q.sx+pad,y1:(top+height)/q.sy+pad}})};
+ add(0,0,q.cw,y0);add(0,y1,q.cw,q.ch-y1);add(0,y0,x0,y1-y0);add(x1,y0,q.cw-x1,y1-y0);return out.length?out:null}
+// Moves a finished sheet along and sets the new strips beside it.
+function hmPaperJoin(sheet,a,q,parts,pics){let dx=Math.round((a.left-q.left)*q.dpr),dy=Math.round((a.top-q.top)*q.dpr),cv=sheet;if(!cv.getContext||cv.width!==q.cw||cv.height!==q.ch){cv=document.createElement('canvas');cv.width=q.cw;cv.height=q.ch}let g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.globalCompositeOperation='copy';g.drawImage(sheet,dx,dy);g.globalCompositeOperation='source-over';if(cv!==sheet)hmPaperShut(sheet);
+ parts.forEach((p,k)=>{let r=p.q?.px!==undefined?p.q:p;g.clearRect(r.px,r.py,r.cw,r.ch);g.drawImage(pics[k],r.px,r.py)});hmPaperShut(pics);return cv}
+function hmPaperDropParts(job){for(let p of job?.parts||[]){hmEmpty(p.under);hmEmpty(p.over)}}
+// The strips a job painted join the scene they were painted for.
+function hmPaperMerge(job){let sc=job.from;if(sc!==hmPaperScene||!sc.under.width){hmPaperDropParts(job);return false}
+ sc.under=hmPaperJoin(sc.under,sc.q,job.q,job.parts,job.parts.map(p=>p.under));sc.over=hmPaperJoin(sc.over,sc.q,job.q,job.parts,job.parts.map(p=>p.over));
+ if(sc.life?.on){let b=job.q.bounds,at=o=>o.m?.transformPoint?o.m.transformPoint({x:o.x||0,y:o.y||0}):o;for(let k of ['flags','smoke','mills','farms','stalls']){let seen=new Set(),all=[];for(let o of [...sc.life[k],...job.parts.flatMap(p=>p.life?.[k]||[])]){let p=at(o),id=Math.round(p.x*40)+','+Math.round(p.y*40);if(seen.has(id)||p.x<b.x0||p.x>b.x1||p.y<b.y0||p.y>b.y1)continue;seen.add(id);all.push(o)}sc.life[k]=all}}
+ Object.assign(sc,{q:job.q,id:job.id,art:job.art,made:performance.now(),whole:!job.lacks});return true}
+// The picture ahead: begun while the finger still has some way to go, shown once all of it is there. Until then the one on the screen stays as it is.
+let hmPaperNext=null,hmPaperWas=null;
+function hmPaperForget(){let n=hmPaperNext;hmPaperNext=null;if(!n)return;hmPaperDropParts(n.job);hmPaperShut(n.land?.pics);if(hmPaperJob?.q===n.q){hmPaperDropParts(hmPaperJob);hmPaperJob=null}}
+// The same picture moved the way the map goes, with most of its room ahead; null when there is no need.
+function hmPaperShift(m,q,was){if(!q||!was||was.zoom!==mapZoom||q.zoom!==mapZoom||q.w!==m.r.width||q.dpr!==m.dpr)return null;
+ let go=(from,to,pos,end,size,max,was)=>{let spare=size-(end-pos),near=spare*.17,behind=spare*.18,move=pos-was;if(move>0&&to-end<near&&to<max-1)return Math.min(max-size,pos-behind);if(move<0&&pos-from<near&&from>1)return Math.max(0,end+behind-size);return from},px=v=>Math.round(v*m.dpr)/m.dpr;
+ let left=px(m.ox+go(q.left,q.right,m.left,m.right,q.width,m.r.width,was.left))-m.ox,top=px(m.oy+go(q.top,q.bottom,m.top,m.bottom,q.height,m.r.height,was.top))-m.oy;
+ if(Math.abs(left-q.left)<1&&Math.abs(top-q.top)<1)return null;
+ let n={...q,id:++hmPaperSerial,left,top,right:left+q.width,bottom:top+q.height};n.bounds={x0:left/m.sx-28,y0:top/m.sy-28,x1:n.right/m.sx+28,y1:n.bottom/m.sy+28};return hmPaperParts(q,n)?n:null}
+function hmPaperAhead(m){let q=hmPaperRegion,sc=hmPaperScene,was=hmPaperWas;hmPaperWas={left:m.left,top:m.top,zoom:mapZoom};if(!was||hmPaperNext||hmPaperJob||hmPaperBusy||!sc?.whole||sc.id!==q.id)return;
+ let n=hmPaperShift(m,q,was);if(!n)return;let land=hmPaperLandKey(),key=hmPaperSceneKey(),live=hmPaperWholeSpec(mapZoom).live;if(sc.key!==key||live&&!(hmPaperView?.key===land&&hmPaperView.q.id===q.id))return;
+ hmPaperNext={q:n,key,job:null,land:live?null:true};hmPaperBuild(n,key,hmPaperArtCount());if(live)hmPaperAsk(n,land)}
+function hmPaperSwap(){let n=hmPaperNext;if(!n?.job||!n.land)return;if(gesture?.kind==='pinch'||n.q.zoom!==mapZoom||S.tactical){hmPaperForget();return}hmPaperNext=null;
+ if(!hmPaperMerge(n.job)){hmPaperShut(n.land.pics);return}
+ if(n.land.pics){hmPaperView.bmp=hmPaperJoin(hmPaperView.bmp,hmPaperView.q,n.q,n.land.parts,n.land.pics);hmPaperView.q=n.q}
+ hmPaperRegion=n.q;if(!hmPaperFrame)hmPaperFrame=requestAnimationFrame(()=>{hmPaperFrame=0;if(!S.tactical&&gesture?.kind!=='pinch')draw()})}
+// Trails and fields are worked out once for each province, which takes a moment. While the map lies still they are readied for the provinces round about,
+// one at a time, so that a drag finds them done.
+const hmPaperKnown=new Set();
+function hmPaperReady1(){if(!hmPaperOn()||typeof S==='undefined'||!S||S.tactical||document.hidden||mapZoom<2.5||!hmPaperScene||!hmPaperRegion||mapMoving(700)||hmPaperPainting())return false;if(localTrailCache.size<hmPaperKnown.size)hmPaperKnown.clear();
+ let b=hmPaperRegion.bounds,x=(b.x0+b.x1)/2,y=(b.y0+b.y1)/2,best=-1,far=Infinity;for(let i=0;i<S.p.length;i++){if(hmPaperKnown.has(i))continue;let c=geom.centers[i],d=(c.x-x)**2+(c.y-y)**2;if(d<far){far=d;best=i}}if(best<0)return false;provinceLocalTrails(best);regionalSites(best);provinceScenery(best);hmPaperKnown.add(best);return true}
+if(hmPaperPossible)(function next(){setTimeout(()=>{let more=false;try{more=hmPaperReady1()}catch(e){}next.wait=more?70:900;next()},next.wait||4000)})();
 // Everything at once, for checks and pictures: the whole scene and the newest land.
-async function hmPaperSettle(ms=20000){let until=performance.now()+ms;draw();while(hmPaperOn()&&performance.now()<until){if(hmPaperJob){cancelAnimationFrame(hmPaperSlice);hmPaperWork(0,true);draw()}if(!pinchRedrawTimer&&!gesture?.preview&&hmPaperRegion?.zoom===mapZoom&&hmPaperScene?.id===hmPaperRegion?.id&&hmPaperReady&&!hmPaperBusy&&!hmPaperWant&&!hmPaperJob&&hmPaperScene?.art===hmPaperArtCount()&&![...stillSheets.values()].some(v=>v.opening))return true;await new Promise(z=>setTimeout(z,40));draw()}return !hmPaperOn()}
+async function hmPaperSettle(ms=20000){let until=performance.now()+ms;draw();while(hmPaperOn()&&performance.now()<until){if(hmPaperJob){cancelAnimationFrame(hmPaperSlice);hmPaperWork(0,true);draw()}if(!pinchRedrawTimer&&!gesture?.preview&&!hmPaperNext&&hmPaperRegion?.zoom===mapZoom&&hmPaperScene?.id===hmPaperRegion?.id&&hmPaperReady&&!hmPaperBusy&&!hmPaperWant&&!hmPaperJob&&hmPaperScene?.art===hmPaperArtCount()&&![...stillSheets.values()].some(v=>v.opening))return true;await new Promise(z=>setTimeout(z,40));draw()}return !hmPaperOn()}
 function hmPaperShow(g,scene,sheet,q){let a=scene.q;if(a===q){g.setTransform(1,0,0,1,0,0);g.drawImage(sheet,0,0);hmPaperFace(g,q)}else g.drawImage(sheet,a.left/a.sx,a.top/a.sy,a.width/a.sx,a.height/a.sy)}
-function hmPaperDraw(){let m=hmPaperMetrics();if(!m)return true;let layer=closeViewLayer();if(!layer||!closeViewContext)return false;let start=performance.now(),q=hmPaperRegion;hmPaperStats.draws++;
- if(!hmPaperCovers(q,m))q=hmPaperRegion=hmPaperRoom(m);
- let land=hmPaperLandKey(),key=hmPaperSceneKey(),g=closeViewContext,keep=ctx;hmPaperAsk(q,land);hmPaperBackdrop(land);
+function hmPaperDraw(){let m=hmPaperMetrics();if(!m)return true;let layer=closeViewLayer();if(!layer||!closeViewContext)return false;let start=performance.now(),q=hmPaperRegion;hmPaperStats.draws++;if(gesture?.moved)hmPaperPanDrawn=true;
+ let land=hmPaperLandKey(),key=hmPaperSceneKey(),next=hmPaperNext;if(next&&(next.key!==key||next.q.zoom!==mapZoom)){hmPaperForget();next=null}
+ if(!hmPaperCovers(q,m)){
+  // The finger was faster than the brush: the picture ahead comes on as far as it is.
+  if(next&&hmPaperCovers(next.q,m)){hmPaperNext=null;q=hmPaperRegion=next.q;if(next.job)hmPaperMerge(next.job);if(next.land?.pics){hmPaperView.bmp=hmPaperJoin(hmPaperView.bmp,hmPaperView.q,q,next.land.parts,next.land.pics);hmPaperView.q=q}}
+  else{hmPaperForget();let on=hmPaperShift(m,q,hmPaperWas);hmPaperWas={left:m.left,top:m.top,zoom:mapZoom};q=hmPaperRegion=on&&hmPaperCovers(on,m)?on:hmPaperRoom(m)}}
+ let g=closeViewContext,keep=ctx;hmPaperAsk(q,land);hmPaperBackdrop(land);
  rasterScale=q.sx*q.dpr;frameBounds=q.bounds;closeViewActive=true;
- let scene=hmPaperScene,art=hmPaperArtCount();if(art!==hmPaperArtSeen){hmPaperArtSeen=art;hmPaperArtAt=start}
+ let scene=hmPaperScene,art=hmPaperArtCount();if(scene?.whole)scene.art=art;if(art!==hmPaperArtSeen){hmPaperArtSeen=art;hmPaperArtAt=start}
  // Drawings that arrive one after another are painted in together, once no new one has come for a moment.
  if(!scene||scene.id!==q.id||scene.key!==key||scene.art!==art&&(start-hmPaperArtAt>450||start-scene.made>2500))hmPaperBuild(q,key,art);else if(scene.art!==art)hmPaperSoon(460);
  try{
   if(layer.width!==q.cw||layer.height!==q.ch){layer.width=q.cw;layer.height=q.ch}
   ctx=g;hmPaperFace(g,q);hmPaperGround(g,q,land);
   armyHits=[];mapLifeBegin();if(mapLife.on&&scene?.life.on)for(let k of ['flags','smoke','mills','farms','stalls'])mapLife[k]=scene.life[k].slice();
-  drawCampaignWeather();if(scene)hmPaperShow(g,scene,scene.under,q);
+  let asked=stillAsked;drawCampaignWeather();if(scene)hmPaperShow(g,scene,scene.under,q);
   if(mapZoom<1.8)campaignChosenTerritory();
   let targets=selectedMapHero?new Set(heroTravelTargets(selectedMapHero)):null;for(let i=0;i<S.p.length;i++)if(inView(i))campaignHighlight(i,targets);
   if(scene)hmPaperShow(g,scene,scene.over,q);
   for(let i=0;i<S.p.length;i++)if(inView(i))campaignCaption(i);
-  drawCampaignLive()}finally{ctx=keep;frameBounds=null}
+  drawCampaignLive();hmPaperLiveLacks=stillAsked!==asked}finally{ctx=keep;frameBounds=null}
  layer.style.display='block';hmPaperPlace();trackMapFrame(start);return true}
+// After a drag the picture is still right: weather, names and living things are looked after once the map lies still, so a run of swipes is not interrupted.
+let hmPaperRestTimer=0;
+function hmPaperRest(){if(!hmPaperOn()||!closeViewActive||S.tactical||hmPaperPanDrawn||!hmPaperCovers(hmPaperRegion,hmPaperMetrics()||{}))return false;drawMiniMap();clearTimeout(hmPaperRestTimer);hmPaperRestTimer=setTimeout(()=>{hmPaperRestTimer=0;if(!S.tactical)queueMapDraw()},240);return true}
+let hmPaperPanDrawn=false;
 // A drag that nears the edge of the picture gets a new one while the finger still moves.
 let hmPaperNear=0;
-function hmPaperScrolled(){if(!hmPaperOn()||!closeViewActive||S.tactical||hmPaperNear)return;hmPaperNear=requestAnimationFrame(()=>{hmPaperNear=0;if(S.tactical||gesture?.kind==='pinch')return;let m=hmPaperMetrics();if(m&&!hmPaperCovers(hmPaperRegion,m))draw()})}
+function hmPaperScrolled(){if(!hmPaperOn()||!closeViewActive||S.tactical||hmPaperNear)return;hmPaperNear=requestAnimationFrame(()=>{hmPaperNear=0;if(S.tactical||gesture?.kind==='pinch')return;let m=hmPaperMetrics();if(!m)return;if(!hmPaperCovers(hmPaperRegion,m))draw();else hmPaperAhead(m)})}
 // The picture of the whole land is kept between visits. It is art only: never a save, and thrown away with a new version.
 function hmPaperStore(){return new Promise((ok,no)=>{let q=indexedDB.open(HM_PAPER.store,1);q.onupgradeneeded=()=>q.result.createObjectStore('art');q.onsuccess=()=>{q.result.onversionchange=()=>q.result.close();ok(q.result)};q.onerror=q.onblocked=()=>no(Error('no store'))})}
 function hmPaperStoreKey(key){return [document.querySelector('meta[name="house-metal-version"]')?.content,hmPaperStats.mark,hmPaperWholeSpec(1).geo,key].join('~')}
