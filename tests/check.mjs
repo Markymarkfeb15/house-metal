@@ -9350,6 +9350,29 @@ check('Diamond throne room: six native halls and four real lords', async()=>{
  return notes.join('; ');
 });
 
+// The crowning is seen once before the window that has always told it, and can be watched again from there.
+check('the crowning', async()=>{
+ const notes=[];
+ for(const [mobile,house] of [[{width:430,height:873},0],[{width:390,height:664},11],[{width:430,height:873},15]]){
+  const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile,classic:false});
+  try{
+   await page.evaluate(async h=>{await hm.newCampaign(h);clearInterval(worldTimer);closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());S.turn=61;S.crowned=61;S.crownAnnounced=true;window.__before=JSON.stringify(S);showCampaignEnd('victory')},house);
+   await page.waitForSelector('#crowning.crReady',{timeout:15000});expect(await page.evaluate(()=>crowning.dataset.act==='a'&&campaignEnd.open),'the crowning does not open over the window');await saveShot(page,'crowning-kneels-'+mobile.width+'-'+house+'.png',problems);
+   await page.waitForSelector('#crowning[data-act=b]',{timeout:9000});await page.waitForTimeout(1300);
+   const seen=await page.evaluate(()=>{let r=document.querySelector('.crRule').getBoundingClientRect();return {title:document.querySelector('.crPanel h2').textContent,tall:r.height,inside:r.top>0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth,wide:document.documentElement.scrollWidth<=innerWidth+1,same:JSON.stringify(S)===__before}});
+   expect(seen.title===({0:'Mark',11:'Tyler',15:'Chase'})[house]+' is crowned'&&seen.tall>=44&&seen.inside&&seen.wide&&seen.same,'crowned '+JSON.stringify(seen));await saveShot(page,'crowning-crowned-'+mobile.width+'-'+house+'.png',problems);
+   await page.locator('.crRule').click();const after=await page.evaluate(()=>({gone:!document.getElementById('crowning'),window:campaignEnd.open,text:campaignEnd.innerText,stats:campaignEnd.querySelectorAll('.campaignEndStats>div').length}));expect(after.gone&&after.window&&/is crowned/.test(after.text)&&/Continue campaign/.test(after.text)&&after.stats===6,'the window under it '+JSON.stringify(after));
+   // Again, and a tap goes straight to the crown.
+   await page.locator('.crAgain').click();await page.waitForSelector('#crowning.crReady');await page.locator('#crowning').click({position:{x:60,y:200}});await page.waitForSelector('#crowning[data-act=b]',{timeout:1000});await page.waitForTimeout(1300);await page.locator('.crRule').click();await page.locator('.campaignEndPrimary').click();expect(await page.evaluate(()=>!document.querySelector('dialog[open]')),'a window stays open');
+   // A leader who is healing is not in the hall: the window alone. A fallen house sees none of it.
+   expect(await page.evaluate(()=>{let n=Object.keys(S.heroes)[0],l=S.playerHouse?newHouseRoster(S.playerHouse)[0][0]:'Mark';S.heroes[l].recoverUntil=S.turn+3;showCampaignEnd('victory');let a=!document.getElementById('crowning')&&campaignEnd.open&&!campaignEnd.querySelector('.crAgain');campaignEnd.close();S.heroes[l].recoverUntil=0;S.defeated=S.turn;showCampaignEnd('defeat');let b=!document.getElementById('crowning')&&campaignEnd.open;campaignEnd.close();return a&&b}),'the crowning plays when it should not');
+   expect(!problems.length,problems.join(' | '));notes.push(seen.title);
+  }finally{await ctx.close()}
+ }
+ const dir=new URL('../assets/scenes/',import.meta.url);let most=0;for(const h of [0,10,11,12,13,14,15])for(const k of 'ab'){let p=new URL('crown-'+h+'-'+k+'.webp',dir);expect(fs.existsSync(p),'missing crown-'+h+'-'+k);most=Math.max(most,fs.statSync(p).size)}expect(most<420000,'a picture of '+most+' bytes');
+ return notes.join(', ')+'; largest picture '+Math.round(most/1024)+' KB';
+});
+
 // Meet the houses: the list of houses stays as it is, with one button that opens each house's lords before their castle.
 check('meet the houses', async()=>{
  const notes=[],HOUSES=[0,10,11,12,13,14,15];

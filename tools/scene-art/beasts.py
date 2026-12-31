@@ -1,6 +1,7 @@
 # Carved beasts for the houses' halls: a snarling bear and a roaring lion, as a head over a throne or as a guardian resting on a sword.
 # Each is shaped from soft solids melted together, carved, and cut to a mesh. They face the viewer (-y) and stand on z.
 from scene_kit import *
+from skimage.measure import marching_cubes
 def _ell(P,c,r):
     q=(P-np.array(c))/np.array(r);k0=np.linalg.norm(q,axis=-1);k1=np.linalg.norm(q/np.array(r),axis=-1);return k0*(k0-1)/np.maximum(k1,1e-6)
 def _cap(P,a,b,ra,rb):
@@ -33,7 +34,6 @@ def _body(P,kind):
     d=_u(d,both(lambda s:_cap(P,(s*.60*w,-.02,1.30),(s*.64*w,-.42,.98),.20,.15)),.09);d=_u(d,both(lambda s:_cap(P,(s*.64*w,-.42,.98),(s*.13,-.80,1.09),.145,.13)),.06);d=_u(d,both(lambda s:_ell(P,(s*.13,-.84,1.10),(.135,.13,.12))),.05)
     y=P[...,2]*22+np.sin(P[...,0]*9)*1.6;return d+.014*np.sin(y)*np.clip(1.4-np.abs(P[...,2]-.75)*1.2,0,1)
 def _mesh(f,lo,hi,step,mat,x,y,z,s):
-    from skimage.measure import marching_cubes
     g=[np.arange(a,b,step) for a,b in zip(lo,hi)];P=np.stack(np.meshgrid(*g,indexing='ij'),-1);v,t,_,_=marching_cubes(f(P),0,spacing=(step,)*3);v=(v+np.array(lo))*s+np.array((x,y,z))
     me=bpy.data.meshes.new('beast');me.from_pydata(v.tolist(),[],t[:,::-1].tolist());me.polygons.foreach_set('use_smooth',[True]*len(t));me.materials.append(H.material(mat,False) if mat not in EXTRA else EXTRA[mat](mat));me.validate();o=bpy.data.objects.new('beast',me);bpy.context.collection.objects.link(o);bpy.context.view_layer.update()
     import bmesh;b=bmesh.new();b.from_mesh(me);bmesh.ops.recalc_face_normals(b,faces=b.faces);b.to_mesh(me);b.free();return o
@@ -86,3 +86,36 @@ def _gaunt(P):
 def gauntlet(x,y,z,s=1,mat='bronze',step=.018):
     _mesh(_gaunt,(-.75,-.75,-.4),(.75,.5,1.6),step,mat,x,y,z,s);f=lambda a,b,c:(x+a*s,y+b*s,z+c*s);m=mat_plain((.9,.62,.17),.3,1)('stud')
     for i in range(4):_cone(m,f(-.315+.21*i,-.02,1.38),f(-.315+.21*i,-.02,1.56),.05*s)
+def _croc(P):
+    # a crocodile's head with its jaws thrown open, scales in rows down the snout, eyes high on the skull
+    x,y,z=P[...,0],P[...,1],P[...,2];both=lambda f:np.minimum(f(1),f(-1));k=np.array((1,1,1.35));Q=P*k;c=lambda a,b,ra,rb:_cap(Q,np.array(a)*k,np.array(b)*k,ra,rb)/1.18
+    d=_ell(P,(0,.18,.56),(.50,.46,.46));d=_u(d,both(lambda s:_ell(P,(s*.36,.02,.44),(.22,.34,.30))),.10)
+    # upper jaw up, lower jaw down, both long and flat, swollen at the tip
+    d=_u(d,both(lambda s:c((s*.20,-.10,.80),(s*.13,-1.02,1.16),.24,.13)),.08);d=_u(d,_ell(P,(0,-1.05,1.20),(.25,.17,.13)),.06);d=_u(d,both(lambda s:_ell(P,(s*.10,-1.10,1.30),(.075,.08,.06))),.03)
+    d=_u(d,both(lambda s:c((s*.22,-.05,.26),(s*.12,-.98,.03),.20,.11)),.08);d=_u(d,_ell(P,(0,-1.0,.02),(.20,.13,.09)),.05)
+    # palate and throat
+    d=_s(d,_ell(P,(0,-.52,.56),(.27,.62,.21)),.05);d=_s(d,_ell(P,(0,-.10,.52),(.25,.30,.20)),.05)
+    d=_u(d,both(lambda s:_ell(P,(s*.27,.02,1.04),(.15,.18,.15))),.05);d=_s(d,both(lambda s:_ell(P,(s*.29,-.14,1.05),(.085,.07,.075))),.02)
+    for i in range(5):d=_u(d,both(lambda s:_ell(P,(s*(.11+.045*i),.12+.09*i,1.08-.055*i),(.055,.07,.11))),.025)
+    for i in range(6):d=_u(d,both(lambda s:_ell(P,(s*.105,-.18-.13*i,1.035+.055*i),(.055,.05,.045))),.03)
+    return d+.010*np.sin(y*34+x*5)*np.sin(x*30)*np.clip((z-.62)*4,0,1)
+def gem(x,y,z,r,mat='diamond',up=1.0):
+    # a cut diamond: flat table, eight sided crown, a point below
+    n=8;R=[(.56,.36),(1,.06),(.98,0)];V=[(x+r*a*math.cos(2*PI*(i+.5*(j%2))/n),y+r*a*math.sin(2*PI*(i+.5*(j%2))/n),z+r*b*up) for j,(a,b) in enumerate(R[:2]) for i in range(n)]+[(x,y,z-r*.95*up),(x,y,z+r*.36*up)];F=[(i,(i+1)%n,2*n+1) for i in range(n)]
+    for i in range(n):q=(i+1)%n;F+=[(i,n+i,q),(n+i,n+q,q),(n+q,n+i,2*n)]
+    me=bpy.data.meshes.new('gem');me.from_pydata(V,[],F);me.materials.append(EXTRA[mat](mat));o=bpy.data.objects.new('gem',me);bpy.context.collection.objects.link(o);return o
+EXTRA['diamond']=mat_plain((.74,1,.90),.02,.1,.16,trans=.6)
+def _crocface(x,y,z,s,eyes='diamond'):
+    f=lambda a,b,c:(x+a*s,y+b*s,z+c*s);bone=mat_plain((.93,.95,.90),.18)('tooth')
+    for q in(-1,1):
+        gem(*f(q*.29,-.155,1.05),.075*s,eyes)
+        for i in range(7):t=i/6;w=.27-.105*t+.02*(i%2);_cone(bone,f(q*w,-.22-.80*t,.70+.335*t),f(q*(w+.015),-.24-.80*t,.70+.335*t-(.15+.06*(i%3==1))),.038*s)
+        for i in range(7):t=i/6;w=.25-.12*t+.02*(i%2);_cone(bone,f(q*w,-.18-.78*t,.40-.235*t),f(q*(w+.01),-.20-.78*t,.40-.235*t+(.13+.06*(i%3==2))),.034*s)
+def crochead(x,y,z,s=1,mat='bronze',step=.022,stone=.27):
+    _mesh(_croc,(-.85,-1.4,-.2),(.85,.75,1.5),step,mat,x,y,z,s);_crocface(x,y,z,s)
+    if stone:gem(x,y-.66*s,z+.56*s,stone*s);light('POINT',(x,y-1.2*s,z+.6*s),30*s*s,(.75,1,.88),.2)
+def crocguard(x,y,z,s=1,mat='bronze',step=.026):
+    # reared on its hind legs, a cut diamond held to its chest
+    k=.80;_mesh(lambda P:_u(_body(P,'croc'),_croc((P-np.array((0,.02,1.42)))/k)*k,.10),(-1.0,-1.2,0),(1.0,.80,2.72),step,mat,x,y,z,s);_crocface(x,y+.02*s,z+1.42*s,s*k);gem(x,y-.98*s,z+1.16*s,.25*s);bone=mat_plain((.93,.95,.90),.2)('claw');f=lambda a,b,c:(x+a*s,y+b*s,z+c*s)
+    for q in(-1,1):
+        for i in(-1,0,1):_cone(bone,f(q*.52+i*.085,-.95,.12),f(q*.52+i*.09,-1.06,.02),.032*s)
