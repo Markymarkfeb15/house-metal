@@ -8,7 +8,7 @@
 // All three cover the screen and some room around it, so a drag moves a finished picture.
 const HM_PAPER={room:.22,tall:.16,pad:60,store:'hm-map-paper-v1',most:3};
 let hmPaperWorker=null,hmPaperReady=false,hmPaperDead=false,hmPaperBusy=null,hmPaperWant=null,hmPaperSerial=0;
-let hmPaperWhole=new Map(),hmPaperView=null,hmPaperRegion=null,hmPaperScene=null,hmPaperBack='',hmPaperStats={land:0,scenes:0,draws:0,failed:''};
+let hmPaperWhole=new Map(),hmPaperView=null,hmPaperRegion=null,hmPaperScene=null,hmPaperBack='',hmPaperStats={land:0,scenes:0,strips:0,draws:0,failed:''};
 const hmPaperPossible=(()=>{try{return typeof Worker==='function'&&typeof OffscreenCanvas==='function'&&!!OffscreenCanvas.prototype.transferToImageBitmap&&typeof createImageBitmap==='function'&&typeof DOMMatrix==='function'&&!!new OffscreenCanvas(1,1).getContext('2d')&&localStorage.getItem('hm-map-painter')!=='off'&&!/[?&]map=older\b/.test(location.search)}catch(e){return false}})();
 const hmPaperPage=document.currentScript?.src||location.href;
 // A picture nobody shows any more: a bitmap is closed, a canvas emptied.
@@ -151,7 +151,7 @@ let hmPaperNext=null,hmPaperWas=null;
 function hmPaperForget(){let n=hmPaperNext;hmPaperNext=null;if(!n)return;hmPaperDropParts(n.job);hmPaperShut(n.land?.pics);if(hmPaperJob?.q===n.q){hmPaperDropParts(hmPaperJob);hmPaperJob=null}}
 // The same picture moved the way the map goes, with most of its room ahead; null when there is no need.
 function hmPaperShift(m,q,was){if(!q||!was||was.zoom!==mapZoom||q.zoom!==mapZoom||q.w!==m.r.width||q.dpr!==m.dpr)return null;
- let go=(from,to,pos,end,size,max,was)=>{let spare=size-(end-pos),near=spare*.36,behind=spare*.18,move=pos-was;if(move>0&&to-end<near&&to<max-1)return Math.min(max-size,pos-behind);if(move<0&&pos-from<near&&from>1)return Math.max(0,end+behind-size);return from},px=v=>Math.round(v*m.dpr)/m.dpr;
+ let go=(from,to,pos,end,size,max,was)=>{let spare=size-(end-pos),near=spare*.17,behind=spare*.18,move=pos-was;if(move>0&&to-end<near&&to<max-1)return Math.min(max-size,pos-behind);if(move<0&&pos-from<near&&from>1)return Math.max(0,end+behind-size);return from},px=v=>Math.round(v*m.dpr)/m.dpr;
  let left=px(m.ox+go(q.left,q.right,m.left,m.right,q.width,m.r.width,was.left))-m.ox,top=px(m.oy+go(q.top,q.bottom,m.top,m.bottom,q.height,m.r.height,was.top))-m.oy;
  if(Math.abs(left-q.left)<1&&Math.abs(top-q.top)<1)return null;
  let n={...q,id:++hmPaperSerial,left,top,right:left+q.width,bottom:top+q.height};n.bounds={x0:left/m.sx-28,y0:top/m.sy-28,x1:n.right/m.sx+28,y1:n.bottom/m.sy+28};return hmPaperParts(q,n)?n:null}
