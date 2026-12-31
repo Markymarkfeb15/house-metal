@@ -75,7 +75,7 @@ How a place is made: `tools/campaign-art/hall_sites.py` holds the first four cas
 
 Levels: `LEVEL=1..6 python hall_sites.py thornwall barracks /tmp/x 0 20 20` draws one part (part names: the five buildings, `road_<building>`, and a few extra pieces); `pack_halls.py` cuts it to 16 pixels a unit, and `refresh-civic-art.mjs` lists it for the game. `hall_levels.py` draws levels 1 to 3 of the eleven. Levels 4 and 5 are the level 6 building, a little smaller and with its best parts missing. Two rules: every level adds something you can see on the map, and no level loses what the one before it had.
 
-Thornwall's castle itself is drawn here too (part `castle`), because the ship is part of it. Pack it with `pack_house_castles.py`, then run `thornwall_flag.py`, which puts the flag on the tallest roof. Don't redraw it with `house_castles.py`: the ship would be gone.
+Thornwall's castle itself is drawn with these pieces too, because the ship is part of it: `LEVEL=1..6 python thornwall_castle.py /tmp/x 0 20 20`. The ship comes in slowly: none at levels 1 and 2, its bow on the bank at 3 and against the wall at 4, the stern at 5, both bare, and only level 6 (part `castle` in `hall_sites2.py`) has the raven, the sail, the gold and the anchor. Pack it with `pack_house_castles.py`, then run `thornwall_flag.py`, which puts the flag on the tallest roof. Don't redraw it with `house_castles.py`: the ship would be gone.
 
 Pictures: `castle-campaign-place-<castle>-<part>-<level>`, with `_snow` after it for winter. Metalhold, Stormhaven and Gullwatch, where the snow never melts, have only that one.
 
