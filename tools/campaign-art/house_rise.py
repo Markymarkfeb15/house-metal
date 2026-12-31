@@ -8,6 +8,9 @@ from site_kit import crane,shear,spiral,scaffold,scafround,heap,ragged,stump,rst
 from house_small import post,wall,pick,fence,hut,hay,logs,patch,sail,fighters
 GATES={}  # where the street meets the gate at levels 1 to 3, in castle units from the middle: to the right, to the front (4 and 5 use level 6's)
 def gate(name,*g):GATES[name]=g
+# a few levels are drawn a little smaller or larger, so that every level is clearly bigger than the one before
+SIZE=dict(ashenbank={2:.92,3:1.06},ashenhold={3:.89},charhold={3:.92},elderwood={2:.90},gullwatch={3:.95},pinebarrow={2:.93},stonehold={3:.96})
+def size(name,n):return SIZE.get(name,{}).get(n,{4:.86,5:.94}.get(n,1))
 def ring_wall(P,z0,z1,t=1.0,gap=(),gate=0,mat='stone'):
     # a small wall with a post at each corner; low ones have no arrow slits
     n=len(P)
@@ -93,7 +96,7 @@ def oakford(n):
         for j in(-1,1):sqtower(i*a,j*b,3.0,-.1,wz+2.2,0,ban=2.0 if j<0 else 0,win=False)
     x,y=-4.4,3.6;sqtower(x,y,7.2,0,16.4,0,True,3.8,band='iron');hall(5.2,5.4,8.6,4.6,0,6,3.8,ww=.6,wh=2.0);[lathe('stone',u,v,[(1.25,0),(1.05,3),(.9,z-.8),(1.1,z-.4),(1.1,z)],16) for u,v,z in((3.6,8.2,11.0),(7.4,8.2,12.4))]
     shed(5.2,-2.2,5.6,3.2,2.6,1.8,0,'roof');box('stone',(5.0,-1.8,0),(1.6,1.2,1.1));box('ember',(5.0,-1.8,1.1),(1.1,.7,.12));logs(-7.4,-5.8,0)
-gate('ashenbank',(0,4.8),(0,6.4),(0,6.4))
+gate('ashenbank',(0,4.8),(0,5.9),(0,6.8))
 def ashenbank(n):
     # a toll house on the road, a roadside inn, one stone gate, then a second and a third gate behind it
     style(*IRON,(.66,.70,.78))
@@ -322,7 +325,7 @@ def windmere(n):
         for x,y,z0,z,r in T:lathe('stone',s*x,y,[(r*1.12,z0-.1),(r,z0+1.2),(r*.96,z-1),(r*1.15,z-.4),(r*1.15,z)],26);[window(s*x+r*.98*math.cos(a),y+r*.98*math.sin(a),z-2.8,.42,1.5,a) for a in LIT];crenels(s*x,y,r*1.15,z,8,.5,.25)
     lathe('stone',0,2.6,[(4.9,9.4),(4.9,12.8),(5.2,13.1),(5.2,13.5)],36);[window(4.9*math.cos(a),2.6+4.9*math.sin(a),10.2,.62,2.2,a) for a in np.linspace(-PI,.3,15)];dome(0,2.6,4.8,13.6,3.4,0,mat='stone',fin='trim');box('stone',(0,-2.2,9.4),(4.4,1.0,4.6));window(0,-2.72,9.7,1.6,3.2,-PI/2,'ember');[banner(s*13.0,-10.35,6.0,1.5,3.0,off=.25) for s in(-1,1)];[banner(s*9.8,-6.0,9.6,1.2,2.2,off=.2) for s in(-1,1)];flag(0,2.6,16.8,2.6,2.2,1.2)
 # ---- House Dragon ----
-gate('gullwatch',(0,5.0),(0,7.2),(-.7,7.6))
+gate('gullwatch',(0,5.0),(0,7.2),(-.7,7.3))
 def gullwatch(n):
     # goatherds' round huts, a kiln and a walled farm, one round tower with a hall, then the long back of halls winds round the court
     style((1.05,.66,.60),(.80,.46,.42),(.80,.60,.54))
@@ -342,7 +345,7 @@ def gullwatch(n):
     if n==4:rstump(x,y,2.9,8.0,4);ladder(x-.6,y-2.9,.1,8.2,1.5);[box('timber',(x+3.4*math.cos(a),y+3.4*math.sin(a),z),(1.2,1.9,.18),a) for z in(3.8,6.4) for a in(-.95,-.45,.05,.5)];shear(x,y,8.0,6.0);heap(-1.4,1.6,1.1,5);logs(-3.6,-7.0,0) if 0 else None;heap(3.0,-5.2,.8,6);return
     lathe('stone',x,y,[(3.5,-.1),(3.0,3),(2.6,8),(2.6,15.0),(3.3,16.4),(3.3,17.2)],32);crenels(x,y,3.3,17.2,16,.7,.34);[window(x+2.75*math.cos(a),y+2.75*math.sin(a),z,.5,1.7,a) for a in LIT for z in(4.6,8.0,11.4)];flag(x,y,17.3,3.0,2.4,1.3);banner(x,y-2.65,13.6,1.8,3.6,off=.4);rtower(-9.4,5.4,1.5,-.1,13.8,roof='')
 # ---- House Moon ----
-gate('elderwood',(0,4.8),(0,7.0),(0,8.2))
+gate('elderwood',(0,4.8),(0,6.3),(0,8.2))
 def elderwood(n):
     # a white cottage with an herb garden, a small priory, a cloister with a dug pool, then the crescent of arches
     style((1.40,1.48,1.78),(1.25,1.36,1.70),(1.1,1.18,1.42))
@@ -392,7 +395,7 @@ def southwatch(n):
         longhouse(-9.0,-3.4,5.0,3.0,.7,3.2,2.8,rot=PI/2,horns=False);hut(8.6,-5.0,3.6,2.8,2.0,1.6,.4,'log','thatch',z=.7);watch(-12.0,4.6,6.4);[lathe('log',11.6+i*1.2,4.6+j*1.2,[(.34,0),(.28,4.4+i-j)],8) for i in(-1,1) for j in(-1,1)];logs(-3.6,-6.6,0);logs(3.6,-6.4,.1);return
     longhouse(x,y,15.4,7.0,3.4,7.6,5.8,horns=False,wins=6);longhouse(-9.0,-3.4,5.0,3.0,.7,3.2,2.8,rot=PI/2,horns=False);longhouse(9.2,-3.6,5.0,3.0,.7,3.2,2.8,rot=PI/2,horns=False);watch(-12.0,4.6,9.0,1);watch(12.2,4.4,7.4,1);sqtower(6.4,6.6,4.0,0,13.4,0,True,0);[horn('log',.2+.9*math.cos(a),-5.8+.9*math.sin(a),.7,-.7*math.cos(a),-.7*math.sin(a),1.3,.16,.5) for a in np.linspace(0,5.4,7)]
 # ---- House Stone ----
-gate('stonehold',(0,5.0),(0,7.4),(0,9.0))
+gate('stonehold',(0,5.0),(0,7.4),(0,8.7))
 def stonehold(n):
     # a quarryman's cottage, a strong farmhouse, one fat round tower, then ring inside ring
     style((1.34,1.30,1.24),(1.18,1.14,1.05),(1.15,1.1,1.0))
@@ -412,7 +415,7 @@ def stonehold(n):
     slab(poly(6,7.4,5.5,0,1.4),1.2,4.4,out=1.06,top='floor');H.ring_wall(Q,4.2,8.4,1.5);[drum(x,yy,1.9,4.0,10.0,rows=1,batter=.16) for x,yy in Q];drum(0,1.6,4.1,4.4,15.6,rows=2,batter=.12,ban=4.0);flag(0,1.6,15.8,3.0,2.4,1.3);[box('stone',(s*3.2,y-3.2,-.1),(1.8,2.6,.9)) for s in(-1,1)]
 
 # ---- House Char ----
-gate('charhold',(0,5.0),(0,7.0),(0,8.0))
+gate('charhold',(0,5.0),(0,7.0),(0,7.2))
 def charhold(n):
     # charcoal burners by their smoking mounds, a casting shed, a small black forge hall, then the great one without its blades
     style((.24,.22,.25),(.36,.30,.31),(.30,.26,.27))
@@ -435,7 +438,7 @@ def charhold(n):
         shear(-7.4,2.8,6.6,4.4);crane(5.6,-1.2,0,9.4,5.6,PI*.8);scaffold((-6.0,-1.6),(-3.2,-1.6),0,9.0);[box('iron',(4.4+k*.7,-6.0,0),(.45,2.0,.4)) for k in range(4)];heap(-3.6,-6.4,.8,5);return
     [sqtower(*P[k],2.5,-.1,7.6,0,win=False,ban=2 if k in(2,8) else 0) for k in range(2,9)];forge(12.8,5.4,0);[box('stone',(x+i*4.5,y+j*3.5,0),(1.9,1.9,13.6),0,.12) for i in(-1,1) for j in(-1,1)];trenches('earth');[lathe('stone',u,v,[(1.6,0),(1.15,4),(.95,z-1),(1.15,z-.5),(1.15,z)],16) for u,v,z in((-7.4,3.8,11.0),(7.6,4.6,12.6))];hall(8.2,-.8,5.4,3.6,0,5.0,3.6,rot=-1.2);banner(x,y-3.35,12.6,1.8,3.0,off=.3);flag(x,y+2.6,18.4,2.6,2.2,1.2)
 # ---- House Ashborne ----
-gate('ashenhold',(0,4.8),(0,6.8),(0,7.6))
+gate('ashenhold',(0,4.8),(0,6.8),(0,6.8))
 def slim(x,y,r,z,seed=0,cap=0):
     # one of the thin eight-sided towers: seed for one still going up
     if seed:lathe('stone',x,y,[(r*1.35,-.1),(r*1.05,3),(r*.98,z)],8);rstump(x,y,r*.98,z,seed,wins=False)
@@ -553,7 +556,7 @@ def vesperhold(n):
         [sqtower(i*a*.96,-b*.92,4.6,-.1,6.6,0,b=4.2,band='bronze',win=False) for i in(-1,1)];[stump(i*a*.96,b*.92,4.6,4.2,z,k+3,wins=False) for i,z,k in((-1,7.6,1),(1,3.4,2))];r=np.random.default_rng(5);ring_(0,.8,[float(np.clip(6.0*(.5+.5*math.sin(2*PI*k/24-.9))+r.uniform(-.4,.4)+.6,.8,6.4)) for k in range(24)])
         scafround(0,.8,7.7,.5,8.6,1.2,3.2);[box('beam',(5.6*math.cos(q),.8+5.6*math.sin(q),4.2),(.22,.22,4.6)) for q in(2.1,2.6,3.1)];crane(8.4,-1.4,.5,9.4,6.0,PI*.86);shear(-7.8,-2.6,.5,5.6);heap(4.8,-6.4,.7,6);heap(-8.6,3.0,.9,7);logs(8.2,4.4,.4);return
     [sqtower(i*a*.96,j*b*.92,5.0,-.1,7.4 if j<0 else 8.6,0,b=4.4,band='bronze',ban=2.4,win=False) for i in(-1,1) for j in(-1,1)];ring_(0,.8,[5.6]*24);[box('trim',(6.45*math.cos(2*PI*k/24),.8+6.45*math.sin(2*PI*k/24),5.6),(.9,.7,.7),2*PI*k/24) for k in range(24)];hall(-3.4,b-.2,9.0,4.0,.4,7.0,3.0);sqtower(5.4,b+.2,3.4,0,13.0,0,True,3.0,band='bronze')
-gate('pinebarrow',(0,5.0),(0,7.8),(0,8.2))
+gate('pinebarrow',(0,5.0),(0,7.2),(0,8.2))
 def pinebarrow(n):
     # a log cabin in its clearing, a log fort, a walled drill ground, then the tower and the stair that winds up round it
     style(*SHADE)

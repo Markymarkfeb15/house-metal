@@ -453,7 +453,7 @@ if __name__=='__main__':
     A=sys.argv[1:]+[None]*6;D,OUT=A[:2];G=int(A[2] or 6);L=max(1,G-3);f=os.path.join(os.path.dirname(os.path.abspath(__file__)),'house-castles',D+'.py');q={'__name__':'castle'}
     if D not in globals():exec(compile(open(f).read(),f,'exec'),q)
     import house_rise
-    if G<6 and hasattr(house_rise,D):getattr(house_rise,D)(G);H.grow({4:.86,5:.94}.get(G,1))
+    if G<6 and hasattr(house_rise,D):getattr(house_rise,D)(G);H.grow(house_rise.size(D,G))
     elif G<4:import house_small;(q.get('small') or getattr(house_small,D))(G)
     else:globals()[D]() if D in globals() else q['castle'](L);H.grow({4:.86,5:.94,6:1}[G])
     picture(OUT,float(A[4] or 16),int(A[5] or 32),int(A[3] or 0))
