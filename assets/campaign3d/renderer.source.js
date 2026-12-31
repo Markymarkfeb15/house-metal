@@ -36,7 +36,9 @@ const vector=new THREE.Vector3(), origin=new THREE.Vector3();
 const stats={renders:0,loaded:new Set(),failed:new Set(),lastGround:{},lastGroundByKey:{},lastMarkerScaleByKey:{},modelLoads:0,evictions:0,stampEvictions:0,staleDrops:0,peakModels:0,peakModelBytes:0,peakStampBytes:0,initializations:0,environmentBuilds:0,metadataHits:0,geometryVisits:0,compileCount:0,warmStamps:0,stageMax:{},stageCalls:{}};
 // Yield a real task and, in a visible tab, a paint opportunity. No cold work
 // runs inside endFrame or a synchronous renderLord call.
-const nextFrame=()=>new Promise(resolve=>document.hidden?setTimeout(resolve,0):requestAnimationFrame(()=>setTimeout(resolve,0)));
+const frameAfter=()=>new Promise(resolve=>document.hidden?setTimeout(resolve,0):requestAnimationFrame(()=>setTimeout(resolve,0)));
+// Getting a lord ready can wait while two fingers move the map.
+const nextFrame=async()=>{const since=performance.now();do await frameAfter();while(globalThis.mapFingers?.()&&performance.now()-since<4000);};
 function measure(stage,fn){
   const t=performance.now();try{return fn();}finally{
     stats.stageCalls[stage]=(stats.stageCalls[stage]||0)+1;
@@ -360,7 +362,10 @@ async function prepare(r,token){
 }
 // A synchronous map pass submits the actually visible marker identities.
 // Pans replace the queue; obsolete in-flight results are disposed, not retained.
-export function beginFrame(){frame=new Map();}
+export function beginFrame(){frame=new Map();fresh=0;stale=0;}
+// A new zoom needs a sharper or smaller picture of every lord. They get theirs one at a time; until then each keeps the one he has.
+let fresh=0,stale=0;
+export function waiting(){return stale;}
 // hold: the map is still being painted, which needs room of its own. New lords wait for it, though never longer than a few seconds.
 let heldSince=0;
 export function endFrame(hold=false){
@@ -419,7 +424,7 @@ function pump(){
     }
   })();
 }
-export function renderLord(g,house,name,{moving=false,phase=0,yaw=-.48,mode='day',zoom=4,onReady}={}){
+export function renderLord(g,house,name,{moving=false,phase=0,yaw=-.48,mode='day',zoom=4,busy=false,onReady}={}){
   const modelKey=house+':'+name,asset=manifest[modelKey],scale=asset?.scaleFactor??asset?.height;
   if(failed||!enabled||!asset||!Number.isFinite(scale)||scale<=0)return false;
   // Crowded views keep old markers for overflow instead of thrashing the cache.
@@ -433,11 +438,15 @@ export function renderLord(g,house,name,{moving=false,phase=0,yaw=-.48,mode='day
   // composite uses the pre-rendered pose instead of issuing another cold draw.
   if(!stamp&&r.firstStampKey&&r.firstStampKey.split('|').at(-1).startsWith(resolution+':'+mode+':'))stamp=stamps.get(r.firstStampKey);
   r.firstStampKey=null;
+  const last=r.last;let kept=false;
+  if(!stamp&&last&&last.mode===mode&&last.resolution!==resolution&&(busy||warming||fresh>0)&&(stamp=stamps.get(last.key))){kept=true;stale++;}
   if(!stamp){
     if(warming)return false;
+    fresh++;
     try{stamp=renderStamp(r,request);storeStamp(key,stamp,resolution);}
     catch{failure(modelKey);return false;}
   }
+  if(!kept&&stamps.has(key))r.last={key,resolution,mode};
   const t=g.getTransform();stats.lastMarkerScaleByKey[modelKey]=Math.hypot(t.a,t.b);
   g.drawImage(stamp.cv,-stamp.x,-stamp.y,stamp.size,stamp.size);
   return true;

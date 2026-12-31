@@ -6093,7 +6093,7 @@ check('campaign 3D full sixty-four canonical identities and decoded assets', asy
     if(!supported)return '64 canonical identities matched, WebGL unavailable';
     const before=await page.evaluate(async()=>{
       setZoom(1);draw();
-      window.rosterRenderer=await import('./assets/campaign3d/renderer.js?v=5');
+      window.rosterRenderer=await import('./assets/campaign3d/renderer.js?v=6');
       window.rosterCanvas=document.createElement('canvas');rosterCanvas.width=rosterCanvas.height=256;
       return JSON.stringify(S);
     });
