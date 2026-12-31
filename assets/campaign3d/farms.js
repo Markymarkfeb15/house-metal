@@ -11,15 +11,16 @@ function hmFarmFits(i,q,others,farms,trails){
  let poly=geom.polys[i];if(!pointInPoly(q.x,q.y,poly)||provinceClearance(q,poly)<HM_FARM.h+.4||farms.some(v=>!hmFarmsApart(q,v))||others.some(v=>hmFarmGap(q,v,v.r)<.5))return false;
  if(hmFarmGap(q,drySettlementSite(i),isCapital(i)?9:6)<1||specialtyOf(i)&&hmFarmGap(q,specialtySite(i),6)<.5||hmFarmGap(q,hmBeaconFoot(i),3)<.5)return false;
  if(!hmFarmRim(q,p=>pointInPoly(p.x,p.y,poly)?provinceClearance(p,poly):-1,.4)||hmDistrictClearance(i,q)<8.4*HM_FARM.size+.05||!hmFarmRim(q,p=>sceneWaterDistance(i,p),.6))return false;
- if(!hmFarmRim(q,p=>hmFarmRoads(i,p),.5)||trails&&!hmFarmRim(q,p=>artRoadDistance(i,p),.5))return false;
+ if(!hmFarmRim(q,p=>hmFarmRoads(i,p,HM_FARM.room+.5),.5)||trails&&!hmFarmRim(q,p=>artRoadDistance(i,p,HM_FARM.room+.5),.5))return false;
  return !ashborneRidgeFootprint(q,HM_FARM.room)&&!(S.p[i].terrain==='mountain'&&hmFarmSteep(i,q));
 }
-function hmFarmRoads(i,q){let d=Infinity;for(let pts of farmSiteCache(i).roads)d=hmRoadMinPath(q.x,q.y,pts,false,d);return d}
+function hmFarmRoads(i,q,limit=Infinity){return hmRoadMinPaths(q.x,q.y,farmSiteCache(i).roads,limit)}
 const hmBeaconFoot=i=>{let q=beaconSite(i);return {x:q.x,y:q.y-2}};
 function hmFarmSteep(i,q){let r=mountainRelief(i);for(let [x,y] of [[0,0],[-6,0],[6,0],[0,-4],[0,5]])if(r.elevation(q.x+x,q.y+y)>1.2)return true;return false}
 // The nearest spot with room for a whole farm, starting at q; none is better than a small one.
-function hmFarmSpot(i,q,others,farms,trails=true,reach=4){
- for(let ring=0;ring<=reach;ring++)for(let k=0,n=ring?8:1;k<n;k++){let a=(k+ring*.5)*Math.PI/4,p=ring?{...q,home:q.x,x:q.x+Math.cos(a)*ring*3,y:q.y+Math.sin(a)*ring*3}:q;if(hmFarmFits(i,p,others,farms,trails))return p}
+const hmFarmRings=Array.from({length:6},(_,ring)=>Array.from({length:ring?8:1},(_,k)=>{let a=(k+ring*.5)*Math.PI/4;return [Math.cos(a)*ring*3,Math.sin(a)*ring*3]}));
+function hmFarmSpot(i,q,others,farms,trails=true,reach=4,first=0){
+ for(let ring=first;ring<=reach;ring++)for(let [dx,dy] of hmFarmRings[ring]){let p=ring?{...q,home:q.x,x:q.x+dx,y:q.y+dy}:q;if(hmFarmFits(i,p,others,farms,trails))return p}
  return null;
 }
 const hmLandmarkRoom=5;
@@ -29,12 +30,13 @@ function hmFarmOthers(i){return provinceScenery(i).filter(v=>v.type!=='farm').ma
 function hmFarmFields(i){
  const p=S.p[i],open=['plains','river'].includes(p.terrain),key=i+':'+p.terrain;if(fieldLayoutCache.has(key))return fieldLayoutCache.get(key);
  let ash=ashborneTreeProvince(i),want=open&&!ash?3:1,sites=[],a=geom.centers[i],pool=detailSites(i).filter(q=>Math.hypot(q.x-a.x,q.y-a.y)>9),others=hmFarmOthers(i),farms=provinceScenery(i).filter(hmIsFarm),old=[],
-  add=(q,n,reach)=>{let s=hmFarmSpot(i,q,others,farms,true,reach);if(s){sites[n]={...s,n,z:HM_FARM.size};farms.push(s)}return s};
+  add=(q,n,reach,first=0)=>{let s=hmFarmSpot(i,q,others,farms,true,reach,first);if(s){sites[n]={...s,n,z:HM_FARM.size};farms.push(s)}return s};
  // The places where farms have always stood come first, then any other with room.
  for(let q of open?pool:[]){if(old.length>=want)break;let v=drySettlementSite(i),clear=hmDistrictClearance(i,q);if(clear<8.7*.88+1||Math.hypot(q.x-v.x,q.y-v.y)<10||old.some(o=>Math.hypot(q.x-o.q.x,q.y-o.q.y)<8.7*o.z+6)||specialtyNear(i,q,10)||provinceScenery(i).some(o=>Math.hypot(q.x-o.x,q.y-o.y)<10))continue;
   let z=Math.min(ash?.55:.88,(clear-.45)/8.4,(artRoadDistance(i,q)-.85)/8.4,(provinceClearance(q,geom.polys[i])-.45)/8.4,(sceneWaterDistance(i,q)-.6)/8.4,Math.hypot(q.x-a.x,q.y-a.y)/17);if(z>=.40)old.push({q,z,n:old.length})}
  for(let o of old.slice().sort((a,b)=>b.z-a.z))add(o.q,o.n,5);
- for(let n=0;n<Math.min(want,2);n++)for(let reach of [1,4])for(let q of pool){if(sites[n])break;add(q,n,reach)}
+ // If the entire radius-one search failed, those same points cannot become free before radius four.
+ for(let n=0;n<Math.min(want,2);n++)for(let reach of [1,4])for(let q of pool){if(sites[n])break;add(q,n,reach,reach===4?2:0)}
  sites=sites.filter(Boolean);sites.forEach((q,n)=>{q.n=n});fieldLayoutCache.set(key,sites);return sites;
 }
 function geographicFieldSites(i){let p=S.p[i],level=p.b[1]||0;return hmFarmFields(i).slice(0,['plains','river'].includes(p.terrain)?ashborneTreeProvince(i)?1:Math.min(3,1+Math.max(1,level)+(i%5===0?1:0)):level?1:0)}

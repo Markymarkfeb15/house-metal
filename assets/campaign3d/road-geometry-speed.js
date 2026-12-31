@@ -45,6 +45,23 @@ function hmRoadMinPath(x,y,pts,closed=false,d=Infinity){
   }
  }return d
 }
+// Combine a province's already cached paths once. Farm clearance only asks
+// whether a road is within a small radius; a bounded grid gives exactly the
+// same minimum (capped at that radius), without visiting every distant path.
+const hmRoadPathGroups=new WeakMap();
+function hmRoadMinPaths(x,y,paths,d=Infinity){
+ let data=hmRoadPathGroups.get(paths);if(!data){let rows=[],blocks=[],bins=new Map(),cell=16;
+  for(let pts of paths){let a=hmRoadSegData(pts,false),off=rows.length;for(let j=0;j<a.rows.length;j++)rows.push(a.rows[j]);for(let i=0;i<a.blocks.length;i+=6)blocks.push(off+a.blocks[i],off+a.blocks[i+1],a.blocks[i+2],a.blocks[i+3],a.blocks[i+4],a.blocks[i+5])}
+  for(let i=0;i<rows.length;i+=8)for(let Y=Math.floor(rows[i+6]/cell);Y<=Math.floor(rows[i+7]/cell);Y++)for(let X=Math.floor(rows[i+4]/cell);X<=Math.floor(rows[i+5]/cell);X++){let k=X+','+Y,list=bins.get(k);if(!list)bins.set(k,list=[]);list.push(i)}
+  data={rows,blocks,bins,cell,seen:new Uint32Array(rows.length/8),serial:0};hmRoadPathGroups.set(paths,data)}
+ let {rows,blocks,bins,cell,seen}=data,stat=hmRoadGeometryWork;if(stat.enabled)stat.distanceFull+=rows.length/8;
+ const test=i=>{if(x<rows[i+4]-d-1e-9||x>rows[i+5]+d+1e-9||y<rows[i+6]-d-1e-9||y>rows[i+7]+d+1e-9)return;let ax=rows[i],ay=rows[i+1],dx=rows[i+2],dy=rows[i+3],t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));if(stat.enabled)stat.distanceTests++;d=Math.min(d,Math.hypot(x-ax-t*dx,y-ay-t*dy))};
+ if(d>=0&&d<=32){let serial=++data.serial;if(serial>0xffffffff){seen.fill(0);serial=data.serial=1}
+  let x0=Math.floor((x-d-1e-9)/cell),x1=Math.floor((x+d+1e-9)/cell),y0=Math.floor((y-d-1e-9)/cell),y1=Math.floor((y+d+1e-9)/cell);
+  for(let Y=y0;Y<=y1;Y++)for(let X=x0;X<=x1;X++)for(let i of bins.get(X+','+Y)||[]){let k=i/8;if(seen[k]===serial)continue;seen[k]=serial;test(i)}
+ }else for(let k=0;k<blocks.length;k+=6){if(x<blocks[k+2]-d-1e-9||x>blocks[k+3]+d+1e-9||y<blocks[k+4]-d-1e-9||y>blocks[k+5]+d+1e-9)continue;for(let i=blocks[k];i<blocks[k+1];i+=8)test(i)}
+ return d
+}
 // Exact water distance with channel thickness subtracted after the original hypot.
 const hmRoadWaterCache=new WeakMap();
 function hmRoadWaterMin(q,list){
