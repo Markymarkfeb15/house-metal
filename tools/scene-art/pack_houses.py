@@ -3,7 +3,7 @@
 import sys,os,json,re
 from PIL import Image
 W=sys.argv[1];TALL={10:1,11:1,14:3};A=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../assets/scenes');L={}
-for h in(0,10,11,12,13,14):
+for h in(0,10,11,12,13,14,15):
     f='%s/ch-%d'%(W,h)
     if os.path.exists(f+'.png'):
         im=Image.open(f+'.png').convert('RGB');out='%s/house-%d.webp'%(A,h);w,g=im.size;im.crop((0,int(g*.52),w,int(g*.52)+int(w*.27))).resize((800,216),3).save('%s/house-door-%d.webp'%(A,h),quality=78,method=6);im.save(out,quality=80,method=6);L[h]=json.load(open(f+'.json'))['lords'];g=TALL.get(h);
