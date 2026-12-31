@@ -4,7 +4,7 @@ Mark, Dec 28: the mountain castles were "MUCH more extravagant than other castle
 
 On the first castle of each house he said: "Those are all magnificent." So all 46 are built in these styles.
 
-Kept by Claude. Dec 28, 9:42 PM: "Merge the 23", and Claude's 23 are in the game since v0.143.0. Dec 29, 12:35 PM: "Merge the 23 climbs", and they have all six levels since v0.147.0. ChatGPT's 23 go in later, each batch on his own word after he has seen the pictures.
+Kept by Claude. Dec 28, 9:42 PM: "Merge the 23", and Claude's 23 are in the game since v0.143.0. Dec 29, 12:35 PM: "Merge the 23 climbs", and they have all six levels since v0.147.0. ChatGPT's 23 are in since v0.152.0.
 
 ## The rules
 
@@ -134,73 +134,11 @@ How to keep to it:
 
 **Write the six lines first.** For each castle put one line a level in the pull request before you draw, as below: what stands there, and how much of the big piece.
 
-### Level by level: Thorn and Sun (H2, pull request 235)
+### Where it stands (Dec 31)
 
-Level 6 stays exactly as it is in all four.
-
-**Oldmill,** the great waterwheel
-1. A timber cottage and a straw-roofed barn beside a small natural stream with stepping stones, a vegetable patch. No wheel, no channel.
-2. A long farmhouse and a granary on short posts in a stockade, the stream now in a plank channel, sacks and a cart. No wheel.
-3. A square keep of timber on a stone foot. Beside it the stone-lined millrace and the axle block, with the hub and two spokes lying on the bank.
-4. The hall on stilts goes up over the race, its roof still open rafters. The wheel is a bare rim and spokes in a scaffold, without paddles, two thirds of its size. Gatehouse.
-5. The wheel has its paddles and turns, the hall has its roof. No second roof, no mill tower, no corner towers yet.
-
-**Briar Glen,** the giant hollow log
-1. A low round hut with a wide roof, a woodpile, a saw bench. No upright log.
-2. A longhouse and the round hut side by side in a stockade, a sled with a felled trunk.
-3. A square blockhouse of beams in a stone wall. Beside it a ring of thick staves set in the ground, as high as a man.
-4. The trunk stands half high beside the blockhouse, open and ragged at the top, held by props and ropes, with ladders and a crane. No ramp, no lamps.
-5. The trunk at three quarters, the ramp once round it, a few lamps low down. The blockhouse is gone, the first side house stands. No side tower.
-
-**Brackenfield,** the sundial
-1. A flat-roofed farmhouse of honey stone with a shaded porch, beehives, a low garden wall. No blade, no hour stones.
-2. A villa: two low wings round one court with a well, arcade in front.
-3. A small keep with one dome in a round wall. In the grass a half circle of paving is laid, with the first three hour stones, plain stone.
-4. The long hall stands with a low flat roof, all hour stones are set, not gilded. On the roof the blade's bare timber ribs, a third as high as at level 6.
-5. The blade is closed in plain stone, two thirds high, only its edge is gold. The second dome is missing.
-
-**Glenwatch,** the gate and the sun disc
-1. A small square house with a roof terrace and an outside stair, a straw-roofed shed, a goat pen. No arch.
-2. A wide hall with one small dome behind a low wall, an awning in the yard.
-3. One round tower with its dome and a plain gate beside it. The foot of the second tower is a ring of cut stone.
-4. Both towers, the second still open at the top. The arch grows out from both sides over a timber frame, with a gap in the middle. No disc.
-5. The arch is closed. In it hangs a plain bronze disc, half as big, without rays, no fire behind it. No third tower.
-
-### Level by level: Crimson and Raven (H1, pull request 234)
-
-Level 6 stays exactly as it is in all four. At level 1 all four show their big piece now, and Ashenfield and Willowbank look like level 6 at every level.
-
-**Redcliff,** the tournament ground
-1. A low sandstone farmhouse, a stable, a horse in a fenced paddock. No tower, no stripes, no rail.
-2. A manor hall and a long stable round a yard, a stockade.
-3. One round keep. Outside its wall a strip of raked sand with one plain wooden rail.
-4. The two rear towers, one still without its roof, and the first gallery between them in scaffolding. One small bench stand by the sand. No awnings.
-5. Four towers and one gallery with its awning, the ring in the court. No second gallery, no pennants, plain side stands.
-
-**Ashenfield,** the lance and the shield
-1. A small gabled chapel with a bell post, a straw-roofed shed. Nothing round.
-2. The chapel and a priest's house in an L, a garden wall.
-3. A plain round drum keep with a flat top and battlements. Curved ribs lie stacked beside it.
-4. The shield roof is on, in plain tile without gold. Through its middle comes the stump of the lance, a quarter high, in a ring of scaffold with a crane.
-5. The lance at two thirds, bare stone, no stripe, no gold point. The rim and boss are gilded.
-
-**Willowbank,** the raven's nest
-1. One steep black cottage, a straw-roofed shed, a scarecrow with one raven on it. No nest.
-2. Two gabled houses facing each other in a stockade.
-3. A narrow square tower with an ordinary steep roof between the two houses, ravens on its ridge, a heap of cut branches at its foot.
-4. The tower without its roof, on top the first two rings of beams, flat as a platform, a hoist hanging from it. Four gables round it.
-5. The nest at half its height, no light in it. The tower is lower and has no buttresses. Six gables.
-
-**Bluedale,** the two ravens
-1. One narrow upright black cottage, a straw-roofed shed. No beak, no eye, nothing leans.
-2. Two upright cottages, one taller, a covered passage on the ground between them, a low wall.
-3. One plain square keep, upright. Beside it the sloping foot of the first leaning tower, a few courses high.
-4. Both keeps lean, open and flat at the top, with one plank bridge between them. A crane on the taller one.
-5. Both have their roofs, two bridges join them. The beaks are bare iron ribs, the eyes dark.
-
-### The next ones (H3 to H5)
-
-The same table, and your own six lines for each castle in the pull request before you draw. For the 23 of Claude's and the eight mountain castles Claude checks the same rule.
+- **ChatGPT's 23** keep to the rule. They are in the game since v0.152.0, each in a file of its own in `tools/campaign-art/house-castles/`; levels 1 to 5 are written there by hand, and `proofs/house-castles-h*/REVISION.md` tells what stands at each level.
+- **Claude's 23** (v0.147.0) were drawn for the older rule, with the big idea small at level 1. All but Crowfield miss the new one. Of the eight mountain castles, Pearlstrand (a beacon at levels 1 and 2) and Marshgate (level 5 like 6) miss it.
+- Coldwater is redrawn as a sample. Mark sees it before the others are redrawn, and before any of it goes into the game.
 
 Levels 1 to 3 are in tools/campaign-art/house_small.py, with the gate of each; levels 4 to 6 are the three sizes in house_castles.py, 4 and 5 made a little smaller on the ground. In a file of its own a castle can draw each level as it likes, as long as `castle(1)`, `castle(2)` and `castle(3)` give levels 4, 5 and 6. The game takes the picture by castle level. A house's seat shows its own level too, so Metalhold starts as level 1.
 
