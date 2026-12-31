@@ -1,7 +1,6 @@
 # Carved beasts for the houses' halls: a snarling bear and a roaring lion, as a head over a throne or as a guardian resting on a sword.
 # Each is shaped from soft solids melted together, carved, and cut to a mesh. They face the viewer (-y) and stand on z.
 from scene_kit import *
-from skimage.measure import marching_cubes
 def _ell(P,c,r):
     q=(P-np.array(c))/np.array(r);k0=np.linalg.norm(q,axis=-1);k1=np.linalg.norm(q/np.array(r),axis=-1);return k0*(k0-1)/np.maximum(k1,1e-6)
 def _cap(P,a,b,ra,rb):
@@ -34,6 +33,7 @@ def _body(P,kind):
     d=_u(d,both(lambda s:_cap(P,(s*.60*w,-.02,1.30),(s*.64*w,-.42,.98),.20,.15)),.09);d=_u(d,both(lambda s:_cap(P,(s*.64*w,-.42,.98),(s*.13,-.80,1.09),.145,.13)),.06);d=_u(d,both(lambda s:_ell(P,(s*.13,-.84,1.10),(.135,.13,.12))),.05)
     y=P[...,2]*22+np.sin(P[...,0]*9)*1.6;return d+.014*np.sin(y)*np.clip(1.4-np.abs(P[...,2]-.75)*1.2,0,1)
 def _mesh(f,lo,hi,step,mat,x,y,z,s):
+    from skimage.measure import marching_cubes
     g=[np.arange(a,b,step) for a,b in zip(lo,hi)];P=np.stack(np.meshgrid(*g,indexing='ij'),-1);v,t,_,_=marching_cubes(f(P),0,spacing=(step,)*3);v=(v+np.array(lo))*s+np.array((x,y,z))
     me=bpy.data.meshes.new('beast');me.from_pydata(v.tolist(),[],t[:,::-1].tolist());me.polygons.foreach_set('use_smooth',[True]*len(t));me.materials.append(H.material(mat,False) if mat not in EXTRA else EXTRA[mat](mat));me.validate();o=bpy.data.objects.new('beast',me);bpy.context.collection.objects.link(o);bpy.context.view_layer.update()
     import bmesh;b=bmesh.new();b.from_mesh(me);bmesh.ops.recalc_face_normals(b,faces=b.faces);b.to_mesh(me);b.free();return o

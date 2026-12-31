@@ -39,10 +39,13 @@ function hmPaperSceneKey(){return [hmPaperLandKey(),atmosphereMode,march?1:0,map
 // Which picture of the whole land this zoom shows, as mapGeoKey tells the older way.
 function hmPaperWholeSpec(z){let live=hmCloseLand(z),tier=live?0:z>=3?1:0;return {scale:hmWorldRasterScale(z),tier,live,geo:hmWorldRasterScale(z).toFixed(3)+':'+tier+':'+(live?1:0)}}
 function hmPaperMetrics(){let r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect();if(!r.width||!r.height||!w.width||!w.height)return null;let left=Math.max(r.left,w.left),top=Math.max(r.top,w.top),right=Math.min(r.right,w.right),bottom=Math.min(r.bottom,w.bottom);if(right<=left||bottom<=top)return null;
- return {r,w,left:left-r.left,top:top-r.top,right:right-r.left,bottom:bottom-r.top,sx:r.width/MAPW,sy:r.height/MAPH,dpr:Math.min(3,window.devicePixelRatio||1),ox:mapwrap.scrollLeft+r.left-w.left,oy:mapwrap.scrollTop+r.top-w.top}}
+ // A 3x phone spends almost the same sheet pixels drawing a small overhang as a 2x sheet
+ // with room for a normal finger drag. Keep the larger finished picture while the finger moves.
+ let phonePan=(window.devicePixelRatio||1)>=3&&w.width<=600&&matchMedia('(pointer:coarse)').matches;
+ return {r,w,left:left-r.left,top:top-r.top,right:right-r.left,bottom:bottom-r.top,sx:r.width/MAPW,sy:r.height/MAPH,dpr:Math.min(phonePan?2:3,window.devicePixelRatio||1),phonePan,ox:mapwrap.scrollLeft+r.left-w.left,oy:mapwrap.scrollTop+r.top-w.top}}
 function hmPaperCovers(q,m){return q&&q.zoom===mapZoom&&q.w===m.r.width&&q.dpr===m.dpr&&m.left>=q.left-1&&m.top>=q.top-1&&m.right<=q.right+1&&m.bottom<=q.bottom+1}
 // The screen with some room around it, on whole device pixels.
-function hmPaperRoom(m){let vw=m.right-m.left,vh=m.bottom-m.top,px=v=>Math.round(v*m.dpr)/m.dpr,l=Math.max(0,m.left-vw*HM_PAPER.room),t=Math.max(0,m.top-vh*HM_PAPER.tall),r=Math.min(m.r.width,m.right+vw*HM_PAPER.room),b=Math.min(m.r.height,m.bottom+vh*HM_PAPER.tall),left=px(m.ox+l)-m.ox,top=px(m.oy+t)-m.oy,width=px(r-left),height=px(b-top);
+function hmPaperRoom(m){let vw=m.right-m.left,vh=m.bottom-m.top,px=v=>Math.round(v*m.dpr)/m.dpr,l=Math.max(0,m.left-vw*(m.phonePan?.55:HM_PAPER.room)),t=Math.max(0,m.top-vh*(m.phonePan?.5:HM_PAPER.tall)),r=Math.min(m.r.width,m.right+vw*(m.phonePan?.55:HM_PAPER.room)),b=Math.min(m.r.height,m.bottom+vh*(m.phonePan?.5:HM_PAPER.tall)),left=px(m.ox+l)-m.ox,top=px(m.oy+t)-m.oy,width=px(r-left),height=px(b-top);
  return {id:++hmPaperSerial,zoom:mapZoom,w:m.r.width,h:m.r.height,dpr:m.dpr,left,top,right:left+width,bottom:top+height,width,height,sx:m.sx,sy:m.sy,cw:Math.max(1,Math.round(width*m.dpr)),ch:Math.max(1,Math.round(height*m.dpr)),bounds:{x0:left/m.sx-28,y0:top/m.sy-28,x1:(left+width)/m.sx+28,y1:(top+height)/m.sy+28}}}
 function hmPaperFace(g,q){g.setTransform(q.sx*q.dpr,0,0,q.sy*q.dpr,-q.left*q.dpr,-q.top*q.dpr);g.imageSmoothingEnabled=true}
 // Sets the picture over the part of the map it shows, also while two fingers change the zoom.
