@@ -52,7 +52,7 @@ function mapPaperEarly(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBoun
 // very same terrain (and the coastal relief, lakes and mountains in their normal order), then
 // finish the woods on that same sheet. Copy the transferred pixels back in device space before
 // handing the bitmap to the page; the final painter remains pixel-for-pixel the ordinary one.
-function mapPaperProgressive(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;prepareMapRaster();ctx.clearRect(0,0,MAPW,MAPH);paintLandUnder();drawOwnershipTint();
+function mapPaperProgressive(j){mapPaperSet(j);paperBase0?.bmp.close();paperBase0=null;ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;prepareMapRaster();ctx.clearRect(0,0,MAPW,MAPH);paintLandUnder();drawOwnershipTint();
  paintLandOver(()=>{if(!mapPaperSound(mapSheet))return;let early=mapSheet.transferToImageBitmap();ctx.save();try{ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='copy';ctx.drawImage(early,0,0)}finally{ctx.restore()}postMessage({id:j.id,picture:early,more:true},[early])});
  return mapPaperTake()}
 // Pictures this worker keeps can be emptied behind its back when a phone runs short of memory. It then says so instead of

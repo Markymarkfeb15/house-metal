@@ -315,7 +315,7 @@ check('speed: a phone drag reuses its finished map', async () => {
   for(const z of [2.5,5,8]){
    const before=await page.evaluate(async z=>{
     closePanel();setZoom(z);scrollMapTo(MAPW*.48,MAPH*.5);draw();
-    if(!await hmPaperSettle(60000))throw Error('map did not settle');
+    if(!await hmPaperSettle(60000))throw Error('map did not settle at '+z+': '+JSON.stringify({stats:hmPaperStats,busy:hmPaperBusy?.kind,want:hmPaperWant?.kind,job:hmPaperJob?.at,steps:hmPaperJob?.steps?.length,art:hmPaperArtCount(),scene:hmPaperScene?.art,region:hmPaperRegion?.zoom,zoom:mapZoom}));
     let q=hmPaperRegion,m=hmPaperMetrics();
     if(generalDragCandidate(250,560)||generalDragCandidate(125,310))throw Error('test swipe starts on a lord');
     return {id:q.id,scenes:hmPaperStats.scenes,land:hmPaperStats.land,left:mapwrap.scrollLeft,top:mapwrap.scrollTop,area:q.cw*q.ch,oldBudget:(m.right-m.left)*(m.bottom-m.top)*1.44*1.32*9,dpr:q.dpr};
@@ -345,7 +345,7 @@ check('speed: a phone pinch moves the finished map before repaint', async () => 
   await page.evaluate(()=>{window.pinchLayouts=0;let original=layoutMapSurface;layoutMapSurface=function(...a){pinchLayouts++;return original(...a)}});
   for(const z of [1.6,3.5,8]){
    const before=await page.evaluate(async z=>{
-    closePanel();setZoom(z);scrollMapTo(MAPW*.48,MAPH*.52);draw();if(!await hmPaperSettle(60000))throw Error('map did not settle');
+    closePanel();setZoom(z);scrollMapTo(MAPW*.48,MAPH*.52);draw();if(!await hmPaperSettle(60000))throw Error('map did not settle at '+z+': '+JSON.stringify({stats:hmPaperStats,busy:hmPaperBusy?.kind,want:hmPaperWant?.kind,job:hmPaperJob?.at,steps:hmPaperJob?.steps?.length,art:hmPaperArtCount(),scene:hmPaperScene?.art,region:hmPaperRegion?.zoom,zoom:mapZoom}));
     let w=mapwrap.getBoundingClientRect(),x=w.left+w.width*.5,y=w.top+w.height*.5,r=c.getBoundingClientRect();pinchLayouts=0;
     return {x,y,z,anchor:dragWorldPoint(x,y),width:r.width,left:mapwrap.scrollLeft,top:mapwrap.scrollTop,id:hmPaperRegion.id,state:JSON.stringify(S)};
    },z);
@@ -359,7 +359,7 @@ check('speed: a phone pinch moves the finished map before repaint', async () => 
     return during;
    };
    const outward=await pinch(110,196),middle=await page.evaluate(()=>({z:mapZoom,layouts:pinchLayouts,transform:c.style.transform,layer:closeViewCanvas.style.transform}));
-   expect(outward.layouts===0&&outward.id===before.id&&outward.layer.includes('scale'),'pinch rebuilt the map while fingers moved at '+z);
+   expect(outward.layouts===0&&outward.id===before.id&&outward.layer.includes('scale'),'pinch rebuilt the map while fingers moved at '+z+': '+JSON.stringify({before:before.id,outward}));
    expect(outward.width>before.width*1.4&&Math.abs(outward.visual-middle.z)<1e-7&&outward.display===Math.round(middle.z*100)+'%','zoom preview did not reflect the fingers');
    expect(Math.hypot(outward.anchor.x-before.anchor.x,outward.anchor.y-before.anchor.y)<2,'pinch preview anchor drifted '+JSON.stringify(outward));
    expect(middle.layouts===1&&!middle.transform&&!middle.layer,'release did not commit exactly one normal camera layout');
