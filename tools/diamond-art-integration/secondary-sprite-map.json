@@ -1,0 +1,14 @@
+{
+  "Chase": {
+    "weapon": "Twin Scimitars",
+    "sprite": "assets/art/80f8b97ecc91ef97.webp"
+  },
+  "Martha": {
+    "weapon": "Boulder Throw",
+    "sprite": "assets/art/7aaa74cd96712637.webp"
+  },
+  "Charlie": {
+    "weapon": "Lightning",
+    "sprite": "assets/art/38d4575895c31cd4.webp"
+  }
+}

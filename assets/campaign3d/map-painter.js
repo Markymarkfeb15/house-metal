@@ -39,10 +39,13 @@ function hmPaperSceneKey(){return [hmPaperLandKey(),atmosphereMode,march?1:0,map
 // Which picture of the whole land this zoom shows, as mapGeoKey tells the older way.
 function hmPaperWholeSpec(z){let live=hmCloseLand(z),tier=live?0:z>=3?1:0;return {scale:hmWorldRasterScale(z),tier,live,geo:hmWorldRasterScale(z).toFixed(3)+':'+tier+':'+(live?1:0)}}
 function hmPaperMetrics(){let r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect();if(!r.width||!r.height||!w.width||!w.height)return null;let left=Math.max(r.left,w.left),top=Math.max(r.top,w.top),right=Math.min(r.right,w.right),bottom=Math.min(r.bottom,w.bottom);if(right<=left||bottom<=top)return null;
- return {r,w,left:left-r.left,top:top-r.top,right:right-r.left,bottom:bottom-r.top,sx:r.width/MAPW,sy:r.height/MAPH,dpr:Math.min(3,window.devicePixelRatio||1),ox:mapwrap.scrollLeft+r.left-w.left,oy:mapwrap.scrollTop+r.top-w.top}}
+ // A 3x phone spends almost the same sheet pixels drawing a small overhang as a 2x sheet
+ // with room for a normal finger drag. Keep the larger finished picture while the finger moves.
+ let phonePan=(window.devicePixelRatio||1)>=3&&w.width<=600&&matchMedia('(pointer:coarse)').matches;
+ return {r,w,left:left-r.left,top:top-r.top,right:right-r.left,bottom:bottom-r.top,sx:r.width/MAPW,sy:r.height/MAPH,dpr:Math.min(phonePan?2:3,window.devicePixelRatio||1),phonePan,ox:mapwrap.scrollLeft+r.left-w.left,oy:mapwrap.scrollTop+r.top-w.top}}
 function hmPaperCovers(q,m){return q&&q.zoom===mapZoom&&q.w===m.r.width&&q.dpr===m.dpr&&m.left>=q.left-1&&m.top>=q.top-1&&m.right<=q.right+1&&m.bottom<=q.bottom+1}
 // The screen with some room around it, on whole device pixels.
-function hmPaperRoom(m){let vw=m.right-m.left,vh=m.bottom-m.top,px=v=>Math.round(v*m.dpr)/m.dpr,l=Math.max(0,m.left-vw*HM_PAPER.room),t=Math.max(0,m.top-vh*HM_PAPER.tall),r=Math.min(m.r.width,m.right+vw*HM_PAPER.room),b=Math.min(m.r.height,m.bottom+vh*HM_PAPER.tall),left=px(m.ox+l)-m.ox,top=px(m.oy+t)-m.oy,width=px(r-left),height=px(b-top);
+function hmPaperRoom(m){let vw=m.right-m.left,vh=m.bottom-m.top,px=v=>Math.round(v*m.dpr)/m.dpr,l=Math.max(0,m.left-vw*(m.phonePan?.55:HM_PAPER.room)),t=Math.max(0,m.top-vh*(m.phonePan?.5:HM_PAPER.tall)),r=Math.min(m.r.width,m.right+vw*(m.phonePan?.55:HM_PAPER.room)),b=Math.min(m.r.height,m.bottom+vh*(m.phonePan?.5:HM_PAPER.tall)),left=px(m.ox+l)-m.ox,top=px(m.oy+t)-m.oy,width=px(r-left),height=px(b-top);
  return {id:++hmPaperSerial,zoom:mapZoom,w:m.r.width,h:m.r.height,dpr:m.dpr,left,top,right:left+width,bottom:top+height,width,height,sx:m.sx,sy:m.sy,cw:Math.max(1,Math.round(width*m.dpr)),ch:Math.max(1,Math.round(height*m.dpr)),bounds:{x0:left/m.sx-28,y0:top/m.sy-28,x1:(left+width)/m.sx+28,y1:(top+height)/m.sy+28}}}
 function hmPaperFace(g,q){g.setTransform(q.sx*q.dpr,0,0,q.sy*q.dpr,-q.left*q.dpr,-q.top*q.dpr);g.imageSmoothingEnabled=true}
 // Sets the picture over the part of the map it shows, also while two fingers change the zoom.
@@ -94,7 +97,7 @@ function hmPaperSoon(ms){if(!hmPaperLater)hmPaperLater=setTimeout(()=>{hmPaperLa
 let hmPaperJob=null,hmPaperSlice=0;
 function hmPaperSteps(q){let list=[()=>drawSeaCrossings(!!march),drawNavies,drawConnectedRivers,drawRoads,drawGeographicBridges,drawGeographicFalls,terrainLight,()=>drawBorders(true)].map(paint=>({paint}));for(let i=0;i<S.p.length;i++){let a=provinceBounds[i],b=q.bounds;if(!a||a.x1>=b.x0&&a.x0<=b.x1&&a.y1>=b.y0&&a.y0<=b.y1)list.push({over:1,paint:()=>campaignProvinceArt(i)})}list.push({over:1,paint:drawOffshoreSkerries},{over:1,paint:()=>{if(mapZoom>=2.5)drawHarbors()}});for(let t of S.towers||[])list.push({over:1,paint:()=>drawRegionalTower(t)});return list}
 function hmPaperBuild(q,key,art){if(hmPaperJob?.id===q.id&&hmPaperJob.key===key)return;hmHoldPictures();let old=hmPaperJob;hmPaperJob={key,art,id:q.id,q,at:0,begun:performance.now(),steps:hmPaperSteps(q),under:hmPaperSheet(old?.under,q.cw,q.ch),over:hmPaperSheet(old?.over,q.cw,q.ch),life:null};if(!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)}
-function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.tactical&&!all)return;
+function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.tactical&&!all)return;if(gesture?.preview&&!all){hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
  // The zoom or the view changed since: the next draw asks again.
  if(job.q!==hmPaperRegion||job.q.zoom!==mapZoom){if(!gesture)queueMapDraw();return}
  // Short slices; longer ones the longer it takes, so a slow phone gets its scene as well.
@@ -110,7 +113,7 @@ function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.t
   if(job.held){job.held=false;job.at=0;job.life=null;job.art=hmPaperArtCount();hmPaperSheet(job.under,job.q.cw,job.q.ch);hmPaperSheet(job.over,job.q.cw,job.q.ch);hmPaperSlice=requestAnimationFrame(hmPaperWork);return}}
  hmPaperStats.scenes++;let old=hmPaperScene;hmPaperJob=null;hmPaperScene={key:job.key,art:job.art,id:job.id,q:job.q,made:performance.now(),under:job.under,over:job.over,life:job.life};if(old)old.under.width=old.under.height=old.over.width=old.over.height=0;if(!all&&!S.tactical)draw()}
 // Everything at once, for checks and pictures: the whole scene and the newest land.
-async function hmPaperSettle(ms=20000){let until=performance.now()+ms;draw();while(hmPaperOn()&&performance.now()<until){if(hmPaperJob){cancelAnimationFrame(hmPaperSlice);hmPaperWork(0,true);draw()}if(hmPaperReady&&!hmPaperBusy&&!hmPaperWant&&!hmPaperJob&&hmPaperScene?.art===hmPaperArtCount()&&![...stillSheets.values()].some(v=>v.opening))return true;await new Promise(z=>setTimeout(z,40));draw()}return !hmPaperOn()}
+async function hmPaperSettle(ms=20000){let until=performance.now()+ms;draw();while(hmPaperOn()&&performance.now()<until){if(hmPaperJob){cancelAnimationFrame(hmPaperSlice);hmPaperWork(0,true);draw()}if(!pinchRedrawTimer&&!gesture?.preview&&hmPaperRegion?.zoom===mapZoom&&hmPaperScene?.id===hmPaperRegion?.id&&hmPaperReady&&!hmPaperBusy&&!hmPaperWant&&!hmPaperJob&&hmPaperScene?.art===hmPaperArtCount()&&![...stillSheets.values()].some(v=>v.opening))return true;await new Promise(z=>setTimeout(z,40));draw()}return !hmPaperOn()}
 function hmPaperShow(g,scene,sheet,q){let a=scene.q;if(a===q){g.setTransform(1,0,0,1,0,0);g.drawImage(sheet,0,0);hmPaperFace(g,q)}else g.drawImage(sheet,a.left/a.sx,a.top/a.sy,a.width/a.sx,a.height/a.sy)}
 function hmPaperDraw(){let m=hmPaperMetrics();if(!m)return true;let layer=closeViewLayer();if(!layer||!closeViewContext)return false;let start=performance.now(),q=hmPaperRegion;hmPaperStats.draws++;
  if(!hmPaperCovers(q,m))q=hmPaperRegion=hmPaperRoom(m);

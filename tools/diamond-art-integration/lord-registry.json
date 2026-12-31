@@ -1,0 +1,18 @@
+{
+  "15:Chase": {
+    "file": "models/diamond/chase.glb",
+    "height": 1.94
+  },
+  "15:Martha": {
+    "file": "models/diamond/martha.glb",
+    "scaleFactor": 1
+  },
+  "15:Charlie": {
+    "file": "models/diamond/charlie.glb",
+    "scaleFactor": 1
+  },
+  "15:Ava": {
+    "file": "models/diamond/ava.glb",
+    "scaleFactor": 0.8
+  }
+}

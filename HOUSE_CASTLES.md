@@ -51,7 +51,7 @@ There are 54 castle places. Eight are mountain castles (MOUNTAIN_CASTLES.md). Th
 | Highmere | Crimson | tall round keep | a crowd of red spires round one huge keep | Claude, drawn |
 | Redcliff | Crimson | four gabled wings | a castle that is a tournament ground: four round towers at the corners, the high galleries between them are grandstands under striped awnings, and the sand ring with its rail fills the whole court | ChatGPT |
 | Ashenfield | Crimson | one high spire | a giant's lance and shield: the round chapel's roof is the shield, ribbed, with a gold rim and boss, and the tower through its middle is the lance, one long taper with a flared hand guard, a spiral stripe and a gold point | ChatGPT |
-| Thornwall | Raven | long wall, three towers | folded-wing keeps and the rookery | Claude, drawn |
+| Thornwall | Raven | long wall, three towers | folded-wing keeps and the rookery, squeezed between the two halves of the black ship (drawn in `hall_sites2.py`, see HOUSE_HALLS.md) | Claude, drawn |
 | Willowbank | Raven | round keep in a court | a giant raven's nest: a ring of black gables turned inward, and on the tower in the middle a huge nest of woven beams, a third as wide as the castle, with lamplight inside and ravens round it | ChatGPT |
 | Bluedale | Raven | H with one round tower | two ravens face to face: two leaning keeps whose gables end in dark hooked beaks, with a stack of bridges between them | ChatGPT |
 | Redwater | Frost | long line of pale halls | five stepped halls shoulder to shoulder | Claude, drawn |

@@ -8,13 +8,13 @@
  const RATIO=5/3;
  // Where each place is, as parts of the picture's width and height, and the menu button it presses.
  const PLACES=[
-  ['crown','Claim to the crown',.5,.405],['armies','Field armies',.5,.70],['command','Command',.62,.705],['heroes','Heroes & family',.386,.59],['diplomacy','Diplomacy',.619,.452],
+  ['crown','Claim to the crown',.5,.405],['armies','Field armies',.5,.70],['court','Court',.5,.80],['command','Command',.62,.705],['heroes','Heroes & family',.386,.59],['diplomacy','Diplomacy',.619,.452],
   ['research','Research',.179,.65],['treasury','Chronicle & treasury',.3,.565],['dynasties','Dynasties',.281,.41],['advisor','Wizard advisor',.1316,.552],['governors','Governors',.223,.775],
   ['bounties','Bounty board',.886,.548],['officers','Officers',.778,.69],['navy','Navy',.715,.548],['veterans','Named veterans',.7205,.405],['prisoners','Prisoners',.785,.475]];
  // Short words for the tag where the button's own are long.
  const SHORT={'Chronicle & treasury':'Treasury','Named veterans':'Veterans','Heroes & family':'Your lords','Wizard advisor':'Wizard'};
  // His place at the war table, the hearth or the throne: x, y, width and height in the picture. The throne stands higher at each level.
- const LORDS=/*@lords*/{"0":[[0.4756,0.4773,0.049,0.1276],[0.3905,0.675,0.0546,0.1931],[0.5793,0.5639,0.0514,0.1536],[0.3542,0.5906,0.0657,0.1342]],"10":[[0.4794,0.4899,0.0389,0.1138],[0.3855,0.689,0.0539,0.1735],[0.574,0.5327,0.0657,0.189],[0.3631,0.5459,0.0575,0.1791]],"11":[[0.4789,0.5017,0.0401,0.1021],[0.365,0.5741,0.094,0.3054],[0.578,0.5771,0.0539,0.137],[0.3631,0.5414,0.0576,0.1837]],"12":[[0.4821,0.4974,0.0425,0.1067],[0.3796,0.6434,0.0699,0.2308],[0.5787,0.5663,0.0539,0.1526],[0.3663,0.5739,0.0475,0.1454]],"13":[[0.4815,0.5002,0.0372,0.1034],[0.385,0.6866,0.0548,0.176],[0.562,0.5328,0.0693,0.1848],[0.3642,0.566,0.0555,0.1586]],"14":[[0.4815,0.4959,0.0397,0.1083],[0.382,0.6291,0.065,0.2434],[0.5819,0.5692,0.0478,0.1476],[0.3573,0.5188,0.0738,0.2118]]};
+ const LORDS=/*@lords*/{"0":[[0.4756,0.4773,0.049,0.1276],[0.3905,0.675,0.0546,0.1931],[0.5793,0.5639,0.0514,0.1536],[0.3542,0.5906,0.0657,0.1342]],"10":[[0.4794,0.4899,0.0389,0.1138],[0.3855,0.689,0.0539,0.1735],[0.574,0.5327,0.0657,0.189],[0.3631,0.5459,0.0575,0.1791]],"11":[[0.4789,0.5017,0.0401,0.1021],[0.365,0.5741,0.094,0.3054],[0.578,0.5771,0.0539,0.137],[0.3631,0.5414,0.0576,0.1837]],"12":[[0.4821,0.4974,0.0425,0.1067],[0.3796,0.6434,0.0699,0.2308],[0.5787,0.5663,0.0539,0.1526],[0.3663,0.5739,0.0475,0.1454]],"13":[[0.4815,0.5002,0.0372,0.1034],[0.385,0.6866,0.0548,0.176],[0.562,0.5328,0.0693,0.1848],[0.3642,0.566,0.0555,0.1586]],"14":[[0.4815,0.4959,0.0397,0.1083],[0.382,0.6291,0.065,0.2434],[0.5819,0.5692,0.0478,0.1476],[0.3573,0.5188,0.0738,0.2118]],"15":[[0.4707,0.4916,0.0488,0.1128],[0.3821,0.6688,0.0604,0.195],[0.582,0.5649,0.0488,0.1207],[0.1994,0.6039,0.1056,0.1572]]};
  const SEAT=/*@seat*/{"1":0.0196,"2":0.0196,"3":0.0098,"4":-0.0,"5":-0.0098,"6":-0.0197};
  // How high the tags of the throne, the family tree and the shields hang at each level.
  const TAGS=/*@tags*/{"1":[0.4595,0.4405,0.4776],"2":[0.4303,0.4155,0.4756],"3":[0.3942,0.4072,0.4197],"4":[0.3512,0.3946,0.3988],"5":[0.3121,0.3904,0.3946],"6":[0.2591,0.3862,0.3904]};
@@ -75,7 +75,7 @@
   let lv=castle(),house=S.playerHouse??0,b=el('button','throneDoor');b.type='button';b.style.setProperty('background-image','linear-gradient(90deg,#171320e8 0,#171320a6 46%,#17132000 78%),url("'+BASE+'door-'+house+'-'+lv+'.webp'+VERSION+'")','important');
   let words=el('span');words.append(el('strong','','Throne room'),el('small','','Your hall at castle level '+lv));b.append(words,el('span','royalChevron','›'));b.onclick=()=>open();
   menu.querySelector('.royalFeature')?.before(b)}
- function open(){let menu=menuOf();if(!menu||drawer().hidden)return false;if(room())return true;try{build(menu)}catch(e){clear();console.error(e);return false}drawer().scrollTop=0;return true}
+ function open(){let menu=menuOf();if(!menu||drawer().hidden||!LORDS[S.playerHouse??0])return false;if(room())return true;try{build(menu)}catch(e){clear();console.error(e);return false}drawer().scrollTop=0;return true}
  function leave(){clear();drawer().scrollTop=0;menuOf()?.querySelector('.throneDoor')?.focus({preventScroll:true})}
  const room=()=>document.querySelector('.throneRoom');
  // The title lies over the hall and names it.
@@ -83,7 +83,7 @@
  // A hall nobody looks at keeps no picture in memory.
  function clear(){watch?.disconnect();size?.disconnect();watch=size=null;for(const room of document.querySelectorAll('.throneRoom')){for(const i of room.querySelectorAll('img')){i.onload=i.onerror=null;i.removeAttribute('src')}room.remove()}menuOf()?.classList.remove('hasThroneRoom');titled()}
  const wrap=(name,fn)=>{let f=globalThis[name];if(typeof f==='function')globalThis[name]=function(...a){return fn.call(this,f,a)}};
- wrap('openRealmMenu',function(f,a){let r=f.apply(this,a),menu=menuOf();if(menu&&!drawer().hidden&&!menu.querySelector('.throneDoor'))door(menu);return r});
+ wrap('openRealmMenu',function(f,a){let r=f.apply(this,a),menu=menuOf();if(menu&&!drawer().hidden&&LORDS[S.playerHouse??0]&&!menu.querySelector('.throneDoor'))door(menu);return r});
  // Whatever opens or closes the drawer next takes the menu's place: let the pictures go.
  for(const name of ['closePanel','openPanel','openRoyalPanel','openExtra','render'])wrap(name,function(f,a){let r=f.apply(this,a);if(document.querySelector('.throneRoom')&&(drawer().hidden||!menuOf()?.offsetParent))clear();return r});
  // The drawer's own ✕ leaves the hall first, back to the menu.

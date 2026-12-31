@@ -1,0 +1,47 @@
+{
+  "source": "Approved Diamond V5 world with fixed dry-land beacons; exact roads/sea, full scenery and unchanged original 232 scenery, all operation-count guards. Only Sablefen (238) scenery changed from the prior automatic beacon fallback.",
+  "cases": {
+    "new": {
+      "road": "136993afcfafe56d143b05a9f0604dd4a08b0730feaa0108d31735347a854a74",
+      "sites": "5d721954f75d2846b22fa0bfe9e2ec30d19097fcd971c5a4c8da42bb2d213078",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "ee7b4cd42c088519b2a9be211cd53795aa0ee465be910c8f85d5fc2946226639"
+    },
+    "save-0.104.29-house0.json.gz": {
+      "road": "9082d61477b9e1ff70ab8a6e8f489fea35558bbc2dd8a57fa552fde2080eed0d",
+      "sites": "735e489044335fdb6eb9865116e525acde38dc8fafe8a59fc905372de9348698",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "6a9a6bf04d712f8326339a5c979c4a285695f2b53adf5544cc6ab348cb92a70d"
+    },
+    "save-0.104.29-house12.json.gz": {
+      "road": "9082d61477b9e1ff70ab8a6e8f489fea35558bbc2dd8a57fa552fde2080eed0d",
+      "sites": "735e489044335fdb6eb9865116e525acde38dc8fafe8a59fc905372de9348698",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "6a9a6bf04d712f8326339a5c979c4a285695f2b53adf5544cc6ab348cb92a70d"
+    },
+    "save-0.104.30-house13.json.gz": {
+      "road": "9082d61477b9e1ff70ab8a6e8f489fea35558bbc2dd8a57fa552fde2080eed0d",
+      "sites": "735e489044335fdb6eb9865116e525acde38dc8fafe8a59fc905372de9348698",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "6a9a6bf04d712f8326339a5c979c4a285695f2b53adf5544cc6ab348cb92a70d"
+    },
+    "save-0.104.34-house0.json.gz": {
+      "road": "9082d61477b9e1ff70ab8a6e8f489fea35558bbc2dd8a57fa552fde2080eed0d",
+      "sites": "735e489044335fdb6eb9865116e525acde38dc8fafe8a59fc905372de9348698",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "6a9a6bf04d712f8326339a5c979c4a285695f2b53adf5544cc6ab348cb92a70d"
+    },
+    "save-0.104.34-house14.json.gz": {
+      "road": "9082d61477b9e1ff70ab8a6e8f489fea35558bbc2dd8a57fa552fde2080eed0d",
+      "sites": "735e489044335fdb6eb9865116e525acde38dc8fafe8a59fc905372de9348698",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "6a9a6bf04d712f8326339a5c979c4a285695f2b53adf5544cc6ab348cb92a70d"
+    },
+    "save-0.114.0-layout7-house0.json.gz": {
+      "road": "136993afcfafe56d143b05a9f0604dd4a08b0730feaa0108d31735347a854a74",
+      "sites": "5d721954f75d2846b22fa0bfe9e2ec30d19097fcd971c5a4c8da42bb2d213078",
+      "seas": "ae2a0e19e0d579d754270c7b4c9175a462f5721ccd6b2fe713f008f8af712802",
+      "heritageSites": "ee7b4cd42c088519b2a9be211cd53795aa0ee465be910c8f85d5fc2946226639"
+    }
+  }
+}

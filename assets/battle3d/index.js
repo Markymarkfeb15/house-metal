@@ -1,7 +1,11 @@
 // Written by tools/battle-art/bake.mjs. Battle picture sheets made from the 3D figures.
 globalThis.hmBattle3d={
- "v": "db185dfd",
+ "v": "599eff8f",
  "lords": {
+  "15:Chase": "lord-15-chase",
+  "15:Martha": "lord-15-martha",
+  "15:Charlie": "lord-15-charlie",
+  "15:Ava": "lord-15-ava",
   "0:Mark": "lord-0-mark",
   "0:Hannah": "lord-0-hannah",
   "0:Reuben": "lord-0-reuben",
@@ -142,6 +146,13 @@ globalThis.hmBattle3d={
   "lord-14-kai-pearce-second",
   "lord-14-ollo-stonejaw",
   "lord-14-ollo-stonejaw-second",
+  "lord-15-ava",
+  "lord-15-charlie",
+  "lord-15-charlie-second",
+  "lord-15-chase",
+  "lord-15-chase-second",
+  "lord-15-martha",
+  "lord-15-martha-second",
   "lord-2-corvin",
   "lord-2-elara",
   "lord-2-morran",
@@ -334,7 +345,7 @@ globalThis.hmBattle3d={
   "troop-swordsman-b-2-vet"
  ],
  "close": {
-  "v": "7e598584",
+  "v": "c1d42204",
   "sheets": [
    "brigand-axe",
    "brigand-bow",
@@ -414,6 +425,13 @@ globalThis.hmBattle3d={
    "lord-14-kai-pearce-second",
    "lord-14-ollo-stonejaw",
    "lord-14-ollo-stonejaw-second",
+   "lord-15-ava",
+   "lord-15-charlie",
+   "lord-15-charlie-second",
+   "lord-15-chase",
+   "lord-15-chase-second",
+   "lord-15-martha",
+   "lord-15-martha-second",
    "lord-2-corvin",
    "lord-2-elara",
    "lord-2-morran",
@@ -583,7 +601,7 @@ globalThis.hmBattle3d={
   ]
  },
  "second": {
-  "v": "2a79e730",
+  "v": "9755360b",
   "sheets": [
    "brigand-axe",
    "brigand-bow",
@@ -660,6 +678,12 @@ globalThis.hmBattle3d={
    "lord-14-kai-pearce-second",
    "lord-14-ollo-stonejaw",
    "lord-14-ollo-stonejaw-second",
+   "lord-15-charlie",
+   "lord-15-charlie-second",
+   "lord-15-chase",
+   "lord-15-chase-second",
+   "lord-15-martha",
+   "lord-15-martha-second",
    "lord-2-corvin",
    "lord-2-elara",
    "lord-2-morran",
@@ -849,7 +873,7 @@ globalThis.hmBattle3d={
   ]
  },
  "cheer": {
-  "v": "9022de6b",
+  "v": "340669ab",
   "sheets": [
    "lord-0-braxton",
    "lord-0-hannah",
@@ -879,6 +903,13 @@ globalThis.hmBattle3d={
    "lord-14-glenn-pearce",
    "lord-14-kai-pearce",
    "lord-14-ollo-stonejaw",
+   "lord-15-ava",
+   "lord-15-charlie",
+   "lord-15-charlie-second",
+   "lord-15-chase",
+   "lord-15-chase-second",
+   "lord-15-martha",
+   "lord-15-martha-second",
    "lord-2-corvin",
    "lord-2-elara",
    "lord-2-morran",
@@ -925,6 +956,8 @@ globalThis.hmBattle3d={
    "special-crimson-vet",
    "special-crown",
    "special-crown-vet",
+   "special-diamond",
+   "special-diamond-vet",
    "special-dragon",
    "special-dragon-vet",
    "special-frost",

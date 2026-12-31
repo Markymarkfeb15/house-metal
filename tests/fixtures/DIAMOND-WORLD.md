@@ -1,0 +1,11 @@
+# Diamond V5 world regression references
+
+The approved world adds eleven provinces (243 total), seven sea links (24 total), and one playable house. The pre-Diamond reference files are intentionally retained unchanged. The new exact files reflect the expanded world; they are not replacements for the older fixture history.
+
+- `diamond-v2-canonical-world.json`: actual fresh game, holding the previous 232 names, owners (unclaimed slot remap only), terrain, 17 original sea links, landmarks, and on-land strategic sites to their old exact fingerprints. The entire new map also has an exact hash for each component. The separate native topology/footer tests measure actual 243-province geometry, routes and six approved exits.
+- `diamond-v2-road-hashes.json`: actual road/scenery/sea output on the fresh state and six synthetic current-slot copies of the historical fixtures. All original positive operation-count and reduction guards remain active.
+- `diamond-v2-season-hashes.json`: both cached and uncached 24-season executions for three houses agreed byte for byte, including save revision and local-guard flags; the old numeric operation budgets remain enforced. Both the full save and the local-guard/name/face projection are locked for subsequent runs. Old world baselines remain on disk.
+
+Historical `.json.gz` sources are never edited. Their test-only copies get the new namespace marker and the old unclaimed ID is projected where appropriate, solely to continue running the old converter/HP/IDs/owners/progression tests. Their original storage values are independently checked untouched. A real old campaign is not imported into the new map.
+
+Diamond's elite artwork is retained in the model/portrait source files and the approved integration archive. Recruitment, alternate elite poses and unique powers are not shipped or enabled until a gameplay rule is chosen; existing elite recruitment tests still exercise all fifteen approved rules. Ava uses the five authored non-humanoid animations rather than a fabricated humanoid alternate animation. All original 24 named weapon effects/quests still run, and the separate actual battle test covers all three new Diamond weapon pairs for player and rival.

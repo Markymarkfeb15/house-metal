@@ -7,41 +7,42 @@
   "historicalFixtureSHA256": "87ff51f55e45d35b3e49f984124bee49314e14d304de5ce7698ff015f269125e",
   "cases": {
     "new": {
-      "road": "ac43229cddafb5bb027b04792194b930a71f21a6d215f71e3b64dcbdd8b740f9",
-      "sites": "b8e7422d1fb54fa5a81fd6eda522420db3eee06fd66591ba2c151cc7b80c167d",
+      "road": "c5767a71c5449590414eb08f9874496ebf92b0865d4cc0af1c6e2842b9b1173e",
+      "sites": "89dabd93740a868cec504fc53442759b93200a592b75dd81c0ea3186c45dd3bd",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.29-house0.json.gz": {
-      "road": "e476d4558afb9c720ec82e42a3542ca8f57d2b0651d4a5ea4db7a71951eae300",
-      "sites": "6682a45a0844ff700416ba29ca247673409eeec580f8f1faa82bb8f16a9f8b67",
+      "road": "86629c7069803d79c1edfd878f137e7bf6228f8ea9b51446eb37fd90aacef91b",
+      "sites": "92aacf30f70bb6cb4884436a478dc0ba49b40b92af570d612e798cd159959904",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.29-house12.json.gz": {
-      "road": "e476d4558afb9c720ec82e42a3542ca8f57d2b0651d4a5ea4db7a71951eae300",
-      "sites": "6682a45a0844ff700416ba29ca247673409eeec580f8f1faa82bb8f16a9f8b67",
+      "road": "86629c7069803d79c1edfd878f137e7bf6228f8ea9b51446eb37fd90aacef91b",
+      "sites": "92aacf30f70bb6cb4884436a478dc0ba49b40b92af570d612e798cd159959904",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.30-house13.json.gz": {
-      "road": "e476d4558afb9c720ec82e42a3542ca8f57d2b0651d4a5ea4db7a71951eae300",
-      "sites": "6682a45a0844ff700416ba29ca247673409eeec580f8f1faa82bb8f16a9f8b67",
+      "road": "86629c7069803d79c1edfd878f137e7bf6228f8ea9b51446eb37fd90aacef91b",
+      "sites": "92aacf30f70bb6cb4884436a478dc0ba49b40b92af570d612e798cd159959904",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.34-house0.json.gz": {
-      "road": "e476d4558afb9c720ec82e42a3542ca8f57d2b0651d4a5ea4db7a71951eae300",
-      "sites": "6682a45a0844ff700416ba29ca247673409eeec580f8f1faa82bb8f16a9f8b67",
+      "road": "86629c7069803d79c1edfd878f137e7bf6228f8ea9b51446eb37fd90aacef91b",
+      "sites": "92aacf30f70bb6cb4884436a478dc0ba49b40b92af570d612e798cd159959904",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.104.34-house14.json.gz": {
-      "road": "e476d4558afb9c720ec82e42a3542ca8f57d2b0651d4a5ea4db7a71951eae300",
-      "sites": "6682a45a0844ff700416ba29ca247673409eeec580f8f1faa82bb8f16a9f8b67",
+      "road": "86629c7069803d79c1edfd878f137e7bf6228f8ea9b51446eb37fd90aacef91b",
+      "sites": "92aacf30f70bb6cb4884436a478dc0ba49b40b92af570d612e798cd159959904",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     },
     "save-0.114.0-layout7-house0.json.gz": {
-      "road": "ac43229cddafb5bb027b04792194b930a71f21a6d215f71e3b64dcbdd8b740f9",
-      "sites": "b8e7422d1fb54fa5a81fd6eda522420db3eee06fd66591ba2c151cc7b80c167d",
+      "road": "c5767a71c5449590414eb08f9874496ebf92b0865d4cc0af1c6e2842b9b1173e",
+      "sites": "89dabd93740a868cec504fc53442759b93200a592b75dd81c0ea3186c45dd3bd",
       "seas": "279a217f257319eb82bfa88c96b324239ee415575facd44bad405abd7b9e381a"
     }
   },
   "sitesUpdated": "The mountain castles at Stormcairn, Obsidian Pass, Flintspire and Marshgate cleared their ground and send their paths round the rock (v0.145.0); before that Hearthwick, Marrowkeep and Pearlstrand (v0.141.0) and Bluecross (v0.138.0).",
-  "roadUpdated": "Landscape repaint: the same roads between the same towns bend with the land; the sea fingerprints are unchanged. The check campaign walks follow the roads covers their connections."
+  "roadUpdated": "Landscape repaint: the same roads between the same towns bend with the land; the sea fingerprints are unchanged. The check campaign walks follow the roads covers their connections.",
+  "places": "Dec 30: roads, farms and trails go round the fifteen places in house-places.js. Without that file every hash is the one of v0.147.1, so only the places moved them."
 }

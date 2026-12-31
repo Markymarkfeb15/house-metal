@@ -48,11 +48,18 @@ function mapPaperOnce(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBound
  ctx=out.getContext('2d');ctx.setTransform(q.sx*q.dpr,0,0,q.sy*q.dpr,-q.left*q.dpr,-q.top*q.dpr);ctx.imageSmoothingEnabled=true;ctx.drawImage(base,0,0,MAPW,MAPH);closeViewActive=true;try{drawLiveRelief(view)}finally{closeViewActive=false;hmEmpty(liveReliefCache?.canvas);liveReliefCache=null}let picture=out.transferToImageBitmap();out.width=out.height=1;return picture}
 // The very first picture of a visit: sea, ground and mountains, before the woods and all they must keep clear of.
 function mapPaperEarly(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;prepareMapRaster();ctx.clearRect(0,0,MAPW,MAPH);paintLandUnder();drawOwnershipTint();if(!hmCloseLand()){drawGeographicRidges();if(!hmLandNew){drawMetalMassif();drawAshborneWesternRidge();drawAshborneVolcano()}}if(!mapPaperSound(mapSheet))return;let early=mapPaperTake();postMessage({id:j.id,picture:early,more:true},[early])}
+// The first normal overview no longer paints the entire ground and ranges twice. Publish the
+// very same terrain (and the coastal relief, lakes and mountains in their normal order), then
+// finish the woods on that same sheet. Copy the transferred pixels back in device space before
+// handing the bitmap to the page; the final painter remains pixel-for-pixel the ordinary one.
+function mapPaperProgressive(j){mapPaperSet(j);paperBase0?.bmp.close();paperBase0=null;ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;prepareMapRaster();ctx.clearRect(0,0,MAPW,MAPH);paintLandUnder();drawOwnershipTint();
+ paintLandOver(()=>{if(!mapPaperSound(mapSheet))return;let early=mapSheet.transferToImageBitmap();ctx.save();try{ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='copy';ctx.drawImage(early,0,0)}finally{ctx.restore()}postMessage({id:j.id,picture:early,more:true},[early])});
+ return mapPaperTake()}
 // Pictures this worker keeps can be emptied behind its back when a phone runs short of memory. It then says so instead of
 // sending what it painted, and the page starts a new worker, which reads and paints everything afresh.
 let paperLosses=0;
 function mapPaperSound(sheet){return hmPictureLosses===paperLosses&&hmPicturesHeld()&&(!sheet||hmSeaSound(sheet))}
-async function mapPaperPaint(j){if(j.early)mapPaperEarly(j);let picture=mapPaperOnce(j);if(!mapPaperSound()){postMessage({id:j.id,lost:true});return}
+async function mapPaperPaint(j){let progressive=j.early&&j.kind==='whole'&&hmLandNew&&!hmCloseLand(j.zoom);if(j.early&&!progressive)mapPaperEarly(j);let picture=progressive?mapPaperProgressive(j):mapPaperOnce(j);if(!mapPaperSound()){picture?.close();postMessage({id:j.id,lost:true});return}
  // Pictures the painters asked for while painting (trees, farms, stones) come later: wait for them, then paint what is final.
  for(let k=0;k<4&&waiting;k++){let slow=setTimeout(()=>{if(!picture)return;postMessage({id:j.id,picture,more:true},[picture]);picture=null},1200);await Promise.race([new Promise(z=>arrived.push(z)),new Promise(z=>setTimeout(z,9000))]);clearTimeout(slow);picture?.close();paperBase0?.bmp.close();paperBase0=null;picture=mapPaperOnce(j)}
  if(!mapPaperSound()){postMessage({id:j.id,lost:true});return}
