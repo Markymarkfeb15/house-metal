@@ -4,7 +4,7 @@ Mark, Dec 28: the mountain castles were "MUCH more extravagant than other castle
 
 On the first castle of each house he said: "Those are all magnificent." So all 46 are built in these styles.
 
-Kept by Claude. Dec 28, 9:42 PM: "Merge the 23", and Claude's 23 are in the game since v0.143.0. Dec 29, 12:35 PM: "Merge the 23 climbs", and they have all six levels since v0.147.0. ChatGPT's 23 go in later, each batch on his own word after he has seen the pictures.
+Kept by Claude. Dec 28, 9:42 PM: "Merge the 23", and Claude's 23 are in the game since v0.143.0. Dec 29, 12:35 PM: "Merge the 23 climbs", and they have all six levels since v0.147.0. ChatGPT's 23 are in since v0.152.0.
 
 ## The rules
 
@@ -101,38 +101,46 @@ Mark, Dec 29, on the pictures: "Cold water is SO COOL!!!! That's the originality
 Why it works, and what every castle needs:
 
 1. **One bold thing that no other castle has,** and that you could name in three words: the mine wheel. It is a thing, not a way of placing towers. "Four towers and a court" is not an idea.
-2. **You see it on the map,** at arm's length on a phone, at level 6 and at level 1. It takes up a quarter of the picture or more, stands clear of the walls and has a shape of its own against the sky.
+2. **You see it on the map,** at arm's length on a phone, at level 6. It takes up a quarter of the picture or more, stands clear of the walls and has a shape of its own against the sky.
 3. **It tells what the house does there.** Shaft, wheel, rails, carts and crystal belong together. Two or three small things in the yard carry the same story.
 4. **One spot of color or light that belongs to it:** the blue crystal.
 5. **It is uneven.** Wheel on one side, dome on the other. Only a castle whose idea is a mirror image is the same on both sides.
-6. **It grows with the levels.** At level 1 the wheel already stands in the fenced yard; at level 6 it is not only taller, there is more to it.
+6. **It is earned.** Levels 1 and 2 give no sign of it, at 3 and 4 it goes up, and only level 6 has it whole ("The climb" below). In v0.147.0 Coldwater still shows its wheel from level 1, so take its level 6 as the example, not its climb.
 
 Test it before you hand it in: make the level 6 picture 90 pixels wide and black all over. Can you still tell which castle it is?
 
 ## The climb: six levels
 
-A castle goes from level 1 to 6 in the game, and every level has its own look. Mark, Dec 29, on a first try with small steps: "I need the lower level castles to look a lot less working their way up to those grand castles". So the steps are big:
+Mark, Dec 29: "I need the lower level castles to look a lot less working their way up to those grand castles". Dec 30, on ChatGPT's second four: "I like the final products but I still think lower levels just like exactly like the final castle. Either add cooler stuff to the level 6 castles or remove stuff from the lower levels". So level 6 stays as it is, and the lower levels lose what makes it. **A lower level is not the grand castle made small. It is another building, that later becomes it.**
 
-1. **Level 1, a homestead:** a fence of wood or a garden wall, one small house or tower, a shed with a straw roof. Under half as wide as the grand castle.
-2. **Level 2, a strong house:** a low wall or a stockade, a bigger house, still some timber and straw. About six tenths as wide.
-3. **Level 3, a small keep:** stone, a real gate, a hall and at most one tower or a pair of small ones. About seven tenths as wide.
-4. **Level 4, a true castle:** the castle in its smallest size, 86 percent as wide.
-5. **Level 5, a great castle:** its middle size, 94 percent as wide.
-6. **Level 6, the grand castle:** as planned, and the only one that looks like that.
+| Level | What stands there | The big piece |
+|---|---|---|
+| 1, a homestead | one plain house and a shed with a straw roof, a fence. The house has the house style's stone and roof, and nothing else of it. | no sign of it, no small copy either |
+| 2, a strong house | two or three houses in another arrangement, a stockade or low wall | no sign of it. A stack of timber or cut stone is allowed |
+| 3, a small keep | one plain stone keep, a wall, a real gate | the first of it is laid: a foundation, an axle block, the lowest ring. No more than a quarter of its height |
+| 4, a true castle | the wall is whole, the gatehouse stands, halls begin | half up and plainly unfinished: bare frame, scaffold, a crane, no roof on it |
+| 5, a great castle | most of the halls and towers | it stands, but bare and lower than at 6: without its finish, its gold, its light and its crown |
+| 6, the grand castle | everything | whole, and with all that goes with it. The only level that looks like this |
 
-Each castle's one idea is there from level 1: Metalhold's strapped tower and stone bear, Redwater's stepped hall and frozen water, Windmere's dome, Southwatch's longhouse and fire, Breakwater's ship, Gloamwatch's two houses on either side of a crack. No two level 1 castles look alike.
+How to keep to it:
 
-Levels 1 to 3 are in tools/campaign-art/house_small.py, with the gate of each; levels 4 to 6 are the three sizes in house_castles.py, 4 and 5 made a little smaller on the ground. The game takes the picture by castle level. A house's seat shows its own level too, so Metalhold starts as level 1.
-
-Mark saw the climb on six castles on Dec 29 and said: "Yes merge all of that!" So all 46 get it. Claude's 23 are in the game (v0.147.0).
-
-How to keep the climb clear (the check "house castles: every one an original" measures the first three):
-
-- From each level to the next the picture grows by at least 8 percent, better 20.
-- Level 1 covers less than 30 percent of what level 6 covers, and is less than 62 percent as wide.
+- **Other outlines, not other sizes.** Scale two levels to the same width and black them in: you must still see which is which. `python tools/campaign-art/level_outline.py <name>` measures it for the summer pictures and says what is too alike: at most 70, 72, 75, 80 and 88 percent of level 6's outline for levels 1 to 5, and at most 85 percent of the level before. The numbers are a floor. The eye decides: cover the names, show level 1 or 2 to somebody who knows only level 6, and they should not be able to say which castle it is.
+- **The plan changes too.** Not the same hall in the same spot with the same wall round it. The house of level 1 can become the stable or the kitchen of level 4, or go.
+- **No two castles take the same road.** Not every level 4 is a scaffold round a stump: a wheel gets its rim, an arch grows from both ends, a ramp is dug, a hull is planked.
+- **What was built stays, unless it is replaced by something better.** From level 3 on, what gives the castle away is never missing at a later level.
+- From each level to the next the picture grows by at least 8 percent, better 20. Level 1 covers less than 30 percent of what level 6 covers, and is less than 62 percent as wide (the check "house castles: every one an original" measures these).
 - A gate for every level: the street comes up to it.
-- What gives the castle away is never missing at a later level: a statue, a pool, a fire or tents that stand at level 2 also stand at level 4.
-- Level 3 must not look like level 4: leave out the corner towers, or the hall, or half the height.
+- No two level 1 castles look alike: another house shape, another yard, another work going on in it.
+
+**Write the six lines first.** For each castle put one line a level in the pull request before you draw, as below: what stands there, and how much of the big piece.
+
+### Where it stands (Dec 31)
+
+- **ChatGPT's 23** keep to the rule. They are in the game since v0.152.0, each in a file of its own in `tools/campaign-art/house-castles/`; levels 1 to 5 are written there by hand, and `proofs/house-castles-h*/REVISION.md` tells what stands at each level.
+- **Claude's 23** (v0.147.0) were drawn for the older rule, with the big idea small at level 1. All but Crowfield miss the new one. Of the eight mountain castles, Pearlstrand (a beacon at levels 1 and 2) and Marshgate (level 5 like 6) miss it.
+- Coldwater is redrawn as a sample. Mark sees it before the others are redrawn, and before any of it goes into the game.
+
+Levels 1 to 3 are in tools/campaign-art/house_small.py, with the gate of each; levels 4 to 6 are the three sizes in house_castles.py, 4 and 5 made a little smaller on the ground. In a file of its own a castle can draw each level as it likes, as long as `castle(1)`, `castle(2)` and `castle(3)` give levels 4, 5 and 6. The game takes the picture by castle level. A house's seat shows its own level too, so Metalhold starts as level 1.
 
 ## Limits
 
