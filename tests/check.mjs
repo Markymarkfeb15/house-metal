@@ -411,21 +411,31 @@ if(g.document){const make=Document.prototype.createElement;Document.prototype.cr
 if(g.OffscreenCanvas){const O=g.OffscreenCanvas,take=O.prototype.transferToImageBitmap;g.OffscreenCanvas=class extends O{constructor(...a){super(...a);add(this)}};O.prototype.transferToImageBitmap=function(){return add(take.call(this))}}
 const map=g.createImageBitmap;if(map)g.createImageBitmap=async(...a)=>add(await map(...a));
 g.pictureBytes=(sweep=true)=>{if(sweep)g.gc?.();let n=0;for(let i=list.length;i--;){const o=list[i].deref();if(!o){list.splice(i,1);continue}n+=(o.naturalWidth||o.width||0)*(o.naturalHeight||o.height||0)*4}return n}})();`;
-check('memory: zooming in and out keeps to its budget', async () => {
+async function checkMapZoomMemory(useStarter) {
   const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 }, sharp: 3, before: async page => {
     await page.addInitScript(PICTURE_COUNT);
+    if (!useStarter) await page.addInitScript(() => { globalThis.hmNoStartupOverview = true });
     painterFirst = PICTURE_COUNT;
   } });
   try {
     await page.evaluate(async () => { await hm.newCampaign(0); closePanel(); await hmPaperSettle(60000) });
-    const MB = 1048576, count = async () => { let own = await page.evaluate(() => { let received = [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0); return pictureBytes() + received }), painter = 0; for (const w of page.workers()) painter += await w.evaluate(() => globalThis.pictureBytes?.() || 0); return { page: Math.round(own / MB), painter: Math.round(painter / MB), all: Math.round((own + painter) / MB) } };
+    const MB = 1048576, count = async () => {
+      const state = await page.evaluate(() => { let received = [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0); return { own: pictureBytes() + received, bundled: !!hmPaperStats.bundled, land: hmPaperStats.land, rightKey: hmPaperWhole.get(hmPaperWholeSpec(1).geo)?.key === hmPaperLandKey(), workerReady: hmPaperReady } });
+      const workers = await Promise.all(page.workers().map(w => w.evaluate(() => typeof globalThis.pictureBytes === 'function' ? globalThis.pictureBytes() : null)));
+      const painter = workers.reduce((n, bytes) => n + (bytes || 0), 0);
+      return { page: Math.round(state.own / MB), painter: Math.round(painter / MB), all: Math.round((state.own + painter) / MB), counted: workers.length > 0 && workers.every(n => n !== null), emptyStarter: useStarter && state.bundled && state.land === 0 && state.rightKey && state.workerReady };
+    };
     const rounds = [await count()]; let peak = 0;
     for (let r = 1; r <= 6; r++) {
       peak = Math.max(peak, await page.evaluate(async r => { let top = 0; for (const z of [1.6, 2.5, 3.6, 5, 7.5, 11, 14, 9, 5.5, 3, 1.8, 1]) { const at = drySettlementSite((r * 37) % S.p.length); setZoom(z); scrollMapTo(at.x, at.y); await hm.wait(260); top = Math.max(top, pictureBytes()) } return top }, r) / MB);
       await page.evaluate(async () => { await hmPaperSettle(60000) }); rounds.push(await count());
     }
     const all = rounds.map(r => r.all), said = 'MB after each round ' + all.join(', ') + ' (page ' + rounds.at(-1).page + ', painter ' + rounds.at(-1).painter + '), page peak ' + Math.round(peak);
-    expect(rounds.every(r => r.painter > 0), 'the painter was not counted'); expect(Math.max(...all) <= 380, 'the map keeps too many pictures: ' + said); expect(peak <= 330, 'zooming piles up pictures: ' + said); expect(all[5] + all[6] <= (all[2] + all[3]) * 1.3, 'memory climbs with every round: ' + said);
+    // A lossless bundled overview can settle before the instrumented worker
+    // has allocated its first picture. A zero here is a real measurement,
+    // not permission to skip the painter or any of the memory budgets.
+    expect(rounds.every(r => r.counted) && rounds.every((r, i) => r.painter > 0 || i === 0 && r.emptyStarter), 'the painter was not counted: ' + JSON.stringify(rounds));
+    expect(Math.max(...all) <= 380, 'the map keeps too many pictures: ' + said); expect(peak <= 330, 'zooming piles up pictures: ' + said); expect(all[5] + all[6] <= (all[2] + all[3]) * 1.3, 'memory climbs with every round: ' + said);
     const rest = await page.evaluate(async () => {
       const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.wait(HM_MEMORY.sheetRest + 5200);
       q([...stillSheets.values()].every(s => s.asleep || !s.ready || hmSheetBytes(s) < 9e6), 'a big sheet stays open on a quiet map: ' + [...stillSheets].filter(([, s]) => s.im).map(([id]) => id));
@@ -433,6 +443,11 @@ check('memory: zooming in and out keeps to its budget', async () => {
     });
     expect(!rest.length, rest.join('; ')); expect(!problems.length, problems.join('; ')); return said;
   } finally { painterFirst = ''; await ctx.close() }
+}
+check('memory: zooming in and out keeps to its budget', async () => {
+  const worker = await checkMapZoomMemory(false);
+  const starter = await checkMapZoomMemory(true);
+  return 'native worker: ' + worker + ' | bundled startup: ' + starter;
 });
 
 // Picture files close when nothing is cut from them. A castle that changes meanwhile must wait for its picture: no older drawing, no gap and no blurred stand-in for a moment.
