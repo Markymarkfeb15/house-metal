@@ -774,7 +774,9 @@ check('new campaign native troops and cleanup', async()=>{
     try{for(let h of PLAYABLE_HOUSES){await hm.newCampaign(h);let label=canonicalHouseNames[h],mine=S.armies.filter(a=>a.owner===0),rivals=S.armies.filter(a=>a.owner>0&&a.owner<NEUTRAL),prior=imports;
       q(S.playerHouse===h&&S.turn===0&&S.regimentSchema===2&&!legacyBoot,label+' did not start as native roster');
       q(mine.length===4,label+' missing player lord armies');q(rivals.length===60,label+' missing rival lord armies: '+rivals.length);
-      let economy={0:[103,74],10:[43,24],11:[-94,28],12:[63,75],13:[-10,-33],14:[-80,66],15:[48,128]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed');
+      let economy={0:[103,74],10:[43,24],11:[-94,28],12:[63,75],13:[-10,-33],14:[-80,66],15:[48,128]}[h];q(net()===economy[0]&&surplus()===economy[1],label+' starting economy changed: '+net()+'/'+surplus());
+      // Diamond's crystal-market culture increases Diamondhold taxes by exactly 13 G; it does not change army pay, upkeep, food or starting rosters.
+      if(h===15){let home=S.p[playerCapital()],ledger=goldLedger();q(home.resource==='crystal'&&cultureIncome(home)===1.084&&income(home)===159&&ledger.find(r=>r[0]==='income')[2]===556&&ledger.find(r=>r[0]==='upkeep')[2]===-213&&ledger.find(r=>r[0]==='army')[2]===-295,label+' crystal-market opening tax or troop costs changed');}
       // The approved expanded-world fingerprint locks IDs, HP, levels and order. All six original starting economy figures above remain exact; local guard provenance is checked separately below.
       if(h===0)metalOpening=JSON.stringify([S.regimentSerial,S.p.map(p=>p.regiments),S.armies.map(a=>[a.id,a.regiments])],(k,v)=>k==='localGuard'?undefined:v);
       // Every troop you start with may be sent away or join a lord: none is a local guard.
