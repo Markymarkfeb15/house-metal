@@ -9,11 +9,23 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
+### Castles that start small (v0.156.0)
+
+Levels 1 to 5 of Claude's 23 house castles and of the mountain castles Pearlstrand and Marshgate are drawn anew, summer and winter, so only level 6 looks like the finished castle. Levels 1 and 2 are a humble home with no sign of the castle's big piece, that piece goes up through levels 3 and 4 in scaffolding, and at level 5 it stands bare and lower. Each castle has a start of its own, from Metalhold's smith's cottage to Oakford's saw pit. Level 6 is unchanged, and so is what each level costs and does. The rule and the plan for each castle are in `HOUSE_CASTLES.md`.
+
+### Ava's dragon fire (v0.155.0)
+
+Ava has a second weapon, like every other named lord: her dragon head breathes green fire. It reaches 12 meters, hits a little softer than her claws and also burns up to three enemies beside its target for a quarter of the damage. You choose it like any second weapon: tap it with Ava selected, or on her page. A rival's Ava may use it too. The jet and the flames are drawn by `assets/battle3d/dragon-fire.js` (`hmDragonFire`) from the shot in `w.shots`, so nothing new is saved. Her moves, a second swing and fall for her claws among them, are written in `tools/battle-art/creature.js`. Check: `Diamond native weapons on both tactical sides`.
+
 ### The crowning (v0.154.0)
 
 When your claim to the crown is won, the game shows it before the window that has always told it. Your leader kneels before the realm, then stands crowned under a great window of colored glass, between the two giant beasts of the house. There is a scene for each of the seven houses you can play. A tap goes straight to the crown, and "Watch the crowning again" sits in the window under it. A leader who is captured or healing can't be crowned in the hall, so the window tells it alone. Code: `assets/scenes/crowning.js`; the pictures are drawn by `tools/scene-art/crowning.py`.
 
 House Diamond's page in Meet the houses now shows Chase, Martha, Charlie and Ava in front of Diamondhold, like the other six houses.
+
+### Zooming in and out (v0.154.1)
+
+After a pinch the finished picture stays, larger or smaller, until the new one is ready. Before, the whole map was put together at once 0.1 seconds after letting go, which stopped the next pinch. Now the part on the screen is painted first and the room around it afterwards, while the map lies still. While two fingers move, all painting rests, in the painter as well; a picture for a zoom that has passed is dropped. Every picture file a scene needs is opened at once, and the lords get their new size one at a time. The finished map is the same as before: `speed: after a pinch the screen is painted first` in `tests/check.mjs`. How it works is in `assets/campaign3d/map-painter.js` (`hmPaperZoomed`, `hmPaperStays`, `hmPaperGrow`) and `map-painter-worker.js` (`mapPaperPause`).
 
 ### Moving the map (v0.153.1)
 

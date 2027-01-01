@@ -7,6 +7,7 @@ sys.path.insert(0,os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
 import bpy
 from cliff_kit import *
+from site_kit import crane,scaffold,rafters,rstump,heap,lift,plain
 import cliff_kit as K
 bpy.ops.wm.read_factory_settings(use_empty=True)
 OUT=sys.argv[1];STAGE=int(sys.argv[2]) if len(sys.argv)>2 else 6;SNOW=int(sys.argv[3]) if len(sys.argv)>3 else 0;PPU=float(sys.argv[4]) if len(sys.argv)>4 else 13;SPP=int(sys.argv[5]) if len(sys.argv)>5 else 28
@@ -74,14 +75,14 @@ def causeway(level):
 def gate(level):
     # It stands on the south shore, on dry ground, where the road ends and the causeway begins.
     if level==1:timbergate(0,-.4,0,3.0,3.6);return
-    if level>=5:gatehouse(0,-.6,0,.82 if level==5 else .98);return
+    if level==6:gatehouse(0,-.6,0,.98);return
     half=1.15;h=2.9 if level<4 else 3.7;w=2.3;y=-.4;P=[(-w,0),(-half,0),(-half,1.6)]+[(half*math.cos(t),1.6+1.05*math.sin(t)) for t in np.linspace(math.pi,0,13)[1:-1]]+[(half,1.6),(half,0),(w,0),(w,h+.45),(-w,h+.45)];n=len(P)
     add('stone',[(x,y-.7,a) for x,a in P]+[(x,y+.9,a) for x,a in P],[tuple(range(n)),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)])
     for s in (-1,1):box('trim',(s*1.37,y-.80,0),(.21,.27,1.65))
     box('trim',(0,y+.1,h+.40),(w*2+.22,1.85,.20))
     for k in range(5):box('stone',(-1.9+k*.95,y-.55,h+.6),(.5,.45,.5))
-    if level==4:
-        for s in (-1,1):tower(s*2.7,y+.1,1.05,-.8,6.2,'cone',2.8,fl=s>0)
+    if level>3:
+        for s in (-1,1):tower(s*2.7,y+.1,1.05,-.8,6.2,'',2.8,fl=s>0)
 def front_wall(level):
     h=[0,0,1.9,2.4,3.0,3.8,4.6][level]
     for s in (-1,1):
@@ -112,14 +113,19 @@ def dome(x,y,z,r,h):
 def great_hall(level):
     # A broad stone hall whose back stands in the cliff: steep roof, buttresses, tall pointed lights, a round tower at each corner.
     y=16.6;z=at(0,14.7)
-    w,d,h,r=(9.6,5.4,7.6,4.2) if level==4 else (11.4,6.0,10.0,5.0) if level==5 else (12.6,6.4,11.6,5.6)
+    w,d,h,r=(9.6,5.4,7.6,4.2) if level==4 else (11.0,5.8,8.6,4.4) if level==5 else (12.6,6.4,11.6,5.6)
+    if level==4:
+        # it is still going up: walls and bare rafters, a crane, no light in the windows
+        box('stone',(0,y,z-1.6),(w,d,h+1.6));rafters(0,y,w,d,z+h,r);f=y-d/2;[window(k*1.75,f,z+q,.5,1.75,-math.pi/2,'dark') for k in(-2,-1,1,2) for q in(1.4,4.6)]
+        for k in range(6):box('stone',(-w/2+k*w/5,f-.2,z-1.6),(.36,.5,h*.8),0,.05)
+        window(0,f,z-.6,1.3,2.9,-math.pi/2,'dark');lift(scaffold,(-w/2,f-1.1),(w*.1,f-1.1),0,h+1.4,z=z);crane(w/2+1.6,f+1.0,z-1,h+6.4,6.0,math.pi*.93);return
     hall(0,y,w,d,z-1.6,z+h,r,rows=2,nwin=5 if level==4 else 7,ww=.5,wh=1.75,butt=True)
     # The porch the causeway leads to.
     f=y-d/2;box('stone',(0,f-.9,z-1.4),(3.4,2.2,5.0));gable(0,f-.9,3.4,2.2,z+3.6,2.0,math.pi/2);box('dark',(0,f-2.02,z-.9),(1.3,.1,2.9));box('trim',(0,f-2.0,z+2.0),(1.9,.22,.3))
     for s in (-1,1):box('trim',(s*.85,f-2.03,z-.9),(.24,.2,2.9))
     if level==4:return
     for s in (-1,1):
-        tower(s*(w/2+.2),f+.7,1.35,z-1.8,z+h+(2.2 if level==5 else 4.2),'cone',4.4 if level==5 else 5.4,fl=True,ban=2.2);banner(s*2.9,f-.35,z+h-.6,1.1,3.4)
+        tower(s*(w/2+.2),f+.7,1.35,z-1.8,z+h+(.6 if level==5 else 4.2),'' if level==5 else 'cone',5.4,fl=level==6,ban=2.0);banner(s*2.9,f-.35,z+h-.6,1.1,3.4)
     if level==6:
         # Over the middle of the roof a short eight sided tower with the lead dome of the old chapel, and a spire on it.
         yy=y+1.4;b=z+h+1.2;lathe('stone',0,yy,[(2.9,b-2.0),(2.9,b+4.4),(3.15,b+4.8)],8)
@@ -134,8 +140,9 @@ def wings(level):
         pts=[(s*15.2,9.4),(s*13.2,15.6),(s*8.2,19.4)]
         for k,(a,b) in enumerate(zip(pts,pts[1:])):
             if level==4 and k==0:continue
-            x,y=(a[0]+b[0])/2,(a[1]+b[1])/2;hall_arc(x,y,math.dist(a,b)+.8,4.0,(5.2+k*1.3 if two else 4.4)*(1.12 if level==6 else 1),math.atan2(b[1]-a[1],b[0]-a[0]),2 if two else 1)
-        tx,ty=pts[0] if two else pts[1];tz=at(tx,ty);tower(tx,ty,1.9 if two else 1.6,tz-1.8,tz+[0,0,0,0,9.5,12.5,16.0][level],'cone',5.6 if two else 4.2,fl=True,ban=2.6 if two else 0)
+            x,y=(a[0]+b[0])/2,(a[1]+b[1])/2;hall_arc(x,y,math.dist(a,b)+.8,4.0,(5.2+k*1.3)*1.12 if level==6 else 4.8+k*.9,math.atan2(b[1]-a[1],b[0]-a[0]),2 if level==6 else 1)
+        tx,ty=pts[0] if two else pts[1];tz=at(tx,ty);(tower if two else lambda *a,**k:(lathe('stone',tx,ty,[(1.95,tz-1.8),(1.7,tz+1),(1.6,tz+5-(s<0)*1.6)],26),lift(rstump,tx,ty,1.6,.4,3+s,wins=False,z=tz+4.7-(s<0)*1.6)))(tx,ty,1.9 if two else 1.6,tz-1.8,tz+[0,0,0,0,9.5,10.6,16.0][level],'' if level==5 else 'cone',5.6 if two else 4.2,fl=level!=5 or s<0,ban=2.6 if two else 0)
+        if level==4 and s>0:lift(crane,0,0,0,5.0,4.6,math.pi*.9,x=tx,y=ty,z=tz+5)
         if level==6:
             tx,ty=pts[1];tz=at(tx,ty);tower(tx,ty+.6,1.6,tz-1.5,tz+17.5,'cone',5.4,fl=True,ban=2.4)
 
@@ -152,4 +159,4 @@ def build_castle(level):
 if OUT.endswith('.json'):
     with open(OUT,'w') as fp:json.dump(land(f,X),fp,separators=(',',':'))
 else:
-    build_castle(STAGE);heightfield('rock',f,*X,n=560,cut=lambda x,y,z:z>.04);build(SNOW);scene(VIEW,PPU,SPP);render(OUT+'.png',OUT+'-roof.png',SNOW);print('VIEW',VIEW)
+    build_castle(STAGE);plain();heightfield('rock',f,*X,n=560,cut=lambda x,y,z:z>.04);build(SNOW);scene(VIEW,PPU,SPP);render(OUT+'.png',OUT+'-roof.png',SNOW);print('VIEW',VIEW)

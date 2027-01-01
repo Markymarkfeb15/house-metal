@@ -16,9 +16,10 @@ PPM=16;FAR=4;KEYS=tuple(str(i)+s for s in('','s') for i in range(1,7));data=json
 slug=lambda n:n.lower().replace(' ','-');stem=lambda n,k,half=0:D+'castle-campaign-seat-'+slug(n)+'-'+k[0]+('-snow' if 's' in k else '')+('-half' if half else '')
 def save(im,m,f):im.save(f+'.webp',quality=86,method=6,alpha_quality=90);m.convert('RGB').save(f+'-mask.webp',quality=74,method=6)
 def pack(R,n):
-    # a look for each of the six levels: the gates of 1 to 3 are in house_small.py or in the castle's own file, 4 and 5 are a little smaller than 6 (house_castles.py)
-    G=lambda f:re.search(r'^GATES=(.+)$',open(f).read(),re.M)[1];own=os.path.join(OWN,slug(n)+'.py');s=eval(G(own)) if os.path.exists(own) else eval(G(os.path.join(os.path.dirname(OWN),'house_small.py')))[slug(n)]
-    q=data['seats'].setdefault(n,{});q.pop('gate',None);old=q.get('at',{});q.update(gates={**{str(i+1):list(v) for i,v in enumerate(s)},**{k:[round(v*z,2) for v in GATE[n]] for k,z in(('4',.86),('5',.94),('6',1))}},at={},flag={},side={})
+    # a look for each of the six levels: the gates of 1 to 3 are in house_rise.py, in house_small.py or in the castle's own file, 4 and 5 are a little smaller than 6 (house_castles.py)
+    G=lambda f:re.search(r'^GATES=(.+)$',open(f).read(),re.M)[1];tools=os.path.dirname(OWN);own=os.path.join(OWN,slug(n)+'.py');rise=re.search(rf"^gate\('{slug(n)}',(.+)\)$",open(os.path.join(tools,'house_rise.py')).read(),re.M)
+    s=eval(G(own)) if os.path.exists(own) else eval(rise[1]) if rise else eval(G(os.path.join(tools,'house_small.py')))[slug(n)]
+    q=data['seats'].setdefault(n,{});q.pop('gate',None);old=q.get('at',{});q.update(gates={**{str(i+1):list(v) for i,v in enumerate(s)},**{k:[round(v*z,2) for v in GATE[n]] for k,z in(('4',.86),('5',.94),('6',1))}},at=dict(old),flag=dict(q.get('flag',{})),side=dict(q.get('side',{})))  # a level that is not in renders-dir keeps its picture
     for k in KEYS:
         r=f'{R}/{slug(n)}-{k[0]}'+('-snow' if 's' in k else '')
         if not os.path.exists(r+'-roof.png') or 'VIEW' not in open(r+'.log').read():continue
@@ -50,7 +51,7 @@ if __name__=='__main__':
     R=sys.argv[1] if len(sys.argv)>1 else None;N=sys.argv[2:] or list(GATE)
     if R:
         from multiprocessing import get_context
-        N=[n for n in N if os.path.exists(f'{R}/{slug(n)}-6-roof.png')]
+        N=[n for n in N if any(os.path.exists(f'{R}/{slug(n)}-{l}-roof.png') for l in range(1,7))]
         with get_context('fork').Pool() as p:data['seats'].update(zip(N,p.starmap(pack,[(R,n) for n in N])))
     far();data['seats']=dict(sorted(data['seats'].items()));h=hashlib.sha1()
     for f in sorted(os.listdir(D)):

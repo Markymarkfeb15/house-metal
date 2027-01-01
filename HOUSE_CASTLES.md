@@ -96,7 +96,7 @@ Claude 23, ChatGPT 23. Claude also fits every castle to the map (streets, name, 
 
 ## The bar: Coldwater
 
-Mark, Dec 29, on the pictures: "Cold water is SO COOL!!!! That's the originality I'm talking about!!!!" So every castle is measured against Coldwater. ![Coldwater, levels 1 to 6](tools/campaign-art/proofs/coldwater.webp) It is drawn in `coldwater()` in `tools/campaign-art/house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3); its pictures in the game are `assets/battle3d/still/castle-campaign-seat-coldwater-*`.
+Mark, Dec 29, on the pictures: "Cold water is SO COOL!!!! That's the originality I'm talking about!!!!" So every castle is measured against Coldwater. ![Coldwater, levels 1 to 6](tools/campaign-art/proofs/coldwater.webp) It is drawn in `coldwater()` in `tools/campaign-art/house_castles.py` (level 6) and `house_rise.py` (levels 1 to 5); its pictures in the game are `assets/battle3d/still/castle-campaign-seat-coldwater-*`.
 
 Why it works, and what every castle needs:
 
@@ -105,7 +105,7 @@ Why it works, and what every castle needs:
 3. **It tells what the house does there.** Shaft, wheel, rails, carts and crystal belong together. Two or three small things in the yard carry the same story.
 4. **One spot of color or light that belongs to it:** the blue crystal.
 5. **It is uneven.** Wheel on one side, dome on the other. Only a castle whose idea is a mirror image is the same on both sides.
-6. **It is earned.** Levels 1 and 2 give no sign of it, at 3 and 4 it goes up, and only level 6 has it whole ("The climb" below). In v0.147.0 Coldwater still shows its wheel from level 1, so take its level 6 as the example, not its climb.
+6. **It is earned.** Levels 1 and 2 give no sign of it, at 3 and 4 it goes up, and only level 6 has it whole ("The climb" below).
 
 Test it before you hand it in: make the level 6 picture 90 pixels wide and black all over. Can you still tell which castle it is?
 
@@ -134,13 +134,37 @@ How to keep to it:
 
 **Write the six lines first.** For each castle put one line a level in the pull request before you draw, as below: what stands there, and how much of the big piece.
 
-### Where it stands (Dec 31)
+### Where it stands (Jan 1)
 
 - **ChatGPT's 23** keep to the rule. They are in the game since v0.152.0, each in a file of its own in `tools/campaign-art/house-castles/`; levels 1 to 5 are written there by hand, and `proofs/house-castles-h*/REVISION.md` tells what stands at each level.
-- **Claude's 23** (v0.147.0) were drawn for the older rule, with the big idea small at level 1. All but Crowfield miss the new one. Of the eight mountain castles, Pearlstrand (a beacon at levels 1 and 2) and Marshgate (level 5 like 6) miss it.
-- Coldwater is redrawn as a sample. Mark sees it before the others are redrawn, and before any of it goes into the game.
+- **Claude's 23** are redrawn for the rule at levels 1 to 5, summer and winter (Mark, Dec 31, on the Coldwater sample: "Redraw the 23."); level 6 is as it was. Crowfield kept to the rule already and is unchanged. Of the mountain castles Pearlstrand (no light before level 3, a bare tower without its lantern at 5) and Marshgate (the great hall is a building site at 4, flat towers at 5) are redrawn. In the game since v0.156.0, on Mark's word: "Merge everything then work on speed" (Jan 1).
 
-Levels 1 to 3 are in tools/campaign-art/house_small.py, with the gate of each; levels 4 to 6 are the three sizes in house_castles.py, 4 and 5 made a little smaller on the ground. In a file of its own a castle can draw each level as it likes, as long as `castle(1)`, `castle(2)` and `castle(3)` give levels 4, 5 and 6. The game takes the picture by castle level. A house's seat shows its own level too, so Metalhold starts as level 1.
+| Castle | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| Metalhold | smith's cottage | log blockhouse | square keep, a dry ditch | outer wall whole, citadel in stumps, moat dug | all square and bare, water in the moat |
+| Oakford | saw pit | carter's yard | walled hall, the tower's first courses | the tower in scaffolding | bare tower, cold chimneys |
+| Ashenbank | toll house | roadside inn | one stone gate | a second gate half built, a third begun | three low gates, no roofs |
+| Highmere | horse farm | squire's manor in a hedge | hall, a round wall begun | the round keep in decks | flat tops, no spires |
+| Thornwall | crooked black cottage | long hipped house | one plain tower, the ship's bow on the bank | narrow keeps with bare rafters, the bow at the wall | low keeps, both halves of the ship bare |
+| Redwater | turf house by a frozen pond | hall and boat yard | one tall hall, walls of the next | five halls at five stages | five plain gables |
+| Stormhaven | hut on stilts | fishing quay | the gate tower on the shore | the bow grows from the left | seven flat towers, no ice |
+| Breakwater | stone beehives on the ice | hall and smoke houses | a small hull on the slip | the great hull with its ribs | hull and bare towers, no sails |
+| Kingsrest | steep cabin, archery butt | hunting lodge in a hedge | hall on a mound, one platform | platforms on legs, hall in rafters | low lofts, no bridges |
+| Windmere | vineyard farm | villa round a court | hall on a terrace, a drum begun | the dome's timber frame | a plain stone dome |
+| Gullwatch | goatherds' round huts | walled farm with a kiln | round tower and hall | the back in rafters | the back without spines, no fire |
+| Elderwood | cottage and herb garden | small priory | cloister, a pool dug | half the crescent, free piers | low cone, no domes |
+| Southwatch | turf dugout | winter camp | first timber hall | the giant hall's skeleton | the hall without its carving |
+| Stonehold | quarryman's cottage | strong farmhouse | one fat round tower | inner ring in stumps, a builders' ramp | flat drums, no domes |
+| Charhold | charcoal burners | casting shed | small forge hall | forge hall in rafters | the hall without its blades, no lava |
+| Ashenhold | hermit's cell | house with blank walls | dark chapel, a tower begun | flying arches on their centring | flat thin towers |
+| Northgale | sheepfold | wool farm | one plain tower | the frame of the first hood | three bare towers |
+| Gloamwatch | peat cutter's house | farm | one half, a rope bridge | the arch on its timbers | both halves, a plank bridge |
+| Coldwater | slate cottage | two houses, a palisade | keep, a shaft with a windlass | half the headframe, the wheel on the ground | wheel up, no dome, no crystal |
+| Vesperhold | wrestlers' barn | bunkhouses, drill yard | a sand pit with benches | the ring half round | the ring without its banners and fist |
+| Pinebarrow | log cabin | log fort | drill ground, the tower's foot | tower and first turns of the stair | bare tower, half the stair |
+| Barleydale | farm in the barley | windmill | gate block, knuckles begun | four knuckles at four heights | flat knuckles, no ring |
+
+Levels 1 to 5 are in `tools/campaign-art/house_rise.py`, with the gate of levels 1 to 3 (`gate(...)`) beside each (Thornwall's ship comes from `thornwall_castle.py`); level 6 is in `house_castles.py`; 4 and 5 are made a little smaller on the ground. What stands on a building site (cranes, scaffolds, bare rafters, stumps, ramps) is in `site_kit.py`, for the mountain castles too. In a file of its own a castle can draw each level as it likes, as long as `castle(1)`, `castle(2)` and `castle(3)` give levels 4, 5 and 6. The game takes the picture by castle level. A house's seat shows its own level too, so Metalhold starts as level 1.
 
 ## Limits
 
@@ -152,7 +176,7 @@ Levels 1 to 3 are in tools/campaign-art/house_small.py, with the gate of each; l
 
 ## How a castle is made
 
-`python -m pip install bpy numpy pillow` in its own environment. The pieces are in `tools/campaign-art/house_kit.py` (it builds on `cliff_kit.py`), and the pieces for small castles (fence, hut, tent, loft, wheel, wrestling ring, posts for low walls) in `house_small.py`. The first 23 castles are in `house_castles.py` (levels 4 to 6) and `house_small.py` (levels 1 to 3). Later ones have a file each, `house-castles/<name>.py`, with
+`python -m pip install bpy numpy pillow` in its own environment. The pieces are in `tools/campaign-art/house_kit.py` (it builds on `cliff_kit.py`), and the pieces for small castles (fence, hut, tent, loft, wheel, wrestling ring, posts for low walls) in `house_small.py`. The first 23 castles are in `house_castles.py` (level 6) and `house_rise.py` (levels 1 to 5; Crowfield's lower levels are in `house_small.py` and `house_castles.py`). Later ones have a file each, `house-castles/<name>.py`, with
 
 - `NAME='Redcliff'`
 - `GATE=(0,9.5)`: where the street meets the gate at full size, in units to the right and to the front
