@@ -8,10 +8,10 @@
 // lord carries between battles. The second weapon's kind, reach and pace sit beside u.arm, so nothing else about him changes.
 (()=>{'use strict';const SEC=10,WAIT=5,DRAW=1,CLOSE=3.5,FAR=14;
  // How far a second weapon shoots or throws, in meters, and what a long hand weapon adds to an arm's length.
- const FARS={2:24,4:20,6:18},LONG={Tyler:3,'Gerald Whitlock':1.5};
+ const FARS={2:24,4:20,6:18},NEAR={Ava:12},far=(who,w)=>NEAR[who]||FARS[w[2]],LONG={Tyler:3,'Gerald Whitlock':1.5};
  const pair=name=>lordWeaponSets[name]||null,shoots=w=>w[4]>1&&[2,4,6].includes(w[2]);
  const lords=(w,t)=>globalThis.hmPowers?hmPowers.lords(w,t):[];
- function hold(l,slot){const {u,g,name}=l,w=pair(name)?.[slot];if(!w)return;g.lordWeaponSlot=slot;u.arm=slot;rt3dIds.delete(u);if(slot){u.armType=w[2];u.armRange=shoots(w)?FARS[w[2]]:0;u.armReach=shoots(w)?0:LONG[name]||0}else{delete u.armType;delete u.armRange;delete u.armReach}}
+ function hold(l,slot){const {u,g,name}=l,w=pair(name)?.[slot];if(!w)return;g.lordWeaponSlot=slot;u.arm=slot;rt3dIds.delete(u);if(slot){u.armType=w[2];u.armRange=shoots(w)?far(name,w):0;u.armReach=shoots(w)?0:LONG[name]||0}else{delete u.armType;delete u.armRange;delete u.armReach}}
  // What a weapon is worth against these enemies: its strength, whom it beats, and whether it hits more than one.
  function worth(l,slot,foes){const w=pair(l.name)[slot],sweep=[0,0];l.g.lordWeaponSlot=slot;const extra=weaponSweepRate({lordWeaponVersion:1},l.g);sweep[slot]=extra;l.g.lordWeaponSlot=l.u.arm||0;const mean=foes.length?foes.reduce((n,v)=>n+weaponFactor(w[2],v.type),0)/foes.length:1;return w[5]*mean*(1+extra*1.2+(shoots(w)?.15:0))}
  function begin(w,t){for(const l of lords(w,t)){if(!pair(l.name))continue;if(l.u.side===0){hold(l,l.h.arm===1?1:0);continue}const foes=w.units.filter(v=>v.side===0&&v.kind!=='engine');hold(l,worth(l,1,foes)>worth(l,0,foes)?1:0)}}
@@ -20,9 +20,9 @@
  // Once a second a rival's lord looks how near your troops are.
  function tick(w,t){if(w.tick%SEC)return;for(const l of lords(w,t)){const u=l.u,p=pair(l.name);if(u.side!==1||!p||!rtFieldOn(u)||u.state==='flee'||u.duel||!ready(w,u)||shoots(p[0])===shoots(p[1]))continue;const far=shoots(p[0])?0:1,n=rtNearestEnemy(w,u,Infinity),d=n?Math.hypot(n.x-u.x,n.y-u.y)-n.r-u.r:Infinity;
    if((u.arm||0)===far&&d<CLOSE)change(w,l,1-far);else if((u.arm||0)!==far&&d>FAR&&n)change(w,l,far)}}
- const shot=a=>!a.arm||!a.armRange?null:a.armType===4?{speed:18,kind:'bolt'}:a.armType===6?{speed:18,kind:'rock'}:{speed:32,kind:pair(name(a))?.[1][1]==='SL'?'rock':'arrow'};
+ const shot=a=>!a.arm||!a.armRange?null:pair(name(a))?.[1][1]==='DF'?{speed:16,kind:'fire'}:a.armType===4?{speed:18,kind:'bolt'}:a.armType===6?{speed:18,kind:'rock'}:{speed:32,kind:pair(name(a))?.[1][1]==='SL'?'rock':'arrow'};
  const name=a=>{const t=S.tactical;return a.hero||(t?lordBattleRecord(t,t.units.find(g=>g.id===a.id))?.name:'')};
- const words=(who,slot)=>{const w=pair(who)[slot];return shoots(w)||w[4]>1&&!LONG[who]?(slot?FARS[w[2]]:RT_RANGE[w[2]]||FARS[w[2]])+' m':LONG[who]&&slot?'Long':'By hand'};
+ const words=(who,slot)=>{const w=pair(who)[slot];return shoots(w)||w[4]>1&&!LONG[who]?(slot?far(who,w):RT_RANGE[w[2]]||FARS[w[2]])+' m':LONG[who]&&slot?'Long':'By hand'};
 
  // ---------- Your choice ----------
  // The lord whose weapons stand on the field: yours, selected by himself, so they never cover the field while you command the army.

@@ -1,6 +1,6 @@
 // Written by tools/battle-art/bake.mjs. Battle picture sheets made from the 3D figures.
 globalThis.hmBattle3d={
- "v": "599eff8f",
+ "v": "cd8b1783",
  "lords": {
   "15:Chase": "lord-15-chase",
   "15:Martha": "lord-15-martha",
@@ -147,6 +147,7 @@ globalThis.hmBattle3d={
   "lord-14-ollo-stonejaw",
   "lord-14-ollo-stonejaw-second",
   "lord-15-ava",
+  "lord-15-ava-second",
   "lord-15-charlie",
   "lord-15-charlie-second",
   "lord-15-chase",
@@ -345,7 +346,7 @@ globalThis.hmBattle3d={
   "troop-swordsman-b-2-vet"
  ],
  "close": {
-  "v": "c1d42204",
+  "v": "c00e986c",
   "sheets": [
    "brigand-axe",
    "brigand-bow",
@@ -426,6 +427,7 @@ globalThis.hmBattle3d={
    "lord-14-ollo-stonejaw",
    "lord-14-ollo-stonejaw-second",
    "lord-15-ava",
+   "lord-15-ava-second",
    "lord-15-charlie",
    "lord-15-charlie-second",
    "lord-15-chase",
@@ -601,7 +603,7 @@ globalThis.hmBattle3d={
   ]
  },
  "second": {
-  "v": "9755360b",
+  "v": "28f4ac4a",
   "sheets": [
    "brigand-axe",
    "brigand-bow",
@@ -678,6 +680,8 @@ globalThis.hmBattle3d={
    "lord-14-kai-pearce-second",
    "lord-14-ollo-stonejaw",
    "lord-14-ollo-stonejaw-second",
+   "lord-15-ava",
+   "lord-15-ava-second",
    "lord-15-charlie",
    "lord-15-charlie-second",
    "lord-15-chase",
@@ -873,7 +877,7 @@ globalThis.hmBattle3d={
   ]
  },
  "cheer": {
-  "v": "340669ab",
+  "v": "0ffe3817",
   "sheets": [
    "lord-0-braxton",
    "lord-0-hannah",
@@ -904,6 +908,7 @@ globalThis.hmBattle3d={
    "lord-14-kai-pearce",
    "lord-14-ollo-stonejaw",
    "lord-15-ava",
+   "lord-15-ava-second",
    "lord-15-charlie",
    "lord-15-charlie-second",
    "lord-15-chase",
