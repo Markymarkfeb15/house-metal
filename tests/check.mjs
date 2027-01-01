@@ -393,6 +393,27 @@ check('speed: a phone pinch moves the finished map before repaint', async () => 
   expect(!problems.length,problems.join(' | '));return notes.join(' | ');
  }finally{await ctx.close()}
 });
+// After a pinch the finished picture stays until the new one is ready, so the next pinch can begin at once. The screen is painted first and the room around
+// it afterwards, and what then stands there is what one full painting gives.
+check('speed: after a pinch the screen is painted first', async () => {
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:393,height:760},sharp:3});
+ try {
+  const r=await page.evaluate(async()=>{
+   closePanel();let unready=0;const whole=hmPaperDraw;hmPaperDraw=()=>{if(hmPaperRegion&&hmPaperScene?.id!==hmPaperRegion.id)unready++;return whole()};const out=[],T=d=>[{clientX:196-d/2,clientY:380},{clientX:196+d/2,clientY:400}],settle=async()=>{if(!await hmPaperSettle(60000))throw Error('the map did not settle')};
+   const pinch=async k=>{const a=k>1?90:90/k;beginGesture(T(a));hmPaperFingers(true);for(let i=1;i<=8;i++){const p=touchInfo(T(a*(1+(k-1)*i/8)));pinchPreviewMove(gesture,gesture.z*p.d/gesture.d,p.x,p.y);await new Promise(requestAnimationFrame)}pinchPreviewFinish();hmPaperFingers(false);gesture=null;queueMapDraw()};
+   for(const [z,k] of [[3.6,1.6],[9,.6]]){
+    setZoom(z);scrollMapTo(MAPW*.48,MAPH*.5);draw();await settle();
+    unready=0;await pinch(k);while(pinchRedrawTimer)await hm.wait(5);const early={tight:!!hmPaperRegion.tight,zoom:hmPaperRegion.zoom===mapZoom};
+    await pinch(1/k);await pinch(k);for(let n=0;n<400&&hmPaperScene.id!==hmPaperRegion.id;n++)await hm.wait(20);const again=unready;await settle();
+    const q=hmPaperRegion,grab=cv=>{const o=document.createElement('canvas');o.width=q.cw;o.height=q.ch;const g=o.getContext('2d',{willReadFrequently:true});g.drawImage(cv,0,0);const d=g.getImageData(0,0,q.cw,q.ch).data;o.width=o.height=0;return d},pics=()=>[hmPaperScene.under,hmPaperScene.over,hmPaperView.bmp].map(grab),one=pics();
+    hmPaperScene.whole=false;hmPaperScene.key='';hmPaperView.key='x';draw();await settle();const two=pics();let off=0;one.forEach((a,n)=>{const b=two[n];for(let i=0;i<a.length;i+=4)if(Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]),Math.abs(a[i+3]-b[i+3]))>40)off++});
+    out.push({z,...early,again,grown:!q.tight,same:hmPaperRegion.id===q.id,off:off/(one[0].length/4)})}
+   return out});
+  expect(r.every(v=>v.zoom&&v.tight&&v.again===0),'the map was put together between two pinches: '+JSON.stringify(r));
+  expect(r.every(v=>v.grown&&v.same&&v.off<.003),'the map after a pinch is not the finished one: '+JSON.stringify(r));
+  expect(!problems.length,problems.join('; '));return r.map(v=>v.z+'x: nothing put together before it is ready, '+(v.off*100).toFixed(2)+'% of points differ').join(' | ');
+ }finally{await ctx.close()}
+});
 const hmPaperSettleProxy=page=>page.evaluate(()=>hmPaperSettle(60000));
 
 // An iPhone closes a page that holds too much memory (Dec 28: "A problem repeatedly occurred" while zooming in and out). Every canvas and picture

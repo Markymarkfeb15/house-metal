@@ -32,7 +32,7 @@ onmessage=async({data:m})=>{
  if('pause' in m){paperPause=m.pause?performance.now():0;return}
  if(m.rest){if(paperAt)paperRestLater=true;else mapPaperRest();return}
  if(m.keep){mapPaperKeepArt(m.keep).then(()=>postMessage({kept:m.keep.note}),()=>{});return}
- if(m.paint)try{paperAt=m.paint.id;await mapPaperPaint(m.paint);paperAt=0;if(paperRestLater){paperRestLater=false;mapPaperRest()}}catch(e){paperAt=0;if(e===PAPER_DROP){paperRestLater=false;postMessage({id:m.paint.id,dropped:true});return}postMessage({id:m.paint.id,failed:String(e&&e.stack||e)})}
+ if(m.paint)try{paperAt=m.paint.id;await mapPaperPaint(m.paint);paperAt=0;if(paperRestLater){paperRestLater=false;mapPaperRest()}}catch(e){paperAt=0;if(e===PAPER_DROP){if(paperRestLater)mapPaperRest();else mapPaperTidy();paperRestLater=false;postMessage({id:m.paint.id,dropped:true});return}postMessage({id:m.paint.id,failed:String(e&&e.stack||e)})}
 };
 // The painting itself, with the game's own functions. The landscape's layers are kept here from one job to the next.
 let paperHouse=null,paperArt=0;

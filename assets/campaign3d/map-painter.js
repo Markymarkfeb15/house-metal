@@ -126,14 +126,17 @@ function hmPaperBuild(q,key,art){if(hmPaperJob?.id===q.id&&hmPaperJob.key===key)
  // The map only moved: just the strip that comes into view is painted, on small sheets of its own.
  if(parts){if(old){hmEmpty(old.under);hmEmpty(old.over)}hmPaperJob={key,art,id:q.id,q,at:0,begun:performance.now(),from:have,parts:parts.map(p=>({q:p,under:hmPaperSheet(null,p.cw,p.ch),over:hmPaperSheet(null,p.cw,p.ch),life:null})),steps:[]};for(let p of hmPaperJob.parts)for(let s of hmPaperSteps(p.q))hmPaperJob.steps.push({...s,part:p});if(!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
  hmPaperJob={key,art,id:q.id,q,at:0,begun:performance.now(),steps:hmPaperSteps(q),under:hmPaperSheet(old?.under,q.cw,q.ch),over:hmPaperSheet(old?.over,q.cw,q.ch),life:null};if(!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)}
+let hmPaperNoSheet=null;const hmPaperNoLife={on:false,flags:[],smoke:[],mills:[],farms:[],stalls:[]};
+function hmPaperNowhere(g){let no=hmPaperNoSheet||(hmPaperNoSheet=hmPaperSheet(null,2,2).getContext('2d'));no.setTransform(g.getTransform());return no}
 function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.tactical&&!all)return;if(!all&&(gesture?.preview||mapFingers())){hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
  // The zoom or the view changed since: the next draw asks again.
  if(job.q!==hmPaperRegion&&job.q!==hmPaperNext?.q||job.q.zoom!==mapZoom){if(!gesture)queueMapDraw();return}
  // Short slices, somewhat longer ones the longer it takes, but never so long that the next touch waits.
  let missed=stillMissed,asked=stillAsked,start=performance.now(),room=job.parts?(gesture?6:12):Math.min(gesture?14:28,Math.max(9,(start-job.begun)/5)),keep={ctx,mapLife,rasterScale,frameBounds,closeViewActive},done=false;
  try{rasterScale=job.q.sx*job.q.dpr;closeViewActive=true;let on=null,a,b;
-  while(job.at<job.steps.length){let s=job.steps[job.at++],to=s.part||job;if(on!==to){on=to;a=to.under.getContext('2d');b=to.over.getContext('2d');frameBounds=to.q.bounds;hmPaperFace(a,to.q);hmPaperFace(b,to.q);if(!to.life){ctx=b;mapLifeBegin();to.life=mapLife}mapLife=to.life}
-   ctx=s.over?b:a;s.paint();if(!all&&performance.now()-start>room)break}done=job.at>=job.steps.length}
+  while(job.at<job.steps.length){let s=job.steps[job.at++],to=s.part||job;if(on!==to){on=to;a=to.under.getContext('2d');b=to.over.getContext('2d');frameBounds=to.q.bounds;hmPaperFace(a,to.q);hmPaperFace(b,to.q);if(!to.life){ctx=b;mapLifeBegin();to.life=mapLife}}mapLife=to.life;
+   // A picture file is not open yet: this scene has to be painted again anyway. The rest is only walked through, on no sheet at all, so that every file it needs is opened now.
+   if(!all&&!job.parts&&!job.dry&&stillAsked!==asked&&start-job.begun<4000)job.dry=true;if(job.dry){let no=hmPaperNowhere(s.over?b:a);ctx=no;mapLife=hmPaperNoLife}else ctx=s.over?b:a;s.paint();if(!all&&performance.now()-start>room)break}done=job.at>=job.steps.length}
  finally{({ctx,mapLife,rasterScale,frameBounds,closeViewActive}=keep)}
  // Something in this scene had to do without its picture, also if the file is back by now.
  if(stillMissed!==missed)job.held=true;
@@ -148,7 +151,8 @@ function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.t
   hmPaperMerge(job);if(!all&&!S.tactical)draw();return}
  // A closed sheet is being opened again for this scene: the last one stays on the screen until its picture can be cut.
  if(!all&&performance.now()-job.begun<4000){let waking=hmSheetsWaking();if(waking){job.held=true;setTimeout(()=>{if(hmPaperJob===job&&!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)},40);return}
-  if(job.held){job.held=job.lacks=false;job.at=0;job.life=null;job.art=hmPaperArtCount();hmPaperSheet(job.under,job.q.cw,job.q.ch);hmPaperSheet(job.over,job.q.cw,job.q.ch);hmPaperSlice=requestAnimationFrame(hmPaperWork);return}}
+  if(job.dry&&hmSheetsOpening()){setTimeout(()=>{if(hmPaperJob===job&&!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)},40);return}
+  if(job.held||job.dry){job.held=job.lacks=job.dry=false;job.at=0;job.life=null;job.art=hmPaperArtCount();hmPaperSheet(job.under,job.q.cw,job.q.ch);hmPaperSheet(job.over,job.q.cw,job.q.ch);hmPaperSlice=requestAnimationFrame(hmPaperWork);return}}
  hmPaperStats.scenes++;let old=hmPaperScene;hmPaperJob=null;hmPaperScene={key:job.key,art:job.art,id:job.id,q:job.q,made:performance.now(),under:job.under,over:job.over,life:job.life,whole:!job.lacks};if(old)old.under.width=old.under.height=old.over.width=old.over.height=0;if(!all&&!S.tactical)draw()}
 // Moving on across the map. What is new in the picture q, when the picture a already shows the rest of it: one or two strips, each a small picture of its own.
 function hmPaperParts(a,q){if(!a||a.zoom!==q.zoom||a.w!==q.w||a.dpr!==q.dpr||a.id===q.id)return null;let dx=Math.round((a.left-q.left)*q.dpr),dy=Math.round((a.top-q.top)*q.dpr),x0=Math.max(0,dx),y0=Math.max(0,dy),x1=Math.min(q.cw,dx+a.cw),y1=Math.min(q.ch,dy+a.ch);if(x1<=x0||y1<=y0||(x1-x0)*(y1-y0)<q.cw*q.ch*.25)return null;
@@ -182,8 +186,8 @@ function hmPaperSwap(){let n=hmPaperNext;if(!n?.job||!n.land)return;if(gesture?.
 // Trails and fields are worked out once for each province, which takes a moment. While the map lies still they are readied for the provinces round about,
 // one at a time, so that a drag finds them done.
 const hmPaperKnown=new Set();
-function hmPaperReady1(){if(!hmPaperOn()||typeof S==='undefined'||!S||S.tactical||document.hidden||startupOverview||!hmPaperScene||!hmPaperRegion||mapMoving(700)||hmPaperPainting())return false;if(localTrailCache.size<hmPaperKnown.size)hmPaperKnown.clear();
- let b=hmPaperRegion.bounds,x=(b.x0+b.x1)/2,y=(b.y0+b.y1)/2,best=-1,far=Infinity;for(let i=0;i<S.p.length;i++){if(hmPaperKnown.has(i))continue;let c=geom.centers[i],d=(c.x-x)**2+(c.y-y)**2;if(d<far){far=d;best=i}}if(best<0)return false;provinceLocalTrails(best);regionalSites(best);provinceScenery(best);hmPaperKnown.add(best);return true}
+function hmPaperReady1(){if(!hmPaperOn()||typeof S==='undefined'||!S||S.tactical||document.hidden||startupOverview||!hmPaperScene||!hmPaperRegion||mapMoving(1200)||hmPaperPainting())return false;if(localTrailCache.size<hmPaperKnown.size)hmPaperKnown.clear();
+ let b=hmPaperRegion.bounds,x=(b.x0+b.x1)/2,y=(b.y0+b.y1)/2,best=-1,far=Infinity;for(let i=0;i<S.p.length;i++){if(hmPaperKnown.has(i))continue;let c=geom.centers[i],d=(c.x-x)**2+(c.y-y)**2;if(d<far){far=d;best=i}}if(best<0)return false;if(!localTrailCache.has(best)){provinceLocalTrails(best);return true}regionalSites(best);provinceScenery(best);hmPaperKnown.add(best);return true}
 if(hmPaperPossible)(function next(){setTimeout(()=>{let more=false;try{more=hmPaperReady1()}catch(e){}next.wait=more?70:900;next()},next.wait||4000)})();
 // Everything at once, for checks and pictures: the whole scene and the newest land.
 async function hmPaperSettle(ms=20000){let until=performance.now()+ms;draw();while(hmPaperOn()&&performance.now()<until){if(hmPaperJob){cancelAnimationFrame(hmPaperSlice);hmPaperWork(0,true);draw()}if(!pinchRedrawTimer&&!gesture?.preview&&!hmPaperNext&&!hmPaperRegion?.tight&&hmPaperRegion?.zoom===mapZoom&&hmPaperScene?.id===hmPaperRegion?.id&&hmPaperReady&&!hmPaperBusy&&!hmPaperWant&&!hmPaperJob&&hmPaperScene?.art===hmPaperArtCount()&&![...stillSheets.values()].some(v=>v.opening))return true;await new Promise(z=>setTimeout(z,40));draw()}return !hmPaperOn()}
