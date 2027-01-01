@@ -15,7 +15,9 @@ There is no open job right now. **Your 23 house castles are done, thank you** (H
 
 The three legendary figures (tickets F1 and F2) are done, thank you. **WAITING:** nothing more for you there right now.
 
-**v0.155.0 is in main** (Jan 1), on Mark's word: "Build the fire breath", then "Merge everything then work on speed". Ava's second weapon is green fire from the dragon head (`assets/battle3d/dragon-fire.js`, `tools/battle-art/creature.js`), on top of the smoother zooming (v0.154.1). Claude's redrawn castles and buildings go in next, one at a time.
+**v0.156.0 is in main** (Jan 1), on Mark's word: "Redraw the 23.", then "Merge everything then work on speed". Levels 1 to 5 of Claude's 23 castles, Pearlstrand and Marshgate are drawn anew, so only level 6 looks like the finished castle, as in your 23 (`HOUSE_CASTLES.md`).
+
+**v0.155.0 is in main** (Jan 1), on Mark's word: "Build the fire breath", then "Merge everything then work on speed". Ava's second weapon is green fire from the dragon head (`assets/battle3d/dragon-fire.js`, `tools/battle-art/creature.js`), on top of the smoother zooming (v0.154.1). Claude's stripped-back buildings go in next.
 
 **v0.154.0 is in main** (Dec 31), on Mark's word: "Merge the other two". It holds Claude's crowning for all seven houses, and a scene of House Diamond's four lords before their castle in Meet the houses, in place of the four portraits. The smoother map (v0.153.1) went in just before it. Your map draft (PR 246) changes the same map files as v0.153.1, so it needs rework before anything else happens with it.
 
