@@ -15,6 +15,8 @@ There is no open job right now. **Your 23 house castles are done, thank you** (H
 
 The three legendary figures (tickets F1 and F2) are done, thank you. **WAITING:** nothing more for you there right now.
 
+**v0.157.0 is in main** (Jan 1), on Mark's word: "Yes, buildings too", then "Merge everything then work on speed". Levels 1 to 5 of the buildings round the first 15 castles are drawn anew by the castles' rule, so only level 6 has it all (`HOUSE_HALLS.md`, "The climb"). Speed work on the map goes next.
+
 **v0.156.0 is in main** (Jan 1), on Mark's word: "Redraw the 23.", then "Merge everything then work on speed". Levels 1 to 5 of Claude's 23 castles, Pearlstrand and Marshgate are drawn anew, so only level 6 looks like the finished castle, as in your 23 (`HOUSE_CASTLES.md`).
 
 **v0.155.0 is in main** (Jan 1), on Mark's word: "Build the fire breath", then "Merge everything then work on speed". Ava's second weapon is green fire from the dragon head (`assets/battle3d/dragon-fire.js`, `tools/battle-art/creature.js`), on top of the smoother zooming (v0.154.1). Claude's stripped-back buildings go in next.
