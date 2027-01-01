@@ -9,6 +9,10 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
+### Buildings that start small (v0.157.0)
+
+Levels 1 to 5 of the barracks, armory, stables and mage tower round the first 15 castles are drawn anew, summer and winter, by the castles' own rule: tents, sheds and small houses at levels 1 and 2, the big piece going up at 3 and 4, nearly there at 5, and only level 6 has it all. Metalhold's bear is a shed first, then a headless body in scaffolding with its head on the ground, then a cold bear beside a dry river. Streets, stalls and Coldwater's railway climb the same way. Level 6 is unchanged, and so is what each level costs and does. The rule is in `HOUSE_HALLS.md` ("The climb"), the drawings in `tools/campaign-art/hall_climb.py`.
+
 ### Castles that start small (v0.156.0)
 
 Levels 1 to 5 of Claude's 23 house castles and of the mountain castles Pearlstrand and Marshgate are drawn anew, summer and winter, so only level 6 looks like the finished castle. Levels 1 and 2 are a humble home with no sign of the castle's big piece, that piece goes up through levels 3 and 4 in scaffolding, and at level 5 it stands bare and lower. Each castle has a start of its own, from Metalhold's smith's cottage to Oakford's saw pit. Level 6 is unchanged, and so is what each level costs and does. The rule and the plan for each castle are in `HOUSE_CASTLES.md`.
