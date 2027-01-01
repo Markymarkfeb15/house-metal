@@ -60,4 +60,5 @@ for(let n of ['closePanel','openRoyalPanel','openExtra','openRealmMenu','openPan
 let originalRender=window.render;window.render=function(...args){let r=originalRender.apply(this,args);if(active&&(tab!=='Court'||S?.tournament?.last!==active.lastRef))close();door();return r};
 drawer.addEventListener('click',e=>{if(active&&e.target.closest('.drawerTop button')){e.stopImmediatePropagation();e.preventDefault();close()}},true);
 door();
+globalThis.hmGrandTournament={open,close};
 })();

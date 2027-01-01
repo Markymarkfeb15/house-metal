@@ -50,7 +50,7 @@ function mapPaperTake(){let picture=mapSheet.transferToImageBitmap();mapSheet.wi
 // The land under a close view, small, for as long as only the view moves.
 let paperBase0=null;
 function mapPaperBase(){let k=landKeys(),key=[mapGeoKey(),k.under,k.over,S.p.map(p=>ownershipTintOpacity(p)?p.owner:'-').join()].join('|');if(paperBase0?.key!==key){paperBase0?.bmp.close();paperBase0=null;mapPaperLand();paperBase0={key,bmp:mapPaperTake()}}return paperBase0.bmp}
-async function mapPaperOnce(j){mapPaperSet(j);ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;
+async function mapPaperOnce(j){mapPaperSet(j);if(j.kind==='view'){try{await hmGeometryPrepare(paperAt===-1,()=>!!paperAt&&paperDrop===paperAt||paperAt===-1&&!!paperPause)}catch(e){}if(paperAt&&paperDrop===paperAt||paperAt===-1&&paperPause)throw PAPER_DROP}ctx=mapSheet.getContext('2d');frameBounds=null;closeViewActive=false;
  if(j.kind==='whole'){paperBase0?.bmp.close();paperBase0=null;mapPaperLand();return mapPaperTake()}
  let base=mapPaperBase();if(!j.parts)return mapPaperPiece(base,j.q);let done=[];try{for(let q of j.parts)done.push(await mapPaperPiece(base,q))}catch(e){mapPaperShut(done);throw e}return done}
 async function mapPaperPiece(base,q){let out=new OffscreenCanvas(q.cw,q.ch),view={left:0,top:0,width:q.width,height:q.height,offsetX:q.left,offsetY:q.top,sx:q.sx,sy:q.sy,dpr:q.dpr};paperView={w:q.width,h:q.height};paperMap={x:-q.left,y:-q.top,w:q.w,h:q.h};

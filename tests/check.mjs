@@ -280,7 +280,8 @@ check('speed: the map keeps its finished picture', async () => {
 // A cold direct overview must paint its expensive terrain just once. The early picture comes
 // from the ordinary painter immediately before its woods, then the same canvas is completed.
 check('speed: cold overview paints its ground once', async () => {
-  const { ctx, page, problems } = await openGame(undefined, { classic:false, mobile:{width:393,height:852}, sharp:3, before:async () => {
+  const { ctx, page, problems } = await openGame(undefined, { classic:false, mobile:{width:393,height:852}, sharp:3, before:async page => {
+    await page.addInitScript(()=>{globalThis.hmNoStartupOverview=true});
     painterFirst = `(()=>{let post=globalThis.postMessage,mark={ground:0,progressive:0,early:0,normal:0,final:0,first:null};
       globalThis.hmColdOverviewTest=mark;
       globalThis.postMessage=function(m,...a){if(m.ready){let real=paintLandUnder;paintLandUnder=(...x)=>{mark.ground++;return real(...x)}}if(m.picture&&!m.more)mark.final++;return post.call(globalThis,m,...a)};
@@ -295,11 +296,29 @@ check('speed: cold overview paints its ground once', async () => {
     const visible=await page.evaluate(async()=>{let m=hmPaperWhole.get(hmPaperWholeSpec(1).geo),cv=new OffscreenCanvas(m.bmp.width,m.bmp.height),g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(m.bmp,0,0);let pixels=g.getImageData(0,0,cv.width,cv.height).data,h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels)),x=>x.toString(16).padStart(2,'0')).join('');cv.width=cv.height=1;return {h,rightKey:m.key===hmPaperLandKey(),zoom:mapZoom,save:JSON.stringify(S)}});
     const normal=await w.evaluate(async()=>{let mark=globalThis.hmColdOverviewTest,j=mark.first,bmp=await mapPaperOnce(j),cv=new OffscreenCanvas(bmp.width,bmp.height),g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);let bytes=g.getImageData(0,0,cv.width,cv.height).data,h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');bmp.close();cv.width=cv.height=1;return h});
     expect(visible.h===normal&&visible.rightKey&&visible.zoom===1,'progressive native terrain differs from full painter: '+JSON.stringify({visible:visible.h,normal}));
+    const published=await page.evaluate(()=>globalThis.hmStartOverviews?.houses?.[S.playerHouse||0]?.pixelHash);expect(published===visible.h,'shipped starter does not match actual native opening terrain');
     expect(await page.evaluate(()=>hmPaperSettle(60000)),'cold map buildings did not settle');
     const after=await page.evaluate(()=>({save:JSON.stringify(S),scene:hmPaperScene?.art===hmPaperArtCount(),native:!!hmPaperScene?.over}));
     expect(after.save===visible.save&&after.scene&&after.native&&!problems.length,'cold map settlement, state or browser errors: '+problems.join('; '));
     return 'one ground pass, no old early or normal pass, final native pixels identical; complete building scene and unchanged save';
   }finally{painterFirst='';await ctx.close()}
+});
+
+// Verify the shipped starter independently of the native cold-worker proof above.
+check('speed: exact lossless starter map and worker fallback',async()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),version=html.match(/<meta name="house-metal-version" content="([^"]+)"/)?.[1],sandbox={};
+ const source=fs.readFileSync(path.join(root,'assets/campaign3d/startup-overviews.js')),digest=createHash('sha256').update(source).digest();expect(html.includes('startup-overviews.js?sha256='+digest.toString('hex')+'" integrity="sha256-'+digest.toString('base64')+'"'),'starter manifest integrity pin differs');vm.runInNewContext(source.toString('utf8'),sandbox);
+ const manifest=sandbox.hmStartOverviews;expect(manifest.version===version&&Object.keys(manifest.houses).length===7,'starter version or roster mismatch');
+ for(let row of Object.values(manifest.houses)){let bytes=fs.readFileSync(path.join(root,'assets/campaign3d/startup-overviews',row.file));expect(bytes.length===row.bytes&&bytes.length<=4*1024*1024&&createHash('sha256').update(bytes).digest('hex')===row.sha,'starter file integrity or budget')}
+ const mobile={width:393,height:852},getHash=()=>{let key=hmPaperLandKey(),geo=hmPaperWholeSpec(1).geo,bmp=hmPaperWhole.get(geo)?.bmp;if(!bmp)return null;let cv=new OffscreenCanvas(bmp.width,bmp.height),g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);return hmPaperDigest(g.getImageData(0,0,cv.width,cv.height).data).then(hash=>{cv.width=cv.height=1;return {hash,key,right:hmPaperWhole.get(geo)?.key===key,bundle:hmPaperStarterKey===key}})};
+ const {ctx,page,problems}=await openGame(undefined,{classic:false,mobile,sharp:3});
+ try{for(const h of [0,10,11,12,13,14,15]){if(h)await page.evaluate(h=>hm.newCampaign(h),h);await page.waitForFunction(()=>hmPaperStarterKey===hmPaperLandKey()&&hmPaperWhole.get(hmPaperWholeSpec(1).geo)?.key===hmPaperLandKey(),null,{timeout:60000});expect(await page.evaluate(()=>hmPaperSettle(90000)),'starter scene did not settle for '+h);const a=await page.evaluate(getHash);expect(a?.hash===manifest.houses[h].pixelHash&&a.right&&a.bundle,'starter pixels differ for house '+h)}
+  expect(!problems.length,problems.join(' | '));
+ }finally{await ctx.close()}
+ // Missing, slow, or corrupted art is never critical to startup. Let the actual painter begin on a slow image.
+ for(const mode of ['missing','slow','corrupt']){let released=false,requests=0;const game=await openGame(undefined,{classic:false,mobile,sharp:3,before:async p=>{await p.route('**/startup-overviews/*.webp',async r=>{requests++;if(mode==='missing')return r.abort();if(mode==='corrupt')return r.fulfill({contentType:'image/webp',body:'not artwork'});await new Promise(z=>setTimeout(z,4500));released=await p.evaluate(()=>!!hmPaperBusy||hmPaperStats.land>0).catch(()=>false);try{await r.continue()}catch(e){}})}});
+  try{expect(await game.page.evaluate(()=>hmPaperSettle(90000)),'worker did not recover from '+mode);const a=await game.page.evaluate(getHash);expect(requests>0&&a?.hash===manifest.houses[0].pixelHash&&a.right,'incorrect fallback picture '+mode);if(mode!=='slow')expect(!a.bundle,'bad file was displayed');else expect(released,'slow download prevented native worker from starting');expect(!game.problems.length,game.problems.join(' | '))}finally{await game.ctx.close()}}
+ return 'all seven playable starts exactly match baked native pixels; missing/slow/corrupt starter preserves worker fallback';
 });
 
 // A normal finger drag must stay on the already rendered detailed map, even at 3x iPhone sharpness.
@@ -474,21 +493,31 @@ if(g.document){const make=Document.prototype.createElement;Document.prototype.cr
 if(g.OffscreenCanvas){const O=g.OffscreenCanvas,take=O.prototype.transferToImageBitmap;g.OffscreenCanvas=class extends O{constructor(...a){super(...a);add(this)}};O.prototype.transferToImageBitmap=function(){return add(take.call(this))}}
 const map=g.createImageBitmap;if(map)g.createImageBitmap=async(...a)=>add(await map(...a));
 g.pictureBytes=(sweep=true)=>{if(sweep)g.gc?.();let n=0;for(let i=list.length;i--;){const o=list[i].deref();if(!o){list.splice(i,1);continue}n+=(o.naturalWidth||o.width||0)*(o.naturalHeight||o.height||0)*4}return n}})();`;
-check('memory: zooming in and out keeps to its budget', async () => {
+async function checkMapZoomMemory(useStarter) {
   const { ctx, page, problems } = await openGame(undefined, { classic: false, mobile: { width: 393, height: 760 }, sharp: 3, before: async page => {
     await page.addInitScript(PICTURE_COUNT);
+    if (!useStarter) await page.addInitScript(() => { globalThis.hmNoStartupOverview = true });
     painterFirst = PICTURE_COUNT;
   } });
   try {
     await page.evaluate(async () => { await hm.newCampaign(0); closePanel(); await hmPaperSettle(60000) });
-    const MB = 1048576, count = async () => { let own = await page.evaluate(() => { let received = [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b instanceof ImageBitmap ? b.width * b.height * 4 : 0), 0); return pictureBytes() + received }), painter = 0; for (const w of page.workers()) painter += await w.evaluate(() => globalThis.pictureBytes?.() || 0); return { page: Math.round(own / MB), painter: Math.round(painter / MB), all: Math.round((own + painter) / MB) } };
+    const MB = 1048576, count = async () => {
+      const state = await page.evaluate(() => { let received = [hmPaperView?.bmp, ...[...hmPaperWhole.values()].map(v => v.bmp)].reduce((n, b) => n + (b ? b.width * b.height * 4 : 0), 0); return { own: pictureBytes() + received, bundled: !!hmPaperStats.bundled, land: hmPaperStats.land, rightKey: hmPaperWhole.get(hmPaperWholeSpec(1).geo)?.key === hmPaperLandKey(), workerReady: hmPaperReady } });
+      const workers = await Promise.all(page.workers().filter(w => new URL(w.url()).pathname.endsWith('/map-painter-worker.js')).map(w => w.evaluate(() => typeof globalThis.pictureBytes === 'function' ? globalThis.pictureBytes() : null)));
+      const painter = workers.reduce((n, bytes) => n + (bytes || 0), 0);
+      return { page: Math.round(state.own / MB), painter: Math.round(painter / MB), all: Math.round((state.own + painter) / MB), counted: workers.length > 0 && workers.every(n => n !== null), emptyStarter: useStarter && state.bundled && state.land === 0 && state.rightKey && state.workerReady };
+    };
     const rounds = [await count()]; let peak = 0;
     for (let r = 1; r <= 6; r++) {
       peak = Math.max(peak, await page.evaluate(async r => { let top = 0; for (const z of [1.6, 2.5, 3.6, 5, 7.5, 11, 14, 9, 5.5, 3, 1.8, 1]) { const at = drySettlementSite((r * 37) % S.p.length); setZoom(z); scrollMapTo(at.x, at.y); await hm.wait(260); top = Math.max(top, pictureBytes()) } return top }, r) / MB);
       await page.evaluate(async () => { await hmPaperSettle(60000) }); rounds.push(await count());
     }
     const all = rounds.map(r => r.all), said = 'MB after each round ' + all.join(', ') + ' (page ' + rounds.at(-1).page + ', painter ' + rounds.at(-1).painter + '), page peak ' + Math.round(peak);
-    expect(rounds.every(r => r.painter > 0), 'the painter was not counted'); expect(Math.max(...all) <= 380, 'the map keeps too many pictures: ' + said); expect(peak <= 330, 'zooming piles up pictures: ' + said); expect(all[5] + all[6] <= (all[2] + all[3]) * 1.3, 'memory climbs with every round: ' + said);
+    // A lossless bundled overview can settle before the instrumented worker
+    // has allocated its first picture. A zero here is a real measurement,
+    // not permission to skip the painter or any of the memory budgets.
+    expect(rounds.every(r => r.counted) && rounds.every((r, i) => r.painter > 0 || i === 0 && r.emptyStarter), 'the painter was not counted: ' + JSON.stringify(rounds));
+    expect(Math.max(...all) <= 380, 'the map keeps too many pictures: ' + said); expect(peak <= 330, 'zooming piles up pictures: ' + said); expect(all[5] + all[6] <= (all[2] + all[3]) * 1.3, 'memory climbs with every round: ' + said);
     const rest = await page.evaluate(async () => {
       const bad = [], q = (ok, m) => { if (!ok) bad.push(m) }; await hm.wait(HM_MEMORY.sheetRest + 5200);
       q([...stillSheets.values()].every(s => s.asleep || !s.ready || hmSheetBytes(s) < 9e6), 'a big sheet stays open on a quiet map: ' + [...stillSheets].filter(([, s]) => s.im).map(([id]) => id));
@@ -496,6 +525,11 @@ check('memory: zooming in and out keeps to its budget', async () => {
     });
     expect(!rest.length, rest.join('; ')); expect(!problems.length, problems.join('; ')); return said;
   } finally { painterFirst = ''; await ctx.close() }
+}
+check('memory: zooming in and out keeps to its budget', async () => {
+  const worker = await checkMapZoomMemory(false);
+  const starter = await checkMapZoomMemory(true);
+  return 'native worker: ' + worker + ' | bundled startup: ' + starter;
 });
 
 // Picture files close when nothing is cut from them. A castle that changes meanwhile must wait for its picture: no older drawing, no gap and no blurred stand-in for a moment.
@@ -9652,7 +9686,7 @@ check('dock network',async()=>{
 // ---------- Battle looks (Mark, 28 Dec 2026): fights you can read, land to the edge ----------
 const crowdedBattle=(page,siege=false)=>page.evaluate(async siege=>{await hm.newCampaign(0);globalThis.hmGridBattles=false;battleSky=()=>({weather:'clear',light:'day'});rtDuelStart=()=>{};const roster=list=>{let c=unitNames.map(()=>0);for(let k of list)c[k]+=unitSize[k];return c},mix=[0,1,2,3,5,0,2,4,6,3,1,0,5];
   let A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc)[0],B=S.armies.find(a=>a.owner===4&&!a.aiOfficer&&!a.outlawHost);B.loc=target;B.attachedTo=null;A.mp=9;hm.fixtureRoster(A,roster(mix));hm.fixtureRoster(B,roster(mix));Object.assign(S.p[target],{owner:B.owner,castle:0,terrain:'plains'});S.p[target].b[0]=siege?3:0;if(siege)hm.fixtureRoster(S.p[target],roster(mix));sel=A.loc;selectedArmy=A.id;startTactical(target);
-  let t=S.tactical;t.quest=null;t.seed=5;t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;t.rt.paused=true;renderTactical();await hm.wait(300)},siege);
+  let t=S.tactical;t.quest=null;t.seed=5;t.rt=rtWorldFrom(t);t.rtLive=true;t.deploying=false;t.rt.paused=true;renderTactical();await hm.wait(300)},siege).then(()=>page.waitForFunction(()=>hmLazyArt.state('battle')==='ready'));
 check('battle looks: fights you can read', async () => {
   const {ctx,page,problems}=await openGame();
   try{
@@ -9943,6 +9977,7 @@ check('rival courts',async()=>{
    await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel()});
    await tap(page.locator('#realmMenu'));
    await tap(page.locator('.royalCouncilMenu .royalTile').filter({hasText:'Diplomacy'}));
+   await page.waitForFunction(()=>globalThis.hmRivalCourts&&hmLazyArt.state('courts')==='ready');
    const initial=await page.evaluate(()=>({raw:JSON.stringify(S),saved:JSON.stringify([localStorage.getItem('metal-diamond-v2'),localStorage.getItem(campaignSlot(S.playerHouse||0)),localStorage.getItem('metal-v1'),localStorage.getItem('metal-v1-house-0')]),living:hmRivalCourts.living(),visitable:hmRivalCourts.visitable(),list:[...document.querySelectorAll('#panel .line .tabs button')].map(b=>[b.getAttribute('onclick'),b.textContent]),preview:document.querySelector('.rivalCourtDoor')?.textContent}));
    expect(initial.living.length===15&&initial.visitable.length===15&&initial.preview.includes('Visit the courts'),'fresh diplomacy lost a living rival or visitable court');
    expect(await page.evaluate(()=>hmRivalCourts.living().every(i=>hmRivalCourts.visitable().includes(i)&&!!document.querySelector('.rcCrestDoor[aria-label="Visit House '+houses[i]+' court"]')&&!!document.querySelector('#panel .line button[onclick^="diplomacyAction('+i+',"]'))),'a living rival lost its visit or original list row');
@@ -10069,6 +10104,73 @@ check('Diamond: campaign playability and distinct progression',async()=>{
   const result=await page.evaluate(async()=>{let t=S.tactical,out=await runBattleSim(t,{keep:true,auto:true});if(!out?.battle||out.timeout)return {complete:false,timeout:out?.timeout};bpAutoApply(t,out);finishTactical(out.victory,out.withdraw);return {complete:!S.tactical,winner:out.winner,owned:S.p[234].owner===0,history:S.heroes.Chase.history.length,reported:document.getElementById('battleResult').open}});expect(result.complete&&result.reported&&result.history===1&&result.owned===(result.winner===0),'first battle result did not settle: '+JSON.stringify(result));
   // Award using the ordinary record path in a disposable fresh test save; no actual user's campaign is touched.
   const res=await page.evaluate(()=>{S.tactical=null;closeDialog('tactical');for(let h of Object.values(S.heroes).filter(h=>!h.officer)){let b=heroStats(h)[0];for(let i=h.record.wins;i<5;i++)heroRecord(h.name,true,234);if(!h.relic||heroStats(h)[0]!==b+3)return h.name}return ''});expect(!res,'five-victory relic failed '+res);expect(await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());return save()}),'Diamond save failed');await page.reload({waitUntil:'load'});await page.waitForFunction(()=>S.playerHouse===DIAMOND);expect(await page.evaluate(()=>S.turn===1&&Object.values(S.heroes).filter(h=>!h.officer).every(h=>h.relic)&&S.p[playerCapital()].name==='Diamondhold'),'Diamond progress did not reload');expect(!problems.length,problems.join(' | '));return 'phone chooser, distinct equal-budget stats, culture, frontier routes, construction, training, live battle, relics and reload';
+ }finally{await ctx.close()}
+});
+
+// Optional battle and court art must stay off the fresh campaign's critical
+// path, but the actual menu/field entry points can fetch it. A slow or dropped
+// asset must not block the ordinary game or reopen a dismissed menu.
+check('speed: optional battle and royal art arrives on demand',async()=>{
+ const optional=/\/assets\/(?:scenes\/(?:throne-room|choose-house|rival-courts|grand-tournament|crowning)\.(?:js|css)|battle3d\/(?:battle-looks|battle-land|battle-light|battle-marks|battle-moves|dragon-fire)\.js)$/;
+ const requested=[],counts=()=>Object.fromEntries([...new Set(requested)].map(x=>[x,requested.filter(v=>v===x).length]));
+ let release,wait=new Promise(r=>release=r),broken=true;
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{mobile:{width:393,height:852},classic:false,sharp:3,before:async page=>{
+  page.on('request',r=>{const p=new URL(r.url()).pathname;if(optional.test(p))requested.push(p)});
+  await page.route('**/assets/scenes/throne-room.js*',async r=>{await wait;await r.continue()});
+  await page.route('**/assets/scenes/rival-courts.js*',async r=>{if(broken){broken=false;await r.abort()}else await r.continue()});
+ }});
+ try{
+  await page.waitForFunction(()=>!!globalThis.hmLazyArt);await page.evaluate(()=>{clearInterval(worldTimer);closePanel()});
+  expect(await page.evaluate(()=>hmPaperOn()?hmPaperSettle(60000):true),'fresh map did not settle');
+  expect(requested.length===0,'optional files on fresh map: '+requested.join());
+  // A real phone tap immediately exposes the normal menu and its preview.
+  await page.locator('#realmMenu').tap();await page.locator('.throneDoor').tap();await page.waitForFunction(()=>hmLazyArt.state('throne')==='loading');
+  expect(await page.locator('.royalCouncilMenu .royalTile').count()>=13,'slow art hid ordinary council');
+  await page.evaluate(()=>closePanel());release();await page.waitForFunction(()=>hmLazyArt.state('throne')==='ready');
+  expect(await page.locator('.throneRoom').count()===0,'late scene reopened closed drawer');
+  await page.locator('#realmMenu').tap();await page.locator('.throneDoor').tap();await page.waitForSelector('.throneRoom.trReady');
+  expect(await page.locator('.trTag').count()===16,'lazy throne lost actions');await page.evaluate(()=>closePanel());
+  // Failed module: diplomacy is still fully usable, then a retry opens the native room.
+  await page.locator('#realmMenu').tap();await page.locator('.royalTile').filter({hasText:'Diplomacy'}).tap();
+  await page.waitForFunction(()=>hmLazyArt.state('courts')==='idle'&&!globalThis.hmRivalCourts);
+  expect(await page.locator('#panel button[onclick^="diplomacyAction("]').count()>0,'failed art blocked diplomacy');
+  await page.locator('.rcCrestDoor[aria-label="Visit House Frost court"]').tap();await page.waitForFunction(()=>hmLazyArt.state('courts')==='ready');
+  await page.waitForFunction(()=>hmRivalCourts.room()?.dataset.ready==='1');expect(await page.locator('.rcActor').count()>0&&await page.locator('.rivalCourtScene').getAttribute('data-house')==='3','crest retry lacked the requested native rulers');await page.evaluate(()=>closePanel());
+  // Just opening these two destinations did not request the other theaters.
+  expect(!requested.some(x=>/choose-house|grand-tournament|crowning|battle3d/.test(x)),'unrelated theater loaded '+requested.join());
+  await crowdedBattle(page);
+  const battle=await page.evaluate(()=>{const t=S.tactical;t.rt.paused=true;save();return {ids:t.rt.units.map(u=>u.id),tick:t.rt.tick,loaded:hmLazyArt.state('battle')}});
+  expect(battle.loaded==='ready'&&requested.filter(x=>x.includes('battle3d')).length===6,'native battle did not load exactly its drawing modules '+JSON.stringify(counts()));
+  expect(await page.locator('#rtField').isVisible(),'native field unavailable');
+  // Reload the in-progress battle: no invasion prompt is needed for its art.
+  await page.reload({waitUntil:'load',timeout:120000});await page.waitForFunction(()=>S?.tactical?.rt&&hmLazyArt.state('battle')==='ready');
+  const resumed=await page.evaluate(()=>({ids:S.tactical.rt.units.map(u=>u.id),tick:S.tactical.rt.tick,loaded:hmLazyArt.state('battle')}));
+  expect(resumed.loaded==='ready'&&JSON.stringify(resumed.ids)===JSON.stringify(battle.ids)&&resumed.tick===battle.tick,'resume changed native battle state');
+  expect(!problems.length,problems.join(' | '));return '0 optional startup requests; native throne, failed/retried diplomacy, real-time battle and reload'
+ }finally{release();await ctx.close()}
+});
+
+// The optional precomputed geography is exact, including the very fine cliff strips
+// and the lifted seasonal tree placements. Any geometry change must regenerate it.
+check('speed: precomputed landscape and trees match native geometry',async()=>{
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:393,height:852},sharp:3});
+ try{
+  const r=await page.evaluate(async()=>{let bad=[],notes=[],fix='; run tools/campaign-art/bake-land-geometry.mjs',controller=new AbortController(),m=await hmGeometryManifestGet(controller.signal),input=hmGeometryInputKey(),old=S,oldTurn=S.turn;function q(ok,msg){if(!ok)bad.push(msg+fix)}
+   q(input===m.input,'landscape input changed');for(let h of PLAYABLE_HOUSES){S=fresh(h);configureCampaignHouse(h);migrate();q(hmGeometryInputKey()===input,'fresh house '+h+' has different geometry')};S=old;configureCampaignHouse(S.playerHouse||0);
+   let raw=await hmGeometryFetch(m.height,controller.signal),heightHash=await hmGeometryDigest(raw);for(let season of [0,3]){S.turn=season;hmLandFieldCache=null;HM_WOOD.clear();woodlandLayoutCache.clear();scatteredTreeArtCache.clear();let t=performance.now(),F=hmLandField(),native=hmGeometryPackHeight(F),nativeHeightMs=performance.now()-t;q(await hmGeometryDigest(native)===heightHash,'native heights or crag strips differ in season '+season);
+    let treesRaw=await hmGeometryFetch(m.trees[season],controller.signal);t=performance.now();let nativeRows=S.p.map((p,i)=>ashborneTreeProvince(i)?[]:hmWoods(i)),nativeTrees=hmGeometryPackTrees(nativeRows),nativeTreeMs=performance.now()-t;q(await hmGeometryDigest(nativeTrees)===await hmGeometryDigest(treesRaw),'native trees differ in season '+season);
+    hmLandFieldCache=null;HM_WOOD.clear();hmGeometryFieldInput=null;let begin=performance.now(),height=hmGeometryUnpackHeight(raw,input),rows=hmGeometryUnpackTrees(treesRaw);q(hmGeometryInstallHeight(height)&&hmGeometryInstallTrees(rows,input),'geometry not installed');let decodedMs=performance.now()-begin;
+    q(await hmGeometryDigest(hmGeometryPackHeight(hmLandField()))===heightHash,'decoded height differs');q(await hmGeometryDigest(hmGeometryPackTrees(S.p.map((p,i)=>ashborneTreeProvince(i)?[]:hmWoods(i))))===await hmGeometryDigest(treesRaw),'decoded trees differ');notes.push({season,trees:rows.reduce((n,a)=>n+a.length,0),nativeHeightMs:Math.round(nativeHeightMs),nativeTreeMs:Math.round(nativeTreeMs),decodedMs:Math.round(decodedMs)})
+   }
+   let near=S.p.findIndex((p,i)=>!ashborneTreeProvince(i)&&p.terrain==='forest'),far=S.p.findIndex((p,i)=>i!==near&&p.terrain==='plains'),oldTerrain=S.p[far].terrain,oldWoods=hmWoods(near),oldField=hmLandField();S.p[far].terrain='mountain';let newWoods=hmWoods(near);q(hmLandField()!==oldField&&newWoods!==oldWoods&&!hmLandField().baked,'changed world terrain reused an old field or wood placement');S.p[far].terrain=oldTerrain;
+   for(let season of [1,2]){S.turn=season;let raw=await hmGeometryFetch(m.trees[season],controller.signal),rows=hmGeometryUnpackTrees(raw);q(await hmGeometryDigest(hmGeometryPackTrees(rows))===await hmGeometryDigest(raw),'tree packing differs in season '+season)}
+   // A changed farm level is not eligible for the baked initial layout, and the
+   // native field generator is still available. Missing files simply fall back.
+   S.turn=oldTurn;let b=S.p[playerCapital()].b,castle=b[0];b[0]=3;q(hmGeometryInputKey()!==input,'an unverified castle upgrade matched the starting geometry');b[0]=castle;b[1]++;hmLandFieldCache=null;hmGeometryFieldInput=null;HM_WOOD.clear();hmGeometryTried.clear();hmGeometryPending=null;hmGeometryBaked=null;await hmGeometryPrepare(false);q(!hmLandFieldCache?.baked,'changed buildings accepted starting geometry');q(!!hmLandField().z.length&&!hmLandField().baked,'native fallback failed');b[1]--;S=old;
+   // An absent or slow file cannot leave a worker waiting on the network.
+   hmLandFieldCache=null;hmGeometryFieldInput=null;HM_WOOD.clear();hmGeometryTried.clear();hmGeometryManifest=null;hmGeometryBaked=null;let real=globalThis.fetch,t0=performance.now();globalThis.fetch=()=>new Promise(()=>{});try{await hmGeometryPrepare(false);q(performance.now()-t0<700&&!hmLandFieldCache?.baked,'slow geometry blocked a view')}finally{globalThis.fetch=real}
+   return {bad,notes}});
+  expect(!r.bad.length,r.bad.join('; '));expect(!problems.length,problems.join('; '));return r.notes.map(n=>n.season+': '+n.trees+' exact trees, native '+(n.nativeHeightMs+n.nativeTreeMs)+'ms versus unpack '+n.decodedMs+'ms').join(' | ');
  }finally{await ctx.close()}
 });
 
