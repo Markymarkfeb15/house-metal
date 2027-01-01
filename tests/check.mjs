@@ -293,7 +293,7 @@ check('speed: cold overview paints its ground once', async () => {
     const work=await w.evaluate(()=>{let m=globalThis.hmColdOverviewTest;return {ground:m.ground,progressive:m.progressive,early:m.early,normal:m.normal,final:m.final,first:m.first?.kind,zoom:m.first?.zoom}});
     expect(work.ground===1&&work.progressive===1&&!work.early&&!work.normal&&work.final===1&&work.first==='whole'&&work.zoom===1,'cold map repainted its terrain: '+JSON.stringify(work));
     const visible=await page.evaluate(async()=>{let m=hmPaperWhole.get(hmPaperWholeSpec(1).geo),cv=new OffscreenCanvas(m.bmp.width,m.bmp.height),g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(m.bmp,0,0);let pixels=g.getImageData(0,0,cv.width,cv.height).data,h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels)),x=>x.toString(16).padStart(2,'0')).join('');cv.width=cv.height=1;return {h,rightKey:m.key===hmPaperLandKey(),zoom:mapZoom,save:JSON.stringify(S)}});
-    const normal=await w.evaluate(async()=>{let mark=globalThis.hmColdOverviewTest,j=mark.first,bmp=mapPaperOnce(j),cv=new OffscreenCanvas(bmp.width,bmp.height),g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);let bytes=g.getImageData(0,0,cv.width,cv.height).data,h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');bmp.close();cv.width=cv.height=1;return h});
+    const normal=await w.evaluate(async()=>{let mark=globalThis.hmColdOverviewTest,j=mark.first,bmp=await mapPaperOnce(j),cv=new OffscreenCanvas(bmp.width,bmp.height),g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);let bytes=g.getImageData(0,0,cv.width,cv.height).data,h=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');bmp.close();cv.width=cv.height=1;return h});
     expect(visible.h===normal&&visible.rightKey&&visible.zoom===1,'progressive native terrain differs from full painter: '+JSON.stringify({visible:visible.h,normal}));
     expect(await page.evaluate(()=>hmPaperSettle(60000)),'cold map buildings did not settle');
     const after=await page.evaluate(()=>({save:JSON.stringify(S),scene:hmPaperScene?.art===hmPaperArtCount(),native:!!hmPaperScene?.over}));
@@ -391,6 +391,27 @@ check('speed: a phone pinch moves the finished map before repaint', async () => 
    notes.push(z+'x: zero touch-move layouts, exact release and reverse');
   }
   expect(!problems.length,problems.join(' | '));return notes.join(' | ');
+ }finally{await ctx.close()}
+});
+// After a pinch the finished picture stays until the new one is ready, so the next pinch can begin at once. The screen is painted first and the room around
+// it afterwards, and what then stands there is what one full painting gives.
+check('speed: after a pinch the screen is painted first', async () => {
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:393,height:760},sharp:3});
+ try {
+  const r=await page.evaluate(async()=>{
+   closePanel();let unready=0;const whole=hmPaperDraw;hmPaperDraw=()=>{if(hmPaperRegion&&hmPaperScene?.id!==hmPaperRegion.id)unready++;return whole()};const out=[],T=d=>[{clientX:196-d/2,clientY:380},{clientX:196+d/2,clientY:400}],settle=async()=>{if(!await hmPaperSettle(60000))throw Error('the map did not settle')};
+   const pinch=async k=>{const a=k>1?90:90/k;beginGesture(T(a));hmPaperFingers(true);for(let i=1;i<=8;i++){const p=touchInfo(T(a*(1+(k-1)*i/8)));pinchPreviewMove(gesture,gesture.z*p.d/gesture.d,p.x,p.y);await new Promise(requestAnimationFrame)}pinchPreviewFinish();hmPaperFingers(false);gesture=null;queueMapDraw()};
+   for(const [z,k] of [[3.6,1.6],[9,.6]]){
+    setZoom(z);scrollMapTo(MAPW*.48,MAPH*.5);draw();await settle();
+    unready=0;await pinch(k);while(pinchRedrawTimer)await hm.wait(5);const early={tight:!!hmPaperRegion.tight,zoom:hmPaperRegion.zoom===mapZoom};
+    await pinch(1/k);await pinch(k);for(let n=0;n<400&&hmPaperScene.id!==hmPaperRegion.id;n++)await hm.wait(20);const again=unready;await settle();
+    const q=hmPaperRegion,grab=cv=>{const o=document.createElement('canvas');o.width=q.cw;o.height=q.ch;const g=o.getContext('2d',{willReadFrequently:true});g.drawImage(cv,0,0);const d=g.getImageData(0,0,q.cw,q.ch).data;o.width=o.height=0;return d},pics=()=>[hmPaperScene.under,hmPaperScene.over,hmPaperView.bmp].map(grab),one=pics();
+    hmPaperScene.whole=false;hmPaperScene.key='';hmPaperView.key='x';draw();await settle();const two=pics();let off=0;one.forEach((a,n)=>{const b=two[n];for(let i=0;i<a.length;i+=4)if(Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]),Math.abs(a[i+3]-b[i+3]))>40)off++});
+    out.push({z,...early,again,grown:!q.tight,same:hmPaperRegion.id===q.id,off:off/(one[0].length/4)})}
+   return out});
+  expect(r.every(v=>v.zoom&&v.tight&&v.again===0),'the map was put together between two pinches: '+JSON.stringify(r));
+  expect(r.every(v=>v.grown&&v.same&&v.off<.003),'the map after a pinch is not the finished one: '+JSON.stringify(r));
+  expect(!problems.length,problems.join('; '));return r.map(v=>v.z+'x: nothing put together before it is ready, '+(v.off*100).toFixed(2)+'% of points differ').join(' | ');
  }finally{await ctx.close()}
 });
 const hmPaperSettleProxy=page=>page.evaluate(()=>hmPaperSettle(60000));
@@ -6101,7 +6122,7 @@ check('campaign 3D full sixty-four canonical identities and decoded assets', asy
     if(!supported)return '64 canonical identities matched, WebGL unavailable';
     const before=await page.evaluate(async()=>{
       setZoom(1);draw();
-      window.rosterRenderer=await import('./assets/campaign3d/renderer.js?v=5');
+      window.rosterRenderer=await import('./assets/campaign3d/renderer.js?v=6');
       window.rosterCanvas=document.createElement('canvas');rosterCanvas.width=rosterCanvas.height=256;
       return JSON.stringify(S);
     });

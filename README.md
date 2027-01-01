@@ -19,6 +19,10 @@ When your claim to the crown is won, the game shows it before the window that ha
 
 House Diamond's page in Meet the houses now shows Chase, Martha, Charlie and Ava in front of Diamondhold, like the other six houses.
 
+### Zooming in and out (v0.154.1)
+
+After a pinch the finished picture stays, larger or smaller, until the new one is ready. Before, the whole map was put together at once 0.1 seconds after letting go, which stopped the next pinch. Now the part on the screen is painted first and the room around it afterwards, while the map lies still. While two fingers move, all painting rests, in the painter as well; a picture for a zoom that has passed is dropped. Every picture file a scene needs is opened at once, and the lords get their new size one at a time. The finished map is the same as before: `speed: after a pinch the screen is painted first` in `tests/check.mjs`. How it works is in `assets/campaign3d/map-painter.js` (`hmPaperZoomed`, `hmPaperStays`, `hmPaperGrow`) and `map-painter-worker.js` (`mapPaperPause`).
+
 ### Moving the map (v0.153.1)
 
 Swiping on across the map paints only the strip that comes into view and joins it to the finished picture; before, every step past the edge painted the whole picture again. The strip is begun before the finger gets there, rivers, trees and mountains outside it are left out, and nothing is redrawn between one swipe and the next. Lords hold their pose until the map lies still. The map looks as it did: `speed: swiping on paints only the new strip` in `tests/check.mjs` compares the joined picture with a full repaint. How it works is in `assets/campaign3d/map-painter.js` (`hmPaperAhead`, `hmPaperShift`, `hmPaperMerge`).
