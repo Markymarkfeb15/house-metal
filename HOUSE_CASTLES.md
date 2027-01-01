@@ -134,10 +134,10 @@ How to keep to it:
 
 **Write the six lines first.** For each castle put one line a level in the pull request before you draw, as below: what stands there, and how much of the big piece.
 
-### Where it stands (Dec 31)
+### Where it stands (Jan 1)
 
 - **ChatGPT's 23** keep to the rule. They are in the game since v0.152.0, each in a file of its own in `tools/campaign-art/house-castles/`; levels 1 to 5 are written there by hand, and `proofs/house-castles-h*/REVISION.md` tells what stands at each level.
-- **Claude's 23** are redrawn for the rule at levels 1 to 5, summer and winter (Mark, Dec 31, on the Coldwater sample: "Redraw the 23."); level 6 is as it was. Crowfield kept to the rule already and is unchanged. Of the mountain castles Pearlstrand (no light before level 3, a bare tower without its lantern at 5) and Marshgate (the great hall is a building site at 4, flat towers at 5) are redrawn. Mark sees the pictures before any of it goes into the game.
+- **Claude's 23** are redrawn for the rule at levels 1 to 5, summer and winter (Mark, Dec 31, on the Coldwater sample: "Redraw the 23."); level 6 is as it was. Crowfield kept to the rule already and is unchanged. Of the mountain castles Pearlstrand (no light before level 3, a bare tower without its lantern at 5) and Marshgate (the great hall is a building site at 4, flat towers at 5) are redrawn. In the game since v0.156.0, on Mark's word: "Merge everything then work on speed" (Jan 1).
 
 | Castle | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
