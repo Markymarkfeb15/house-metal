@@ -817,7 +817,7 @@ check('troops are raised whole',async()=>{
 });
 
 // ---------- 4. Seasons run cleanly, AI stays within the rules ----------
-for (const [label, house] of [['Metal', 0], ['Shade', 14]]) {
+for (const [label, house] of [['Metal', 0], ['Shade', 14], ['Diamond', 15]]) {
   check(`${SEASONS} seasons as ${label}`, async () => {
     const { ctx, page, problems } = await openGame();
     const res = await page.evaluate(async ({ house, n }) => {
@@ -5312,8 +5312,11 @@ check('Diamond native weapons on both tactical sides',async()=>{
     while(w.tick<land+4){w.tick++;hmPowers.tick(w,t);rtCombat(w,t);const was=JSON.stringify(w);rtDrawFrame(t,1);q(was===JSON.stringify(w),who+'drawing the fire changed the battle');lit=Math.max(lit,green()-before)}
     const lost=foes.map((v,i)=>h0[i]-v.hp);q(lost[0]>0,who+'the fire hurts nobody');q(Math.abs(lost[1]-lost[0]*.25)<Math.max(.4,lost[0]*.08),who+'the one beside loses '+lost[1]+' of '+lost[0]);q(!lost[2],who+'the fire burns someone far off');q(w.events.some(e=>e.kind==='spark'&&e.fire&&e.id===foes[1].id),who+'no flame on the one beside');q(lit>200,who+'the fire can not be seen: '+lit);
     let plan=rtShotPlan(w,1);q(plan.fires.length===1&&plan.licks.length===1,who+'fires '+plan.fires.length+', '+plan.licks.length);w.tick+=20;plan=rtShotPlan(w,1);q(!plan.fires.length,who+'the fire never goes out')}finally{rtRand=dice}};
+  const projectile=(w,t,l,kind,q)=>{const u=l.u,b=w.units.find(v=>v.side!==u.side&&v.kind==='soldier'),old=rtRand,who=l.h.name+' '+u.side; if(!b){q(false,who+' has no target');return}
+   w.units.forEach((v,i)=>{v.x=3+i%4;v.y=4+i*2.5;v.cd=999;v.targetId=null});Object.assign(u,{x:40,y:40,cd:0,targetId:b.id,state:'idle'});Object.assign(b,{x:49,y:40,hp:b.maxHp,state:'idle'});
+   rtRand=()=>.3;try{w.shots=[];rtCombat(w,t);let shot=w.shots[0];q(w.shots.length===1&&shot.kind===kind,who+' wrong projectile '+shot?.kind);if(!shot)return;let plan=rtShotPlan(w,0),view=kind==='rock'?'stone':kind;q(plan.air.length===1&&plan.air[0].kind===view,who+' incorrect visual plan '+JSON.stringify(plan.air));let snap=JSON.stringify(w);rtDrawFrame(t,1);q(JSON.stringify(w)===snap,who+' drawing changed combat');let hp=b.hp;w.tick=shot.land;rtCombat(w,t);q(b.hp<hp,who+' shot does not hit');let hurt=b.hp;if(kind==='boomerang'){let back=rtShotPlan(w,0);q(back.air.some(a=>a.kind==='boomerang'&&a.x0===shot.x&&a.y0===shot.y),who+' boomerang does not return');w.tick+=15;rtCombat(w,t);q(b.hp===hurt,who+' return unexpectedly deals a second hit')}}finally{rtRand=old}};
   const errors=[],rows=[],q=(ok,m)=>{if(!ok)errors.push(m)};for(let side of [0,1])for(let name of ['Chase','Martha','Charlie','Ava']){await hm.newCampaign(side?0:DIAMOND);clearInterval(worldTimer);closePanel();let A=side?lordArmy('Mark'):lordArmy(name),B=S.armies.find(a=>a.owner>0&&a.owner<NEUTRAL&&!a.aiOfficer&&!a.outlawHost&&(!side||rivalLordFor(a)?.name===name));if(!A||!B){errors.push(name+' missing army');continue}
-   let target=neighbors(A.loc).find(i=>moveCost(A.loc,i,A)<99);if(target==null){errors.push(name+' no route');continue}A.mp=8;B.loc=target;B.attachedTo=null;S.p[target].owner=B.owner;S.p[target].b[0]=0;S.armies=S.armies.filter(a=>a===A||a===B||a.loc!==target);hm.fixtureRoster(A,[40,40,40,0,0,40,40]);hm.fixtureRoster(B,[40,40,40,0,0,40,40]);S.relations[B.owner]='War';sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.confirm();let t=S.tactical;if(!t){errors.push(name+' battle did not start');continue}let w=rtPreview(t);w.paused=true;let l=hmArms.lords(w,t).find(l=>l.h.name===name);if(!l){errors.push(name+' weapon actor absent '+side);continue}let id='lord-15-'+name.toLowerCase();if(l.u.arm===1)hmArms.change(w,l,0,true);q(rt3dId(t,l.u)===id,name+' first figure wrong '+rt3dId(t,l.u));q(hmArms.change(w,l,1,true),name+' cannot switch');q(rt3dId(t,l.u)===id+'-second'&&l.u.arm===1&&l.g.lordWeaponSlot===1,name+' second figure/state wrong');for(let k=0;k<200&&rt3dFor(t,l.u)?.id!==id+'-second';k++)await hm.wait(30);q(rt3dFor(t,l.u)?.id===id+'-second',name+' second image not decoded');if(name==='Ava')await breath(w,t,l,side,q);q(hmArms.change(w,l,0,true)&&rt3dId(t,l.u)===id,name+' cannot return to original');q(!lordSpecialties[name],name+' received unapproved mastery');rows.push([side,name]);S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>d.close())}return {errors,rows}});expect(!r.errors.length&&r.rows.length===8,JSON.stringify(r));expect(!problems.length,problems.join(' | '));return 'four native weapon switches for player and rival; no custom powers; Ava breathes green fire'}finally{await ctx.close()}
+   let target=neighbors(A.loc).find(i=>moveCost(A.loc,i,A)<99);if(target==null){errors.push(name+' no route');continue}A.mp=8;B.loc=target;B.attachedTo=null;S.p[target].owner=B.owner;S.p[target].b[0]=0;S.armies=S.armies.filter(a=>a===A||a===B||a.loc!==target);hm.fixtureRoster(A,[40,40,40,0,0,40,40]);hm.fixtureRoster(B,[40,40,40,0,0,40,40]);S.relations[B.owner]='War';sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.confirm();let t=S.tactical;if(!t){errors.push(name+' battle did not start');continue}let w=rtPreview(t);w.paused=true;let l=hmArms.lords(w,t).find(l=>l.h.name===name);if(!l){errors.push(name+' weapon actor absent '+side);continue}let id='lord-15-'+name.toLowerCase();if(l.u.arm===1)hmArms.change(w,l,0,true);q(rt3dId(t,l.u)===id,name+' first figure wrong '+rt3dId(t,l.u));if(name==='Chase')projectile(w,t,l,'boomerang',q);q(hmArms.change(w,l,1,true),name+' cannot switch');q(rt3dId(t,l.u)===id+'-second'&&l.u.arm===1&&l.g.lordWeaponSlot===1,name+' second figure/state wrong');for(let k=0;k<200&&rt3dFor(t,l.u)?.id!==id+'-second';k++)await hm.wait(30);q(rt3dFor(t,l.u)?.id===id+'-second',name+' second image not decoded');if(name==='Ava')await breath(w,t,l,side,q);if(name==='Martha')projectile(w,t,l,'rock',q);if(name==='Charlie')projectile(w,t,l,'lightning',q);q(hmArms.change(w,l,0,true)&&rt3dId(t,l.u)===id,name+' cannot return to original');q(!lordSpecialties[name],name+' received unapproved mastery');rows.push([side,name]);S.tactical=null;document.querySelectorAll('dialog[open]').forEach(d=>d.close())}return {errors,rows}});expect(!r.errors.length&&r.rows.length===8,JSON.stringify(r));expect(!problems.length,problems.join(' | '));return 'four native weapon switches for player and rival; no custom powers; Ava breathes green fire'}finally{await ctx.close()}
 });
 // A bare field with one lord on it, for the checks of lords' powers and weapons: what lordArena() gives back opens a fresh one for each test.
 const LORD_ARENA = () => { window.lordArena = async () => {
@@ -9010,6 +9013,11 @@ check('speed: exact season replay and work',async()=>{
    // Recorded pre-recruitment-change saves use the exact original 64/36 weights.
    // Only this historical replay selects those rules; the current-rule replay below does not.
    let recruit=rivalDoctrineWeights;rivalDoctrineWeights=(h,l,p)=>recruit(h,l,p,false);
+   // This fixture records the historical Diamond placeholder rules too. Restore
+   // only those exact former values here; current rules get their own replay.
+   for(const n of ['Chase','Martha','Charlie','Ava'])expansionLordProfiles[n].seed=[expansionLordProfiles[n].seed[0],7,7,7,7,7];
+   const legacyDiamond={title:'Diamondhold',unit:[],resource:'',building:-1,goal:'',ship:'skiff',helm:'nasal',levy:1,attack:1,desc:'House Diamond · homeland and roster; culture bonuses pending.'};
+   houseTableBases.find(b=>b.table===houseCultures).base[DIAMOND]=legacyDiamond;
    let die=12345;drawAiSeed=()=>difficultyMod().noise?(die=die*48271%2147483647)%99991+1:0;
    Math.random=battleRandom(12345+h);Date.now=()=>1700000000000+(S?.turn||0)*1000;
    await hm.newCampaign(h);clearInterval(worldTimer);S.difficulty='hard';
@@ -9049,18 +9057,18 @@ check('speed: exact season replay and work',async()=>{
 });
 // With the new recruitment policy enabled, the season cache must still be exactly transparent.
 check('distinct AI recruitment season replay',async()=>{
- const play=async plain=>{const {ctx,page,problems}=await openGame(undefined,{older:true});try{
-  const r=await page.evaluate(async plain=>{
+ const play=async (plain,house)=>{const {ctx,page,problems}=await openGame(undefined,{older:true});try{
+  const r=await page.evaluate(async ({plain,house})=>{
    let die=12345;drawAiSeed=()=>difficultyMod().noise?(die=die*48271%2147483647)%99991+1:0;
    Math.random=battleRandom(12345);Date.now=()=>1700000000000+(S?.turn||0)*1000;
-   await hm.newCampaign(0);clearInterval(worldTimer);S.difficulty='hard';
+   await hm.newCampaign(house);clearInterval(worldTimer);S.difficulty='hard';
    for(let h=1;h<NEUTRAL;h++)S.relations[h]='Alliance';
    if(plain)hmSeasonRun=f=>f();render=()=>{};
    const states=[],errs=[];for(let k=0;k<12;k++){errs.push(...await hm.seasons(1));states.push(JSON.stringify(S))}
    return {states,errs,clean:hmSeasonReading===null&&hmSeasonRoster===null&&hmSeasonActive===0};
-  },plain);expect(!problems.length,problems.join(' | '));expect(!r.errs.length&&r.clean,r.errs.join(' | '));return r.states;
+  },{plain,house});expect(!problems.length,problems.join(' | '));expect(!r.errs.length&&r.clean,r.errs.join(' | '));return r.states;
  }finally{await ctx.close()}};
- const [a,b]=await Promise.all([play(true),play(false)]);expect(a.length===12&&a.every((x,k)=>x===b[k]),'new recruitment differs with cached planning');return '12 exact cached/uncached season saves under the new recruitment rules';
+ for(const house of [0,15]){const [a,b]=await Promise.all([play(true,house),play(false,house)]);expect(a.length===12&&a.every((x,k)=>x===b[k]),'new recruitment/culture differs with cached planning for house '+house)}return '24 exact cached/uncached season saves under current Metal and Diamond rules';
 });
 // ChatGPT's PR 204: new names and faces are for show. A campaign with the old naming plays out the same, season by season.
 check('named veterans: names and faces never change the game',async()=>{
@@ -9993,6 +10001,22 @@ check('grand tournament scene', async () => {
     { cwd: root, env: {...process.env, PROOF_DIR:path.join(root,'tests/out/tournament')}, timeout: 240000, maxBuffer: 2*1024*1024 },
     (error,stdout,stderr)=>error?reject(new Error(stdout+'\n'+stderr+'\n'+error.message)):resolve(stdout)));
   return result.trim().replace(/\n/g,' · ');
+});
+
+// Fresh Diamond uses the existing house systems rather than placeholder roles.
+check('Diamond: campaign playability and distinct progression',async()=>{
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:390,height:664}});
+ try{
+  await page.locator('#realmMenu').tap();await page.getByRole('button',{name:'Choose house / New game'}).tap();await page.locator('.houseDoor').tap();await page.getByRole('button',{name:'House Diamond',exact:true}).tap();await page.waitForSelector('.chSlide[data-house="15"].chReady');await page.locator('.chActions .chMain').tap();await page.waitForFunction(()=>S.playerHouse===DIAMOND);
+  let state=await page.evaluate(()=>{clearInterval(worldTimer);closePanel();let p=S.p[playerCapital()],heroes=Object.values(S.heroes).filter(h=>!h.officer);return {gold:S.gold,food:S.food,expectedStats:Object.fromEntries(heroes.map(h=>[h.name,h.stats])),roles:heroes.map(h=>h.cls),relics:heroes.map(h=>relicNames[h.name]),culture:houseCulture(0),bonus:[0,1,2].map(k=>cultureRecruitHealth(0,k)),market:cultureIncome(p),route:heroes.map(h=>{let a=lordArmy(h.name);return !!a&&neighbors(a.loc).some(j=>S.p[j].owner===NEUTRAL&&armyPath(a,j))})}});
+  expect(state.gold>0&&state.food>0&&Object.keys(state.expectedStats).length===4,'Diamond opening resources or lord roster missing');expect(new Set(Object.values(state.expectedStats).map(x=>x.join())).size===4&&Object.values(state.expectedStats).every(x=>x.reduce((a,b)=>a+b,0)===35),'Diamond placeholder or unfair stat budget');expect(state.relics.every(Boolean)&&new Set(state.relics).size===4,'named relic rewards missing');expect(state.culture.title==='Marsh Wardens'&&state.bonus[1]>0&&state.bonus[2]>0&&state.bonus[0]===0&&state.market>1,'culture bonuses are not real');expect(state.route.every(Boolean),'a lord cannot reach the frontier');
+  await page.evaluate(()=>castleOverview(playerCapital()));const build=page.locator('.provinceBuilding .buildAction:not([disabled])').first();expect(await build.count()===1,'no construction opening');await build.tap();await page.locator('[data-settlement-tab="Recruit"]').tap();const recruit=page.locator('.recruitmentRoster button[data-recruit="1"]:not([disabled])').first();await recruit.tap();expect(await page.evaluate(()=>S.p[playerCapital()].jobs.length===1&&S.p[playerCapital()].training.length===1&&S.gold<2400),'actual construction and recruitment failed');
+  await page.locator('#campaignDrawer .drawerTop>button:last-of-type').tap();await page.locator('header>button').tap();await page.waitForFunction(()=>S.turn===1,{timeout:30000});expect(await page.evaluate(()=>S.p[playerCapital()].training.length===0&&Number.isFinite(S.gold)&&S.food>0),'end season did not deliver training');
+  await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());closePanel();let a=lordArmy('Chase');mapSelectArmy(a.id);showInvasion(234)});await page.locator('#invasion button[onclick="resolveInvasion(\'fight\')"]').tap();await page.waitForFunction(()=>!!S.tactical);expect(await page.evaluate(()=>S.tactical.target===234&&S.tactical.units.some(u=>u.hero==='Chase')),'actual frontier battle failed to open');await page.evaluate(()=>beginEngagement());expect(await page.evaluate(()=>S.tactical.rtLive&&S.tactical.rt.units.some(u=>u.hero==='Chase')),'actual live battle did not start');
+  const result=await page.evaluate(async()=>{let t=S.tactical,out=await runBattleSim(t,{keep:true,auto:true});if(!out?.battle||out.timeout)return {complete:false,timeout:out?.timeout};bpAutoApply(t,out);finishTactical(out.victory,out.withdraw);return {complete:!S.tactical,winner:out.winner,owned:S.p[234].owner===0,history:S.heroes.Chase.history.length,reported:document.getElementById('battleResult').open}});expect(result.complete&&result.reported&&result.history===1&&result.owned===(result.winner===0),'first battle result did not settle: '+JSON.stringify(result));
+  // Award using the ordinary record path in a disposable fresh test save; no actual user's campaign is touched.
+  const res=await page.evaluate(()=>{S.tactical=null;closeDialog('tactical');for(let h of Object.values(S.heroes).filter(h=>!h.officer)){let b=heroStats(h)[0];for(let i=h.record.wins;i<5;i++)heroRecord(h.name,true,234);if(!h.relic||heroStats(h)[0]!==b+3)return h.name}return ''});expect(!res,'five-victory relic failed '+res);expect(await page.evaluate(()=>{document.querySelectorAll('dialog[open]').forEach(d=>d.close());return save()}),'Diamond save failed');await page.reload({waitUntil:'load'});await page.waitForFunction(()=>S.playerHouse===DIAMOND);expect(await page.evaluate(()=>S.turn===1&&Object.values(S.heroes).filter(h=>!h.officer).every(h=>h.relic)&&S.p[playerCapital()].name==='Diamondhold'),'Diamond progress did not reload');expect(!problems.length,problems.join(' | '));return 'phone chooser, distinct equal-budget stats, culture, frontier routes, construction, training, live battle, relics and reload';
+ }finally{await ctx.close()}
 });
 
 // ---------- run ----------
