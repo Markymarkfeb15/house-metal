@@ -158,14 +158,14 @@ class metalhold:
     def road_barracks():street([(-1,-3),(-4.6,-13),(-9.0,-19.5),(-17.5,-24.0),(-25.5,-30.6),(-32.5,-33.8),(-38.0,-33.0)],4.0,lamp_=metalhold.lantern,seed=3)
     def road_stables():street([(-1,-3),(-4.6,-13),(-3.2,-20),(1.6,-26.4),(6.3,-33.6),(5.4,-41),(3.6,-48),(4.4,-55.5),(9.5,-60)],4.0,lamp_=metalhold.lantern,seed=5,skip=[(6.4,-33.6,4.9)] if LV==6 else ())
     def ground():
-        # the river of iron follows the forge: a short channel at level 5, all the way to the troops' pool at level 6
+        # the river of iron follows the forge: its channel is dug at level 5 and still dry, and at level 6 it runs all the way to the troops' pool at level 6
         if LV<5:return
         P=spl(metalhold.flow,10)
         if LV==5:P=P[:17]
-        ribbon('stone',P,4.6,.55,.6);ribbon('iron',P,3.5,.60,.1);ribbon('black',P,3.0,.63);ribbon('lava',P,2.6,.68);ribbon('fire',side(P,.25),.55,.72);g=np.random.default_rng(4)
+        ribbon('stone',P,4.6,.55,.6);ribbon('iron',P,3.5,.60,.1);ribbon('black',P,3.0,.63);LV==6 and(ribbon('lava',P,2.6,.68),ribbon('fire',side(P,.25),.55,.72));g=np.random.default_rng(4)
         for q,(p,a) in enumerate(even([np.append(q,0) for q in P],2.2)):
             for s in(-1,1):box('stone',(p[0]-s*2.25*math.sin(a),p[1]+s*2.25*math.cos(a),0),(1.7,.75,1.0+.25*g.random()),a,.05)
-            if q%2==0:lamp((p[0],p[1]-.4,2.0),95)
+            if q%2==0 and LV==6:lamp((p[0],p[1]-.4,2.0),95)
         if LV==5:pool(P[-1][0]-2.0,P[-1][1]-1.0,3.5,2.7,.25,'stone','ice');return
         # three bridges over the fire: two for the land's roads, one for the street
         for x,y,r in((-17.6,-34.2,1.35),(-9.0,-33.1,1.62),(6.5,-33.6,1.45)):
@@ -924,6 +924,8 @@ def main(G):
     h=G[D];h.look()
     if LV<6 and D in ('gullwatch','southwatch','crowfield','charhold','thornwall','stormhaven','kingsrest','windmere','elderwood','stonehold','ashenhold') and R!='castle':
         import hall_levels;[hall_levels.draw(D,r,LV) for r in(PARTS if R=='all' else (R,)) if hasattr(h,r)]
+    elif LV<6 and R!='castle':
+        import hall_climb;[hall_climb.draw(D,r,LV) or getattr(h,r)() for r in(PARTS if R=='all' else (R,)) if hasattr(h,r)]
     else:
         for r in(PARTS if R=='all' else (R,)):hasattr(h,r) and getattr(h,r)()
     if not K.M:print('EMPTY');sys.exit()

@@ -438,6 +438,8 @@ class to:
         a,b=s.f;Z.street=lambda P,*q,**k:a(more(P),*q,**k);Z.lay=lambda P,*q,**k:b(more(P),*q,**k)
     def __exit__(s,*e):Z.street,Z.lay=s.f
 def draw(D,R,n):
+    import hall_climb
+    if hall_climb.draw(D,R,n):return
     g=getattr(Z,D)
     if D=='windmere':return sundial(R,n)
     if R.startswith('road') and n<5 and D!='crowfield' and(D,R)!=('stormhaven','road_armory'):
