@@ -13,18 +13,18 @@ const KEYS={
  breath:[[0,{}],
   [.2,{at:[0,-.03,-.08],Spine02:[-5,0,0],Spine:[-5,0,0],DragonNeck:[-30,0,-4],DragonHead:[-6,0,4],neck:[4,-6,0],GoatNeck:[-6,0,4],...spread(.45)}],
   [.36,{at:[0,-.07,-.16],Spine02:[-9,0,0],Spine:[-8,0,0],DragonNeck:[-40,0,-6],DragonHead:[4,0,6],neck:[10,-14,-4],GoatNeck:[-10,0,8],fr:[0,.10,.05],...spread(1)}],
-  [.5,{at:[0,-.04,.06],Spine02:[2,0,0],Spine:[2,0,0],DragonNeck:[30,-6,8],DragonHead:[-16,-10,0],neck:[14,-24,-8],GoatNeck:[-4,-10,4],...spread(1.15,-8),fire:.8}],
-  [.62,{at:[0,-.07,.13],Spine02:[4,0,0],Spine:[4,0,0],DragonNeck:[44,-8,12],DragonHead:[-26,-12,0],neck:[18,-28,-10],GoatNeck:[0,-12,2],...spread(1.2,-12),fire:1}],
-  [.78,{at:[0,-.07,.11],Spine02:[3,0,0],Spine:[4,0,0],DragonNeck:[40,-4,10],DragonHead:[-22,-6,0],neck:[16,-26,-8],GoatNeck:[-2,-10,2],...spread(1.05,-8),fire:.9}],
-  [.92,{at:[0,-.05,.08],Spine02:[2,0,0],Spine:[3,0,0],DragonNeck:[34,-2,8],DragonHead:[-18,-4,0],neck:[13,-20,-6],GoatNeck:[-2,-8,2],...spread(.85,-5),fire:.6}],[1,{}]],
+  [.5,{at:[0,-.04,.06],Spine02:[2,0,0],Spine:[2,0,0],DragonNeck:[12,-4,7],DragonHead:[2,-6,0],neck:[14,-24,-8],GoatNeck:[-4,-10,4],...spread(1.15,-8),fire:.8}],
+  [.62,{at:[0,-.07,.13],Spine02:[4,0,0],Spine:[4,0,0],DragonNeck:[22,-5,9],DragonHead:[-4,-7,0],neck:[18,-28,-10],GoatNeck:[0,-12,2],...spread(1.2,-12),fire:1}],
+  [.78,{at:[0,-.07,.11],Spine02:[3,0,0],Spine:[4,0,0],DragonNeck:[19,-3,8],DragonHead:[-3,-5,0],neck:[16,-26,-8],GoatNeck:[-2,-10,2],...spread(1.05,-8),fire:.9}],
+  [.92,{at:[0,-.05,.08],Spine02:[2,0,0],Spine:[3,0,0],DragonNeck:[15,-2,7],DragonHead:[0,-4,0],neck:[13,-20,-6],GoatNeck:[-2,-8,2],...spread(.85,-5),fire:.6}],[1,{}]],
  // The same breath drawn across the enemy, from the outside in.
  breath2:[[0,{}],
   [.2,{at:[0,-.03,-.08],Spine02:[-4,6,0],Spine:[-4,8,0],DragonNeck:[-20,14,-14],DragonHead:[-4,10,0],neck:[4,-10,0],GoatNeck:[-6,0,4],...spread(.5)}],
   [.36,{at:[.03,-.06,-.12],Spine02:[-6,10,0],Spine:[-5,12,0],DragonNeck:[-20,22,-24],DragonHead:[2,14,0],neck:[8,-26,-4],GoatNeck:[-8,-6,8],fl:[0,.10,.05],...spread(1)}],
-  [.5,{at:[.02,-.04,.04],Spine02:[2,8,0],Spine:[2,8,0],DragonNeck:[26,10,-6],DragonHead:[-14,8,0],neck:[14,-34,-8],GoatNeck:[-4,-14,4],...spread(1.15,-8),fire:.85}],
-  [.62,{at:[0,-.06,.12],Spine02:[4,0,0],Spine:[4,-2,0],DragonNeck:[42,-6,10],DragonHead:[-24,-8,0],neck:[18,-22,-10],GoatNeck:[0,-12,2],...spread(1.2,-12),fire:1}],
-  [.78,{at:[-.02,-.06,.10],Spine02:[3,-6,0],Spine:[4,-8,0],DragonNeck:[40,-14,18],DragonHead:[-22,-14,0],neck:[18,-8,-8],GoatNeck:[-2,-6,2],...spread(1.05,-8),fire:.9}],
-  [.92,{at:[-.02,-.05,.07],Spine02:[2,-6,0],Spine:[3,-8,0],DragonNeck:[34,-14,16],DragonHead:[-18,-12,0],neck:[13,-4,-6],GoatNeck:[-2,-4,2],...spread(.85,-5),fire:.6}],[1,{}]],
+  [.5,{at:[.02,-.04,.04],Spine02:[2,3,0],Spine:[2,3,0],DragonNeck:[12,4,1],DragonHead:[2,6,0],neck:[14,-34,-8],GoatNeck:[-4,-14,4],...spread(1.15,-8),fire:.85}],
+  [.62,{at:[0,-.06,.12],Spine02:[4,0,0],Spine:[4,-2,0],DragonNeck:[22,-3,8],DragonHead:[-4,-2,0],neck:[18,-22,-10],GoatNeck:[0,-12,2],...spread(1.2,-12),fire:1}],
+  [.78,{at:[-.02,-.06,.10],Spine02:[3,-1,0],Spine:[4,-2,0],DragonNeck:[19,-3,8],DragonHead:[-3,-6,0],neck:[18,-8,-8],GoatNeck:[-2,-6,2],...spread(1.05,-8),fire:.9}],
+  [.92,{at:[-.02,-.05,.07],Spine02:[2,-1,0],Spine:[3,-2,0],DragonNeck:[15,-2,7],DragonHead:[0,-6,0],neck:[13,-4,-6],GoatNeck:[-2,-4,2],...spread(.85,-5),fire:.6}],[1,{}]],
  // Claws, the other swing: she rears on her hind legs and both forepaws come down.
  pounce:[[0,{}],
   [.2,{at:[0,-.10,-.10],Spine02:[2,0,0],neck:[8,0,0],...spread(.3)}],
@@ -60,13 +60,13 @@ export function creatureRig(o,stand){
   if(K.at){const d=V(...K.at).multiplyScalar(size).applyQuaternion(rq).add(at(bones.Hips));bones.Hips.parent.worldToLocal(d);bones.Hips.position.copy(d);bones.Hips.updateMatrixWorld(true)}
   for(const b of order)if(Array.isArray(K[b.name]))turn(b,K[b.name],rq);
   for(const [k,l,p,q] of feet){const lift=K[k];if(K.loose&&K.loose[0]>.01&&!lift)continue;reach(l,p.clone().add(V(...(lift||[0,0,0])).multiplyScalar(size).applyQuaternion(rq)),q)}
-  flame.visible=(K.fire||0)>.05;if(flame.visible){flame.position.copy(tip);flame.scale.setScalar(.35+.75*K.fire);const pw=world(bones.DragonHead);flame.quaternion.copy(pw.invert().multiply(rq))}
+  flame.visible=(K.fire||0)>.05;if(flame.visible){flame.position.copy(tip);flame.scale.setScalar(.25+.3*K.fire);const pw=world(bones.DragonHead);flame.quaternion.copy(pw.invert().multiply(rq))}
   o.updateMatrixWorld(true)}
  const rest=()=>{flame.visible=false};
  return {pose,rest,moves:Object.keys(KEYS),mouth:()=>bones.DragonHead.localToWorld(tip.clone())}}
 // Every vertex that hangs on the dragon's head: the furthest one forward is the end of the snout.
 function snout(o,head){let best=null,far=-1e9;const v=V(),inv=head.matrixWorld.clone().invert(),mine=new Set();head.traverse(b=>{if(b.isBone)mine.add(b)});o.traverse(m=>{if(!m.isSkinnedMesh||!/^Dragon/.test(m.material.name))return;const I=m.geometry.attributes.skinIndex,W=m.geometry.attributes.skinWeight;m.skeleton.update();for(let i=0;i<I.count;i++){let w=0;for(let k=0;k<4;k++)if(mine.has(m.skeleton.bones[I.getComponent(i,k)]))w+=W.getComponent(i,k);if(w<.6)continue;m.getVertexPosition(i,v);v.applyMatrix4(m.matrixWorld);const f=v.z;if(f>far){far=f;best=v.clone()}}});if(!best)throw Error('no snout');return best.applyMatrix4(inv)}
-// A tongue of green fire: bright at the jaws, darker and torn away from them.
+// The fire in the jaws: bright at the lips, darker and torn away from them. It stays small, because the jet across the field is dragon-fire.js's to draw.
 function fire(){const g=new THREE.Group(),put=(geo,c,x,y,z,o)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:c,toneMapped:false}));m.position.set(x,y,z);m.renderOrder=o;g.add(m);return m};
  for(const [x,y,z,l,r] of [[0,.02,.50,.42,.12],[.09,.06,.42,.34,.09],[-.08,-.03,.44,.36,.09],[.03,.11,.36,.30,.08]]){const m=put(new THREE.ConeGeometry(r,l,7),0x4fae5c,x,y,z,1);m.rotation.x=Math.PI/2}
  for(const [c,r,z,l,o] of [[0x57b862,.15,.24,1.7,2],[0xa9ec86,.115,.19,1.8,3],[0xf3ffd9,.08,.13,1.9,4]]){const m=put(new THREE.SphereGeometry(r,10,8),c,0,0,z,o);m.scale.z=l;if(o<4)m.material.side=THREE.BackSide}

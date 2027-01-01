@@ -4,7 +4,7 @@
 // still jet and a saved one the same jet again. Nothing here is saved, and nothing here changes the battle.
 (()=>{'use strict';
  // Where the jaws are on the picture where she breathes (tools/battle-art/creature.js), at the size the field draws her: metres ahead, to her left, and up.
- const MOUTH={ahead:2.75,left:.75,up:2.1},EMIT=5.8,LINGER=15,PUFFS=70,LICKS=6;
+ const MOUTH={ahead:2.3,left:.9,up:2.2},EMIT=5.8,LINGER=15,PUFFS=70,LICKS=6;
  const noise=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
  let art=null;
  // A standing flame with a round belly and a tip that curls over, soft at the edge because it is filled again and again, each time a little smaller.
