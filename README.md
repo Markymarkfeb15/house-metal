@@ -9,6 +9,16 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
+### Opening the game and moving the map (v0.158.0)
+
+The roads, sea lanes, the water's edge and the dry places of the towns are the same in every campaign, so they come ready made (`assets/campaign3d/baked-roads-data.js`) instead of being worked out on every visit. When the land, a castle's place or the way roads are laid changes, the game works them out itself and `speed: the baked roads are the ones the game works out` asks for a new file: `node tools/campaign-art/bake-roads.mjs`. The picture of the land and the scene the map opens with are kept between visits. Both are fetched while the game's script is still being read, so the next visit opens on the finished map. After a new version, or a little later in the same season, the earlier map stands in until the new one is painted.
+
+One finger now moves the finished pictures themselves, as the pinch does, and the map's place on the page is set once, where it comes to rest. Lifted in full swing the map glides on; a touch stops it, and it does not glide where the phone asks for less motion. The faster the map moves, the sooner the strip ahead of it is begun.
+
+### Buildings that start small (v0.157.0)
+
+Levels 1 to 5 of the barracks, armory, stables and mage tower round the first 15 castles are drawn anew, summer and winter, by the castles' own rule: tents, sheds and small houses at levels 1 and 2, the big piece going up at 3 and 4, nearly there at 5, and only level 6 has it all. Metalhold's bear is a shed first, then a headless body in scaffolding with its head on the ground, then a cold bear beside a dry river. Streets, stalls and Coldwater's railway climb the same way. Level 6 is unchanged, and so is what each level costs and does. The rule is in `HOUSE_HALLS.md` ("The climb"), the drawings in `tools/campaign-art/hall_climb.py`.
+
 ### Castles that start small (v0.156.0)
 
 Levels 1 to 5 of Claude's 23 house castles and of the mountain castles Pearlstrand and Marshgate are drawn anew, summer and winter, so only level 6 looks like the finished castle. Levels 1 and 2 are a humble home with no sign of the castle's big piece, that piece goes up through levels 3 and 4 in scaffolding, and at level 5 it stands bare and lower. Each castle has a start of its own, from Metalhold's smith's cottage to Oakford's saw pit. Level 6 is unchanged, and so is what each level costs and does. The rule and the plan for each castle are in `HOUSE_CASTLES.md`.
@@ -22,12 +32,6 @@ Ava has a second weapon, like every other named lord: her dragon head breathes g
 When your claim to the crown is won, the game shows it before the window that has always told it. Your leader kneels before the realm, then stands crowned under a great window of colored glass, between the two giant beasts of the house. There is a scene for each of the seven houses you can play. A tap goes straight to the crown, and "Watch the crowning again" sits in the window under it. A leader who is captured or healing can't be crowned in the hall, so the window tells it alone. Code: `assets/scenes/crowning.js`; the pictures are drawn by `tools/scene-art/crowning.py`.
 
 House Diamond's page in Meet the houses now shows Chase, Martha, Charlie and Ava in front of Diamondhold, like the other six houses.
-
-### Opening the game and moving the map (vNEXT)
-
-The roads, sea lanes, the water's edge and the dry places of the towns are the same in every campaign, so they come ready made (`assets/campaign3d/baked-roads-data.js`) instead of being worked out on every visit. When the land, a castle's place or the way roads are laid changes, the game works them out itself and `speed: the baked roads are the ones the game works out` asks for a new file: `node tools/campaign-art/bake-roads.mjs`. The picture of the land and the scene the map opens with are kept between visits. Both are fetched while the game's script is still being read, so the next visit opens on the finished map. After a new version, or a little later in the same season, the earlier map stands in until the new one is painted.
-
-One finger now moves the finished pictures themselves, as the pinch does, and the map's place on the page is set once, where it comes to rest. Lifted in full swing the map glides on; a touch stops it, and it does not glide where the phone asks for less motion. The faster the map moves, the sooner the strip ahead of it is begun.
 
 ### Zooming in and out (v0.154.1)
 

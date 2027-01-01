@@ -73,7 +73,20 @@ What holds, because the game needs it: every building can be tapped, names can b
 
 How a place is made: `tools/campaign-art/hall_sites.py` holds the first four castles and `hall_sites2.py` the other eleven, one scene each, in the castle's own units with the castle's middle at 0,0. Every part is a picture drawn at the castle's foot. `assets/campaign3d/house-places.js` says where each part stands, and moves the plots, so roads, trees, names and taps follow.
 
-Levels: `LEVEL=1..6 python hall_sites.py thornwall barracks /tmp/x 0 20 20` draws one part (part names: the five buildings, `road_<building>`, and a few extra pieces); `pack_halls.py` cuts it to 16 pixels a unit, and `refresh-civic-art.mjs` lists it for the game. `hall_levels.py` draws levels 1 to 3 of the eleven. Levels 4 and 5 are the level 6 building, a little smaller and with its best parts missing. Two rules: every level adds something you can see on the map, and no level loses what the one before it had.
+Levels: `LEVEL=1..6 python hall_sites.py thornwall barracks /tmp/x 0 20 20` draws one part (part names: the five buildings, `road_<building>`, and a few extra pieces); `pack_halls.py` cuts it to 16 pixels a unit, and `refresh-civic-art.mjs` lists it for the game. `hall_climb.py` draws levels 1 to 5 of the four real buildings at all fifteen castles; `hall_levels.py` still draws their roads, stalls and extra pieces, and some of level 1 to 3.
+
+The climb: six levels (Mark, Dec 30: "I still think lower levels just like exactly like the final castle"; Dec 31, about these buildings: "Yes, buildings too"). The same rule as the castles in HOUSE_CASTLES.md:
+
+| Level | What stands there |
+|---|---|
+| 1 and 2 | something humble: a tent, a shed, a small house. Nothing of the showpiece is there to see |
+| 3 and 4 | the showpiece is going up: its foundation, a scaffold, a crane, its head still on the ground |
+| 5 | nearly there: it stands, but without its gold, its fire, its color, its crown |
+| 6 | all of it. Nothing below may give it away |
+
+Level 6 is never changed for this. `python place_outline.py all` says how much of level 6's outline each lower level already fills (at most about 70, 72, 75, 80 and 88 of a hundred at levels 1 to 5). For the showpieces that counts. A plain hall or stable is long and low at every level, so its number stays high: there the eye decides, and what must change is the roof, the walls and what stands round it. A level never loses the use the one before it had, and no two castles climb the same way.
+
+How to draw one in `hall_climb.py`: `great(castle, building, 5, k=.95, ...)` is the finished building with pieces left out (`drop` materials, `keep` or `minus` boxes, `cut` clean through, `turn` one material into another, `bare` a roof down to its rafters), and `scaf`, `crane`, `blocks`, `logs` and `ladder` put the work round it. Take a quick look at 9 pixels a unit before drawing the real ones at 20.
 
 Thornwall's castle itself is drawn with these pieces too, because the ship is part of it: `LEVEL=1..6 python thornwall_castle.py /tmp/x 0 20 20`. The ship comes in slowly: none at levels 1 and 2, its bow on the bank at 3 and against the wall at 4, the stern at 5, both bare, and only level 6 (part `castle` in `hall_sites2.py`) has the raven, the sail, the gold and the anchor. Pack it with `pack_house_castles.py`, then run `thornwall_flag.py`, which puts the flag on the tallest roof. Don't redraw it with `house_castles.py`: the ship would be gone.
 
