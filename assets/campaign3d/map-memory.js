@@ -10,8 +10,8 @@ function hmBytes(q){return q?(q.naturalWidth||q.width||0)*(q.naturalHeight||q.he
 
 // The sheets that small pictures are cut from are big when opened (a farm sheet 22 MB). They stay open only while pictures are
 // being cut; the cut pictures are kept, and a closed sheet is opened again when a new one is asked for.
-function hmSheetRest(all=false){let now=performance.now(),open=[...stillSheets.entries()].filter(([,s])=>s.ready&&!s.asleep&&!s.opening).sort((a,b)=>(a[1].used||0)-(b[1].used||0)),held=open.reduce((n,[,s])=>n+hmSheetBytes(s),0);
- for(let [id,s] of open){let idle=now-(s.used||0);if(!all&&!(idle>HM_MEMORY.sheetRest||held>HM_MEMORY.sheets&&idle>(hmPaperCutting()?2500:900)))continue;held-=hmSheetBytes(s);hmSheetSleep(id,s)}}
+function hmSheetRest(all=false,done=false){let now=performance.now(),open=[...stillSheets.entries()].filter(([,s])=>s.ready&&!s.asleep&&!s.opening).sort((a,b)=>(a[1].used||0)-(b[1].used||0)),held=open.reduce((n,[,s])=>n+hmSheetBytes(s),0);
+ for(let [id,s] of open){let idle=now-(s.used||0);if(!all&&!(idle>HM_MEMORY.sheetRest||held>HM_MEMORY.sheets&&(done||idle>(hmPaperCutting()?2500:900))))continue;held-=hmSheetBytes(s);hmSheetSleep(id,s)}}
 // While a scene is being painted, the sheets it is cut from stay open: it would only have to open them again.
 function hmPaperCutting(){return typeof hmPaperJob!=='undefined'&&!!hmPaperJob&&performance.now()-hmPaperJob.begun<6000}
 // Is a sheet that was closed on its way back?

@@ -126,6 +126,8 @@ function hmPaperBuild(q,key,art){if(hmPaperJob?.id===q.id&&hmPaperJob.key===key)
  // The map only moved: just the strip that comes into view is painted, on small sheets of its own.
  if(parts){if(old){hmEmpty(old.under);hmEmpty(old.over)}hmPaperJob={key,art,id:q.id,q,at:0,begun:performance.now(),from:have,parts:parts.map(p=>({q:p,under:hmPaperSheet(null,p.cw,p.ch),over:hmPaperSheet(null,p.cw,p.ch),life:null})),steps:[]};for(let p of hmPaperJob.parts)for(let s of hmPaperSteps(p.q))hmPaperJob.steps.push({...s,part:p});if(!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
  hmPaperJob={key,art,id:q.id,q,at:0,begun:performance.now(),steps:hmPaperSteps(q),under:hmPaperSheet(old?.under,q.cw,q.ch),over:hmPaperSheet(old?.over,q.cw,q.ch),life:null};if(!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)}
+// All there is has been cut from the picture files: those beyond their budget close at once, unless the room around is painted next.
+function hmPaperCut(q){if(!q.tight)hmSheetRest(false,true)}
 let hmPaperNoSheet=null;const hmPaperNoLife={on:false,flags:[],smoke:[],mills:[],farms:[],stalls:[]};
 function hmPaperNowhere(g){let no=hmPaperNoSheet||(hmPaperNoSheet=hmPaperSheet(null,2,2).getContext('2d'));no.setTransform(g.getTransform());return no}
 function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.tactical&&!all)return;if(!all&&(gesture?.preview||mapFingers())){hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
@@ -147,13 +149,13 @@ function hmPaperWork(t,all=false){hmPaperSlice=0;let job=hmPaperJob;if(!job||S.t
   if(!all&&job.lacks&&performance.now()-job.begun<4000){if(hmSheetsOpening()){setTimeout(()=>{if(hmPaperJob===job&&!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)},40);return}
    job.lacks=job.held=false;job.at=0;job.art=hmPaperArtCount();for(let p of job.parts){p.life=null;hmPaperSheet(p.under,p.q.cw,p.q.ch);hmPaperSheet(p.over,p.q.cw,p.q.ch)}hmPaperSlice=requestAnimationFrame(hmPaperWork);return}
   hmPaperStats.strips=(hmPaperStats.strips||0)+1;hmPaperJob=null;
-  if(hmPaperNext?.q===job.q){hmPaperNext.job=job;hmPaperSwap();return}
-  hmPaperMerge(job);if(!all&&!S.tactical)draw();return}
+  if(hmPaperNext?.q===job.q){hmPaperNext.job=job;hmPaperCut(job.q);hmPaperSwap();return}
+  hmPaperMerge(job);hmPaperCut(job.q);if(!all&&!S.tactical)draw();return}
  // A closed sheet is being opened again for this scene: the last one stays on the screen until its picture can be cut.
  if(!all&&performance.now()-job.begun<4000){let waking=hmSheetsWaking();if(waking){job.held=true;setTimeout(()=>{if(hmPaperJob===job&&!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)},40);return}
   if(job.dry&&hmSheetsOpening()){setTimeout(()=>{if(hmPaperJob===job&&!hmPaperSlice)hmPaperSlice=requestAnimationFrame(hmPaperWork)},40);return}
   if(job.held||job.dry){job.held=job.lacks=job.dry=false;job.at=0;job.life=null;job.art=hmPaperArtCount();hmPaperSheet(job.under,job.q.cw,job.q.ch);hmPaperSheet(job.over,job.q.cw,job.q.ch);hmPaperSlice=requestAnimationFrame(hmPaperWork);return}}
- hmPaperStats.scenes++;let old=hmPaperScene;hmPaperJob=null;hmPaperScene={key:job.key,art:job.art,id:job.id,q:job.q,made:performance.now(),under:job.under,over:job.over,life:job.life,whole:!job.lacks};if(old)old.under.width=old.under.height=old.over.width=old.over.height=0;if(!all&&!S.tactical)draw()}
+ hmPaperStats.scenes++;let old=hmPaperScene;hmPaperJob=null;hmPaperScene={key:job.key,art:job.art,id:job.id,q:job.q,made:performance.now(),under:job.under,over:job.over,life:job.life,whole:!job.lacks};hmPaperCut(job.q);if(old)old.under.width=old.under.height=old.over.width=old.over.height=0;if(!all&&!S.tactical)draw()}
 // Moving on across the map. What is new in the picture q, when the picture a already shows the rest of it: one or two strips, each a small picture of its own.
 function hmPaperParts(a,q){if(!a||a.zoom!==q.zoom||a.w!==q.w||a.dpr!==q.dpr||a.id===q.id)return null;let dx=Math.round((a.left-q.left)*q.dpr),dy=Math.round((a.top-q.top)*q.dpr),x0=Math.max(0,dx),y0=Math.max(0,dy),x1=Math.min(q.cw,dx+a.cw),y1=Math.min(q.ch,dy+a.ch);if(x1<=x0||y1<=y0||(x1-x0)*(y1-y0)<q.cw*q.ch*.25)return null;
  let out=[],add=(x,y,w,h)=>{if(w<1||h<1)return;let left=q.left+x/q.dpr,top=q.top+y/q.dpr,width=w/q.dpr,height=h/q.dpr,pad=HM_PAPER.pad;out.push({...q,px:x,py:y,left,top,right:left+width,bottom:top+height,width,height,cw:w,ch:h,bounds:{x0:left/q.sx-pad,y0:top/q.sy-pad,x1:(left+width)/q.sx+pad,y1:(top+height)/q.sy+pad}})};
