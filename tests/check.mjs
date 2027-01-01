@@ -6925,8 +6925,20 @@ check('house castles: every one an original',async()=>{
  expect(!bad.length,bad.slice(0,8).join(' | '));return Object.keys(seats).length+' castles, '+n+' pictures, no two alike, '+(bytes/1048576).toFixed(1)+' MB in all, at most '+(opened/1048576).toFixed(1)+' MB opened for one';
 });
 check('house castles: on the map',async()=>{
- const asked=[],{ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:true,before:async page=>{page.on('request',r=>{const f=new URL(r.url()).pathname.split('/').pop();if(/^castle-campaign-seat/.test(f))asked.push(f)})}});try{
-  await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();setZoom(1);await hmPaperSettle(60000)});expect(asked.length&&asked.every(f=>f.startsWith('castle-campaign-seats-far-')),'the whole map opens single castles: '+[...new Set(asked)].slice(0,4));
+ // A valid lossless opening sheet now supplies the overview castles without opening their
+ // source atlases. Compare its actual pixels to the ordinary painter, then run ALL the
+ // original individual-castle, placement and tap checks on an explicitly native opening.
+ const seed={'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},asked=[],bakedAsked=[];
+ const opening=async page=>{await page.evaluate(async()=>{await hm.newCampaign(0);clearInterval(worldTimer);closePanel();setZoom(1);await hmPaperSettle(60000)});await page.waitForFunction(()=>hmPaperScene?.whole&&hmPaperScene?.id===hmPaperRegion?.id&&hmPaperScene?.key===hmPaperSceneKey()&&!hmPaperJob,null,{timeout:60000});return page.evaluate(async()=>{const sc=hmPaperScene,c=sc.over;return {place:hmPaperPlaceKey(sc.q),key:sc.key,hash:await hmPaperDigest(c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data),baked:hmPaperStats.starterSceneKey===sc.key,earlyAtlas:performance.getEntriesByType('resource').filter(r=>/\/castle-campaign-seat/.test(r.name)&&r.startTime<=hmPaperStats.starterScene).length,expected:globalThis.hmStartSceneOverviews.rows[hmPaperPlaceKey(sc.q)]?.[S.playerHouse]?.pixelHash}})};
+ const watch=(page,files)=>page.on('request',r=>{const f=new URL(r.url()).pathname.split('/').pop();if(/^castle-campaign-seat/.test(f))files.push(f)});
+ const g=await openGame(seed,{classic:false,mobile:true,before:async page=>watch(page,bakedAsked)});let bundled;
+ try{bundled=await opening(g.page);expect(bundled.baked&&bundled.expected===bundled.hash&&bundled.earlyAtlas===0&&bakedAsked.every(f=>f.startsWith('castle-campaign-seats-far-')),'bundled opening castles differ or individual castles opened: '+JSON.stringify({bundled,bakedAsked}));expect(!g.problems.length,g.problems.join(' | '))}finally{await g.ctx.close()}
+ const {ctx,page,problems}=await openGame(seed,{classic:false,mobile:true,before:async page=>{watch(page,asked);await page.route('**/startup-scene-overviews/*.webp',r=>r.abort())}});try{
+  const native=await opening(page);
+  expect(!native.baked&&native.place===bundled.place&&native.key===bundled.key&&native.hash===bundled.hash,'native overview and bundled castle pixels differ: '+JSON.stringify({native,bundled}));
+  expect(asked.length&&asked.every(f=>f.startsWith('castle-campaign-seats-far-')),'native whole map opens single castles or no shared castle atlas: '+[...new Set(asked)].slice(0,4));
+  const shared=await page.evaluate(()=>[...new Set(S.p.flatMap((p,i)=>{const seat=hmHouseSeat(i);if(!seat)return [];const level=hmHouseLook(seat,campaignCastleArt(p,i)),k=level+(hmHouseCold(i)?'s':''),stem='castle-campaign-seats-far-'+level+(k[1]&&seat.at[k]?'-snow':'');return [stem+'.webp',stem+'-mask.webp']}))].sort());
+  expect(JSON.stringify([...new Set(asked)].sort())===JSON.stringify(shared),'native overview atlas variants differ: '+JSON.stringify({asked:[...new Set(asked)].sort(),shared}));
   const names=await page.evaluate(()=>S.p.map((p,i)=>hmHouseSeat(i)?i:-1).filter(i=>i>=0));let r=await page.evaluate(async all=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},old=draw;q(all.length===Object.keys(hmHouseCastles.seats).length,'a castle in the list is not on the map');
    const until=async f=>{for(let k=0;k<240;k++){const v=f();if(v)return v;await hm.wait(25)}return null},proof=globalThis.hmCaptureCampusProof={},cv=document.createElement('canvas');cv.width=cv.height=700;const g=cv.getContext('2d',{willReadFrequently:true});draw=()=>{};
    try{for(const i of all){const p=S.p[i],keep=JSON.stringify([p.b,p.owner]),turn=S.turn,looks=new Set();
@@ -6941,8 +6953,9 @@ check('house castles: on the map',async()=>{
      const saved=JSON.parse(keep);p.b=saved[0];p.owner=saved[1];S.turn=turn}}finally{draw=old;delete globalThis.hmCaptureCampusProof}
    q((stillPics.bytes||0)<=HM_MEMORY.stills+5e6,'too many castle pictures kept');return bad},names);
   expect(!r.length,r.length+': '+r.slice(0,10).join(' | '));
+  expect(asked.some(f=>f.startsWith('castle-campaign-seat-')&&!f.includes('-far-')&&!f.includes('-half')&&!f.includes('-mask'))&&asked.some(f=>f.startsWith('castle-campaign-seat-')&&f.includes('-half')),'middle and close views did not request individual castle artwork');
   await page.evaluate(async()=>{const i=playerCapital(),p=S.p[i];p.b[0]=4;for(let k=3;k<7;k++)p.b[k]=3;closePanel();sel=i;setZoom(8);const q=drySettlementSite(i);scrollMapTo(q.x,q.y-8);await hmPaperSettle(60000)});await saveShot(page,'house-castle.png',problems);expect(!problems.length,problems.join(' | '));
-  return names.length+' castles at six levels, summer and winter, each owner\'s color, three zooms; taps, names, streets and lords fit them';
+  return 'exact bundled/native overview; '+shared.length/2+' shared level/season sheets plus masks, no individual overview requests; '+names.length+' castles at six levels, summer and winter, each owner\'s color, three zooms; taps, names, streets and lords fit them';
  }finally{await ctx.close()}
 });
 // The mountain castles grow out of their cliffs (Mark, Dec 27; MOUNTAIN_CASTLES.md). Their four halls stand on flat ground beside the gate.
