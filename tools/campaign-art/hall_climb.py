@@ -470,10 +470,10 @@ class crowfield:
     # plain stepping stones and stalls on the grass until the board is laid
     def road_barracks(n):
         if n>2:return 'old'
-        with Z.own():street([(0,-6),(0,-17),(1.5,-26),(7,-33),(11.5,-40),(13,-46)],3.8,seed=3)
+        with Z.own():street([(0,-6),(0,-17),(1.5,-26),(7,-33),(12,-41),(15.5,-50)],3.8,seed=3)
     def road_armory(n):
         if n>2:return 'old'
-        with Z.own():street([(4,-3.4),(11,-4.8),(18,-4.0),(25,-4.6)],3.8,seed=4)
+        with Z.own():street([(4,-3.4),(11,-4.8),(18,-4.0),(28.4,-5.4)],3.8,seed=4)
     def market(n):
         if n>2:return 'old'
         was=Z.crowfield.squares;Z.crowfield.squares=lambda *a,**k:None
