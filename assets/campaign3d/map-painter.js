@@ -18,8 +18,8 @@ function hmPaperOn(){return hmPaperPossible&&!hmPaperDead}
 function hmPaperPainting(){return hmPaperOn()&&!!(hmPaperJob||hmPaperBusy||hmPaperWant)}
 // The worker runs the very script this page runs, so both always paint alike.
 // Called by the first line of the game's script, so that the worker reads it while the page does.
-let hmPaperGame=null,hmPaperRenewed=0;
-function hmPaperStart(){if(!hmPaperOn()||hmPaperWorker)return;try{hmPaperGame=hmPaperGame||document.currentScript;let all=[...document.querySelectorAll('script')],game=hmPaperGame?.textContent||'',cut=game.indexOf('\ninstallHousePickers();');if(cut<0)throw Error('no start-up line');
+let hmPaperGame=null,hmPaperRenewed=0,hmPaperSuspended=false;
+function hmPaperStart(){if(!hmPaperOn()||hmPaperWorker||hmPaperSuspended)return;try{hmPaperGame=hmPaperGame||document.currentScript;let all=[...document.querySelectorAll('script')],game=hmPaperGame?.textContent||'',cut=game.indexOf('\ninstallHousePickers();');if(cut<0)throw Error('no start-up line');
  let v=new URL(hmPaperPage).search;hmPaperWorker=new Worker(new URL('map-painter-worker.js'+v,hmPaperPage));
  let worker=hmPaperWorker;worker.onerror=e=>{e.preventDefault?.();if(hmPaperWorker===worker)hmPaperStop(e.message||'worker error')};worker.onmessage=e=>{if(hmPaperWorker===worker)hmPaperArrived(e.data);else hmPaperShut(e.data?.picture)};
  hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!s.dataset?.hmLazyArt&&!/startup-land-cache|startup-overviews|startup-scene-overviews|flat-sprite-cache|map-painter|renderer|campaign-ui|battle-screen|battle-leaders|lord-powers|second-weapons|assets\/scenes\//.test(s.src)).map(s=>s.src),game:game.slice(0,cut)});
@@ -95,14 +95,14 @@ let hmPaperHold=false;
 // While two fingers move, the painter rests too: a phone draws its pictures and the screen with the same chip.
 let hmPaperRested=false;
 function hmPaperFingers(on){if(hmPaperRested===on||!hmPaperWorker||!hmPaperOn())return;hmPaperRested=on;hmPaperWorker.postMessage({pause:on})}
-function hmPaperSend(){if(!hmPaperWorker||hmPaperHold||hmPaperStarterHold||hmPaperBusy||!hmPaperWant)return;hmPaperBusy=hmPaperWant;hmPaperWant=null;hmPaperBusy.id=++hmPaperSerial;hmPaperBusy.t=performance.now();hmPaperWorker.postMessage({paint:hmPaperBusy})}
+function hmPaperSend(){if(!hmPaperWorker||hmPaperSuspended||hmPaperHold||hmPaperStarterHold||hmPaperBusy||!hmPaperWant)return;hmPaperBusy=hmPaperWant;hmPaperWant=null;hmPaperBusy.id=++hmPaperSerial;hmPaperBusy.t=performance.now();hmPaperWorker.postMessage({paint:hmPaperBusy})}
 function hmPaperArrived(m){if(hmPaperDead){m.picture?.close?.();return}if(m.failed){hmPaperStop(m.failed);return}
  if(m.kept){try{localStorage.setItem('hm-map-paper',m.kept)}catch(e){}return}
  if(m.sceneKept||m.sceneFailed){let id=m.sceneKept||m.sceneFailed;if(hmPaperSceneSavePending===id){hmPaperSceneSavePending='';if(m.sceneKept)hmPaperStats.sceneSaved=id}return}
  if(m.ready){hmPaperReady=true;hmPaperStats.boot=Math.round(performance.now());hmPaperSend();
   // With the kept map on the screen the painter has nothing to do yet: it readies a close view of the capital, so that the first
   // zoom does not wait for what every one of them needs. A real wish puts an end to it.
-  if(!hmPaperBusy&&!hmPaperHold&&hmPaperStats.scene==='kept')hmPaperWorker.postMessage({prepare:{kind:'view',zoom:3,q:hmPaperNearHome(3),modes:[mapDetailMode,atmosphereMode],screen:{w:mapwrap.clientWidth,h:mapwrap.clientHeight,dpr:window.devicePixelRatio||1},state:hmPaperState()}});return}
+  if(!S.tactical&&!hmPaperSuspended&&!hmPaperBusy&&!hmPaperHold&&hmPaperStats.scene==='kept')hmPaperWorker.postMessage({prepare:{kind:'view',zoom:3,q:hmPaperNearHome(3),modes:[mapDetailMode,atmosphereMode],screen:{w:mapwrap.clientWidth,h:mapwrap.clientHeight,dpr:window.devicePixelRatio||1},state:hmPaperState()}});return}
  let job=hmPaperBusy;if(!job||m.id!==job.id){hmPaperShut(m.picture);return}
  if(m.dropped){hmPaperBusy=null;hmPaperSend();return}
  // An exact baked overview already on screen must not be replaced by an incomplete worker shot.
@@ -126,6 +126,24 @@ if(hmPaperPossible)setInterval(()=>{if(!hmPaperView||typeof S==='undefined'||!S|
 function hmPaperThin(){let first=hmPaperWholeSpec(1).geo;for(let [geo,v] of hmPaperWhole)if(geo!==first&&hmPaperWhole.has(first)){v.bmp.close?.();hmPaperWhole.delete(geo)}}
 // A battle needs the memory more than a hidden map does.
 if(hmPaperPossible)setInterval(()=>{if(!hmPaperOn()||typeof S==='undefined'||!S?.tactical||!hmPaperScene&&!hmPaperView)return;hmPaperForget();hmPaperCancelStarterOver(hmPaperJob);for(let q of [hmPaperScene,hmPaperJob])if(q){hmEmpty(q.under);hmEmpty(q.over)}hmPaperScene=hmPaperJob=hmPaperRegion=null;hmPaperShut(hmPaperView?.bmp);hmPaperView=null;hideCloseView();if(closeViewCanvas)closeViewCanvas.width=closeViewCanvas.height=1;hmStampsRest();hmPaperThin();if(!hmPaperBusy)hmPaperWorker?.postMessage({rest:true})},3000);
+// The battle dialog covers the whole campaign. A whole-map job already in the
+// worker is synchronous and cannot hear a pause until the expensive paint ends.
+// Release that worker immediately, not three seconds later: otherwise it steals
+// CPU and memory from the battle. The last completed layers and opening terrain
+// stay available; the next actual map draw boots a worker for missing work only.
+function hmPaperBattleSuspend(){if(!hmPaperOn()||hmPaperSuspended)return;hmPaperSuspended=true;hmPaperStats.battleSuspends=(hmPaperStats.battleSuspends||0)+1;
+ clearTimeout(hmPaperStarterPrep);clearTimeout(hmPaperStarterOverWarmTimer);clearTimeout(hmPaperKeepLater);hmPaperSceneSavePending='';
+ hmPaperStarterEarly?.controller.abort();hmPaperStarterEarly=null;hmPaperStarterOverEarly?.controller.abort();hmPaperStarterOverEarly=null;
+ if(hmPaperStarterLoad){hmPaperStarterLoad.cancelled=true;hmPaperStarterAttempt.delete(hmPaperStarterLoad.key);hmPaperStarterLoad.download?.controller.abort()}hmPaperStarterHold=false;
+ hmPaperForget();hmPaperCancelStarterOver(hmPaperJob);if(hmPaperJob){hmEmpty(hmPaperJob.under);hmEmpty(hmPaperJob.over);hmPaperDropParts(hmPaperJob);hmPaperJob=null}if(hmPaperSlice){cancelAnimationFrame(hmPaperSlice);hmPaperSlice=0}
+ // A progressive whole may already have delivered a preview under the same
+ // key. Keep it as a stand-in, but never let that cancelled preview count as
+ // finished (or the next map visit would not request the detailed picture).
+ let job=hmPaperBusy;if(job?.kind==='whole'){let v=hmPaperWhole.get(job.spec.geo);if(v?.key===job.key&&hmPaperStarterKey!==job.key)v.key='partial:'+v.key}
+ else if(job?.kind==='view'&&hmPaperView?.q.id===job.q?.id){hmPaperShut(hmPaperView.bmp);hmPaperView=null}
+ let worker=hmPaperWorker;hmPaperWorker=null;hmPaperBusy=hmPaperWant=null;hmPaperReady=hmPaperRested=false;try{worker?.terminate()}catch(e){}
+}
+if(hmPaperPossible&&typeof MutationObserver==='function'){let d=document.getElementById('tactical');if(d)new MutationObserver(()=>{if(d.open)hmPaperBattleSuspend();else if(hmPaperSuspended){hmPaperSuspended=false;if(!S.tactical){queueMapDraw();if(hmPaperScene?.q.zoom===1)hmPaperSaveScene()}}}).observe(d,{attributes:true,attributeFilter:['open']})}
 // The picture for zoom one is always kept, and the last one used beside it.
 function hmPaperKeep(geo,key,bmp){hmPaperWhole.get(geo)?.bmp.close?.();hmPaperWhole.delete(geo);hmPaperWhole.set(geo,{key,bmp,geo});let first=hmPaperWholeSpec(1).geo;for(let k of hmPaperWhole.keys()){if(hmPaperWhole.size<=HM_PAPER.most-1)break;if(k!==first&&k!==geo){hmPaperWhole.get(k).bmp.close?.();hmPaperWhole.delete(k)}}}
 // The best picture of the whole land there is: the right one, else the finest one that is not out of date.
@@ -221,7 +239,7 @@ if(hmPaperPossible)(function next(){setTimeout(()=>{let more=false;try{more=hmPa
 // Everything at once, for checks and pictures: the whole scene and the newest land.
 async function hmPaperSettle(ms=20000){let until=performance.now()+ms;draw();while(hmPaperOn()&&performance.now()<until){if(hmPaperJob){cancelAnimationFrame(hmPaperSlice);hmPaperWork(0,true);draw()}if(!pinchRedrawTimer&&!gesture?.preview&&!hmPaperNext&&!hmPaperRegion?.tight&&hmPaperRegion?.zoom===mapZoom&&hmPaperScene?.id===hmPaperRegion?.id&&hmPaperReady&&!hmPaperBusy&&!hmPaperWant&&!hmPaperJob&&hmPaperScene?.art===hmPaperArtCount()&&![...stillSheets.values()].some(v=>v.opening))return true;await new Promise(z=>setTimeout(z,40));draw()}return !hmPaperOn()}
 function hmPaperShow(g,scene,sheet,q){let a=scene.q;if(a===q){g.setTransform(1,0,0,1,0,0);g.drawImage(sheet,0,0);hmPaperFace(g,q)}else g.drawImage(sheet,a.left/a.sx,a.top/a.sy,a.width/a.sx,a.height/a.sy)}
-function hmPaperDraw(){let m=hmPaperMetrics();if(!m)return true;let layer=closeViewLayer();if(!layer||!closeViewContext)return false;let start=performance.now(),q=hmPaperRegion;hmPaperStats.draws++;if(gesture?.moved)hmPaperPanDrawn=true;
+function hmPaperDraw(){if(hmPaperSuspended||S.tactical)return true;if(!hmPaperWorker)hmPaperStart();let m=hmPaperMetrics();if(!m)return true;let layer=closeViewLayer();if(!layer||!closeViewContext)return false;let start=performance.now(),q=hmPaperRegion;hmPaperStats.draws++;if(gesture?.moved)hmPaperPanDrawn=true;
  let land=hmPaperLandKey(),key=hmPaperSceneKey(),next=hmPaperNext;if(next&&(next.key!==key||next.q.zoom!==mapZoom)){hmPaperForget();next=null}
  if(!hmPaperCovers(q,m)){
   // The finger was faster than the brush: the picture ahead comes on as far as it is.
@@ -297,7 +315,7 @@ function hmPaperMaybeStarter(key,spec){if(hmPaperHold||hmPaperStarterLoad||!spec
  let job={key,geo:spec.geo,entry,signature,download:early};hmPaperStarterLoad=job;hmPaperStarterHold=true;hmPaperStats.bundleStatus='loading';
  // The normal worker starts after this short head start even if an image has not arrived.
  let timer=setTimeout(hmPaperStarterRelease,1000);hmPaperTryStarter(job).finally(()=>{clearTimeout(timer);if(hmPaperStarterLoad===job)hmPaperStarterLoad=null;job.download?.controller.abort();hmPaperStarterRelease()});return true}
-async function hmPaperTryStarter(job){let {key,geo,entry,signature}=job,bmp=null;let current=()=>!hmPaperDead&&!S.tactical&&mapZoom===1&&hmPaperLandKey()===key&&hmPaperStarterSignature(key)===signature;
+async function hmPaperTryStarter(job){let {key,geo,entry,signature}=job,bmp=null;let current=()=>!job.cancelled&&!hmPaperSuspended&&!hmPaperDead&&!S.tactical&&mapZoom===1&&hmPaperLandKey()===key&&hmPaperStarterSignature(key)===signature;
  try{if(await hmPaperDigest(new TextEncoder().encode(signature))!==entry.key||!current()){hmPaperStats.bundleStatus='state mismatch';return false}
   job.download=job.download||hmPaperStarterFetch(entry);let blob=await job.download.promise;if(!blob){hmPaperStats.bundleStatus='unavailable';return false}
   if(!current()){hmPaperStats.bundleStatus='map changed';return false}

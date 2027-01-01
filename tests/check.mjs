@@ -10252,6 +10252,22 @@ check('speed: exact opening settlement sheet',async()=>{
  return '8 exact phone layouts, seven native playable houses, one lossless sheet per start, unchanged state and live hit targets, bounded missing/slow/corrupt fallback';
 });
 
+// Enter a real battle before a native whole-land worker can finish, even when
+// no completed close scene exists. The hidden painter must release its worker
+// while battle is visible, then re-open the real map at the same zoom and state.
+check('speed: campaign painter rests immediately for battles',async()=>{
+  // Hold a genuine progressive preview in flight long enough for a real
+  // battle click even on fast CI machines. The worker is deliberately busy.
+  painterFirst=`{const send=globalThis.postMessage.bind(globalThis);globalThis.postMessage=(m,t)=>{send(m,t);if(m?.more){const until=performance.now()+2200;while(performance.now()<until){}}}}`;
+  let game;try{game=await openGame(undefined,{classic:false,mobile:{width:393,height:852},sharp:2,before:p=>p.addInitScript(()=>{globalThis.hmNoStartupOverview=true;globalThis.hmNoStartupScene=true})});let {page,problems}=game;
+    await page.evaluate(()=>{closePanel();document.querySelectorAll('dialog[open]').forEach(d=>d.close());setZoom(1);draw()});
+    await page.waitForFunction(()=>hmPaperWorker&&hmPaperReady&&hmPaperBusy?.kind==='whole'&&hmPaperWhole.get(hmPaperBusy.spec.geo)?.key===hmPaperBusy.key,null,{timeout:60000});
+    const r=await page.evaluate(async()=>{let before=hmPaperWorker,preview=hmPaperWhole.get(hmPaperBusy.spec.geo),A=S.armies.find(a=>a.owner===0&&a.commander==='Mark'),target=neighbors(A.loc).find(i=>S.p[i].owner===NEUTRAL);A.mp=5;sel=A.loc;selectedArmy=A.id;startTactical(target);await hm.wait(200);let t=S.tactical,w=rtPreview(t);w.paused=true;renderTactical();await hm.wait(250);let drawing=rtDrawFrame(t,1),snap=JSON.stringify(w);await hm.wait(300);let resting=hmPaperSuspended&&!hmPaperWorker&&!hmPaperBusy&&!hmPaperWant&&document.getElementById('tactical').open,partial=preview.key.startsWith('partial:');let noBattleMutation=JSON.stringify(w)===snap;S.tactical=null;closeDialog('tactical');await hm.wait(100);draw();let restarted=hmPaperWorker&&hmPaperWorker!==before&&!hmPaperSuspended;let done=await hmPaperSettle(60000);return {resting,partial,restarted:!!restarted,drawing,noBattleMutation,done,land:hmPaperBest(hmPaperWholeSpec(1),hmPaperLandKey())?.key===hmPaperLandKey(),scene:hmPaperScene?.whole&&hmPaperScene?.key===hmPaperSceneKey(),hits:armyHits.length+heroHits.length,zoom:mapZoom,stats:hmPaperStats.battleSuspends}});
+    expect(r.resting&&r.partial&&r.restarted&&r.drawing>0&&r.noBattleMutation&&r.done&&r.land&&r.scene&&r.hits>0&&r.zoom===1&&r.stats>0,'campaign/battle handoff '+JSON.stringify(r));
+    expect(!problems.length,problems.join(' | '));return 'hidden native worker released before battle animation; newly opened map has complete land, scene and live hits';
+  }finally{painterFirst='';await game?.ctx.close()}
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();
