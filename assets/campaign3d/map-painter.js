@@ -44,7 +44,9 @@ function hmPaperArtCount(){return stillArtArrival}
 function hmPaperSceneKey(){return [hmPaperLandKey(),atmosphereMode,march?1:0,mapLifeOn()?1:0,S.p.map(p=>(p.outlaw||'')+Math.round((p.pop||0)/60)).join(),JSON.stringify([S.towers,S.fleets]),(S.sieges||[]).map(z=>z.target).join()].join('#')}
 // Which picture of the whole land this zoom shows, as mapGeoKey tells the older way.
 function hmPaperWholeSpec(z){let live=hmCloseLand(z),tier=live?0:z>=3?1:0;return {scale:hmWorldRasterScale(z),tier,live,geo:hmWorldRasterScale(z).toFixed(3)+':'+tier+':'+(live?1:0)}}
-function hmPaperMetrics(){let r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect();if(!r.width||!r.height||!w.width||!w.height)return null;let left=Math.max(r.left,w.left),top=Math.max(r.top,w.top),right=Math.min(r.right,w.right),bottom=Math.min(r.bottom,w.bottom);if(right<=left||bottom<=top)return null;
+// A page measures in 64ths of a point. While the map is pushed along, its size comes back a hair off: it is put right, or no picture would fit any more.
+function hmPaperRect(){let r=c.getBoundingClientRect(),n=v=>Math.round(v*64)/64,width=n(r.width),height=n(r.height);return {left:r.left,top:r.top,right:r.left+width,bottom:r.top+height,width,height}}
+function hmPaperMetrics(){let r=hmPaperRect(),w=mapwrap.getBoundingClientRect();if(!r.width||!r.height||!w.width||!w.height)return null;let left=Math.max(r.left,w.left),top=Math.max(r.top,w.top),right=Math.min(r.right,w.right),bottom=Math.min(r.bottom,w.bottom);if(right<=left||bottom<=top)return null;
  // A 3x phone spends almost the same sheet pixels drawing a small overhang as a 2x sheet
  // with room for a normal finger drag. Keep the larger finished picture while the finger moves.
  let phonePan=(window.devicePixelRatio||1)>=3&&w.width<=600&&matchMedia('(pointer:coarse)').matches;
@@ -68,7 +70,7 @@ function hmPaperGrow(){hmPaperGrowAt=0;let q=hmPaperRegion,sc=hmPaperScene;if(!q
  let n=hmPaperRoom(m);if(!hmPaperParts(q,n)){q.tight=false;return}hmPaperNext={q:n,key,job:null,land:live?null:true};hmPaperBuild(n,key,hmPaperArtCount());if(live)hmPaperAsk(n,land)}
 function hmPaperGrowSoon(){if(!hmPaperGrowAt)hmPaperGrowAt=setTimeout(hmPaperGrow,320)}
 // Sets the picture over the part of the map it shows, also while two fingers change the zoom.
-function hmPaperPlace(){let q=hmPaperShown||hmPaperRegion,layer=closeViewCanvas;if(!q||!layer||!closeViewActive)return;let r=c.getBoundingClientRect(),w=mapwrap.getBoundingClientRect(),k=r.width/q.w,ox=mapwrap.scrollLeft+r.left-w.left-mapPanX,oy=mapwrap.scrollTop+r.top-w.top-mapPanY;layer.style.left=ox+q.left*k+'px';layer.style.top=oy+q.top*k+'px';layer.style.width=q.width*k+'px';layer.style.height=q.height*k+'px'}
+function hmPaperPlace(){let q=hmPaperShown||hmPaperRegion,layer=closeViewCanvas;if(!q||!layer||!closeViewActive)return;let r=hmPaperRect(),w=mapwrap.getBoundingClientRect(),k=r.width/q.w,ox=mapwrap.scrollLeft+r.left-w.left-mapPanX,oy=mapwrap.scrollTop+r.top-w.top-mapPanY;layer.style.left=ox+q.left*k+'px';layer.style.top=oy+q.top*k+'px';layer.style.width=q.width*k+'px';layer.style.height=q.height*k+'px'}
 function hmPaperSheet(old,w,h){let cv=old||document.createElement('canvas');if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}else{let g=cv.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,w,h)}return cv}
 // Ask for the land this view needs. One picture is painted at a time and only the newest wish waits.
 function hmPaperAsk(q,key){let spec=hmPaperWholeSpec(q.zoom),job=null;
