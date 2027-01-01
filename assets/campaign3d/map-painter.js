@@ -24,6 +24,7 @@ function hmPaperStart(){if(!hmPaperOn()||hmPaperWorker)return;try{hmPaperGame=hm
  hmPaperWorker.onerror=e=>{e.preventDefault?.();hmPaperStop(e.message||'worker error')};hmPaperWorker.onmessage=e=>hmPaperArrived(e.data);
  hmPaperWorker.postMessage({boot:true,base:location.href,scripts:all.filter(s=>s.src&&!/startup-land-cache|flat-sprite-cache|map-painter|renderer|campaign-ui|battle-screen|battle-leaders|lord-powers|second-weapons|assets\/scenes\//.test(s.src)).map(s=>s.src),game:game.slice(0,cut)});
  let mark=game.length;for(let i=0;i<game.length;i+=61)mark=(mark*31+game.charCodeAt(i))|0;hmPaperStats.mark=mark}catch(e){hmPaperStop(String(e))}}
+function hmPaperNearHome(z){let w=baseMapWidth()*z*hmCameraBoost(z),h=w*MAPH/MAPW,k=w/MAPW,at=geom.centers[playerCapital()],size=360,left=Math.round(at.x*k-size/2),top=Math.round(at.y*k-size/2);return {id:-1,zoom:z,w,h,dpr:2,left,top,right:left+size,bottom:top+size,width:size,height:size,sx:k,sy:k,cw:size*2,ch:size*2,bounds:{x0:left/k-28,y0:top/k-28,x1:(left+size)/k+28,y1:(top+size)/k+28}}}
 // The worker lost pictures it keeps (a phone short of memory): a new one takes over and is asked again. What is on the screen stays until then.
 function hmPaperRenew(){if(hmPaperDead)return;if(++hmPaperRenewed>5){hmPaperStop('pictures lost too often');return}let job=hmPaperBusy;try{hmPaperWorker?.terminate()}catch(e){}hmPaperWorker=hmPaperBusy=null;hmPaperReady=false;if(!hmPaperWant)hmPaperWant=job;hmPaperStart();hmPaperSend()}
 // Back from another app: anything the phone emptied meanwhile is painted again.
@@ -82,7 +83,10 @@ function hmPaperFingers(on){if(hmPaperRested===on||!hmPaperWorker||!hmPaperOn())
 function hmPaperSend(){if(!hmPaperWorker||hmPaperHold||hmPaperBusy||!hmPaperWant)return;hmPaperBusy=hmPaperWant;hmPaperWant=null;hmPaperBusy.id=++hmPaperSerial;hmPaperBusy.t=performance.now();hmPaperWorker.postMessage({paint:hmPaperBusy})}
 function hmPaperArrived(m){if(hmPaperDead){m.picture?.close?.();return}if(m.failed){hmPaperStop(m.failed);return}
  if(m.kept){try{localStorage.setItem('hm-map-paper',m.kept)}catch(e){}return}
- if(m.ready){hmPaperReady=true;hmPaperStats.boot=Math.round(performance.now());hmPaperSend();return}
+ if(m.ready){hmPaperReady=true;hmPaperStats.boot=Math.round(performance.now());hmPaperSend();
+  // With the kept map on the screen the painter has nothing to do yet: it readies a close view of the capital, so that the first
+  // zoom does not wait for what every one of them needs. A real wish puts an end to it.
+  if(!hmPaperBusy&&!hmPaperHold&&hmPaperStats.scene==='kept')hmPaperWorker.postMessage({prepare:{kind:'view',zoom:3,q:hmPaperNearHome(3),modes:[mapDetailMode,atmosphereMode],screen:{w:mapwrap.clientWidth,h:mapwrap.clientHeight,dpr:window.devicePixelRatio||1},state:hmPaperState()}});return}
  let job=hmPaperBusy;if(!job||m.id!==job.id){hmPaperShut(m.picture);return}
  if(m.dropped){hmPaperBusy=null;hmPaperSend();return}
  if(!m.lost&&!hmPaperStats.land&&!job.parts&&hmPaperBlank(m.picture)){hmPaperStop('blank picture');return}
@@ -242,7 +246,11 @@ async function hmPaperRecall(){if(!hmPaperKept)return false;let got=null;try{hmP
  if(shown)hmPaperRecallScene(got.scene);if(shown&&!S.tactical)queueMapDraw();return shown}catch(e){return false}finally{hmPaperHold=false;got?.land?.bmp?.close?.();got?.scene?.under.close?.();got?.scene?.over.close?.();hmPaperSend()}}
 function hmPaperRecallScene(kept){let q=hmPaperRegion,key=hmPaperSceneKey();if(!kept?.q||hmPaperScene||S.tactical||mapZoom!==1||kept.under.width!==kept.q.cw)return;let same=q&&kept.id===hmPaperStoreKey(key)+'~'+hmPaperPlaceKey(q);if(!same&&!(kept.q.zoom===1&&hmPaperAlike(kept.id.split('~').slice(3).join('~'),key)))return;
  let sheet=b=>{let cv=hmPaperSheet(null,b.width,b.height);cv.getContext('2d').drawImage(b,0,0);return cv};hmPaperScene={key:same?key:'kept',art:hmPaperArtCount(),id:same?q.id:-1,q:same?q:{...kept.q,id:-1},made:performance.now(),under:sheet(kept.under),over:sheet(kept.over),life:kept.life,whole:same};hmPaperStats.scene=same?'kept':'stand-in';
- if(same){hmPaperStats.sceneSaved=kept.id;let job=hmPaperJob;if(job&&job.id===q.id&&!job.parts){hmEmpty(job.under);hmEmpty(job.over);hmPaperJob=null}}}
+ if(same){hmPaperStats.sceneSaved=kept.id;let job=hmPaperJob;if(job&&job.id===q.id&&!job.parts){hmEmpty(job.under);hmEmpty(job.over);hmPaperJob=null}setTimeout(hmPaperWarm,500)}}
+// A map that was kept opened no picture file and laid out no village. While it lies still that is made up for, a little at a time and on no sheet at all, so that the first pinch finds all of it ready.
+function hmPaperWarm(steps=null,at=0){let q=hmPaperRegion;if(!hmPaperOn()||S.tactical||!q||q.zoom!==1||hmPaperJob||hmPaperNext)return;let again=ms=>setTimeout(hmPaperWarm,ms,steps,at);if(gesture||document.hidden||mapMoving(350)||marchAnimation||heroJourney||hmSheetsOpening()){again(250);return}steps=steps||hmPaperSteps(q);
+ let keep={ctx,mapLife,rasterScale,frameBounds,closeViewActive},start=performance.now();try{rasterScale=q.sx*q.dpr;closeViewActive=true;frameBounds=q.bounds;mapLife=hmPaperNoLife;ctx=hmPaperNoSheet||(hmPaperNoSheet=hmPaperSheet(null,2,2).getContext('2d'));hmPaperFace(ctx,q);while(at<steps.length&&performance.now()-start<9)steps[at++].paint()}finally{({ctx,mapLife,rasterScale,frameBounds,closeViewActive}=keep)}
+ if(at<steps.length)again(12);else{hmPaperCut(q);hmPaperStats.warm=Math.round(performance.now())}}
 // A short note beside it says at once that there is a picture worth waiting for.
 function hmPaperNote(id){let n=id.length;for(let i=0;i<id.length;i++)n=(n*31+id.charCodeAt(i))|0;return String(n)}
 

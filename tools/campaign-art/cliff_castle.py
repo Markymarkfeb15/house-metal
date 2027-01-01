@@ -271,22 +271,44 @@ if D=='C':
     view=(-31,31,-6,84);X=(-34,34,-8,58)
 if D=='D':
     # The beacon of the south at Pearlstrand: one giant lighthouse on a snowy crag, with wards around its foot.
-    # Stage 1: the gate court and a short light with an open fire. 2: the halls, the sea stack and a taller light. 3: the great light with its lantern room, bridges and fires.
+    # Levels 1 and 2: huts and a small church on the ledges, no light. 3: the first courses of the light. 4: half way up, in scaffolding. 5: a tall bare tower without its lantern. 6: the great light with its lantern room, bridges and fires.
     T=[((0,4.6),(13.0,6.0),1.5),((-9.5,15.2),(6.8,4.4),10),((9.8,16.6),(6.6,4.6),14),((0,26),(10.4,7.4),23),((-20.5,20),(3.2,3.0),21)]
     P=[(0,27,38,25,.85),(-20.5,20,29,8,.8),(16,24,25,16,.95),(-10,16,18,14,.8),(10,17,21,14,.8),(22,15,15,10,.9),(0,5,4,18,.6)]
     f=lambda x,y:terraces(crag(x,y,P,4)*smooth(-3.5,6,y+abs(x)*.08),x,y,T,.13)
-    if LEVEL>3:
+    if LEVEL in(4,5):
+        gatehouse(0,-1.8,1.3,.84 if LEVEL==4 else .92)
+        for s in(-1,1):ward([(s*4.1,-1.7),(s*9.0,.4,1.35,.9,''),(s*13.2,5.4,1.5,1.8,'')],1.5,5.2 if LEVEL==4 else 5.6)
+        hall(-7.4,5.4,5,3,1.5,5,2.2);hall(7.6,5.6,4.4,3,1.5,4.6,2.0)
+    elif LEVEL>5:
         gatehouse(0,-1.8,1.3)
         for s in(-1,1):ward([(s*4.1,-1.7),(s*9.0,.4,1.35,1.8),(s*13.2,5.4,1.5,3.4)],1.5,6.2)
         hall(-7.4,5.4,5,3,1.5,5,2.2);hall(7.6,5.6,4.4,3,1.5,4.6,2.0)
     else:
         court(0,1.5,LEVEL)
-        if LEVEL==1:hut(-5.6,5.6,1.5,rot=.08);hut(5.4,6.8,1.5,4.0,2.8,2.4,2.1,-.1)  # the light is a fire on a timber frame
-        if LEVEL==2:hall(-5.6,6.0,6.0,3.4,1.5,4.8,2.4);hut(6.2,6.2,1.5)
+        if LEVEL==1:hut(-5.6,5.6,1.5,rot=.08);hut(5.4,6.8,1.5,4.0,2.8,2.4,2.1,-.1);hut(-9.4,15.4,10,3.8,2.6,2.2,2.0,.1)
+        if LEVEL==2:hall(-5.6,6.0,6.0,3.4,1.5,4.8,2.4);hut(6.2,6.2,1.5);hut(-10.2,15.2,10,3.8,2.6,2.2,2.0,.1)
+        if LEVEL==3:hut(-10.2,15.2,10,3.8,2.6,2.2,2.0,.1)
+    if LEVEL in(2,3,4):  # a small church on the higher ledge
+        hall(9.6,16.6,5.2,3.2,14,18.2,2.6,butt=False,wh=1.7);box('stone',(6.6,16.2,13.6),(2.0,2.0,7.2));gable(6.6,16.2,2.0,2.0,20.8,2.2,math.pi/2,.25)
         if LEVEL==3:hall(-7.2,5.6,5.8,3.4,1.5,5.4,2.5);hall(7.2,5.8,4.6,3,1.5,4.8,2.2)
     if LEVEL>2:stairs([(10.4,8.2,1.6),(12.8,11.0,7.5),(12.0,14.2,14)],1.4)
     L={1:5,2:7.5,3:13,4:21,5:29,6:37}[LEVEL];R={1:2.6,2:3.0,3:3.5,4:4.0,5:4.6,6:5.2}[LEVEL];bx,by,bz=0,26.6,22
-    if LEVEL==1:lookout(bx,by-1.5,23,6.6,3.0,2.1);r=lambda q:R
+    r=lambda q:R*(1-.40*q**.85)
+    if LEVEL<3:pass
+    elif LEVEL<6:
+        # the light goes up: the foot, then half its height in decks, then the bare shaft
+        from site_kit import rstump,scafround,crane,lift,plain
+        R=5.2;h={3:4.2,4:16,5:25}[LEVEL];q=h/37;r=lambda t:R*(1-.40*(t*q)**.85)
+        lathe('stone',bx,by,[(R*1.42,bz-4),(R*1.36,bz+1.4),(R*1.12,bz+2.2)],40);lathe('trim',bx,by,[(R*1.36,bz+1.2),(R*1.42,bz+1.5),(R*1.36,bz+1.9),(R*1.12,bz+2.2)],40,False);lathe('stone',bx,by,[(r(k/20)*1.05,bz+2+(h-2)*k/20) for k in range(21)],40);window(bx,by-R*1.12-.25,bz+1.9,1.7,min(3.6,h-2.6),-math.pi/2,'ember')
+        for k in range(int(h/3.6)):t=(k+.6)/int(h/3.6);a=-math.pi/2+(.62 if k%2 else -.62);window(bx+(r(t)*1.05+.12)*math.cos(a),by+(r(t)*1.05+.12)*math.sin(a),bz+2+(h-2)*t-.8,.62,1.7,a,'glow' if LEVEL==5 else 'black')
+        z=bz+h
+        if LEVEL<5:
+            lift(rstump,bx,by,r(1)*1.05,.5,4,wins=False,z=z-.4)
+            crane(bx-1.0,by+.4,z,7.0,8.4,.15)
+        if LEVEL==4:scafround(bx,by,r(.5)*1.05+1.1,bz+4.6,z+1.6,-3.0,.3)
+        if LEVEL==5:
+            g=r(1)*1.05;lathe('stone',bx,by,[(g,z-1.6),(g*1.28,z-.4),(g*1.4,z),(g*1.4,z+.4)],40);crenels(bx,by,g*1.4,z+.4,18,.8,.34);flag(bx,by,z+.4,3.0,2.6,1.4);banner(bx,by-r(.5)*1.05,bz+14,2.2,5.0,off=.35)
+        plain()
     else:
         # the light: a tapering tower with broad bands in the owner's color
         r=lambda q:R*(1-.40*q**.85);n=26;top=bz+L
@@ -314,11 +336,14 @@ if D=='D':
             lathe('stone',bx,by,[(g*.9,top+h+.4),(g*1.22,top+h+.7),(g*1.22,top+h+1.3)],32);crenels(bx,by,g*1.2,top+h+1.3,16,.5,.26)
             cone(bx,by,g*.92,top+h+1.5,8.5 if STAGE==3 else 6.4);flag(bx,by,top+h+(10.4 if STAGE==3 else 8.2),2.6,2.6,1.4)
             for a in(-2.3,-1.57,-.8):lamp((bx+(g+3)*math.cos(a),by+(g+3)*math.sin(a),top+h*.6),420,(1,.72,.36))
-    banner(bx,by-r(.30)*1.05,bz+2+(L-2)*.34,2.2,5.6,off=.35) if STAGE>1 else None
+    banner(bx,by-r(.30)*1.05,bz+2+(L-2)*.34,2.2,5.6,off=.35) if STAGE>2 else None
     # the ward around the light's foot
     if LEVEL==3:ward([(-6.0,21.2),(0,19.6),(6.0,21.2)],23,24.6)
     elif LEVEL<3:pass
-    elif STAGE==1:ward([(-8.6,22.6,1.3,1.8),(-4.4,19.6),(4.4,19.6),(8.6,22.6,1.3,1.8)],23,25.6)
+    elif LEVEL==4:ward([(-8.6,22.6,1.3,1.0,''),(-4.4,19.6),(4.4,19.6),(8.6,22.6,1.3,1.0,'')],23,25.2);hall(-9.8,15.8,6.0,3.4,10,14.6,2.8,ww=.5,wh=2.0)
+    elif LEVEL==5:
+        ward([(-10.0,25.0,1.45,2.6,''),(-7.4,20.2,1.35,1.4,''),(0,18.6),(7.4,20.2,1.35,1.4,''),(10.0,25.0,1.45,2.6,'')],23,26.2)
+        ward([(-15.6,16.2,1.4,1.6,''),(-12.8,11.6,1.3,1.0,''),(-6.8,11.2),(-4.0,14.2,1.35,1.6,'')],10,13.2);hall(-9.8,15.8,6.6,3.8,10,14.8,3.0,ww=.55,wh=2.2);hall(10.2,17.2,6.2,3.8,14,18.6,3.0,ww=.55,wh=2.2);ward([(4.6,15.6,1.35,1.6,''),(7.4,12.6),(13.0,12.9,1.35,1.4,'')],14,17.2)
     else:
         ward([(-10.4,25.4,1.55,5.0+2*(STAGE>2),'cone',True),(-7.4,20.2,1.35,2.8),(0,18.6),(7.4,20.2,1.35,2.8),(10.4,25.4,1.55,5.0+2*(STAGE>2),'cone',True)],23,26.8,ban=1)
         ward([(-15.6,16.2,1.4,3.4),(-12.8,11.6,1.3,2.2),(-6.8,11.2),(-4.0,14.2,1.35,3)],10,13.8,ban=1);hall(-9.8,15.8,6.6,3.8,10,15.4,3.2,ww=.55,wh=2.4)

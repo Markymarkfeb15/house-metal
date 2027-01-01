@@ -31,14 +31,16 @@ onmessage=async({data:m})=>{
  if(m.drop){paperDrop=m.drop;return}
  if('pause' in m){paperPause=m.pause?performance.now():0;return}
  if(m.rest){if(paperAt)paperRestLater=true;else mapPaperRest();return}
+ if(m.prepare){paperReadying=(async()=>{paperAt=-1;try{mapPaperShut(await mapPaperOnce(m.prepare))}catch(e){}finally{paperAt=0;paperReadying=null}})();return}
  if(m.keep){mapPaperKeepArt(m.keep).then(()=>m.keep.note&&postMessage({kept:m.keep.note}),()=>{});return}
+ if(m.paint&&paperReadying){paperDrop=-1;await paperReadying;if(paperDrop===-1)paperDrop=0}
  if(m.paint)try{paperAt=m.paint.id;await mapPaperPaint(m.paint);paperAt=0;if(paperRestLater){paperRestLater=false;mapPaperRest()}}catch(e){paperAt=0;if(e===PAPER_DROP){if(paperRestLater)mapPaperRest();else mapPaperTidy();paperRestLater=false;postMessage({id:m.paint.id,dropped:true});return}postMessage({id:m.paint.id,failed:String(e&&e.stack||e)})}
 };
 // The painting itself, with the game's own functions. The landscape's layers are kept here from one job to the next.
 let paperHouse=null,paperArt=0;
 // A close view is painted in short spells. In between the painter hears that the zoom has moved on, and drops the picture, or that two fingers are on the
 // screen, and waits.
-const PAPER_DROP={};let paperAt=0,paperDrop=0,paperPause=0,paperSpell=0,paperRestLater=false;const paperBell=new MessageChannel();let paperRung=null;paperBell.port1.onmessage=()=>{let f=paperRung;paperRung=null;f?.()};
+const PAPER_DROP={};let paperReadying=null,paperAt=0,paperDrop=0,paperPause=0,paperSpell=0,paperRestLater=false;const paperBell=new MessageChannel();let paperRung=null;paperBell.port1.onmessage=()=>{let f=paperRung;paperRung=null;f?.()};
 async function mapPaperPause(force=false){if(!force&&performance.now()-paperSpell<14)return;await new Promise(z=>{paperRung=z;paperBell.port2.postMessage(0)});while(paperPause&&performance.now()-paperPause<5000&&paperDrop!==paperAt)await new Promise(z=>soon(z,16));if(paperDrop===paperAt)throw PAPER_DROP;paperSpell=performance.now()}
 function mapPaperSet(j){let s=j.state;S=Object.assign({armies:[],heroes:{},sieges:[],fleets:[],wagons:[],log:[]},s);if(paperHouse!==s.playerHouse+':'+s.startLayoutVersion){paperHouse=s.playerHouse+':'+s.startLayoutVersion;configureCampaignHouse(s.playerHouse)}
  [mapDetailMode,atmosphereMode]=j.modes;mapZoom=j.zoom;startupOverview=false;paperDpr=j.screen.dpr;paperView={w:j.screen.w,h:j.screen.h};let w=baseMapWidth()*mapZoom*hmCameraBoost(mapZoom);paperMap={x:0,y:0,w,h:w*MAPH/MAPW}}

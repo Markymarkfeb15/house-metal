@@ -10,7 +10,7 @@ Kept by the landscape thread (Claude). Nothing goes into main without Mark's wor
 - One big idea you can name from far away (a glowing gate, a waterfall, a black wall across a pass). It has to read on an iPhone at 300% zoom.
 - Pale warm stone, tall towers with flared roofs, lit windows, real light from the upper left, no rock of its own.
 - Roofs, banners and shields carry the owner's color. Snow never does.
-- Six looks, one for each castle level. Mark, Dec 29: "I need the lower level castles to look a lot less working their way up to those grand castles." Level 1 is a few thatched homes behind a fence, 2 a low wall and a hall, 3 a small castle, 4 a solid one, 5 nearly there, and only 6 is grand. All eight castles have them (`cliff_castle.py` and `cliff-castles/`, third argument is the level).
+- Six looks, one for each castle level. Mark, Dec 29: "I need the lower level castles to look a lot less working their way up to those grand castles." Level 1 is a few thatched homes behind a fence, 2 a low wall and a hall, 3 a small castle, 4 a solid one, 5 nearly there, and only 6 is grand. A lower level shows no small copy of the big piece ("The climb" in HOUSE_CASTLES.md): Pearlstrand has no light before level 3, and Marshgate's great hall is a building site at 4. All eight castles have them (`cliff_castle.py` and `cliff-castles/`, third argument is the level).
 - Memory: keep to `HM_MEMORY` in `assets/campaign3d/map-memory.js`. An open picture costs width x height x 4 bytes.
 - No modelled trees: every tree on the map is one of ChatGPT's (`reliefTree`), Mark, Dec 28.
 - Nothing copied from a known film, game or real castle.

@@ -448,10 +448,12 @@ def barleydale():
     if L>2:fist(-9.0+18.4,-1.0,z*.0+z,.9);[brazier(s*7.4,-1.6,z,.9) for s in(-1,)]
     L==1 and (hall(-2.6,5.2,10.4,2.4,z-.2,z+2.6,2.2,ww=.42,wh=1.3),sqtower(9.2,5.4,3.4,-.1,z+4.4,3.4,True,2.4,band='bronze'),flag(-9.8,5.6,z,3,2.4,1.3))
 if __name__=='__main__':
-    # six levels in the game: 1 to 3 are the small beginnings (house_small.py, or small(level) in the castle's own file), 4 to 6 the castles above in
-    # their three sizes, 4 and 5 a little smaller on the ground too, so only level 6 is the full castle
+    # six levels in the game: 1 to 5 are in house_rise.py (Crowfield's 1 to 3 in house_small.py; other castles: small(level) in the castle's own file), and
+    # level 6 is the castle above. 4 and 5 are a little smaller on the ground too. Castles that have no level of their own there use the functions above in their three sizes.
     A=sys.argv[1:]+[None]*6;D,OUT=A[:2];G=int(A[2] or 6);L=max(1,G-3);f=os.path.join(os.path.dirname(os.path.abspath(__file__)),'house-castles',D+'.py');q={'__name__':'castle'}
     if D not in globals():exec(compile(open(f).read(),f,'exec'),q)
-    if G<4:import house_small;(q.get('small') or getattr(house_small,D))(G)
+    import house_rise
+    if G<6 and hasattr(house_rise,D):getattr(house_rise,D)(G);H.grow(house_rise.size(D,G))
+    elif G<4:import house_small;(q.get('small') or getattr(house_small,D))(G)
     else:globals()[D]() if D in globals() else q['castle'](L);H.grow({4:.86,5:.94,6:1}[G])
     picture(OUT,float(A[4] or 16),int(A[5] or 32),int(A[3] or 0))

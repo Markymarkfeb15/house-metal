@@ -21,7 +21,9 @@ export const ARMS='assets/battle3d/models/arms';
 export function secondArms(root){let f=path.join(root,ARMS,'arms.json');return fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):{}}
 export function slug(s){return s.toLowerCase().replace(/[^a-z0-9]+/g,'-')}
 export function figures(root){let box={};vm.runInNewContext(fs.readFileSync(path.join(root,'assets/campaign3d/manifest.js'),'utf8'),box);let out=[];
- for(let [key,a] of Object.entries(box.hmCampaign3dManifest.models)){let style=key==='15:Ava'?'own':Object.keys(STYLE).find(s=>STYLE[s].includes(key))||'slash';out.push({id:'lord-'+key.split(':')[0]+'-'+slug(key.split(':')[1]),key,style,file:'assets/campaign3d/'+a.file,height:a.height,scale:a.scaleFactor,...(key==='15:Ava'?{room:6,quality:.76}:{})})}
+ for(let [key,a] of Object.entries(box.hmCampaign3dManifest.models)){let style=key==='15:Ava'?'own':Object.keys(STYLE).find(s=>STYLE[s].includes(key))||'slash';out.push({id:'lord-'+key.split(':')[0]+'-'+slug(key.split(':')[1]),key,style,file:'assets/campaign3d/'+a.file,height:a.height,scale:a.scaleFactor,...(key==='15:Ava'?{room:6,quality:.76,creature:true}:{})})}
+ // Ava's second weapon is the dragon head's fire (creature.js): the same figure, breathing where she used her claws.
+ {let f=out.find(f=>f.key==='15:Ava');if(f){let {key,...body}=f;out.push({...body,id:f.id+'-second',breath:true})}}
  let have=f=>fs.existsSync(path.join(root,f));
  // A lord who took up his second weapon: the same figure with other things in his hands (HOUSE_ART.md, ticket 17).
  for(let [id,a] of Object.entries(secondArms(root))){let f=out.find(f=>f.id===id),file=ARMS+'/'+id+'.glb';if(f&&have(file)){let {key,...body}=f;out.push({...body,id:id+'-second',style:a.style,arms:file,hide:a.hide||[],haft:a.haft,room:a.room})}}
