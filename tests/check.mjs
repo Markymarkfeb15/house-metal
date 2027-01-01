@@ -310,7 +310,8 @@ check('speed: a phone drag reuses its finished map', async () => {
   const swipe=async(x1,y1,x2,y2)=>{
    await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:x1,y:y1}]});
    for(let i=1;i<=22;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x1+(x2-x1)*i/22,y:y1+(y2-y1)*i/22}]});await page.waitForTimeout(15)}
-   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(180);
+   // The finger comes to rest before it is lifted, so the map does not glide on.
+   await page.waitForTimeout(130);await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(180);
   };
   for(const z of [2.5,5,8]){
    const before=await page.evaluate(async z=>{
@@ -354,6 +355,53 @@ check('speed: swiping on paints only the new strip', async () => {
   expect(r.every(v=>v.moved&&v.strips>0&&v.scenes===0),'a swipe across the map painted the whole picture again: '+JSON.stringify(r));
   expect(r.every(v=>v.same&&v.seen>500&&v.off<.003),'the joined picture differs from a full one: '+JSON.stringify(r));
   expect(!problems.length,problems.join('; '));return r.map(v=>v.z+'x: '+v.strips+' strips, '+v.scenes+' full repaints, '+(v.off*100).toFixed(2)+'% of points differ').join(' | ');
+ }finally{await ctx.close()}
+});
+// One finger moves the finished pictures themselves; the map's place is set once, where it comes to rest. Lifted in full swing the map glides on, and a touch stops it.
+check('speed: a flick moves the finished map and glides on', async () => {
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:393,height:852},sharp:3});
+ try {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const r=await page.evaluate(async()=>{const bad=[],q=(ok,m)=>{if(!ok)bad.push(m)},frame=()=>new Promise(z=>requestAnimationFrame(z)),at=()=>{let r=c.getBoundingClientRect(),v=closeViewCanvas.getBoundingClientRect();return {x:r.left,y:r.top,apart:v.left-r.left,down:v.top-r.top}};
+   const touch=(type,x,y)=>{const t=new Touch({identifier:1,target:mapwrap,clientX:x,clientY:y}),on=type==='touchend'?[]:[t];mapwrap.dispatchEvent(new TouchEvent(type,{touches:on,targetTouches:on,changedTouches:[t],bubbles:true,cancelable:true}))};
+   const flick=async(hold,edge)=>{if(!edge)scrollMapTo(MAPW*.48,MAPH*.5);await frame();await frame();const start=at(),place=mapwrap.scrollTop;touch('touchstart',250,560);for(let i=1;i<=9;i++){touch('touchmove',250-6*i,560-16*i);await frame()}const mid=at();if(!edge)q(Math.abs(start.y-mid.y-144)<1.1&&Math.abs(start.x-mid.x-54)<1.1,'the map was not under the finger: '+(start.y-mid.y));q(Math.abs(mid.apart-hmPaperShown.left)<.6&&Math.abs(mid.down-hmPaperShown.top)<.6,'the finished picture left the map behind: '+[mid.apart-hmPaperShown.left,mid.down-hmPaperShown.top]);q(mapwrap.scrollTop===place&&(edge||mapPanY<-100),'the page was laid out again while the finger moved');if(hold)await hm.wait(150);touch('touchend',196,416);return {start,mid}};
+   for(const z of [2.5,8]){closePanel();setZoom(z);scrollMapTo(MAPW*.48,MAPH*.5);draw();if(!await hmPaperSettle(60000))throw Error('the map did not settle');
+    let a=await flick(true);q(!gesture,'a map at rest still moved at '+z);let rest=at();q(Math.abs(rest.y-a.mid.y)<.7&&Math.abs(rest.x-a.mid.x)<.7,'the map jumped when the finger was lifted at '+z);q(!c.style.transform&&!closeViewCanvas.style.transform&&!mapPanX&&!mapPanY,'the map kept its push at '+z);
+    a=await flick(false);q(gesture?.glide,'a flick did not glide at '+z);let last=at(),n=0;while(gesture&&n++<400){await frame();let b=at(),d=Math.hypot(b.x-last.x,b.y-last.y);last=b}q(!gesture&&n>8,'the glide at '+z+' never ended');let end=at();q(a.mid.y-end.y>40,'the glide at '+z+' went nowhere: '+(a.mid.y-end.y));await hm.wait(60);let still=at();q(Math.abs(still.y-end.y)<.7,'the map moved after its glide at '+z);
+    await flick(false);await frame();await frame();q(gesture?.glide,'no glide to stop at '+z);mapwrap.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));q(!gesture,'a touch did not stop the glide at '+z);let stop=at();await hm.wait(80);q(Math.abs(at().y-stop.y)<.7,'the map went on after a touch at '+z);
+    // Against the edge it stops there.
+    mapwrap.scrollTop=mapwrap.scrollHeight;await frame();await flick(false,true);n=0;while(gesture&&n++<400)await frame();q(mapwrap.scrollTop<=mapwrap.scrollHeight-mapwrap.clientHeight+1,'the map left its edge');
+    scrollMapTo(MAPW*.48,MAPH*.5);if(!await hmPaperSettle(60000))throw Error('the map did not settle after the flicks');const m=hmPaperMetrics();q(hmPaperCovers(hmPaperRegion,m),'the picture does not cover the screen after the flicks')}
+   return bad});
+  expect(!r.length,r.join('; '));expect(!problems.length,problems.join('; '));return 'no layout while the finger moves, no jump at the end, a touch stops it';
+ }finally{await ctx.close()}
+});
+// Roads, sea lanes and the dry sites of the towns are brought along ready made. They must be what the game itself works out.
+check('speed: the baked roads are the ones the game works out', async () => {
+ const {ctx,page,problems}=await openGame();
+ try {
+  const r=await page.evaluate(()=>{const bad=[],near=(a,b)=>a.length===b.length&&a.every((p,i)=>Math.abs(p.x-b[i].x)<.002&&Math.abs(p.y-b[i].y)<.002),fix='; run tools/campaign-art/bake-roads.mjs';
+   if(hmRoadsBaked.key!==hmRoadKey()||hmSeaBaked.key!==hmSeaKey()||hmSeaBaked.sitesKey!==hmSitesKey())return ['they were made for another land'+fix];
+   const got=mergedRoadGeometry(),sea=seaWater(),lanes=seaLinks.map(([i,j])=>seaLane(i,j)),spots=hmDeepWater(),sites=S.p.map((p,i)=>drySettlementSite(i)),t=performance.now();
+   mergedRoadCache=null;mergedRoadGeometry.own=true;const own=mergedRoadGeometry();mergedRoadGeometry.own=false;seaWaterCache=null;hmDeepWaterCache=null;seaLaneCache.clear();drySiteCache.clear();sceneWaterCache.clear();hmSeaTried=hmSitesTried=true;
+   if(own.segments.length!==got.segments.length||!own.segments.every((s,i)=>near(s.pts,got.segments[i].pts)&&s.major===got.segments[i].major&&s.pass===got.segments[i].pass&&s.edges.length===got.segments[i].edges.length&&s.edges.every((e,k)=>e.key===got.segments[i].edges[k].key)))bad.push('the roads differ');
+   for(const k of ['routes','tracks'])if(own[k].size!==got[k].size||![...own[k]].every(([id,v])=>got[k].has(id)&&near(v,got[k].get(id))))bad.push('the '+k+' differ');
+   if(!near(lanes.flat(),seaLinks.map(([i,j])=>seaLane(i,j)).flat()))bad.push('the sea lanes differ');const w=seaWater();if(w.room.length!==sea.room.length||w.room.some((v,i)=>v!==sea.room[i]))bad.push('the water differs');if(!near(spots,hmDeepWater()))bad.push('the deep water differs');if(!near(sites,S.p.map((p,i)=>drySettlementSite(i))))bad.push('the towns\u2019 places differ');
+   return bad.map(v=>v+fix)});
+  expect(!r.length,r.join('; '));expect(!problems.length,problems.join('; '));return 'roads, tracks, sea lanes, water and town places alike';
+ }finally{await ctx.close()}
+});
+// What the map opened with is kept: the next visit shows it finished at once, and after a new version or some seasons the old one stands in until it is painted again.
+check('speed: the next visit opens on the finished map', async () => {
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:393,height:760},sharp:3});
+ try {
+  const sums=()=>page.evaluate(()=>[hmPaperScene.under,hmPaperScene.over].flatMap(cv=>{let d=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data,out=[];for(let i=0;i<d.length;i+=4*29)out.push(d[i+3],Math.round(d[i]*d[i+3]/255),Math.round(d[i+2]*d[i+3]/255));return out})),open=async()=>{await page.reload();await page.waitForFunction(()=>{try{return hmPaperStats.draws>0&&!hmPaperHold}catch(e){return false}},null,{timeout:60000})};
+  await page.evaluate(()=>save());await open();await page.waitForFunction(()=>hmPaperStats.sceneSaved&&hmPaperStats.saved&&!hmPaperPainting(),null,{timeout:90000});await page.waitForTimeout(2500);const made=await sums();
+  await open();const back=await page.evaluate(()=>({scene:hmPaperStats.scene,land:hmPaperStats.land,scenes:hmPaperStats.scenes,whole:hmPaperScene?.whole,key:hmPaperScene?.key===hmPaperSceneKey()}));expect(back.scene==='kept'&&!back.land&&!back.scenes&&back.whole&&back.key,'the finished map was not there on the next visit: '+JSON.stringify(back));
+  const kept=await sums();const off=kept.reduce((n,v,i)=>Math.max(n,Math.abs(v-made[i])),0);expect(kept.length===made.length&&made.some(v=>v>200)&&off<=2,'the kept map is not the one that was painted: off by '+off);
+  await page.evaluate(()=>{let i=playerCapital();S.p[i].b[1]++;save()});await open();const later=await page.evaluate(()=>({scene:hmPaperStats.scene,key:hmPaperScene?.key}));expect(later.scene==='stand-in'&&later.key==='kept','the earlier map did not stand in after a change: '+JSON.stringify(later));
+  expect(await hmPaperSettleProxy(page),'the map was not painted again after a change');const done=await page.evaluate(()=>hmPaperScene.key===hmPaperSceneKey()&&hmPaperScene.whole&&hmPaperWhole.get(hmPaperWholeSpec(1).geo).key===hmPaperLandKey());expect(done,'the old map stayed after a change');
+  expect(!problems.length,problems.join('; '));return 'finished at once on a return, an earlier one stands in after a change';
  }finally{await ctx.close()}
 });
 // Pinch on a phone changes the two existing pictures on the compositor; one

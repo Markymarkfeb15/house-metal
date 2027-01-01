@@ -15,6 +15,12 @@ When your claim to the crown is won, the game shows it before the window that ha
 
 House Diamond's page in Meet the houses now shows Chase, Martha, Charlie and Ava in front of Diamondhold, like the other six houses.
 
+### Opening the game and moving the map (vNEXT)
+
+The roads, sea lanes, the water's edge and the dry places of the towns are the same in every campaign, so they come ready made (`assets/campaign3d/baked-roads-data.js`) instead of being worked out on every visit. When the land, a castle's place or the way roads are laid changes, the game works them out itself and `speed: the baked roads are the ones the game works out` asks for a new file: `node tools/campaign-art/bake-roads.mjs`. The picture of the land and the scene the map opens with are kept between visits. Both are fetched while the game's script is still being read, so the next visit opens on the finished map. After a new version, or a little later in the same season, the earlier map stands in until the new one is painted.
+
+One finger now moves the finished pictures themselves, as the pinch does, and the map's place on the page is set once, where it comes to rest. Lifted in full swing the map glides on; a touch stops it, and it does not glide where the phone asks for less motion. The faster the map moves, the sooner the strip ahead of it is begun.
+
 ### Zooming in and out (v0.154.1)
 
 After a pinch the finished picture stays, larger or smaller, until the new one is ready. Before, the whole map was put together at once 0.1 seconds after letting go, which stopped the next pinch. Now the part on the screen is painted first and the room around it afterwards, while the map lies still. While two fingers move, all painting rests, in the painter as well; a picture for a zoom that has passed is dropped. Every picture file a scene needs is opened at once, and the lords get their new size one at a time. The finished map is the same as before: `speed: after a pinch the screen is painted first` in `tests/check.mjs`. How it works is in `assets/campaign3d/map-painter.js` (`hmPaperZoomed`, `hmPaperStays`, `hmPaperGrow`) and `map-painter-worker.js` (`mapPaperPause`).

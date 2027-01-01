@@ -31,7 +31,7 @@ onmessage=async({data:m})=>{
  if(m.drop){paperDrop=m.drop;return}
  if('pause' in m){paperPause=m.pause?performance.now():0;return}
  if(m.rest){if(paperAt)paperRestLater=true;else mapPaperRest();return}
- if(m.keep){mapPaperKeepArt(m.keep).then(()=>postMessage({kept:m.keep.note}),()=>{});return}
+ if(m.keep){mapPaperKeepArt(m.keep).then(()=>m.keep.note&&postMessage({kept:m.keep.note}),()=>{});return}
  if(m.paint)try{paperAt=m.paint.id;await mapPaperPaint(m.paint);paperAt=0;if(paperRestLater){paperRestLater=false;mapPaperRest()}}catch(e){paperAt=0;if(e===PAPER_DROP){if(paperRestLater)mapPaperRest();else mapPaperTidy();paperRestLater=false;postMessage({id:m.paint.id,dropped:true});return}postMessage({id:m.paint.id,failed:String(e&&e.stack||e)})}
 };
 // The painting itself, with the game's own functions. The landscape's layers are kept here from one job to the next.
@@ -79,6 +79,6 @@ async function mapPaperPaint(j){if(!j.early&&j.kind==='view')await mapPaperOpen(
  postMessage({id:j.id,picture},[picture].flat());if(j.kind==='view')mapPaperNeeds(since);mapPaperTidy()}
 // After each picture only a small stock of trees, rocks and stamps stays, and the sheets they were cut from are closed.
 function mapPaperTidy(){hmSheetRest(true);hmTrimLand(HM_MEMORY.trees,HM_MEMORY.rocks)}
-async function mapPaperKeepArt({store,id,picture}){let cv=new OffscreenCanvas(picture.width,picture.height);cv.getContext('2d').drawImage(picture,0,0);picture.close();let blob=await cv.convertToBlob({type:'image/webp',quality:.94});
- let db=await new Promise((ok,no)=>{let q=indexedDB.open(store,1);q.onupgradeneeded=()=>q.result.createObjectStore('art');q.onsuccess=()=>ok(q.result);q.onerror=q.onblocked=()=>no(Error('no store'))});let t=db.transaction('art','readwrite');t.objectStore('art').put({id,blob},'overview');await new Promise((z,no)=>{t.oncomplete=z;t.onerror=t.onabort=()=>no(Error('not kept'))});db.close()}
+async function mapPaperKeepArt({store,id,picture,pics,q:place,life}){let blobs=[];for(let p of pics||[picture]){let cv=new OffscreenCanvas(p.width,p.height);cv.getContext('2d').drawImage(p,0,0);p.close();blobs.push(await cv.convertToBlob({type:'image/webp',quality:pics?1:.94}));cv.width=cv.height=1}
+ let db=await new Promise((ok,no)=>{let q=indexedDB.open(store,1);q.onupgradeneeded=()=>q.result.createObjectStore('art');q.onsuccess=()=>ok(q.result);q.onerror=q.onblocked=()=>no(Error('no store'))});let t=db.transaction('art','readwrite');t.objectStore('art').put(pics?{id,blobs,q:place,life}:{id,blob:blobs[0]},pics?'scene':'overview');await new Promise((z,no)=>{t.oncomplete=z;t.onerror=t.onabort=()=>no(Error('not kept'))});db.close()}
 function mapPaperRest(){paperBase0?.bmp.close();paperBase0=null;mapSheet.width=mapSheet.height=1;hmSheetRest(true);for(let v of RELIEF.kept.values())hmEmpty(v?.canvas||v?.cv);RELIEF.kept.clear();RELIEF.bytes=0;hmReliefWindows.clear();hmTrimLand(0,0);for(let m of [campaignModels,castleModels,treeModels]){for(let v of m.values())hmEmpty(v);m.clear();m.bytes=0}for(let v of stillPics.values())hmEmpty(v.cv);stillPics.clear()}
