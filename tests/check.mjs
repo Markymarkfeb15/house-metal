@@ -10174,6 +10174,71 @@ check('speed: precomputed landscape and trees match native geometry',async()=>{
  }finally{await ctx.close()}
 });
 
+// A horizontal drag or glide already has a fixed scroll surface. The geometry used
+// for strip prediction must be the same as the browser's, without synchronously
+// measuring the transformed layer and viewport on every animation frame.
+check('speed: horizontal pans reuse their camera measurements',async()=>{
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:393,height:852},sharp:3});try{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const r=await page.evaluate(async()=>{const notes=[],bad=[],frame=()=>new Promise(z=>requestAnimationFrame(z)),nativeRect=c.getBoundingClientRect.bind(c),nativeWrap=mapwrap.getBoundingClientRect.bind(mapwrap);let reads=0,wraps=0,clock=0;
+   c.getBoundingClientRect=()=>{reads++;return nativeRect()};mapwrap.getBoundingClientRect=()=>{wraps++;return nativeWrap()};
+   const touch=(type,x,later=16)=>{const t=new Touch({identifier:1,target:mapwrap,clientX:x,clientY:510}),on=type==='touchend'?[]:[t],e=new TouchEvent(type,{touches:on,targetTouches:on,changedTouches:[t],bubbles:true,cancelable:true});clock+=later;Object.defineProperty(e,'timeStamp',{value:clock});mapwrap.dispatchEvent(e)};
+   const same=()=>{let m=hmPaperMetrics(),r=nativeRect(),w=nativeWrap(),sx=Math.round(r.width*64)/64,sy=Math.round(r.height*64)/64;return m&&Math.abs(m.r.left-r.left)<.07&&Math.abs(m.r.top-r.top)<.07&&Math.abs(m.r.width-sx)<.001&&Math.abs(m.r.height-sy)<.001&&Math.abs(m.left-Math.max(0,w.left-r.left))<.07&&Math.abs(m.right-Math.min(sx,w.right-r.left))<.07};
+   try{for(let z of [3.2,8]){closePanel();setZoom(z);scrollMapTo(MAPW*.48,MAPH*.5);draw();if(!await hmPaperSettle(60000))throw Error('map did not settle');let start=nativeRect(),id=hmPaperRegion.id,base=reads,baseW=wraps,maxErr=0;clock=performance.now();touch('touchstart',270);for(let i=1;i<=24;i++){let d=i<=12?i*8:(24-i)*8;touch('touchmove',270-d);await frame();if(!same())bad.push('camera arithmetic differs at '+z+' '+i);maxErr=Math.max(maxErr,Math.abs(start.left-nativeRect().left-d))}touch('touchend',270,150);await frame();let n=reads-base,w=wraps-baseW;notes.push({z,reads:n,wraps:w,maxErr});if(n>12||w>12)bad.push('repeated layout measurements at '+z+' '+n+'/'+w);if(maxErr>.7||Math.abs(nativeRect().left-start.left)>.7||gesture||id!==hmPaperRegion.id)bad.push('sideways reversal shifted or repainted the map at '+z+': '+JSON.stringify({maxErr,rest:nativeRect().left-start.left,gesture:!!gesture,id,now:hmPaperRegion.id,reads:n,wraps:w}))}}finally{c.getBoundingClientRect=nativeRect;mapwrap.getBoundingClientRect=nativeWrap}
+   return {bad,notes}});expect(!r.bad.length,r.bad.join('; '));expect(!problems.length,problems.join('; '));return r.notes.map(n=>n.z+'x: '+n.reads+'/'+n.wraps+' actual rectangle reads in 24 frames; max camera error '+n.maxErr.toFixed(3)+'px').join(' | ');
+ }finally{await ctx.close()}
+});
+
+// A release which explicitly preserves its predecessor's exact visual assets
+// must be able to open a returning player's already-finished map, not merely
+// show it as a stand-in while redoing the native paint. Other versions stay strict.
+check('speed: unchanged release reuses prior exact artwork',async()=>{
+ const {ctx,page,problems}=await openGame({'metal-advisor-v1':JSON.stringify({on:false,skipped:true})},{classic:false,mobile:{width:393,height:852},sharp:3});try{
+  const info=await page.evaluate(()=>({version:hmStartOverviews.version,prior:hmStartOverviews.cacheVersion}));expect(info.prior&&info.prior!==info.version,'speed-only art compatibility was not declared');
+  const url='**/index.html';const html=fs.readFileSync(path.join(root,'index.html'),'utf8').replace('name="house-metal-version" content="'+info.version+'"','name="house-metal-version" content="'+info.prior+'"');const old=r=>r.fulfill({contentType:'text/html',body:html});
+  await page.route(url,old);await page.reload();await page.waitForFunction(()=>typeof S==='object'&&S.p.length,null,{timeout:60000});
+  // Use a changed fresh fixture so this exercises the native painter and the
+  // progressed campaign's cache, never a prebuilt starting image.
+  await page.evaluate(()=>{S.p[playerCapital()].b[1]++;save();draw()});expect(await page.evaluate(()=>hmPaperSettle(90000)),'old release native map did not settle');
+  let before=await page.evaluate(async()=>{let until=performance.now()+35000;while(performance.now()<until){let got=await hmPaperFetch();let id=hmPaperStoreKey(hmPaperSceneKey())+'~'+hmPaperPlaceKey(hmPaperRegion),exact=got.scene?.id===id&&got.land?.id===hmPaperStoreKey(hmPaperLandKey());got.land?.bmp?.close();got.scene?.under?.close();got.scene?.over?.close();if(exact)return {id,key:hmPaperLandKey(),scene:hmPaperScene.key,pixels:[hmPaperScene.under,hmPaperScene.over].map(cv=>{let a=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;return Array.from(a.filter((v,i)=>i%116===3))})};await new Promise(z=>setTimeout(z,250))}throw Error('previous art did not persist')});
+  await page.unroute(url,old);await page.reload();await page.waitForFunction(()=>hmPaperStats.scene==='kept'&&!hmPaperHold,null,{timeout:60000});let after=await page.evaluate(()=>({id:hmPaperStoreKey(hmPaperSceneKey())+'~'+hmPaperPlaceKey(hmPaperRegion),land:hmPaperStats.land,scenes:hmPaperStats.scenes,scene:hmPaperScene.key,pixels:[hmPaperScene.under,hmPaperScene.over].map(cv=>{let a=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;return Array.from(a.filter((v,i)=>i%116===3))}),strict:(()=>{let m=hmStartOverviews,meta=document.querySelector('meta[name="house-metal-version"]'),v=meta.content;meta.content='unrelated-visual-release';try{return hmPaperStoreKey(hmPaperLandKey()).startsWith('unrelated-visual-release~')}finally{meta.content=v}})()}));
+  expect(after.id===before.id&&after.scene===before.scene&&!after.land&&!after.scenes&&after.strict&&JSON.stringify(after.pixels)===JSON.stringify(before.pixels),'compatible release did not recall the exact map');expect(!problems.length,problems.join('; '));return 'actual prior-version native scene+land recalled exactly, no repaints; unrelated release invalidates';
+ }finally{await ctx.close()}
+});
+
+// A native opening over-sheet has only the static visible buildings and flags. The terrain,
+// roads, labels, army/hero hit targets and game state are still built by the current renderer.
+check('speed: exact opening settlement sheet',async()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8'),version=html.match(/<meta name="house-metal-version" content="([^"]+)"/)?.[1],box={};
+ const js=fs.readFileSync(path.join(root,'assets/campaign3d/startup-scene-overviews.js')),digest=createHash('sha256').update(js).digest();expect(html.includes('startup-scene-overviews.js?sha256='+digest.toString('hex')+'" integrity="sha256-'+digest.toString('base64')+'"'),'opening settlement manifest pin differs');vm.runInNewContext(js.toString('utf8'),box);let m=box.hmStartSceneOverviews;
+ const widths=[[375,667],[390,760],[393,660],[402,874],[414,736],[428,926],[430,873],[440,956]],houses=[0,10,11,12,13,14,15],unique=new Map();
+ expect(m.version===version&&[m.rows,m.webkitRows].every(rows=>Object.keys(rows||{}).length===widths.length&&Object.values(rows).every(r=>houses.every(h=>r[h]))),'opening settlement roster/version/phone layouts');
+ for(let rows of [m.rows,m.webkitRows])for(let r of Object.values(rows))for(let v of Object.values(r)){if(unique.has(v.file))continue;let b=fs.readFileSync(path.join(root,'assets/campaign3d/startup-scene-overviews',v.file));expect(v.bytes===b.length&&v.bytes<=64*1024&&createHash('sha256').update(b).digest('hex')===v.sha,'opening settlement file integrity or budget');unique.set(v.file,v.bytes);
+  if(v.format==='rgba-gzip'){let rgba=zlib.gunzipSync(b);expect(rgba.length===v.w*v.h*4&&createHash('sha256').update(rgba).digest('hex')===v.pixelHash,'WebKit native RGBA changed');for(let i=0;i<rgba.length;i+=4)for(let k=0;k<3;k++)rgba[i+k]=Math.round(rgba[i+k]*rgba[i+3]/255);expect(createHash('sha256').update(rgba).digest('hex')===v.premultHash,'WebKit compositing pixels changed')}
+ }
+ expect([...unique.values()].reduce((a,b)=>a+b,0)<1600*1024,'opening settlement files use too much shipped space');
+ const complete=()=>hmPaperScene?.whole&&hmPaperScene?.id===hmPaperRegion?.id&&hmPaperScene?.key===hmPaperSceneKey()&&!hmPaperJob;
+ const baked=async(page,h)=>{await page.waitForFunction(()=>hmPaperScene?.whole&&hmPaperScene?.id===hmPaperRegion?.id&&hmPaperScene?.key===hmPaperSceneKey()&&!hmPaperJob&&hmPaperStats.starterSceneKey===hmPaperSceneKey(),null,{timeout:60000});let a=await page.evaluate(async()=>{let sc=hmPaperScene,c=sc.over,g=c.getContext('2d',{willReadFrequently:true});return {place:hmPaperPlaceKey(sc.q),hash:await hmPaperDigest(g.getImageData(0,0,c.width,c.height).data),life:sc.life.on,skipped:hmPaperStats.starterSceneSkipped,saved:JSON.stringify(S),heroHits:heroHits.length,armyHits:armyHits.length,requestAtlas:performance.getEntriesByType('resource').filter(r=>/\/(castle-|town-|cliff-).*\.webp/.test(r.name)&&r.startTime<=hmPaperStats.starterScene).length}});
+  expect(m.rows[a.place]?.[h]?.pixelHash===a.hash&&!a.life&&a.skipped>=240&&(a.heroHits+a.armyHits)>0,'baked over-sheet not pixel-exact or live hits missing for '+h+' at '+a.place+': '+JSON.stringify({hash:a.hash,life:a.life,skipped:a.skipped,heroHits:a.heroHits,armyHits:a.armyHits}));return a};
+ // All eight common phone widths, with alternate browser heights where possible. Force a native
+ // repaint on one of them and check that its entire over-sheet is indistinguishable.
+ for(let [width,height] of widths){let {ctx,page,problems}=await openGame(undefined,{classic:false,mobile:{width,height},sharp:3});
+  try{let a=await baked(page,0);expect(a.requestAtlas===0,'native source atlas loaded before baked opening sheet on '+width);
+   if(width===393){await page.evaluate(async()=>{hmPaperScene.whole=false;hmPaperScene.key='';draw();await hmPaperSettle(60000)});await page.waitForFunction(complete,null,{timeout:60000});let b=await page.evaluate(async()=>{let c=hmPaperScene.over;return {hash:await hmPaperDigest(c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data),save:JSON.stringify(S)}});expect(b.hash===a.hash&&b.save===a.saved,'native repaint or campaign differs from baked sheet')}
+   expect(!problems.length,problems.join('; '));
+  }finally{await ctx.close()}}
+ // Choose each real playable house, using the in-game campaign chooser rather than replacing
+ // its Javascript source, and verify that the corresponding exact over-sheet is installed.
+ let g=await openGame(undefined,{classic:false,mobile:{width:393,height:852},sharp:3});
+ try{await baked(g.page,0);for(let h of houses.slice(1)){await g.page.evaluate(h=>hm.newCampaign(h),h);await baked(g.page,h)}expect(!g.problems.length,g.problems.join('; '))}finally{await g.ctx.close()}
+ // Slow, missing and corrupted files are optional: no pending asset blocks native settlements.
+ for(let mode of ['slow','missing','corrupt']){let requests=0,nativeStarted=false,release;let done=new Promise(ok=>release=ok);const game=await openGame(undefined,{classic:false,mobile:{width:393,height:852},sharp:3,before:async p=>{await p.route('**/startup-scene-overviews/*.webp',async r=>{requests++;try{if(mode==='missing')return await r.abort();if(mode==='corrupt')return await r.fulfill({contentType:'image/webp',body:'not an image'});await new Promise(ok=>setTimeout(ok,4500));nativeStarted=await p.evaluate(()=>hmPaperJob?.at>8||hmPaperStats.scenes>0).catch(()=>false);await r.continue()}catch(e){}finally{release()}})}});
+  try{await game.page.waitForFunction(complete,null,{timeout:60000});await done;let a=await game.page.evaluate(async()=>{let c=hmPaperScene.over;return {hash:await hmPaperDigest(c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,c.width,c.height).data),place:hmPaperPlaceKey(hmPaperRegion),baked:!!hmPaperStats.starterScene}});expect(requests>0&&!a.baked&&a.hash===m.rows[a.place]?.[0]?.pixelHash,'incorrect native fallback for '+mode);if(mode==='slow')expect(nativeStarted,'slow optional sheet prevented native over paint');expect(!game.problems.length,game.problems.join('; '))}finally{await game.ctx.close()}}
+ // An unsupported screen must not fetch or scale a baked over-sheet.
+ let unsupported=await openGame(undefined,{classic:false,mobile:{width:411,height:852},sharp:3});try{await unsupported.page.waitForFunction(complete,null,{timeout:60000});expect(await unsupported.page.evaluate(()=>!hmPaperStats.starterScene&&!performance.getEntriesByType('resource').some(r=>r.name.includes('/startup-scene-overviews/'))),'unsupported pixel transform used a baked sheet');expect(!unsupported.problems.length,unsupported.problems.join('; '))}finally{await unsupported.ctx.close()}
+ return '8 exact phone layouts, seven native playable houses, one lossless sheet per start, unchanged state and live hit targets, bounded missing/slow/corrupt fallback';
+});
+
 // ---------- run ----------
 let failed = 0;
 const started = Date.now();

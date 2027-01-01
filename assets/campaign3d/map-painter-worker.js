@@ -32,7 +32,7 @@ onmessage=async({data:m})=>{
  if('pause' in m){paperPause=m.pause?performance.now():0;return}
  if(m.rest){if(paperAt)paperRestLater=true;else mapPaperRest();return}
  if(m.prepare){paperReadying=(async()=>{paperAt=-1;try{mapPaperShut(await mapPaperOnce(m.prepare))}catch(e){}finally{paperAt=0;paperReadying=null}})();return}
- if(m.keep){mapPaperKeepArt(m.keep).then(()=>m.keep.note&&postMessage({kept:m.keep.note}),()=>{});return}
+ if(m.keep){mapPaperKeepArt(m.keep).then(()=>{if(m.keep.note)postMessage({kept:m.keep.note});if(m.keep.sceneNote)postMessage({sceneKept:m.keep.sceneNote})},()=>{if(m.keep.sceneNote)postMessage({sceneFailed:m.keep.sceneNote})});return}
  if(m.paint&&paperReadying){paperDrop=-1;await paperReadying;if(paperDrop===-1)paperDrop=0}
  if(m.paint)try{paperAt=m.paint.id;await mapPaperPaint(m.paint);paperAt=0;if(paperRestLater){paperRestLater=false;mapPaperRest()}}catch(e){paperAt=0;if(e===PAPER_DROP){if(paperRestLater)mapPaperRest();else mapPaperTidy();paperRestLater=false;postMessage({id:m.paint.id,dropped:true});return}postMessage({id:m.paint.id,failed:String(e&&e.stack||e)})}
 };
