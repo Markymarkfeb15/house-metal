@@ -136,6 +136,8 @@ function hmLandColor(out,tones,x,y,h,slope,light,shade,hollow,rib,season){
   let col=G+(R*(1.08+bed)-G)*rock;col+=([240,244,247][k]-col)*snow;
   col*=sun;col+=([78,94,128][k]-col)*cool*(.34+.12*shade)*(snow>.5?.75:1);col+=[18,11,-5][k]*Math.max(0,lit-.55)*1.6;
   out[k]=col<0?0:col>255?255:col}}
+// What makes the mountain squares this sheet shows, one each.
+function hmRangeTiles(){let ppu=mapZoom>=10?6:mapZoom>=4.5?4.5:hmCloseLand()?3:Math.max(1,rasterScale),T=HM_LAND.tile,b=frameBounds||{x0:0,y0:0,x1:MAPW,y1:MAPH},season=landscapeSeason()===3?3:0,on=onSheet(),list=[];for(let y=Math.max(0,Math.floor(b.y0/T));y<=Math.min(MAPH,b.y1)/T;y++)for(let x=Math.max(0,Math.floor(b.x0/T));x<=Math.min(MAPW,b.x1)/T;x++)if(on((x+.5)*T,(y+.5)*T,T/2+1,T/2+1,T/2+1))list.push(()=>{hmLandTile(x,y,ppu,season)});return list}
 function drawHmRanges(){let ppu=mapZoom>=10?6:mapZoom>=4.5?4.5:hmCloseLand()?3:Math.max(1,rasterScale),T=HM_LAND.tile,b=frameBounds||{x0:0,y0:0,x1:MAPW,y1:MAPH},season=landscapeSeason()===3?3:0;ctx.save();clipToLand();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
  let on=onSheet();for(let y=Math.max(0,Math.floor(b.y0/T));y<=Math.min(MAPH,b.y1)/T;y++)for(let x=Math.max(0,Math.floor(b.x0/T));x<=Math.min(MAPW,b.x1)/T;x++){if(!on((x+.5)*T,(y+.5)*T,T/2+1,T/2+1,T/2+1))continue;let q=hmLandTile(x,y,ppu,season);if(q)ctx.drawImage(q.cv,q.x,q.y,q.w,q.h)}ctx.restore()}
 
