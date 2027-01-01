@@ -24,7 +24,15 @@ const HM_PLACES={
  // House Stone: an old stone gate with the crystal hanging in it
  Stonehold:{label:[17,8],parts:{armory:[-42,-25,-14,-2],barracks:[-27,-3,46,62],stables:[10,32,35,49],magetower:[-52,-34,56,68],market:[-5,14,66,79]},roads:['barracks','stables'],keep:[]},
  // House Ashborne: a hooded figure holds up the crystal for a lantern
- Ashenhold:{label:[-30,-6],parts:{armory:[22,44,34,49],barracks:[-9,14,68,83],stables:[27,50,-21,-6],magetower:[-31,-16,40,50],market:[-34,-14,64,77]},roads:['armory','magetower'],keep:[]}
+ Ashenhold:{label:[-30,-6],parts:{armory:[22,44,34,49],barracks:[-9,14,68,83],stables:[27,50,-21,-6],magetower:[-31,-16,40,50],market:[-34,-14,64,77]},roads:['armory','magetower'],keep:[]},
+ // House Metal: a giant's smithy, the hammer hangs over the anvil the stables are in
+ Oakford:{label:[20,24],parts:{armory:[-50,-18,31,56],stables:[-18,11,50,69],barracks:[-22,6,92,114],magetower:[-44,-32,-14,-4],market:[-41,-20,74,92]},roads:['armory','stables'],keep:[]},
+ // House Frost: the fleet that froze behind its flagship
+ Breakwater:{label:[30,4],parts:{barracks:[-53,-21,18,40],armory:[-7,25,40,62],stables:[-47,-15,56,82],magetower:[-53,-33,-16,-3],market:[21,40,27,45]},roads:['barracks','armory'],keep:[]},
+ // House Shade: a bronze chain runs out to sea, and something pulls
+ Barleydale:{label:[-34,-12],parts:{armory:[-19,8,35,57],barracks:[-51,-23,20,45],stables:[-57,-29,58,79],magetower:[30,44,26,39],market:[-21,-3,60,77]},roads:['barracks','armory'],front:{chain:'armory'},keep:[]},
+ // House Ashborne: a lighthouse that is dark toward the land
+ Northgale:{label:[22,10],parts:{armory:[-45,-17,18,37],barracks:[-13,11,42,61],stables:[-51,-25,-27,-5],magetower:[17,31,-67,-56],market:[-42,-17,41,54]},roads:['armory','barracks'],keep:[]}
 };
 function hmPlace(i){let n=S?.p?.[i]?.name;return n&&hmExpandedDistrictPlans.plans[i]?HM_PLACES[n]||null:null}
 function hmPlaceSheet(i,part,level){let id='castle-campaign-place-'+S.p[i].name.toLowerCase()+'-'+part+'-'+level,s=globalThis.hmStill?.sheets;return !s?.[id]&&!s?.[id+'_snow']?null:hmHallCold(i)&&s[id+'_snow']||!s[id]?id+'_snow':id}

@@ -71,7 +71,7 @@ What holds, because the game needs it: every building can be tapped, names can b
 | Flintspire | its lord's | snow, steep steps | each building is one more house on the stair, but the last has slid off and stands crooked in the valley |
 | Pearlstrand | its lord's | snowy cliffs near the shore | an open oyster as big as a hall at the foot of the cliff, the crystal is its pearl |
 
-How a place is made: `tools/campaign-art/hall_sites.py` holds the first four castles and `hall_sites2.py` the other eleven, one scene each, in the castle's own units with the castle's middle at 0,0. Every part is a picture drawn at the castle's foot. `assets/campaign3d/house-places.js` says where each part stands, and moves the plots, so roads, trees, names and taps follow.
+How a place is made: `tools/campaign-art/hall_sites.py` holds the first four castles `hall_sites2.py` eleven more and `hall_sites3.py` the next ones (Oakford, Breakwater, Barleydale, Northgale so far; their levels 1 to 5 are in `hall_climb2.py`), one scene each, in the castle's own units with the castle's middle at 0,0. Every part is a picture drawn at the castle's foot. `assets/campaign3d/house-places.js` says where each part stands, and moves the plots, so roads, trees, names and taps follow.
 
 Levels: `LEVEL=1..6 python hall_sites.py thornwall barracks /tmp/x 0 20 20` draws one part (part names: the five buildings, `road_<building>`, and a few extra pieces); `pack_halls.py` cuts it to 16 pixels a unit, and `refresh-civic-art.mjs` lists it for the game. `hall_climb.py` draws levels 1 to 5 of the four real buildings at all fifteen castles; `hall_levels.py` still draws their roads, stalls and extra pieces, and some of level 1 to 3.
 

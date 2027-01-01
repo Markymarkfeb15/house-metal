@@ -2,9 +2,10 @@
 # buildings too"): 1 and 2 are humble and show nothing of the showpiece, at 3 the first of it is laid, at 4 it is half up and plainly unfinished, at 5 it
 # stands but bare, and only level 6, which is drawn in those two files and stays as it is, has it all. No two showpieces go up the same way.
 # What is not named here is drawn in hall_levels.py. Inside plot() x and y run along the building's own walls, 0,0 is the middle of its ground.
-import numpy as np,hall_sites as HS,hall_sites2 as Z,hall_levels as L
+import numpy as np,hall_sites as HS,hall_sites2 as Z,hall_sites3 as Z3,hall_levels as L
 globals().update({k:v for k,v in vars(L).items() if not k.startswith('__')})
-def mod(D):return getattr(Z,D,None) or getattr(HS,D)
+def mod(D):return getattr(Z3,D,None) or getattr(Z,D,None) or getattr(HS,D)
+def mid(D,R):return Z3.SPOT.get(D,{}).get(R) or L.mid(D,R)  # where the building's own 0,0 is
 class plot(at):
     def __init__(s,D,R,k=1,rot=T,dx=0,dy=0):x,y=mid(D,R);c,i=math.cos(rot),math.sin(rot);super().__init__(x+dx*c-dy*i,y+dx*i+dy*c,rot,k)
 # ---- the finished building with pieces of it left out ----
@@ -55,9 +56,9 @@ def great(D,R,lv=6,k=1.0,keep=FAR,own={},drop=(),turn={},minus=(),bare=(),cut=()
     # keep: what is left standing, as cells that do not overlap (each a list of half spaces). own: the same for one material. drop: materials left out. turn: one
     # material for another. minus: boxes x0,x1,y0,y1,z0,z1[,materials]: what has its middle in one is left out. cut: the same, but cut clean along the box. paint: x0,x1,y0,y1,z0,z1,material,other: the other material there. caps: material,z,x0,x1,y0,y1: the top of what is cut at z is closed. bare: materials (roofs) that show their rafters where keep cuts them.
     # basket: (materials, step, rod's material, radius) what keep cuts of these stands as a frame of hoops.
-    x0,y0=mid(D,R);c,i=math.cos(rot),math.sin(rot);was=HS.LV;HS.LV=Z.LV=lv;b=_marks()
+    x0,y0=mid(D,R);c,i=math.cos(rot),math.sin(rot);was=HS.LV;HS.LV=Z.LV=Z3.LV=lv;b=_marks()
     try:(fn or getattr(mod(D),R))()
-    finally:HS.LV=Z.LV=was
+    finally:HS.LV=Z.LV=Z3.LV=was
     P,A=_take(b);seen={};inn=lambda v:((v[0]-x0)*c+(v[1]-y0)*i,-(v[0]-x0)*i+(v[1]-y0)*c,v[2]);f=lambda v:(x0+(v[0]*k+dx)*c-(v[1]*k+dy)*i,y0+(v[0]*k+dx)*i+(v[1]*k+dy)*c,v[2]*k+z);bar=[]
     for m,ps in P.items():
         if m=='clear':[_give(m,np.array([(*inn(v),v[3],v[4]) for v in p]),f,seen) for p in ps];continue
@@ -859,6 +860,6 @@ class ashenhold:
 
 def draw(D,R,n):
     # 1 if it is drawn here
-    c=globals().get(D);f=getattr(c,R,None) if isinstance(c,type) else None
+    import hall_climb2;c=vars(hall_climb2).get(D) if D in Z3.SPOT else globals().get(D);f=getattr(c,R,None) if isinstance(c,type) else None
     if not f or n>5:return 0
     return f(n)!='old'
