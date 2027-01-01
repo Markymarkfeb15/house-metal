@@ -467,6 +467,18 @@ class southwatch:
             g(6,k=.66,keep=[[(0,0,-1,-20.4)]],drop=('crystal','gold','red','cloth','fire'),dx=7.6,dy=-4.6,z=-13.3,lamps=0)
         if n==5:g(5,k=1.0,minus=((-14,14,-14,14,17,60,('crystal','gold')),),drop=('gold','red','cloth'))
 class crowfield:
+    # plain stepping stones and stalls on the grass until the board is laid
+    def road_barracks(n):
+        if n>2:return 'old'
+        with Z.own():street([(0,-6),(0,-17),(1.5,-26),(7,-33),(11.5,-40),(13,-46)],3.8,seed=3)
+    def road_armory(n):
+        if n>2:return 'old'
+        with Z.own():street([(4,-3.4),(11,-4.8),(18,-4.0),(25,-4.6)],3.8,seed=4)
+    def market(n):
+        if n>2:return 'old'
+        was=Z.crowfield.squares;Z.crowfield.squares=lambda *a,**k:None
+        try:Z.crowfield.market()
+        finally:Z.crowfield.squares=was
     # every piece is carved out of a raw block of marble
     ROOK=('marble','gold','ember','coal','fire','hearth','trim','lava','slate','black','stone')
     def raw(x,y,w,h,z=0,seed=1):g=np.random.default_rng(seed);[box('marble',(x+.25*(g.random()-.5),y+.25*(g.random()-.5),z+h*j/3),(w*(1.0-.05*j)*(.92+.12*g.random()),w*(.9+.1*g.random()),h/3+.05),.12*(g.random()-.5),.04) for j in range(3)]
@@ -529,7 +541,9 @@ class charhold:
         if n==4:
             g(4,k=.94,cut=((-14,14,-14,20,10.4,60,('crust','fire','ember','basalt')),),drop=('fire','smoke'),turn={'lava':'coal'})
             with plot('charhold','armory',.94):lathe('lava',-4,11,[(4.6,10.0),(.1,10.1)],18,False);lathe('crust',-4,11,[(6.4,9.0),(5.6,10.6),(4.7,10.8),(4.5,9.9)],18,False);lamp((-4,7.4,13),320,(1,.42,.14));[ball('smoke',-3.4+.8*k,11.4+.3*k,13.4+2.6*k,1.6+.5*k,1.6+.5*k,1.2+.3*k,12) for k in range(3)]
-        if n==5:g(4,k=1.05)
+        if n==5:
+            g(4,k=1.0,drop=('smoke',),minus=((-14,14,-14,24,13.5,60,('fire','ember')),),lamps=.6)
+            with plot('charhold','armory'):[ball('smoke',-3.6+.8*k,11.2+.3*k,18.0+2.6*k,1.6+.5*k,1.6+.5*k,1.2+.3*k,12) for k in range(3)]
     def barracks(n):
         g=lambda lv=6,**q:great('charhold','barracks',lv,**q)
         if n<4:old('charhold','barracks',n,drop=('basalt','lava') if n<3 else())
@@ -571,7 +585,7 @@ class thornwall:
         bx=((-.2,8,-6,8,.1,40,('iron','hullb','gold','hull')),)
         if n<4:old('thornwall','barracks',n,minus=bx if n<3 else((-4,8,-3,9,1.2,40,('iron','hullb','gold','hull')),(-14,14,-14,14,6.6,40,('iron','hullb','gold','hull'))),drop=() if n>2 else('iron','hullb','gold'))
         if n==3:
-            with pose((12.6,-40.6,1.3),roll=80,pitch=6,yaw=-40,k=.62):Z.thornwall.anchor()
+            with pose((20.5,-35.0,1.3),roll=80,pitch=6,yaw=-40,k=.62):Z.thornwall.anchor()
         if n==4:
             g(4,k=.93,minus=((-14,14,-14,30,8.2,40,('iron','hullb','gold','hull','black')),),drop=('gold',))
             with plot('thornwall','barracks',.93):[rod('beam',(-4+q*4.0,b,0),(-4,0,19.4),.36,6) for q in(-1,1) for b in(-6.4,6.4)];rod('leather',(-4,0,19.4),(-4,0,16.6),.12,5);[rod('leather',(-4,0,19.2),(-10.6,-6.0,.3),.08,4)]
@@ -599,6 +613,13 @@ class thornwall:
             with plot('thornwall','magetower',.94):[rod('leather',(q*7.0,b,.1),(.6,.4,17.6),.09,4) for q in(-1,1) for b in(-4,4)];scaf(0,.6,8.4,8.4,10.4,0,3.6)
         if n==5:g(5,k=1.0,minus=((-9,9,-9,9,26.0,60,('crystal',)),),drop=('cloth','sail','gold'))
 class stormhaven:
+    def road_armory(n):
+        # a path in the snow, then slabs of ice, then the crack, and its fire last
+        if n<4:street([(1.0,-4.0),(3.6,-12),(8,-18.6),(15,-22.6),(22,-25.6),(27,-25.6)],3.8,('ice','iced','ice') if n>2 else ('cobble','stone','snowy'),seed=6);return
+        if n>4:return 'old'
+        a,b=Z.ribbon,Z.lamp;Z.ribbon=lambda m,*q,**k:None if m in('bluefire','white') else a(m,*q,**k);Z.lamp=lambda *q,**k:None
+        try:Z.stormhaven.road_armory()
+        finally:Z.ribbon,Z.lamp=a,b
     # ice takes time: the sword freezes from the roof up, the wave from one end, the snowflake arm by arm
     def armory(n):
         g=lambda lv=6,**q:great('stormhaven','armory',lv,**q)
@@ -638,6 +659,10 @@ class stormhaven:
             with plot('stormhaven','magetower',.95):scaf(-.2,.8,7.6,7.6,14.4,0,4.6);crane(4.0,.8,9.0,4.4,PI-.3,'block',.4,14.4)
         if n==5:g(4,k=1.04,minus=((-9,9,-9,9,17,60,('crystal',)),))
 class kingsrest:
+    def road_armory(n):
+        # a garden path first; the briar comes at level 3
+        if n>2:return 'old'
+        street([(3.4,-4.0),(10,-7.6),(18,-11.0),(25,-11.6),(30,-10.0)],3.6,('cobble','stone','sand'),seed=5)
     # nothing grows at 1 and 2; then the briar sprouts, climbs, buds, and opens at 6
     G=('stem','stemb','leaf','leafb','rose','roseb','thorn')
     def armory(n):
@@ -763,7 +788,7 @@ class stonehold:
         if n==4:
             g(4,k=.94,keep=under(6.6),basket=(('roof',),1.6,'beam',.15),drop=('gold','fire'),own={'stone':under(6.6)})
             with plot('stonehold','armory',.94):blocks(6.4,-4.4,2,.3);crane(8.0,4.0,10.4,5.4,PI+.3,'block',.35)
-        if n==5:g(5,k=.98,drop=('gold','fire'),cut=((-6,3,-1,9,11.6,40),))
+        if n==5:g(5,k=.98,drop=('gold','fire'),minus=((-6,3,-1,9,11.0,40,('stone','trim','coal','black','iron','hearth','ember')),))
     def barracks(n):
         g=lambda lv=6,**q:great('stonehold','barracks',lv,**q)
         if n<3:old('stonehold','barracks',n)
@@ -836,4 +861,4 @@ def draw(D,R,n):
     # 1 if it is drawn here
     c=globals().get(D);f=getattr(c,R,None) if isinstance(c,type) else None
     if not f or n>5:return 0
-    f(n);return 1
+    return f(n)!='old'

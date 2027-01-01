@@ -292,7 +292,8 @@ class coldwater:
         # the workings: spoil heaps and loose crystal
         rocks(-35,-32,4,2.4,16,1.3,3);rocks(24,-61,3.4,2,12,1.1,5);[gem(x,y,-.2,s) for x,y,s in((-39,-31,.9),(-32.5,-34.6,.7),(26.5,-62.4,.8),(-45,-17,.7))]
     def half(s):
-        if LV<3:return
+        # the railway: the near half is laid at level 3, the ring is closed at 4 and the carts come one by one
+        if LV<3+(s>0):return
         U=spl(coldwater.loop,8,True)[:-1];z=coldwater.H;g=len(U);ok=lambda k:U[k%g][1]*s>-1.2;k0=next(k for k in range(g) if ok(k) and not ok(k-1));P=[U[k0%g]];k=k0+1
         while ok(k):P.append(U[k%g]);k+=1
         ribbon('timber',P,2.9,z-.18,.3);rail(P,z);Q=[np.append(q[:2],0) for q in P]
@@ -300,7 +301,7 @@ class coldwater:
             for q in(-1,1):rod('beam',(p[0]-q*1.7*math.sin(a),p[1]+q*1.7*math.cos(a),-.1),(p[0]-q*1.0*math.sin(a),p[1]+q*1.0*math.cos(a),z-.3),.20,5)
             rod('beam',(p[0]-1.5*math.sin(a),p[1]+1.5*math.cos(a),.7),(p[0]+1.1*math.sin(a),p[1]-1.1*math.cos(a),z-.6),.12,4)
         E=even(Q,1.0);n=len(E)
-        for t,k,l in(((.30,4,'crystal'),(.72,5,'crystal')) if s<0 else ((.24,4,'crystal'),(.70,3,'copper')))[:lvl(0,0,1,1,2,2)]:
+        for t,k,l in(((.30,4,'crystal'),(.72,5,'crystal')) if s<0 else ((.24,4,'crystal'),(.70,3,'copper')))[:lvl(0,0,0,1,1,2)]:
             for j in range(k):p,a=E[int(t*n+j*3.3)%n];cart(p[0],p[1],z+.1,a,l,1.05,int(t*100)+j)
     def magetower():
         if LV<6:return coldwater.magetower_()
