@@ -9,9 +9,15 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
-### House Diamond campaign completion (v0.157.1)
+### House Diamond campaign completion (v0.159.0)
 
 A fresh Diamond campaign gives each of its four lords a different 35-point starting stat budget: Chase is a swift ranged commander, Martha a heavy hammer bearer, Charlie a skilled spellcaster, and Ava a durable chimera. Their normal five-victory relics work: Jade Crescent, Diamondheart, Stormfang and The Emerald Flame. The Marsh Wardens culture favors spearmen and archers (+5% specialist power and the existing recruitment bonus), crystal income and markets; rival Diamond uses the same culture. Chase’s boomerang visibly spins out and returns without a second damage event, Martha throws rocks, Charlie’s ranged spell is visibly lightning, and Ava retains the previously approved dragon fire. No custom mastery or exclusive troop rules are added here. Tests exercise the actual phone chooser, recruitment and construction, first-season progression, legal frontier attacks, real-time battle, all eight weapon switches, five-victory relic rewards and save/reload.
+
+### Opening the game and moving the map (v0.158.0)
+
+The roads, sea lanes, the water's edge and the dry places of the towns are the same in every campaign, so they come ready made (`assets/campaign3d/baked-roads-data.js`) instead of being worked out on every visit. When the land, a castle's place, the ground its buildings take up or the way roads are laid changes, the game works them out itself and `speed: the baked roads are the ones the game works out` asks for a new file: `node tools/campaign-art/bake-roads.mjs`. The picture of the land and the scene the map opens with are kept between visits. Both are fetched while the game's script is still being read, so the next visit opens on the finished map. After a new version, or a little later in the same season, the earlier map stands in until the new one is painted.
+
+One finger now moves the finished pictures themselves, as the pinch does, and the map's place on the page is set once, where it comes to rest. Lifted in full swing the map glides on; a touch stops it, and it does not glide where the phone asks for less motion. The faster the map moves, the sooner the strip ahead of it is begun.
 
 ### Buildings that start small (v0.157.0)
 
