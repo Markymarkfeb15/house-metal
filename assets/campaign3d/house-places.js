@@ -32,7 +32,15 @@ const HM_PLACES={
  // House Shade: a bronze chain runs out to sea, and something pulls
  Barleydale:{label:[-34,-12],parts:{armory:[-19,8,35,57],barracks:[-51,-23,20,45],stables:[-57,-29,58,79],magetower:[30,44,26,39],market:[-21,-3,60,77]},roads:['barracks','armory'],front:{chain:'armory'},keep:[]},
  // House Ashborne: a lighthouse that is dark toward the land
- Northgale:{label:[22,10],parts:{armory:[-45,-17,18,37],barracks:[-13,11,42,61],stables:[-51,-25,-27,-5],magetower:[17,31,-67,-56],market:[-42,-17,41,54]},roads:['armory','barracks'],keep:[]}
+ Northgale:{label:[22,10],parts:{armory:[-45,-17,18,37],barracks:[-13,11,42,61],stables:[-51,-25,-27,-5],magetower:[17,31,-67,-56],market:[-42,-17,41,54]},roads:['armory','barracks'],keep:[]},
+ // House Metal: an iron clock in the snow, its buildings are the hours
+ Ashenbank:{label:[26,16],parts:{armory:[-20,2,41,60],barracks:[-45,-21,75,93],stables:[-72,-48,51,68],magetower:[-42,-30,19,28],market:[-14,3,73,90]},ground:{dial:'armory'},roads:['magetower','armory'],keep:[]},
+ // House Frost: a frozen sea, and the buildings ride its waves
+ Redwater:{label:[-34,2],parts:{armory:[-46,-14,32,54],barracks:[-12,21,41,63],stables:[21,53,27,50],magetower:[46,69,-20,-4],market:[-37,-20,60,77]},roads:['armory','barracks'],keep:[]},
+ // House Ashborne: nothing to see but doors in the grass, and one chimney
+ Gloamwatch:{label:[-30,2],parts:{armory:[-28,-2,22,40],barracks:[5,33,22,41],stables:[-4,22,48,64],magetower:[18,38,-15,0],market:[-26,-9,46,63]},roads:['armory','barracks'],keep:[]},
+ // House Shade: four buildings round a ring of sand, like four fighters
+ Vesperhold:{label:[-32,12],parts:{armory:[-21,1,49,67],barracks:[31,52,49,67],stables:[3,29,77,95],magetower:[25,34,24,32],market:[37,54,91,108]},ground:{ring:'armory'},roads:['armory'],keep:[]}
 };
 function hmPlace(i){let n=S?.p?.[i]?.name;return n&&hmExpandedDistrictPlans.plans[i]?HM_PLACES[n]||null:null}
 function hmPlaceSheet(i,part,level){let id='castle-campaign-place-'+S.p[i].name.toLowerCase()+'-'+part+'-'+level,s=globalThis.hmStill?.sheets;return !s?.[id]&&!s?.[id+'_snow']?null:hmHallCold(i)&&s[id+'_snow']||!s[id]?id+'_snow':id}
