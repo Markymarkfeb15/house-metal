@@ -40,7 +40,15 @@ const HM_PLACES={
  // House Ashborne: nothing to see but doors in the grass, and one chimney
  Gloamwatch:{label:[-30,2],parts:{armory:[-28,-2,22,40],barracks:[5,33,22,41],stables:[-4,22,48,64],magetower:[18,38,-15,0],market:[-26,-9,46,63]},roads:['armory','barracks'],keep:[]},
  // House Shade: four buildings round a ring of sand, like four fighters
- Vesperhold:{label:[-32,12],parts:{armory:[-21,1,49,67],barracks:[31,52,49,67],stables:[3,29,77,95],magetower:[25,34,24,32],market:[37,54,91,108]},ground:{ring:'armory'},roads:['armory'],keep:[]}
+ Vesperhold:{label:[-32,12],parts:{armory:[-21,1,49,67],barracks:[31,52,49,67],stables:[3,29,77,95],magetower:[25,34,24,32],market:[37,54,91,108]},ground:{ring:'armory'},roads:['armory'],keep:[]},
+ // The moon stands over its pool, and every building wears a piece of the night.
+ Marshgate:{label:[25,31],parts:{armory:[-47,-27,2,18],barracks:[8,33,50,68],stables:[-43,-19,26,43],magetower:[-14,6,26,45],market:[-10,7,56,74]},roads:['magetower','armory'],keep:[]},
+ // Everything came out of the sea: a coiled shell for a forge, a scallop over the barracks, and an oyster whose pearl is the crystal.
+ Pearlstrand:{label:[-6,26],parts:{armory:[4,32,25,43],barracks:[-69,-44,21,42],stables:[38,63,28,44],magetower:[-43,-26,18,32],market:[32,48,54,70]},roads:['magetower','armory'],keep:[]},
+ // The sun's chariot comes down the hill from the gate with the stables in its car.
+ Glenwatch:{label:[-12,26],parts:{armory:[-45,-21,12,29],barracks:[14,39,-7,10],stables:[3,46,26,46],magetower:[-61,-48,19,31],market:[1,17,46,62]},roads:['stables','armory'],keep:[]},
+ // A giant's drinking horn lies on the forge and pours copper.
+ Copperhill:{label:[-14,50],parts:{armory:[-47,-14,14,36],barracks:[-2,23,29,48],stables:[-56,-32,44,61],magetower:[-72,-54,21,35],market:[7,22,56,72]},roads:['armory','barracks'],keep:[]}
 };
 function hmPlace(i){let n=S?.p?.[i]?.name;return n&&hmExpandedDistrictPlans.plans[i]?HM_PLACES[n]||null:null}
 function hmPlaceSheet(i,part,level){let id='castle-campaign-place-'+S.p[i].name.toLowerCase()+'-'+part+'-'+level,s=globalThis.hmStill?.sheets;return !s?.[id]&&!s?.[id+'_snow']?null:hmHallCold(i)&&s[id+'_snow']||!s[id]?id+'_snow':id}

@@ -350,24 +350,24 @@ class redwater:
         # the finished one with its crest no higher than fl, a share of the last
         c=Z3.redwater;c.LIP=fl
         try:great('redwater',R,6,k=k,drop=('gold','icicle')+tuple(drop),minus=tuple(m if len(m)>6 else tuple(m)+(B_,) for m in minus),**q)
-        finally:c.LIP=1
+        finally:c.LIP=1.3
     def armory(n):
         if n<3:return humble('redwater','armory',n,'snowy')
         a=(27,13,3.8,5.6,2)
         if n==3:
-            redwater.rise('armory',3,*a,.84,minus=((-.8,2.4,1.4,5.1,3.9,60),(-7.4,-4.6,1.9,4.6,11.4,60)),fl=.02,lamps=.7)
+            redwater.rise('armory',3,*a,.84,minus=((-.8,2.4,1.4,5.1,3.9,60),(-7.4,-4.6,1.9,4.6,11.4,60),(-12,9,-3,8,12.2,60,('iron','log','timber','steel','dark','cloth','black','trim','ember','fire','hearth','beam','bronze','cream'))),fl=.02,lamps=.7)
         if n==4:
-            redwater.rise('armory',4,*a,.92,minus=((-.8,2.4,1.4,5.1,3.9,60),),fl=.3,bare=('roof',),lamps=.8)
+            redwater.rise('armory',4,*a,.92,minus=((-.8,2.4,1.4,5.1,3.9,60),),fl=.12,bare=('roof',),lamps=.8)
             with plot('redwater','armory',.92):scaf(.9,3.2,3.6,3.6,13.0,0,3.6);crane(8.8,1.0,9.0,5.0,PI-.5,'block',.3,3.4);logs(7.0,-9.0,.1)
-        if n==5:redwater.rise('armory',5,*a,.96,minus=((-.8,2.4,1.4,5.1,3.9,60),),fl=.62,lamps=.9)
+        if n==5:redwater.rise('armory',5,*a,.96,minus=((-.8,2.4,1.4,5.1,3.9,60),),fl=.34,lamps=.9)
     def barracks(n):
         if n<3:return humble('redwater','barracks',n,'snowy')
         a=(29,13,4.4,6.2,5)
-        if n==3:redwater.rise('barracks',3,*a,.84,drop=('cloth',),minus=((-14,-7.9,-1,4,3.4,60),(-10,5,-3.5,2.2,10.4,60,('stone','trim')),(-14,12,-7.6,-6.3,2,4,('ice','steel','iron','cloth')),(-14,12,-3.9,-3.03,9.4,13,('steel','iron','cloth','ice'))),fl=.02)
+        if n==3:redwater.rise('barracks',3,*a,.84,drop=('cloth',),minus=((-14,-7.9,-1,4,3.4,60),(-15,-5,-4,6,14.6,60,('iron','log','timber','steel','dark','cloth','black','trim','ember','fire','hearth','beam','bronze','cream')),(-10,5,-3.5,2.2,10.4,60,('stone','trim')),(-14,12,-7.6,-6.3,2,4,('ice','steel','iron','cloth')),(-14,12,-3.9,-3.03,9.4,13,('steel','iron','cloth','ice'))),fl=.02)
         if n==4:
-            redwater.rise('barracks',4,*a,.92,drop=('cloth',),minus=((-14,-7.9,-1,4,9.0,60),(-14,12,-7.6,-6.3,2,4,('ice','steel','iron','cloth')),(-14,12,-3.9,-3.03,9.4,13,('steel','iron','cloth','ice'))),fl=.3,bare=('roof',))
+            redwater.rise('barracks',4,*a,.92,drop=('cloth',),minus=((-14,-7.9,-1,4,9.0,60),(-15,-5,-4,6,14.6,60,('iron','log','timber','steel','dark','cloth','black','trim','ember','fire','hearth','beam','bronze','cream')),(-14,12,-7.6,-6.3,2,4,('ice','steel','iron','cloth')),(-14,12,-3.9,-3.03,9.4,13,('steel','iron','cloth','ice'))),fl=.12,bare=('roof',))
             with plot('redwater','barracks',.92):scaf(-10.0,1.6,5.2,5.2,9.6,0,3.2);crane(9.0,1.4,9.0,5.4,PI-.5,'beam',.3,3.6);logs(6.4,-10.2,.1)
-        if n==5:redwater.rise('barracks',5,*a,.96,minus=((-14,-7.9,-1,4,12.4,60),(-14,12,-7.6,-6.3,2,4,('ice','steel','iron','cloth'))),fl=.62)
+        if n==5:redwater.rise('barracks',5,*a,.96,minus=((-14,-7.9,-1,4,12.4,60),(-15,-5,-4,6,14.6,60,('iron','log','timber','steel','dark','cloth','black','trim','ember','fire','hearth','beam','bronze','cream')),(-14,12,-7.6,-6.3,2,4,('ice','steel','iron','cloth'))),fl=.34)
         if n==5:
             with plot('redwater','barracks',.96):rtower(-10.0,1.6,1.9,11.6,12.6,roof=None)
     def stables(n):
@@ -377,9 +377,9 @@ class redwater:
             redwater.rise('stables',3,*a,.84,minus=((-14,8,-2.4,5,5.2,60),(1.4,5,-7,-4,-1,6)),fl=.02)
             with plot('redwater','stables',.84):shed(12.0,4.6,2.6,2.0,-3.0,.6) if 0 else gable(-3.0,-4.9,12.4,3.6,5.2,1.8,0,.4)
         if n==4:
-            redwater.rise('stables',4,*a,.92,minus=((-14,8,-2,5,8.2,60),),fl=.3)
+            redwater.rise('stables',4,*a,.92,minus=((-14,8,-2,5,8.2,60),),fl=.12)
             with plot('redwater','stables',.92):scaf(-3.0,1.0,14.0,6.6,9.6,0,3.2);crane(8.4,1.0,8.6,5.0,PI-.5,'beam',.3,5.0)
-        if n==5:redwater.rise('stables',5,*a,.96,fl=.62,minus=((-11,-8.9,-3,5,8.2,60,('stone','trim')),(2.9,5,-3,5,8.2,60,('stone','trim'))))
+        if n==5:redwater.rise('stables',5,*a,.96,fl=.34,minus=((-11,-8.9,-3,5,8.2,60,('stone','trim')),(2.9,5,-3,5,8.2,60,('stone','trim'))))
     def magetower(n):
         if n<3:
             with plot('redwater','magetower'):
@@ -420,9 +420,9 @@ class gloamwatch:
             with plot('gloamwatch','barracks',.9):
                 yardof(3,'coal',6,(5,6,10.4),(4,5,6.6));W.mound(7.6,5.4,4.2,7,-2.0,2.4,-1.2);W.portal(-2.0,-1.8,2.8,3.3,1.8);lamp((-2.0,-4,2),50);heap(7.0,2.4,2.8,'spoil',5);heap(8.4,-.6,1.8,'spoil',6);men_(4,-4.6,2.6);rack(-8.2,-2.4,.4,4,2.3);logs(6.4,-3.0,.2)
         if n==4:
-            g(k=.93,minus=((3.0,9,-3,3,1,8,('stone','hearth','trim','ember')),(-9,-3.0,-3,3,1,8,('stone','hearth','trim','ember'))),drop=('leaf','stem'),lamps=.5,own={'turf':[[(1,0,0,4.6)]]})
+            g(k=.93,minus=((3.0,9,-3,3,1,8,('stone','hearth','trim','ember')),(-9,-3.0,-3,3,1,8,('stone','hearth','trim','ember'))),drop=('leaf','stem','hammer','bell','char'),lamps=.5,own={'turf':[[(1,0,0,4.6)]]})
             with plot('gloamwatch','barracks',.93):heap(8.6,2.4,3.2,'spoil',5);scaf(7.0,3.4,5.0,5.0,4.6,0,2.4);crane(9.6,-1.0,7.4,4.6,2.4,'beam',.35)
-        if n==5:g(k=.96,minus=((3.0,9,-3,3,1,9,('stone','hearth','trim','ember')),(-9,-3.0,-3,3,1,9,('stone','hearth','trim','ember')),(-14,-8,0,3,0,9,('iron','hearth')),(8,14,0,3,0,9,('iron','hearth')),(-1,1,8,9,3,12,('iron','hearth'))),drop=('trim','leaf','stem'),lamps=.6)
+        if n==5:g(k=.96,minus=((3.0,9,-3,3,1,9,('stone','hearth','trim','ember')),(-9,-3.0,-3,3,1,9,('stone','hearth','trim','ember')),(-14,-8,0,3,0,9,('iron','hearth')),(8,14,0,3,0,9,('iron','hearth')),(-1,1,8,9,3,12,('iron','hearth'))),drop=('trim','leaf','stem','hammer','bell','char'),lamps=.6)
     def stables(n):
         g=G('gloamwatch','stables');W=Z3.gloamwatch
         if n<3:return humble('gloamwatch','stables',n,'straw','stone',coats=('mane','mane','bay'),shed_='thatch')
@@ -511,3 +511,206 @@ class vesperhold:
             g(k=.97,keep=under(16.6),drop=('gold','gild'),minus=((-2.4,2.4,-2.4,2.4,15.5,40,('bronze','crystal','gild')),),lamps=.4)
             with plot('vesperhold','magetower',.97):lathe('bronze',0,0,[(2.0,15.4),(1.6,16.4)],14);gem(0,0,16.4,1.1);lamp((0,-2,18),90,(.25,.6,1))
     def market(n):stalls(((42.0,-95.0,0),(49.0,-98.6,-.05),(42.0,-104.0,.04)),n,('log','timber'),goods=('orange','loaf','red'))
+class marshgate:
+    # round huts in the marsh; the pool is dug, its two towers go up, the domes close, and the moons come last
+    def armory(n):
+        g=G('marshgate','armory');gone=('silver','gold','fire','steam','pearl')
+        if n<3:return humble('marshgate','armory',n,'cobble')
+        if n==3:
+            g(k=.86,keep=under(6.0),drop=gone,lamps=.8)
+            with plot('marshgate','armory',.86):lathe('trim',0,2.4,[(6.8,5.6),(6.8,6.3)],36);cone(0,2.4,6.9,6.2,5.0,26);chimney(4.4,4.6,1.5,4,11.6)
+        if n==4:
+            g(k=.93,keep=under(8.4),drop=gone,own={'roof':[[(0,0,1,11.0)]]},bare=('roof',),lamps=.9)
+            with plot('marshgate','armory',.93):scaf(0,2.4,11.0,11.0,12.0,7.6,4.0);crane(0,2.4,5.4,5.4,-.5,'block',.3,12.0)
+        if n==5:
+            g(k=.96,drop=gone,lamps=.9)
+            with plot('marshgate','armory',.96):chimney(0,2.4,2.2,12.4,17.2)
+    def barracks(n):
+        g=G('marshgate','barracks');gone=('silver','pearl');tw=((-12,-6.6,.6,6,-1,60),(6.6,12,.6,6,-1,60));mid_=((-2.6,2.6,.6,5.2,7.9,60,('stone','trim')),)
+        if n<3:return humble('marshgate','barracks',n,'sand')
+        if n==3:
+            g(k=.84,drop=gone,minus=tw+mid_+((-3.0,3.0,-2.2,.5,.5,60),))
+            with plot('marshgate','barracks',.84):window(0,-.3,.1,2.4,4.0,-PI/2,'black');window(0,-.4,.1,1.7,3.2,-PI/2,'glow',False)
+        if n==4:
+            g(k=.92,drop=gone,own={'roof':steps(None,-1.0,0)},bare=('roof',),minus=mid_+((-12,-6.6,.6,6,7.0,60),(6.6,12,.6,6,5.0,60)))
+            with plot('marshgate','barracks',.92):[scaf(q*8.6,3.0,4.8,4.8,10.0,0,3.4) for q in(-1,1)];crane(-3.0,3.0,5.0,5.0,-.5,'beam',.3,9.6)
+        if n==5:g(k=.96,drop=gone,minus=mid_)
+    def stables(n):
+        g=G('marshgate','stables');gone=('silver','pearl','night')
+        if n<3:return humble('marshgate','stables',n,'straw','stone',coats=('white','cream','white'))
+        if n==3:
+            g(k=.88,drop=gone,own={m:[[(1,0,0,-.1),(0,0,1,7.8)],[(-1,0,0,.1),(0,0,1,1.5)]] for m in('stone','trim')}|{'roof':[[(0,0,1,-9)]]},minus=((-.1,12,-1,9,.3,60),(0.4,3.6,-3.4,-.2,.3,8)))
+            with plot('marshgate','stables',.88):[cone(u,2.6,3.1,7.6,3.0,20) for u in(-7.8,-2.6)];shed(9.6,4.6,4.4,3.0,5.2,2.2,'roof','timber','stone')
+        if n==4:
+            g(k=.94,drop=gone,keep=[[(1,0,0,-.1),(0,0,1,8.2)],[(-1,0,0,.1),(1,0,0,5.2),(0,0,1,5.4)],[(-1,0,0,-5.2),(0,0,1,3.2)]],own={'roof':[[(0,0,1,-9)]]})
+            with plot('marshgate','stables',.94):scaf(-5.2,2.6,10.6,6.4,8.4,0,2.8);scaf(5.2,2.6,10.6,6.4,10.0,0,3.3);crane(-10.6,-1.4,9.6,6.0,.4,'block',.3)
+        if n==5:g(k=.96,drop=gone,own={'roof':[[(0,0,1,-9)]]},minus=tuple((-10.5+5.2*k,-5.1+5.2*k,-1.5,7,8.75+.9*k,60) for k in range(4)))
+        if n==5:
+            with plot('marshgate','stables',.96):[lathe('trim',-7.8+5.2*k,2.6,[(2.95,8.6+.9*k),(2.6,8.9+.9*k),(.1,9.3+.9*k)],24) for k in range(4)]
+    def magetower(n):
+        g=G('marshgate','magetower');gone=('silver','pearl')
+        if n<3:return humble('marshgate','magetower',n,'cobble')
+        if n==3:
+            g(k=.84,drop=gone+('crystal',),keep=[[(1,0,0,-5.9),(0,0,1,7.0)],[(-1,0,0,5.9),(0,0,1,1.6)]],own={'roof':[[(0,0,1,-9)]]},lamps=.2)
+            with plot('marshgate','magetower',.84):cone(-8.2,1.6,2.3,7.0,4.2,18);window(-8.2-.9,-.02,3.6,.8,1.9,-PI/2,'crystal');lathe('moat',0,0,[(6.3,1.0),(.1,1.01)],36)
+        if n==4:
+            g(k=.92,drop=gone,own={'roof':[[(0,0,1,-9)]]},keep=[[(1,0,0,0),(0,0,1,10.4)],[(-1,0,0,0),(0,0,1,7.4)]],minus=((-3,3,-1,4,7,40,('crystal',)),),lamps=.35)
+            with plot('marshgate','magetower',.92):scaf(-8.2,1.6,5.6,5.6,11.4,0,3.8);scaf(8.2,1.6,5.6,5.6,8.4,0,2.8);crane(8.2,1.6,5.6,5.4,PI-.4,'block',.3,8.4)
+        if n==5:
+            g(k=.96,drop=gone,minus=((-3,3,-1,4,7,40,('crystal',)),),lamps=.5)
+            with plot('marshgate','magetower',.96):lathe('stone',0,0,[(1.5,1.0),(1.1,1.6),(.9,3.0),(1.3,3.4)],14);gem(0,0,3.5,1.2);lamp((0,-2,5.4),150,(.3,.62,1))
+    def market(n):stalls(((2.0,-62.0,0),(-5.4,-59.0,.05),(1.4,-70.0,-.04)),n,('timber','trim'),('earth','floor'),('earth','trim'),goods=('red','ice','loaf'))
+class pearlstrand:
+    # plain houses by the sea first, then round halls with columns; the shells come last, and only then does the oyster open
+    def armory(n):
+        g=G('pearlstrand','armory');gone=('tide','pearl');shell_=('shell','lips');mouth=((.2,14,-8.6,8,-1,60,('black','trim','lava','hearth','ember','fire','stone','iron','steel','coal')),)
+        if n<3:return humble('pearlstrand','armory',n,'cobble')
+        if n==3:g(k=.86,drop=gone+shell_,minus=mouth+((-12,-9,3.4,7.4,9.0,60,('stone','trim','ember','fire','iron','black','coal','lava','hearth','steel')),(7,11,-7,-4,.0,60),),keep=[[(1,0,0,1.4)],[(-1,0,0,-1.4),(0,0,1,.3)]],lamps=.8)
+        if n==4:
+            g(k=.92,drop=gone+('lips',),own={'shell':[[(0,0,1,4.6)]]},minus=mouth,lamps=.9)
+            with plot('pearlstrand','armory',.92):scaf(6.4,1.0,9.0,9.0,9.4,0,3.2);crane(-1.6,6.0,13.0,8.0,-.4,'block',.3)
+        if n==5:
+            g(k=.95,drop=gone,own={'shell':[[(0,0,1,7.4)]]})
+            with plot('pearlstrand','armory',.95):deck(6.6,2.6,7.6,7.0,7.6);shed(6.6,2.6,7.0,6.0,10.0,1.4,'roof','timber') if 0 else gable(6.6,2.6,8.2,7.0,7.8,3.4,PI*.36,.3)
+    def barracks(n):
+        g=G('pearlstrand','barracks');gone=('shell','tide','lips')
+        col=lambda *z:((-12,-8.3,-8,8,-1,60,('trim',)),(8.3,12,-8,8,-1,60,('trim',)),(-12,12,-8,-3.4,-1,60,('trim',)))
+        if n<3:return humble('pearlstrand','barracks',n,'sand')
+        if n==3:
+            g(k=.82,drop=gone,minus=col())
+            with plot('pearlstrand','barracks',.82):
+                with at(0,2.6):V=[(1.12*8.0*math.cos(a),1.12*5.4*math.sin(a),7.0) for a in np.linspace(0,2*PI,29)[:-1]];add('roof',V+[(0,0,11.6)],[(k,(k+1)%28,28) for k in range(28)])
+        if n==4:
+            g(k=.92,drop=gone)
+            with plot('pearlstrand','barracks',.92):scaf(0,2.0,15.0,8.6,9.6,7.4,2.4);crane(0,2.0,5.4,6.0,-.5,'beam',.3,9.8);logs(-8.6,-8.0,.2)
+        if n==5:
+            g(k=.95,drop=gone)
+            with plot('pearlstrand','barracks',.95):
+                with at(0,1.0):V=[(10.6*math.cos(a),8.6*math.sin(a),8.7) for a in np.linspace(0,2*PI,37)[:-1]]+[(7.0*math.cos(a),5.7*math.sin(a),10.6) for a in np.linspace(0,2*PI,37)[:-1]];add('roof',V+[(0,0,12.4)],[(k,(k+1)%36,36+(k+1)%36,36+k) for k in range(36)]+[(36+k,36+(k+1)%36,72) for k in range(36)]);ball('trim',0,0,12.5,.7,.7,.9,12)
+    def stables(n):
+        g=G('pearlstrand','stables');gone=('shell','tide','lips')
+        if n<3:return humble('pearlstrand','stables',n,'straw','stone',coats=('white','bay','white'))
+        if n==3:
+            g(k=.88,drop=gone,minus=((-.2,12,-2.4,7,.3,60),))
+            with plot('pearlstrand','stables',.88):gable(-5.4,3.0,10.6,5.0,4.4,2.6,0,.4);shed(9.6,4.6,4.0,2.8,5.2,2.2,'roof','timber','stone')
+        if n==4:
+            g(k=.94,drop=gone)
+            with plot('pearlstrand','stables',.94):[scaf(q*5.4,3.0,10.4,5.8,6.6,0,3.2) for q in(-1,1)];crane(-9.0,3.0,5.4,5.0,-.5,'beam',.3,6.8)
+        if n==5:
+            g(k=.96,drop=gone)
+            with plot('pearlstrand','stables',.96):[pyramid(-8.1+5.4*k,3.0,5.2,5.0,4.4,2.6,.35) for k in range(4)]
+    def magetower(n):
+        g=G('pearlstrand','magetower');gone=('shell','tide','lips','pearl');ball_=((-3,3,-5,2,12.6,40,('crystal',)),)
+        if n<3:return humble('pearlstrand','magetower',n,'cobble')
+        if n==3:
+            g(k=.90,drop=gone,keep=under(6.6),minus=ball_,lamps=.15)
+            with plot('pearlstrand','magetower',.90):cone(0,0,4.9,6.6,5.6,24)
+        if n==4:
+            g(k=.94,drop=gone,keep=under(11.6),minus=ball_,lamps=.15)
+            with plot('pearlstrand','magetower',.94):scaf(0,0,9.0,9.0,12.0,4.0,4.0);deck(0,0,7.0,7.0,12.2);crane(0,0,6.0,5.6,-.5,'block',.3,12.2);gem(0,-1.6,12.4,.7)
+        if n==5:
+            g(k=.95,drop=gone,minus=ball_,lamps=.2)
+            with plot('pearlstrand','magetower',.95):f=Z3.pearlstrand.scallop;f(0,0,14.6,6.9,-3.4,0,0,10,.90,deep=0);f(0,0,14.9,6.9,3.4,0,0,10,.90,deep=0,bands=99);lamp((0,-8,15),60,(.25,.6,1))
+    def market(n):stalls(((36.0,-58.0,0),(43.4,-61.6,-.05),(36.4,-66.6,.04)),n,goods=('ice','red','loaf'))
+class glenwatch:
+    # barns on the hill; then towers, and a car on wheels that goes nowhere: the sun and its horses come last
+    def armory(n):
+        g=G('glenwatch','armory');lens=((-14,2,-5,9,17.0,60),(-6.4,2.6,1,5,8.4,60,('glow',)),(-14,-1,-5,9,15.2,60,('gold','gild','ice')));tw=((-12,-4.4,-.6,6,-1,60),)
+        if n<3:return humble('glenwatch','armory',n,'cobble')
+        if n==3:
+            g(k=.86,drop=('gold','gild','ice'),keep=under(6.5),minus=lens+tw+((1.0,7.0,-.2,6,7.0,60),),lamps=.7)
+            with plot('glenwatch','armory',.86):gable(3.0,2.8,13.6,7.0,6.5,4.2,0,.3);chimney(8.0,5.4,1.7,0,12.6)
+        if n==4:
+            g(k=.93,drop=('ice',),keep=[[(1,0,0,-4.5),(0,0,1,9.6)],[(-1,0,0,4.5)]],minus=lens+((1.0,7.0,-.2,6,7.0,60),),lamps=.8)
+            with plot('glenwatch','armory',.93):scaf(-7.4,2.8,6.4,6.4,11.4,0,3.8);crane(-7.4,2.8,6.0,6.0,-.4,'block',.3,11.4);chimney(8.0,5.0,1.7,6,13.0)
+        if n==5:
+            g(k=.96,drop=('ice',),minus=lens+((1.0,7.0,-1.5,6,8.9,60,('flame','fire','ember','hearth')),),lamps=.8)
+            with plot('glenwatch','armory',.96):chimney(8.0,5.0,1.7,6,13.4)
+    def barracks(n):
+        g=G('glenwatch','barracks');spears=((-16,-4.4,-1.4,1.1,6.0,60,('timber','sunny')),(4.4,16,-1.4,1.1,6.0,60,('timber','sunny')),(-5,5,-1.4,1.1,12.6,60));tw=((-12,-7.0,.4,6,-1,60),(7.0,12,.4,6,-1,60));front=((-4.4,4.4,-1.6,1.3,6.9,60),)
+        if n<3:return humble('glenwatch','barracks',n,'sand')
+        if n==3:g(k=.84,drop=('sunny','gold'),minus=spears+tw+front,own={'stone':[[(0,1,0,1.2),(0,0,1,5.8)],[(0,-1,0,-1.2)]]})
+        if n==4:
+            g(k=.92,drop=('sunny','gold'),minus=spears+((-5,5,-1.6,1.3,8.2,60),),own={'roof':steps(None,1.0,0),'stone':steps(-7.2,6.0,None,7.2,5.0)},bare=('roof',))
+            with plot('glenwatch','barracks',.92):scaf(0,-.2,9.6,3.0,11.4,0,3.8);[scaf(q*9.2,2.4,4.4,4.4,8.8,0,3.0) for q in(-1,1)];crane(1.0,-.2,5.0,5.0,-.4,'block',.3,11.4)
+        if n==5:g(k=.96,drop=('gold',),minus=spears+((-5,5,-1.6,1.3,8.8,60),(-12,-7,0,5,8.9,60,('sunny',)),(7,12,0,5,8.9,60,('sunny',))))
+        if n==5:
+            with plot('glenwatch','barracks',.96):[box('stone',(-3.3+1.65*k,.2,8.6),(1.0,1.6,1.2)) for k in range(5)];[cone(q*9.2,2.4,1.8,9.0,3.4,18) for q in(-1,1)]
+    def stables(n):
+        g=G('glenwatch','stables');team=((-2.6,26,-9,10,.5,60),(-16,40,-9,10,13.0,60));X,Y=-10.6,2.4;wheels=((-13.0,-2.2,-9,-1.5,.15,11,('gold','sunny','gild','plank')),(-13.0,-2.2,5.9,9,.15,11,('gold','sunny','gild','plank')))
+        if n<3:return humble('glenwatch','stables',n,'straw','stone')
+        yd={'sand':[[(0,0,1,-9)]]};yard_=lambda k:yard(poly(28,10.6,7.4,X+.4,-.4),.08,'sand')
+        if n==3:
+            g(k=.88,drop=('sunny','gold','gild','leather'),keep=[[(1,0,0,-6.4),(0,0,1,5.6)]],own=yd,minus=team+((-9.4,-2,-3,7,-1,8,('plank',)),))
+            with plot('glenwatch','stables',.88):yard_(0);gable(X-1.9,Y,13.6,7.6,5.6,4.0,0,.3,'thatch');box('stone',(X+4.2,Y,0),(.5,7.2,5.6))
+        if n==4:
+            g(k=.94,drop=('sunny','gild','leather'),own={'roof':steps(None,X-3.0,0),'gold':[[(0,0,1,8.6)]]}|yd,bare=('roof',),minus=team+((-12,-2.4,-9,-1.9,5.2,60,('gold',)),))
+            with plot('glenwatch','stables',.94):yard_(0);scaf(X+4.4,Y,6.0,8.0,10.0,0,3.4);crane(X+9.6,Y-1.0,10.0,7.0,2.6,'block',.35);logs(2.0,-4.6,.3)
+        if n==5:
+            g(k=.97,drop=('leather',),minus=team+((-14.6,-11.4,0,5,12.0,60),),own={'sunny':[[(0,0,1,8.6)]],'gold':[[(0,0,1,10.6)]]}|yd)
+            with plot('glenwatch','stables',.97):yard_(0);rod('timber',(X+8.0,Y,1.6),(X+15.0,Y,.5),.36,8)
+    def magetower(n):
+        g=G('glenwatch','magetower');top=((-9,9,-5,5,17.6,60),)
+        if n<3:return humble('glenwatch','magetower',n,'cobble')
+        if n==3:
+            g(k=.90,keep=under(7.4),drop=('sunny','gild'),minus=top,lamps=.12)
+            with plot('glenwatch','magetower',.90):cone(0,0,4.0,7.4,5.2,22)
+        if n==4:
+            g(k=.95,keep=under(12.2),drop=('sunny',),minus=top,lamps=.12)
+            with plot('glenwatch','magetower',.95):scaf(0,0,8.0,8.0,13.0,4.3,4.3);deck(0,0,6.0,6.0,13.2);crane(0,0,6.0,5.4,-.5,'block',.3,13.2)
+        if n==5:
+            g(k=.97,drop=('sunny',),keep=under(15.8),minus=top,lamps=.14)
+            with plot('glenwatch','magetower',.97):crenels(0,0,3.7,15.6,11,.6,.34);gem(0,0,15.6,1.2);lamp((0,-3,17.6),130,(.3,.62,1))
+    def market(n):stalls(((6.0,-50.0,0),(12.6,-54.0,-.05),(5.6,-59.0,.04)),n,goods=('orange','loaf','red'))
+class copperhill:
+    # log houses, and one cask; the hall gets its roof and the still its belly, and the horn, the shields and the crystal come last
+    def armory(n):
+        g=G('copperhill','armory');pour=((6,16,-3.4,7,1.35,9.6,('molten','hot')),);H_='oxhorn'
+        if n<3:return humble('copperhill','armory',n,'cobble','timber',shed_='thatch')
+        if n==3:
+            g(k=.84,drop=('molten','oxhorn','char','rubbed'),minus=((6,16,-3,7,-.2,3,('stone','trim')),),keep=[[(1,0,0,4.4),(0,0,1,6.3)],[(-1,0,0,-4.4),(0,0,1,.3)]],lamps=.55)
+            with plot('copperhill','armory',.84):gable(-4.6,3.0,18.6,8.6,6.1,4.6,0,.3,'thatch');chimney(1.4,5.6,1.8,0,13.0)
+        if n==4:
+            g(k=.92,drop=('molten','char'),own={'oxhorn':[[(-1,0,0,-3.4)]]},minus=((-22,3.0,-3,9,6.4,40,('rubbed',)),),lamps=.6)
+            with plot('copperhill','armory',.92):[(rod('beam',(u,-1.0,6.0),(u,.6,10.4),.34,6),rod('beam',(u,7.0,6.0),(u,5.4,10.4),.34,6),rod('beam',(u,-.4,7.6),(u,6.4,7.6),.28,6)) for u in(-12.4,-8.0,-3.6,.6)];scaf(7.0,3.0,7.0,10.0,13.4,0,4.4);crane(-4.0,3.0,8.4,7.0,-.2,'beam',.35,6.2)
+        if n==5:
+            g(k=.96,drop=('molten','char'),own={'oxhorn':[[(-1,0,0,6.2)]]},minus=((-22,-5.8,-3,9,6.4,40,('rubbed',)),),lamps=.65)
+            with plot('copperhill','armory',.96):
+                with pose((-6.2,3.0,10.2),0,-90,0):lathe('plank',0,0,[(3.3,0),(.1,.05)],24);hoop(0,0,0,3.3,0,0,'beam',.3,26)
+                chimney(-10.8,4.6,2.0,5.6,14.6)
+    def barracks(n):
+        g=G('copperhill','barracks');gone=((-12,12,-3.4,9,4.3,60,('red','oxhorn','cloth','rubbed','iron','bone')),(-14,14,0,6,10,60,('oxhorn',)))
+        if n<3:return humble('copperhill','barracks',n,'sand','timber','thatch')
+        if n==3:
+            g(k=.82,drop=('rubbed',),minus=gone+((-12,12,-3,9,5.2,60,('roof','log','trim','gold')),))
+            with plot('copperhill','barracks',.82):gable(0,2.8,17.0,8.0,5.2,5.4,0,.8,'thatch','log')
+        if n==4:
+            g(k=.92,minus=gone,own={'roof':steps(None,-2.0,0)},bare=('roof',))
+            with plot('copperhill','barracks',.92):scaf(4.4,2.8,8.6,9.6,8.0,0,4.0);crane(8.8,-3.6,10.0,7.0,2.2,'beam',.35);logs(-7.6,-6.2,.1)
+        if n==5:g(k=.96,minus=gone)
+    def stables(n):
+        g=G('copperhill','stables');up=((-9,9,-2,9,7.4,60),(4.6,10,-1,.2,-.5,8,('beam',)))
+        if n<3:return humble('copperhill','stables',n,'straw','timber',shed_='thatch')
+        if n==3:
+            g(k=.88,minus=up+((-3.3,12,-1.8,9,.3,60),(-1.4,1.6,-3.6,-1,.1,6)),keep=[[(1,0,0,-3.3)],[(-1,0,0,3.3),(0,0,1,3.9)]])
+            with plot('copperhill','stables',.88):shed(12.0,5.0,4.2,3.0,3.8,2.4,'thatch','log','timber')
+        if n==4:
+            g(k=.94,minus=up)
+            with plot('copperhill','stables',.94):scaf(0,3.4,15.0,6.4,8.6,7.0,1.6);crane(8.6,5.4,13.0,8.6,2.9,'block',.3) if 0 else crane(0,3.4,6.0,5.4,-.4,'beam',.3,8.8)
+        if n==5:
+            g(k=.96,minus=up)
+            with plot('copperhill','stables',.96):gable(0,3.0,11.0,7.0,7.4,3.0,0,.3,'thatch','plank')
+    def magetower(n):
+        g=G('copperhill','magetower');neck=((-3.4,9,-4,4,16.6,60),(4.5,9,-4,2,3,60),(3.4,9,-4,2,-1,2.6,('crystal','stone')))
+        if n<3:return humble('copperhill','magetower',n,'cobble')
+        if n==3:
+            g(k=.90,keep=under(6.3),drop=('rubbed','bronze'),minus=neck,lamps=.14)
+            with plot('copperhill','magetower',.90):cone(-1.0,0,5.0,6.2,5.0,22)
+        if n==4:
+            g(k=.95,keep=under(9.8),minus=neck,lamps=.14)
+            with plot('copperhill','magetower',.95):scaf(-1.0,0,11.4,11.0,11.6,0,3.9);crane(-1.0,0,6.4,6.0,-.4,'block',.3,11.6)
+        if n==5:
+            g(k=.97,keep=under(15.9),minus=neck,lamps=.2)
+            with plot('copperhill','magetower',.97):lathe('rubbed',-1.0,0,[(2.0,15.8),(1.7,17.6)],20);lathe('bronze',-1.0,0,[(2.3,17.4),(2.3,18.0),(.9,19.4),(.05,20.0)],20);gem(4.9,-2.6,.2,1.0);lamp((4.9,-4.6,2),60,(.3,.62,1))
+    def market(n):stalls(((18.0,-60.0,0),(11.0,-63.0,.05),(18.4,-69.0,-.04)),n,('log','dark') if 0 else ('log','timber'),goods=('orange','loaf','red'))
+
