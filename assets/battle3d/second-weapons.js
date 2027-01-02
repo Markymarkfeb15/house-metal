@@ -20,7 +20,7 @@
  // Once a second a rival's lord looks how near your troops are.
  function tick(w,t){if(w.tick%SEC)return;for(const l of lords(w,t)){const u=l.u,p=pair(l.name);if(u.side!==1||!p||!rtFieldOn(u)||u.state==='flee'||u.duel||!ready(w,u)||shoots(p[0])===shoots(p[1]))continue;const far=shoots(p[0])?0:1,n=rtNearestEnemy(w,u,Infinity),d=n?Math.hypot(n.x-u.x,n.y-u.y)-n.r-u.r:Infinity;
    if((u.arm||0)===far&&d<CLOSE)change(w,l,1-far);else if((u.arm||0)!==far&&d>FAR&&n)change(w,l,far)}}
- const shot=a=>!a.arm||!a.armRange?null:pair(name(a))?.[1][1]==='DF'?{speed:16,kind:'fire'}:a.armType===4?{speed:18,kind:'bolt'}:a.armType===6?{speed:18,kind:'rock'}:{speed:32,kind:pair(name(a))?.[1][1]==='SL'?'rock':'arrow'};
+ const shot=a=>{if(!a.arm)return (a.hero==='Chase'||a.side===1&&a.id===S.tactical?.rivalCommandId&&name(a)==='Chase')?{speed:32,kind:'boomerang'}:null;if(!a.armRange)return null;const code=pair(name(a))?.[1][1];return code==='DF'?{speed:16,kind:'fire'}:code==='LT'&&name(a)==='Charlie'?{speed:18,kind:'lightning'}:a.armType===4?{speed:18,kind:'bolt'}:a.armType===6?{speed:18,kind:'rock'}:{speed:32,kind:code==='SL'?'rock':'arrow'}};
  const name=a=>{const t=S.tactical;return a.hero||(t?lordBattleRecord(t,t.units.find(g=>g.id===a.id))?.name:'')};
  const words=(who,slot)=>{const w=pair(who)[slot];return shoots(w)||w[4]>1&&!LONG[who]?(slot?far(who,w):RT_RANGE[w[2]]||FARS[w[2]])+' m':LONG[who]&&slot?'Long':'By hand'};
 
