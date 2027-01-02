@@ -9,6 +9,10 @@ The game is `index.html`. Its pictures are separate `.webp` files in `assets/art
 The 60 named lords look the same at every zoom. From 350% up they are live 3D models; further out, and while a model loads, the map draws small pictures made from those same models by `tools/battle-art/map-lords.mjs` (details in `assets/campaign3d/README.md`). Officers and outlaw leaders keep their drawn figures at every zoom. The green bars in the number plate under your armies are the moves they have left this season; the gold diamond on its left edge marks an army led by a lord.
 
 
+### Buildings round the next twelve castles (v0.162.0)
+
+Oakford, Breakwater, Barleydale, Northgale, Ashenbank, Redwater, Gloamwatch, Vesperhold, Marshgate, Pearlstrand, Glenwatch and Copperhill have buildings and a layout of their own now, like the first 15 castles: barracks, armory, stables and mage tower at six levels, by the rule in `HOUSE_HALLS.md` ("The climb"). Castles cut into a mountain can have a place of their own too (`hmCragPlace` in `house-places.js`). What each level costs and does is unchanged. The stored roads, land and opening pictures are made again for the new layouts. The drawings are in `tools/campaign-art/hall_sites3.py` (level 6) and `hall_climb2.py` (levels 1 to 5).
+
 ### Faster opening settlements and horizontal swipes (v0.161.0)
 
 The campaign painter measures the fixed map surface once for each one-finger drag or glide, then predicts the same viewport geometry from the existing compositor translation. Resize, scroll and camera changes invalidate the measurement; the sharpness, overhang, saved campaign, and finger-to-map correspondence are unchanged. Across six equivalent simulated mobile horizontal flicks at 320% and 800%, native rectangle reads fell from 1,283 to 92, with identical drag and glide destinations.
