@@ -36,7 +36,7 @@ const HM_PLACES={
  // House Metal: an iron clock in the snow, its buildings are the hours
  Ashenbank:{label:[26,16],parts:{armory:[-20,2,41,60],barracks:[-45,-21,75,93],stables:[-72,-48,51,68],magetower:[-42,-30,19,28],market:[-14,3,73,90]},ground:{dial:'armory'},roads:['magetower','armory'],keep:[]},
  // House Frost: a frozen sea, and the buildings ride its waves
- Redwater:{label:[-34,2],parts:{armory:[-46,-14,32,54],barracks:[-12,21,41,63],stables:[21,53,27,50],magetower:[46,69,-20,-4],market:[-37,-20,60,77]},roads:['armory','barracks'],keep:[]},
+ Redwater:{label:[-30,0],parts:{armory:[-46,-14,32,54],barracks:[-12,21,41,63],stables:[21,53,27,50],magetower:[46,69,-20,-4],market:[-37,-20,60,77]},roads:['armory','barracks'],keep:[]},
  // House Ashborne: nothing to see but doors in the grass, and one chimney
  Gloamwatch:{label:[-35,1],parts:{armory:[-28,-2,22,40],barracks:[5,33,22,41],stables:[-4,22,48,64],magetower:[18,38,-15,0],market:[-26,-9,46,63]},roads:['armory','barracks'],keep:[]},
  // House Shade: four buildings round a ring of sand, like four fighters
