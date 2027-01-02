@@ -615,17 +615,17 @@ class pearlstrand:
 class glenwatch:
     # barns on the hill; then towers, and a car on wheels that goes nowhere: the sun and its horses come last
     def armory(n):
-        g=G('glenwatch','armory');lens=((-14,2,-5,9,17.0,60),(-6.4,2.6,1,5,8.4,60,('glow',)),(-14,-1,-5,9,15.2,60,('gold','gild','ice')));tw=((-12,-4.4,-.6,6,-1,60),)
+        g=G('glenwatch','armory');lens=((-2,14,-5,9,17.0,60),(-2.6,6.4,1,5,8.4,60,('glow',)),(1,14,-5,9,15.2,60,('gold','gild','ice')));tw=((4.4,12,-.6,6,-1,60),)
         if n<3:return humble('glenwatch','armory',n,'cobble')
         if n==3:
-            g(k=.86,drop=('gold','gild','ice'),keep=under(6.5),minus=lens+tw+((1.0,7.0,-.2,6,7.0,60),),lamps=.7)
-            with plot('glenwatch','armory',.86):gable(3.0,2.8,13.6,7.0,6.5,4.2,0,.3);chimney(8.0,5.4,1.7,0,12.6)
+            g(k=.86,drop=('gold','gild','ice'),keep=under(6.5),minus=lens+tw+((-7.0,-1.0,-.2,6,7.0,60),),lamps=.7)
+            with plot('glenwatch','armory',.86):gable(-3.0,2.8,13.6,7.0,6.5,4.2,0,.3);chimney(-8.0,5.4,1.7,0,12.6)
         if n==4:
-            g(k=.93,drop=('ice',),keep=[[(1,0,0,-4.5),(0,0,1,9.6)],[(-1,0,0,4.5)]],minus=lens+((1.0,7.0,-.2,6,7.0,60),),lamps=.8)
-            with plot('glenwatch','armory',.93):scaf(-7.4,2.8,6.4,6.4,11.4,0,3.8);crane(-7.4,2.8,6.0,6.0,-.4,'block',.3,11.4);chimney(8.0,5.0,1.7,6,13.0)
+            g(k=.93,drop=('ice',),keep=[[(-1,0,0,-4.5),(0,0,1,9.6)],[(1,0,0,4.5)]],minus=lens+((-7.0,-1.0,-.2,6,7.0,60),),lamps=.8)
+            with plot('glenwatch','armory',.93):scaf(7.4,2.8,6.4,6.4,11.4,0,3.8);crane(7.4,2.8,6.0,6.0,PI+.4,'block',.3,11.4);chimney(-8.0,5.0,1.7,6,13.0)
         if n==5:
-            g(k=.96,drop=('ice',),minus=lens+((1.0,7.0,-1.5,6,8.9,60,('flame','fire','ember','hearth')),),lamps=.8)
-            with plot('glenwatch','armory',.96):chimney(8.0,5.0,1.7,6,13.4)
+            g(k=.96,drop=('ice',),minus=lens+((-7.0,-1.0,-1.5,6,8.9,60,('flame','fire','ember','hearth')),),lamps=.8)
+            with plot('glenwatch','armory',.96):chimney(-8.0,5.0,1.7,6,13.4)
     def barracks(n):
         g=G('glenwatch','barracks');spears=((-16,-4.4,-1.4,1.1,6.0,60,('timber','sunny')),(4.4,16,-1.4,1.1,6.0,60,('timber','sunny')),(-5,5,-1.4,1.1,12.6,60));tw=((-12,-7.0,.4,6,-1,60),(7.0,12,.4,6,-1,60));front=((-4.4,4.4,-1.6,1.3,6.9,60),)
         if n<3:return humble('glenwatch','barracks',n,'sand')

@@ -6,6 +6,9 @@ HS.SMOOTH+=['bell','foam','turf','shell','tide','pearl','lips','oxhorn','rubbed'
 H.PLAIN.update({'anvil':(.15,.165,.20,.38),'hammer':(.23,.25,.30,.34),'bell':(.30,.21,.085,.42),'foam':(.86,.93,.96,.9),'hot':(1.0,.30,.04,.5),'char':(.12,.11,.12,.9),'wave':(.50,.77,.88,.30),
  'shell':(.84,.66,.53,.42),'lips':(.90,.56,.56,.30),'tide':(.30,.46,.78,.42),'pearl':(.95,.86,.90,.22),'oxhorn':(.60,.43,.24,.36),'rubbed':(.72,.33,.15,.28),'night':(.07,.09,.24,.5),'molten':(1.0,.42,.08,.4)})
 H.METAL.update({'rubbed':.7,'anvil':.55,'hammer':.6,'bell':.6})
+_mat3=H.material
+def _bare(name,snow):return _mat3(name,0 if name in('shell','tide','lips','pearl','oxhorn','rubbed') else snow)  # snow slides off a shell, a horn and polished copper
+H.material=K.material=_bare
 def spot(x,y,k=1.0,rot=T):return at(x,y,rot,k)
 SPOT={  # the middle of each building's own ground, for its levels 1 to 5
  'oakford':{'armory':(-33.0,-43.0),'stables':(-4.0,-57.6),'barracks':(-8.0,-102.0),'magetower':(-38.0,10.0)},
@@ -16,8 +19,8 @@ SPOT={  # the middle of each building's own ground, for its levels 1 to 5
  'redwater':{'armory':(-30.0,-42.0),'barracks':(4.0,-52.0),'stables':(37.0,-36.0),'magetower':(57.0,12.0)},
  'gloamwatch':{'armory':(-15.0,-30.0),'barracks':(19.0,-31.0),'stables':(9.0,-56.0),'magetower':(28.0,8.0)},
  'vesperhold':{'armory':(-10.0,-58.0),'barracks':(41.5,-58.0),'stables':(16.0,-86.0),'magetower':(29.5,-28.0)},
- 'marshgate':{'armory':(-37.0,-9.0),'barracks':(20.0,-58.0),'stables':(-31.0,-34.0),'magetower':(-4.0,-35.0)},
- 'pearlstrand':{'armory':(18.0,-34.0),'barracks':(-56.0,-31.0),'stables':(50.0,-36.0),'magetower':(-34.0,-25.0)},
+ 'marshgate':{'armory':(-39.0,-5.5),'barracks':(20.0,-58.0),'stables':(-27.0,-35.0),'magetower':(-4.0,-35.0)},
+ 'pearlstrand':{'armory':(18.0,-34.0),'barracks':(-53.0,-30.5),'stables':(50.0,-36.0),'magetower':(-30.5,-24.0)},
  'glenwatch':{'armory':(-33.0,-20.0),'barracks':(26.0,-1.0),'stables':(24.0,-36.0),'magetower':(-54.0,-25.0)},
  'copperhill':{'armory':(-30.0,-24.0),'barracks':(10.0,-38.0),'stables':(-44.0,-52.0),'magetower':(-63.0,-28.0)}}
 def to(D,R,P,gap=5.0):
@@ -488,7 +491,7 @@ class marshgate:
     def lampion(x,y,h=2.8):lathe('silver',x,y,[(.55,0),(.24,.5),(.2,h),(.5,h+.4)],12);ball('pearl',x,y,h+1.0,.62,.62,.62,12);lamp((x,y-.9,h+1.0),45,(.75,.85,1))
     def armory():
         # an observatory with a fire in it: the great spyglass is its chimney
-        with spot(-37.0,-9.0):
+        with spot(-39.0,-5.5):
             yard(poly(30,9.8,7.6,0,-1.0),.10,'floor');lathe('stone',0,2.4,[(7.0,-.1),(6.7,.8),(6.4,1.0),(6.4,7.2),(6.9,7.7),(6.9,8.3)],40);dome(0,2.4,6.6,8.3,5.8,16,'roof',fin='silver')
             for a in(-PI/2-.72,-PI/2,-PI/2+.72):
                 with at(6.36*math.cos(a),2.4+6.36*math.sin(a),a+PI/2):forge(0,-.1,.1,2.5,3.7)
@@ -512,7 +515,7 @@ class marshgate:
         f and add('pearl',V,[(k,k+1,2*n-2-k,2*n-1-k)[::-1] for k in range(n-1)])
     def stables():
         # four round stalls, and over their doors the moon grows from new to full
-        with spot(-31.0,-34.0):
+        with spot(-27.0,-35.0):
             ground(11.4,6.8,'straw','trim')
             for k in range(4):
                 u=-7.8+5.2*k;h=5.6+.9*k;lathe('stone',u,2.6,[(2.9,-.1),(2.75,.8),(2.6,1.0),(2.6,h+2.2),(2.95,h+2.6),(2.95,h+3.1)],24);dome(u,2.6,2.8,h+3.1,1.3+.75*k,10,'roof',fin='silver');window(u,-.02,.1,2.3,3.9,-PI/2,'black');marshgate.phase(u,-.1,h+.5,1.35,(.10,.34,.60,1)[k])
@@ -527,8 +530,8 @@ class marshgate:
             [rod('silver',(0,1.6,15.0+q*3.0),(0,1.6,15.0+q*7.4),.13,6) for q in(-1,1)];gem(0,1.6,12.6,2.6);lamp((0,-2.6,15.4),560,(.3,.62,1));[ball('silver',8.0*math.cos(t),1.6,15.0+8.0*math.sin(t),1.05,1.0,1.05,12) for t in(PI/2,PI/4,3*PI/4,-PI/2)];[marshgate.lampion(x,y) for x,y in((-5.6,-8.0),(5.6,-8.0))]
     def market():
         for x,y,a in((2.0,-62.0,0),(-5.4,-59.0,.05),(1.4,-70.0,-.04))[:LV]:stall(x,y,T+a,1.05,'trim','floor','trim',alt='roof' if 0 else 'canvas',goods=('red','ice','loaf'))
-    def road_magetower():elderwood_way([(0,-3),(-.6,-9),(-2.0,-16),(-3.4,-25)],2)
-    def road_armory():elderwood_way([(0,-3),(-5,-7.4),(-13,-9.6),(-20,-10.6),(-26.6,-10.4)],3)
+    def road_magetower():elderwood_way([(0,2.2),(-.4,-7),(-2.0,-16),(-3.4,-25)],2)
+    def road_armory():elderwood_way([(0,2.2),(-4.4,-4.6),(-12,-7.4),(-20,-8.2),(-28.4,-7.4)],3)
 def elderwood_way(P,n):street(P,4.2,('stone','floor','trim'),curb='trim',lamp_=lambda x,y,a:marshgate.lampion(x,y,2.2),every=7.6,seed=n)
 class pearlstrand:
     # Pearlstrand, its own lord's: everything here came out of the sea. The crystal is the pearl.
@@ -565,7 +568,7 @@ class pearlstrand:
             anvil(-3.4,-5.0,.2,1.6);anvil(-7.2,-5.4,-.3,1.6);rack(-11.6,-4.0,.4,4,2.4,'sword');barrel(8.4,-5.4,1.2);barrel(9.6,-5.0,1.1);ingots(-10.0,-6.4,.3,1.2,3);[pearlstrand.nacre(x,y) for x,y in((-12.4,-7.0),(12.4,-7.0))]
     def barracks():
         # one great shell for a roof, held up on columns over the hall
-        with spot(-56.0,-31.0):
+        with spot(-53.0,-30.5):
             yard(poly(34,11.8,9.2,0,-1.0),.10,'sand');P=[(8.0*math.cos(a),2.6+5.4*math.sin(a)) for a in np.linspace(0,2*PI,25)[:-1]];slab(P,-.1,7.2,'stone');slab([(1.04*x,2.6+1.04*(y-2.6)) for x,y in P],6.6,7.3,'trim')
             [window(8.0*math.cos(a)*1.005,2.6+5.4*math.sin(a)*1.01,1.4,1.0,3.6,math.atan2(math.sin(a)/5.4,math.cos(a)/8.0),'glow') for a in(-2.75,-2.4,-2.08,-1.06,-.74,-.39)];window(0,-2.9,.1,2.8,4.6,-PI/2,'black');window(0,-2.98,.1,2.1,3.8,-PI/2,'glow',False);lamp((0,-5.4,3),80)
             pearlstrand.scallop(0,1.0,6.6,10.4,6.2,0,0,11,.74)
@@ -580,15 +583,15 @@ class pearlstrand:
             lamp((0,-3.4,4),60);[horse(-8.1+5.4*k,-1.0,a,1.4,c,cl,mane='snowy' if c=='white' else 'mane') for k,a,c,cl in((0,-1.5,'white',1),(1,-1.7,'bay',0),(2,-1.4,'cream',1),(3,-1.6,'white',0))];horse(-4.6,-4.5,.2,1.4,'white',1);horse(4.8,-4.7,PI-.2,1.4,'bay',0);fence((-11.0,-6.5),(11.0,-6.5),1.4,'timber');hay(9.8,-3.4,.3,1.2)
     def magetower():
         # a round tower with an oyster on it as wide as a hall, and the oyster is open
-        with spot(-34.0,-25.0):
+        with spot(-30.5,-24.0):
             yard(poly(26,7.6,6.0,0,-.8),.10,'floor');lathe('stone',0,0,[(5.0,-.1),(4.7,.9),(4.2,1.2),(3.9,10.4),(4.8,11.8),(4.8,12.5)],32);[window(4.06*math.cos(a),4.06*math.sin(a),z,.9,2.3,a,'crystal') for z in(3.8,7.6) for a in(-2.5,-1.9,-1.24,-.6)];window(0,-4.3,.1,1.9,3.2,-PI/2,'black');window(0,-4.4,.1,1.3,2.5,-PI/2,'crystal',False);lamp((0,-6.4,2),60,(.25,.6,1))
             pearlstrand.scallop(0,0,15.4,6.9,-4.4,0,0,10,.84,deep=0);pearlstrand.scallop(0,0,15.4,6.9,4.0,-98,0,10,.84,deep=0)
             ball('crystal',0,-1.2,15.6,2.7,2.7,2.7,24);lamp((0,-6.6,18.6),520,(.3,.62,1));lamp((0,1.4,19.4),260,(.3,.62,1));[ball('pearl',u,v,13.6,.7,.7,.7,10) for u,v in((-3.4,-3.4),(3.6,-3.0),(-.6,-5.6))]
     def market():
         for x,y,a in((36.0,-58.0,0),(43.4,-61.6,-.05),(36.4,-66.6,.04))[:LV]:stall(x,y,T+a,1.05,'timber','floor','stone',goods=('ice','red','loaf'))
     def strand(P,n):street(P,4.2,('stone','sand','floor'),curb='trim',lamp_=lambda x,y,a:pearlstrand.nacre(x,y,2.0),every=7.4,seed=n)
-    def road_magetower():pearlstrand.strand(to('pearlstrand','magetower',[(-3,-4),(-9,-9.4),(-17,-15),(-25.4,-20.6)]),2)
-    def road_armory():pearlstrand.strand(to('pearlstrand','armory',[(3,-4),(6.4,-11),(9.6,-18),(12.6,-25)]),3)
+    def road_magetower():pearlstrand.strand(to('pearlstrand','magetower',[(-1.4,3.4),(-5.4,-4.6),(-12.6,-11.6),(-22.4,-18.6)]),2)
+    def road_armory():pearlstrand.strand(to('pearlstrand','armory',[(1.4,3.4),(4.8,-7),(8.8,-16.4),(12.6,-25)]),3)
 class glenwatch:
     # Glenwatch, House Sun: the sun's own chariot comes down the hill from the gate, and there are stables in it.
     def look():style((1.24,1.02,.70),(1.10,.80,.44),(1.12,.92,.64))
@@ -605,15 +608,15 @@ class glenwatch:
     def armory():
         # the sun lights this forge: a burning glass on a tower throws it onto the hearth on the roof
         with spot(-33.0,-20.0):
-            ground(11.4,7.2,'cobble');box('stone',(3.0,2.8,0),(13.0,6.6,6.6));slab(rect(6.9,3.7,3.0,2.8),6.4,7.1,'trim');[box('stone',(-3.0+1.5*k,-.5,7.1),(.9,.6,.9)) for k in range(9)];[box('stone',(-3.0+1.5*k,6.1,7.1),(.9,.6,.9)) for k in range(9)];[forge(u,-.52,.1,2.5,3.8) for u in(0,3.6,7.2)];lamp((3.6,-4.0,2.8),330)
-            sqtower(-7.4,2.8,4.2,0,15.0,roof=0,band='gild',win=True);[rod('gold',(-7.4+q*2.0,2.8,15.2),(-6.4+q*4.4,2.8,19.6),.34,8) for q in(-1,1)] if 0 else None
-            with pose((-7.0,2.4,20.2),30,-20,0):
+            ground(11.4,7.2,'cobble');box('stone',(-3.0,2.8,0),(13.0,6.6,6.6));slab(rect(6.9,3.7,-3.0,2.8),6.4,7.1,'trim');[box('stone',(-9.0+1.5*k,-.5,7.1),(.9,.6,.9)) for k in range(9)];[box('stone',(-9.0+1.5*k,6.1,7.1),(.9,.6,.9)) for k in range(9)];[forge(u,-.52,.1,2.5,3.8) for u in(-7.2,-3.6,0)];lamp((-3.6,-4.0,2.8),330)
+            sqtower(7.4,2.8,4.2,0,15.0,roof=0,band='gild',win=True);[rod('gold',(-7.4+q*2.0,2.8,15.2),(-6.4+q*4.4,2.8,19.6),.34,8) for q in(-1,1)] if 0 else None
+            with pose((7.0,2.4,20.2),30,14,0):
                 hoop(0,0,0,4.4,0,0,'gold',.52,40);lathe('ice',0,0,[(4.3,0),(3.0,.34),(.1,.5)],34);hoop(0,0,0,5.1,0,0,'gild',.18,40);[ball('gold',4.9*math.cos(a),4.9*math.sin(a),0,.6,.6,.6,10) for a in np.linspace(0,2*PI,9)[:-1]]
-            [rod('gold',(-7.4+q*2.0,2.8,15.0),(-7.0+q*4.6,2.4,20.2+q*1.6),.40,8) for q in(-1,1)]
+            [rod('gold',(7.4+q*2.0,2.8,15.0),(7.0+q*4.6,2.4,20.2-q*1.2),.40,8) for q in(-1,1)]
             # the light, and where it falls
-            a,b=np.array((-6.4,2.4,19.8)),np.array((4.0,2.8,8.6));tube('glow',[tuple(a+(b-a)*t) for t in np.linspace(0,1,9)],[2.0*(1-t)+.22 for t in np.linspace(0,1,9)],14) if 0 else tube('glow',[tuple(a+(b-a)*t) for t in np.linspace(.04,1,9)],[.50*(1-t)+.16 for t in np.linspace(0,1,9)],10)
-            lathe('stone',4.0,2.8,[(2.7,7.0),(2.4,7.6),(2.5,8.8)],20,False);lathe('lava',4.0,2.8,[(2.3,8.4),(.1,8.45)],20);flames(4.0,2.8,8.3,1.3);lamp((4,0,11),330)
-            anvil(1.6,-4.6,.2,1.6);anvil(5.6,-5.0,-.3,1.6);rack(-4.4,-4.4,.3,4,2.4,'sword');barrel(-7.4,-3.6,1.2);ingots(9.0,-5.4,.3,1.2,3,'gild')
+            a,b=np.array((6.4,2.4,19.8)),np.array((-4.0,2.8,8.6));tube('glow',[tuple(a+(b-a)*t) for t in np.linspace(0,1,9)],[2.0*(1-t)+.22 for t in np.linspace(0,1,9)],14) if 0 else tube('glow',[tuple(a+(b-a)*t) for t in np.linspace(.04,1,9)],[.50*(1-t)+.16 for t in np.linspace(0,1,9)],10)
+            lathe('stone',-4.0,2.8,[(2.7,7.0),(2.4,7.6),(2.5,8.8)],20,False);lathe('lava',-4.0,2.8,[(2.3,8.4),(.1,8.45)],20);flames(-4.0,2.8,8.3,1.3);lamp((-4,0,11),330)
+            anvil(-5.6,-4.8,.2,1.6);anvil(-1.6,-5.0,-.3,1.6);rack(4.4,-4.4,-.3,4,2.4,'sword');barrel(7.4,-3.6,1.2);ingots(-9.2,-5.2,.3,1.2,3,'gild')
     def barracks():
         # the guard's hall, and the sun comes up over its front with spears for rays
         with spot(26.0,-1.0):
